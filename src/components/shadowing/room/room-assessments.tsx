@@ -29,6 +29,7 @@ import {
 } from "@/types/shadowing-session";
 import {
   AttemptSummaryDto,
+  AttemptDetailDto,
   AttemptWithAssessmentsDto,
   AssessmentDetailDto,
 } from "@/types/shadowing-attempt";
@@ -109,8 +110,8 @@ interface TooltipState {
   content: React.ReactNode;
 }
 
-const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const round1 = (v: number) => Math.round(v * 10) / 10;
+export const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+export const round1 = (v: number) => Math.round(v * 10) / 10;
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const ticksToSec = (ticks: number) => ticks / 1e7;
 
@@ -125,22 +126,76 @@ function safeJsonParse<T>(raw: unknown): T | null {
   }
 }
 
-function getScoreBadgeStyle(score?: number | null): React.CSSProperties {
-  if (!isNum(score)) return {};
-  const hue = Math.max(0, Math.min(120, score * 1.2));
+export interface ScoreTierStyle {
+  textClass: string;
+  underlineColor: string;
+  bgColor: string;
+  borderColor: string;
+  hoverBgColor: string;
+}
+
+export function getScoreTier(score?: number | null): ScoreTierStyle {
+  if (!isNum(score)) {
+    return {
+      textClass: "text-slate-700 dark:text-slate-200",
+      underlineColor: "#94a3b8",
+      bgColor: "rgba(148, 163, 184, 0.14)",
+      borderColor: "rgba(148, 163, 184, 0.45)",
+      hoverBgColor: "rgba(148, 163, 184, 0.16)",
+    };
+  }
+  if (score < 30) {
+    return {
+      textClass: "text-red-600 dark:text-red-400",
+      underlineColor: "#dc2626",
+      bgColor: "rgba(220, 38, 38, 0.14)",
+      borderColor: "rgba(220, 38, 38, 0.55)",
+      hoverBgColor: "rgba(220, 38, 38, 0.14)",
+    };
+  }
+  if (score < 60) {
+    return {
+      textClass: "text-orange-600 dark:text-orange-400",
+      underlineColor: "#ea580c",
+      bgColor: "rgba(234, 88, 12, 0.14)",
+      borderColor: "rgba(234, 88, 12, 0.55)",
+      hoverBgColor: "rgba(234, 88, 12, 0.14)",
+    };
+  }
+  if (score < 80) {
+    return {
+      textClass: "text-amber-600 dark:text-amber-400",
+      underlineColor: "#ca8a04",
+      bgColor: "rgba(234, 179, 8, 0.16)",
+      borderColor: "rgba(202, 138, 4, 0.55)",
+      hoverBgColor: "rgba(234, 179, 8, 0.18)",
+    };
+  }
   return {
-    backgroundColor: `hsl(${hue} 70% 45% / 0.22)`,
-    borderColor: `hsl(${hue} 70% 42%)`,
+    textClass: "text-emerald-600 dark:text-emerald-400",
+    underlineColor: "#16a34a",
+    bgColor: "rgba(22, 163, 74, 0.14)",
+    borderColor: "rgba(22, 163, 74, 0.55)",
+    hoverBgColor: "rgba(22, 163, 74, 0.15)",
   };
 }
 
-function getAssessmentTypeLabel(type?: string | null): string {
+export function getScoreBadgeStyle(score?: number | null): React.CSSProperties {
+  if (!isNum(score)) return {};
+  const tier = getScoreTier(score);
+  return {
+    backgroundColor: tier.bgColor,
+    borderColor: tier.borderColor,
+  };
+}
+
+export function getAssessmentTypeLabel(type?: string | null): string {
   if (type === "Automated") return "Đánh giá AI tự động";
   if (type === "CuratorReevaluation") return "Giảng viên đánh giá lại";
   return type || "Đánh giá";
 }
 
-function getDetailTotalScore(ad?: AssessmentDetailDto | null): number | null {
+export function getDetailTotalScore(ad?: AssessmentDetailDto | null): number | null {
   if (!ad) return null;
   const azure = safeJsonParse<AzureAssessmentJson>(ad.accuracyAssessmentResponse);
   const pitchJson = safeJsonParse<PitchAssessmentJson>(ad.pitchSimilarityAssessmentResponse);
@@ -165,7 +220,7 @@ function getDetailTotalScore(ad?: AssessmentDetailDto | null): number | null {
   return null;
 }
 
-function getAttemptStatusBadge(status?: string | null): { label: string; className: string } {
+export function getAttemptStatusBadge(status?: string | null): { label: string; className: string } {
   const norm = normalizeState(status);
   if (norm === "Assessed") {
     return {
@@ -310,6 +365,8 @@ function AzureAccuracyView({
   line?: ShadowingRoleLineDto;
   onHoverTooltip: (tip: TooltipState | null) => void;
 }) {
+  const [hoveredWordIdx, setHoveredWordIdx] = useState<number | null>(null);
+
   const parsed = useMemo(
     () => safeJsonParse<AzureAssessmentJson>(detail.accuracyAssessmentResponse),
     [detail.accuracyAssessmentResponse]
@@ -342,7 +399,7 @@ function AzureAccuracyView({
   const words = nbest.Words || [];
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {validMetrics.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {validMetrics.map(([label, val]) => (
@@ -357,25 +414,38 @@ function AzureAccuracyView({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-        <span>Màu từng chữ theo Accuracy:</span>
-        <span
-          className="inline-block w-16 h-2 rounded-full"
-          style={{
-            background:
-              "linear-gradient(90deg, hsl(0 70% 45%), hsl(60 70% 45%), hsl(120 70% 45%))",
-          }}
-        />
-        <span>đỏ (thấp) → xanh (cao) · gạch chân lượn sóng = có lỗi phát âm. Rê chuột vào chữ để xem chi tiết.</span>
+      {/* Discrete 4-tier legend (no gradient) */}
+      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <span>Mức điểm cụm:</span>
+        <span className="inline-flex items-center gap-1 font-medium text-red-600 dark:text-red-400">
+          <span className="w-2 h-2 rounded-full bg-[#dc2626]" />
+          <span>&lt;30</span>
+        </span>
+        <span className="inline-flex items-center gap-1 font-medium text-orange-600 dark:text-orange-400">
+          <span className="w-2 h-2 rounded-full bg-[#ea580c]" />
+          <span>30–59</span>
+        </span>
+        <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
+          <span className="w-2 h-2 rounded-full bg-[#ca8a04]" />
+          <span>60–79</span>
+        </span>
+        <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+          <span className="w-2 h-2 rounded-full bg-[#16a34a]" />
+          <span>≥80 (Good)</span>
+        </span>
+        <span className="text-slate-400 dark:text-slate-500">· Rê chuột vào cụm để xem chi tiết</span>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 pt-0.5">
+      {/* Inline underlined phrase chunks (no individual cards) */}
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1.5 py-1">
         {words.map((word, idx) => {
           const isBad = Boolean(word.ErrorType && word.ErrorType !== "None");
+          const tier = getScoreTier(word.AccuracyScore);
+          const isHovered = hoveredWordIdx === idx;
           return (
             <span
               key={idx}
-              style={getScoreBadgeStyle(word.AccuracyScore)}
+              onMouseEnter={() => setHoveredWordIdx(idx)}
               onMouseMove={(e) =>
                 onHoverTooltip({
                   x: e.clientX,
@@ -383,17 +453,21 @@ function AzureAccuracyView({
                   content: renderWordTooltipContent(word),
                 })
               }
-              onMouseLeave={() => onHoverTooltip(null)}
-              className={`inline-flex items-baseline gap-1 px-2 py-0.5 rounded-lg border text-base leading-snug cursor-help transition-transform hover:scale-[1.03] text-slate-900 dark:text-slate-100 ${
-                isBad
-                  ? "underline decoration-wavy decoration-rose-600 dark:decoration-rose-400 underline-offset-4"
-                  : ""
-              }`}
+              onMouseLeave={() => {
+                setHoveredWordIdx(null);
+                onHoverTooltip(null);
+              }}
+              style={{
+                textDecorationLine: "underline",
+                textDecorationColor: tier.underlineColor,
+                textDecorationThickness: isHovered ? "3px" : "2px",
+                textUnderlineOffset: "5px",
+                textDecorationStyle: isBad ? "wavy" : "solid",
+                backgroundColor: isHovered ? tier.hoverBgColor : "transparent",
+              }}
+              className={`inline-flex items-baseline px-1 py-0.5 rounded-md text-base sm:text-[17px] font-medium leading-relaxed cursor-help transition-colors ${tier.textClass}`}
             >
-              <span>{word.Word || "—"}</span>
-              <sup className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                {Math.round(word.AccuracyScore ?? 0)}
-              </sup>
+              {word.Word || "—"}
             </span>
           );
         })}
@@ -570,7 +644,6 @@ function PitchContourChart({
       const xf = (t: number) => pl + ((t - x0) / (x1 - x0 || 1)) * (W - pl - pr);
       alignedXf = xf;
       const yf = (v: number) => top + (1 - (v - lo) / (hi - lo)) * ph;
-      svgHeight = top + ph + 44 + 78;
 
       // Difference polygons between voiced teacher & student curves
       const polygons: string[] = [];
@@ -592,10 +665,6 @@ function PitchContourChart({
       }
       flush();
 
-      const toT = (t: number) => {
-        if (t < x0 - 0.02 || t > x1 + 0.02) return null;
-        return xf(Math.max(x0, Math.min(x1, t)));
-      };
       const stuMap = (t: number) => {
         let k = asx.findIndex((v, i) => i < N && v >= t - 1e-6);
         if (k < 0) k = N - 1;
@@ -606,8 +675,9 @@ function PitchContourChart({
       const dts = Al.diff_ts || [];
       const dd = Al.diff || [];
       const mx = Math.max(0.1, ...dd.filter(isNum).map(Math.abs));
-      const dTop = top + ph + 50;
+      const dTop = top + ph + 40;
       const dH = 60;
+      svgHeight = dTop + dH + 8;
       const dy = (v: number) => dTop + dH / 2 - (v / mx) * (dH / 2 - 3);
 
       const cursorX =
@@ -648,18 +718,13 @@ function PitchContourChart({
           />
           {renderTicks(x0, x1, xf, top + ph)}
 
-          <text x={pl - 4} y={yP} fontSize={9} textAnchor="end" fill={BLUE}>
-            gốc
-          </text>
-          {renderPhonemeRow(Tc.phonemes, toT, yP, BLUE)}
-
-          <text x={pl - 4} y={yP + 14} fontSize={9} textAnchor="end" fill={PINK}>
+          <text x={pl - 4} y={yP} fontSize={9} textAnchor="end" fill={PINK}>
             learner
           </text>
           {renderPhonemeRow(
             (St.phonemes || []).filter((p) => p.start >= sb - 0.02 && p.end <= se + 0.05),
             stuMap,
-            yP + 14,
+            yP,
             PINK
           )}
 
@@ -714,7 +779,7 @@ function PitchContourChart({
     const ph = 190;
     const xf = (t: number) => pl + ((t - x0) / (x1 - x0 || 1)) * (W - pl - pr);
     const yf = (v: number) => top + (1 - (v - lo) / (hi - lo)) * ph;
-    svgHeight = top + ph + 60;
+    svgHeight = top + ph + 44;
     const yP = top + ph + 30;
 
     svgContent = (
@@ -762,14 +827,10 @@ function PitchContourChart({
           strokeWidth={2.2}
         />
         {renderTicks(x0, x1, xf, top + ph)}
-        <text x={pl - 4} y={yP} fontSize={9} textAnchor="end" fill={BLUE}>
-          gốc
-        </text>
-        {renderPhonemeRow(Tc.phonemes, (t) => xf(t - tb), yP, BLUE)}
-        <text x={pl - 4} y={yP + 14} fontSize={9} textAnchor="end" fill={PINK}>
+        <text x={pl - 4} y={yP} fontSize={9} textAnchor="end" fill={PINK}>
           learner
         </text>
-        {renderPhonemeRow(St.phonemes, (t) => xf(t - sb), yP + 14, PINK)}
+        {renderPhonemeRow(St.phonemes, (t) => xf(t - sb), yP, PINK)}
       </>
     );
   } else {
@@ -783,7 +844,7 @@ function PitchContourChart({
     const x1 = Math.max(te - tb, se - sb) + 0.05;
     const ph = 105;
     const t1 = 10;
-    const t2 = t1 + ph + 46;
+    const t2 = t1 + ph + 32;
     const xf = (t: number) => pl + ((t - x0) / (x1 - x0 || 1)) * (W - pl - pr);
     const y1f = (v: number) => t1 + (1 - (v - lo) / (hi - lo)) * ph;
     const y2f = (v: number) => t2 + (1 - (v - lo) / (hi - lo)) * ph;
@@ -857,7 +918,6 @@ function PitchContourChart({
           stroke={PINK}
           strokeWidth={2.2}
         />
-        {renderPhonemeRow(Tc.phonemes, (t) => xf(t - tb), t1 + ph + 13, BLUE)}
         {renderPhonemeRow(St.phonemes, (t) => xf(t - sb), t2 + ph + 13, PINK)}
         {renderTicks(x0, x1, xf, t2 + ph + 16)}
         <text x={pl - 4} y={t1 + 12} fontSize={9} textAnchor="end" fill={BLUE}>
@@ -1444,7 +1504,7 @@ export function RoomAssessments({
               {assessments.map((asm) => (
                 <div
                   key={asm.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-800/50 dark:to-slate-900/60 p-3.5 sm:p-4 space-y-2.5"
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-3.5 sm:p-4 space-y-2.5"
                 >
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2.5 flex-wrap">
@@ -1877,6 +1937,533 @@ export function RoomAssessments({
             </div>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/* ===================== Shared Session Assessment Hook & Line Detail Panel ===================== */
+
+export interface MemberAssessmentEntry {
+  memberId: string;
+  attemptId: string;
+  loading: boolean;
+  error: string | null;
+  data: AttemptWithAssessmentsDto | null;
+}
+
+export async function fetchAttemptAssessmentsWithFallback(
+  sessionId: string,
+  targetAttemptId: string,
+  targetMemberId: string,
+  targetUserId: string | null | undefined,
+  mine: boolean
+): Promise<AttemptWithAssessmentsDto> {
+  const candidateMemberIds: (string | undefined)[] = mine
+    ? [undefined]
+    : Array.from(
+        new Set(
+          [targetMemberId, targetUserId].filter((id): id is string => Boolean(id))
+        )
+      );
+
+  let effectiveMemberId: string | undefined = candidateMemberIds[0];
+  let firstPageRes: AttemptWithAssessmentsDto | null = null;
+  let lastErr: unknown = null;
+
+  for (let i = 0; i < candidateMemberIds.length; i++) {
+    const candidateId = candidateMemberIds[i];
+    try {
+      firstPageRes = await shadowingAttemptApi.getShadowingAttemptAssessments(
+        sessionId,
+        targetAttemptId,
+        {
+          pageNumber: 1,
+          pageSize: 100,
+          ...(candidateId ? { memberId: candidateId } : {}),
+        }
+      );
+      effectiveMemberId = candidateId;
+      lastErr = null;
+      break;
+    } catch (err: unknown) {
+      lastErr = err;
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      const canRetry =
+        !mine &&
+        i < candidateMemberIds.length - 1 &&
+        (status === 400 || status === 403 || status === 404);
+      if (!canRetry) {
+        throw err;
+      }
+    }
+  }
+
+  if (!firstPageRes) {
+    throw lastErr || new Error("Không thể tải kết quả đánh giá phát âm lúc này.");
+  }
+
+  let combined: AttemptWithAssessmentsDto = firstPageRes;
+  let allItems: NonNullable<
+    NonNullable<AttemptWithAssessmentsDto["details"]>["items"]
+  > = [...(firstPageRes.details?.items || [])];
+
+  let page = 2;
+  let hasNext = Boolean(firstPageRes.details?.hasNextPage);
+  while (hasNext && page <= 30) {
+    const res = await shadowingAttemptApi.getShadowingAttemptAssessments(
+      sessionId,
+      targetAttemptId,
+      {
+        pageNumber: page,
+        pageSize: 100,
+        ...(effectiveMemberId ? { memberId: effectiveMemberId } : {}),
+      }
+    );
+
+    if (res.details?.items?.length) {
+      allItems = [...allItems, ...res.details.items];
+    }
+
+    hasNext = Boolean(res.details?.hasNextPage);
+    page++;
+  }
+
+  if (combined.details) {
+    combined = {
+      ...combined,
+      details: {
+        ...combined.details,
+        items: allItems,
+      },
+    };
+  }
+
+  return combined;
+}
+
+export interface UseSessionAssessmentsParams {
+  sessionId: string;
+  isVisible: boolean;
+  members: ShadowingSessionMemberDto[];
+  progressMap: Map<string, SessionProgressLineDto>;
+  myMember?: ShadowingSessionMemberDto;
+  myAttempt: AttemptSummaryDto | null;
+  allAttempts: AttemptSummaryDto[];
+  currentUserId: string | null;
+}
+
+export function useSessionAssessments({
+  sessionId,
+  isVisible,
+  members,
+  progressMap,
+  myMember,
+  myAttempt,
+  allAttempts,
+  currentUserId,
+}: UseSessionAssessmentsParams) {
+  const [assessmentsByMember, setAssessmentsByMember] = useState<
+    Map<string, MemberAssessmentEntry>
+  >(() => new Map());
+  const loadedKeysRef = useRef<Map<string, string>>(new Map());
+
+  const memberAttemptMap = useMemo(() => {
+    const map = new Map<string, string>();
+
+    const resolveMemberId = (candidateId?: string | null) => {
+      if (!candidateId) return null;
+      const found = members.find(
+        (m) => isSameId(m.id, candidateId) || isSameId(m.user?.id, candidateId)
+      );
+      return found ? found.id : candidateId;
+    };
+
+    allAttempts.forEach((att) => {
+      const mid = resolveMemberId(att.memberId);
+      if (mid && att.id) map.set(mid, att.id);
+    });
+
+    progressMap.forEach((prog) => {
+      if (prog.memberId && prog.attemptId) {
+        const mid = resolveMemberId(prog.memberId);
+        if (mid && !map.has(mid)) {
+          map.set(mid, prog.attemptId);
+        }
+      }
+    });
+
+    if (myMember?.id && myAttempt?.id) {
+      map.set(myMember.id, myAttempt.id);
+    }
+
+    return map;
+  }, [members, allAttempts, progressMap, myMember?.id, myAttempt?.id]);
+
+  const fetchForTargets = useCallback(
+    async (
+      targets: {
+        member: ShadowingSessionMemberDto;
+        attemptId: string;
+        mine: boolean;
+        key: string;
+      }[]
+    ) => {
+      if (!sessionId || targets.length === 0) return;
+
+      setAssessmentsByMember((prev) => {
+        const next = new Map(prev);
+        targets.forEach(({ member, attemptId }) => {
+          const existing = next.get(member.id);
+          next.set(member.id, {
+            memberId: member.id,
+            attemptId,
+            loading: true,
+            error: null,
+            data: existing?.data || null,
+          });
+        });
+        return next;
+      });
+
+      await Promise.allSettled(
+        targets.map(async ({ member, attemptId, mine, key }) => {
+          try {
+            const data = await fetchAttemptAssessmentsWithFallback(
+              sessionId,
+              attemptId,
+              member.id,
+              member.user?.id,
+              mine
+            );
+            loadedKeysRef.current.set(member.id, key);
+            setAssessmentsByMember((prev) => {
+              const next = new Map(prev);
+              next.set(member.id, {
+                memberId: member.id,
+                attemptId,
+                loading: false,
+                error: null,
+                data,
+              });
+              return next;
+            });
+          } catch (err: unknown) {
+            const msg = getApiErrorMessage(
+              err,
+              "Không thể tải kết quả đánh giá phát âm lúc này."
+            );
+            setAssessmentsByMember((prev) => {
+              const next = new Map(prev);
+              const existing = next.get(member.id);
+              next.set(member.id, {
+                memberId: member.id,
+                attemptId,
+                loading: false,
+                error: msg,
+                data: existing?.data || null,
+              });
+              return next;
+            });
+          }
+        })
+      );
+    },
+    [sessionId]
+  );
+
+  // Build fetch targets for every member who has an attemptId
+  const allTargets = useMemo(() => {
+    return members
+      .map((member) => {
+        const mine = Boolean(
+          (myMember?.id && isSameId(member.id, myMember.id)) ||
+            isSameId(member.user?.id, currentUserId)
+        );
+        const attemptId =
+          memberAttemptMap.get(member.id) || (mine ? myAttempt?.id || "" : "");
+        if (!attemptId) return null;
+        const statusHint = mine ? myAttempt?.status || "" : "";
+        const key = `${member.id}:${attemptId}:${statusHint}`;
+        return { member, attemptId, mine, key };
+      })
+      .filter(
+        (
+          item
+        ): item is {
+          member: ShadowingSessionMemberDto;
+          attemptId: string;
+          mine: boolean;
+          key: string;
+        } => Boolean(item)
+      );
+  }, [members, memberAttemptMap, myMember?.id, currentUserId, myAttempt?.id, myAttempt?.status]);
+
+  // Single initial fetch per member when all dialogue lines complete (NO polling!)
+  useEffect(() => {
+    if (!isVisible || allTargets.length === 0) return;
+    const pending = allTargets.filter(
+      (t) => loadedKeysRef.current.get(t.member.id) !== t.key
+    );
+    if (pending.length === 0) return;
+    pending.forEach((t) => loadedKeysRef.current.set(t.member.id, t.key));
+    fetchForTargets(pending);
+  }, [isVisible, allTargets, fetchForTargets]);
+
+  const refreshAllAssessments = useCallback(() => {
+    if (allTargets.length === 0) return;
+    fetchForTargets(allTargets);
+  }, [allTargets, fetchForTargets]);
+
+  const isAnyLoading = useMemo(() => {
+    return Array.from(assessmentsByMember.values()).some((entry) => entry.loading);
+  }, [assessmentsByMember]);
+
+  return {
+    assessmentsByMember,
+    refreshAllAssessments,
+    isAnyLoading,
+  };
+}
+
+export interface LineAssessmentDetailPanelProps {
+  line: ShadowingRoleLineDto;
+  lineNumber: number;
+  ownerMember?: ShadowingSessionMemberDto | null;
+  roleName?: string | null;
+  isMine: boolean;
+  attemptDetail: AttemptDetailDto | null;
+  matchingDetails: AssessmentDetailDto[];
+  isLoading?: boolean;
+  error?: string | null;
+  currentStepIndex: number;
+  totalSteps: number;
+  onBack: () => void;
+  onPrevStep: () => void;
+  onNextStep: () => void;
+  onPlayAudioUrl?: (url: string, who: string, text?: string | null) => void;
+  onPlayOriginalLine: (line: ShadowingRoleLineDto) => void;
+}
+
+export function LineAssessmentDetailPanel({
+  line,
+  lineNumber,
+  ownerMember,
+  roleName,
+  isMine,
+  attemptDetail,
+  matchingDetails,
+  isLoading = false,
+  error = null,
+  currentStepIndex,
+  totalSteps,
+  onBack,
+  onPrevStep,
+  onNextStep,
+  onPlayAudioUrl,
+  onPlayOriginalLine,
+}: LineAssessmentDetailPanelProps) {
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const ownerName = ownerMember?.user?.fullName || "Thành viên";
+
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3 scrollbar-thin">
+      <FloatingTooltipPortal tooltip={tooltip} />
+
+      {/* Step-by-step Back & Navigation Header */}
+      <div className="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Quay lại danh sách câu</span>
+        </button>
+
+        {totalSteps > 1 && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">
+              Câu {currentStepIndex + 1} / {totalSteps}
+            </span>
+            <button
+              type="button"
+              disabled={currentStepIndex <= 0}
+              onClick={onPrevStep}
+              aria-label="Câu trước"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={currentStepIndex >= totalSteps - 1}
+              onClick={onNextStep}
+              aria-label="Câu tiếp theo"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Line Header & Audio Playback */}
+      <div className="flex items-start justify-between flex-wrap gap-2">
+        <div className="space-y-1 min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              Câu #{lineNumber}
+            </span>
+            {roleName && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-[#78A885]">
+                {roleName}
+              </span>
+            )}
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              • {ownerName}
+              {isMine ? " (Bạn)" : ""}
+            </span>
+            {attemptDetail?.isSkipped && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                <SkipForward className="w-3 h-3" />
+                <span>Đã bỏ qua</span>
+              </span>
+            )}
+          </div>
+          {line.text && (
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-relaxed">
+              {line.text}
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {attemptDetail?.audioUrl && !attemptDetail.isSkipped && onPlayAudioUrl && (
+            <button
+              type="button"
+              onClick={() =>
+                onPlayAudioUrl(attemptDetail.audioUrl as string, ownerName, line.text)
+              }
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] transition-colors cursor-pointer"
+            >
+              <Play className="w-3 h-3" />
+              <span>Bản thu của {ownerName}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onPlayOriginalLine(line)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+          >
+            <Volume2 className="w-3 h-3 text-indigo-500" />
+            <span>{line.audioUrl ? "Âm thanh mẫu" : "Đoạn video gốc"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Error / Loading / Detail Evaluations */}
+      {error && (
+        <div className="rounded-xl bg-rose-500/10 border border-rose-500/20 px-3 py-2 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300">
+          <AlertCircle className="w-4 h-4 flex-none mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {isLoading && matchingDetails.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+          Đang tải chi tiết đánh giá phát âm...
+        </div>
+      ) : matchingDetails.length > 0 ? (
+        <div className="space-y-3">
+          {matchingDetails.map((ad) => {
+            const totalScore = getDetailTotalScore(ad);
+            return (
+              <div
+                key={ad.id}
+                className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3"
+              >
+                {/* Scores Row */}
+                <div className="flex items-center flex-wrap gap-3">
+                  {isNum(totalScore) && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        Điểm tổng
+                      </span>
+                      <span
+                        style={getScoreBadgeStyle(totalScore)}
+                        className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                      >
+                        {totalScore} / 100
+                      </span>
+                    </div>
+                  )}
+
+                  {isNum(ad.accuracyScore) && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        Accuracy
+                      </span>
+                      <span
+                        style={getScoreBadgeStyle(ad.accuracyScore)}
+                        className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                      >
+                        {round1(ad.accuracyScore)}
+                      </span>
+                    </div>
+                  )}
+
+                  {isNum(ad.pitchSimilarityScore) && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        Pitch
+                      </span>
+                      <span
+                        style={getScoreBadgeStyle(ad.pitchSimilarityScore)}
+                        className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                      >
+                        {round1(ad.pitchSimilarityScore)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {ad.feedback && (
+                  <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                    {ad.feedback}
+                  </p>
+                )}
+
+                {/* Word-level Accuracy Breakdown */}
+                <div className="pt-1 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Accuracy theo từng chữ
+                  </div>
+                  <AzureAccuracyView
+                    detail={ad}
+                    line={line}
+                    onHoverTooltip={setTooltip}
+                  />
+                </div>
+
+                {/* Pitch Contour DTW Chart */}
+                <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Pitch contour (căn DTW)</span>
+                  </div>
+                  <PitchContourChart detail={ad} onHoverTooltip={setTooltip} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        !attemptDetail?.isSkipped && (
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 p-4 text-xs text-slate-500 dark:text-slate-400">
+            Câu này chưa có dữ liệu đánh giá chi tiết.
+          </div>
+        )
       )}
     </div>
   );

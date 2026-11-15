@@ -25,6 +25,7 @@ interface Step2MaterialCreatorProps {
   segments: SubtitleItem[];
   isLoadingSegments?: boolean;
   speakers: SpeakerDto[];
+  existingMaterialNames?: string[];
   onRefreshMaterials: () => void;
 }
 
@@ -34,17 +35,57 @@ export function Step2MaterialCreator({
   segments,
   isLoadingSegments = false,
   speakers,
+  existingMaterialNames = [],
   onRefreshMaterials,
 }: Step2MaterialCreatorProps) {
   const videoId = video?.id || null;
 
   const [materialName, setMaterialName] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [nameTouched, setNameTouched] = useState(false);
   const [startSegId, setStartSegId] = useState<string>("");
   const [endSegId, setEndSegId] = useState<string>("");
   const [pickStep, setPickStep] = useState<"start" | "end">("start");
   const [selectedSpeakerIds, setSelectedSpeakerIds] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const validateMaterialName = (rawValue: string): string | null => {
+    const trimmed = rawValue.trim();
+    if (!trimmed) {
+      return "Vui lòng nhập tên trích đoạn.";
+    }
+    if (trimmed.length < 3) {
+      return "Tên trích đoạn cần có ít nhất 3 ký tự.";
+    }
+    if (trimmed.length > 100) {
+      return "Tên trích đoạn không được vượt quá 100 ký tự.";
+    }
+    if (
+      !/[a-zA-Z0-9\u00C0-\u024F\u1E00-\u1EFF\u3040-\u309F\u30A0-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uFF00-\uFFEF]/.test(
+        trimmed
+      )
+    ) {
+      return "Tên trích đoạn phải chứa ít nhất một chữ cái hoặc chữ số.";
+    }
+    const lower = trimmed.toLowerCase();
+    if (
+      existingMaterialNames.some(
+        (existing) => existing.trim().toLowerCase() === lower
+      )
+    ) {
+      return "Tên trích đoạn này đã tồn tại trong video. Vui lòng chọn tên khác.";
+    }
+    return null;
+  };
+
+  // Reset form errors when switching video
+  useEffect(() => {
+    setMaterialName("");
+    setNameError(null);
+    setNameTouched(false);
+    setFormError(null);
+  }, [videoId]);
 
   // Reset & initialize segment range when switching videos or receiving segments
   useEffect(() => {
@@ -190,10 +231,12 @@ export function Step2MaterialCreator({
     }
 
     const trimmedName = materialName.trim();
-    if (trimmedName.length > 100) {
-      const msg = "Tên trích đoạn không được vượt quá 100 ký tự.";
-      setFormError(msg);
-      toast.error(msg);
+    const materialNameErr = validateMaterialName(materialName);
+    if (materialNameErr) {
+      setNameTouched(true);
+      setNameError(materialNameErr);
+      setFormError(materialNameErr);
+      toast.error(materialNameErr);
       return;
     }
 
@@ -206,13 +249,8 @@ export function Step2MaterialCreator({
 
     try {
       setIsSubmitting(true);
-      const title =
-        trimmedName ||
-        `Trích đoạn (${segments[si]?.sequence || si + 1} - ${
-          segments[ei]?.sequence || ei + 1
-        })`;
       await shadowingApi.createShadowingMaterial(videoId, {
-        name: title,
+        name: trimmedName,
         startTranscriptSegmentId: startSegId,
         endTranscriptSegmentId: endSegId,
         speakerIds: selectedSpeakerIds,
@@ -220,6 +258,8 @@ export function Step2MaterialCreator({
 
       toast.success("Đã tạo trích đoạn. Hệ thống đang tiến hành bóc tách...");
       setMaterialName("");
+      setNameError(null);
+      setNameTouched(false);
       setFormError(null);
       onRefreshMaterials();
     } catch (err: unknown) {
@@ -321,19 +361,64 @@ export function Step2MaterialCreator({
       {/* Form: Create Material */}
       <form
         onSubmit={handleCreateMaterial}
+        noValidate
         className="space-y-4 p-4 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800"
       >
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Tên trích đoạn (Tùy chọn)
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="material-name-input"
+              className="text-xs font-semibold text-slate-700 dark:text-slate-300"
+            >
+              Tên trích đoạn <span className="text-rose-500">*</span>
+            </label>
+            <span
+              className={cn(
+                "text-[11px] font-medium tabular-nums",
+                materialName.trim().length > 100
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-slate-400"
+              )}
+            >
+              {materialName.trim().length}/100
+            </span>
+          </div>
           <input
+            id="material-name-input"
             type="text"
             value={materialName}
-            onChange={(e) => setMaterialName(e.target.value)}
+            maxLength={120}
+            aria-invalid={Boolean(nameError)}
+            aria-describedby={nameError ? "material-name-error" : undefined}
+            onChange={(e) => {
+              const val = e.target.value;
+              setMaterialName(val);
+              if (nameTouched) {
+                setNameError(validateMaterialName(val));
+              }
+              if (formError) setFormError(null);
+            }}
+            onBlur={() => {
+              setNameTouched(true);
+              setNameError(validateMaterialName(materialName));
+            }}
             placeholder="Ví dụ: Hội thoại chào hỏi mở đầu..."
-            className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+            className={cn(
+              "w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors",
+              nameError
+                ? "border-rose-400 dark:border-rose-500/70 focus:ring-rose-400/40"
+                : "border-slate-200 dark:border-slate-700 focus:ring-[#5B8267]"
+            )}
           />
+          {nameError && (
+            <p
+              id="material-name-error"
+              className="text-[11px] font-medium text-rose-600 dark:text-rose-400 flex items-center gap-1"
+            >
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{nameError}</span>
+            </p>
+          )}
         </div>
 
         {/* Visual Watch-Style Transcript Segments Range Picker */}

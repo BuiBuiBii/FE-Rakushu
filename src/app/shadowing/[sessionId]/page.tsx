@@ -51,7 +51,7 @@ import {
   RoomPracticeConsole,
   RoomRealtimeFeed,
   RealtimeFeedEvent,
-  RoomAssessments,
+  useSessionAssessments,
 } from "@/components/shadowing/room";
 
 export default function ShadowingRoomPage() {
@@ -737,6 +737,22 @@ export default function ShadowingRoomPage() {
     );
   }, [session, roleLines, progressMap]);
 
+  // Single-fetch (zero polling) pronunciation assessments for all members once session completes
+  const {
+    assessmentsByMember,
+    refreshAllAssessments,
+    isAnyLoading: isLoadingAssessments,
+  } = useSessionAssessments({
+    sessionId,
+    isVisible: isAllDialogueCompleted,
+    members,
+    progressMap,
+    myMember,
+    myAttempt: attempt,
+    allAttempts,
+    currentUserId,
+  });
+
   // Auto-seek video when current line changes
   useEffect(() => {
     if (autoSeek && currentLine && videoRef.current) {
@@ -1077,7 +1093,7 @@ export default function ShadowingRoomPage() {
       {/* 2. Main Two-Column Studio Layout */}
       <div className="flex-1 w-full p-4 sm:p-5 lg:p-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-          {/* Left Column (6 cols = 50% width): Half-Screen Video Player, Assessments, Realtime Logs */}
+          {/* Left Column (6 cols = 50% width): Half-Screen Video Player, Realtime Logs */}
           <div className="lg:col-span-6 space-y-4">
             {/* Half-Screen Video Player */}
             <RoomVideoSync
@@ -1087,22 +1103,6 @@ export default function ShadowingRoomPage() {
               autoSeek={autoSeek}
               onAutoSeekChange={setAutoSeek}
               onTimeUpdate={handleTimeUpdate}
-            />
-
-            {/* AI Pronunciation Assessment & Pitch Contour (Shown when all lines completed, zero polling) */}
-            <RoomAssessments
-              sessionId={sessionId}
-              isVisible={isAllDialogueCompleted}
-              members={members}
-              roles={roles}
-              roleLines={roleLines}
-              progressMap={progressMap}
-              myMember={myMember}
-              myAttempt={attempt}
-              allAttempts={allAttempts}
-              currentUserId={currentUserId}
-              onPlayAudioUrl={handlePlayAudioUrl}
-              onPlayOriginalLine={(line) => handlePlayLine(line, "orig")}
             />
 
             {/* Realtime Activity Feed */}
@@ -1145,7 +1145,13 @@ export default function ShadowingRoomPage() {
             />
 
             {/* Unified Tabbed Panel: Danh sách câu thoại & Tiến độ (Mặc định) | Lời thoại đồng bộ */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col overflow-hidden h-[460px] lg:h-[560px] xl:h-[620px]">
+            <div
+              className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col overflow-hidden ${
+                isAllDialogueCompleted
+                  ? "h-[520px] lg:h-[620px] xl:h-[680px]"
+                  : "h-[460px] lg:h-[560px] xl:h-[620px]"
+              }`}
+            >
               {/* Option Tabs Header */}
               <div className="p-2.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex-none">
                 <div className="w-full flex items-center p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 gap-1">
@@ -1203,6 +1209,13 @@ export default function ShadowingRoomPage() {
                   onPlayLine={handlePlayLine}
                   onPlayExtra={handlePlayExtra}
                   onSeekTo={handleSegmentClick}
+                  isAllDialogueCompleted={isAllDialogueCompleted}
+                  myMember={myMember}
+                  currentUserId={currentUserId}
+                  assessmentsByMember={assessmentsByMember}
+                  isLoadingAssessments={isLoadingAssessments}
+                  onRefreshAssessments={refreshAllAssessments}
+                  onPlayAudioUrl={handlePlayAudioUrl}
                 />
               ) : (
                 <RoomTranscriptSync

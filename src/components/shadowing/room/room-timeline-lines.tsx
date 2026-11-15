@@ -1,20 +1,41 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import { ListOrdered, Play, Volume2, Mic } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ListOrdered,
+  Play,
+  Volume2,
+  Mic,
+  ChevronRight,
+  RefreshCw,
+  Award,
+  Sparkles,
+  AlertCircle,
+} from "lucide-react";
 import { ShadowingRoleLineDto } from "@/types/shadowing";
 import {
   ShadowingSessionMemberDto,
   SessionRoleDto,
   SessionProgressLineDto,
 } from "@/types/shadowing-session";
+import { AttemptDetailDto, AssessmentDetailDto } from "@/types/shadowing-attempt";
 import {
   TimelineItem,
   formatDuration,
   getRoleColor,
   isSameId,
+  normalizeState,
   STATE_DISPLAY,
 } from "./room-utils";
+import {
+  MemberAssessmentEntry,
+  LineAssessmentDetailPanel,
+  getDetailTotalScore,
+  getScoreBadgeStyle,
+  getAttemptStatusBadge,
+  isNum,
+  round1,
+} from "./room-assessments";
 
 interface RoomTimelineLinesProps {
   timelineItems: TimelineItem[];
@@ -26,6 +47,13 @@ interface RoomTimelineLinesProps {
   onPlayExtra: (item: TimelineItem) => void;
   onSeekTo: (seconds: number) => void;
   embedded?: boolean;
+  isAllDialogueCompleted?: boolean;
+  myMember?: ShadowingSessionMemberDto;
+  currentUserId?: string | null;
+  assessmentsByMember?: Map<string, MemberAssessmentEntry>;
+  isLoadingAssessments?: boolean;
+  onRefreshAssessments?: () => void;
+  onPlayAudioUrl?: (url: string, who: string, text?: string | null) => void;
 }
 
 export function RoomTimelineLines({
@@ -38,8 +66,19 @@ export function RoomTimelineLines({
   onPlayExtra,
   onSeekTo,
   embedded = false,
+  isAllDialogueCompleted = false,
+  myMember,
+  currentUserId = null,
+  assessmentsByMember,
+  isLoadingAssessments = false,
+  onRefreshAssessments,
+  onPlayAudioUrl,
 }: RoomTimelineLinesProps) {
   const currentLineRef = useRef<HTMLDivElement | null>(null);
+  const prevCompletedRef = useRef<boolean>(false);
+
+  const [filterMode, setFilterMode] = useState<string>("all");
+  const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
 
   useEffect(() => {
     if (currentLineRef.current) {
@@ -50,16 +89,410 @@ export function RoomTimelineLines({
     }
   }, [currentLineId]);
 
-  let roleCounter = 0;
+  const isMemberMine = (m?: ShadowingSessionMemberDto | null) =>
+    Boolean(
+      m &&
+        ((myMember?.id && isSameId(m.id, myMember.id)) ||
+          isSameId(m.user?.id, currentUserId))
+    );
+
+  // Annotate role items with their 1-based script index and owner member
+  const roleEntries = useMemo(() => {
+    let idx = 0;
+    return timelineItems
+      .filter((item) => item.kind === "role" && Boolean(item.line))
+      .map((item) => {
+        idx += 1;
+        const line = item.line!;
+        const prog = progressMap.get(line.id);
+        const ownerMember =
+          members.find((m) =>
+            isSameId(m.shadowingRoleId || m.role?.id, line.shadowingRoleId)
+          ) ||
+          members.find(
+            (m) =>
+              prog?.memberId &&
+              (isSameId(m.id, prog.memberId) || isSameId(m.user?.id, prog.memberId))
+          );
+        return {
+          item,
+          line,
+          lineNumber: idx,
+          prog,
+          ownerMember: ownerMember || null,
+          mine: isMemberMine(ownerMember),
+        };
+      });
+  }, [timelineItems, members, progressMap, myMember?.id, currentUserId]);
+
+  const roleNumberMap = useMemo(() => {
+    const map = new Map<string, number>();
+    roleEntries.forEach((e) => map.set(e.line.id, e.lineNumber));
+    return map;
+  }, [roleEntries]);
+
+  const hasOwnLines = useMemo(
+    () => roleEntries.some((e) => e.mine),
+    [roleEntries]
+  );
+
+  // Auto-filter to the current user's lines once all dialogue completes
+  useEffect(() => {
+    if (isAllDialogueCompleted && !prevCompletedRef.current) {
+      setSelectedLineId(null);
+      setFilterMode(hasOwnLines ? "mine" : "all");
+    } else if (!isAllDialogueCompleted && prevCompletedRef.current) {
+      setSelectedLineId(null);
+      setFilterMode("all");
+    }
+    prevCompletedRef.current = isAllDialogueCompleted;
+  }, [isAllDialogueCompleted, hasOwnLines]);
+
+  const otherMembersWithLines = useMemo(() => {
+    const seen = new Set<string>();
+    const list: { member: ShadowingSessionMemberDto; count: number }[] = [];
+    roleEntries.forEach((e) => {
+      if (!e.ownerMember || e.mine) return;
+      if (seen.has(e.ownerMember.id)) return;
+      seen.add(e.ownerMember.id);
+      const count = roleEntries.filter((x) =>
+        isSameId(x.ownerMember?.id, e.ownerMember?.id)
+      ).length;
+      list.push({ member: e.ownerMember, count });
+    });
+    return list;
+  }, [roleEntries]);
+
+  const ownLineCount = useMemo(
+    () => roleEntries.filter((e) => e.mine).length,
+    [roleEntries]
+  );
+
+  // Filtered role entries for step-by-step detail navigation
+  const filteredRoleEntries = useMemo(() => {
+    if (!isAllDialogueCompleted || filterMode === "all") return roleEntries;
+    if (filterMode === "mine") return roleEntries.filter((e) => e.mine);
+    return roleEntries.filter((e) => isSameId(e.ownerMember?.id, filterMode));
+  }, [isAllDialogueCompleted, filterMode, roleEntries]);
+
+  // Timeline items matching current filter
+  const visibleTimelineItems = useMemo(() => {
+    if (!isAllDialogueCompleted || filterMode === "all") return timelineItems;
+    const allowedLineIds = new Set(filteredRoleEntries.map((e) => e.line.id));
+    return timelineItems.filter(
+      (item) => item.kind === "role" && item.line && allowedLineIds.has(item.line.id)
+    );
+  }, [isAllDialogueCompleted, filterMode, timelineItems, filteredRoleEntries]);
+
+  // Resolve assessment data for a line via its ownerMember
+  const getLineAssessmentInfo = (
+    lineId: string,
+    ownerMember?: ShadowingSessionMemberDto | null
+  ): {
+    memberEntry?: MemberAssessmentEntry;
+    attemptDetail: AttemptDetailDto | null;
+    matchingDetails: AssessmentDetailDto[];
+    primaryAd: AssessmentDetailDto | null;
+    totalScore: number | null;
+  } => {
+    if (!ownerMember || !assessmentsByMember) {
+      return {
+        attemptDetail: null,
+        matchingDetails: [],
+        primaryAd: null,
+        totalScore: null,
+      };
+    }
+    const memberEntry = assessmentsByMember.get(ownerMember.id);
+    const data = memberEntry?.data;
+    if (!data) {
+      return {
+        memberEntry,
+        attemptDetail: null,
+        matchingDetails: [],
+        primaryAd: null,
+        totalScore: null,
+      };
+    }
+    const attemptDetail =
+      (data.details?.items || []).find((d) => isSameId(d.roleLineId, lineId)) || null;
+    const matchingDetails: AssessmentDetailDto[] = [];
+    if (attemptDetail) {
+      (data.assessments || []).forEach((asm) => {
+        (asm.details || []).forEach((ad) => {
+          if (isSameId(ad.attemptDetailId, attemptDetail.id)) {
+            matchingDetails.push(ad);
+          }
+        });
+      });
+    }
+    const primaryAd = matchingDetails[matchingDetails.length - 1] || null;
+    return {
+      memberEntry,
+      attemptDetail,
+      matchingDetails,
+      primaryAd,
+      totalScore: getDetailTotalScore(primaryAd),
+    };
+  };
+
+  // Active target member for single-member Overall score banner
+  const focusedMember = useMemo(() => {
+    if (!isAllDialogueCompleted) return null;
+    if (filterMode === "mine") return myMember || null;
+    if (filterMode !== "all") {
+      return members.find((m) => isSameId(m.id, filterMode)) || null;
+    }
+    return null;
+  }, [isAllDialogueCompleted, filterMode, myMember, members]);
+
+  // Selected line entry for Step 2 (AssessmentDetail) view
+  const selectedStepIndex = useMemo(() => {
+    if (!selectedLineId) return -1;
+    return filteredRoleEntries.findIndex((e) => isSameId(e.line.id, selectedLineId));
+  }, [selectedLineId, filteredRoleEntries]);
+
+  const selectedEntry =
+    selectedStepIndex >= 0 ? filteredRoleEntries[selectedStepIndex] : null;
+
+  // Step 2: Replace list with selected line's AssessmentDetail
+  if (isAllDialogueCompleted && selectedEntry) {
+    const info = getLineAssessmentInfo(
+      selectedEntry.line.id,
+      selectedEntry.ownerMember
+    );
+    const roleName = roles.find((r) =>
+      isSameId(r.id, selectedEntry.line.shadowingRoleId)
+    )?.speakerName;
+
+    return (
+      <LineAssessmentDetailPanel
+        line={selectedEntry.line}
+        lineNumber={selectedEntry.lineNumber}
+        ownerMember={selectedEntry.ownerMember}
+        roleName={roleName}
+        isMine={selectedEntry.mine}
+        attemptDetail={info.attemptDetail}
+        matchingDetails={info.matchingDetails}
+        isLoading={Boolean(info.memberEntry?.loading)}
+        error={info.memberEntry?.error || null}
+        currentStepIndex={selectedStepIndex}
+        totalSteps={filteredRoleEntries.length}
+        onBack={() => setSelectedLineId(null)}
+        onPrevStep={() => {
+          if (selectedStepIndex > 0) {
+            setSelectedLineId(filteredRoleEntries[selectedStepIndex - 1].line.id);
+          }
+        }}
+        onNextStep={() => {
+          if (selectedStepIndex < filteredRoleEntries.length - 1) {
+            setSelectedLineId(filteredRoleEntries[selectedStepIndex + 1].line.id);
+          }
+        }}
+        onPlayAudioUrl={onPlayAudioUrl}
+        onPlayOriginalLine={(line) => onPlayLine(line, "orig")}
+      />
+    );
+  }
+
+  // Members shown in "all" Overall score strip
+  const assessedMembersList = members.filter((m) =>
+    roleEntries.some((e) => isSameId(e.ownerMember?.id, m.id))
+  );
+
+  const focusedEntry = focusedMember
+    ? assessmentsByMember?.get(focusedMember.id)
+    : undefined;
+  const focusedAssessments = focusedEntry?.data?.assessments || [];
+  const focusedLatestAsm =
+    focusedAssessments[focusedAssessments.length - 1] || null;
+  const focusedStatus = focusedEntry?.data?.attempt?.status;
+  const focusedStatusBadge = focusedStatus
+    ? getAttemptStatusBadge(focusedStatus)
+    : null;
 
   const content = (
     <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5 scrollbar-thin">
-      {timelineItems.length === 0 ? (
+      {/* Merged Assessment Overall & Auto-Filter Bar (shown once dialogue completes) */}
+      {isAllDialogueCompleted && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-3 space-y-2.5">
+          {/* Filter Pills + Manual Refresh */}
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {hasOwnLines && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedLineId(null);
+                    setFilterMode("mine");
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                    filterMode === "mine"
+                      ? "bg-[#5B8267] text-white shadow-sm"
+                      : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  Câu của bạn ({ownLineCount})
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedLineId(null);
+                  setFilterMode("all");
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                  filterMode === "all"
+                    ? "bg-[#5B8267] text-white shadow-sm"
+                    : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                }`}
+              >
+                Tất cả ({roleEntries.length})
+              </button>
+
+              {otherMembersWithLines.map(({ member, count }) => (
+                <button
+                  key={member.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedLineId(null);
+                    setFilterMode(member.id);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                    isSameId(filterMode, member.id)
+                      ? "bg-[#5B8267] text-white shadow-sm"
+                      : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  {member.user?.fullName || member.role?.speakerName || "Thành viên"} ({count})
+                </button>
+              ))}
+            </div>
+
+            {onRefreshAssessments && (
+              <button
+                type="button"
+                disabled={isLoadingAssessments}
+                onClick={onRefreshAssessments}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-3 h-3 ${isLoadingAssessments ? "animate-spin" : ""}`}
+                />
+                <span>{isLoadingAssessments ? "Đang tải..." : "Tải đánh giá"}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Overall Score Summary */}
+          {focusedMember ? (
+            <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 dark:text-slate-100">
+                    <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Đánh giá phát âm</span>
+                  </span>
+
+                  {focusedLatestAsm && isNum(focusedLatestAsm.overallScore) && (
+                    <span
+                      style={getScoreBadgeStyle(focusedLatestAsm.overallScore)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-extrabold text-slate-900 dark:text-slate-100"
+                    >
+                      <Award className="w-3.5 h-3.5" />
+                      <span>Overall: {round1(focusedLatestAsm.overallScore)} / 100</span>
+                    </span>
+                  )}
+
+                  {focusedStatusBadge && (
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${focusedStatusBadge.className}`}
+                    >
+                      {focusedStatusBadge.label}
+                    </span>
+                  )}
+                </div>
+
+                {focusedEntry?.loading && (
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Đang tải kết quả...
+                  </span>
+                )}
+              </div>
+
+              {focusedEntry?.error && (
+                <div className="flex items-start gap-1.5 text-[11px] text-rose-600 dark:text-rose-400">
+                  <AlertCircle className="w-3.5 h-3.5 flex-none mt-0.5" />
+                  <span>{focusedEntry.error}</span>
+                </div>
+              )}
+
+              {focusedLatestAsm?.overallFeedback && (
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {focusedLatestAsm.overallFeedback}
+                </p>
+              )}
+
+              {focusedEntry?.data &&
+                !focusedEntry.loading &&
+                focusedAssessments.length === 0 && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {normalizeState(focusedEntry.data.attempt?.status) === "Cancelled"
+                      ? "Lượt luyện tập đã bị huỷ nên không có kết quả đánh giá."
+                      : "Chưa có điểm Overall. Bấm “Tải đánh giá” để cập nhật kết quả mới nhất."}
+                  </p>
+                )}
+            </div>
+          ) : (
+            assessedMembersList.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <Award className="w-3.5 h-3.5 text-[#5B8267]" />
+                  <span>Overall:</span>
+                </span>
+                {assessedMembersList.map((m) => {
+                  const entry = assessmentsByMember?.get(m.id);
+                  const latestAsm =
+                    entry?.data?.assessments?.[entry.data.assessments.length - 1];
+                  const mine = isMemberMine(m);
+                  const name = m.user?.fullName || m.role?.speakerName || "Thành viên";
+                  return (
+                    <span
+                      key={m.id}
+                      style={
+                        latestAsm && isNum(latestAsm.overallScore)
+                          ? getScoreBadgeStyle(latestAsm.overallScore)
+                          : undefined
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+                    >
+                      <span>
+                        {name}
+                        {mine ? " (Bạn)" : ""}:
+                      </span>
+                      <span>
+                        {entry?.loading
+                          ? "..."
+                          : latestAsm && isNum(latestAsm.overallScore)
+                            ? `${round1(latestAsm.overallScore)}/100`
+                            : "Chờ chấm"}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+            )
+          )}
+        </div>
+      )}
+
+      {visibleTimelineItems.length === 0 ? (
         <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
-          Chưa có danh sách câu thoại trong bài tập này.
+          Chưa có câu thoại phù hợp với bộ lọc hiện tại.
         </div>
       ) : (
-        timelineItems.map((item) => {
+        visibleTimelineItems.map((item) => {
           if (item.kind === "extra" && item.segment) {
             const seg = item.segment;
             const spkName =
@@ -114,7 +547,7 @@ export function RoomTimelineLines({
 
           // Role line
           const line = item.line!;
-          roleCounter++;
+          const lineNumber = roleNumberMap.get(line.id) || 0;
           const prog = progressMap.get(line.id);
           const rawState = prog?.state || "Pending";
           const isCurrent = isSameId(line.id, currentLineId);
@@ -131,11 +564,21 @@ export function RoomTimelineLines({
                 (isSameId(m.id, prog.memberId) || isSameId(m.user?.id, prog.memberId))
             );
 
+          const assessInfo = isAllDialogueCompleted
+            ? getLineAssessmentInfo(line.id, ownerMember)
+            : null;
+          const primaryAd = assessInfo?.primaryAd || null;
+          const accScore = primaryAd?.accuracyScore;
+          const pitchScore = primaryAd?.pitchSimilarityScore;
+          const lineTotalScore = assessInfo?.totalScore ?? null;
+
           const memberAudioUrl =
-            rawState === "Completed" &&
-            prog?.detail &&
-            !prog.detail.isSkipped &&
-            prog.detail.audioUrl;
+            (rawState === "Completed" &&
+              prog?.detail &&
+              !prog.detail.isSkipped &&
+              prog.detail.audioUrl) ||
+            (!assessInfo?.attemptDetail?.isSkipped && assessInfo?.attemptDetail?.audioUrl) ||
+            "";
 
           const stateInfo = isCurrent
             ? STATE_DISPLAY.Current
@@ -155,7 +598,7 @@ export function RoomTimelineLines({
             >
               {/* Index number */}
               <span className="text-xs font-semibold text-slate-400 w-5 text-right flex-none pt-0.5">
-                #{roleCounter}
+                #{lineNumber}
               </span>
 
               {/* Body */}
@@ -179,16 +622,24 @@ export function RoomTimelineLines({
                   <span>{formatDuration(item.start)}</span>
                 </div>
 
-                {/* Play audio buttons */}
+                {/* Play audio + Detail buttons */}
                 <div className="flex items-center gap-2 mt-2 flex-wrap">
                   {memberAudioUrl && (
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onPlayLine(line, "default");
+                        if (prog?.detail?.audioUrl) {
+                          onPlayLine(line, "default");
+                        } else if (onPlayAudioUrl) {
+                          onPlayAudioUrl(
+                            memberAudioUrl,
+                            ownerMember?.user?.fullName || "thành viên",
+                            line.text
+                          );
+                        }
                       }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] transition-colors"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] transition-colors cursor-pointer"
                     >
                       <Mic className="w-3 h-3" />
                       <span>Bản thu của {ownerMember?.user?.fullName || "thành viên"}</span>
@@ -201,20 +652,69 @@ export function RoomTimelineLines({
                       e.stopPropagation();
                       onPlayLine(line, "orig");
                     }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
                   >
                     <Volume2 className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                     <span>{line.audioUrl ? "Âm thanh mẫu" : "Đoạn video gốc"}</span>
                   </button>
+
+                  {isAllDialogueCompleted && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedLineId(line.id);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-[#5B8267]/40 bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:text-[#78A885] transition-colors cursor-pointer"
+                    >
+                      <span>Chi tiết</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* State Tag */}
-              <span
-                className={`text-[11px] px-2.5 py-0.5 rounded-full border flex-none ${stateInfo.badgeClass}`}
-              >
-                {stateInfo.label}
-              </span>
+              {/* Right Column: State Tag + Merged Line Assessment Score */}
+              <div className="flex flex-col items-end gap-1.5 flex-none">
+                <span
+                  className={`text-[11px] px-2.5 py-0.5 rounded-full border ${stateInfo.badgeClass}`}
+                >
+                  {stateInfo.label}
+                </span>
+
+                {isAllDialogueCompleted && (
+                  assessInfo?.memberEntry?.loading && !isNum(lineTotalScore) ? (
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                      Đang tải điểm...
+                    </span>
+                  ) : isNum(lineTotalScore) ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedLineId(line.id);
+                      }}
+                      className="flex flex-col items-end gap-0.5 cursor-pointer group"
+                      title="Xem chi tiết đánh giá câu này"
+                    >
+                      <span
+                        style={getScoreBadgeStyle(lineTotalScore)}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:ring-2 group-hover:ring-[#5B8267]/30 transition-all"
+                      >
+                        <span>{lineTotalScore}</span>
+                        <span className="text-[10px] font-medium opacity-75">/ 100</span>
+                      </span>
+                      {(isNum(accScore) || isNum(pitchScore)) && (
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {isNum(accScore) ? `Acc ${round1(accScore)}` : ""}
+                          {isNum(accScore) && isNum(pitchScore) ? " · " : ""}
+                          {isNum(pitchScore) ? `Pitch ${round1(pitchScore)}` : ""}
+                        </span>
+                      )}
+                    </button>
+                  ) : null
+                )}
+              </div>
             </div>
           );
         })

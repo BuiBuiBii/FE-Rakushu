@@ -499,6 +499,9 @@ export default function CreateShadowingSessionPage() {
               segments={segments}
               isLoadingSegments={isLoadingSegments}
               speakers={speakers}
+              existingMaterialNames={materials
+                .map((m) => m.name || "")
+                .filter(Boolean)}
               onRefreshMaterials={() =>
                 selectedVideo && fetchMaterials(selectedVideo.id)
               }
