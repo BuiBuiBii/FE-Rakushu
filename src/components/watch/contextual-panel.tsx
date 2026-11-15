@@ -401,15 +401,34 @@ export function ContextualPanel({
         return next;
       });
 
-      const srsItemId =
+      let targetSrsItemId =
         savedItemMap.get(targetId) ||
         savedItemMap.get(meaningId) ||
         savedItemMap.get(currentToken.kanji);
+
+      // Nếu chưa có savedItemId trong map cục bộ (ví dụ sau khi F5), truy vấn nhanh từ Backend
+      if (!targetSrsItemId) {
+        try {
+          const items = await srsApi.getSavedItems({ pageSize: 100 });
+          const matched = items.find(
+            (it) =>
+              (meaningId && (it.meaningId === meaningId || it.knowledgeMeaningId === meaningId)) ||
+              (targetId && it.learningUnitId === targetId) ||
+              (currentToken.kanji && it.expression === currentToken.kanji)
+          );
+          if (matched?.id) {
+            targetSrsItemId = matched.id;
+          }
+        } catch (fetchErr) {
+          console.warn("Không thể tải danh sách SRS để tìm savedItemId cần gỡ bỏ:", fetchErr);
+        }
+      }
+
       let deleteSucceeded = true;
 
-      if (srsItemId && !srsItemId.startsWith("tok-") && !srsItemId.startsWith("lu-")) {
+      if (targetSrsItemId && !targetSrsItemId.startsWith("tok-") && !targetSrsItemId.startsWith("lu-")) {
         try {
-          await srsApi.deleteSavedItem(srsItemId);
+          await srsApi.deleteSavedItem(targetSrsItemId);
           setSavedItemMap((prev) => {
             const next = new Map(prev);
             next.delete(targetId);
