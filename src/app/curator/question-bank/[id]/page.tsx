@@ -32,7 +32,7 @@ import {
 import { QuestionDeleteModal } from "@/components/curator/question-bank/question-delete-modal";
 import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
-import { BasicMarkdownEditor } from "@/components/common/basic-markdown-editor";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 export default function CuratorQuestionDetailPage() {
@@ -678,11 +678,13 @@ export default function CuratorQuestionDetailPage() {
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 Giải thích ngữ pháp (Tùy chọn)
               </label>
-              <BasicMarkdownEditor
-                rows={6}
+              <RichTextEditor
                 value={explanation}
                 onChange={setExplanation}
                 placeholder="Giải thích tại sao đáp án này đúng, lưu ý cách dùng từ..."
+                minHeight="120px"
+                maxHeight="320px"
+                disableLinks
               />
             </div>
           </form>

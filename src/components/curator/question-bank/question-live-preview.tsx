@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { resolveQuestionType } from "@/types/question-bank";
 import { SelectedMediaPreview } from "./selected-media-preview";
-import { SafeMarkdownView } from "@/components/common/safe-markdown-view";
+import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 import { cn } from "@/lib/utils";
 
 interface QuestionLivePreviewProps {
@@ -256,7 +256,7 @@ export function QuestionLivePreview({
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#5B8267] dark:text-emerald-400 mb-1">
                 <span>💡 Phân tích đáp án:</span>
               </div>
-              <SafeMarkdownView content={explanation} />
+              <RichTextViewer content={explanation} stripLinks compact />
             </div>
           </div>
         )}

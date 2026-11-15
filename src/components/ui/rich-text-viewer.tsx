@@ -8,15 +8,24 @@ export interface RichTextViewerProps {
   emptyText?: string;
   className?: string;
   compact?: boolean;
+  stripLinks?: boolean;
 }
 
-// Simple safety sanitizer to prevent script execution & dangerous protocols
-function sanitizeHtml(html: string): string {
+// Simple safety sanitizer to prevent script execution, dangerous media & dangerous protocols
+function sanitizeHtml(html: string, stripLinks: boolean = false): string {
   if (!html) return "";
-  return html
+  let clean = html
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
+    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, "")
+    .replace(/<video\b[^<]*(?:(?!<\/video>)<[^<]*)*<\/video>/gi, "")
+    .replace(/<img\b[^>]*>/gi, "")
     .replace(/on\w+\s*=\s*["'][^"']*["']/gi, "")
     .replace(/javascript:/gi, "#");
+
+  if (stripLinks) {
+    clean = clean.replace(/<a\b[^>]*>(.*?)<\/a>/gi, "$1");
+  }
+  return clean;
 }
 
 export function RichTextViewer({
@@ -24,16 +33,30 @@ export function RichTextViewer({
   emptyText = "Chưa có mô tả chi tiết.",
   className = "",
   compact = false,
+  stripLinks = false,
 }: RichTextViewerProps) {
   const isHtml = useMemo(() => {
     if (!content) return false;
     return /<[a-z][\s\S]*>/i.test(content);
   }, [content]);
 
+  // Supports both standard HTML (from TipTap) and legacy basic Markdown (e.g. **bold**)
   const sanitized = useMemo(() => {
-    if (!content || !isHtml) return "";
-    return sanitizeHtml(content);
-  }, [content, isHtml]);
+    if (!content) return "";
+    if (isHtml) {
+      return sanitizeHtml(content, stripLinks);
+    }
+    // Convert basic markdown tags if present in plain text
+    if (/\*\*|~~|<u>|\*|`/.test(content)) {
+      const converted = content
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/~~([^~]+)~~/g, "<s>$1</s>")
+        .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+        .replace(/`([^`]+)`/g, "<code>$1</code>");
+      return sanitizeHtml(converted, stripLinks);
+    }
+    return "";
+  }, [content, isHtml, stripLinks]);
 
   const isEmpty = useMemo(() => {
     if (!content) return true;
@@ -55,8 +78,8 @@ export function RichTextViewer({
     );
   }
 
-  // HTML Rich Text Render
-  if (isHtml) {
+  // HTML or Formatted Rich Text Render
+  if (isHtml || sanitized) {
     return (
       <div
         className={`rakushu-rich-text ${

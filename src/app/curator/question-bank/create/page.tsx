@@ -30,7 +30,7 @@ import {
 import { QuestionTypeSelect } from "@/components/curator/question-bank/question-type-select";
 import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
-import { BasicMarkdownEditor } from "@/components/common/basic-markdown-editor";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 export default function CuratorCreateQuestionPage() {
@@ -685,11 +685,13 @@ export default function CuratorCreateQuestionPage() {
                 </div>
               </div>
 
-              <BasicMarkdownEditor
-                rows={6}
+              <RichTextEditor
                 value={explanation}
                 onChange={setExplanation}
                 placeholder="Giải thích tại sao đáp án này đúng, lưu ý cách dùng từ..."
+                minHeight="120px"
+                maxHeight="320px"
+                disableLinks
               />
             </div>
           </form>

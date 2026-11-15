@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { SrsQuizQuestion } from "@/types/srs";
 import { cn } from "@/lib/utils";
-import { SafeMarkdownView } from "@/components/common/safe-markdown-view";
+import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 
 interface AdaptiveFeedbackPanelProps {
   question: SrsQuizQuestion;
@@ -248,8 +248,9 @@ export function AdaptiveFeedbackPanel({
             </h3>
 
             {primaryExplanationText && (
-              <SafeMarkdownView
+              <RichTextViewer
                 content={primaryExplanationText}
+                stripLinks
                 className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal"
               />
             )}
@@ -264,8 +265,9 @@ export function AdaptiveFeedbackPanel({
                     <Lightbulb className="w-4 h-4" />
                     <span>Giải thích chi tiết đáp án</span>
                   </div>
-                  <SafeMarkdownView
+                  <RichTextViewer
                     content={baseExplanationText}
+                    stripLinks
                     className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"
                   />
                 </div>
