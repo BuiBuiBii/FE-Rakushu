@@ -43,7 +43,6 @@ import {
   Clock,
   WifiOff,
   ShieldAlert,
-  CheckCircle2,
   X,
   Ban,
   Play,
@@ -3189,13 +3188,6 @@ function SrsQuizContent() {
                     câu hỏi. Bạn có muốn nộp bài để xem ngay kết quả không?
                   </>
                 )}
-              </p>
-            </div>
-
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/50 text-xs text-left flex items-start gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0 mt-0.5" />
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                Hệ thống sẽ chấm điểm, cập nhật lịch ôn tập SM-2 và ưu tiên câu sai ôn lại sớm nhất.
               </p>
             </div>
 
