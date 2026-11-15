@@ -32,6 +32,7 @@ import {
 import { QuestionDeleteModal } from "@/components/curator/question-bank/question-delete-modal";
 import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
+import { BasicMarkdownEditor } from "@/components/common/basic-markdown-editor";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 export default function CuratorQuestionDetailPage() {
@@ -677,12 +678,11 @@ export default function CuratorQuestionDetailPage() {
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 Giải thích ngữ pháp (Tùy chọn)
               </label>
-              <textarea
+              <BasicMarkdownEditor
                 rows={6}
                 value={explanation}
-                onChange={(e) => setExplanation(e.target.value)}
+                onChange={setExplanation}
                 placeholder="Giải thích tại sao đáp án này đúng, lưu ý cách dùng từ..."
-                className="w-full px-4 py-3 min-h-[160px] text-xs sm:text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] leading-relaxed resize-y"
               />
             </div>
           </form>

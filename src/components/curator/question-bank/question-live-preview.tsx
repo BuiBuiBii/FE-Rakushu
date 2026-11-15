@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { resolveQuestionType } from "@/types/question-bank";
 import { SelectedMediaPreview } from "./selected-media-preview";
+import { SafeMarkdownView } from "@/components/common/safe-markdown-view";
 import { cn } from "@/lib/utils";
 
 interface QuestionLivePreviewProps {
@@ -247,13 +248,16 @@ export function QuestionLivePreview({
 
         {/* Giải thích ngữ pháp */}
         {explanation.trim() && (
-          <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
             <span className="text-[10px] uppercase font-bold text-slate-400">
               Giải thích ngữ pháp
             </span>
-            <p className="text-xs text-slate-600 dark:text-slate-300 italic bg-slate-50 dark:bg-[#18232e] p-3 rounded-xl">
-              💡 {explanation}
-            </p>
+            <div className="bg-slate-50 dark:bg-[#18232e] p-3 rounded-xl border border-slate-200/60 dark:border-slate-800/80">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#5B8267] dark:text-emerald-400 mb-1">
+                <span>💡 Phân tích đáp án:</span>
+              </div>
+              <SafeMarkdownView content={explanation} />
+            </div>
           </div>
         )}
       </div>
