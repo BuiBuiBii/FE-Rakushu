@@ -364,7 +364,7 @@ function mapQuizAttemptDtoToQuestions(
       adaptiveFeedback: {
         correctTitle: "Đang chờ biên soạn",
         correctExplanation:
-          "Từ vựng này đang được Giám tuyển (Curator) biên soạn câu hỏi chính thức.",
+          "Từ vựng này đang được Giám tuyển biên soạn câu hỏi chính thức.",
         wrongExplanation: "",
         nativeProTip: "",
         usageExampleJp: exampleJp,
@@ -703,7 +703,7 @@ function parseQuizApiError(err: any): ParsedQuizError {
     return {
       title: "Chưa có câu hỏi trong ngân hàng đề thi",
       message:
-        "Tất cả các từ vựng bạn vừa chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi (đang được Giám tuyển / Curator biên soạn).",
+        "Tất cả các từ vựng bạn vừa chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi (đang được Giám tuyển biên soạn).",
       suggestion:
         "Vui lòng quay lại Sổ tay SRS và tick chọn các từ vựng khác để làm bài nhé!",
       technicalDetail: `HTTP ${status}: ${backendDetail || "No bank questions found for the selected items."}`,
@@ -1457,7 +1457,7 @@ function SrsQuizContent() {
         }
         setQuizLoadError({
           title: "Chưa có câu hỏi trong ngân hàng đề thi",
-          message: "Các từ vựng bạn chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi (đang được Giám tuyển / Curator biên soạn).",
+          message: "Các từ vựng bạn chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi (đang được Giám tuyển biên soạn).",
           suggestion: "Vui lòng quay lại Sổ tay SRS và tick chọn các từ vựng khác để làm bài nhé!",
           type: "eligibility",
           canRetry: false,
@@ -3028,7 +3028,7 @@ function SrsQuizContent() {
                   {currentQuestion?.isSkipped ? (
                     <span className="text-amber-600 dark:text-amber-400 font-semibold inline-flex items-center gap-1.5 justify-center">
                       <Info className="w-3.5 h-3.5 shrink-0" />
-                      Từ vựng đang chờ Curator biên soạn
+                      Từ vựng đang chờ biên soạn
                     </span>
                   ) : currentAnswer ? (
                     <span className="text-[#5B8267] dark:text-emerald-400 font-bold inline-flex items-center gap-1.5 justify-center">
@@ -3082,7 +3082,7 @@ function SrsQuizContent() {
 
                   <div className="space-y-2 max-w-md">
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40">
-                      <span>Từ vựng đang chờ Curator biên soạn</span>
+                      <span>Từ vựng đang chờ biên soạn</span>
                     </div>
                     <h3 className="text-2xl sm:text-3xl font-black font-japanese text-slate-800 dark:text-slate-100 pt-1 leading-snug">
                       {currentQuestion.kanjiWord}
@@ -3093,10 +3093,7 @@ function SrsQuizContent() {
                       )}
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-normal pt-1">
-                      Từ vựng này chưa có câu hỏi chính thức trong ngân hàng đề thi. Giám tuyển (Curator) đang biên soạn và kiểm duyệt câu hỏi cho từ này.
-                    </p>
-                    <p className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 leading-normal">
-                      Hệ thống tự động bảo toàn độ vững bền trí nhớ SM-2. Bạn không cần làm câu này, hãy bấm <strong>Câu tiếp theo</strong> hoặc nộp bài ở thanh tiêu đề nhé!
+                      Từ vựng này chưa có câu hỏi chính thức trong ngân hàng đề thi. Giám tuyển đang biên soạn và kiểm duyệt câu hỏi cho từ này.
                     </p>
                   </div>
 
