@@ -197,6 +197,7 @@ export default function SrsUnifiedHubPage() {
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [filterDueOnly, setFilterDueOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [bentoPageSize, setBentoPageSize] = useState<number>(8);
   const [sortCycleOrder, setSortCycleOrder] = useState<"asc" | "desc">("asc");
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
@@ -2280,6 +2281,8 @@ export default function SrsUnifiedHubPage() {
                   sortCycleOrder={sortCycleOrder}
                   onToggleCycleSort={toggleCycleSort}
                   isDueOnlyTab={filterDueOnly}
+                  pageSize={bentoPageSize}
+                  onPageSizeChange={setBentoPageSize}
                 />
               )}
         </div>

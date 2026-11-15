@@ -40,6 +40,8 @@ interface SrsWordBentoGridProps {
   sortCycleOrder: "asc" | "desc";
   onToggleCycleSort: () => void;
   isDueOnlyTab?: boolean;
+  pageSize?: number;
+  onPageSizeChange?: (size: number) => void;
 }
 
 const DEFAULT_CARDS_PER_PAGE = 8; // Mặc định 4 cột x 2 hàng = 8 thẻ nhỏ gọn, vừa khít khung màn hình
@@ -288,9 +290,13 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   sortCycleOrder,
   onToggleCycleSort,
   isDueOnlyTab = false,
+  pageSize: propPageSize,
+  onPageSizeChange: propOnPageSizeChange,
 }) => {
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(DEFAULT_CARDS_PER_PAGE);
+  const [internalPageSize, setInternalPageSize] = useState<number>(DEFAULT_CARDS_PER_PAGE);
+
+  const pageSize = propPageSize ?? internalPageSize;
 
   const totalPages = Math.max(1, Math.ceil(words.length / pageSize));
 
@@ -301,7 +307,11 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   }, [words.length, totalPages, currentPage]);
 
   const handlePageSizeChange = (nextSize: number) => {
-    setPageSize(nextSize);
+    if (propOnPageSizeChange) {
+      propOnPageSizeChange(nextSize);
+    } else {
+      setInternalPageSize(nextSize);
+    }
     setCurrentPage(1);
   };
 
