@@ -22,6 +22,7 @@ import {
   Sparkles,
   X,
   BookOpen,
+  AlertTriangle,
 } from "lucide-react";
 import { FlashcardDeckSidebar } from "@/components/srs/flashcards/flashcard-deck-sidebar";
 import { ImmersionVideoStudio } from "@/components/srs/flashcards/immersion-video-studio";
@@ -371,6 +372,7 @@ function SrsFlashcardsContent() {
   const [isSubmittingSession, setIsSubmittingSession] = useState<boolean>(false);
   const [isCancellingSession, setIsCancellingSession] = useState<boolean>(false);
   const [showCancelModal, setShowCancelModal] = useState<boolean>(false);
+  const [showSubmitWarningModal, setShowSubmitWarningModal] = useState<boolean>(false);
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   // Đồng hồ đếm ngược 24 giờ của phiên Flashcard
@@ -1251,14 +1253,10 @@ function SrsFlashcardsContent() {
     ]
   );
 
-  // Xử lý khi bấm nút "Hoàn tất phiên học" ở header:
-  // Nộp trực tiếp khi đã đánh giá tối thiểu 1 thẻ (không hiển thị popup xác nhận)
+  // Xử lý khi bấm nút "Nộp bài / Hoàn tất" ở header:
   const handleRequestSubmitSession = () => {
     if (completedCount === 0) {
-      toast.error(
-        "Bạn chưa đánh giá thẻ nào (Quên / Khó / Dễ). Hãy đánh giá ít nhất 1 thẻ trước khi nộp nhé!",
-        { duration: 3500, id: "flashcard-incomplete-notice" }
-      );
+      setShowSubmitWarningModal(true);
       return;
     }
 
@@ -1517,31 +1515,24 @@ function SrsFlashcardsContent() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-            <div className="hidden md:inline-flex items-center gap-2 text-xs font-mono text-slate-500">
-              <span>
-                Thẻ{" "}
-                <strong className="text-slate-900 dark:text-white font-bold">
-                  {currentIndex + 1}
-                </strong>{" "}
-                / {deck.length}
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
-                Đã đánh giá: {completedCount}/{deck.length} thẻ
-              </span>
-            </div>
-
-            {/* Nút Hoàn tất & Lưu SM-2 (hỗ trợ nộp sớm chỉ với các thẻ đã đánh giá) */}
-            {completedCount > 0 && !isExpired && (
+            {/* Nút Nộp bài thi / Hoàn tất (luôn hiển thị đồng bộ với Quiz) */}
+            {!isExpired && (
               <button
                 type="button"
                 onClick={handleRequestSubmitSession}
                 disabled={isSubmittingSession}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95 bg-[#5B8267] hover:bg-[#4A6B54] text-white"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all cursor-pointer active:scale-95 bg-[#5B8267] hover:bg-[#4A6B54] text-white disabled:opacity-50"
                 title={`Nộp và cập nhật lịch ôn tập cho ${completedCount}/${deck.length} thẻ đã đánh giá`}
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
+                {isSubmittingSession ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                )}
                 <span>
-                  Hoàn tất phiên học ({completedCount}/{deck.length})
+                  {isSubmittingSession
+                    ? "Đang nộp..."
+                    : `Nộp bài (${completedCount}/${deck.length})`}
                 </span>
               </button>
             )}
@@ -1551,10 +1542,10 @@ function SrsFlashcardsContent() {
               <button
                 type="button"
                 onClick={() => setShowCancelModal(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200/70 dark:border-rose-900/60 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 border border-rose-200/90 dark:border-rose-800 shadow-2xs transition-colors cursor-pointer select-none"
                 title="Hủy phiên học Flashcard hiện tại (bảo toàn lịch ôn tập)"
               >
-                <Ban className="w-3.5 h-3.5" />
+                <Ban className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500 shrink-0" />
                 <span className="hidden sm:inline">Hủy phiên</span>
               </button>
             )}
@@ -1742,6 +1733,56 @@ function SrsFlashcardsContent() {
                   className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline underline-offset-4 cursor-pointer transition-colors"
                 >
                   Tạm dừng & Quay về trang SRS
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ── MODAL CẢNH BÁO CHƯA ĐÁNH GIÁ THẺ NÀO KHI NỘP BÀI ── */}
+      {isMounted &&
+        showSubmitWarningModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setShowSubmitWarningModal(false)}
+            className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+            >
+              <button
+                type="button"
+                onClick={() => setShowSubmitWarningModal(false)}
+                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+
+              <div className="space-y-1.5">
+                <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+                  Chưa thể nộp bài!
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                  Bạn chưa đánh giá thẻ nào (Quên / Khó / Dễ). Hãy đánh giá ít nhất 1 thẻ trước khi nộp bài nhé!
+                </p>
+              </div>
+
+              <div className="pt-2 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowSubmitWarningModal(false)}
+                  className="w-full py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-xs transition-colors cursor-pointer active:scale-95"
+                >
+                  Tiếp tục ôn tập
                 </button>
               </div>
             </div>
