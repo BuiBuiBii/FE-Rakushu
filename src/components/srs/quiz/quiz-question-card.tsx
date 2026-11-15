@@ -21,10 +21,14 @@ export function QuizQuestionCard({
   onSelectOption,
 }: QuizQuestionCardProps) {
   const [isReportOpen, setIsReportOpen] = useState(false);
+  const cardScrollRef = React.useRef<HTMLDivElement | null>(null);
 
-  // Tự động đóng modal khi chuyển sang câu hỏi khác
+  // Tự động đóng modal và cuộn về đầu khi chuyển sang câu hỏi khác
   useEffect(() => {
     setIsReportOpen(false);
+    if (cardScrollRef.current) {
+      cardScrollRef.current.scrollTop = 0;
+    }
   }, [question.id]);
 
   const rawType = (question.questionType || "").toUpperCase();
@@ -143,12 +147,12 @@ export function QuizQuestionCard({
   const letterLabels = ["A", "B", "C", "D"];
 
   return (
-    <div className="relative rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 pt-4 sm:pt-5 lg:pt-6 px-4 sm:px-6 lg:px-7 pb-6 lg:pb-7 shadow-sm flex-1 min-h-[460px] sm:min-h-[500px] lg:min-h-[540px] flex flex-col">
+    <div className="relative rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex-1 min-h-[460px] sm:min-h-[500px] lg:min-h-0 lg:h-full flex flex-col overflow-hidden">
       {/* Nút cờ Báo cáo sự cố câu hỏi Quiz (Góc trên bên phải thẻ) */}
       <button
         type="button"
         onClick={() => setIsReportOpen(true)}
-        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-10"
+        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-20"
         title="Báo cáo sự cố câu hỏi Quiz này"
         aria-label="Báo cáo sự cố câu hỏi Quiz này"
       >
@@ -156,7 +160,7 @@ export function QuizQuestionCard({
       </button>
 
       {/* Header bar: Luôn cố định phía trên cùng của thẻ */}
-      <div className="shrink-0 w-full space-y-2.5 sm:space-y-3">
+      <div className="shrink-0 w-full p-3.5 sm:p-4 lg:px-6 pb-2.5 sm:pb-3 border-b border-slate-100 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs z-10">
         <div className="flex items-center justify-between gap-2.5 flex-wrap pr-10">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-[#5B8267]/15">
@@ -192,41 +196,47 @@ export function QuizQuestionCard({
             </div>
           )}
         </div>
-
-        {/* Với câu hỏi TRẮC NGHIỆM: Đề bài nằm trên đầu */}
-        {!isTypingQuestion && (
-          <div className="text-base sm:text-[17px] font-bold text-slate-900 dark:text-white leading-relaxed">
-            {question.question}
-          </div>
-        )}
       </div>
 
-      {/* MEDIA VIEWER: Video clip / Audio hội thoại / Image (Chỉ render khi câu hỏi thực sự có Media từ Backend) */}
-      {(question.videoUrl ||
-        question.audioUrl ||
-        question.imageUrl ||
-        (question.mediaType === "VIDEO" && question.originContext?.videoSrc)) && (
-        <div className="shrink-0 w-full max-w-xl mx-auto pt-3 pb-1">
-          <QuizMediaViewer
-            type={question.mediaType || question.questionType}
-            audioUrl={question.audioUrl}
-            audioText={targetWord || question.kanjiWord || question.originContext?.savedText}
-            imageUrl={question.imageUrl}
-            imageCaption={question.mediaMetadata?.videoTitle || question.originContext?.videoTitle || targetWord || question.kanjiWord}
-            videoUrl={question.videoUrl || question.originContext?.videoSrc}
-            videoThumbnail={question.originContext?.videoThumbnail}
-            videoTitle={
-              question.mediaMetadata?.videoTitle ||
-              (question.mediaMetadata as any)?.video_title ||
-              question.originContext?.videoTitle ||
-              (question.mediaType === "AUDIO" ? "Audio hội thoại bài học" : "Video ngữ cảnh bài học")
-            }
-            timestamp={question.originContext?.timestamp}
-            startTime={question.startTimeSeconds ?? question.mediaMetadata?.startTime ?? (question.mediaMetadata as any)?.start_time ?? question.originContext?.startTimeSeconds}
-            endTime={question.endTimeSeconds ?? question.mediaMetadata?.endTime ?? (question.mediaMetadata as any)?.end_time ?? question.originContext?.endTimeSeconds}
-          />
-        </div>
-      )}
+      {/* KHU VỰC CUỘN NỘI DUNG (Đề bài, Media, Đáp án): Scrollbar không nằm sát viền ngoài hay nội dung */}
+      <div className="flex-1 min-h-0 p-1 sm:p-1.5 pr-1.5 sm:pr-2.5">
+        <div
+          ref={cardScrollRef}
+          className="h-full overflow-y-auto overflow-x-hidden pr-3 sm:pr-4 pl-3 sm:pl-4 py-3 sm:py-3.5 space-y-3.5 sm:space-y-4 scrollbar-thin"
+        >
+          {/* Với câu hỏi TRẮC NGHIỆM: Đề bài nằm trên đầu nội dung cuộn */}
+          {!isTypingQuestion && (
+            <div className="text-base sm:text-[17px] font-bold text-slate-900 dark:text-white leading-relaxed">
+              {question.question}
+            </div>
+          )}
+
+          {/* MEDIA VIEWER: Video clip / Audio hội thoại / Image (Chỉ render khi câu hỏi thực sự có Media từ Backend) */}
+          {(question.videoUrl ||
+            question.audioUrl ||
+            question.imageUrl ||
+            (question.mediaType === "VIDEO" && question.originContext?.videoSrc)) && (
+            <div className="shrink-0 w-full max-w-xl mx-auto pt-1 pb-1">
+              <QuizMediaViewer
+                type={question.mediaType || question.questionType}
+                audioUrl={question.audioUrl}
+                audioText={targetWord || question.kanjiWord || question.originContext?.savedText}
+                imageUrl={question.imageUrl}
+                imageCaption={question.mediaMetadata?.videoTitle || question.originContext?.videoTitle || targetWord || question.kanjiWord}
+                videoUrl={question.videoUrl || question.originContext?.videoSrc}
+                videoThumbnail={question.originContext?.videoThumbnail}
+                videoTitle={
+                  question.mediaMetadata?.videoTitle ||
+                  (question.mediaMetadata as any)?.video_title ||
+                  question.originContext?.videoTitle ||
+                  (question.mediaType === "AUDIO" ? "Audio hội thoại bài học" : "Video ngữ cảnh bài học")
+                }
+                timestamp={question.originContext?.timestamp}
+                startTime={question.startTimeSeconds ?? question.mediaMetadata?.startTime ?? (question.mediaMetadata as any)?.start_time ?? question.originContext?.startTimeSeconds}
+                endTime={question.endTimeSeconds ?? question.mediaMetadata?.endTime ?? (question.mediaMetadata as any)?.end_time ?? question.originContext?.endTimeSeconds}
+              />
+            </div>
+          )}
 
       {/* Answer Area */}
       {isTypingQuestion ? (
@@ -395,6 +405,8 @@ export function QuizQuestionCard({
           })}
         </div>
       )}
+        </div>
+      </div>
 
       {/* Modal Báo cáo sự cố câu hỏi Quiz đồng bộ hệ thống */}
       <LearnerReportModal

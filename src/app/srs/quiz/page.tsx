@@ -2800,26 +2800,28 @@ function SrsQuizContent() {
   }
 
   return (
-    <div className="space-y-2.5 sm:space-y-3 pt-0.5 animate-in fade-in duration-300">
+    <div className="h-full flex flex-col space-y-2 sm:space-y-2.5 pt-0.5 animate-in fade-in duration-300 min-h-0">
       {/* 1. Header Navigation */}
       {!isCompleted && currentQuestion && (
-        <QuizHeader
-          currentIndex={currentIndex}
-          totalQuestions={questions.length}
-          title={titleParam || undefined}
-          statusKey={statusParam || undefined}
-          mode={activeMode}
-          feedback={feedbackParam}
-          onRequestCancel={!isExpired ? () => setShowCancelModal(true) : undefined}
-          onRequestSubmit={!isExpired ? () => handleRequestSubmit() : undefined}
-          isSubmitting={isSubmitting}
-          answeredCount={Object.keys(answers).length}
-        />
+        <div className="shrink-0">
+          <QuizHeader
+            currentIndex={currentIndex}
+            totalQuestions={questions.length}
+            title={titleParam || undefined}
+            statusKey={statusParam || undefined}
+            mode={activeMode}
+            feedback={feedbackParam}
+            onRequestCancel={!isExpired ? () => setShowCancelModal(true) : undefined}
+            onRequestSubmit={!isExpired ? () => handleRequestSubmit() : undefined}
+            isSubmitting={isSubmitting}
+            answeredCount={Object.keys(answers).length}
+          />
+        </div>
       )}
 
       {/* Cảnh báo khi bài thi đã hết hạn 60 phút */}
       {isExpired && !isCompleted && (
-        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200 shadow-2xs">
+        <div className="shrink-0 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200 shadow-2xs">
           <div className="flex items-center gap-2.5">
             <Clock className="w-5 h-5 text-rose-600 shrink-0 animate-pulse" />
             <div>
@@ -2896,10 +2898,10 @@ function SrsQuizContent() {
 
       {/* 2. Main Quiz Taking Experience */}
       {!isCompleted && currentQuestion ? (
-        <div className="space-y-4 pb-12 sm:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+        <div className="flex-1 min-h-0 flex flex-col pb-2 lg:pb-0">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4.5 items-stretch flex-1 min-h-0 h-full">
             {/* CỘT TRÁI (Left Column - 5 cols): TIẾN ĐỘ CÂU HỎI & HÀNH ĐỘNG */}
-            <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-2.5 sm:space-y-3 self-stretch">
+            <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-2.5 sm:space-y-3 self-stretch shrink-0 justify-between">
               {/* Question Progress Tracker Card (Bảng câu hỏi) */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-2xs space-y-2.5 shrink-0">
                 <div className="flex items-center justify-between">
@@ -3073,9 +3075,9 @@ function SrsQuizContent() {
             </div>
 
             {/* CỘT PHẢI (Right Column - 7 cols): NỘI DUNG CÂU HỎI TRẮC NGHIỆM HOẶC THÔNG BÁO TỪ CHỜ BIÊN SOẠN */}
-            <div className="lg:col-span-7 xl:col-span-7 flex flex-col space-y-2.5 sm:space-y-3 self-stretch">
+            <div className="lg:col-span-7 xl:col-span-7 flex flex-col min-h-0 h-full self-stretch">
               {currentQuestion.isSkipped ? (
-                <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-2xs flex flex-col items-center text-center justify-center space-y-5 min-h-[380px] animate-in fade-in duration-200">
+                <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-2xs flex flex-col items-center text-center justify-center space-y-5 h-full min-h-0 animate-in fade-in duration-200">
                   <div className="space-y-2 max-w-md">
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40">
                       <span>Từ vựng đang chờ biên soạn</span>

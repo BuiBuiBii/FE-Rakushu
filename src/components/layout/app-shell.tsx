@@ -283,7 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
-          <main className="flex-1 min-w-0 h-full overflow-y-auto px-2 sm:px-3 lg:px-4 py-2 bg-[#f8fafc] dark:bg-slate-950">
+          <main className="flex-1 min-w-0 h-full overflow-y-auto lg:overflow-hidden px-2 sm:px-3 lg:px-4 py-2 bg-[#f8fafc] dark:bg-slate-950">
             <div className="w-full h-full flex flex-col min-h-0">
               {children}
             </div>
