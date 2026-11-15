@@ -174,6 +174,16 @@ export function QuizMediaViewer({
       const player = audioRef.current;
       if (player) {
         const cur = player.currentTime;
+
+        // Nếu trình duyệt chưa kịp tua đến parsedStart (đang ở 0s của video gốc), ép buộc tua ngay
+        if (cur < parsedStart - 0.15) {
+          player.currentTime = parsedStart;
+          setCurrentAudioTime(parsedStart);
+          setAudioProgress(0);
+          animId = requestAnimationFrame(tick);
+          return;
+        }
+
         setCurrentAudioTime(cur);
 
         const total = effectiveEnd - parsedStart;
@@ -197,7 +207,7 @@ export function QuizMediaViewer({
             }
             setAudioProgress(0);
             setCurrentAudioTime(parsedStart);
-          }, 700);
+          }, 500);
           return;
         }
       }
@@ -211,6 +221,15 @@ export function QuizMediaViewer({
   const handleAudioTimeUpdate = () => {
     if (!audioRef.current) return;
     const player = audioRef.current;
+
+    // Nếu chưa đạt mốc parsedStart, tua về parsedStart
+    if (player.currentTime < parsedStart - 0.15) {
+      player.currentTime = parsedStart;
+      setCurrentAudioTime(parsedStart);
+      setAudioProgress(0);
+      return;
+    }
+
     setCurrentAudioTime(player.currentTime);
 
     if (player.currentTime >= effectiveEnd || player.ended) {
@@ -226,7 +245,7 @@ export function QuizMediaViewer({
         }
         setAudioProgress(0);
         setCurrentAudioTime(parsedStart);
-      }, 700);
+      }, 500);
       return;
     }
 
@@ -599,27 +618,6 @@ export function QuizMediaViewer({
           />
         )}
 
-        {/* Top Header: Badge + Tiêu đề bài học */}
-        <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100 dark:border-slate-800/80">
-          <div className="flex items-center gap-2 truncate">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 border border-[#5B8267]/20">
-              <Headphones className="w-3.5 h-3.5" />
-              <span>Audio luyện nghe (Ẩn khung hình)</span>
-            </span>
-            {videoTitle && (
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[220px] sm:max-w-xs">
-                {videoTitle}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">
-            <span>
-              {formatSecondsMmSs(parsedStart)} - {formatSecondsMmSs(parsedEnd)}
-            </span>
-          </div>
-        </div>
-
         {/* Player Controls Bar */}
         <div className="flex items-center gap-3">
           {/* Nút Play / Pause tròn nổi bật */}
@@ -647,18 +645,8 @@ export function QuizMediaViewer({
             )}
           </button>
 
-          {/* Nút phát lại từ đầu phân đoạn */}
-          <button
-            type="button"
-            onClick={handleReplayAudio}
-            className="w-9 h-9 rounded-xl flex items-center justify-center border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267]/40 transition-colors shadow-2xs cursor-pointer shrink-0"
-            title="Phát lại đoạn từ đầu"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-
           {/* Thanh Tiến Trình (Progress Bar mượt mà, có thể click tua) */}
-          <div className="flex-1 flex flex-col justify-center gap-1.5 min-w-0">
+          <div className="flex-1 flex flex-col justify-center min-w-0">
             <div
               onClick={handleSeekAudio}
               className="group/seek h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative border border-slate-200/80 dark:border-slate-700/80 cursor-pointer flex items-center p-0.5 select-none"
@@ -668,27 +656,6 @@ export function QuizMediaViewer({
                 style={{ width: `${audioProgress}%` }}
                 className="h-full rounded-full bg-[#5B8267] transition-all duration-75 ease-linear shadow-xs relative"
               />
-            </div>
-
-            <div className="flex items-center justify-between text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
-              <span className="font-bold text-slate-700 dark:text-slate-200">
-                {formatSecondsMmSsMs(currentAudioTime)}
-              </span>
-              <span className="text-[10px] text-slate-400">
-                {isPlayingAudio ? (
-                  <span className="text-[#5B8267] dark:text-emerald-400 font-semibold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-ping" />
-                    Đang phát (+{Math.max(0, currentAudioTime - parsedStart).toFixed(1)}s)
-                  </span>
-                ) : isBufferingAudio ? (
-                  "Đang đệm âm thanh..."
-                ) : (
-                  `Đoạn: ${(parsedEnd - parsedStart).toFixed(1)}s`
-                )}
-              </span>
-              <span className="font-medium text-slate-600 dark:text-slate-300">
-                {formatSecondsMmSsMs(parsedEnd)}
-              </span>
             </div>
           </div>
 

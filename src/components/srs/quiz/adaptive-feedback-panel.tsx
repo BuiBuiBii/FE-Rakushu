@@ -160,7 +160,7 @@ export function AdaptiveFeedbackPanel({
                   : "text-amber-900 dark:text-amber-300"
               }`}
             >
-              {isCorrect ? "Đáp án Chính Xác!" : "Chưa Chính Xác — Cần củng cố"}
+              {isCorrect ? "Đáp án chính xác!" : "Chưa chính xác"}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Phân tích chi tiết và phản hồi thích ứng từ AI.

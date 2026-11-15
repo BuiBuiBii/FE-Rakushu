@@ -611,7 +611,7 @@ function mapResultToQuizSessionData(
         reading: resolvedReading,
         correctOptionId: targetCorrectRaw || q.correctOptionId,
         adaptiveFeedback: {
-          correctTitle: isCorrect ? "Chính xác!" : "Cần củng cố",
+          correctTitle: isCorrect ? "Chính xác!" : "Chưa chính xác",
           correctExplanation:
             rawFeedback ||
             rawExplanation ||
