@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   CheckCircle2,
   AlertCircle,
@@ -98,10 +98,18 @@ export function AdaptiveFeedbackPanel({
   // Past mistake history
   const mistakeHistory = adaptiveFeedback.pastMistakeHistory;
 
+  const [speakingText, setSpeakingText] = useState<string | null>(null);
+
   // Audio speech synthesis helper - CHỈ ĐỌC TIẾNG NHẬT, LOẠI BỎ TOÀN BỘ TIẾNG VIỆT
   const handlePlayAudio = (text: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      if (speakingText === text && window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        setSpeakingText(null);
+        return;
+      }
+
       window.speechSynthesis.cancel();
       let textToSpeak = text;
       const bMatch = text.match(/「([^」]+)」/);
@@ -113,6 +121,9 @@ export function AdaptiveFeedbackPanel({
       const utterance = new SpeechSynthesisUtterance(textToSpeak || text);
       utterance.lang = "ja-JP";
       utterance.rate = 0.85;
+      utterance.onend = () => setSpeakingText(null);
+      utterance.onerror = () => setSpeakingText(null);
+      setSpeakingText(text);
       window.speechSynthesis.speak(utterance);
     }
   };
@@ -296,8 +307,13 @@ export function AdaptiveFeedbackPanel({
                   <button
                     type="button"
                     onClick={(e) => handlePlayAudio(displayExampleJp, e)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
-                    title="Nghe phát âm ví dụ tiếng Nhật"
+                    className={cn(
+                      "p-1.5 rounded-lg transition-colors shrink-0 cursor-pointer",
+                      speakingText === displayExampleJp
+                        ? "text-[#5B8267] bg-[#5B8267]/10 animate-pulse"
+                        : "text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800"
+                    )}
+                    title={speakingText === displayExampleJp ? "Dừng phát âm" : "Nghe phát âm ví dụ tiếng Nhật"}
                   >
                     <Volume2 className="w-4 h-4" />
                   </button>

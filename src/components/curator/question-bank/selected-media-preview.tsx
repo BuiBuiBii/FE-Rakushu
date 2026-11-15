@@ -103,7 +103,7 @@ export function SelectedMediaPreview({
       resetTimerRef.current = null;
     }
 
-    if (isPlaying) {
+    if (isPlaying || !player.paused) {
       player.pause();
       setIsPlaying(false);
       setIsBuffering(false);
@@ -249,12 +249,15 @@ export function SelectedMediaPreview({
                 ref={videoRef}
                 src={mediaUrl}
                 preload="auto"
+                playsInline
+                aria-hidden="true"
+                tabIndex={-1}
                 onWaiting={() => setIsBuffering(true)}
                 onPlaying={() => setIsBuffering(false)}
                 onCanPlay={() => setIsBuffering(false)}
                 onTimeUpdate={handleTimeUpdate}
                 onEnded={handleEnded}
-                className="hidden"
+                className="absolute -top-[9999px] -left-[9999px] w-1 h-1 opacity-0 pointer-events-none -z-50"
               />
 
               <button

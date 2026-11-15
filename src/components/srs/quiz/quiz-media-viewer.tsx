@@ -263,6 +263,22 @@ export function QuizMediaViewer({
   };
 
   const togglePlayAudio = () => {
+    // 1. Kiểm tra nếu đang phát (dù bằng HTML5 player hay Web Speech Synthesis) -> Dừng ngay lập tức!
+    const isPlayerPlaying = Boolean(audioRef.current && !audioRef.current.paused);
+    const isSpeechSpeaking = typeof window !== "undefined" && Boolean(window.speechSynthesis?.speaking);
+
+    if (isPlayingAudio || isPlayerPlaying || isSpeechSpeaking) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      setIsPlayingAudio(false);
+      setIsBufferingAudio(false);
+      return;
+    }
+
     if (!audioUrl) {
       fallbackSpeechAudio();
       return;
@@ -274,13 +290,6 @@ export function QuizMediaViewer({
     if (audioResetTimerRef.current) {
       clearTimeout(audioResetTimerRef.current);
       audioResetTimerRef.current = null;
-    }
-
-    if (isPlayingAudio) {
-      player.pause();
-      setIsPlayingAudio(false);
-      setIsBufferingAudio(false);
-      return;
     }
 
     // Nếu đang ở cuối đoạn hoặc trước startTime, tua lại từ đầu phân đoạn
@@ -343,6 +352,12 @@ export function QuizMediaViewer({
   const fallbackSpeechAudio = () => {
     if (!audioText) return;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      if (isPlayingAudio || window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        setIsPlayingAudio(false);
+        setAudioProgress(0);
+        return;
+      }
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(audioText);
       utterance.lang = "ja-JP";
@@ -474,7 +489,7 @@ export function QuizMediaViewer({
       videoResetTimerRef.current = null;
     }
 
-    if (isPlayingVideo) {
+    if (isPlayingVideo || !player.paused) {
       player.pause();
       setIsPlayingVideo(false);
       setIsBufferingVideo(false);
@@ -603,7 +618,6 @@ export function QuizMediaViewer({
           <button
             type="button"
             onClick={togglePlayAudio}
-            disabled={isBufferingAudio}
             className={cn(
               "w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center transition-transform active:scale-95 shadow-md cursor-pointer shrink-0",
               isPlayingAudio
@@ -611,9 +625,7 @@ export function QuizMediaViewer({
                 : "bg-[#5B8267] hover:bg-[#4a6b54] text-white"
             )}
             title={
-              isBufferingAudio
-                ? "Đang tải dữ liệu âm thanh..."
-                : isPlayingAudio
+              isPlayingAudio
                 ? "Tạm dừng"
                 : "Nghe đoạn âm thanh"
             }

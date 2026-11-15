@@ -53,8 +53,8 @@ export function MeaningMediaContextPanel({
         const list = Array.isArray(items) ? items : [];
         setContexts(list);
 
-        // TỰ ĐỘNG CHỌN ĐOẠN ĐẦU TIÊN (Cách 1: Auto-select)
-        if (list.length > 0) {
+        // Chỉ tự động chọn đoạn đầu tiên nếu câu hỏi CHƯA CÓ phân đoạn nào được chọn trước đó
+        if (!selectedSegmentId && list.length > 0) {
           onSelectContext(list[0]);
         }
       })

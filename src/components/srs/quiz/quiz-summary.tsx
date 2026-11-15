@@ -62,10 +62,18 @@ export function QuizSummary({
   const [animatedPercent, setAnimatedPercent] = useState<number>(0);
   const [barPercent, setBarPercent] = useState<number>(0);
 
-  // Audio speech synthesis helper - đọc tiếng Nhật cho câu hỏi
+  // Audio speech synthesis helper - đọc tiếng Nhật cho câu hỏi (hỗ trợ toggle Dừng khi click lại)
+  const [speakingText, setSpeakingText] = useState<string | null>(null);
+
   const handlePlayAudio = (text: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      if (speakingText === text && window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        setSpeakingText(null);
+        return;
+      }
+
       window.speechSynthesis.cancel();
       let textToSpeak = text;
       const bMatch = text.match(/「([^」]+)」/);
@@ -77,6 +85,9 @@ export function QuizSummary({
       const utterance = new SpeechSynthesisUtterance(textToSpeak || text);
       utterance.lang = "ja-JP";
       utterance.rate = 0.85;
+      utterance.onend = () => setSpeakingText(null);
+      utterance.onerror = () => setSpeakingText(null);
+      setSpeakingText(text);
       window.speechSynthesis.speak(utterance);
     }
   };
@@ -386,8 +397,13 @@ export function QuizSummary({
                       <button
                         type="button"
                         onClick={() => handlePlayAudio(targetWord)}
-                        className="p-1.5 rounded-xl bg-white dark:bg-slate-700 text-slate-400 hover:text-[#5B8267] shadow-2xs border border-slate-200/60 dark:border-slate-600 transition-colors cursor-pointer"
-                        title="Nghe phát âm từ vựng"
+                        className={cn(
+                          "p-1.5 rounded-xl shadow-2xs border transition-colors cursor-pointer",
+                          speakingText === targetWord
+                            ? "bg-[#5B8267]/15 border-[#5B8267] text-[#5B8267] animate-pulse"
+                            : "bg-white dark:bg-slate-700 text-slate-400 hover:text-[#5B8267] border-slate-200/60 dark:border-slate-600"
+                        )}
+                        title={speakingText === targetWord ? "Dừng phát âm" : "Nghe phát âm từ vựng"}
                       >
                         <Volume2 className="w-4 h-4 text-[#5B8267]" />
                       </button>
