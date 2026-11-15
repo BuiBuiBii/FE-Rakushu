@@ -31,6 +31,7 @@ import {
   ExistingMaterialsCard,
 } from "@/components/shadowing/create";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { saveCreatedInvitations } from "@/lib/shadowing-invitations";
 
 function resolveVideoThumbnail(video: LearnerVideoItem | null): string {
   if (!video) return "";
@@ -368,10 +369,12 @@ export default function CreateShadowingSessionPage() {
 
       if (targetId && data.inviteEmails.length > 0) {
         try {
-          await shadowingInvitationApi.createShadowingSessionInvitations(
-            targetId,
-            { emails: data.inviteEmails }
-          );
+          const inviteRes =
+            await shadowingInvitationApi.createShadowingSessionInvitations(
+              targetId,
+              { emails: data.inviteEmails }
+            );
+          saveCreatedInvitations(targetId, inviteRes, data.inviteEmails);
           toast.success(
             `Tạo phòng thành công và đã gửi lời mời tới ${data.inviteEmails.length} thành viên!`
           );

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -16,6 +17,9 @@ import {
   Globe,
   Lock,
   ChevronDown,
+  Clock,
+  Loader2,
+  Mail,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -30,6 +34,10 @@ import { TranscriptSegmentLearningDto } from "@/types/video";
 import { formatDateTime, getRoleColor, isSameId } from "./room-utils";
 import { RoomMembersRoster } from "./room-members-roster";
 import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  PendingSessionInvitation,
+  isPendingInvitationStatus,
+} from "@/lib/shadowing-invitations";
 
 interface RoomHeaderProps {
   session: ShadowingSessionDto;
@@ -51,6 +59,8 @@ interface RoomHeaderProps {
   onLeaveSession: () => Promise<void>;
   onRefresh: () => Promise<void>;
   onInviteLearners: (emails: string[]) => Promise<void>;
+  pendingInvitations?: PendingSessionInvitation[];
+  onDeleteInvitation?: (invitationId: string) => Promise<void>;
   onSelectRole: (memberId: string, roleId: string) => Promise<void>;
   onKickMember: (memberId: string) => Promise<void>;
   isStarting?: boolean;
@@ -76,6 +86,8 @@ export function RoomHeader({
   onLeaveSession,
   onRefresh,
   onInviteLearners,
+  pendingInvitations = [],
+  onDeleteInvitation,
   onSelectRole,
   onKickMember,
   isStarting = false,
@@ -84,6 +96,7 @@ export function RoomHeader({
   const [inviteInput, setInviteInput] = useState("");
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [isInviting, setIsInviting] = useState(false);
+  const [deletingInvitationId, setDeletingInvitationId] = useState<string | null>(null);
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const rosterWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -184,6 +197,40 @@ export function RoomHeader({
       toast.error(msg);
     } finally {
       setIsInviting(false);
+    }
+  };
+
+  const visiblePendingInvitations = pendingInvitations.filter((inv) =>
+    isPendingInvitationStatus(inv.status)
+  );
+
+  const handleDeletePendingInvitation = async (
+    invitation: PendingSessionInvitation
+  ) => {
+    if (!onDeleteInvitation || !isHost || !isScheduled) return;
+    const recipientLabel =
+      invitation.learnerName || invitation.email || "người học này";
+    if (
+      !window.confirm(
+        `Xóa lời mời đang chờ gửi tới ${recipientLabel}?`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setDeletingInvitationId(invitation.id);
+      await onDeleteInvitation(invitation.id);
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(
+          err,
+          "Không thể xóa lời mời. Lời mời có thể đã được phản hồi hoặc hết hạn."
+        )
+      );
+      await onRefresh();
+    } finally {
+      setDeletingInvitationId(null);
     }
   };
 
@@ -306,6 +353,11 @@ export function RoomHeader({
               >
                 <UserPlus className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>Mời thành viên</span>
+                {visiblePendingInvitations.length > 0 && (
+                  <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                    {visiblePendingInvitations.length}
+                  </span>
+                )}
               </button>
 
               {/* Start Session */}
@@ -471,10 +523,25 @@ export function RoomHeader({
         </div>
       </div>
 
-      {/* Invite Modal / Backdrop */}
-      {isInviteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md shadow-xl">
+      {/* Invite Modal / Backdrop (portaled to escape header z-30 stacking context) */}
+      {isInviteOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-4"
+            onClick={() => {
+              if (!isInviting && !deletingInvitationId) {
+                setInviteError(null);
+                setIsInviteOpen(false);
+              }
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl"
+            >
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-2 flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-[#5B8267]" />
               Mời người học vào phòng
@@ -520,9 +587,80 @@ export function RoomHeader({
                 {isInviting ? "Đang gửi..." : "Gửi lời mời"}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+
+            {visiblePendingInvitations.length > 0 && (
+              <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-amber-500" />
+                    <span>
+                      Lời mời đang chờ ({visiblePendingInvitations.length})
+                    </span>
+                  </h4>
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                    Chủ phòng có thể xóa lời mời ở trạng thái chờ
+                  </span>
+                </div>
+
+                <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                  {visiblePendingInvitations.map((inv) => {
+                    const isDeletingThis = deletingInvitationId === inv.id;
+                    const primaryLabel =
+                      inv.email ||
+                      inv.learnerName ||
+                      inv.learnerId ||
+                      "Lời mời đang chờ";
+
+                    return (
+                      <div
+                        key={inv.id}
+                        className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <p className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">
+                              {primaryLabel}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 mt-1 flex-wrap">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                              Đang chờ
+                            </span>
+                            {inv.sentAt && (
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                Gửi lúc {formatDateTime(inv.sentAt)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {onDeleteInvitation && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePendingInvitation(inv)}
+                            disabled={Boolean(deletingInvitationId)}
+                            title="Xóa lời mời đang chờ"
+                            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 disabled:opacity-50 transition-colors"
+                          >
+                            {isDeletingThis ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                            <span>{isDeletingThis ? "Đang xóa..." : "Xóa"}</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

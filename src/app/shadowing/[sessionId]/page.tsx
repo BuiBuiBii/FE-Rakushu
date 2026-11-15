@@ -28,6 +28,12 @@ import { speakerApi } from "@/api/speaker.api";
 import { profileApi } from "@/api/profile.api";
 import { getAccessToken, API_BASE_URL } from "@/api/axios-client";
 import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  PendingSessionInvitation,
+  reconcilePendingInvitations,
+  removeStoredInvitation,
+  saveCreatedInvitations,
+} from "@/lib/shadowing-invitations";
 
 import {
   parseSeconds,
@@ -90,6 +96,7 @@ export default function ShadowingRoomPage() {
   // Core Room States
   const [session, setSession] = useState<ShadowingSessionDto | null>(null);
   const [members, setMembers] = useState<ShadowingSessionMemberDto[]>([]);
+  const [pendingInvitations, setPendingInvitations] = useState<PendingSessionInvitation[]>([]);
   const [roles, setRoles] = useState<SessionRoleDto[]>([]);
   const [roleLines, setRoleLines] = useState<ShadowingRoleLineDto[]>([]);
   const [video, setVideo] = useState<VideoDetailDto | null>(null);
@@ -164,6 +171,17 @@ export default function ShadowingRoomPage() {
       })
       .catch(() => { });
   }, [sessionId, router]);
+
+  useEffect(() => {
+    if (!session) return;
+    setPendingInvitations(
+      reconcilePendingInvitations({
+        sessionId,
+        sessionInvitations: session.invitations,
+        members,
+      })
+    );
+  }, [sessionId, session, members]);
 
   // Stop any active audio/video playing
   const stopPlayer = useCallback(() => {
@@ -938,10 +956,35 @@ export default function ShadowingRoomPage() {
   };
 
   const handleInviteLearners = async (emails: string[]) => {
-    await shadowingInvitationApi.createShadowingSessionInvitations(sessionId, {
-      emails,
-    });
+    const res = await shadowingInvitationApi.createShadowingSessionInvitations(
+      sessionId,
+      {
+        emails,
+      }
+    );
+    saveCreatedInvitations(sessionId, res, emails);
     broadcastAction("INVITATIONS_SENT");
+    await handleRefresh();
+  };
+
+  const handleDeleteInvitation = async (invitationId: string) => {
+    await shadowingInvitationApi.deleteShadowingSessionInvitation(invitationId);
+    removeStoredInvitation(sessionId, invitationId);
+    setPendingInvitations((prev) =>
+      prev.filter((inv) => !isSameId(inv.id, invitationId))
+    );
+    setSession((prev) =>
+      prev?.invitations
+        ? {
+            ...prev,
+            invitations: prev.invitations.filter(
+              (inv) => !isSameId(inv.id, invitationId)
+            ),
+          }
+        : prev
+    );
+    broadcastAction("INVITATIONS_UPDATED");
+    toast.success("Đã xóa lời mời đang chờ.");
   };
 
   const handleLineCompleted = (roleLineId: string, isSkipped: boolean) => {
@@ -1085,6 +1128,8 @@ export default function ShadowingRoomPage() {
         onLeaveSession={handleLeaveSession}
         onRefresh={handleRefresh}
         onInviteLearners={handleInviteLearners}
+        pendingInvitations={pendingInvitations}
+        onDeleteInvitation={handleDeleteInvitation}
         onSelectRole={handleSelectRole}
         onKickMember={handleKickMember}
         isStarting={isStarting}
