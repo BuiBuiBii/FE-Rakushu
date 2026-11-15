@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   Trash2,
   Loader2,
@@ -40,12 +41,15 @@ export function ExistingMaterialsCard({
 }: ExistingMaterialsCardProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteMaterial, setConfirmDeleteMaterial] =
+    useState<ShadowingMaterialDto | null>(null);
 
   const totalPages = Math.max(1, Math.ceil(materials.length / ITEMS_PER_PAGE));
 
   // Reset to page 1 when changing video
   useEffect(() => {
     setCurrentPage(1);
+    setConfirmDeleteMaterial(null);
   }, [videoId]);
 
   // Clamp page if materials shrink after deletion
@@ -69,14 +73,14 @@ export function ExistingMaterialsCard({
     return materials.slice(start, start + ITEMS_PER_PAGE);
   }, [materials, currentPage]);
 
-  const handleDeleteMaterial = async (matId: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!confirm("Bạn có chắc chắn muốn xóa trích đoạn này không?")) return;
-
+  const executeDeleteMaterial = async () => {
+    if (!confirmDeleteMaterial) return;
+    const matId = confirmDeleteMaterial.id;
     try {
       setDeletingId(matId);
       await shadowingApi.deleteShadowingMaterial(matId);
       toast.success("Đã xóa trích đoạn");
+      setConfirmDeleteMaterial(null);
       onRefreshMaterials();
     } catch (err: unknown) {
       toast.error(
@@ -88,6 +92,14 @@ export function ExistingMaterialsCard({
     } finally {
       setDeletingId(null);
     }
+  };
+
+  const handleDeleteMaterial = (
+    mat: ShadowingMaterialDto,
+    e: React.MouseEvent
+  ) => {
+    e.stopPropagation();
+    setConfirmDeleteMaterial(mat);
   };
 
   return (
@@ -191,7 +203,7 @@ export function ExistingMaterialsCard({
 
                     <button
                       type="button"
-                      onClick={(e) => handleDeleteMaterial(mat.id, e)}
+                      onClick={(e) => handleDeleteMaterial(mat, e)}
                       disabled={isDeleting}
                       className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all shrink-0"
                       title="Xóa trích đoạn"
@@ -332,6 +344,74 @@ export function ExistingMaterialsCard({
           )}
         </>
       )}
+
+      {/* Modal xác nhận xóa trích đoạn */}
+      {confirmDeleteMaterial &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={() => !deletingId && setConfirmDeleteMaterial(null)}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in zoom-in-95 duration-200"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+
+              <div className="text-center space-y-1">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Xác nhận xóa trích đoạn này?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {confirmDeleteMaterial.name ? (
+                    <>
+                      Hành động này sẽ xóa trích đoạn{" "}
+                      <strong className="text-slate-700 dark:text-slate-200">
+                        &ldquo;{confirmDeleteMaterial.name}&rdquo;
+                      </strong>
+                      .{" "}
+                    </>
+                  ) : (
+                    "Hành động này sẽ xóa trích đoạn đã chọn. "
+                  )}
+                  Bạn sẽ không thể khôi phục sau khi xóa.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={Boolean(deletingId)}
+                  onClick={() => setConfirmDeleteMaterial(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer transition-colors"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(deletingId)}
+                  onClick={executeDeleteMaterial}
+                  className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                >
+                  {deletingId === confirmDeleteMaterial.id && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                  <span>
+                    {deletingId === confirmDeleteMaterial.id
+                      ? "Đang xóa..."
+                      : "Xác nhận xóa"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

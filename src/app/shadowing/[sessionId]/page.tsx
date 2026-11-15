@@ -640,6 +640,7 @@ export default function ShadowingRoomPage() {
     connection.on("MemberRoleUpdated", onServerRefresh);
     connection.on("RoleChosen", onServerRefresh);
     connection.on("RoleSelected", onServerRefresh);
+    connection.on("RolesSwapped", onServerRefresh);
     connection.on("MemberLeft", onServerRefresh);
 
     connection.onreconnecting(() => {
@@ -941,6 +942,76 @@ export default function ShadowingRoomPage() {
     }
   };
 
+  const handleSwapRoles = async (
+    firstMemberId: string,
+    secondMemberId: string
+  ) => {
+    if (!isHost) {
+      toast.error("Chỉ chủ phòng mới có thể hoán đổi vai diễn.");
+      return;
+    }
+    if (session?.status !== "Scheduled") {
+      toast.error(
+        "Chỉ có thể hoán đổi vai diễn khi phòng đang ở trạng thái Sắp diễn ra."
+      );
+      return;
+    }
+    if (!firstMemberId || !secondMemberId || isSameId(firstMemberId, secondMemberId)) {
+      toast.error("Vui lòng chọn 2 thành viên khác nhau để hoán đổi vai diễn.");
+      return;
+    }
+
+    const firstMember = members.find((m) => isSameId(m.id, firstMemberId));
+    const secondMember = members.find((m) => isSameId(m.id, secondMemberId));
+    const firstRoleId = firstMember?.shadowingRoleId || firstMember?.role?.id;
+    const secondRoleId = secondMember?.shadowingRoleId || secondMember?.role?.id;
+
+    if (!firstMember || !secondMember || !firstRoleId || !secondRoleId) {
+      toast.error(
+        "Cả hai thành viên đều phải đã chọn vai diễn trước khi hoán đổi."
+      );
+      return;
+    }
+
+    try {
+      const firstRoleObj =
+        roles.find((r) => isSameId(r.id, firstRoleId)) || firstMember.role;
+      const secondRoleObj =
+        roles.find((r) => isSameId(r.id, secondRoleId)) || secondMember.role;
+
+      setMembers((prev) =>
+        prev.map((m) => {
+          if (isSameId(m.id, firstMemberId)) {
+            return {
+              ...m,
+              shadowingRoleId: secondRoleId,
+              role: secondRoleObj as any,
+            };
+          }
+          if (isSameId(m.id, secondMemberId)) {
+            return {
+              ...m,
+              shadowingRoleId: firstRoleId,
+              role: firstRoleObj as any,
+            };
+          }
+          return m;
+        })
+      );
+
+      await shadowingMemberApi.swapShadowingSessionRoles(sessionId, {
+        firstMemberId,
+        secondMemberId,
+      });
+      broadcastAction("ROLES_SWAPPED");
+      toast.success("Đã hoán đổi vai diễn giữa 2 thành viên");
+      await handleRefresh();
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể hoán đổi vai diễn."));
+      await handleRefresh();
+    }
+  };
+
   const handleKickMember = async (memberId: string) => {
     if (!window.confirm("Xoá thành viên này khỏi buổi luyện tập?")) return;
     try {
@@ -1131,6 +1202,7 @@ export default function ShadowingRoomPage() {
         pendingInvitations={pendingInvitations}
         onDeleteInvitation={handleDeleteInvitation}
         onSelectRole={handleSelectRole}
+        onSwapRoles={handleSwapRoles}
         onKickMember={handleKickMember}
         isStarting={isStarting}
       />

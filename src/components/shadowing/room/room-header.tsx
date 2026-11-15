@@ -62,6 +62,7 @@ interface RoomHeaderProps {
   pendingInvitations?: PendingSessionInvitation[];
   onDeleteInvitation?: (invitationId: string) => Promise<void>;
   onSelectRole: (memberId: string, roleId: string) => Promise<void>;
+  onSwapRoles?: (firstMemberId: string, secondMemberId: string) => Promise<void>;
   onKickMember: (memberId: string) => Promise<void>;
   isStarting?: boolean;
 }
@@ -89,6 +90,7 @@ export function RoomHeader({
   pendingInvitations = [],
   onDeleteInvitation,
   onSelectRole,
+  onSwapRoles,
   onKickMember,
   isStarting = false,
 }: RoomHeaderProps) {
@@ -515,6 +517,7 @@ export function RoomHeader({
                   isHost={isHost}
                   isScheduled={isScheduled}
                   onSelectRole={onSelectRole}
+                  onSwapRoles={onSwapRoles}
                   onKickMember={onKickMember}
                 />
               </div>

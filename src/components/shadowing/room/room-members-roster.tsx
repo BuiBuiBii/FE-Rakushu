@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import {
   Users,
@@ -11,7 +11,9 @@ import {
   Check,
   User,
   ArrowRight,
+  ArrowLeftRight,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
 import {
   ShadowingSessionMemberDto,
@@ -38,6 +40,7 @@ interface RoomMembersRosterProps {
   isHost: boolean;
   isScheduled: boolean;
   onSelectRole: (memberId: string, roleId: string) => Promise<void>;
+  onSwapRoles?: (firstMemberId: string, secondMemberId: string) => Promise<void>;
   onKickMember: (memberId: string) => Promise<void>;
 }
 
@@ -360,8 +363,86 @@ export function RoomMembersRoster({
   isHost,
   isScheduled,
   onSelectRole,
+  onSwapRoles,
   onKickMember,
 }: RoomMembersRosterProps) {
+  const [isSwapOpen, setIsSwapOpen] = useState(false);
+  const [firstMemberId, setFirstMemberId] = useState("");
+  const [secondMemberId, setSecondMemberId] = useState("");
+  const [isSwapping, setIsSwapping] = useState(false);
+
+  const membersWithRoleList = useMemo(
+    () =>
+      members.filter((m) => Boolean(m.shadowingRoleId || m.role?.id)),
+    [members]
+  );
+  const canSwapRoles = Boolean(
+    isHost && isScheduled && onSwapRoles && membersWithRoleList.length >= 2
+  );
+
+  useEffect(() => {
+    if (!canSwapRoles) {
+      if (isSwapOpen) setIsSwapOpen(false);
+      return;
+    }
+
+    const firstValid = membersWithRoleList.some((m) =>
+      isSameId(m.id, firstMemberId)
+    );
+    const secondValid = membersWithRoleList.some((m) =>
+      isSameId(m.id, secondMemberId)
+    );
+
+    if (!firstValid || !secondValid || isSameId(firstMemberId, secondMemberId)) {
+      setFirstMemberId(membersWithRoleList[0].id);
+      setSecondMemberId(membersWithRoleList[1].id);
+    }
+  }, [canSwapRoles, isSwapOpen, membersWithRoleList, firstMemberId, secondMemberId]);
+
+  const getRoleDisplayName = (member: ShadowingSessionMemberDto): string => {
+    const rid = member.shadowingRoleId || member.role?.id;
+    const found = rid ? roles.find((r) => isSameId(r.id, rid)) : undefined;
+    return found?.speakerName || member.role?.speakerName || "Chưa chọn vai";
+  };
+
+  const getMemberDisplayName = (member: ShadowingSessionMemberDto): string =>
+    member.user?.fullName || member.user?.email || "Người học";
+
+  const handleFirstMemberChange = (nextFirstId: string) => {
+    if (isSameId(nextFirstId, secondMemberId)) {
+      setSecondMemberId(firstMemberId);
+    }
+    setFirstMemberId(nextFirstId);
+  };
+
+  const handleSecondMemberChange = (nextSecondId: string) => {
+    if (isSameId(nextSecondId, firstMemberId)) {
+      setFirstMemberId(secondMemberId);
+    }
+    setSecondMemberId(nextSecondId);
+  };
+
+  const handleConfirmSwap = async () => {
+    if (!onSwapRoles || !canSwapRoles) return;
+    if (!firstMemberId || !secondMemberId || isSameId(firstMemberId, secondMemberId)) {
+      return;
+    }
+    try {
+      setIsSwapping(true);
+      await onSwapRoles(firstMemberId, secondMemberId);
+      setIsSwapOpen(false);
+    } finally {
+      setIsSwapping(false);
+    }
+  };
+
+  const swapFirstMember = membersWithRoleList.find((m) =>
+    isSameId(m.id, firstMemberId)
+  );
+  const swapSecondMember = membersWithRoleList.find((m) =>
+    isSameId(m.id, secondMemberId)
+  );
+
   // Taken roles (lowercased for case-insensitive GUID comparison)
   const takenRoleIds = new Set(
     members
@@ -413,7 +494,7 @@ export function RoomMembersRoster({
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3.5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
           <Users className="w-4 h-4 text-[#5B8267]" />
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -421,9 +502,32 @@ export function RoomMembersRoster({
           </h2>
         </div>
 
-        <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-          {doneLines}/{totalLines} câu hoàn thành ({progressPercent}%)
-        </span>
+        <div className="flex items-center gap-2">
+          {isHost && isScheduled && onSwapRoles && (
+            <button
+              type="button"
+              disabled={!canSwapRoles || isSwapping}
+              onClick={() => setIsSwapOpen((prev) => !prev)}
+              title={
+                canSwapRoles
+                  ? "Hoán đổi vai diễn giữa 2 thành viên"
+                  : "Cần ít nhất 2 thành viên đã chọn vai để hoán đổi"
+              }
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                isSwapOpen
+                  ? "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-300"
+                  : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              } disabled:opacity-45 disabled:cursor-not-allowed`}
+            >
+              <ArrowLeftRight className="w-3 h-3" />
+              <span>Hoán đổi vai</span>
+            </button>
+          )}
+
+          <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            {doneLines}/{totalLines} câu hoàn thành ({progressPercent}%)
+          </span>
+        </div>
       </div>
 
       {/* Progress Bar */}
@@ -433,6 +537,106 @@ export function RoomMembersRoster({
           style={{ width: `${progressPercent}%` }}
         />
       </div>
+
+      {/* Host Swap Roles Panel (Scheduled session, both members must have chosen a role) */}
+      {isSwapOpen && canSwapRoles && (
+        <div className="rounded-xl border border-[#5B8267]/30 bg-[#5B8267]/5 dark:bg-[#5B8267]/10 p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[#5B8267]" />
+              <span>Hoán đổi vai diễn giữa 2 thành viên</span>
+            </p>
+            <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
+              Cả 2 phải đã chọn vai
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-center">
+            <select
+              aria-label="Thành viên thứ nhất"
+              value={firstMemberId}
+              disabled={isSwapping}
+              onChange={(e) => handleFirstMemberChange(e.target.value)}
+              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+            >
+              {membersWithRoleList.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {getMemberDisplayName(m)} — {getRoleDisplayName(m)}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              disabled={isSwapping}
+              onClick={() => {
+                const prevFirst = firstMemberId;
+                setFirstMemberId(secondMemberId);
+                setSecondMemberId(prevFirst);
+              }}
+              title="Đảo vị trí lựa chọn"
+              className="mx-auto p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 hover:text-[#5B8267] transition-colors"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+            </button>
+
+            <select
+              aria-label="Thành viên thứ hai"
+              value={secondMemberId}
+              disabled={isSwapping}
+              onChange={(e) => handleSecondMemberChange(e.target.value)}
+              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+            >
+              {membersWithRoleList.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {getMemberDisplayName(m)} — {getRoleDisplayName(m)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {swapFirstMember && swapSecondMember && (
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 dark:border-slate-800">
+              <strong className="text-slate-800 dark:text-slate-100">
+                {getMemberDisplayName(swapFirstMember)}
+              </strong>{" "}
+              (vai mới:{" "}
+              <strong className="text-[#5B8267] dark:text-emerald-400">
+                {getRoleDisplayName(swapSecondMember)}
+              </strong>
+              ) ↔{" "}
+              <strong className="text-slate-800 dark:text-slate-100">
+                {getMemberDisplayName(swapSecondMember)}
+              </strong>{" "}
+              (vai mới:{" "}
+              <strong className="text-[#5B8267] dark:text-emerald-400">
+                {getRoleDisplayName(swapFirstMember)}
+              </strong>
+              )
+            </p>
+          )}
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={isSwapping}
+              onClick={() => setIsSwapOpen(false)}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              disabled={isSwapping || isSameId(firstMemberId, secondMemberId)}
+              onClick={handleConfirmSwap}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 transition-colors"
+            >
+              {isSwapping && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{isSwapping ? "Đang hoán đổi..." : "Xác nhận đổi vai"}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Live Turn Spotlight Banner: Active Speaker + Current Character Dialogue + Next Line */}
       {isInProgress && currentLine && (
