@@ -166,19 +166,6 @@ export function QuizQuestionCard({
             <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-[#5B8267]/15">
               {question.title}
             </span>
-            {questionTypeBadgeLabel && (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border",
-                  isTypingQuestion
-                    ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                )}
-              >
-                {isTypingQuestion && <Keyboard className="w-3 h-3" />}
-                <span>{questionTypeBadgeLabel}</span>
-              </span>
-            )}
           </div>
 
           {/* Chỉ hiển thị Từ khóa góc phải với câu hỏi Trắc nghiệm nhiều lựa chọn (Ẩn với câu Cloze/Điền khuyết cho đến khi đã trả lời) */}
@@ -264,35 +251,11 @@ export function QuizQuestionCard({
                   </p>
                 )}
               </div>
-            ) : isAudioDictation && question.mediaMetadata?.clozeSentence ? (
-              <div className="space-y-2">
-                <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
-                  Lắng nghe âm thanh và điền từ thích hợp vào câu thoại:
-                </p>
-                <div className="inline-block px-5 py-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
-                  <p className="text-base sm:text-lg font-bold font-japanese text-slate-900 dark:text-white tracking-wide">
-                    {question.mediaMetadata.clozeSentence}
-                  </p>
-                </div>
-              </div>
             ) : (
-              /* Ô CÂU HỎI ĐƯỢC ĐÓNG KHUNG CARD RÕ RÀNG VỚI PADDING TRÊN VÀ DƯỚI THOÁNG ĐÃNG */
-              <div className="w-full rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/90 dark:border-slate-700/70 p-4 sm:p-5 shadow-2xs space-y-2 text-center">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/15">
-                  {isAudioDictation ? (
-                    <>
-                      <Volume2 className="w-3.5 h-3.5" />
-                      <span>Đề bài nghe chép chính tả (Audio Dictation)</span>
-                    </>
-                  ) : (
-                    <>
-                      <HelpCircle className="w-3.5 h-3.5" />
-                      <span>Nội dung câu hỏi</span>
-                    </>
-                  )}
-                </div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 leading-relaxed pt-0.5">
-                  {question.question}
+              /* Ô CÂU HỎI ĐIỀN TỪ / NỘI DUNG CÂU HỎI ĐƯỢC ĐÓNG KHUNG THỐNG NHẤT */
+              <div className="w-full rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/90 dark:border-slate-700/70 p-4 sm:p-5 shadow-2xs text-center flex flex-col items-center justify-center">
+                <h2 className="text-base sm:text-lg font-bold font-japanese text-slate-900 dark:text-white leading-relaxed tracking-wide">
+                  {question.mediaMetadata?.clozeSentence || question.question}
                 </h2>
               </div>
             )}

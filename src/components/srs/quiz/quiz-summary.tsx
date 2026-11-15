@@ -164,7 +164,7 @@ export function QuizSummary({
           <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 sm:p-3 shadow-xs relative overflow-hidden space-y-2 shrink-0">
             <div className="absolute inset-0 bg-gradient-to-br from-[#5B8267]/8 via-transparent to-emerald-500/5 pointer-events-none" />
 
-            {/* Header: Icon cúp nhỏ + Tiêu đề + Huy hiệu số câu đúng */}
+            {/* Header: Icon cúp nhỏ + Tiêu đề */}
             <div className="relative flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-[#5B8267] text-white flex items-center justify-center shadow-xs shrink-0">
@@ -174,12 +174,6 @@ export function QuizSummary({
                   Hoàn thành bài Quiz!
                 </h2>
               </div>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20 shrink-0">
-                {correctCount}/{totalQuestions} đúng
-                {result.totalAttemptQuestions && result.totalAttemptQuestions > totalQuestions
-                  ? ` • Nộp ${totalQuestions}/${result.totalAttemptQuestions} câu`
-                  : ""}
-              </span>
             </div>
 
             {/* Độ chính xác & Thanh tiến độ nhỏ gọn (chiếm ưu thế của thẻ) */}

@@ -1418,6 +1418,7 @@ export default function SrsUnifiedHubPage() {
 
         try {
           localStorage.setItem("srs_deleted_card_ids", JSON.stringify(nextDeleted));
+          window.dispatchEvent(new CustomEvent("srs_saved_items_changed"));
         } catch {}
 
         toast.success(
@@ -1649,14 +1650,6 @@ export default function SrsUnifiedHubPage() {
                 <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
                   {spotlightWords.map((item) => {
                     const isSelected = selectedWordIds.includes(item.id);
-                    const reps = item.sm2State?.repetitions ?? 0;
-                    const intervalDays =
-                      typeof item.sm2State?.intervalDays === "number"
-                        ? item.sm2State.intervalDays
-                        : reps >= 3
-                        ? 6
-                        : 1;
-                    const retentionScore = item.sm2State?.retentionScore ?? 20;
                     const isLeech =
                       item.tags?.includes("Cần củng cố") ||
                       (item.sm2State?.easeFactor ?? 2.5) <= 1.3 ||
@@ -1707,15 +1700,6 @@ export default function SrsUnifiedHubPage() {
                                 <span>Đến hạn ôn</span>
                               </span>
                             )}
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0 text-[10px] font-mono">
-                            <span className="px-1.5 py-0.2 rounded bg-white/80 dark:bg-slate-800/80 font-bold text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
-                              Chu kỳ: {intervalDays}d
-                            </span>
-                            <span className="font-black text-slate-800 dark:text-slate-100">
-                              {retentionScore}%
-                            </span>
                           </div>
                         </div>
 
