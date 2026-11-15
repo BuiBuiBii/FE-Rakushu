@@ -528,7 +528,11 @@ export default function SrsUnifiedHubPage() {
         localStorage.removeItem("srs_active_quiz_answers");
       }
       if (typeof window !== "undefined") {
-        sessionStorage.setItem("srs_quiz_cancelled_at", String(Date.now()));
+        if (!andStartNew) {
+          sessionStorage.setItem("srs_quiz_cancelled_at", String(Date.now()));
+        } else {
+          sessionStorage.removeItem("srs_quiz_cancelled_at");
+        }
         sessionStorage.removeItem("srs_quiz_session_started");
       }
       setActiveQuizAttemptId(null);

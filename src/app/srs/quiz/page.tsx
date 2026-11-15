@@ -1276,15 +1276,20 @@ function SrsQuizContent() {
 
         // Kiểm tra nếu bài thi vừa bị hủy gần đây hoặc người dùng bấm Back từ trang SRS về lại URL cũ
         if (typeof window !== "undefined" && !forceNew) {
-          const cancelledAt = Number(sessionStorage.getItem("srs_quiz_cancelled_at") || 0);
-          const isRecentlyCancelled = Date.now() - cancelledAt < 3600000;
-          const isStarted = sessionStorage.getItem("srs_quiz_session_started");
+          const isPendingDiscardActive = Boolean(pendingLaunch?.discardActive);
+          if (isPendingDiscardActive) {
+            sessionStorage.removeItem("srs_quiz_cancelled_at");
+          } else {
+            const cancelledAt = Number(sessionStorage.getItem("srs_quiz_cancelled_at") || 0);
+            const isRecentlyCancelled = Date.now() - cancelledAt < 3600000;
+            const isStarted = sessionStorage.getItem("srs_quiz_session_started");
 
-          if (isRecentlyCancelled && !isStarted && (wordsParam || attemptIdParam || pendingLaunch)) {
-            console.info("Người dùng back về URL bài thi đã hủy mà không bấm Làm bài mới. Đang quay về /srs...");
-            clearPendingQuizLaunch();
-            router.replace("/srs");
-            return;
+            if (isRecentlyCancelled && !isStarted && (wordsParam || attemptIdParam)) {
+              console.info("Người dùng back về URL bài thi đã hủy mà không bấm Làm bài mới. Đang quay về /srs...");
+              clearPendingQuizLaunch();
+              router.replace("/srs");
+              return;
+            }
           }
         }
 
