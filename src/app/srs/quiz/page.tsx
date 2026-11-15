@@ -2897,9 +2897,9 @@ function SrsQuizContent() {
       {/* 2. Main Quiz Taking Experience */}
       {!isCompleted && currentQuestion ? (
         <div className="space-y-4 pb-12 sm:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
             {/* CỘT TRÁI (Left Column - 5 cols): TIẾN ĐỘ CÂU HỎI & HÀNH ĐỘNG */}
-            <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-2.5 sm:space-y-3 self-stretch">
+            <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-2.5 sm:space-y-3 lg:sticky lg:top-20">
               {/* Question Progress Tracker Card (Bảng câu hỏi) */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-2xs space-y-2.5 shrink-0">
                 <div className="flex items-center justify-between">
@@ -2951,16 +2951,16 @@ function SrsQuizContent() {
                             : `Câu ${qIdx + 1} (Chưa làm)`
                         }
                         className={cn(
-                          "h-9 sm:h-10 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95 border outline-none focus:outline-none select-none",
+                          "w-full h-9 sm:h-10 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95 border-2 outline-none focus:outline-none select-none box-border",
                           isCurrent
                             ? isSkipped
-                              ? "bg-amber-600 text-white border-2 border-amber-600 shadow-sm ring-2 ring-amber-500/50 ring-offset-2 ring-offset-white dark:ring-offset-slate-900 font-black z-10"
-                              : "bg-[#5B8267] text-white border-[#5B8267] shadow-sm ring-2 ring-[#5B8267] ring-offset-2 ring-offset-white dark:ring-offset-slate-900 font-black z-10"
+                              ? "bg-amber-600 text-white border-amber-600 shadow-sm ring-2 ring-amber-500/40 font-black z-10"
+                              : "bg-[#5B8267] text-white border-[#5B8267] shadow-sm ring-2 ring-[#5B8267]/40 font-black z-10"
                             : isSkipped
-                            ? "border border-dashed border-amber-300 dark:border-amber-700/60 bg-amber-50/40 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100/50 dark:hover:bg-amber-900/30"
+                            ? "border-dashed border-amber-300 dark:border-amber-700/60 bg-amber-50/40 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100/50 dark:hover:bg-amber-900/30"
                             : isAnswered
                             ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
-                            : "bg-slate-50 text-slate-600 border border-slate-200/80 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300"
+                            : "bg-slate-50 text-slate-600 border-slate-200/80 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300"
                         )}
                       >
                         {qIdx + 1}
@@ -2992,8 +2992,8 @@ function SrsQuizContent() {
                 </div>
               </div>
 
-              {/* Action Button: Chuyển câu / Nộp bài */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-2xs space-y-2 shrink-0">
+              {/* Action Button: Chuyển câu / Nộp bài (Cố định chiều cao min-h-[94px] tránh giật màn hình) */}
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-2xs space-y-2 shrink-0 min-h-[94px] flex flex-col justify-between">
                 {!isLastQuestion ? (
                   <button
                     type="button"
@@ -3019,12 +3019,12 @@ function SrsQuizContent() {
                     )}
                   </button>
                 ) : (
-                  <div className="w-full text-center py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <div className="w-full text-center py-2 sm:py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
                     Đã đến câu cuối cùng. Bấm <strong>Nộp bài</strong> ở thanh trên để hoàn thành.
                   </div>
                 )}
 
-                <div className="text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed">
+                <div className="text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed min-h-[20px] flex items-center justify-center">
                   {currentQuestion?.isSkipped ? (
                     <span className="text-amber-600 dark:text-amber-400 font-semibold inline-flex items-center gap-1.5 justify-center">
                       <Info className="w-3.5 h-3.5 shrink-0" />
@@ -3073,9 +3073,9 @@ function SrsQuizContent() {
             </div>
 
             {/* CỘT PHẢI (Right Column - 7 cols): NỘI DUNG CÂU HỎI TRẮC NGHIỆM HOẶC THÔNG BÁO TỪ CHỜ BIÊN SOẠN */}
-            <div className="lg:col-span-7 xl:col-span-7 flex flex-col space-y-2.5 sm:space-y-3 self-stretch">
+            <div className="lg:col-span-7 xl:col-span-7 flex flex-col space-y-2.5 sm:space-y-3 min-w-0 flex-1">
               {currentQuestion.isSkipped ? (
-                <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-2xs flex flex-col items-center text-center justify-center space-y-5 min-h-[380px] animate-in fade-in duration-200">
+                <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-sm flex flex-col items-center text-center justify-center space-y-5 min-h-[460px] sm:min-h-[500px] lg:min-h-[540px] animate-in fade-in duration-200">
                   <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-center text-amber-600 dark:text-amber-400">
                     <Sparkles className="w-7 h-7 sm:w-8 sm:h-8" />
                   </div>
