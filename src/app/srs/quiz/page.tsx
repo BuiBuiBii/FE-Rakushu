@@ -39,7 +39,6 @@ import {
   AlertTriangle,
   RefreshCw,
   BookOpen,
-  Sparkles,
   Clock,
   WifiOff,
   ShieldAlert,
@@ -1450,14 +1449,27 @@ function SrsQuizContent() {
         effectiveQuizMode === "practice" ? "Cramming" : "SrsReview";
 
       // Trường hợp không có cardIds cụ thể (không được truyền từ Sổ tay hoặc Launch config):
-      // TUYỆT ĐỐI KHÔNG tự động quét cả sổ tay để sinh đề mới ngoài ý muốn!
+      // Tự động lấy danh sách từ vựng đến hạn ôn tập (hoặc từ đang học) từ Sổ tay (đồng bộ với Flashcard)
+      if (cardIds.length === 0) {
+        try {
+          const dueItems = await srsApi.getSavedItems({ isActive: true, dueOnly: true });
+          const pool =
+            dueItems.length > 0 ? dueItems : await srsApi.getSavedItems({ isActive: true });
+          cardIds = pool
+            .map((it) => ("id" in it && it.id ? it.id : (it as any).cardId))
+            .filter(Boolean);
+        } catch (fetchPoolErr) {
+          console.warn("Không thể tải danh sách từ vựng từ sổ tay cho Quiz:", fetchPoolErr);
+        }
+      }
+
       if (cardIds.length === 0) {
         setQuizLoadError({
-          title: "Chưa chọn từ vựng để ôn tập",
+          title: "Sổ tay chưa có từ vựng",
           message:
-            "Vui lòng quay lại Sổ tay SRS tick chọn từ vựng cần ôn tập hoặc chọn bài học cụ thể để bắt đầu.",
-          suggestion: "Bấm nút bên dưới để quay về Sổ tay SRS nhé!",
-          technicalDetail: "Không có itemIds được truyền vào để tạo đề thi Quiz.",
+            "Sổ tay SRS của bạn hiện chưa có từ vựng nào. Hãy khám phá các video bài học và bấm 'Lưu vào sổ tay' để bắt đầu làm bài Quiz nhé!",
+          suggestion: "Bấm nút bên dưới để quay về Sổ tay SRS hoặc khám phá video nhé!",
+          technicalDetail: "Không tìm thấy từ vựng nào trong Sổ tay SRS của bạn.",
           type: "eligibility",
           canRetry: false,
         });
@@ -2702,7 +2714,6 @@ function SrsQuizContent() {
         </div>
         <div className="text-center space-y-1.5 max-w-sm">
           <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#5B8267]" />
             {showResumePromptModal ? "Đang chờ xác nhận bài thi cũ..." : "AI đang tạo đề thi trắc nghiệm..."}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -2784,14 +2795,6 @@ function SrsQuizContent() {
                   : "text-amber-800 dark:text-amber-300"
               )}
             >
-              <Sparkles
-                className={cn(
-                  "w-3.5 h-3.5",
-                  isEligibility || isActiveAttempt
-                    ? "text-[#5B8267] dark:text-emerald-400"
-                    : "text-amber-600 dark:text-amber-400"
-                )}
-              />
               <span>{isEligibility || isActiveAttempt ? "Gợi ý học tập" : "Gợi ý xử lý"}</span>
             </div>
             <p

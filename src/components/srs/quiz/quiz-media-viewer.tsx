@@ -97,6 +97,9 @@ export function QuizMediaViewer({
   const [currentAudioTime, setCurrentAudioTime] = useState<number>(parsedStart);
   const audioRef = useRef<HTMLVideoElement | null>(null);
   const audioResetTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const isSpeechPlayingRef = useRef<boolean>(false);
+  const speechStartTimeRef = useRef<number>(0);
+  const speechDurationRef = useRef<number>(1500);
 
   // --- IMAGE MODAL STATE ---
   const [isImageZoomed, setIsImageZoomed] = useState(false);
@@ -125,6 +128,7 @@ export function QuizMediaViewer({
 
   // Reset media state khi chuyển câu hỏi hoặc URL thay đổi
   useEffect(() => {
+    isSpeechPlayingRef.current = false;
     setIsPlayingAudio(false);
     setIsBufferingAudio(false);
     setAudioProgress(0);
@@ -154,6 +158,7 @@ export function QuizMediaViewer({
   // Dọn dẹp tài nguyên khi unmount
   useEffect(() => {
     return () => {
+      isSpeechPlayingRef.current = false;
       if (audioResetTimerRef.current) clearTimeout(audioResetTimerRef.current);
       if (videoResetTimerRef.current) clearTimeout(videoResetTimerRef.current);
       if (audioRef.current) audioRef.current.pause();
@@ -171,12 +176,23 @@ export function QuizMediaViewer({
     let animId: number;
 
     const tick = () => {
+      // 1. Trường hợp đang phát âm qua Speech Synthesis (TTS):
+      if (isSpeechPlayingRef.current) {
+        const elapsed = performance.now() - speechStartTimeRef.current;
+        const dur = Math.max(600, speechDurationRef.current);
+        const pct = Math.min(98, Math.max(0, (elapsed / dur) * 100));
+        setAudioProgress(pct);
+        animId = requestAnimationFrame(tick);
+        return;
+      }
+
+      // 2. Trường hợp phát âm qua HTML5 Media Player:
       const player = audioRef.current;
-      if (player) {
+      if (player && !player.paused) {
         const cur = player.currentTime;
 
-        // Nếu trình duyệt chưa kịp tua đến parsedStart (đang ở 0s của video gốc), ép buộc tua ngay
-        if (cur < parsedStart - 0.15) {
+        // Chỉ đồng bộ lại nếu chưa seeking và lệch quá nhiều (>0.5s)
+        if (!player.seeking && cur < parsedStart - 0.5) {
           player.currentTime = parsedStart;
           setCurrentAudioTime(parsedStart);
           setAudioProgress(0);
@@ -290,15 +306,17 @@ export function QuizMediaViewer({
     const isPlayerPlaying = Boolean(audioRef.current && !audioRef.current.paused);
     const isSpeechSpeaking = typeof window !== "undefined" && Boolean(window.speechSynthesis?.speaking);
 
-    if (isPlayingAudio || isPlayerPlaying || isSpeechSpeaking) {
+    if (isPlayingAudio || isPlayerPlaying || isSpeechSpeaking || isSpeechPlayingRef.current) {
       if (audioRef.current) {
         audioRef.current.pause();
       }
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
+      isSpeechPlayingRef.current = false;
       setIsPlayingAudio(false);
       setIsBufferingAudio(false);
+      setAudioProgress(0);
       return;
     }
 
@@ -329,6 +347,7 @@ export function QuizMediaViewer({
     player
       .play()
       .then(() => {
+        isSpeechPlayingRef.current = false;
         setIsPlayingAudio(true);
         setIsBufferingAudio(false);
       })
@@ -355,6 +374,7 @@ export function QuizMediaViewer({
     player
       .play()
       .then(() => {
+        isSpeechPlayingRef.current = false;
         setIsPlayingAudio(true);
         setIsBufferingAudio(false);
       })
@@ -375,8 +395,9 @@ export function QuizMediaViewer({
   const fallbackSpeechAudio = () => {
     if (!audioText) return;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      if (isPlayingAudio || window.speechSynthesis.speaking) {
+      if (isPlayingAudio || window.speechSynthesis.speaking || isSpeechPlayingRef.current) {
         window.speechSynthesis.cancel();
+        isSpeechPlayingRef.current = false;
         setIsPlayingAudio(false);
         setAudioProgress(0);
         return;
@@ -384,12 +405,27 @@ export function QuizMediaViewer({
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(audioText);
       utterance.lang = "ja-JP";
-      utterance.rate = audioSpeed === 0.75 ? 0.75 : 0.9;
+      const rate = audioSpeed === 0.75 ? 0.75 : 0.9;
+      utterance.rate = rate;
+
+      // Ước tính thời lượng phát âm dựa trên độ dài chuỗi và tốc độ đọc
+      const cleanLen = audioText.replace(/\s+/g, "").length;
+      const estimatedMs = Math.max(1200, Math.round((cleanLen * 260) / rate));
+      speechStartTimeRef.current = performance.now();
+      speechDurationRef.current = estimatedMs;
+      isSpeechPlayingRef.current = true;
+
       utterance.onend = () => {
-        setIsPlayingAudio(false);
-        setAudioProgress(0);
+        isSpeechPlayingRef.current = false;
+        setAudioProgress(100);
+        if (audioResetTimerRef.current) clearTimeout(audioResetTimerRef.current);
+        audioResetTimerRef.current = setTimeout(() => {
+          setIsPlayingAudio(false);
+          setAudioProgress(0);
+        }, 350);
       };
       utterance.onerror = () => {
+        isSpeechPlayingRef.current = false;
         setIsPlayingAudio(false);
         setAudioProgress(0);
       };
@@ -762,8 +798,8 @@ export function QuizMediaViewer({
       <div className="w-full flex flex-col items-center select-none">
         <div
           className={cn(
-            "relative w-full max-w-xl rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800 bg-slate-950 shadow-md group/vid",
-            compact ? "max-h-[160px] sm:max-h-[190px]" : "max-h-[220px] sm:max-h-[260px]"
+            "relative w-full max-w-xl aspect-video rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800 bg-slate-950 shadow-md group/vid flex items-center justify-center",
+            compact ? "max-h-[180px]" : "max-h-[260px]"
           )}
         >
           {effectiveVideoUrl ? (
@@ -771,7 +807,7 @@ export function QuizMediaViewer({
               ref={videoRef}
               src={effectiveVideoUrl}
               poster={effectiveThumb}
-              preload="auto"
+              preload="metadata"
               playsInline
               onLoadedMetadata={() => {
                 if (videoRef.current && parsedStart != null) {
@@ -797,16 +833,16 @@ export function QuizMediaViewer({
               onPause={() => setIsPlayingVideo(false)}
               onTimeUpdate={handleVideoTimeUpdate}
               onEnded={handleVideoEnded}
-              className="w-full h-full object-cover max-h-[220px] sm:max-h-[260px]"
+              className="w-full h-full object-contain bg-black"
             />
           ) : effectiveThumb ? (
             <img
               src={effectiveThumb}
               alt={videoTitle || "Video thumbnail"}
-              className="w-full h-full object-cover max-h-[220px] sm:max-h-[260px]"
+              className="w-full h-full object-cover"
             />
           ) : (
-            <div className="w-full h-full min-h-[160px] bg-slate-950 flex flex-col items-center justify-center text-slate-500 gap-2 p-4">
+            <div className="w-full h-full flex flex-col items-center justify-center text-slate-500 gap-2 p-4">
               <Video className="w-10 h-10 text-[#5B8267]/60" />
               <span className="text-xs font-bold text-slate-300">
                 {videoTitle || "Video ngữ cảnh bài học"}
