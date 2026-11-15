@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2, AlertCircle } from "lucide-react";
+import { ArrowLeft, Loader2, AlertCircle, ListOrdered, FileText } from "lucide-react";
 import toast from "react-hot-toast";
 import { HubConnectionBuilder, HubConnection, HubConnectionState } from "@microsoft/signalr";
 
@@ -14,8 +14,9 @@ import {
   SessionProgressLineDto,
   ShadowingSessionOverviewDto,
 } from "@/types/shadowing-session";
-import { ShadowingRoleDto, ShadowingRoleLineDto } from "@/types/shadowing";
+import { ShadowingRoleLineDto } from "@/types/shadowing";
 import { VideoDetailDto, TranscriptSegmentLearningDto } from "@/types/video";
+import { SpeakerDto } from "@/types/speaker";
 import { AttemptSummaryDto } from "@/types/shadowing-attempt";
 
 import { shadowingSessionApi } from "@/api/shadowing-session.api";
@@ -23,8 +24,10 @@ import { shadowingMemberApi } from "@/api/shadowing-member.api";
 import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
 import { shadowingInvitationApi } from "@/api/shadowing-invitation.api";
 import { videoApi } from "@/api/video.api";
+import { speakerApi } from "@/api/speaker.api";
 import { profileApi } from "@/api/profile.api";
 import { getAccessToken, API_BASE_URL } from "@/api/axios-client";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 import {
   parseSeconds,
@@ -45,10 +48,10 @@ import {
   RoomVideoRef,
   RoomTranscriptSync,
   RoomTimelineLines,
-  RoomMembersRoster,
   RoomPracticeConsole,
   RoomRealtimeFeed,
   RealtimeFeedEvent,
+  useSessionAssessments,
 } from "@/components/shadowing/room";
 
 export default function ShadowingRoomPage() {
@@ -97,6 +100,7 @@ export default function ShadowingRoomPage() {
   const [progressMap, setProgressMap] = useState<Map<string, SessionProgressLineDto>>(new Map());
   const [overview, setOverview] = useState<ShadowingSessionOverviewDto | null>(null);
   const [attempt, setAttempt] = useState<AttemptSummaryDto | null>(null);
+  const [allAttempts, setAllAttempts] = useState<AttemptSummaryDto[]>([]);
 
   // Realtime & Logs
   const [hubStatus, setHubStatus] = useState<"connected" | "reconnecting" | "disconnected" | "error">(
@@ -109,6 +113,7 @@ export default function ShadowingRoomPage() {
   const [autoSeek, setAutoSeek] = useState<boolean>(true);
   const [autoPlayLeadIn, setAutoPlayLeadIn] = useState<boolean>(true);
   const [playbackText, setPlaybackText] = useState<string>("");
+  const [activeScriptTab, setActiveScriptTab] = useState<"timeline" | "transcript">("timeline");
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isStarting, setIsStarting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -127,7 +132,7 @@ export default function ShadowingRoomPage() {
       if (broadcastRef.current) {
         broadcastRef.current.postMessage({ type: actionType, sessionId, timestamp: Date.now() });
       }
-    } catch {}
+    } catch { }
   }, [sessionId]);
 
   // 1. Identify User
@@ -157,7 +162,7 @@ export default function ShadowingRoomPage() {
         if (res?.id) setCurrentUserId(res.id);
         if (res?.email) setCurrentUserEmail(res.email);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [sessionId, router]);
 
   // Stop any active audio/video playing
@@ -166,7 +171,7 @@ export default function ShadowingRoomPage() {
     if (activeAudioRef.current) {
       try {
         activeAudioRef.current.pause();
-      } catch {}
+      } catch { }
       activeAudioRef.current = null;
     }
     videoRef.current?.pause();
@@ -253,9 +258,10 @@ export default function ShadowingRoomPage() {
       try {
         // 2a. Fetch Attempts
         const attemptRes = await shadowingAttemptApi.getShadowingAttempts(sessionId);
-        const allAttempts = attemptRes.attempts || [];
+        const fetchedAttempts = attemptRes.attempts || [];
+        setAllAttempts(fetchedAttempts);
 
-        let myAttempts = allAttempts.filter((a) => {
+        let myAttempts = fetchedAttempts.filter((a) => {
           return (
             (myMemberId && isSameId(a.memberId, myMemberId)) ||
             (uid && isSameId(a.memberId, uid)) ||
@@ -263,11 +269,11 @@ export default function ShadowingRoomPage() {
           );
         });
 
-        if (!myAttempts.length && allAttempts.length > 0) {
-          if (allAttempts.length === 1) {
-            myAttempts = allAttempts;
+        if (!myAttempts.length && fetchedAttempts.length > 0) {
+          if (fetchedAttempts.length === 1) {
+            myAttempts = fetchedAttempts;
           } else if (myRoleId) {
-            const roleMatch = allAttempts.find((a) => isSameId(a.roleId, myRoleId));
+            const roleMatch = fetchedAttempts.find((a) => isSameId(a.roleId, myRoleId));
             if (roleMatch) myAttempts = [roleMatch];
           }
         }
@@ -369,6 +375,25 @@ export default function ShadowingRoomPage() {
         throw new Error("Không tìm thấy thông tin video của bài tập này");
       }
 
+      // Fetch Video detail & full Speaker metadata (avatarUrl + themeColor) alongside material lines
+      const [vidDetail, videoSpeakersRes, allSpeakersRes] = await Promise.all([
+        videoApi.getVideoById(videoId).catch(() => null),
+        speakerApi.getVideoSpeakers(videoId).catch(() => [] as SpeakerDto[]),
+        speakerApi.getSpeakers({ pageSize: 100 }).catch(() => null),
+      ]);
+      setVideo(vidDetail);
+
+      const speakerById = new Map<string, SpeakerDto>();
+      const speakerByName = new Map<string, SpeakerDto>();
+      const allCandidateSpeakers: SpeakerDto[] = [
+        ...(Array.isArray(allSpeakersRes?.items) ? allSpeakersRes.items : []),
+        ...(Array.isArray(videoSpeakersRes) ? videoSpeakersRes : []),
+      ];
+      allCandidateSpeakers.forEach((sp) => {
+        if (sp?.id) speakerById.set(String(sp.id).toLowerCase(), sp);
+        if (sp?.name) speakerByName.set(sp.name.trim().toLowerCase(), sp);
+      });
+
       // Fetch Material lines with auto-pagination
       let matPage = 1;
       let loadedRoles: SessionRoleDto[] = [];
@@ -383,12 +408,27 @@ export default function ShadowingRoomPage() {
         });
 
         if (matRes.roles && !loadedRoles.length) {
-          loadedRoles = (matRes.roles || []).map((r) => ({
-            id: r.id,
-            speakerName: r.speaker?.name || `Vai #${r.sortOrder}`,
-            avatarKey: (r.speaker as any)?.avatarKey || null,
-            avatarUrl: (r.speaker as any)?.avatarUrl || null,
-          }));
+          loadedRoles = (matRes.roles || []).map((r) => {
+            const spId = r.speakerId || (r.speaker as any)?.id || null;
+            const spName = r.speaker?.name || null;
+            const matchedSp =
+              (spId ? speakerById.get(String(spId).toLowerCase()) : undefined) ||
+              (spName ? speakerByName.get(spName.trim().toLowerCase()) : undefined);
+
+            return {
+              id: r.id,
+              speakerId: spId,
+              speakerName: spName || matchedSp?.name || `Vai #${r.sortOrder}`,
+              japaneseName:
+                (r.speaker as any)?.japaneseName || matchedSp?.japaneseName || null,
+              avatarKey:
+                (r.speaker as any)?.avatarKey || matchedSp?.avatarKey || null,
+              avatarUrl:
+                (r.speaker as any)?.avatarUrl || matchedSp?.avatarUrl || null,
+              themeColor:
+                (r.speaker as any)?.themeColor || matchedSp?.themeColor || null,
+            };
+          });
         }
         if (matRes.roleLines?.items) {
           loadedLines = loadedLines.concat(matRes.roleLines.items);
@@ -403,12 +443,6 @@ export default function ShadowingRoomPage() {
       loadedLines.sort((a, b) => a.sortOrder - b.sortOrder);
       setRoles(loadedRoles);
       setRoleLines(loadedLines);
-
-      // Fetch Video and Transcript Segments
-      const [vidDetail] = await Promise.all([
-        videoApi.getVideoById(videoId).catch(() => null),
-      ]);
-      setVideo(vidDetail);
 
       // Fetch all transcript segments
       let segPage = 1;
@@ -446,9 +480,11 @@ export default function ShadowingRoomPage() {
 
       // Load progress & attempt
       await loadState(sess, loadedLines);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Lỗi khi tải phòng luyện tập:", err);
-      setErrorMessage(err.message || "Không thể tải dữ liệu phòng luyện tập");
+      setErrorMessage(
+        getApiErrorMessage(err, "Không thể tải dữ liệu phòng luyện tập. Vui lòng thử lại.")
+      );
     } finally {
       setIsLoading(false);
     }
@@ -502,7 +538,7 @@ export default function ShadowingRoomPage() {
           }
         };
       }
-    } catch {}
+    } catch { }
 
     // Focus & visibility change sync (seamless resync when returning to tab, zero polling)
     const handleVisibilityOrFocus = () => {
@@ -597,7 +633,7 @@ export default function ShadowingRoomPage() {
         setHubStatus("connected");
         try {
           await connection.invoke("JoinSession", sessionId);
-        } catch {}
+        } catch { }
       }
     });
 
@@ -610,7 +646,7 @@ export default function ShadowingRoomPage() {
       .start()
       .then(async () => {
         if (!isSubscribed) {
-          connection.stop().catch(() => {});
+          connection.stop().catch(() => { });
           return;
         }
         setHubStatus("connected");
@@ -635,7 +671,7 @@ export default function ShadowingRoomPage() {
         const conn = hubConnRef.current;
         hubConnRef.current = null;
         if (conn.state === HubConnectionState.Connected || conn.state === HubConnectionState.Connecting) {
-          conn.stop().catch(() => {});
+          conn.stop().catch(() => { });
         }
       }
     };
@@ -689,6 +725,33 @@ export default function ShadowingRoomPage() {
   const timelineItems = useMemo(() => {
     return buildTimelineItems(roleLines, segments);
   }, [roleLines, segments]);
+
+  const isAllDialogueCompleted = useMemo(() => {
+    if (!session) return false;
+    const status = normalizeState(session.status);
+    if (status === "Scheduled" || status === "Cancelled") return false;
+    if (status === "Completed") return true;
+    return (
+      roleLines.length > 0 &&
+      roleLines.every((l) => (progressMap.get(l.id)?.state || "Pending") !== "Pending")
+    );
+  }, [session, roleLines, progressMap]);
+
+  // Single-fetch (zero polling) pronunciation assessments for all members once session completes
+  const {
+    assessmentsByMember,
+    refreshAllAssessments,
+    isAnyLoading: isLoadingAssessments,
+  } = useSessionAssessments({
+    sessionId,
+    isVisible: isAllDialogueCompleted,
+    members,
+    progressMap,
+    myMember,
+    myAttempt: attempt,
+    allAttempts,
+    currentUserId,
+  });
 
   // Auto-seek video when current line changes
   useEffect(() => {
@@ -748,6 +811,21 @@ export default function ShadowingRoomPage() {
     [members, progressMap, runSequentialSteps]
   );
 
+  // Play a specific member audio URL (used in assessments breakdown)
+  const handlePlayAudioUrl = useCallback(
+    (url: string, who: string, text?: string | null) => {
+      runSequentialSteps([
+        {
+          url,
+          label: `Bản thu của ${who}`,
+          who,
+          text,
+        },
+      ]);
+    },
+    [runSequentialSteps]
+  );
+
   // Video time update handler
   const handleTimeUpdate = useCallback((t: number) => {
     setVideoTime(t);
@@ -760,6 +838,10 @@ export default function ShadowingRoomPage() {
 
   // Room Header Host Handlers
   const handleStartSession = async () => {
+    if (session?.status !== "Scheduled") {
+      toast.error("Chỉ có thể bắt đầu khi phòng đang ở trạng thái Sắp diễn ra.");
+      return;
+    }
     try {
       setIsStarting(true);
       setSession((prev) => (prev ? { ...prev, status: "InProgress" as any } : prev));
@@ -770,8 +852,8 @@ export default function ShadowingRoomPage() {
       // Retry state sync after backend database transaction creates attempt rows
       setTimeout(() => handleRefreshRef.current(), 400);
       setTimeout(() => handleRefreshRef.current(), 1200);
-    } catch (err: any) {
-      toast.error(err.message || "Không thể bắt đầu buổi luyện tập");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể bắt đầu buổi luyện tập."));
       await handleRefresh();
     } finally {
       setIsStarting(false);
@@ -785,8 +867,8 @@ export default function ShadowingRoomPage() {
       broadcastAction("SESSION_CANCELLED");
       toast.success("Đã huỷ buổi luyện tập");
       await handleRefresh();
-    } catch (err: any) {
-      toast.error(err.message || "Không thể huỷ buổi luyện tập");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể huỷ buổi luyện tập."));
     }
   };
 
@@ -797,8 +879,8 @@ export default function ShadowingRoomPage() {
       broadcastAction("SESSION_DELETED");
       toast.success("Đã xoá phòng thành công");
       router.push("/shadowing");
-    } catch (err: any) {
-      toast.error(err.message || "Không thể xoá phòng");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể xoá phòng lúc này."));
     }
   };
 
@@ -809,21 +891,25 @@ export default function ShadowingRoomPage() {
       broadcastAction("MEMBER_LEFT");
       toast.success("Đã rời phòng");
       router.push("/shadowing");
-    } catch (err: any) {
-      toast.error(err.message || "Không thể rời phòng");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể rời phòng lúc này."));
     }
   };
 
   const handleSelectRole = async (memberId: string, roleId: string) => {
+    if (!roleId) {
+      toast.error("Vui lòng chọn một vai diễn hợp lệ.");
+      return;
+    }
     try {
       setMembers((prev) =>
         prev.map((m) =>
           isSameId(m.id, memberId)
             ? {
-                ...m,
-                shadowingRoleId: roleId,
-                role: roles.find((r) => isSameId(r.id, roleId)) as any,
-              }
+              ...m,
+              shadowingRoleId: roleId,
+              role: roles.find((r) => isSameId(r.id, roleId)) as any,
+            }
             : m
         )
       );
@@ -831,8 +917,8 @@ export default function ShadowingRoomPage() {
       broadcastAction("ROLE_SELECTED");
       toast.success("Đã cập nhật vai diễn");
       await handleRefresh();
-    } catch (err: any) {
-      toast.error(err.message || "Không thể cập nhật vai diễn");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể cập nhật vai diễn."));
       await handleRefresh();
     }
   };
@@ -845,15 +931,15 @@ export default function ShadowingRoomPage() {
       broadcastAction("MEMBER_KICKED");
       toast.success("Đã xoá thành viên khỏi phòng");
       await handleRefresh();
-    } catch (err: any) {
-      toast.error(err.message || "Không thể xoá thành viên");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể xoá thành viên khỏi phòng."));
       await handleRefresh();
     }
   };
 
-  const handleInviteLearners = async (learnerIds: string[]) => {
+  const handleInviteLearners = async (emails: string[]) => {
     await shadowingInvitationApi.createShadowingSessionInvitations(sessionId, {
-      learnerIds,
+      emails,
     });
     broadcastAction("INVITATIONS_SENT");
   };
@@ -898,8 +984,8 @@ export default function ShadowingRoomPage() {
       toast.success("Đã huỷ lượt luyện tập cá nhân");
       setAttempt(null);
       await handleRefresh();
-    } catch (err: any) {
-      toast.error(err.message || "Không thể huỷ lượt luyện tập");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể huỷ lượt luyện tập."));
     }
   };
 
@@ -935,12 +1021,12 @@ export default function ShadowingRoomPage() {
   // Render Loading
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 flex flex-col items-center justify-center p-4">
         <Loader2 className="w-10 h-10 text-[#5B8267] animate-spin mb-3" />
-        <p className="text-sm font-medium text-foreground">
+        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
           Đang chuẩn bị phòng luyện tập Shadowing...
         </p>
-        <p className="text-xs text-muted-foreground mt-1">
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
           Đang đồng bộ kịch bản, thành viên và phân vai
         </p>
       </div>
@@ -950,13 +1036,13 @@ export default function ShadowingRoomPage() {
   // Render Error
   if (errorMessage || !session) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-        <div className="bg-card border border-border rounded-2xl p-8 max-w-md w-full text-center space-y-4 shadow-sm">
+      <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 flex flex-col items-center justify-center p-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 max-w-md w-full text-center space-y-4 shadow-sm">
           <div className="w-12 h-12 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 mx-auto flex items-center justify-center">
             <AlertCircle className="w-6 h-6" />
           </div>
-          <h2 className="text-lg font-bold text-foreground">Không tìm thấy phòng</h2>
-          <p className="text-xs text-muted-foreground leading-relaxed">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Không tìm thấy phòng</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
             {errorMessage || "Phòng luyện tập không tồn tại hoặc bạn không có quyền truy cập."}
           </p>
           <div className="pt-2">
@@ -974,14 +1060,22 @@ export default function ShadowingRoomPage() {
   }
 
   const currentIndex = currentLine ? roleLines.indexOf(currentLine) + 1 : roleLines.length;
+  const roleLineCount = timelineItems.filter((i) => i.kind === "role").length;
 
   return (
-    <div className="min-h-full flex flex-col text-foreground">
+    <div className="min-h-full flex flex-col text-slate-900 dark:text-slate-100">
       {/* 1. Header */}
       <RoomHeader
         session={session}
         members={members}
         roles={roles}
+        roleLines={roleLines}
+        progressMap={progressMap}
+        overview={overview}
+        currentLine={currentLine}
+        currentLineOwner={currentLineOwner}
+        segments={segments}
+        currentUserId={currentUserId}
         isHost={isHost}
         myMember={myMember}
         hubStatus={hubStatus}
@@ -991,15 +1085,17 @@ export default function ShadowingRoomPage() {
         onLeaveSession={handleLeaveSession}
         onRefresh={handleRefresh}
         onInviteLearners={handleInviteLearners}
+        onSelectRole={handleSelectRole}
+        onKickMember={handleKickMember}
         isStarting={isStarting}
       />
 
-      {/* 2. Main Two-Column Layout */}
-      <div className="flex-1 w-full p-4 sm:p-6 lg:p-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column (5 cols on large): Media, Transcript, Timeline */}
-          <div className="lg:col-span-6 space-y-5">
-            {/* Video Player */}
+      {/* 2. Main Two-Column Studio Layout */}
+      <div className="flex-1 w-full p-4 sm:p-5 lg:p-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+          {/* Left Column (6 cols = 50% width): Half-Screen Video Player, Realtime Logs */}
+          <div className="lg:col-span-6 space-y-4">
+            {/* Half-Screen Video Player */}
             <RoomVideoSync
               ref={videoRef}
               video={video}
@@ -1009,32 +1105,19 @@ export default function ShadowingRoomPage() {
               onTimeUpdate={handleTimeUpdate}
             />
 
-            {/* Transcript Sync */}
-            <RoomTranscriptSync
-              segments={segments}
+            {/* Realtime Activity Feed */}
+            <RoomRealtimeFeed
+              events={events}
+              members={members}
               roleLines={roleLines}
-              members={members}
-              roles={roles}
-              currentLineId={currentLine?.id}
-              videoTime={videoTime}
-              onSegmentClick={handleSegmentClick}
-            />
-
-            {/* Role Lines & Progress Timeline */}
-            <RoomTimelineLines
-              timelineItems={timelineItems}
-              members={members}
-              roles={roles}
-              progressMap={progressMap}
-              currentLineId={currentLine?.id}
-              onPlayLine={handlePlayLine}
-              onPlayExtra={handlePlayExtra}
-              onSeekTo={handleSegmentClick}
+              currentLine={currentLine}
+              onSimulateEvent={handleSimulateEvent}
+              onClearEvents={() => setEvents([])}
             />
           </div>
 
-          {/* Right Column (6 cols on large): Console, Members Roster, Live Logs */}
-          <div className="lg:col-span-6 space-y-5">
+          {/* Right Column (6 cols = 50% width): Practice Console + Tabbed Transcript/Timeline */}
+          <div className="lg:col-span-6 flex flex-col gap-4">
             {/* Practice & Recording Console */}
             <RoomPracticeConsole
               sessionId={sessionId}
@@ -1061,30 +1144,92 @@ export default function ShadowingRoomPage() {
               playbackText={playbackText}
             />
 
-            {/* Members & Roles Roster */}
-            <RoomMembersRoster
-              members={members}
-              roles={roles}
-              roleLines={roleLines}
-              progressMap={progressMap}
-              overview={overview}
-              currentRoleId={currentLine?.shadowingRoleId}
-              currentUserId={currentUserId}
-              isHost={isHost}
-              isScheduled={session.status === "Scheduled"}
-              onSelectRole={handleSelectRole}
-              onKickMember={handleKickMember}
-            />
+            {/* Unified Tabbed Panel: Danh sách câu thoại & Tiến độ (Mặc định) | Lời thoại đồng bộ */}
+            <div
+              className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col overflow-hidden ${
+                isAllDialogueCompleted
+                  ? "h-[520px] lg:h-[620px] xl:h-[680px]"
+                  : "h-[460px] lg:h-[560px] xl:h-[620px]"
+              }`}
+            >
+              {/* Option Tabs Header */}
+              <div className="p-2.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex-none">
+                <div className="w-full flex items-center p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveScriptTab("timeline")}
+                    className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold whitespace-nowrap transition-all ${activeScriptTab === "timeline"
+                      ? "bg-[#5B8267] text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60"
+                      }`}
+                  >
+                    <ListOrdered className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Danh sách câu thoại &amp; Tiến độ</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${activeScriptTab === "timeline"
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-300/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                        }`}
+                    >
+                      {roleLineCount}
+                    </span>
+                  </button>
 
-            {/* Realtime Activity Feed */}
-            <RoomRealtimeFeed
-              events={events}
-              members={members}
-              roleLines={roleLines}
-              currentLine={currentLine}
-              onSimulateEvent={handleSimulateEvent}
-              onClearEvents={() => setEvents([])}
-            />
+                  <button
+                    type="button"
+                    onClick={() => setActiveScriptTab("transcript")}
+                    className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold whitespace-nowrap transition-all ${activeScriptTab === "transcript"
+                      ? "bg-[#5B8267] text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60"
+                      }`}
+                  >
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Lời thoại đồng bộ</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${activeScriptTab === "transcript"
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-300/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                        }`}
+                    >
+                      {segments.length}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Active Tab Content */}
+              {activeScriptTab === "timeline" ? (
+                <RoomTimelineLines
+                  embedded
+                  timelineItems={timelineItems}
+                  members={members}
+                  roles={roles}
+                  progressMap={progressMap}
+                  currentLineId={currentLine?.id}
+                  onPlayLine={handlePlayLine}
+                  onPlayExtra={handlePlayExtra}
+                  onSeekTo={handleSegmentClick}
+                  isAllDialogueCompleted={isAllDialogueCompleted}
+                  myMember={myMember}
+                  currentUserId={currentUserId}
+                  assessmentsByMember={assessmentsByMember}
+                  isLoadingAssessments={isLoadingAssessments}
+                  onRefreshAssessments={refreshAllAssessments}
+                  onPlayAudioUrl={handlePlayAudioUrl}
+                />
+              ) : (
+                <RoomTranscriptSync
+                  embedded
+                  segments={segments}
+                  roleLines={roleLines}
+                  members={members}
+                  roles={roles}
+                  currentLineId={currentLine?.id}
+                  videoTime={videoTime}
+                  onSegmentClick={handleSegmentClick}
+                />
+              )}
+            </div>
           </div>
         </div>
       </div>

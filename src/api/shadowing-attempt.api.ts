@@ -2,7 +2,9 @@ import { axiosClient } from "./axios-client";
 import {
   AttemptListDto,
   AttemptViewDto,
+  AttemptWithAssessmentsDto,
   GetShadowingAttemptParams,
+  GetShadowingAttemptAssessmentsParams,
   CreateAttemptDetailRequestDto,
 } from "@/types/shadowing-attempt";
 
@@ -34,6 +36,25 @@ export const shadowingAttemptApi = {
   ): Promise<AttemptViewDto> => {
     const response = await axiosClient.get<AttemptViewDto>(
       `/api/shadowing-sessions/${sessionId}/attempts/${attemptId}`,
+      { params }
+    );
+    return response.data;
+  },
+
+  /**
+   * GET /api/shadowing-sessions/{sessionId}/attempts/{attemptId}/assessments
+   * Learner (member)
+   * Gets an attempt with paged details and its AI/curator assessments.
+   * Filter by memberId (default: the caller). Filter by isSkipped on attempt details.
+   * Cancelled attempts are returned with an empty Assessments list.
+   */
+  getShadowingAttemptAssessments: async (
+    sessionId: string,
+    attemptId: string,
+    params?: GetShadowingAttemptAssessmentsParams
+  ): Promise<AttemptWithAssessmentsDto> => {
+    const response = await axiosClient.get<AttemptWithAssessmentsDto>(
+      `/api/shadowing-sessions/${sessionId}/attempts/${attemptId}/assessments`,
       { params }
     );
     return response.data;

@@ -1,26 +1,66 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Users2, Sparkles, CheckCircle2 } from "lucide-react";
+import { Home, ChevronRight } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 import {
   videoApi,
   speakerApi,
+  transcriptSpeakerApi,
   shadowingApi,
   shadowingSessionApi,
+  shadowingInvitationApi,
   profileApi,
 } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
 import { SpeakerDto } from "@/types/speaker";
 import { ShadowingMaterialDto } from "@/types/shadowing";
 import { LearnerProfileResponse } from "@/types/profile";
+import { SubtitleItem } from "@/types/watch";
+import { LearnerTranscriptLine } from "@/types/learner-transcript";
+import {
+  fetchLearnerTranscript,
+  mapLearnerTranscriptToSubtitleItems,
+} from "@/services/learner-transcript-service";
 import {
   Step1VideoSelector,
   Step2MaterialCreator,
   Step3SessionCreator,
+  ExistingMaterialsCard,
 } from "@/components/shadowing/create";
+import { getApiErrorMessage } from "@/lib/api-error";
+
+function resolveVideoThumbnail(video: LearnerVideoItem | null): string {
+  if (!video) return "";
+  if (
+    video.thumbnail &&
+    (video.thumbnail.startsWith("http://") ||
+      video.thumbnail.startsWith("https://") ||
+      video.thumbnail.startsWith("blob:") ||
+      video.thumbnail.startsWith("/"))
+  ) {
+    return video.thumbnail;
+  }
+  const thumbAsset = video.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "thumbnail" ||
+      a.contentType?.toLowerCase().startsWith("image/")
+  );
+  const rawThumb = thumbAsset?.storageKey || video.series?.thumbnailKey || "";
+  if (!rawThumb) return "";
+  if (
+    rawThumb.startsWith("http://") ||
+    rawThumb.startsWith("https://") ||
+    rawThumb.startsWith("blob:")
+  ) {
+    return rawThumb;
+  }
+  const baseUrl =
+    process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+  return `${baseUrl}/${rawThumb.replace(/^\/+/, "")}`;
+}
 
 export default function CreateShadowingSessionPage() {
   const router = useRouter();
@@ -29,18 +69,22 @@ export default function CreateShadowingSessionPage() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   // Step 1: Selected Video & Data
-  const [selectedVideo, setSelectedVideo] = useState<LearnerVideoItem | null>(null);
-  const [segments, setSegments] = useState<any[]>([]);
+  const [selectedVideo, setSelectedVideo] = useState<LearnerVideoItem | null>(
+    null
+  );
+  const [segments, setSegments] = useState<SubtitleItem[]>([]);
   const [speakers, setSpeakers] = useState<SpeakerDto[]>([]);
   const [isLoadingSegments, setIsLoadingSegments] = useState(false);
 
   // Step 2: Materials of Selected Video
   const [materials, setMaterials] = useState<ShadowingMaterialDto[]>([]);
-  const [selectedMaterial, setSelectedMaterial] = useState<ShadowingMaterialDto | null>(null);
+  const [selectedMaterial, setSelectedMaterial] =
+    useState<ShadowingMaterialDto | null>(null);
   const [isLoadingMaterials, setIsLoadingMaterials] = useState(false);
 
   // Step 3: Creating Session
   const [isCreatingSession, setIsCreatingSession] = useState(false);
+  const [createSessionError, setCreateSessionError] = useState<string | null>(null);
 
   // Fetch Current User
   useEffect(() => {
@@ -82,16 +126,16 @@ export default function CreateShadowingSessionPage() {
     try {
       setIsLoadingSegments(true);
 
-      // Helper to fetch all segments without exceeding backend max pageSize (100)
-      const fetchAllSegments = async () => {
+      // Fetch all transcript learning pages using the same service as /watch
+      const fetchAllSegments = async (): Promise<LearnerTranscriptLine[]> => {
         let page = 1;
-        let all: any[] = [];
+        let all: LearnerTranscriptLine[] = [];
         while (page <= 20) {
-          const res = await videoApi.getTranscriptLearning(video.id, {
+          const res = await fetchLearnerTranscript(video.id, {
             pageNumber: page,
             pageSize: 100,
           });
-          const items = (res as any)?.items || [];
+          const items = res?.items || [];
           all = all.concat(items);
           if (!res?.hasNextPage || items.length === 0) break;
           page++;
@@ -99,37 +143,198 @@ export default function CreateShadowingSessionPage() {
         return all;
       };
 
-      // Fetch segments and speakers in parallel
-      const [segItems, spkRes] = await Promise.all([
+      const [
+        detailRes,
+        segLinesRes,
+        videoSpeakersRes,
+        allSpeakersRes,
+        transcriptSpeakersRes,
+      ] = await Promise.all([
+        videoApi.getVideoById(video.id).catch(() => null),
         fetchAllSegments().catch(() => []),
         speakerApi.getVideoSpeakers(video.id).catch(() => []),
+        speakerApi.getSpeakers({ pageSize: 100 }).catch(() => ({ items: [] })),
+        transcriptSpeakerApi.getTranscriptSpeakers(video.id).catch(() => []),
       ]);
 
-      const sortedSegs = (segItems || []).sort(
-        (a: any, b: any) => (a.sequence || 0) - (b.sequence || 0)
+      if (detailRes) {
+        setSelectedVideo((prev) =>
+          prev?.id === detailRes.id ? { ...prev, ...detailRes } : prev
+        );
+      }
+
+      // Build speaker enrichment maps (matching /watch/[videoId]/page.tsx)
+      const speakerNameMap = new Map<string, string>();
+      const speakerAvatarMap = new Map<string, string>();
+      const speakerColorMap = new Map<string, string>();
+      const speakerIdMap = new Map<string, string>();
+
+      const registerSpeaker = (
+        key: string | null | undefined,
+        spk?: Partial<SpeakerDto> | null
+      ) => {
+        if (!key || !spk) return;
+        if (spk.id && !speakerIdMap.has(key)) speakerIdMap.set(key, spk.id);
+        if (spk.name && !speakerNameMap.has(key))
+          speakerNameMap.set(key, spk.name);
+        if (spk.avatarUrl && !speakerAvatarMap.has(key))
+          speakerAvatarMap.set(key, spk.avatarUrl);
+        if (spk.themeColor && !speakerColorMap.has(key))
+          speakerColorMap.set(key, spk.themeColor);
+      };
+
+      const videoSpeakers = Array.isArray(videoSpeakersRes)
+        ? videoSpeakersRes
+        : [];
+      videoSpeakers.forEach((spk) => {
+        registerSpeaker(spk.id, spk);
+        registerSpeaker(spk.name, spk);
+      });
+
+      const systemSpeakers = Array.isArray(allSpeakersRes?.items)
+        ? allSpeakersRes.items
+        : [];
+      systemSpeakers.forEach((spk) => {
+        registerSpeaker(spk.id, spk);
+        registerSpeaker(spk.name, spk);
+      });
+
+      const transcriptSpeakers = Array.isArray(transcriptSpeakersRes)
+        ? transcriptSpeakersRes
+        : [];
+      transcriptSpeakers.forEach((ts) => {
+        const spk = ts.speaker;
+        const assignedName = spk?.name || ts.label;
+        if (
+          assignedName &&
+          assignedName !== "Chưa gán vai" &&
+          !assignedName.toLowerCase().startsWith("spk_")
+        ) {
+          const meta = {
+            id: spk?.id || ts.speakerId || undefined,
+            name: assignedName,
+            avatarUrl: spk?.avatarUrl || (spk as any)?.avatar || undefined,
+            themeColor: spk?.themeColor || undefined,
+          };
+          registerSpeaker(ts.id, meta);
+          registerSpeaker(ts.label, meta);
+          registerSpeaker(ts.speakerId, meta);
+          registerSpeaker(assignedName, meta);
+        }
+      });
+
+      const enrichedSpeakers: SpeakerDto[] = videoSpeakers.map((spk) => ({
+        ...spk,
+        avatarUrl:
+          spk.avatarUrl ||
+          (spk.id ? speakerAvatarMap.get(spk.id) : undefined) ||
+          (spk.name ? speakerAvatarMap.get(spk.name) : undefined) ||
+          null,
+        themeColor:
+          spk.themeColor ||
+          (spk.id ? speakerColorMap.get(spk.id) : undefined) ||
+          (spk.name ? speakerColorMap.get(spk.name) : undefined) ||
+          "#5B8267",
+      }));
+
+      const sortedLines = [...segLinesRes].sort(
+        (a, b) => (a.sequence || 0) - (b.sequence || 0)
       );
-      setSegments(sortedSegs);
-      setSpeakers(spkRes || []);
+      const mappedSubtitles = mapLearnerTranscriptToSubtitleItems(sortedLines);
+      const enrichedSubtitles: SubtitleItem[] = mappedSubtitles.map((sub) => {
+        if (!sub.speaker) return sub;
+
+        const currentName = sub.speaker.name;
+        const isCurrentUnassigned =
+          !currentName ||
+          currentName === "Chưa gán vai" ||
+          currentName.toLowerCase().startsWith("spk_");
+
+        const matchedName =
+          (!isCurrentUnassigned ? currentName : undefined) ||
+          (sub.speaker.id ? speakerNameMap.get(sub.speaker.id) : undefined) ||
+          (sub.speaker.speakerLabel
+            ? speakerNameMap.get(sub.speaker.speakerLabel)
+            : undefined);
+
+        const finalName = matchedName || currentName;
+
+        const matchedId =
+          (sub.speaker.id ? speakerIdMap.get(sub.speaker.id) : undefined) ||
+          (sub.speaker.speakerLabel
+            ? speakerIdMap.get(sub.speaker.speakerLabel)
+            : undefined) ||
+          (finalName ? speakerIdMap.get(finalName) : undefined) ||
+          sub.speaker.id;
+
+        const matchedAvatar =
+          sub.speaker.avatarUrl ||
+          (sub.speaker.id ? speakerAvatarMap.get(sub.speaker.id) : undefined) ||
+          (sub.speaker.speakerLabel
+            ? speakerAvatarMap.get(sub.speaker.speakerLabel)
+            : undefined) ||
+          (finalName ? speakerAvatarMap.get(finalName) : undefined);
+
+        const matchedColor =
+          sub.speaker.themeColor ||
+          (sub.speaker.id ? speakerColorMap.get(sub.speaker.id) : undefined) ||
+          (sub.speaker.speakerLabel
+            ? speakerColorMap.get(sub.speaker.speakerLabel)
+            : undefined) ||
+          (finalName ? speakerColorMap.get(finalName) : undefined);
+
+        return {
+          ...sub,
+          speaker: {
+            ...sub.speaker,
+            id: matchedId || null,
+            name: finalName,
+            avatarUrl: matchedAvatar || sub.speaker.avatarUrl,
+            themeColor: matchedColor || sub.speaker.themeColor,
+          },
+        };
+      });
+
+      setSegments(enrichedSubtitles);
+      setSpeakers(enrichedSpeakers);
 
       // Load materials
       await fetchMaterials(video.id);
-    } catch (err: any) {
-      toast.error(err?.message || "Không thể tải thông tin phụ đề của video.");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể tải thông tin phụ đề của video."));
     } finally {
       setIsLoadingSegments(false);
     }
   };
 
-  // Create Session Handler
+  const videoThumbnailUrl = useMemo(
+    () => resolveVideoThumbnail(selectedVideo),
+    [selectedVideo]
+  );
+
+  // If the currently selected material was deleted from the list, return right card to Step 2
+  useEffect(() => {
+    if (
+      selectedMaterial &&
+      !isLoadingMaterials &&
+      !materials.some((m) => m.id === selectedMaterial.id)
+    ) {
+      setSelectedMaterial(null);
+    }
+  }, [materials, selectedMaterial, isLoadingMaterials]);
+
+  // Create Session (+ optional email invitations) Handler
   const handleCreateSession = async (data: {
     title: string;
     visibility: "Public" | "Private";
     scheduledStartAt: string;
+    inviteEmails: string[];
   }) => {
     if (!selectedMaterial) return;
 
     try {
       setIsCreatingSession(true);
+      setCreateSessionError(null);
       const createdRes: any = await shadowingSessionApi.createShadowingSession({
         materialId: selectedMaterial.id,
         title: data.title,
@@ -137,129 +342,172 @@ export default function CreateShadowingSessionPage() {
         scheduledStartAt: data.scheduledStartAt,
       });
 
-      toast.success("Tạo phòng luyện tập thành công!");
+      // Resolve newly created session ID
+      let targetId: string | null =
+        createdRes?.id ||
+        (typeof createdRes === "string" && createdRes.length > 20
+          ? createdRes
+          : null);
 
-      // If created session ID is returned directly
-      if (createdRes?.id || (typeof createdRes === "string" && createdRes.length > 20)) {
-        const targetId = createdRes.id || createdRes;
-        router.push(`/shadowing/${targetId}`);
-        return;
+      if (!targetId) {
+        try {
+          const mySessions = await shadowingSessionApi.getMyShadowingSessions({
+            status: "Scheduled",
+            pageSize: 20,
+          });
+          const matched =
+            (mySessions.items || []).find(
+              (s) =>
+                s.material?.id === selectedMaterial.id && s.title === data.title
+            ) || (mySessions.items || [])[0];
+          targetId = matched?.id || null;
+        } catch {
+          targetId = null;
+        }
       }
 
-      // Fallback: Query my newest scheduled session
-      try {
-        const mySessions = await shadowingSessionApi.getMyShadowingSessions({
-          status: "Scheduled",
-          pageSize: 20,
-        });
-        const matched = (mySessions.items || []).find(
-          (s) => s.material?.id === selectedMaterial.id && s.title === data.title
-        ) || (mySessions.items || [])[0];
-
-        if (matched) {
-          router.push(`/shadowing/${matched.id}`);
-        } else {
-          router.push("/shadowing");
+      if (targetId && data.inviteEmails.length > 0) {
+        try {
+          await shadowingInvitationApi.createShadowingSessionInvitations(
+            targetId,
+            { emails: data.inviteEmails }
+          );
+          toast.success(
+            `Tạo phòng thành công và đã gửi lời mời tới ${data.inviteEmails.length} thành viên!`
+          );
+        } catch (inviteErr: unknown) {
+          toast.error(
+            `Đã tạo phòng, nhưng gửi lời mời thất bại: ${getApiErrorMessage(
+              inviteErr,
+              "Bạn có thể gửi lại lời mời bên trong phòng."
+            )}`
+          );
         }
-      } catch {
+      } else {
+        toast.success("Tạo phòng luyện tập thành công!");
+      }
+
+      if (targetId) {
+        router.push(`/shadowing/${targetId}`);
+      } else {
         router.push("/shadowing");
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Không thể tạo phòng. Vui lòng thử lại.");
+    } catch (err: unknown) {
+      const msg = getApiErrorMessage(
+        err,
+        "Không thể tạo phòng luyện tập. Vui lòng thử lại."
+      );
+      setCreateSessionError(msg);
+      toast.error(msg);
     } finally {
       setIsCreatingSession(false);
     }
   };
 
   return (
-    <div className="w-full space-y-5 px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+    <div className="w-full space-y-4 px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
       <Toaster position="top-right" />
 
-      {/* Navigation Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
-        <div className="flex items-center gap-3">
+      {/* Project Standard Breadcrumb Navigation */}
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap py-1"
+        >
+          <Link
+            href="/video_library"
+            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
+          >
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span>Kho video</span>
+          </Link>
+
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+
           <Link
             href="/shadowing"
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all shadow-2xs"
-            title="Quay lại Sảnh chờ"
+            className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
           >
-            <ArrowLeft className="w-4 h-4" />
+            Luyện tập Shadowing
           </Link>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-              Tạo phòng Luyện nói phân vai
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Cắt đoạn hội thoại từ video bài học và tạo phòng để cùng luyện tập
-            </p>
-          </div>
-        </div>
 
-        {/* Steps Breadcrumb Indicator */}
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 shrink-0">
-          <span
-            className={
-              selectedVideo
-                ? "text-[#5B8267] dark:text-emerald-400"
-                : "text-slate-700 dark:text-slate-200"
-            }
-          >
-            1. Chọn video
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+
+          <span className="font-semibold text-slate-800 dark:text-slate-200 shrink-0">
+            Tạo phòng mới
           </span>
-          <span>→</span>
-          <span
-            className={
-              selectedMaterial
-                ? "text-[#5B8267] dark:text-emerald-400"
-                : selectedVideo
-                ? "text-slate-700 dark:text-slate-200"
-                : "text-slate-400"
-            }
-          >
-            2. Trích đoạn
-          </span>
-          <span>→</span>
-          <span
-            className={
-              selectedMaterial
-                ? "text-slate-700 dark:text-slate-200"
-                : "text-slate-400"
-            }
-          >
-            3. Thiết lập phòng
-          </span>
-        </div>
+        </nav>
       </div>
 
-      {/* Main Form Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Cột 1: Chọn video */}
-        <Step1VideoSelector
-          selectedVideoId={selectedVideo?.id || null}
-          onSelectVideo={handleSelectVideo}
-          isLoadingSegments={isLoadingSegments}
-          segmentCount={segments.length}
-        />
+      {/* Page Title */}
+      <div className="space-y-0.5">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+          Tạo phòng Luyện nói phân vai
+        </h1>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Cắt đoạn hội thoại từ video bài học và tạo phòng để cùng luyện tập
+        </p>
+      </div>
 
-        {/* Cột 2: Tạo hoặc chọn trích đoạn (Material) */}
-        <Step2MaterialCreator
-          videoId={selectedVideo?.id || null}
-          segments={segments}
-          speakers={speakers}
-          materials={materials}
-          selectedMaterialId={selectedMaterial?.id || null}
-          onSelectMaterial={(mat) => setSelectedMaterial(mat)}
-          onRefreshMaterials={() => selectedVideo && fetchMaterials(selectedVideo.id)}
-          isLoadingMaterials={isLoadingMaterials}
-        />
+      {/* Main Form Grid: Left (4 cols) Step 1 + Existing Materials (4/page); Right (8 cols) Step 2; Step 3 Pop-up */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Cột 1 (Bên trái): Chọn video + Các trích đoạn đã có (phân trang 4 trích đoạn/trang) */}
+        <div className="lg:col-span-4 space-y-6">
+          <Step1VideoSelector
+            selectedVideoId={selectedVideo?.id || null}
+            onSelectVideo={handleSelectVideo}
+            isLoadingSegments={isLoadingSegments}
+            segmentCount={segments.length}
+          />
 
-        {/* Cột 3: Tạo phòng (Session) */}
-        <Step3SessionCreator
-          selectedMaterial={selectedMaterial}
-          videoTitle={selectedVideo?.title}
-          isCreating={isCreatingSession}
-          onSubmit={handleCreateSession}
-        />
+          <ExistingMaterialsCard
+            videoId={selectedVideo?.id || null}
+            speakers={speakers}
+            materials={materials}
+            selectedMaterialId={selectedMaterial?.id || null}
+            onSelectMaterial={(mat) => {
+              setCreateSessionError(null);
+              setSelectedMaterial(mat);
+            }}
+            onRefreshMaterials={() =>
+              selectedVideo && fetchMaterials(selectedVideo.id)
+            }
+            isLoadingMaterials={isLoadingMaterials}
+          />
+        </div>
+
+        {/* Cột 2 (Bên phải): Hiển thị Bước 3 (Thiết lập phòng & mời email) khi đã chọn trích đoạn, ngược lại hiển thị Bước 2 (Tạo trích đoạn) */}
+        <div className="lg:col-span-8">
+          {selectedMaterial ? (
+            <Step3SessionCreator
+              selectedMaterial={selectedMaterial}
+              videoTitle={selectedVideo?.title}
+              videoThumbnailUrl={videoThumbnailUrl}
+              speakers={speakers}
+              isCreating={isCreatingSession}
+              submitError={createSessionError}
+              onClose={() => {
+                setCreateSessionError(null);
+                setSelectedMaterial(null);
+              }}
+              onSubmit={handleCreateSession}
+            />
+          ) : (
+            <Step2MaterialCreator
+              video={selectedVideo}
+              videoThumbnailUrl={videoThumbnailUrl}
+              segments={segments}
+              isLoadingSegments={isLoadingSegments}
+              speakers={speakers}
+              existingMaterialNames={materials
+                .map((m) => m.name || "")
+                .filter(Boolean)}
+              onRefreshMaterials={() =>
+                selectedVideo && fetchMaterials(selectedVideo.id)
+              }
+            />
+          )}
+        </div>
       </div>
     </div>
   );

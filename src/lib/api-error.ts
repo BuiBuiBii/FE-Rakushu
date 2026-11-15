@@ -120,6 +120,30 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "VIDEO.INVALID_DATA": "Dữ liệu video bài học không hợp lệ. Vui lòng kiểm tra lại!",
   "SERIES.NOT_FOUND": "Không tìm thấy series yêu cầu.",
   "CATEGORY.NOT_FOUND": "Không tìm thấy thể loại nội dung yêu cầu.",
+
+  // Luyện tập Shadowing (Material, Session, Member, Invitation, Attempt)
+  "SHADOWING_MATERIAL.NOT_FOUND": "Không tìm thấy trích đoạn luyện tập yêu cầu.",
+  "SHADOWING_MATERIAL.NOT_READY": "Trích đoạn video vẫn đang được xử lý âm thanh. Vui lòng chờ đến khi chuyển sang trạng thái Sẵn sàng.",
+  "SHADOWING_MATERIAL.IN_USE": "Không thể xóa trích đoạn vì đang được sử dụng trong một phòng luyện tập.",
+  "SHADOWING_MATERIAL.INVALID_RANGE": "Phạm vi câu thoại được chọn không hợp lệ. Câu bắt đầu phải đứng trước câu kết thúc.",
+  "SHADOWING_MATERIAL.INSUFFICIENT_ROLES": "Cần chọn ít nhất 2 nhân vật tham gia đối thoại để tạo trích đoạn.",
+  "SHADOWING_SESSION.NOT_FOUND": "Không tìm thấy phòng luyện tập Shadowing yêu cầu.",
+  "SHADOWING_SESSION.FULL": "Phòng luyện tập đã đủ số lượng thành viên theo số vai diễn.",
+  "SHADOWING_SESSION.ALREADY_JOINED": "Bạn đã là thành viên của phòng luyện tập này rồi.",
+  "SHADOWING_SESSION.NOT_JOINED": "Bạn chưa tham gia phòng luyện tập này.",
+  "SHADOWING_SESSION.INVALID_STATUS": "Trạng thái hiện tại của phòng không cho phép thực hiện thao tác này.",
+  "SHADOWING_SESSION.ALREADY_STARTED": "Buổi luyện tập đã bắt đầu hoặc đã kết thúc, không thể thay đổi lúc này.",
+  "SHADOWING_SESSION.CANCELLED": "Phòng luyện tập này đã bị hủy trước đó.",
+  "SHADOWING_SESSION.COMPLETED": "Buổi luyện tập đã hoàn thành.",
+  "SHADOWING_SESSION.SCHEDULED_TIME_IN_PAST": "Thời gian bắt đầu dự kiến phải nằm ở tương lai.",
+  "SHADOWING_SESSION.ROLE_ALREADY_TAKEN": "Vai diễn này đã có thành viên khác chọn. Vui lòng chọn vai khác.",
+  "SHADOWING_SESSION.HOST_CANNOT_LEAVE": "Chủ phòng không thể rời phòng trực tiếp. Hãy hủy phòng hoặc xóa phòng nếu muốn kết thúc.",
+  "SHADOWING_SESSION.HOST_ONLY": "Chỉ chủ phòng mới có quyền thực hiện thao tác này.",
+  "SHADOWING_INVITATION.NOT_FOUND": "Không tìm thấy lời mời tham gia phòng luyện tập.",
+  "SHADOWING_INVITATION.EXPIRED": "Lời mời tham gia phòng này đã hết hạn.",
+  "SHADOWING_INVITATION.ALREADY_RESPONDED": "Lời mời này đã được phản hồi trước đó.",
+  "SHADOWING_ATTEMPT.NOT_FOUND": "Không tìm thấy lượt luyện tập hiện tại.",
+  "SHADOWING_ATTEMPT.NOT_YOUR_TURN": "Hiện chưa đến lượt đọc câu thoại của bạn.",
 };
 
 // 2. Bảng dịch các câu thông báo detail tiếng Anh chuẩn từ Backend sang tiếng Việt
@@ -190,6 +214,29 @@ const DETAIL_TRANSLATIONS: Record<string, string> = {
   "quiz attempt not found": "Không tìm thấy bài kiểm tra yêu cầu.",
   "no mistakes to retry": "Chúc mừng! Bạn đã trả lời đúng 100%, không có câu sai nào để thi lại.",
   "no due items found": "Hiện tại không có từ vựng nào đến hạn ôn tập.",
+
+  // Luyện tập Shadowing (thông báo tiếng Anh từ Backend)
+  "shadowing session not found": "Không tìm thấy phòng luyện tập Shadowing yêu cầu.",
+  "shadowing material not found": "Không tìm thấy trích đoạn luyện tập yêu cầu.",
+  "material is not ready": "Trích đoạn video vẫn đang được xử lý âm thanh. Vui lòng chờ trạng thái Sẵn sàng.",
+  "material is in use": "Không thể xóa trích đoạn vì đang được sử dụng trong một phòng luyện tập.",
+  "session is full": "Phòng luyện tập đã đủ số lượng thành viên tối đa.",
+  "role is already taken": "Vai diễn này đã được thành viên khác chọn. Vui lòng chọn vai khác.",
+  "already a member": "Bạn đã là thành viên của phòng luyện tập này rồi.",
+  "already joined": "Bạn đã tham gia phòng luyện tập này rồi.",
+  "not a member": "Bạn chưa tham gia phòng luyện tập này.",
+  "only host can perform this action": "Chỉ chủ phòng mới có quyền thực hiện thao tác này.",
+  "host cannot leave session": "Chủ phòng không thể rời phòng trực tiếp. Hãy hủy hoặc xóa phòng nếu muốn kết thúc.",
+  "session is not scheduled": "Phòng luyện tập không còn ở trạng thái Sắp diễn ra.",
+  "session has already started": "Buổi luyện tập đã bắt đầu, không thể thực hiện thao tác này.",
+  "session has already been cancelled": "Phòng luyện tập này đã bị hủy trước đó.",
+  "session is already completed": "Buổi luyện tập đã kết thúc trước đó.",
+  "scheduled start time must be in the future": "Thời gian bắt đầu dự kiến phải lớn hơn thời điểm hiện tại.",
+  "invitation not found": "Không tìm thấy lời mời tham gia phòng.",
+  "invitation has expired": "Lời mời tham gia phòng đã hết hạn.",
+  "invitation already responded": "Bạn đã phản hồi lời mời này trước đó.",
+  "you already host a session that is not completed yet. finish it before creating a new one":
+    "Bạn đang làm chủ một phòng luyện tập chưa hoàn thành. Vui lòng hoàn thành hoặc hủy phòng đó trước khi tạo phòng mới.",
 };
 
 // 3. Các title chung chung của RFC 7807 cần bỏ qua để ưu tiên thông điệp cụ thể
@@ -218,6 +265,19 @@ function translateEnglishValidation(message: string): string {
   // Kiểm tra bảng tra cứu chính xác
   if (DETAIL_TRANSLATIONS[normalized]) {
     return DETAIL_TRANSLATIONS[normalized];
+  }
+
+  // Bảo vệ phòng trường hợp thông báo lỗi thô của Axios lọt vào
+  const axiosCodeMatch = trimmed.match(/request failed with status code\s+(\d+)/i);
+  if (axiosCodeMatch) {
+    const code = Number(axiosCodeMatch[1]);
+    if (code === 400) return "Thông tin yêu cầu chưa hợp lệ. Vui lòng kiểm tra lại dữ liệu đã nhập!";
+    if (code === 401) return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+    if (code === 403) return "Bạn không có quyền thực hiện thao tác này.";
+    if (code === 404) return "Không tìm thấy dữ liệu yêu cầu hoặc nội dung đã bị xóa.";
+    if (code === 409) return "Thao tác không thể hoàn tất do xung đột trạng thái hoặc dữ liệu đã tồn tại. Vui lòng làm mới và thử lại!";
+    if (code >= 500) return "Hệ thống đang gặp sự cố xử lý tạm thời. Vui lòng thử lại sau ít phút!";
+    return "Không thể hoàn tất yêu cầu. Vui lòng thử lại!";
   }
 
   // 1. Lỗi liên quan đến xác thực Email / OTP (Endpoint verify)
@@ -315,6 +375,87 @@ function translateEnglishValidation(message: string): string {
     /confirmation\s+password\s+does\s+not\s+match/i.test(trimmed)
   ) {
     return "Mật khẩu xác nhận không trùng khớp.";
+  }
+
+  // 6. Các lỗi nghiệp vụ Shadowing tiếng Anh thường gặp
+  if (
+    /already\s+(host|have|in).*session.*not\s+completed|finish\s+it\s+before\s+creating/i.test(
+      trimmed
+    )
+  ) {
+    return "Bạn đang làm chủ một phòng luyện tập chưa hoàn thành. Vui lòng hoàn thành hoặc hủy phòng đó trước khi tạo phòng mới.";
+  }
+  if (/already\s+(host|participat|in)\s+an?\s+active\s+session/i.test(trimmed)) {
+    return "Bạn đang có một phòng luyện tập khác chưa kết thúc. Vui lòng hoàn thành hoặc rời phòng đó trước.";
+  }
+  if (/role.*already\s+(taken|assigned|occupied|chosen)/i.test(trimmed)) {
+    return "Vai diễn này đã có thành viên khác chọn. Vui lòng chọn vai khác.";
+  }
+  if (
+    /all\s+roles\s+must\s+be\s+(assigned|selected|chosen)|not\s+all\s+members.*role/i.test(
+      trimmed
+    )
+  ) {
+    return "Tất cả thành viên phải chọn vai diễn trước khi bắt đầu buổi luyện tập.";
+  }
+  if (/(session|room).*full|maximum.*members|max.*participants/i.test(trimmed)) {
+    return "Phòng luyện tập đã đủ số lượng thành viên tối đa.";
+  }
+  if (/already.*(joined|member)/i.test(trimmed)) {
+    return "Bạn đã là thành viên của phòng luyện tập này rồi.";
+  }
+  if (/not\s+(a\s+)?member/i.test(trimmed)) {
+    return "Bạn chưa phải là thành viên của phòng luyện tập này.";
+  }
+  if (/material.*in\s+use|used\s+by\s+.*session/i.test(trimmed)) {
+    return "Không thể xóa trích đoạn vì đang được sử dụng trong phòng luyện tập.";
+  }
+  if (/material.*not\s+ready|processing/i.test(trimmed)) {
+    return "Trích đoạn video đang được xử lý âm thanh. Vui lòng đợi đến khi trạng thái Sẵn sàng.";
+  }
+  if (/scheduled.*future|start.*time.*past|must\s+be\s+in\s+the\s+future/i.test(trimmed)) {
+    return "Thời gian bắt đầu dự kiến phải lớn hơn thời điểm hiện tại.";
+  }
+  if (/host.*cannot\s+leave/i.test(trimmed)) {
+    return "Chủ phòng không thể rời phòng trực tiếp. Vui lòng hủy hoặc xóa phòng nếu cần.";
+  }
+  if (/only.*host/i.test(trimmed)) {
+    return "Chỉ chủ phòng mới có quyền thực hiện thao tác này.";
+  }
+  if (/cannot\s+invite\s+yourself/i.test(trimmed)) {
+    return "Bạn không thể tự gửi lời mời cho chính mình.";
+  }
+  if (/already\s+invited/i.test(trimmed)) {
+    return "Người học này đã được gửi lời mời trước đó.";
+  }
+  if (/invitation.*expired/i.test(trimmed)) {
+    return "Lời mời tham gia phòng đã hết hạn.";
+  }
+  if (/invitation.*(already|responded|accepted|declined)/i.test(trimmed)) {
+    return "Lời mời tham gia phòng này đã được xử lý trước đó.";
+  }
+  if (/not\s+your\s+turn/i.test(trimmed)) {
+    return "Hiện chưa đến lượt đọc câu thoại của bạn.";
+  }
+  if (/cannot\s+(start|cancel|delete|join|leave|invite)/i.test(trimmed)) {
+    return "Trạng thái hiện tại của phòng không cho phép thực hiện thao tác này.";
+  }
+  if (/invalid\s+(guid|uuid|id|format)/i.test(trimmed) || /not\s+a\s+valid\s+(guid|uuid)/i.test(trimmed)) {
+    return "Mã định danh không hợp lệ. Vui lòng kiểm tra lại định dạng.";
+  }
+
+  // Bảo vệ cuối cùng: nếu backend trả về câu tiếng Anh chưa nằm trong bảng dịch (không có dấu tiếng Việt)
+  const hasVietnameseDiacritics =
+    /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i.test(
+      trimmed
+    );
+  if (
+    !hasVietnameseDiacritics &&
+    /\b(you|already|cannot|must|should|failed|unable|finish|creating|before|session|material|member|invitation|role|not\s+allowed|not\s+found)\b/i.test(
+      trimmed
+    )
+  ) {
+    return "Thao tác chưa thể thực hiện do điều kiện hoặc trạng thái hiện tại không hợp lệ. Vui lòng kiểm tra lại và thử lại.";
   }
 
   return trimmed;
@@ -416,35 +557,38 @@ export function getApiErrorMessage(
     }
   }
 
-  // 7. Xử lý fallback theo mã HTTP Status Code chuẩn tiếng Việt
+  // 7. Xử lý fallback theo mã HTTP Status Code chuẩn tiếng Việt (không hiển thị mã số kỹ thuật)
   if (status === 400) {
-    return "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thông tin nhập liệu (400)!";
+    return "Thông tin yêu cầu chưa hợp lệ. Vui lòng kiểm tra lại dữ liệu đã nhập!";
   }
   if (status === 401) {
-    return "Thông tin xác thực không chính xác hoặc phiên làm việc đã kết thúc (401).";
+    return "Thông tin xác thực không chính xác hoặc phiên đăng nhập đã hết hạn.";
   }
   if (status === 403) {
-    return "Bạn không có quyền thực hiện thao tác này (403).";
+    return "Bạn không có quyền thực hiện thao tác này.";
   }
   if (status === 404) {
-    return "Không tìm thấy dữ liệu yêu cầu trên máy chủ (404).";
+    return "Không tìm thấy dữ liệu yêu cầu hoặc nội dung đã bị xóa.";
   }
   if (status === 409) {
-    return "Dữ liệu bị trùng lặp hoặc email/tài khoản này đã được xác thực trước đó (409).";
+    return "Thao tác không thể hoàn tất do xung đột trạng thái hoặc dữ liệu đã tồn tại. Vui lòng làm mới và thử lại!";
   }
   if (status === 500) {
-    return "Máy chủ đang gặp sự cố nội bộ (500). Vui lòng thử lại sau ít phút!";
+    return "Hệ thống đang gặp sự cố xử lý tạm thời. Vui lòng thử lại sau ít phút!";
   }
   if (status === 502 || status === 503 || status === 504) {
     return "Hệ thống đang bảo trì hoặc tạm thời mất kết nối máy chủ. Vui lòng thử lại sau!";
   }
 
-  // 8. Nếu là lỗi kết nối mạng (Network Error)
+  // 8. Nếu là lỗi kết nối mạng (Network Error) hoặc lỗi Axios thô
   if (err instanceof Error) {
-    if (err.message.includes("Network Error")) {
+    if (/network error|failed to fetch/i.test(err.message)) {
       return "Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại đường truyền mạng!";
     }
-    if (err.message && !err.message.includes("Request failed with status code")) {
+    if (/timeout/i.test(err.message)) {
+      return "Kết nối tới máy chủ quá thời gian chờ. Vui lòng thử lại!";
+    }
+    if (err.message && !/request failed with status code/i.test(err.message)) {
       return translateEnglishValidation(err.message);
     }
   }

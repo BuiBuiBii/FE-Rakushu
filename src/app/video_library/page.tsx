@@ -2,19 +2,12 @@
 
 import React, { useMemo, useState, useEffect } from "react";
 import { HeaderSearch } from "@/components/video/header-search";
-import { StreakBanner } from "@/components/video/streak-banner";
+import { ScheduledShadowingCard } from "@/components/video/scheduled-shadowing-card";
 import { SrsReviewCard } from "@/components/video/srs-review-card";
 import { CategoryFilterBar } from "@/components/video/category-filter-bar";
 import { VideoSection, VideoSectionSkeleton } from "@/components/video/video-section";
 import { HeroFeaturedSection } from "@/components/video/hero-featured-section";
-import {
-
-
-  DETAILED_STREAK_DATA,
-  RECENT_SAVED_ITEMS,
-
-
-} from "@/services/discovery-data";
+import { RECENT_SAVED_ITEMS } from "@/services/discovery-data";
 import { useRouter } from "next/navigation";
 import {
   CategoryFilter,
@@ -728,13 +721,13 @@ export default function VideoDiscoveryPage() {
           />
         </div>
 
-        {/* Cột phải: SRS Review (trên) & Streak Banner (dưới) */}
+        {/* Cột phải: SRS Review (trên) & Scheduled Shadowing Sessions (dưới) */}
         <div className="lg:col-span-5 xl:col-span-5 2xl:col-span-5 flex flex-col gap-5 justify-between">
-          <div className="flex-1 flex">
+          <div className="shrink-0 flex">
             <SrsReviewCard isLoading={isLoading} items={RECENT_SAVED_ITEMS} />
           </div>
-          <div className="flex-1 flex">
-            <StreakBanner isLoading={isLoading} data={DETAILED_STREAK_DATA} />
+          <div className="flex-1 flex min-h-0">
+            <ScheduledShadowingCard isLoading={isLoading} />
           </div>
         </div>
       </div>

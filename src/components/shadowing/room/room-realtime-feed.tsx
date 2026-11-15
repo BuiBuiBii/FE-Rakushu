@@ -34,11 +34,11 @@ export function RoomRealtimeFeed({
   onClearEvents,
 }: RoomRealtimeFeedProps) {
   return (
-    <div className="bg-card border border-border rounded-2xl p-4 shadow-xs space-y-3">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Activity className="w-4 h-4 text-[#5B8267]" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Nhật ký trực tiếp ({events.length})
           </h2>
         </div>
@@ -48,7 +48,7 @@ export function RoomRealtimeFeed({
             <button
               type="button"
               onClick={onClearEvents}
-              className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              className="p-1 rounded text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               title="Xoá nhật ký"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -59,7 +59,7 @@ export function RoomRealtimeFeed({
             type="button"
             onClick={onSimulateEvent}
             disabled={!currentLine}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground disabled:opacity-40 transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-40 transition-colors"
             title="Mô phỏng sự kiện hoàn thành cho câu thoại hiện tại"
           >
             <Play className="w-3 h-3 text-[#5B8267]" />
@@ -68,9 +68,9 @@ export function RoomRealtimeFeed({
         </div>
       </div>
 
-      <div className="max-h-[160px] overflow-y-auto space-y-2 text-xs divide-y divide-border/40 scrollbar-thin">
+      <div className="max-h-[150px] overflow-y-auto space-y-2 text-xs divide-y divide-slate-100 dark:divide-slate-800 scrollbar-thin">
         {events.length === 0 ? (
-          <div className="py-6 text-center text-xs text-muted-foreground">
+          <div className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
             Chưa có sự kiện hoàn thành nào trong phòng.
           </div>
         ) : (
@@ -100,21 +100,21 @@ export function RoomRealtimeFeed({
                   )}
 
                   <div className="min-w-0">
-                    <p className="text-foreground font-medium truncate">
+                    <p className="text-slate-900 dark:text-slate-100 font-medium truncate">
                       <span className="font-semibold">{who}</span>{" "}
                       {ev.isSkipped ? "đã bỏ qua câu thoại" : "đã hoàn thành câu thoại"}
                     </p>
                     {line && (
-                      <p className="text-muted-foreground text-[11px] truncate italic">
+                      <p className="text-slate-500 dark:text-slate-400 text-[11px] truncate italic">
                         "{line.text}"
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 text-[11px] text-muted-foreground flex-none">
+                <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 flex-none">
                   {ev.isLocal && (
-                    <span className="px-1.5 py-0.2 rounded bg-muted text-[10px]">
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px]">
                       Thử nghiệm
                     </span>
                   )}

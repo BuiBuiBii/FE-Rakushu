@@ -13,7 +13,7 @@ export const shadowingInvitationApi = {
   /**
    * POST /api/shadowing-sessions/{sessionId}/invitations
    * Learner (host)
-   * Invites learners. ExpiredAt is 1 hour after the session's scheduledStartAt.
+   * Invites learners by email. ExpiredAt is 1 hour after the session's scheduledStartAt.
    * Fails if the learner already has a pending invitation for the session.
    */
   createShadowingSessionInvitations: async (

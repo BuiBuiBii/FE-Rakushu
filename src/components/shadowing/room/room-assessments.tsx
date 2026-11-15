@@ -1,0 +1,2470 @@
+"use client";
+
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
+import {
+  Sparkles,
+  RefreshCw,
+  Volume2,
+  Play,
+  AlertCircle,
+  SkipForward,
+  CheckCircle2,
+  Info,
+  Activity,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+  Award,
+} from "lucide-react";
+
+import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { ShadowingRoleLineDto } from "@/types/shadowing";
+import {
+  ShadowingSessionMemberDto,
+  SessionRoleDto,
+  SessionProgressLineDto,
+} from "@/types/shadowing-session";
+import {
+  AttemptSummaryDto,
+  AttemptDetailDto,
+  AttemptWithAssessmentsDto,
+  AssessmentDetailDto,
+} from "@/types/shadowing-attempt";
+import { formatDateTime, isSameId, normalizeState } from "./room-utils";
+
+/* ===================== Helper Functions & Types ===================== */
+
+interface AzurePhonemeDto {
+  Phoneme?: string;
+  Syllable?: string;
+  AccuracyScore?: number;
+}
+
+interface AzureWordDto {
+  Word?: string;
+  Offset?: number;
+  Duration?: number;
+  AccuracyScore?: number;
+  ErrorType?: string;
+  Confidence?: number;
+  Syllables?: AzurePhonemeDto[];
+  Phonemes?: AzurePhonemeDto[];
+}
+
+interface AzureNBestDto {
+  AccuracyScore?: number;
+  FluencyScore?: number;
+  CompletenessScore?: number;
+  PronScore?: number;
+  Words?: AzureWordDto[];
+}
+
+interface AzureAssessmentJson {
+  RecognitionStatus?: string;
+  DisplayText?: string;
+  NBest?: AzureNBestDto[];
+}
+
+interface PitchPhonemeDto {
+  phoneme: string;
+  start: number;
+  end: number;
+}
+
+interface PitchTrackDto {
+  duration?: number;
+  begin_ts?: number;
+  end_ts?: number;
+  pitch?: {
+    norm?: (number | null)[];
+    ts?: number[];
+  };
+  phonemes?: PitchPhonemeDto[];
+}
+
+interface PitchAlignedDto {
+  teacher_ts?: number[];
+  student_ts?: number[];
+  teacher_pitch_norm?: (number | null)[];
+  student_pitch_norm?: (number | null)[];
+  diff_ts?: number[];
+  diff?: (number | null)[];
+}
+
+interface PitchAssessmentJson {
+  score?: number;
+  mean_distance?: number;
+  teacher?: PitchTrackDto;
+  student?: PitchTrackDto;
+  aligned?: PitchAlignedDto;
+}
+
+type PitchMode = "aligned" | "links" | "raw";
+
+interface TooltipState {
+  x: number;
+  y: number;
+  content: React.ReactNode;
+}
+
+export const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+export const round1 = (v: number) => Math.round(v * 10) / 10;
+const round2 = (v: number) => Math.round(v * 100) / 100;
+const ticksToSec = (ticks: number) => ticks / 1e7;
+
+function safeJsonParse<T>(raw: unknown): T | null {
+  if (raw == null || raw === "") return null;
+  if (typeof raw === "object") return raw as T;
+  if (typeof raw !== "string") return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export interface ScoreTierStyle {
+  textClass: string;
+  underlineColor: string;
+  bgColor: string;
+  borderColor: string;
+  hoverBgColor: string;
+}
+
+export function getScoreTier(score?: number | null): ScoreTierStyle {
+  if (!isNum(score)) {
+    return {
+      textClass: "text-slate-700 dark:text-slate-200",
+      underlineColor: "#94a3b8",
+      bgColor: "rgba(148, 163, 184, 0.14)",
+      borderColor: "rgba(148, 163, 184, 0.45)",
+      hoverBgColor: "rgba(148, 163, 184, 0.16)",
+    };
+  }
+  if (score < 30) {
+    return {
+      textClass: "text-red-600 dark:text-red-400",
+      underlineColor: "#dc2626",
+      bgColor: "rgba(220, 38, 38, 0.14)",
+      borderColor: "rgba(220, 38, 38, 0.55)",
+      hoverBgColor: "rgba(220, 38, 38, 0.14)",
+    };
+  }
+  if (score < 60) {
+    return {
+      textClass: "text-orange-600 dark:text-orange-400",
+      underlineColor: "#ea580c",
+      bgColor: "rgba(234, 88, 12, 0.14)",
+      borderColor: "rgba(234, 88, 12, 0.55)",
+      hoverBgColor: "rgba(234, 88, 12, 0.14)",
+    };
+  }
+  if (score < 80) {
+    return {
+      textClass: "text-amber-600 dark:text-amber-400",
+      underlineColor: "#ca8a04",
+      bgColor: "rgba(234, 179, 8, 0.16)",
+      borderColor: "rgba(202, 138, 4, 0.55)",
+      hoverBgColor: "rgba(234, 179, 8, 0.18)",
+    };
+  }
+  return {
+    textClass: "text-emerald-600 dark:text-emerald-400",
+    underlineColor: "#16a34a",
+    bgColor: "rgba(22, 163, 74, 0.14)",
+    borderColor: "rgba(22, 163, 74, 0.55)",
+    hoverBgColor: "rgba(22, 163, 74, 0.15)",
+  };
+}
+
+export function getScoreBadgeStyle(score?: number | null): React.CSSProperties {
+  if (!isNum(score)) return {};
+  const tier = getScoreTier(score);
+  return {
+    backgroundColor: tier.bgColor,
+    borderColor: tier.borderColor,
+  };
+}
+
+export function getAssessmentTypeLabel(type?: string | null): string {
+  if (type === "Automated") return "Đánh giá AI tự động";
+  if (type === "CuratorReevaluation") return "Giảng viên đánh giá lại";
+  return type || "Đánh giá";
+}
+
+export function getDetailTotalScore(ad?: AssessmentDetailDto | null): number | null {
+  if (!ad) return null;
+  const azure = safeJsonParse<AzureAssessmentJson>(ad.accuracyAssessmentResponse);
+  const pitchJson = safeJsonParse<PitchAssessmentJson>(ad.pitchSimilarityAssessmentResponse);
+  const nbest = azure?.NBest?.[0];
+
+  const acc = isNum(ad.accuracyScore)
+    ? ad.accuracyScore
+    : isNum(nbest?.PronScore)
+      ? nbest.PronScore
+      : isNum(nbest?.AccuracyScore)
+        ? nbest.AccuracyScore
+        : null;
+  const pitch = isNum(ad.pitchSimilarityScore)
+    ? ad.pitchSimilarityScore
+    : isNum(pitchJson?.score)
+      ? pitchJson.score
+      : null;
+
+  if (acc != null && pitch != null) return round1((acc + pitch) / 2);
+  if (acc != null) return round1(acc);
+  if (pitch != null) return round1(pitch);
+  return null;
+}
+
+export function getAttemptStatusBadge(status?: string | null): { label: string; className: string } {
+  const norm = normalizeState(status);
+  if (norm === "Assessed") {
+    return {
+      label: "Đã chấm điểm",
+      className:
+        "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+    };
+  }
+  if (norm === "Completed") {
+    return {
+      label: "Đã hoàn thành (chờ chấm)",
+      className:
+        "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30",
+    };
+  }
+  if (norm === "Cancelled" || norm === "AttemptCancelled") {
+    return {
+      label: "Đã huỷ",
+      className: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30",
+    };
+  }
+  return {
+    label: status || "Đang xử lý",
+    className: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700",
+  };
+}
+
+/* ===================== Floating Portal Tooltip ===================== */
+
+function FloatingTooltipPortal({ tooltip }: { tooltip: TooltipState | null }) {
+  const tipRef = useRef<HTMLDivElement | null>(null);
+  const [coords, setCoords] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
+
+  useEffect(() => {
+    if (!tooltip || typeof window === "undefined") return;
+    const el = tipRef.current;
+    const width = el?.offsetWidth || 280;
+    const height = el?.offsetHeight || 180;
+    let x = tooltip.x + 14;
+    let y = tooltip.y + 14;
+    if (x + width > window.innerWidth - 8) x = tooltip.x - width - 14;
+    if (y + height > window.innerHeight - 8) y = tooltip.y - height - 14;
+    setCoords({ left: Math.max(8, x), top: Math.max(8, y) });
+  }, [tooltip]);
+
+  if (!tooltip || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div
+      ref={tipRef}
+      style={{ left: coords.left, top: coords.top }}
+      className="fixed z-[9999] pointer-events-none max-w-[340px] rounded-xl bg-slate-900 dark:bg-slate-950 text-slate-100 border border-slate-700 px-3 py-2.5 text-xs shadow-xl"
+    >
+      {tooltip.content}
+    </div>,
+    document.body
+  );
+}
+
+/* ===================== Azure Word Breakdown ===================== */
+
+function renderWordTooltipContent(word: AzureWordDto): React.ReactNode {
+  const t0 = ticksToSec(word.Offset || 0);
+  const dur = ticksToSec(word.Duration || 0);
+  const phonemes = word.Phonemes || [];
+  const syllables = word.Syllables || [];
+  const weakest = phonemes.length
+    ? phonemes.reduce<{ score: number; index: number }>(
+        (min, p, idx) => {
+          const s = p.AccuracyScore ?? 100;
+          return s < min.score ? { score: s, index: idx } : min;
+        },
+        { score: 101, index: 0 }
+      )
+    : null;
+
+  const renderCells = (arr: AzurePhonemeDto[], title: string) => {
+    if (!arr.length) return null;
+    return (
+      <div className="mt-2">
+        <div className="text-[11px] text-slate-400 mb-1">
+          {title} ({arr.length})
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {arr.map((item, i) => (
+            <span
+              key={i}
+              style={getScoreBadgeStyle(item.AccuracyScore)}
+              className="inline-flex flex-col items-center min-w-[26px] px-1.5 py-0.5 rounded border text-[11px] leading-tight"
+            >
+              {(item.Phoneme || item.Syllable) && (
+                <span className="opacity-80">{item.Phoneme || item.Syllable}</span>
+              )}
+              <span className="font-bold">{Math.round(item.AccuracyScore ?? 0)}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-1">
+      <div className="font-bold text-sm">
+        {word.Word || "—"} · Accuracy{" "}
+        <span className="text-emerald-400">{Math.round(word.AccuracyScore ?? 0)}/100</span>
+      </div>
+      <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+        <span className="text-slate-400">Lỗi:</span>
+        <span>{word.ErrorType || "None"}</span>
+        <span className="text-slate-400">Thời gian:</span>
+        <span>
+          {round2(t0)}s → {round2(t0 + dur)}s (dài {round2(dur)}s)
+        </span>
+        {isNum(word.Confidence) && word.Confidence > 0 && (
+          <>
+            <span className="text-slate-400">Confidence:</span>
+            <span>{round2(word.Confidence)}</span>
+          </>
+        )}
+        {weakest && weakest.score < 80 && (
+          <>
+            <span className="text-slate-400">Âm yếu nhất:</span>
+            <span className="text-amber-300">
+              #{weakest.index + 1} ({Math.round(weakest.score)})
+            </span>
+          </>
+        )}
+      </div>
+      {renderCells(syllables, "Âm tiết")}
+      {renderCells(phonemes, "Âm vị (phoneme)")}
+    </div>
+  );
+}
+
+function AzureAccuracyView({
+  detail,
+  line,
+  onHoverTooltip,
+}: {
+  detail: AssessmentDetailDto;
+  line?: ShadowingRoleLineDto;
+  onHoverTooltip: (tip: TooltipState | null) => void;
+}) {
+  const [hoveredWordIdx, setHoveredWordIdx] = useState<number | null>(null);
+
+  const parsed = useMemo(
+    () => safeJsonParse<AzureAssessmentJson>(detail.accuracyAssessmentResponse),
+    [detail.accuracyAssessmentResponse]
+  );
+
+  if (!parsed) {
+    return (
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Chưa có / không đọc được dữ liệu chi tiết Accuracy.
+      </p>
+    );
+  }
+
+  const nbest = parsed.NBest?.[0];
+  if (!nbest) {
+    return (
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Azure: {parsed.RecognitionStatus || "Không có kết quả nhận diện giọng nói."}
+      </p>
+    );
+  }
+
+  const metrics: [string, number | undefined][] = [
+    ["Accuracy", nbest.AccuracyScore],
+    ["Fluency", nbest.FluencyScore],
+    ["Completeness", nbest.CompletenessScore],
+    ["Pronunciation", nbest.PronScore],
+  ];
+  const validMetrics = metrics.filter((m): m is [string, number] => isNum(m[1]));
+  const words = nbest.Words || [];
+
+  return (
+    <div className="space-y-2.5">
+      {validMetrics.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {validMetrics.map(([label, val]) => (
+            <span
+              key={label}
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300"
+            >
+              <span>{label}:</span>
+              <strong className="text-slate-900 dark:text-slate-100">{round1(val)}</strong>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Discrete 4-tier legend (no gradient) */}
+      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <span>Mức điểm cụm:</span>
+        <span className="inline-flex items-center gap-1 font-medium text-red-600 dark:text-red-400">
+          <span className="w-2 h-2 rounded-full bg-[#dc2626]" />
+          <span>&lt;30</span>
+        </span>
+        <span className="inline-flex items-center gap-1 font-medium text-orange-600 dark:text-orange-400">
+          <span className="w-2 h-2 rounded-full bg-[#ea580c]" />
+          <span>30–59</span>
+        </span>
+        <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
+          <span className="w-2 h-2 rounded-full bg-[#ca8a04]" />
+          <span>60–79</span>
+        </span>
+        <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+          <span className="w-2 h-2 rounded-full bg-[#16a34a]" />
+          <span>≥80 (Good)</span>
+        </span>
+        <span className="text-slate-400 dark:text-slate-500">· Rê chuột vào cụm để xem chi tiết</span>
+      </div>
+
+      {/* Inline underlined phrase chunks (no individual cards) */}
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1.5 py-1">
+        {words.map((word, idx) => {
+          const isBad = Boolean(word.ErrorType && word.ErrorType !== "None");
+          const tier = getScoreTier(word.AccuracyScore);
+          const isHovered = hoveredWordIdx === idx;
+          return (
+            <span
+              key={idx}
+              onMouseEnter={() => setHoveredWordIdx(idx)}
+              onMouseMove={(e) =>
+                onHoverTooltip({
+                  x: e.clientX,
+                  y: e.clientY,
+                  content: renderWordTooltipContent(word),
+                })
+              }
+              onMouseLeave={() => {
+                setHoveredWordIdx(null);
+                onHoverTooltip(null);
+              }}
+              style={{
+                textDecorationLine: "underline",
+                textDecorationColor: tier.underlineColor,
+                textDecorationThickness: isHovered ? "3px" : "2px",
+                textUnderlineOffset: "5px",
+                textDecorationStyle: isBad ? "wavy" : "solid",
+                backgroundColor: isHovered ? tier.hoverBgColor : "transparent",
+              }}
+              className={`inline-flex items-baseline px-1 py-0.5 rounded-md text-base sm:text-[17px] font-medium leading-relaxed cursor-help transition-colors ${tier.textClass}`}
+            >
+              {word.Word || "—"}
+            </span>
+          );
+        })}
+      </div>
+
+      {parsed.DisplayText && (
+        <div className="text-xs text-slate-500 dark:text-slate-400 pt-0.5">
+          Nhận diện: <span className="italic text-slate-700 dark:text-slate-200">“{parsed.DisplayText}”</span>
+          {line?.text && (
+            <>
+              {" · "}Chuẩn: <span className="italic text-slate-700 dark:text-slate-200">“{line.text}”</span>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ===================== Pitch Contour + DTW SVG Chart ===================== */
+
+function buildLinePath(
+  xs: number[],
+  ys: (number | null | undefined)[],
+  xf: (x: number) => number,
+  yf: (y: number) => number,
+  xMin: number,
+  xMax: number
+): string {
+  let d = "";
+  let pen = false;
+  const n = Math.min(xs.length, ys.length);
+  for (let i = 0; i < n; i++) {
+    const x = xs[i];
+    const y = ys[i];
+    if (!isNum(x) || !isNum(y) || x < xMin || x > xMax) {
+      pen = false;
+      continue;
+    }
+    d += `${pen ? "L" : "M"}${xf(x).toFixed(1)} ${yf(y).toFixed(1)}`;
+    pen = true;
+  }
+  return d;
+}
+
+function PitchContourChart({
+  detail,
+  onHoverTooltip,
+}: {
+  detail: AssessmentDetailDto;
+  onHoverTooltip: (tip: TooltipState | null) => void;
+}) {
+  const [mode, setMode] = useState<PitchMode>("aligned");
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const pitchData = useMemo(
+    () => safeJsonParse<PitchAssessmentJson>(detail.pitchSimilarityAssessmentResponse),
+    [detail.pitchSimilarityAssessmentResponse]
+  );
+
+  if (!pitchData || !pitchData.teacher || !pitchData.student) {
+    return (
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Chưa có / không đọc được dữ liệu biểu đồ Pitch.
+      </p>
+    );
+  }
+
+  const Tc = pitchData.teacher;
+  const St = pitchData.student;
+  const Al = pitchData.aligned || {};
+
+  const tN = Tc.pitch?.norm || [];
+  const sN = St.pitch?.norm || [];
+  const tT = Tc.pitch?.ts || [];
+  const sT = St.pitch?.ts || [];
+
+  const W = 680;
+  const pl = 42;
+  const pr = 12;
+  const tb = Tc.begin_ts ?? 0;
+  const te = Tc.end_ts ?? Tc.duration ?? 0;
+  const sb = St.begin_ts ?? 0;
+  const se = St.end_ts ?? St.duration ?? 0;
+
+  const vals = [...tN, ...sN].filter(isNum);
+  const lo = Math.min(...vals, -0.1) - 0.15;
+  const hi = Math.max(...vals, 0.1) + 0.15;
+
+  const BLUE = "#4f46e5";
+  const PINK = "#db2777";
+
+  const renderTicks = (x0: number, x1: number, xf: (t: number) => number, y: number) => {
+    const step = x1 - x0 > 3 ? 1 : 0.5;
+    const start = Math.ceil(x0 / step) * step;
+    const ticks: number[] = [];
+    for (let t = start; t <= x1 + 1e-6; t += step) {
+      ticks.push(t);
+    }
+    return ticks.map((t, i) => (
+      <g key={i}>
+        <line
+          x1={xf(t)}
+          x2={xf(t)}
+          y1={y}
+          y2={y + 4}
+          className="stroke-slate-400 dark:stroke-slate-500"
+        />
+        <text
+          x={xf(t)}
+          y={y + 14}
+          fontSize={10}
+          textAnchor="middle"
+          className="fill-slate-500 dark:fill-slate-400"
+        >
+          {round2(t)}s
+        </text>
+      </g>
+    ));
+  };
+
+  const renderPhonemeRow = (
+    phs: PitchPhonemeDto[] | undefined,
+    xmap: (t: number) => number | null,
+    y: number,
+    color: string
+  ) =>
+    (phs || []).map((p, idx) => {
+      const a = xmap(p.start);
+      const b = xmap(p.end);
+      if (a == null || b == null || b <= a) return null;
+      const w = b - a;
+      return (
+        <g key={idx}>
+          <line x1={a} x2={a} y1={y - 9} y2={y + 3} stroke={color} opacity={0.5} />
+          {w > 9 && (
+            <text
+              x={(a + b) / 2}
+              y={y}
+              fontSize={w > 16 ? 10 : 8}
+              textAnchor="middle"
+              fill={color}
+            >
+              {p.phoneme}
+            </text>
+          )}
+        </g>
+      );
+    });
+
+  let svgHeight = 260;
+  let alignedX0 = 0;
+  let alignedX1 = 1;
+  let alignedXf: (t: number) => number = () => pl;
+  let svgContent: React.ReactNode = null;
+
+  if (mode === "aligned") {
+    const ats = Al.teacher_ts || [];
+    const asx = Al.student_ts || [];
+    const tp = Al.teacher_pitch_norm || [];
+    const sp = Al.student_pitch_norm || [];
+    const N = Math.min(ats.length, asx.length, tp.length, sp.length);
+
+    if (!N) {
+      svgContent = null;
+    } else {
+      const x0 = Math.min(...ats.slice(0, N));
+      const x1 = Math.max(...ats.slice(0, N));
+      alignedX0 = x0;
+      alignedX1 = x1;
+      const top = 10;
+      const ph = 170;
+      const xf = (t: number) => pl + ((t - x0) / (x1 - x0 || 1)) * (W - pl - pr);
+      alignedXf = xf;
+      const yf = (v: number) => top + (1 - (v - lo) / (hi - lo)) * ph;
+
+      // Difference polygons between voiced teacher & student curves
+      const polygons: string[] = [];
+      let run: number[] = [];
+      const flush = () => {
+        if (run.length > 1) {
+          const forward = run.map((k) => `${xf(ats[k]).toFixed(1)},${yf(tp[k] as number).toFixed(1)}`);
+          const backward = run
+            .slice()
+            .reverse()
+            .map((k) => `${xf(ats[k]).toFixed(1)},${yf(sp[k] as number).toFixed(1)}`);
+          polygons.push([...forward, ...backward].join(" "));
+        }
+        run = [];
+      };
+      for (let k = 0; k < N; k++) {
+        if (isNum(tp[k]) && isNum(sp[k])) run.push(k);
+        else flush();
+      }
+      flush();
+
+      const stuMap = (t: number) => {
+        let k = asx.findIndex((v, i) => i < N && v >= t - 1e-6);
+        if (k < 0) k = N - 1;
+        return xf(ats[k]);
+      };
+      const yP = top + ph + 30;
+
+      const dts = Al.diff_ts || [];
+      const dd = Al.diff || [];
+      const mx = Math.max(0.1, ...dd.filter(isNum).map(Math.abs));
+      const dTop = top + ph + 40;
+      const dH = 60;
+      svgHeight = dTop + dH + 8;
+      const dy = (v: number) => dTop + dH / 2 - (v / mx) * (dH / 2 - 3);
+
+      const cursorX =
+        hoverIdx != null && ats[hoverIdx] != null ? xf(ats[hoverIdx]) : null;
+
+      svgContent = (
+        <>
+          <rect
+            x={pl}
+            y={top}
+            width={W - pl - pr}
+            height={ph}
+            fill="none"
+            className="stroke-slate-200 dark:stroke-slate-700"
+          />
+          <line
+            x1={xf(x0)}
+            x2={xf(x1)}
+            y1={yf(0)}
+            y2={yf(0)}
+            strokeDasharray="3 3"
+            className="stroke-slate-200 dark:stroke-slate-700"
+          />
+          {polygons.map((pts, i) => (
+            <polygon key={i} points={pts} fill="#ef4444" opacity={0.18} />
+          ))}
+          <path
+            d={buildLinePath(ats.slice(0, N), tp, xf, yf, -1e9, 1e9)}
+            fill="none"
+            stroke={BLUE}
+            strokeWidth={2.2}
+          />
+          <path
+            d={buildLinePath(ats.slice(0, N), sp, xf, yf, -1e9, 1e9)}
+            fill="none"
+            stroke={PINK}
+            strokeWidth={2.2}
+          />
+          {renderTicks(x0, x1, xf, top + ph)}
+
+          <text x={pl - 4} y={yP} fontSize={9} textAnchor="end" fill={PINK}>
+            learner
+          </text>
+          {renderPhonemeRow(
+            (St.phonemes || []).filter((p) => p.start >= sb - 0.02 && p.end <= se + 0.05),
+            stuMap,
+            yP,
+            PINK
+          )}
+
+          {/* Deviation Sub-chart */}
+          <rect
+            x={pl}
+            y={dTop}
+            width={W - pl - pr}
+            height={dH}
+            fill="none"
+            className="stroke-slate-200 dark:stroke-slate-700"
+          />
+          <line
+            x1={pl}
+            x2={W - pr}
+            y1={dTop + dH / 2}
+            y2={dTop + dH / 2}
+            className="stroke-slate-200 dark:stroke-slate-700"
+          />
+          <path
+            d={buildLinePath(dts, dd, xf, dy, -1e9, 1e9)}
+            fill="none"
+            stroke="#ef4444"
+            strokeWidth={1.5}
+          />
+          <text
+            x={pl + 4}
+            y={dTop + 11}
+            fontSize={10}
+            className="fill-slate-500 dark:fill-slate-400"
+          >
+            lệch (gốc − learner), ±{round2(mx)}
+          </text>
+
+          {cursorX != null && (
+            <line
+              x1={cursorX}
+              x2={cursorX}
+              y1={top}
+              y2={dTop + dH}
+              stroke="#64748b"
+              strokeDasharray="3 3"
+            />
+          )}
+        </>
+      );
+    }
+  } else if (mode === "raw") {
+    const x0 = -0.05;
+    const x1 = Math.max(te - tb, se - sb) + 0.05;
+    const top = 10;
+    const ph = 190;
+    const xf = (t: number) => pl + ((t - x0) / (x1 - x0 || 1)) * (W - pl - pr);
+    const yf = (v: number) => top + (1 - (v - lo) / (hi - lo)) * ph;
+    svgHeight = top + ph + 44;
+    const yP = top + ph + 30;
+
+    svgContent = (
+      <>
+        <rect
+          x={pl}
+          y={top}
+          width={W - pl - pr}
+          height={ph}
+          fill="none"
+          className="stroke-slate-200 dark:stroke-slate-700"
+        />
+        <line
+          x1={xf(x0)}
+          x2={xf(x1)}
+          y1={yf(0)}
+          y2={yf(0)}
+          strokeDasharray="3 3"
+          className="stroke-slate-200 dark:stroke-slate-700"
+        />
+        <path
+          d={buildLinePath(
+            tT.map((t) => t - tb),
+            tN,
+            xf,
+            yf,
+            x0,
+            x1
+          )}
+          fill="none"
+          stroke={BLUE}
+          strokeWidth={2.2}
+        />
+        <path
+          d={buildLinePath(
+            sT.map((t) => t - sb),
+            sN,
+            xf,
+            yf,
+            x0,
+            x1
+          )}
+          fill="none"
+          stroke={PINK}
+          strokeWidth={2.2}
+        />
+        {renderTicks(x0, x1, xf, top + ph)}
+        <text x={pl - 4} y={yP} fontSize={9} textAnchor="end" fill={PINK}>
+          learner
+        </text>
+        {renderPhonemeRow(St.phonemes, (t) => xf(t - sb), yP, PINK)}
+      </>
+    );
+  } else {
+    // links mode
+    const ats = Al.teacher_ts || [];
+    const asx = Al.student_ts || [];
+    const tp = Al.teacher_pitch_norm || [];
+    const sp = Al.student_pitch_norm || [];
+    const N = Math.min(ats.length, asx.length, tp.length, sp.length);
+    const x0 = -0.05;
+    const x1 = Math.max(te - tb, se - sb) + 0.05;
+    const ph = 105;
+    const t1 = 10;
+    const t2 = t1 + ph + 32;
+    const xf = (t: number) => pl + ((t - x0) / (x1 - x0 || 1)) * (W - pl - pr);
+    const y1f = (v: number) => t1 + (1 - (v - lo) / (hi - lo)) * ph;
+    const y2f = (v: number) => t2 + (1 - (v - lo) / (hi - lo)) * ph;
+    svgHeight = t2 + ph + 34;
+
+    const step = Math.max(1, Math.floor(N / 55));
+    const linkLines: { x1: number; y1: number; x2: number; y2: number }[] = [];
+    for (let k = 0; k < N; k += step) {
+      if (!isNum(tp[k]) || !isNum(sp[k])) continue;
+      linkLines.push({
+        x1: xf(ats[k] - tb),
+        y1: y1f(tp[k] as number),
+        x2: xf(asx[k] - sb),
+        y2: y2f(sp[k] as number),
+      });
+    }
+
+    svgContent = (
+      <>
+        <rect
+          x={pl}
+          y={t1}
+          width={W - pl - pr}
+          height={ph}
+          fill="none"
+          className="stroke-slate-200 dark:stroke-slate-700"
+        />
+        <rect
+          x={pl}
+          y={t2}
+          width={W - pl - pr}
+          height={ph}
+          fill="none"
+          className="stroke-slate-200 dark:stroke-slate-700"
+        />
+        {linkLines.map((ln, idx) => (
+          <line
+            key={idx}
+            x1={ln.x1}
+            y1={ln.y1}
+            x2={ln.x2}
+            y2={ln.y2}
+            stroke="#94a3b8"
+            strokeWidth={0.8}
+            opacity={0.75}
+          />
+        ))}
+        <path
+          d={buildLinePath(
+            tT.map((t) => t - tb),
+            tN,
+            xf,
+            y1f,
+            x0,
+            x1
+          )}
+          fill="none"
+          stroke={BLUE}
+          strokeWidth={2.2}
+        />
+        <path
+          d={buildLinePath(
+            sT.map((t) => t - sb),
+            sN,
+            xf,
+            y2f,
+            x0,
+            x1
+          )}
+          fill="none"
+          stroke={PINK}
+          strokeWidth={2.2}
+        />
+        {renderPhonemeRow(St.phonemes, (t) => xf(t - sb), t2 + ph + 13, PINK)}
+        {renderTicks(x0, x1, xf, t2 + ph + 16)}
+        <text x={pl - 4} y={t1 + 12} fontSize={9} textAnchor="end" fill={BLUE}>
+          gốc
+        </text>
+        <text x={pl - 4} y={t2 + 12} fontSize={9} textAnchor="end" fill={PINK}>
+          learner
+        </text>
+      </>
+    );
+  }
+
+  const handleSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (mode !== "aligned") return;
+    const ats = Al.teacher_ts || [];
+    if (!ats.length || !svgRef.current) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    const xv = ((e.clientX - rect.left) / rect.width) * W;
+    if (xv < pl || xv > W - pr) {
+      setHoverIdx(null);
+      onHoverTooltip(null);
+      return;
+    }
+
+    const t = alignedX0 + ((xv - pl) / (W - pl - pr)) * (alignedX1 - alignedX0);
+    let bestIdx = 0;
+    let bestDiff = 1e9;
+    for (let i = 0; i < ats.length; i++) {
+      const diff = Math.abs(ats[i] - t);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    setHoverIdx(bestIdx);
+
+    const tpVal = Al.teacher_pitch_norm?.[bestIdx];
+    const spVal = Al.student_pitch_norm?.[bestIdx];
+    const tTime = ats[bestIdx];
+    const sTime = Al.student_ts?.[bestIdx];
+    const findPh = (arr: PitchPhonemeDto[] | undefined, time: number | undefined) =>
+      time == null ? undefined : (arr || []).find((p) => time >= p.start && time < p.end)?.phoneme;
+
+    const tPh = findPh(Tc.phonemes, tTime);
+    const sPh = findPh(St.phonemes, sTime);
+
+    onHoverTooltip({
+      x: e.clientX,
+      y: e.clientY,
+      content: (
+        <div className="space-y-1">
+          <div className="font-bold">Căn DTW</div>
+          <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+            <span className="text-slate-400">Thời gian gốc:</span>
+            <span>
+              {round2(tTime)}s {tPh ? `(${tPh})` : ""}
+            </span>
+            <span className="text-slate-400">Thời gian learner:</span>
+            <span>
+              {isNum(sTime) ? `${round2(sTime)}s` : "—"} {sPh ? `(${sPh})` : ""}
+            </span>
+            <span className="text-slate-400">Pitch gốc:</span>
+            <span>{isNum(tpVal) ? round2(tpVal) : "— (vô thanh)"}</span>
+            <span className="text-slate-400">Pitch learner:</span>
+            <span>{isNum(spVal) ? round2(spVal) : "— (vô thanh)"}</span>
+            {isNum(tpVal) && isNum(spVal) && (
+              <>
+                <span className="text-slate-400">Lệch:</span>
+                <span>{round2(tpVal - spVal)}</span>
+              </>
+            )}
+          </div>
+        </div>
+      ),
+    });
+  };
+
+  // Silence unused lint on alignedXf when only aligned mode writes it
+  void alignedXf;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-3.5 h-1 rounded bg-[#4f46e5]" />
+            <span>Audio gốc (teacher)</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-3.5 h-1 rounded bg-[#db2777]" />
+            <span>Learner (student)</span>
+          </span>
+        </div>
+
+        <select
+          value={mode}
+          onChange={(e) => {
+            setMode(e.target.value as PitchMode);
+            setHoverIdx(null);
+            onHoverTooltip(null);
+          }}
+          className="px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#5B8267]"
+        >
+          <option value="aligned">Căn DTW – chồng contour</option>
+          <option value="links">Đường nối DTW</option>
+          <option value="raw">Contour thô theo thời gian</option>
+        </select>
+      </div>
+
+      {svgContent ? (
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-2 overflow-hidden">
+          <svg
+            ref={svgRef}
+            viewBox={`0 0 ${W} ${svgHeight}`}
+            className="w-full h-auto block select-none"
+            onMouseMove={handleSvgMouseMove}
+            onMouseLeave={() => {
+              setHoverIdx(null);
+              onHoverTooltip(null);
+            }}
+          >
+            {svgContent}
+          </svg>
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Không có dữ liệu căn chỉnh DTW cho biểu đồ này.
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+        <span>
+          Độ giống pitch:{" "}
+          <strong className="text-slate-800 dark:text-slate-200">
+            {isNum(pitchData.score) ? round1(pitchData.score) : "—"}
+          </strong>
+        </span>
+        <span>·</span>
+        <span>
+          Khoảng cách TB sau DTW:{" "}
+          <strong className="text-slate-800 dark:text-slate-200">
+            {isNum(pitchData.mean_distance) ? round2(pitchData.mean_distance) : "—"}
+          </strong>{" "}
+          (pitch chuẩn hoá)
+        </span>
+        <span>·</span>
+        <span>
+          Thời lượng: gốc {round2(Tc.duration || 0)}s / learner {round2(St.duration || 0)}s
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ===================== Main RoomAssessments Component ===================== */
+
+export interface RoomAssessmentsProps {
+  sessionId: string;
+  isVisible: boolean;
+  members: ShadowingSessionMemberDto[];
+  roles?: SessionRoleDto[];
+  roleLines: ShadowingRoleLineDto[];
+  progressMap: Map<string, SessionProgressLineDto>;
+  myMember?: ShadowingSessionMemberDto;
+  myAttempt: AttemptSummaryDto | null;
+  allAttempts: AttemptSummaryDto[];
+  currentUserId: string | null;
+  onPlayAudioUrl: (url: string, who: string, text?: string | null) => void;
+  onPlayOriginalLine: (line: ShadowingRoleLineDto) => void;
+}
+
+export function RoomAssessments({
+  sessionId,
+  isVisible,
+  members,
+  roles = [],
+  roleLines,
+  progressMap,
+  myMember,
+  myAttempt,
+  allAttempts,
+  currentUserId,
+  onPlayAudioUrl,
+  onPlayOriginalLine,
+}: RoomAssessmentsProps) {
+  const [selectedMemberId, setSelectedMemberId] = useState<string>("");
+  const [assessmentData, setAssessmentData] = useState<AttemptWithAssessmentsDto | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const [onlyOwnRoleLines, setOnlyOwnRoleLines] = useState<boolean>(true);
+  const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null);
+
+  const loadedKeyRef = useRef<string | null>(null);
+
+  // Build map from member.id -> attemptId using both progressMap and allAttempts
+  const memberAttemptMap = useMemo(() => {
+    const map = new Map<string, string>();
+
+    const resolveMemberId = (candidateId?: string | null) => {
+      if (!candidateId) return null;
+      const found = members.find(
+        (m) => isSameId(m.id, candidateId) || isSameId(m.user?.id, candidateId)
+      );
+      return found ? found.id : candidateId;
+    };
+
+    allAttempts.forEach((att) => {
+      const mid = resolveMemberId(att.memberId);
+      if (mid && att.id) map.set(mid, att.id);
+    });
+
+    progressMap.forEach((prog) => {
+      if (prog.memberId && prog.attemptId) {
+        const mid = resolveMemberId(prog.memberId);
+        if (mid && !map.has(mid)) {
+          map.set(mid, prog.attemptId);
+        }
+      }
+    });
+
+    if (myMember?.id && myAttempt?.id) {
+      map.set(myMember.id, myAttempt.id);
+    }
+
+    return map;
+  }, [members, allAttempts, progressMap, myMember?.id, myAttempt?.id]);
+
+  // Selectable members (any member with an attemptId or current user)
+  const selectableMembers = useMemo(() => {
+    return members.filter(
+      (m) =>
+        memberAttemptMap.has(m.id) ||
+        (myMember?.id && isSameId(m.id, myMember.id)) ||
+        isSameId(m.user?.id, currentUserId)
+    );
+  }, [members, memberAttemptMap, myMember?.id, currentUserId]);
+
+  // Initialize or keep valid selectedMemberId
+  useEffect(() => {
+    if (!selectableMembers.length) return;
+    const stillValid = selectableMembers.some((m) => isSameId(m.id, selectedMemberId));
+    if (!stillValid) {
+      const preferred =
+        (myMember?.id && selectableMembers.find((m) => isSameId(m.id, myMember.id))?.id) ||
+        selectableMembers[0]?.id ||
+        "";
+      setSelectedMemberId(preferred);
+    }
+  }, [selectableMembers, selectedMemberId, myMember?.id]);
+
+  const activeMember = useMemo(
+    () => members.find((m) => isSameId(m.id, selectedMemberId)) || myMember,
+    [members, selectedMemberId, myMember]
+  );
+
+  const isMine = useMemo(() => {
+    if (!activeMember) return true;
+    return Boolean(
+      (myMember?.id && isSameId(activeMember.id, myMember.id)) ||
+        isSameId(activeMember.user?.id, currentUserId)
+    );
+  }, [activeMember, myMember?.id, currentUserId]);
+
+  const resolvedAttemptId = useMemo(() => {
+    if (selectedMemberId && memberAttemptMap.has(selectedMemberId)) {
+      return memberAttemptMap.get(selectedMemberId) || null;
+    }
+    return isMine ? myAttempt?.id || null : null;
+  }, [selectedMemberId, memberAttemptMap, isMine, myAttempt?.id]);
+
+  const fetchAssessments = useCallback(
+    async (
+      targetMemberId: string,
+      targetUserId: string | null | undefined,
+      targetAttemptId: string,
+      mine: boolean
+    ) => {
+      if (!sessionId || !targetAttemptId) return;
+      try {
+        setLoading(true);
+        setError(null);
+
+        const candidateMemberIds: (string | undefined)[] = mine
+          ? [undefined]
+          : Array.from(
+              new Set(
+                [targetMemberId, targetUserId].filter(
+                  (id): id is string => Boolean(id)
+                )
+              )
+            );
+
+        let effectiveMemberId: string | undefined = candidateMemberIds[0];
+        let firstPageRes: AttemptWithAssessmentsDto | null = null;
+        let lastErr: unknown = null;
+
+        for (let i = 0; i < candidateMemberIds.length; i++) {
+          const candidateId = candidateMemberIds[i];
+          try {
+            firstPageRes = await shadowingAttemptApi.getShadowingAttemptAssessments(
+              sessionId,
+              targetAttemptId,
+              {
+                pageNumber: 1,
+                pageSize: 100,
+                ...(candidateId ? { memberId: candidateId } : {}),
+              }
+            );
+            effectiveMemberId = candidateId;
+            lastErr = null;
+            break;
+          } catch (err: unknown) {
+            lastErr = err;
+            const status = (err as { response?: { status?: number } })?.response?.status;
+            const canRetry =
+              !mine &&
+              i < candidateMemberIds.length - 1 &&
+              (status === 400 || status === 403 || status === 404);
+            if (!canRetry) {
+              throw err;
+            }
+          }
+        }
+
+        if (!firstPageRes) {
+          throw lastErr || new Error("Không thể tải kết quả đánh giá phát âm lúc này.");
+        }
+
+        let combined: AttemptWithAssessmentsDto = firstPageRes;
+        let allItems: NonNullable<
+          NonNullable<AttemptWithAssessmentsDto["details"]>["items"]
+        > = [...(firstPageRes.details?.items || [])];
+
+        let page = 2;
+        let hasNext = Boolean(firstPageRes.details?.hasNextPage);
+        while (hasNext && page <= 30) {
+          const res = await shadowingAttemptApi.getShadowingAttemptAssessments(
+            sessionId,
+            targetAttemptId,
+            {
+              pageNumber: page,
+              pageSize: 100,
+              ...(effectiveMemberId ? { memberId: effectiveMemberId } : {}),
+            }
+          );
+
+          if (res.details?.items?.length) {
+            allItems = [...allItems, ...res.details.items];
+          }
+
+          hasNext = Boolean(res.details?.hasNextPage);
+          page++;
+        }
+
+        if (combined.details) {
+          combined = {
+            ...combined,
+            details: {
+              ...combined.details,
+              items: allItems,
+            },
+          };
+        }
+
+        setAssessmentData(combined);
+        loadedKeyRef.current = `${targetMemberId}:${targetAttemptId}:${mine ? myAttempt?.status || "" : ""}`;
+      } catch (err: unknown) {
+        setError(
+          getApiErrorMessage(err, "Không thể tải kết quả đánh giá phát âm lúc này.")
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [sessionId, myAttempt?.status]
+  );
+
+  // Trigger single initial fetch when all dialogue lines complete (NO polling!)
+  useEffect(() => {
+    if (!isVisible || !selectedMemberId || !resolvedAttemptId) return;
+    const targetKey = `${selectedMemberId}:${resolvedAttemptId}:${isMine ? myAttempt?.status || "" : ""}`;
+    if (loadedKeyRef.current === targetKey) return;
+    loadedKeyRef.current = targetKey;
+    fetchAssessments(
+      selectedMemberId,
+      activeMember?.user?.id,
+      resolvedAttemptId,
+      isMine
+    );
+  }, [
+    isVisible,
+    selectedMemberId,
+    activeMember?.user?.id,
+    resolvedAttemptId,
+    isMine,
+    myAttempt?.status,
+    fetchAssessments,
+  ]);
+
+  const sortedDetails = useMemo(() => {
+    const items = [...(assessmentData?.details?.items || [])];
+    const orderIndex = (roleLineId: string) => {
+      const idx = roleLines.findIndex((l) => isSameId(l.id, roleLineId));
+      return idx < 0 ? 9999 : idx;
+    };
+    return items.sort((a, b) => orderIndex(a.roleLineId) - orderIndex(b.roleLineId));
+  }, [assessmentData?.details?.items, roleLines]);
+
+  const activeRoleId =
+    activeMember?.shadowingRoleId ||
+    activeMember?.role?.id ||
+    assessmentData?.attempt?.roleId ||
+    null;
+
+  const activeRoleName =
+    activeMember?.role?.speakerName ||
+    roles.find((r) => isSameId(r.id, activeRoleId))?.speakerName ||
+    null;
+
+  const roleFilteredDetails = useMemo(() => {
+    if (!activeRoleId) return sortedDetails;
+    return sortedDetails.filter((item) => {
+      const line = roleLines.find((l) => isSameId(l.id, item.roleLineId));
+      return !line?.shadowingRoleId || isSameId(line.shadowingRoleId, activeRoleId);
+    });
+  }, [sortedDetails, roleLines, activeRoleId]);
+
+  const canToggleAllLines =
+    Boolean(activeRoleId) &&
+    roleFilteredDetails.length > 0 &&
+    roleFilteredDetails.length < sortedDetails.length;
+
+  const displayedDetails =
+    onlyOwnRoleLines && activeRoleId && roleFilteredDetails.length > 0
+      ? roleFilteredDetails
+      : sortedDetails;
+
+  const activeDetailIndex = selectedDetailId
+    ? displayedDetails.findIndex((d) => isSameId(d.id, selectedDetailId))
+    : -1;
+  const activeDetailItem =
+    activeDetailIndex >= 0 ? displayedDetails[activeDetailIndex] : null;
+
+  if (!isVisible) return null;
+
+  const attemptStatus =
+    assessmentData?.attempt?.status || (isMine ? myAttempt?.status : undefined);
+  const statusBadge = getAttemptStatusBadge(attemptStatus);
+
+  const assessments = assessmentData?.assessments || [];
+
+  const missingLines = assessmentData?.missingLines || [];
+  const activeMemberName = activeMember?.user?.fullName || "Thành viên";
+
+  const getMatchingDetails = (attemptDetailId: string): AssessmentDetailDto[] => {
+    const list: AssessmentDetailDto[] = [];
+    assessments.forEach((asm) => {
+      (asm.details || []).forEach((ad) => {
+        if (isSameId(ad.attemptDetailId, attemptDetailId)) {
+          list.push(ad);
+        }
+      });
+    });
+    return list;
+  };
+
+  return (
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+      <FloatingTooltipPortal tooltip={tooltip} />
+
+      {/* Header + Member Filter + Manual Refresh */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#78A885] flex items-center justify-center flex-none">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Đánh giá phát âm
+              </h2>
+              {resolvedAttemptId && attemptStatus && (
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadge.className}`}
+                >
+                  {statusBadge.label}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Phân tích phát âm chi tiết theo từng từ, âm vị và đường cao độ DTW
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {selectableMembers.length > 0 && (
+            <select
+              value={selectedMemberId}
+              onChange={(e) => {
+                loadedKeyRef.current = null;
+                setAssessmentData(null);
+                setError(null);
+                setSelectedDetailId(null);
+                setOnlyOwnRoleLines(true);
+                setSelectedMemberId(e.target.value);
+              }}
+              aria-label="Chọn thành viên để xem đánh giá"
+              className="px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#5B8267]"
+            >
+              {selectableMembers.map((m) => {
+                const me =
+                  (myMember?.id && isSameId(m.id, myMember.id)) ||
+                  isSameId(m.user?.id, currentUserId);
+                return (
+                  <option key={m.id} value={m.id}>
+                    {m.user?.fullName || m.role?.speakerName || m.id}
+                    {me ? " (Bạn)" : ""}
+                  </option>
+                );
+              })}
+            </select>
+          )}
+
+          <button
+            type="button"
+            disabled={loading || !resolvedAttemptId}
+            onClick={() => {
+              if (!selectedMemberId || !resolvedAttemptId) return;
+              setSelectedDetailId(null);
+              fetchAssessments(
+                selectedMemberId,
+                activeMember?.user?.id,
+                resolvedAttemptId,
+                isMine
+              );
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>{loading ? "Đang tải..." : "Tải đánh giá"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Error Message */}
+      {error && (
+        <div className="rounded-xl bg-rose-500/10 border border-rose-500/20 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300">
+          <AlertCircle className="w-4 h-4 flex-none mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* No Attempt Yet */}
+      {!resolvedAttemptId && !loading && (
+        <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+          Chưa tìm thấy lượt luyện tập (attempt) của thành viên này để xem đánh giá.
+        </div>
+      )}
+
+      {/* Loading First Fetch */}
+      {loading && !assessmentData && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+          Đang tải dữ liệu đánh giá phát âm và biểu đồ cao độ...
+        </div>
+      )}
+
+      {/* Loaded Assessment Data */}
+      {assessmentData && (
+        <div className="space-y-4">
+          {/* Overall Assessment Summaries */}
+          {assessments.length === 0 ? (
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 px-4 py-3 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+              <Info className="w-4 h-4 text-amber-500 flex-none mt-0.5" />
+              <span>
+                {normalizeState(assessmentData.attempt?.status) === "Cancelled"
+                  ? "Lượt luyện tập này đã bị huỷ nên không có kết quả đánh giá AI."
+                  : "Chưa có kết quả đánh giá AI. Nếu AI đang chấm điểm, hãy bấm nút “Tải đánh giá” để cập nhật kết quả mới nhất."}
+              </span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3">
+              {assessments.map((asm) => (
+                <div
+                  key={asm.id}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-3.5 sm:p-4 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      {isNum(asm.overallScore) && (
+                        <div
+                          style={getScoreBadgeStyle(asm.overallScore)}
+                          className="inline-flex items-center gap-2 px-3 py-1 rounded-xl border text-slate-900 dark:text-slate-100"
+                        >
+                          <Award className="w-4 h-4 shrink-0" />
+                          <span className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+                            Điểm Overall
+                          </span>
+                          <span className="text-base font-extrabold leading-none">
+                            {round1(asm.overallScore)}
+                          </span>
+                          <span className="text-[11px] font-medium opacity-75">/ 100</span>
+                        </div>
+                      )}
+
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#78A885]">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>{getAssessmentTypeLabel(asm.type)}</span>
+                      </span>
+                    </div>
+
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {formatDateTime(asm.createdAt)}
+                    </span>
+                  </div>
+
+                  {asm.overallFeedback && (
+                    <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                      {asm.overallFeedback}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Step-by-Step Line Summary List OR Selected AssessmentDetail */}
+          {displayedDetails.length > 0 && (
+            activeDetailItem ? (
+              (() => {
+                const line = roleLines.find((l) => isSameId(l.id, activeDetailItem.roleLineId));
+                const lineIndex = line ? roleLines.indexOf(line) + 1 : 0;
+                const matchingDetails = getMatchingDetails(activeDetailItem.id);
+                const lineRoleName =
+                  roles.find((r) => isSameId(r.id, line?.shadowingRoleId))?.speakerName ||
+                  activeRoleName;
+
+                return (
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3.5 sm:p-4 space-y-3.5">
+                    {/* Step-by-step Back & Navigation Header */}
+                    <div className="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDetailId(null)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Quay lại danh sách câu</span>
+                      </button>
+
+                      {displayedDetails.length > 1 && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">
+                            Câu {activeDetailIndex + 1} / {displayedDetails.length}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={activeDetailIndex <= 0}
+                            onClick={() =>
+                              activeDetailIndex > 0 &&
+                              setSelectedDetailId(displayedDetails[activeDetailIndex - 1].id)
+                            }
+                            aria-label="Câu trước"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 transition-colors"
+                          >
+                            <ChevronLeft className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={activeDetailIndex >= displayedDetails.length - 1}
+                            onClick={() =>
+                              activeDetailIndex < displayedDetails.length - 1 &&
+                              setSelectedDetailId(displayedDetails[activeDetailIndex + 1].id)
+                            }
+                            aria-label="Câu tiếp theo"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 transition-colors"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Selected Line Header */}
+                    <div className="flex items-start justify-between flex-wrap gap-2">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                            Câu #{lineIndex || "?"}
+                          </span>
+                          {lineRoleName && (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-[#78A885]">
+                              {lineRoleName}
+                            </span>
+                          )}
+                          {activeDetailItem.isSkipped && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                              <SkipForward className="w-3 h-3" />
+                              <span>Đã bỏ qua</span>
+                            </span>
+                          )}
+                        </div>
+                        {line?.text && (
+                          <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
+                            {line.text}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {activeDetailItem.audioUrl && !activeDetailItem.isSkipped && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onPlayAudioUrl(
+                                activeDetailItem.audioUrl as string,
+                                activeMemberName,
+                                line?.text
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                          >
+                            <Play className="w-3 h-3 text-[#5B8267]" />
+                            <span>Bài của {isMine ? "bạn" : activeMemberName}</span>
+                          </button>
+                        )}
+                        {line && (
+                          <button
+                            type="button"
+                            onClick={() => onPlayOriginalLine(line)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                          >
+                            <Volume2 className="w-3 h-3 text-indigo-500" />
+                            <span>Audio gốc</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Line Assessment Detail Body */}
+                    {matchingDetails.length > 0 ? (
+                      <div className="space-y-3">
+                        {matchingDetails.map((ad) => {
+                          const totalScore = getDetailTotalScore(ad);
+                          return (
+                            <div
+                              key={ad.id}
+                              className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3"
+                            >
+                              {/* Line Scores Row */}
+                              <div className="flex items-center flex-wrap gap-3">
+                                {isNum(totalScore) && (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                      Điểm tổng
+                                    </span>
+                                    <span
+                                      style={getScoreBadgeStyle(totalScore)}
+                                      className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                                    >
+                                      {totalScore} / 100
+                                    </span>
+                                  </div>
+                                )}
+
+                                {isNum(ad.accuracyScore) && (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                                      Accuracy
+                                    </span>
+                                    <span
+                                      style={getScoreBadgeStyle(ad.accuracyScore)}
+                                      className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                                    >
+                                      {round1(ad.accuracyScore)}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {isNum(ad.pitchSimilarityScore) && (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                                      Pitch
+                                    </span>
+                                    <span
+                                      style={getScoreBadgeStyle(ad.pitchSimilarityScore)}
+                                      className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                                    >
+                                      {round1(ad.pitchSimilarityScore)}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {ad.feedback && (
+                                <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                                  {ad.feedback}
+                                </p>
+                              )}
+
+                              {/* Word-level Accuracy Breakdown */}
+                              <div className="pt-1 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  Accuracy theo từng chữ
+                                </div>
+                                <AzureAccuracyView
+                                  detail={ad}
+                                  line={line}
+                                  onHoverTooltip={setTooltip}
+                                />
+                              </div>
+
+                              {/* Pitch Contour DTW Chart */}
+                              <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
+                                  <span>Pitch contour (căn DTW)</span>
+                                </div>
+                                <PitchContourChart
+                                  detail={ad}
+                                  onHoverTooltip={setTooltip}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      !activeDetailItem.isSkipped && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Câu này chưa có dữ liệu đánh giá chi tiết.
+                        </p>
+                      )
+                    )}
+                  </div>
+                );
+              })()
+            ) : (
+              <div className="space-y-2.5">
+                {/* Auto-filter bar for member's own lines */}
+                <div className="flex items-center justify-between flex-wrap gap-2 px-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      <Filter className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>
+                        {onlyOwnRoleLines && activeRoleId
+                          ? `Câu thoại của ${isMine ? "bạn" : activeMemberName}${
+                              activeRoleName ? ` (${activeRoleName})` : ""
+                            }`
+                          : "Tất cả câu thoại"}
+                      </span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      {displayedDetails.length} câu
+                    </span>
+                  </div>
+
+                  {canToggleAllLines && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDetailId(null);
+                        setOnlyOwnRoleLines((prev) => !prev);
+                      }}
+                      className="text-[11px] font-semibold text-[#5B8267] hover:underline cursor-pointer"
+                    >
+                      {onlyOwnRoleLines
+                        ? `Hiện tất cả (${sortedDetails.length})`
+                        : `Chỉ lọc câu của ${isMine ? "bạn" : activeMemberName} (${roleFilteredDetails.length})`}
+                    </button>
+                  )}
+                </div>
+
+                {/* Compact Line Cards showing each line's summary score */}
+                <div className="space-y-2">
+                  {displayedDetails.map((detailItem) => {
+                    const line = roleLines.find((l) => isSameId(l.id, detailItem.roleLineId));
+                    const lineIndex = line ? roleLines.indexOf(line) + 1 : 0;
+                    const matchingDetails = getMatchingDetails(detailItem.id);
+                    const primaryDetail = matchingDetails[matchingDetails.length - 1] || null;
+                    const primaryAcc = primaryDetail?.accuracyScore;
+                    const primaryPitch = primaryDetail?.pitchSimilarityScore;
+                    const lineTotalScore = getDetailTotalScore(primaryDetail);
+                    const lineRoleName =
+                      roles.find((r) => isSameId(r.id, line?.shadowingRoleId))?.speakerName ||
+                      activeRoleName;
+
+                    return (
+                      <div
+                        key={detailItem.id}
+                        onClick={() => setSelectedDetailId(detailItem.id)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedDetailId(detailItem.id);
+                          }
+                        }}
+                        className="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-[#5B8267]/50 hover:bg-slate-50/70 dark:hover:bg-slate-800/60 p-3 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                              Câu #{lineIndex || "?"}
+                            </span>
+                            {lineRoleName && (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-[#78A885]">
+                                {lineRoleName}
+                              </span>
+                            )}
+                            {detailItem.isSkipped && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                <SkipForward className="w-3 h-3" />
+                                <span>Đã bỏ qua</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {line?.text && (
+                            <p className="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 line-clamp-2">
+                              {line.text}
+                            </p>
+                          )}
+
+                          <div
+                            className="flex items-center gap-1.5 flex-wrap pt-0.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {detailItem.audioUrl && !detailItem.isSkipped && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onPlayAudioUrl(
+                                    detailItem.audioUrl as string,
+                                    activeMemberName,
+                                    line?.text
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                              >
+                                <Play className="w-3 h-3 text-[#5B8267]" />
+                                <span>Bài của {isMine ? "bạn" : activeMemberName}</span>
+                              </button>
+                            )}
+                            {line && (
+                              <button
+                                type="button"
+                                onClick={() => onPlayOriginalLine(line)}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                              >
+                                <Volume2 className="w-3 h-3 text-indigo-500" />
+                                <span>Audio gốc</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between sm:justify-end gap-2.5 flex-none">
+                          {isNum(lineTotalScore) ? (
+                            <div className="flex flex-col sm:items-end gap-0.5">
+                              <span
+                                style={getScoreBadgeStyle(lineTotalScore)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                              >
+                                <span>{lineTotalScore}</span>
+                                <span className="text-[10px] font-medium opacity-75">/ 100</span>
+                              </span>
+                              {(isNum(primaryAcc) || isNum(primaryPitch)) && (
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                                  {isNum(primaryAcc) ? `Acc ${round1(primaryAcc)}` : ""}
+                                  {isNum(primaryAcc) && isNum(primaryPitch) ? " · " : ""}
+                                  {isNum(primaryPitch) ? `Pitch ${round1(primaryPitch)}` : ""}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            !detailItem.isSkipped && (
+                              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                                Chưa có điểm
+                              </span>
+                            )
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedDetailId(detailItem.id);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 group-hover:bg-[#5B8267] group-hover:text-white group-hover:border-[#5B8267] text-slate-700 dark:text-slate-200 transition-colors"
+                          >
+                            <span>Chi tiết</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )
+          )}
+
+          {/* Missing Lines (Cancelled Attempt) */}
+          {missingLines.length > 0 && (
+            <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3.5 space-y-1.5">
+              <div className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                Câu thoại bị thiếu (lượt luyện tập đã huỷ)
+              </div>
+              <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                {missingLines.map((m) => (
+                  <li key={m.roleLineId}>• {m.text || m.roleLineId}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ===================== Shared Session Assessment Hook & Line Detail Panel ===================== */
+
+export interface MemberAssessmentEntry {
+  memberId: string;
+  attemptId: string;
+  loading: boolean;
+  error: string | null;
+  data: AttemptWithAssessmentsDto | null;
+}
+
+export async function fetchAttemptAssessmentsWithFallback(
+  sessionId: string,
+  targetAttemptId: string,
+  targetMemberId: string,
+  targetUserId: string | null | undefined,
+  mine: boolean
+): Promise<AttemptWithAssessmentsDto> {
+  const candidateMemberIds: (string | undefined)[] = mine
+    ? [undefined]
+    : Array.from(
+        new Set(
+          [targetMemberId, targetUserId].filter((id): id is string => Boolean(id))
+        )
+      );
+
+  let effectiveMemberId: string | undefined = candidateMemberIds[0];
+  let firstPageRes: AttemptWithAssessmentsDto | null = null;
+  let lastErr: unknown = null;
+
+  for (let i = 0; i < candidateMemberIds.length; i++) {
+    const candidateId = candidateMemberIds[i];
+    try {
+      firstPageRes = await shadowingAttemptApi.getShadowingAttemptAssessments(
+        sessionId,
+        targetAttemptId,
+        {
+          pageNumber: 1,
+          pageSize: 100,
+          ...(candidateId ? { memberId: candidateId } : {}),
+        }
+      );
+      effectiveMemberId = candidateId;
+      lastErr = null;
+      break;
+    } catch (err: unknown) {
+      lastErr = err;
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      const canRetry =
+        !mine &&
+        i < candidateMemberIds.length - 1 &&
+        (status === 400 || status === 403 || status === 404);
+      if (!canRetry) {
+        throw err;
+      }
+    }
+  }
+
+  if (!firstPageRes) {
+    throw lastErr || new Error("Không thể tải kết quả đánh giá phát âm lúc này.");
+  }
+
+  let combined: AttemptWithAssessmentsDto = firstPageRes;
+  let allItems: NonNullable<
+    NonNullable<AttemptWithAssessmentsDto["details"]>["items"]
+  > = [...(firstPageRes.details?.items || [])];
+
+  let page = 2;
+  let hasNext = Boolean(firstPageRes.details?.hasNextPage);
+  while (hasNext && page <= 30) {
+    const res = await shadowingAttemptApi.getShadowingAttemptAssessments(
+      sessionId,
+      targetAttemptId,
+      {
+        pageNumber: page,
+        pageSize: 100,
+        ...(effectiveMemberId ? { memberId: effectiveMemberId } : {}),
+      }
+    );
+
+    if (res.details?.items?.length) {
+      allItems = [...allItems, ...res.details.items];
+    }
+
+    hasNext = Boolean(res.details?.hasNextPage);
+    page++;
+  }
+
+  if (combined.details) {
+    combined = {
+      ...combined,
+      details: {
+        ...combined.details,
+        items: allItems,
+      },
+    };
+  }
+
+  return combined;
+}
+
+export interface UseSessionAssessmentsParams {
+  sessionId: string;
+  isVisible: boolean;
+  members: ShadowingSessionMemberDto[];
+  progressMap: Map<string, SessionProgressLineDto>;
+  myMember?: ShadowingSessionMemberDto;
+  myAttempt: AttemptSummaryDto | null;
+  allAttempts: AttemptSummaryDto[];
+  currentUserId: string | null;
+}
+
+export function useSessionAssessments({
+  sessionId,
+  isVisible,
+  members,
+  progressMap,
+  myMember,
+  myAttempt,
+  allAttempts,
+  currentUserId,
+}: UseSessionAssessmentsParams) {
+  const [assessmentsByMember, setAssessmentsByMember] = useState<
+    Map<string, MemberAssessmentEntry>
+  >(() => new Map());
+  const loadedKeysRef = useRef<Map<string, string>>(new Map());
+
+  const memberAttemptMap = useMemo(() => {
+    const map = new Map<string, string>();
+
+    const resolveMemberId = (candidateId?: string | null) => {
+      if (!candidateId) return null;
+      const found = members.find(
+        (m) => isSameId(m.id, candidateId) || isSameId(m.user?.id, candidateId)
+      );
+      return found ? found.id : candidateId;
+    };
+
+    allAttempts.forEach((att) => {
+      const mid = resolveMemberId(att.memberId);
+      if (mid && att.id) map.set(mid, att.id);
+    });
+
+    progressMap.forEach((prog) => {
+      if (prog.memberId && prog.attemptId) {
+        const mid = resolveMemberId(prog.memberId);
+        if (mid && !map.has(mid)) {
+          map.set(mid, prog.attemptId);
+        }
+      }
+    });
+
+    if (myMember?.id && myAttempt?.id) {
+      map.set(myMember.id, myAttempt.id);
+    }
+
+    return map;
+  }, [members, allAttempts, progressMap, myMember?.id, myAttempt?.id]);
+
+  const fetchForTargets = useCallback(
+    async (
+      targets: {
+        member: ShadowingSessionMemberDto;
+        attemptId: string;
+        mine: boolean;
+        key: string;
+      }[]
+    ) => {
+      if (!sessionId || targets.length === 0) return;
+
+      setAssessmentsByMember((prev) => {
+        const next = new Map(prev);
+        targets.forEach(({ member, attemptId }) => {
+          const existing = next.get(member.id);
+          next.set(member.id, {
+            memberId: member.id,
+            attemptId,
+            loading: true,
+            error: null,
+            data: existing?.data || null,
+          });
+        });
+        return next;
+      });
+
+      await Promise.allSettled(
+        targets.map(async ({ member, attemptId, mine, key }) => {
+          try {
+            const data = await fetchAttemptAssessmentsWithFallback(
+              sessionId,
+              attemptId,
+              member.id,
+              member.user?.id,
+              mine
+            );
+            loadedKeysRef.current.set(member.id, key);
+            setAssessmentsByMember((prev) => {
+              const next = new Map(prev);
+              next.set(member.id, {
+                memberId: member.id,
+                attemptId,
+                loading: false,
+                error: null,
+                data,
+              });
+              return next;
+            });
+          } catch (err: unknown) {
+            const msg = getApiErrorMessage(
+              err,
+              "Không thể tải kết quả đánh giá phát âm lúc này."
+            );
+            setAssessmentsByMember((prev) => {
+              const next = new Map(prev);
+              const existing = next.get(member.id);
+              next.set(member.id, {
+                memberId: member.id,
+                attemptId,
+                loading: false,
+                error: msg,
+                data: existing?.data || null,
+              });
+              return next;
+            });
+          }
+        })
+      );
+    },
+    [sessionId]
+  );
+
+  // Build fetch targets for every member who has an attemptId
+  const allTargets = useMemo(() => {
+    return members
+      .map((member) => {
+        const mine = Boolean(
+          (myMember?.id && isSameId(member.id, myMember.id)) ||
+            isSameId(member.user?.id, currentUserId)
+        );
+        const attemptId =
+          memberAttemptMap.get(member.id) || (mine ? myAttempt?.id || "" : "");
+        if (!attemptId) return null;
+        const statusHint = mine ? myAttempt?.status || "" : "";
+        const key = `${member.id}:${attemptId}:${statusHint}`;
+        return { member, attemptId, mine, key };
+      })
+      .filter(
+        (
+          item
+        ): item is {
+          member: ShadowingSessionMemberDto;
+          attemptId: string;
+          mine: boolean;
+          key: string;
+        } => Boolean(item)
+      );
+  }, [members, memberAttemptMap, myMember?.id, currentUserId, myAttempt?.id, myAttempt?.status]);
+
+  // Single initial fetch per member when all dialogue lines complete (NO polling!)
+  useEffect(() => {
+    if (!isVisible || allTargets.length === 0) return;
+    const pending = allTargets.filter(
+      (t) => loadedKeysRef.current.get(t.member.id) !== t.key
+    );
+    if (pending.length === 0) return;
+    pending.forEach((t) => loadedKeysRef.current.set(t.member.id, t.key));
+    fetchForTargets(pending);
+  }, [isVisible, allTargets, fetchForTargets]);
+
+  const refreshAllAssessments = useCallback(() => {
+    if (allTargets.length === 0) return;
+    fetchForTargets(allTargets);
+  }, [allTargets, fetchForTargets]);
+
+  const isAnyLoading = useMemo(() => {
+    return Array.from(assessmentsByMember.values()).some((entry) => entry.loading);
+  }, [assessmentsByMember]);
+
+  return {
+    assessmentsByMember,
+    refreshAllAssessments,
+    isAnyLoading,
+  };
+}
+
+export interface LineAssessmentDetailPanelProps {
+  line: ShadowingRoleLineDto;
+  lineNumber: number;
+  ownerMember?: ShadowingSessionMemberDto | null;
+  roleName?: string | null;
+  isMine: boolean;
+  attemptDetail: AttemptDetailDto | null;
+  matchingDetails: AssessmentDetailDto[];
+  isLoading?: boolean;
+  error?: string | null;
+  currentStepIndex: number;
+  totalSteps: number;
+  onBack: () => void;
+  onPrevStep: () => void;
+  onNextStep: () => void;
+  onPlayAudioUrl?: (url: string, who: string, text?: string | null) => void;
+  onPlayOriginalLine: (line: ShadowingRoleLineDto) => void;
+}
+
+export function LineAssessmentDetailPanel({
+  line,
+  lineNumber,
+  ownerMember,
+  roleName,
+  isMine,
+  attemptDetail,
+  matchingDetails,
+  isLoading = false,
+  error = null,
+  currentStepIndex,
+  totalSteps,
+  onBack,
+  onPrevStep,
+  onNextStep,
+  onPlayAudioUrl,
+  onPlayOriginalLine,
+}: LineAssessmentDetailPanelProps) {
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const ownerName = ownerMember?.user?.fullName || "Thành viên";
+
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3 scrollbar-thin">
+      <FloatingTooltipPortal tooltip={tooltip} />
+
+      {/* Step-by-step Back & Navigation Header */}
+      <div className="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Quay lại danh sách câu</span>
+        </button>
+
+        {totalSteps > 1 && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">
+              Câu {currentStepIndex + 1} / {totalSteps}
+            </span>
+            <button
+              type="button"
+              disabled={currentStepIndex <= 0}
+              onClick={onPrevStep}
+              aria-label="Câu trước"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={currentStepIndex >= totalSteps - 1}
+              onClick={onNextStep}
+              aria-label="Câu tiếp theo"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Line Header & Audio Playback */}
+      <div className="flex items-start justify-between flex-wrap gap-2">
+        <div className="space-y-1 min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              Câu #{lineNumber}
+            </span>
+            {roleName && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-[#78A885]">
+                {roleName}
+              </span>
+            )}
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              • {ownerName}
+              {isMine ? " (Bạn)" : ""}
+            </span>
+            {attemptDetail?.isSkipped && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                <SkipForward className="w-3 h-3" />
+                <span>Đã bỏ qua</span>
+              </span>
+            )}
+          </div>
+          {line.text && (
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-relaxed">
+              {line.text}
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {attemptDetail?.audioUrl && !attemptDetail.isSkipped && onPlayAudioUrl && (
+            <button
+              type="button"
+              onClick={() =>
+                onPlayAudioUrl(attemptDetail.audioUrl as string, ownerName, line.text)
+              }
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] transition-colors cursor-pointer"
+            >
+              <Play className="w-3 h-3" />
+              <span>Bản thu của {ownerName}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onPlayOriginalLine(line)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+          >
+            <Volume2 className="w-3 h-3 text-indigo-500" />
+            <span>{line.audioUrl ? "Âm thanh mẫu" : "Đoạn video gốc"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Error / Loading / Detail Evaluations */}
+      {error && (
+        <div className="rounded-xl bg-rose-500/10 border border-rose-500/20 px-3 py-2 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300">
+          <AlertCircle className="w-4 h-4 flex-none mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {isLoading && matchingDetails.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+          Đang tải chi tiết đánh giá phát âm...
+        </div>
+      ) : matchingDetails.length > 0 ? (
+        <div className="space-y-3">
+          {matchingDetails.map((ad) => {
+            const totalScore = getDetailTotalScore(ad);
+            return (
+              <div
+                key={ad.id}
+                className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3"
+              >
+                {/* Scores Row */}
+                <div className="flex items-center flex-wrap gap-3">
+                  {isNum(totalScore) && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        Điểm tổng
+                      </span>
+                      <span
+                        style={getScoreBadgeStyle(totalScore)}
+                        className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                      >
+                        {totalScore} / 100
+                      </span>
+                    </div>
+                  )}
+
+                  {isNum(ad.accuracyScore) && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        Accuracy
+                      </span>
+                      <span
+                        style={getScoreBadgeStyle(ad.accuracyScore)}
+                        className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                      >
+                        {round1(ad.accuracyScore)}
+                      </span>
+                    </div>
+                  )}
+
+                  {isNum(ad.pitchSimilarityScore) && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        Pitch
+                      </span>
+                      <span
+                        style={getScoreBadgeStyle(ad.pitchSimilarityScore)}
+                        className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                      >
+                        {round1(ad.pitchSimilarityScore)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {ad.feedback && (
+                  <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                    {ad.feedback}
+                  </p>
+                )}
+
+                {/* Word-level Accuracy Breakdown */}
+                <div className="pt-1 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Accuracy theo từng chữ
+                  </div>
+                  <AzureAccuracyView
+                    detail={ad}
+                    line={line}
+                    onHoverTooltip={setTooltip}
+                  />
+                </div>
+
+                {/* Pitch Contour DTW Chart */}
+                <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Pitch contour (căn DTW)</span>
+                  </div>
+                  <PitchContourChart detail={ad} onHoverTooltip={setTooltip} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        !attemptDetail?.isSkipped && (
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 p-4 text-xs text-slate-500 dark:text-slate-400">
+            Câu này chưa có dữ liệu đánh giá chi tiết.
+          </div>
+        )
+      )}
+    </div>
+  );
+}
