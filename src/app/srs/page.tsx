@@ -39,7 +39,6 @@ import {
   Loader2,
   Activity,
 } from "lucide-react";
-import { TABERU_CLIPS } from "@/services/srs-data";
 import {
   savePendingFlashcardLaunch,
   savePendingQuizLaunch,
@@ -732,9 +731,6 @@ export default function SrsUnifiedHubPage() {
     if (!previewWord) return [];
     if (previewWord.videoClips && previewWord.videoClips.length > 0) {
       return previewWord.videoClips;
-    }
-    if (previewWord.word === "食べる" || previewWord.word.includes("食")) {
-      return TABERU_CLIPS;
     }
     return [
       {
