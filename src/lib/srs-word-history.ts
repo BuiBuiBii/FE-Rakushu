@@ -170,7 +170,7 @@ export function buildTimelineFromBackendSchedule(
         ? "Nhớ tốt"
         : h.quality === 3
         ? "Nhớ chậm / Do dự"
-        : "Chưa nhớ (Quên)";
+        : "Chưa nhớ";
     const detailNote = `Đánh giá: ${qText} • ${intervalChangeStr} • Nhớ liên tiếp: ${h.repetitions} lần`;
 
     chronologicalEvents.push({
