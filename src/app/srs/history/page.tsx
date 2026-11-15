@@ -305,8 +305,9 @@ function getQuizModeBadge(mode?: string | null) {
   }
   return {
     isPracticeOnly: false,
-    label: "Review",
-    shortLabel: "Review",
+    label: "Kiểm tra",
+    shortLabel: "Kiểm tra",
+    description: "Tính điểm & cập nhật SM-2",
     className:
       "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70",
   };
@@ -1807,7 +1808,7 @@ function SrsHistoryPageContent() {
                   {/* Hàng trên: Nhãn Flashcard + Tỷ lệ hoàn thành */}
                   <div className="flex items-start justify-between gap-2">
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 truncate">
-                      Review
+                      Flashcard
                     </span>
                     <span className="text-base font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
                       {progressPct}%
@@ -2057,9 +2058,13 @@ function SrsHistoryPageContent() {
                             {modeBadge.label}
                           </span>
                         </div>
-                        {modeBadge.isPracticeOnly && (
+                        {modeBadge.isPracticeOnly ? (
                           <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                            Chỉ lưu lịch sử bài làm, không đổi lịch SM-2
+                            Ôn tập tự do (Không tính điểm SM-2)
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                            Kiểm tra chính thức (Tính điểm & cập nhật SM-2)
                           </span>
                         )}
                       </div>
