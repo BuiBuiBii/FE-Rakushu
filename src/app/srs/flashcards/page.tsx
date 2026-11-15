@@ -363,7 +363,7 @@ function SrsFlashcardsContent() {
 
   // Fallback deck khi chưa có phiên hoặc chạy ở chế độ xem trước
   const fallbackDeck = useMemo(() => {
-    if (!wordsParam) return MOCK_IMMERSION_FLASHCARDS;
+    if (!wordsParam) return [];
     const selectedIds = wordsParam
       .split(",")
       .map((s) => s.trim())
@@ -396,7 +396,7 @@ function SrsFlashcardsContent() {
 
   const [deck, setDeck] = useState<ImmersionFlashcard[]>(fallbackDeck);
   const [selectedCardId, setSelectedCardId] = useState<string>(
-    fallbackDeck[0]?.id || MOCK_IMMERSION_FLASHCARDS[0]?.id || ""
+    fallbackDeck[0]?.id || ""
   );
   const [cardRatings, setCardRatings] = useState<
     Record<string, FlashcardRatingType>
@@ -643,8 +643,14 @@ function SrsFlashcardsContent() {
 
       const session = await activeFlashcardSessionInitPromise;
       if (!session) {
-        setDeck(fallbackDeck);
-        if (fallbackDeck[0]?.id) setSelectedCardId(fallbackDeck[0].id);
+        if (fallbackDeck.length > 0) {
+          setDeck(fallbackDeck);
+          if (fallbackDeck[0]?.id) setSelectedCardId(fallbackDeck[0].id);
+        } else {
+          setDeck([]);
+          setSelectedCardId("");
+          setSessionLoadNotice("Sổ tay SRS của bạn hiện chưa có từ vựng nào để học Flashcard. Hãy lưu thêm từ mới từ video nhé!");
+        }
         setIsLoadingSession(false);
         return;
       }
@@ -1605,6 +1611,27 @@ function SrsFlashcardsContent() {
           <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
             Đang khởi tạo phiên học Flashcard & tải ngữ cảnh video...
           </p>
+        </div>
+      ) : deck.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center p-8 space-y-4 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center shadow-sm">
+            <Sparkles className="w-7 h-7 text-[#5B8267]" />
+          </div>
+          <div className="space-y-1.5 max-w-sm">
+            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+              Chưa có thẻ Flashcard để ôn tập
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              {sessionLoadNotice ||
+                "Sổ tay của bạn hiện chưa có từ vựng nào cần ôn tập. Hãy quay lại Sổ tay SRS để chọn từ ôn tập nhé!"}
+            </p>
+          </div>
+          <Link
+            href="/srs"
+            className="px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white text-xs font-bold transition-all shadow-md shadow-[#5B8267]/20"
+          >
+            Quay về Trung tâm SRS
+          </Link>
         </div>
       ) : (
         <main className="flex-1 min-h-0 w-full px-2.5 sm:px-4 lg:px-4 py-2 sm:py-2.5 flex flex-col lg:flex-row gap-3 overflow-y-auto lg:overflow-hidden">
