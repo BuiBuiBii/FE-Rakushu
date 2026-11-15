@@ -559,7 +559,7 @@ function getQualityBadge(q: number) {
     };
   }
   return {
-    label: "Chưa nhớ (Quên)",
+    label: "Chưa nhớ",
     className:
       "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
   };

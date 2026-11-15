@@ -1104,7 +1104,7 @@ export default function SrsWordDetailPage() {
                                   ) : (
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60">
                                       <XCircle className="w-2.5 h-2.5" />
-                                      <span>Chưa nhớ (Quên)</span>
+                                      <span>Chưa nhớ</span>
                                     </span>
                                   )
                                 ) : isFlashcard ? (
@@ -1126,7 +1126,7 @@ export default function SrsWordDetailPage() {
                                   ) : (
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60">
                                       <XCircle className="w-2.5 h-2.5" />
-                                      <span>Chưa nhớ (Quên)</span>
+                                      <span>Chưa nhớ</span>
                                     </span>
                                   )
                                 ) : (
