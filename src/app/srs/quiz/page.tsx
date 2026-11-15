@@ -693,10 +693,12 @@ function parseQuizApiError(err: any): ParsedQuizError {
     };
   }
 
-  // 4a. Không có câu hỏi nào trong ngân hàng đề thi (404 / NO_QUESTIONS_AVAILABLE)
+  // 4a. Không có câu hỏi nào trong ngân hàng đề thi (400 / 404 / NO_QUESTIONS_AVAILABLE)
   if (
     fullRaw.includes("no_questions_available") ||
-    fullRaw.includes("no bank questions found")
+    fullRaw.includes("no bank questions found") ||
+    fullRaw.includes("no questions") ||
+    (fullRaw.includes("question") && (fullRaw.includes("not found") || fullRaw.includes("empty") || fullRaw.includes("chưa có câu hỏi")))
   ) {
     return {
       title: "Chưa có câu hỏi trong ngân hàng đề thi",
@@ -704,7 +706,7 @@ function parseQuizApiError(err: any): ParsedQuizError {
         "Tất cả các từ vựng bạn vừa chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi (đang được Giám tuyển / Curator biên soạn).",
       suggestion:
         "Vui lòng quay lại Sổ tay SRS và tick chọn các từ vựng khác để làm bài nhé!",
-      technicalDetail: `HTTP 404: ${backendDetail || "No bank questions found for the selected items."}`,
+      technicalDetail: `HTTP ${status}: ${backendDetail || "No bank questions found for the selected items."}`,
       type: "eligibility",
       canRetry: false,
     };
