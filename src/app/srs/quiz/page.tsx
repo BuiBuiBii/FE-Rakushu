@@ -425,6 +425,70 @@ function collectKnownDueWordIds(dueWordsParamStr: string | null): string[] {
   return Array.from(new Set(knownDueIds));
 }
 
+/**
+ * Tái tạo đối tượng SrsQuizQuestion từ QuizAnswerResultDto của Backend
+ * Dùng khi người học tải lại trang bài thi đã hoàn thành hoặc mở trực tiếp từ URL
+ */
+function buildFallbackQuestionFromAnswerResult(r: any, idx: number): SrsQuizQuestion {
+  const meta = r.mediaMetadata || {};
+  const choices = Array.isArray(r.choices) ? r.choices : [];
+  const options = choices.map((c: any) => ({
+    id: String(c.id || "").trim(),
+    text: String(c.text || "").trim(),
+  }));
+
+  const mediaType = r.mediaType || (r.mediaUrl ? "VIDEO" : "NONE");
+  const isVideo = mediaType === "VIDEO" || Boolean(meta.videoTitle || meta.timestamp || meta.startTime != null);
+  const isAudio = mediaType === "AUDIO";
+  const isImage = mediaType === "IMAGE";
+
+  return {
+    id: r.itemId || r.id || `q_${idx + 1}`,
+    title: `CÂU HỎI ${r.sequence || idx + 1}`,
+    question: r.question || meta.questionText || "Câu hỏi trắc nghiệm",
+    kanjiWord: meta.kanjiWord || meta.targetWord || "",
+    reading: meta.reading || "",
+    options,
+    correctOptionId: String(r.correctAnswer || "").trim(),
+    originType: "saved_phrase" as any,
+    adaptiveFeedback: {
+      correctTitle: "Giải thích đáp án",
+      correctExplanation: r.explanation || "",
+      wrongExplanation: "Hãy ôn lại từ vựng này trong Sổ tay SRS.",
+      nativeProTip: "",
+      usageExampleJp: meta.fullSentence || "",
+      usageExampleVi: meta.vietnameseSub || "",
+    },
+    mediaType: isVideo ? "VIDEO" : isAudio ? "AUDIO" : isImage ? "IMAGE" : "NONE",
+    mediaUrl: r.mediaUrl || null,
+    videoUrl: isVideo ? r.mediaUrl : null,
+    audioUrl: isAudio ? r.mediaUrl : null,
+    imageUrl: isImage ? r.mediaUrl : null,
+    mediaMetadata: r.mediaMetadata || null,
+    originContext: (
+      meta.videoTitle || meta.videoSrc || r.mediaUrl
+        ? {
+            videoTitle: meta.videoTitle || "Video ngữ cảnh",
+            videoSrc: meta.videoSrc || r.mediaUrl,
+            timestamp: meta.timestamp,
+            startTimeSeconds: meta.startTime ?? meta.start_time,
+            endTimeSeconds: meta.endTime ?? meta.end_time,
+            savedText: meta.savedText || meta.subText,
+          }
+        : undefined
+    ) as any,
+    sm2State: {
+      intervalDays: 1,
+      easeFactor: 2.5,
+      repetitions: 1,
+      retentionScore: 50,
+      nextReviewDate: new Date().toISOString(),
+    },
+    questionType: r.questionType || (options.length > 0 ? "MULTIPLE_CHOICE" : "TYPE_READING"),
+    isSkipped: false,
+  };
+}
+
 function mapResultToQuizSessionData(
   result: QuizAttemptResultDto,
   questions: SrsQuizQuestion[],
@@ -438,17 +502,18 @@ function mapResultToQuizSessionData(
   const rawResults: any[] = Array.isArray(result.answers) ? result.answers : [];
   const cardQualities: Record<string, number> = {};
 
-  // Chỉ lọc những câu học viên đã thực sự trả lời (cho phép nộp sớm, VD 3/10 câu -> chỉ chấm 3 câu đó)
+  // Lọc câu hỏi: ưu tiên từ questions trong state, nếu state rỗng (do F5/tải lại) thì fallback tái tạo từ rawResults
   const sourceEntries: Array<{ r: any; q: SrsQuizQuestion; qIdx: number }> = [];
   if (rawResults.length > 0) {
     rawResults.forEach((r, idx) => {
       const rId = r.itemId;
       const foundIdx = questions.findIndex((item) => item.id === rId);
       const qIdx = foundIdx >= 0 ? foundIdx : idx;
-      const q = questions[qIdx];
+      let q = questions[qIdx];
+      if (!q) {
+        q = buildFallbackQuestionFromAnswerResult(r, idx);
+      }
       if (!q || q.isSkipped) return;
-      const ans = String(r.selectedAnswer ?? finalAnswers[qIdx] ?? "").trim();
-      if (!ans) return;
       sourceEntries.push({ r, q, qIdx });
     });
   } else {
@@ -495,9 +560,9 @@ function mapResultToQuizSessionData(
     answeredCardIds.push(cardIdForQ);
 
     const sm2Preview = calculateSm2({
-      lastRepetitions: q.sm2State.repetitions,
-      lastFactor: q.sm2State.easeFactor,
-      lastInterval: q.sm2State.intervalDays,
+      lastRepetitions: q.sm2State?.repetitions ?? 1,
+      lastFactor: q.sm2State?.easeFactor ?? 2.5,
+      lastInterval: q.sm2State?.intervalDays ?? 1,
       lastLapses: 0,
       quality,
     });
@@ -558,7 +623,7 @@ function mapResultToQuizSessionData(
       },
       userSelectedId: userRawAns || finalAnswers[qIdx],
       isCorrect,
-      previousRetention: q.sm2State.retentionScore || 50,
+      previousRetention: q.sm2State?.retentionScore || 50,
       newRetention: sm2Preview.retentionScore,
       newIntervalDays: sm2Preview.intervalDays,
     };
@@ -567,17 +632,28 @@ function mapResultToQuizSessionData(
   const totalAttemptQuestions =
     (result as any).totalItems ||
     (result as any).totalQuestions ||
-    questions.filter((q) => !q.isSkipped).length;
+    questions.filter((q) => !q.isSkipped).length ||
+    updatedQuestions.length;
+  const answeredCountFromBackend =
+    typeof (result as any).answeredItems === "number"
+      ? (result as any).answeredItems
+      : updatedQuestions.filter((u) => Boolean(u.userSelectedId)).length;
   const totalQ = updatedQuestions.length;
-  const correctA = updatedQuestions.filter((u) => u.isCorrect).length;
-  const accRate = Math.round((correctA / (totalQ || 1)) * 100);
+  const correctA =
+    typeof (result as any).correctItems === "number"
+      ? (result as any).correctItems
+      : updatedQuestions.filter((u) => u.isCorrect).length;
+  const accRate =
+    typeof (result as any).score === "number"
+      ? Math.round((result as any).score)
+      : Math.round((correctA / (answeredCountFromBackend || totalQ || 1)) * 100);
   const dueCardIdsInQuiz = answeredCardIds.filter((cId) =>
     knownDueIds.some((did) => did === cId)
   );
 
   const sessionResult: QuizSessionResult = {
     totalQuestions: totalQ,
-    answeredQuestions: totalQ,
+    answeredQuestions: answeredCountFromBackend,
     totalAttemptQuestions,
     dueReviewedCount: dueCardIdsInQuiz.length,
     isEvaluated:
@@ -1080,7 +1156,9 @@ function SrsQuizContent() {
         try {
           const finishedResult = await srsApi.getAttemptResult(idToResume);
           if (finishedResult) {
-            applySubmittedResult(finishedResult, {});
+            const mappedQuestions = mapQuizAttemptDtoToQuestions(res);
+            setQuestions(mappedQuestions);
+            applySubmittedResult(finishedResult, {}, false, mappedQuestions);
             setAttemptId(idToResume);
             if (finishedResult.quizId) setQuizId(finishedResult.quizId);
             setIsCompleted(true);
@@ -1772,15 +1850,21 @@ function SrsQuizContent() {
     (
       result: QuizAttemptResultDto,
       finalAnswers: Record<number, string>,
-      timedOut: boolean = false
+      timedOut: boolean = false,
+      providedQuestions?: SrsQuizQuestion[]
     ) => {
       if (result.quizId) setQuizId(result.quizId);
       lastSubmittedAnswersRef.current = finalAnswers;
 
+      const activeQuestions =
+        providedQuestions && providedQuestions.length > 0
+          ? providedQuestions
+          : questions;
+
       const knownDueIds = collectKnownDueWordIds(searchParams.get("dueWords"));
       const mapped = mapResultToQuizSessionData(
         result,
-        questions,
+        activeQuestions,
         finalAnswers,
         questionElapsedTimesRef.current,
         quizCardIds,

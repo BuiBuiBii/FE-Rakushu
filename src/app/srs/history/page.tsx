@@ -16,12 +16,16 @@ import {
   ChevronRight,
   Clock,
   Eye,
+  Headphones,
   Layers,
   Loader2,
   LogIn,
+  Pause,
+  Play,
   RotateCcw,
   Sparkles,
   Trophy,
+  Video,
   X,
   XCircle,
 } from "lucide-react";
@@ -550,61 +554,236 @@ function QuestionAudioPlayer({
   endTime?: number | null;
   onPlay?: (element: HTMLMediaElement) => void;
 }) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioRef = useRef<HTMLVideoElement | null>(null);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const [progress, setProgress] = useState<number>(0);
+  const [speed, setSpeed] = useState<number>(1.0);
+  const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const startSec = startTime ?? 0;
+  const rawEndSec = endTime ?? (startTime != null ? startTime + 5 : null);
+  // Bổ sung đệm đuôi 0.45s để audio phát trọn vẹn ngữ âm cuối câu
+  const AUDIO_TAIL_PADDING = 0.45;
+  const effectiveEnd = rawEndSec != null ? rawEndSec + AUDIO_TAIL_PADDING : null;
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      if (audioRef.current) audioRef.current.pause();
+    };
+  }, []);
+
+  const handleTimeUpdate = () => {
+    if (!audioRef.current) return;
+    const player = audioRef.current;
+
+    if (effectiveEnd != null && (player.currentTime >= effectiveEnd || player.ended)) {
+      player.pause();
+      setIsPlaying(false);
+      setIsBuffering(false);
+      setProgress(100);
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(() => {
+        if (audioRef.current) {
+          audioRef.current.currentTime = startSec;
+        }
+        setProgress(0);
+      }, 700);
+      return;
+    }
+
+    if (effectiveEnd != null && effectiveEnd > startSec) {
+      const total = effectiveEnd - startSec;
+      const current = Math.max(0, player.currentTime - startSec);
+      setProgress(Math.min(100, Math.max(0, (current / total) * 100)));
+    }
+  };
+
+  const handleEnded = () => {
+    setIsPlaying(false);
+    setIsBuffering(false);
+    setProgress(100);
+    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    resetTimerRef.current = setTimeout(() => {
+      if (audioRef.current) {
+        audioRef.current.currentTime = startSec;
+      }
+      setProgress(0);
+    }, 700);
+  };
+
+  const handleTogglePlay = () => {
+    if (!audioRef.current) return;
+    const player = audioRef.current;
+
+    if (resetTimerRef.current) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+
+    if (isPlaying) {
+      player.pause();
+      setIsPlaying(false);
+      setIsBuffering(false);
+      return;
+    }
+
+    if (
+      (effectiveEnd != null && player.currentTime >= effectiveEnd - 0.1) ||
+      player.currentTime < startSec
+    ) {
+      player.currentTime = startSec;
+      setProgress(0);
+    }
+
+    player.playbackRate = speed;
+    player
+      .play()
+      .then(() => {
+        setIsPlaying(true);
+        setIsBuffering(false);
+        onPlay?.(player);
+      })
+      .catch(() => {
+        setIsPlaying(false);
+        setIsBuffering(false);
+      });
+  };
+
+  const handleReplay = () => {
+    if (!audioRef.current) return;
+    const player = audioRef.current;
+
+    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    player.currentTime = startSec;
+    setProgress(0);
+    player.playbackRate = speed;
+
+    player
+      .play()
+      .then(() => {
+        setIsPlaying(true);
+        setIsBuffering(false);
+        onPlay?.(player);
+      })
+      .catch(() => {
+        setIsPlaying(false);
+        setIsBuffering(false);
+      });
+  };
+
+  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const pct = Math.min(100, Math.max(0, (clickX / rect.width) * 100));
+    if (audioRef.current && effectiveEnd != null && effectiveEnd > startSec) {
+      const total = effectiveEnd - startSec;
+      audioRef.current.currentTime = startSec + (pct / 100) * total;
+      setProgress(pct);
+    }
+  };
 
   return (
-    <div className="w-full max-w-md flex flex-col gap-1.5">
-      <audio
+    <div className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3 shadow-md flex flex-col gap-2 select-none">
+      {/* HTML5 video element ẩn dùng để phát trực tiếp cả MP4 video và file Audio mà không bị lỗi container */}
+      <video
         ref={audioRef}
-        controls
-        preload="metadata"
         src={src}
-        className="w-full h-9"
+        preload="auto"
+        playsInline
+        className="hidden"
         onLoadedMetadata={() => {
-          if (audioRef.current && startTime != null) {
-            audioRef.current.currentTime = startTime;
+          if (audioRef.current) {
+            audioRef.current.currentTime = startSec;
           }
         }}
-        onTimeUpdate={() => {
-          if (!audioRef.current) return;
-          if (endTime != null && audioRef.current.currentTime >= endTime) {
-            audioRef.current.pause();
-            if (startTime != null) {
-              audioRef.current.currentTime = startTime;
-            }
-          }
-        }}
-        onPlay={(e) => {
-          const a = e.currentTarget;
-          if (
-            startTime != null &&
-            (a.currentTime < startTime || (endTime != null && a.currentTime >= endTime))
-          ) {
-            a.currentTime = startTime;
-          }
-          onPlay?.(a);
-        }}
+        onCanPlay={() => setIsBuffering(false)}
+        onWaiting={() => setIsBuffering(true)}
+        onPlaying={() => setIsBuffering(false)}
+        onTimeUpdate={handleTimeUpdate}
+        onEnded={handleEnded}
       />
-      {startTime != null && (
-        <div className="flex items-center justify-between text-[10.5px] text-slate-500 font-mono px-1">
-          <span>
-            Đoạn từ vựng: {formatHistoryMediaSeconds(startTime)} -{" "}
-            {formatHistoryMediaSeconds(endTime ?? startTime + 5)}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              if (audioRef.current) {
-                audioRef.current.currentTime = startTime;
-                audioRef.current.play().catch(() => {});
-              }
-            }}
-            className="text-[#5B8267] hover:underline font-bold cursor-pointer"
-          >
-            ↺ Nghe lại
-          </button>
+
+      {/* Header bar: Badge & Khoảng thời gian phân đoạn */}
+      <div className="flex items-center justify-between text-xs text-slate-300">
+        <div className="flex items-center gap-1.5 font-bold text-emerald-400">
+          <Headphones className="w-3.5 h-3.5" />
+          <span>Audio câu thoại</span>
         </div>
-      )}
+        {rawEndSec != null && (
+          <div className="flex items-center gap-2 font-mono text-[11px] text-slate-400">
+            <span>
+              Đoạn từ vựng: {formatHistoryMediaSeconds(startSec)} - {formatHistoryMediaSeconds(rawEndSec)}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Controls row */}
+      <div className="flex items-center gap-2.5">
+        {/* Nút Play / Pause */}
+        <button
+          type="button"
+          onClick={handleTogglePlay}
+          disabled={isBuffering}
+          className="w-10 h-10 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white flex items-center justify-center transition-transform active:scale-95 shadow-md cursor-pointer shrink-0"
+          title={isPlaying ? "Tạm dừng" : "Phát phân đoạn"}
+        >
+          {isBuffering ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : isPlaying ? (
+            <Pause className="w-4 h-4 fill-current" />
+          ) : (
+            <Play className="w-4 h-4 fill-current ml-0.5" />
+          )}
+        </button>
+
+        {/* Nút Replay */}
+        <button
+          type="button"
+          onClick={handleReplay}
+          className="w-8 h-8 rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          title="Phát lại từ đầu phân đoạn"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Segment Progress Bar (Chỉ hiển thị và chạy từ 0% đến 100% của đúng phân đoạn câu hỏi) */}
+        <div
+          className="flex-1 flex flex-col justify-center gap-1 min-w-0 cursor-pointer"
+          onClick={handleSeek}
+          title="Bấm để tua trong phân đoạn"
+        >
+          <div className="h-2 w-full rounded-full bg-slate-800 border border-slate-700 overflow-hidden relative">
+            <div
+              style={{ width: `${progress}%` }}
+              className="h-full rounded-full bg-[#5B8267] transition-all duration-100 ease-linear shadow-xs"
+            />
+          </div>
+          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
+            <span>{formatHistoryMediaSeconds(startSec)}</span>
+            <span className="text-emerald-400 font-semibold">
+              {isPlaying ? "Đang phát đoạn..." : "Nhấn Play để nghe"}
+            </span>
+            <span>{rawEndSec != null ? formatHistoryMediaSeconds(rawEndSec) : ""}</span>
+          </div>
+        </div>
+
+        {/* Nút chỉnh tốc độ (1.0x / 0.75x) */}
+        <button
+          type="button"
+          onClick={() => {
+            const next = speed === 1.0 ? 0.75 : 1.0;
+            setSpeed(next);
+            if (audioRef.current) audioRef.current.playbackRate = next;
+          }}
+          className="px-2 py-1 rounded-lg text-[11px] font-bold font-mono border border-slate-700 bg-slate-800 text-slate-300 hover:border-[#5B8267] transition-colors shrink-0 cursor-pointer"
+          title="Đổi tốc độ nghe (1.0x / 0.75x)"
+        >
+          {speed}x
+        </button>
+      </div>
     </div>
   );
 }
@@ -620,83 +799,184 @@ function QuestionVideoPlayer({
   endTime?: number | null;
   onPlay?: (element: HTMLMediaElement) => void;
 }) {
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const [progress, setProgress] = useState<number>(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const handleReplaySegment = () => {
+  const startSec = startTime ?? 0;
+  const rawEndSec = endTime ?? (startTime != null ? startTime + 5 : null);
+  const AUDIO_TAIL_PADDING = 0.45;
+  const effectiveEnd = rawEndSec != null ? rawEndSec + AUDIO_TAIL_PADDING : null;
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      if (videoRef.current) videoRef.current.pause();
+    };
+  }, []);
+
+  const handleTimeUpdate = () => {
     if (!videoRef.current) return;
-    videoRef.current.currentTime = startTime ?? 0;
-    videoRef.current.play().catch(() => {});
+    const player = videoRef.current;
+
+    if (effectiveEnd != null && (player.currentTime >= effectiveEnd || player.ended)) {
+      player.pause();
+      setIsPlaying(false);
+      setIsBuffering(false);
+      setProgress(100);
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.currentTime = startSec;
+        }
+        setProgress(0);
+      }, 700);
+      return;
+    }
+
+    if (effectiveEnd != null && effectiveEnd > startSec) {
+      const total = effectiveEnd - startSec;
+      const current = Math.max(0, player.currentTime - startSec);
+      setProgress(Math.min(100, Math.max(0, (current / total) * 100)));
+    }
+  };
+
+  const handleTogglePlay = () => {
+    if (!videoRef.current) return;
+    const player = videoRef.current;
+
+    if (resetTimerRef.current) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+
+    if (isPlaying) {
+      player.pause();
+      setIsPlaying(false);
+      setIsBuffering(false);
+      return;
+    }
+
+    if (
+      (effectiveEnd != null && player.currentTime >= effectiveEnd - 0.1) ||
+      player.currentTime < startSec
+    ) {
+      player.currentTime = startSec;
+      setProgress(0);
+    }
+
+    player
+      .play()
+      .then(() => {
+        setIsPlaying(true);
+        setIsBuffering(false);
+        onPlay?.(player);
+      })
+      .catch(() => {
+        setIsPlaying(false);
+        setIsBuffering(false);
+      });
+  };
+
+  const handleReplaySegment = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!videoRef.current) return;
+    const player = videoRef.current;
+
+    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    player.currentTime = startSec;
+    setProgress(0);
+
+    player
+      .play()
+      .then(() => {
+        setIsPlaying(true);
+        setIsBuffering(false);
+        onPlay?.(player);
+      })
+      .catch(() => {
+        setIsPlaying(false);
+        setIsBuffering(false);
+      });
   };
 
   return (
     <div className="relative w-full max-w-xl mx-auto rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-slate-800 aspect-video shadow-md flex items-center justify-center select-none group/vid">
       <video
         ref={videoRef}
-        controls
-        preload="metadata"
+        preload="auto"
         playsInline
         src={src}
         className="w-full h-full object-contain"
         onLoadedMetadata={() => {
-          if (videoRef.current && startTime != null) {
-            videoRef.current.currentTime = startTime;
+          if (videoRef.current) {
+            videoRef.current.currentTime = startSec;
           }
         }}
         onWaiting={() => setIsBuffering(true)}
         onCanPlay={() => setIsBuffering(false)}
         onPlaying={() => setIsBuffering(false)}
-        onSeeking={() => setIsBuffering(true)}
-        onSeeked={() => setIsBuffering(false)}
-        onTimeUpdate={() => {
-          if (!videoRef.current) return;
-          if (endTime != null && videoRef.current.currentTime >= endTime) {
-            videoRef.current.pause();
-            if (startTime != null) {
-              videoRef.current.currentTime = startTime;
-            }
-          }
-        }}
-        onPlay={(e) => {
-          const v = e.currentTarget;
-          if (
-            startTime != null &&
-            (v.currentTime < startTime || (endTime != null && v.currentTime >= endTime))
-          ) {
-            v.currentTime = startTime;
-          }
+        onTimeUpdate={handleTimeUpdate}
+        onEnded={() => {
+          setIsPlaying(false);
           setIsBuffering(false);
-          onPlay?.(v);
         }}
       />
 
-      {/* Badge phân đoạn cắt chứa từ vựng */}
-      {startTime != null && (
+      {/* Overlay click to play/pause */}
+      <div
+        onClick={handleTogglePlay}
+        className="absolute inset-0 bg-black/25 hover:bg-black/35 flex items-center justify-center transition-colors cursor-pointer"
+      >
+        <button
+          type="button"
+          className="w-12 h-12 rounded-full bg-[#5B8267]/90 hover:bg-[#5B8267] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 cursor-pointer"
+          title={isPlaying ? "Tạm dừng video" : "Phát phân đoạn video"}
+        >
+          {isBuffering ? (
+            <Loader2 className="w-5 h-5 animate-spin" />
+          ) : isPlaying ? (
+            <Pause className="w-5 h-5 fill-current" />
+          ) : (
+            <Play className="w-5 h-5 fill-current ml-0.5" />
+          )}
+        </button>
+      </div>
+
+      {/* Top Header Badge */}
+      {rawEndSec != null && (
         <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-2 bg-black/75 backdrop-blur-xs px-2.5 py-1 rounded-xl border border-white/10 text-white shadow-sm pointer-events-auto">
-          <span className="text-[10px] font-bold text-emerald-400">Đoạn chứa từ:</span>
+          <span className="text-[10px] font-bold text-emerald-400">Phân đoạn video:</span>
           <span className="text-[10px] font-mono text-slate-200">
-            {formatHistoryMediaSeconds(startTime)} -{" "}
-            {formatHistoryMediaSeconds(endTime ?? startTime + 5)}
+            {formatHistoryMediaSeconds(startSec)} - {formatHistoryMediaSeconds(rawEndSec)}
           </span>
-          <button
-            type="button"
-            onClick={handleReplaySegment}
-            className="ml-1 text-[10px] font-bold text-emerald-300 hover:text-white underline cursor-pointer"
-            title="Phát lại đoạn từ vựng"
-          >
-            ↺ Phát lại
-          </button>
         </div>
       )}
 
-      {isBuffering && (
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center gap-2 pointer-events-none z-10 transition-opacity">
-          <Loader2 className="w-8 h-8 text-[#5B8267] animate-spin" />
-          <span className="text-[11px] font-bold text-white tracking-wide bg-black/70 px-3 py-1 rounded-full border border-white/10 shadow-sm">
-            Đang nạp dữ liệu video...
-          </span>
+      {/* Bottom Segment Progress Bar */}
+      <div className="absolute bottom-0 inset-x-0 p-2.5 bg-gradient-to-t from-black/85 via-black/50 to-transparent flex flex-col gap-1 z-10">
+        <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden relative">
+          <div
+            style={{ width: `${progress}%` }}
+            className="h-full rounded-full bg-[#5B8267] transition-all duration-100 ease-linear"
+          />
         </div>
-      )}
+        <div className="flex items-center justify-between text-[10px] text-white/90 font-mono">
+          <span>{formatHistoryMediaSeconds(startSec)}</span>
+          <button
+            type="button"
+            onClick={handleReplaySegment}
+            className="px-2 py-0.5 rounded-lg bg-white/20 hover:bg-white/30 text-[10px] font-bold text-white flex items-center gap-1 backdrop-blur-xs cursor-pointer transition-colors"
+            title="Phát lại phân đoạn này"
+          >
+            <RotateCcw className="w-2.5 h-2.5 text-emerald-300" />
+            <span>Phát lại đoạn</span>
+          </button>
+          <span>{rawEndSec != null ? formatHistoryMediaSeconds(rawEndSec) : ""}</span>
+        </div>
+      </div>
     </div>
   );
 }
