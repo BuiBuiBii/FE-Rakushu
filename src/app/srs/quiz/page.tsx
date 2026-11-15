@@ -3076,10 +3076,6 @@ function SrsQuizContent() {
             <div className="lg:col-span-7 xl:col-span-7 flex flex-col space-y-2.5 sm:space-y-3 self-stretch">
               {currentQuestion.isSkipped ? (
                 <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-2xs flex flex-col items-center text-center justify-center space-y-5 min-h-[380px] animate-in fade-in duration-200">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-center text-amber-600 dark:text-amber-400">
-                    <Sparkles className="w-7 h-7 sm:w-8 sm:h-8" />
-                  </div>
-
                   <div className="space-y-2 max-w-md">
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40">
                       <span>Từ vựng đang chờ biên soạn</span>
