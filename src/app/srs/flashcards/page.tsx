@@ -44,8 +44,6 @@ import {
   sanitizeSrsFlashcardsUrl,
 } from "@/lib/srs-launch";
 import {
-  MOCK_IMMERSION_FLASHCARDS,
-  TABERU_CLIPS,
   getImmersionFlashcardsForWordIds,
 } from "@/services/srs-data";
 import {
@@ -196,8 +194,6 @@ function mapSessionCardDtoToImmersionCard(
     easinessFactor: ef,
   });
 
-  const isTaberu = word === "食べる" || word.includes("食");
-
   // Chuyển đổi mảng đa ngữ cảnh video (videoContexts[]) từ Backend thành videoClips[] để người học switch qua lại
   const rawContexts =
     Array.isArray(dto.videoContexts) && dto.videoContexts.length > 0
@@ -252,7 +248,7 @@ function mapSessionCardDtoToImmersionCard(
             vc.thumbnailUrl ||
             vc.videoThumbnail ||
             vc.thumbnail ||
-            (isTaberu && TABERU_CLIPS[clipIdx] ? TABERU_CLIPS[clipIdx].videoThumbnail : thumbnail);
+            thumbnail;
 
           return {
             id: vcVid
@@ -301,8 +297,7 @@ function mapSessionCardDtoToImmersionCard(
     loopEnd: loopEndStamp,
     videoTitle,
     videoThumbnail:
-      mappedMultiVideoClips?.[0]?.videoThumbnail ||
-      (isTaberu ? TABERU_CLIPS[0].videoThumbnail : thumbnail),
+      mappedMultiVideoClips?.[0]?.videoThumbnail || thumbnail,
     videoUrl,
     startTimeSeconds: startSec,
     endTimeSeconds: endSec,
@@ -316,8 +311,6 @@ function mapSessionCardDtoToImmersionCard(
     videoClips:
       mappedMultiVideoClips && mappedMultiVideoClips.length > 0
         ? mappedMultiVideoClips
-        : isTaberu
-        ? TABERU_CLIPS
         : [
             {
               id: `${cardId}-clip-1`,

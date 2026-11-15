@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { CheckCircle2, XCircle, Keyboard, Eraser, Flag } from "lucide-react";
+import { CheckCircle2, XCircle, Keyboard, Eraser, Flag, Volume2, HelpCircle } from "lucide-react";
 import { SrsQuizQuestion } from "@/types/srs";
 import { cn } from "@/lib/utils";
 import { LearnerReportModal } from "@/components/watch/learner-report-modal";
@@ -21,10 +21,14 @@ export function QuizQuestionCard({
   onSelectOption,
 }: QuizQuestionCardProps) {
   const [isReportOpen, setIsReportOpen] = useState(false);
+  const cardScrollRef = React.useRef<HTMLDivElement | null>(null);
 
-  // Tự động đóng modal khi chuyển sang câu hỏi khác
+  // Tự động đóng modal và cuộn về đầu khi chuyển sang câu hỏi khác
   useEffect(() => {
     setIsReportOpen(false);
+    if (cardScrollRef.current) {
+      cardScrollRef.current.scrollTop = 0;
+    }
   }, [question.id]);
 
   const rawType = (question.questionType || "").toUpperCase();
@@ -143,12 +147,12 @@ export function QuizQuestionCard({
   const letterLabels = ["A", "B", "C", "D"];
 
   return (
-    <div className="relative rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 pt-4 sm:pt-5 lg:pt-6 px-4 sm:px-6 lg:px-7 pb-6 lg:pb-7 shadow-sm flex-1 min-h-[460px] sm:min-h-[500px] lg:min-h-[540px] flex flex-col">
+    <div className="relative rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex-1 min-h-[460px] sm:min-h-[500px] lg:min-h-0 lg:h-full flex flex-col overflow-hidden">
       {/* Nút cờ Báo cáo sự cố câu hỏi Quiz (Góc trên bên phải thẻ) */}
       <button
         type="button"
         onClick={() => setIsReportOpen(true)}
-        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-10"
+        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-20"
         title="Báo cáo sự cố câu hỏi Quiz này"
         aria-label="Báo cáo sự cố câu hỏi Quiz này"
       >
@@ -156,7 +160,7 @@ export function QuizQuestionCard({
       </button>
 
       {/* Header bar: Luôn cố định phía trên cùng của thẻ */}
-      <div className="shrink-0 w-full space-y-2.5 sm:space-y-3">
+      <div className="shrink-0 w-full p-3.5 sm:p-4 lg:px-6 pb-2.5 sm:pb-3 border-b border-slate-100 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs z-10">
         <div className="flex items-center justify-between gap-2.5 flex-wrap pr-10">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-[#5B8267]/15">
@@ -192,62 +196,64 @@ export function QuizQuestionCard({
             </div>
           )}
         </div>
-
-        {/* Với câu hỏi TRẮC NGHIỆM: Đề bài nằm trên đầu */}
-        {!isTypingQuestion && (
-          <div className="text-base sm:text-[17px] font-bold text-slate-900 dark:text-white leading-relaxed">
-            {question.question}
-          </div>
-        )}
       </div>
 
-      {/* MEDIA VIEWER: Video clip / Audio hội thoại / Image (Chỉ render khi câu hỏi thực sự có Media từ Backend) */}
-      {(question.videoUrl ||
-        question.audioUrl ||
-        question.imageUrl ||
-        (question.mediaType === "VIDEO" && question.originContext?.videoSrc)) && (
-        <div className="shrink-0 w-full max-w-xl mx-auto pt-3 pb-1">
-          <QuizMediaViewer
-            type={question.mediaType || question.questionType}
-            audioUrl={question.audioUrl}
-            audioText={targetWord || question.kanjiWord || question.originContext?.savedText}
-            imageUrl={question.imageUrl}
-            imageCaption={question.mediaMetadata?.videoTitle || question.originContext?.videoTitle || targetWord || question.kanjiWord}
-            videoUrl={question.videoUrl || question.originContext?.videoSrc}
-            videoThumbnail={question.originContext?.videoThumbnail}
-            videoTitle={
-              question.mediaMetadata?.videoTitle ||
-              (question.mediaMetadata as any)?.video_title ||
-              question.originContext?.videoTitle ||
-              (question.mediaType === "AUDIO" ? "Audio hội thoại bài học" : "Video ngữ cảnh bài học")
-            }
-            timestamp={question.originContext?.timestamp}
-            startTime={question.startTimeSeconds ?? question.mediaMetadata?.startTime ?? (question.mediaMetadata as any)?.start_time ?? question.originContext?.startTimeSeconds}
-            endTime={question.endTimeSeconds ?? question.mediaMetadata?.endTime ?? (question.mediaMetadata as any)?.end_time ?? question.originContext?.endTimeSeconds}
-          />
-        </div>
-      )}
+      {/* KHU VỰC CUỘN NỘI DUNG (Đề bài, Media, Đáp án): Scrollbar không nằm sát viền ngoài hay nội dung */}
+      <div className="flex-1 min-h-0 p-1 sm:p-1.5 pr-1.5 sm:pr-2.5">
+        <div
+          ref={cardScrollRef}
+          className="h-full overflow-y-auto overflow-x-hidden pr-3 sm:pr-4 pl-3 sm:pl-4 py-3 sm:py-3.5 space-y-3.5 sm:space-y-4 scrollbar-thin"
+        >
+          {/* Với câu hỏi TRẮC NGHIỆM: Đề bài nằm trên đầu nội dung cuộn */}
+          {!isTypingQuestion && (
+            <div className="text-base sm:text-[17px] font-bold text-slate-900 dark:text-white leading-relaxed">
+              {question.question}
+            </div>
+          )}
+
+          {/* MEDIA VIEWER: Video clip / Audio hội thoại / Image (Chỉ render khi câu hỏi thực sự có Media từ Backend) */}
+          {(question.videoUrl ||
+            question.audioUrl ||
+            question.imageUrl ||
+            (question.mediaType === "VIDEO" && question.originContext?.videoSrc)) && (
+            <div className="shrink-0 w-full max-w-xl mx-auto pt-1 pb-1">
+              <QuizMediaViewer
+                type={question.mediaType || question.questionType}
+                audioUrl={question.audioUrl}
+                audioText={targetWord || question.kanjiWord || question.originContext?.savedText}
+                imageUrl={question.imageUrl}
+                imageCaption={question.mediaMetadata?.videoTitle || question.originContext?.videoTitle || targetWord || question.kanjiWord}
+                videoUrl={question.videoUrl || question.originContext?.videoSrc}
+                videoThumbnail={question.originContext?.videoThumbnail}
+                videoTitle={
+                  question.mediaMetadata?.videoTitle ||
+                  (question.mediaMetadata as any)?.video_title ||
+                  question.originContext?.videoTitle ||
+                  (question.mediaType === "AUDIO" ? "Audio hội thoại bài học" : "Video ngữ cảnh bài học")
+                }
+                timestamp={question.originContext?.timestamp}
+                startTime={question.startTimeSeconds ?? question.mediaMetadata?.startTime ?? (question.mediaMetadata as any)?.start_time ?? question.originContext?.startTimeSeconds}
+                endTime={question.endTimeSeconds ?? question.mediaMetadata?.endTime ?? (question.mediaMetadata as any)?.end_time ?? question.originContext?.endTimeSeconds}
+              />
+            </div>
+          )}
 
       {/* Answer Area */}
       {isTypingQuestion ? (
-        /* DẠNG GÕ NGHĨA / GÕ TỪ: Phần câu hỏi và ô nhập xích lên trên một chút, gọn gàng và tập trung */
-        <div className="mt-4 sm:mt-7 lg:mt-8 mb-auto w-full max-w-xl mx-auto space-y-5 text-center flex flex-col justify-center">
+        /* DẠNG GÕ NGHĨA / GÕ TỪ / NGHE CHÉP: Ô câu hỏi và ô nhập có khoảng thở trên dưới rõ ràng, cân đối */
+        <div className="my-3 sm:my-5 w-full max-w-xl mx-auto space-y-4 sm:space-y-5 text-center flex flex-col justify-center">
           {/* CÂU HỎI & TỪ KHÓA MỤC TIÊU Ở TRÊN */}
-          <div className="space-y-2.5">
-            <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
-              {isTypeMeaning
-                ? "Hãy nhập ý nghĩa tiếng Việt của từ/ngữ pháp:"
-                : isTypeReading
-                ? "Hãy nhập cách đọc Hiragana của từ/ngữ pháp:"
-                : isAudioDictation
-                ? "Lắng nghe âm thanh và gõ lại từ vựng hoặc câu thoại:"
-                : "Hãy nhập câu trả lời của bạn:"}
-            </p>
-
-            {/* Với câu hỏi Audio Dictation: Chỉ hiển thị từ khóa mục tiêu SAU KHI đã trả lời (để tránh làm lộ đáp án trước) */}
+          <div className="space-y-2">
             {targetWord && (!isAudioDictation || isAnswered) ? (
-              <div className="space-y-1.5">
-                <div className="inline-block px-5 py-2 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+              <div className="space-y-2">
+                <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+                  {isTypeMeaning
+                    ? "Hãy nhập ý nghĩa tiếng Việt của từ/ngữ pháp:"
+                    : isTypeReading
+                    ? "Hãy nhập cách đọc Hiragana của từ/ngữ pháp:"
+                    : "Hãy nhập câu trả lời của bạn:"}
+                </p>
+                <div className="inline-block px-5 py-2.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
                   <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black font-japanese text-slate-900 dark:text-white tracking-wide">
                     「{targetWord}」
                   </h2>
@@ -259,17 +265,36 @@ export function QuizQuestionCard({
                 )}
               </div>
             ) : isAudioDictation && question.mediaMetadata?.clozeSentence ? (
-              <div className="space-y-1.5">
-                <div className="inline-block px-4 py-2 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+              <div className="space-y-2">
+                <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+                  Lắng nghe âm thanh và điền từ thích hợp vào câu thoại:
+                </p>
+                <div className="inline-block px-5 py-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
                   <p className="text-base sm:text-lg font-bold font-japanese text-slate-900 dark:text-white tracking-wide">
                     {question.mediaMetadata.clozeSentence}
                   </p>
                 </div>
               </div>
             ) : (
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed">
-                {question.question}
-              </h2>
+              /* Ô CÂU HỎI ĐƯỢC ĐÓNG KHUNG CARD RÕ RÀNG VỚI PADDING TRÊN VÀ DƯỚI THOÁNG ĐÃNG */
+              <div className="w-full rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/90 dark:border-slate-700/70 p-4 sm:p-5 shadow-2xs space-y-2 text-center">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/15">
+                  {isAudioDictation ? (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Đề bài nghe chép chính tả (Audio Dictation)</span>
+                    </>
+                  ) : (
+                    <>
+                      <HelpCircle className="w-3.5 h-3.5" />
+                      <span>Nội dung câu hỏi</span>
+                    </>
+                  )}
+                </div>
+                <h2 className="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 leading-relaxed pt-0.5">
+                  {question.question}
+                </h2>
+              </div>
             )}
           </div>
 
@@ -395,6 +420,8 @@ export function QuizQuestionCard({
           })}
         </div>
       )}
+        </div>
+      </div>
 
       {/* Modal Báo cáo sự cố câu hỏi Quiz đồng bộ hệ thống */}
       <LearnerReportModal

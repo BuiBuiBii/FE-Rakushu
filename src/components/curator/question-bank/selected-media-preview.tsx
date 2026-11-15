@@ -103,7 +103,7 @@ export function SelectedMediaPreview({
       resetTimerRef.current = null;
     }
 
-    if (isPlaying) {
+    if (isPlaying || !player.paused) {
       player.pause();
       setIsPlaying(false);
       setIsBuffering(false);
@@ -226,7 +226,12 @@ export function SelectedMediaPreview({
               />
               <div
                 onClick={handleTogglePlay}
-                className="absolute inset-0 bg-black/20 hover:bg-black/35 flex items-center justify-center transition-colors cursor-pointer"
+                className={cn(
+                  "absolute inset-0 flex items-center justify-center transition-all duration-200 cursor-pointer",
+                  isPlaying
+                    ? "bg-black/15 opacity-0 hover:opacity-100 hover:bg-black/35"
+                    : "bg-black/25 hover:bg-black/35 opacity-100"
+                )}
               >
                 <button
                   type="button"
@@ -241,6 +246,18 @@ export function SelectedMediaPreview({
                   )}
                 </button>
               </div>
+
+              {/* Thanh tiến trình phân đoạn video */}
+              <div
+                onClick={handleSeek}
+                className="absolute bottom-0 inset-x-0 h-1.5 bg-black/40 overflow-hidden cursor-pointer"
+                title="Click để tua phân đoạn video"
+              >
+                <div
+                  className="h-full bg-[#5B8267] transition-all duration-100 ease-linear"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
             </div>
           ) : (
             /* Audio Player with Masked Video Frame */
@@ -249,12 +266,15 @@ export function SelectedMediaPreview({
                 ref={videoRef}
                 src={mediaUrl}
                 preload="auto"
+                playsInline
+                aria-hidden="true"
+                tabIndex={-1}
                 onWaiting={() => setIsBuffering(true)}
                 onPlaying={() => setIsBuffering(false)}
                 onCanPlay={() => setIsBuffering(false)}
                 onTimeUpdate={handleTimeUpdate}
                 onEnded={handleEnded}
-                className="hidden"
+                className="absolute -top-[9999px] -left-[9999px] w-1 h-1 opacity-0 pointer-events-none -z-50"
               />
 
               <button

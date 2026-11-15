@@ -17,6 +17,7 @@ import {
   Clock,
   HelpCircle,
   Sparkles,
+  X,
 } from "lucide-react";
 import { BankQuestionDto, GetBankQuestionsParams, BankQuestionStatus, BankQuestionStatsDto } from "@/types/srs-api";
 import { SRS_QUESTION_TYPES, resolveQuestionType } from "@/types/question-bank";
@@ -85,47 +86,14 @@ function QuestionBankContent() {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(20);
 
-  // Lấy dữ liệu thống kê toàn bộ Database (DB-wide KPI)
-  const fetchStats = useCallback(async (forceRefresh = false) => {
-    setIsStatsLoading(true);
-    try {
-      const stats = await srsApi.getBankQuestionStats(forceRefresh);
-      setBankStats(stats);
-    } catch (err) {
-      console.error("Lỗi khi tải thống kê tổng quan ngân hàng câu hỏi:", err);
-    } finally {
-      setIsStatsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
-
-  // Gọi API GET /api/srs/questions cho bảng danh sách
-  const fetchQuestions = useCallback(async () => {
+  // Lấy toàn bộ ngân hàng câu hỏi & số liệu thống kê toàn hệ thống
+  const loadData = useCallback(async (forceRefresh = false) => {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const params: GetBankQuestionsParams = {
-        page: currentPage,
-        pageSize: pageSize,
-      };
-
-      if (selectedTypeId !== "ALL") {
-        params.questionTypeId = selectedTypeId;
-      }
-
-      if (selectedReviewStatus !== "ALL") {
-        params.status = selectedReviewStatus;
-      }
-
-      const res = await srsApi.getQuestions(params);
-      // Loại trừ các câu hỏi đã bị vô hiệu hóa / xóa mềm (Status == Published nhưng isActive === false)
-      const validQuestions = Array.isArray(res)
-        ? res.filter((q) => !(q.status === "Published" && q.isActive === false))
-        : [];
-      setQuestions(validQuestions);
+      const res = await srsApi.getAllQuestions(forceRefresh);
+      setQuestions(res.questions);
+      setBankStats(res.stats);
     } catch (err: any) {
       console.error("Lỗi khi tải ngân hàng câu hỏi:", err);
       const msg =
@@ -135,25 +103,61 @@ function QuestionBankContent() {
       setErrorMsg(msg);
     } finally {
       setIsLoading(false);
+      setIsStatsLoading(false);
     }
-  }, [currentPage, pageSize, selectedTypeId, selectedReviewStatus]);
+  }, []);
 
   useEffect(() => {
-    fetchQuestions();
-  }, [fetchQuestions]);
+    loadData();
+  }, [loadData]);
 
-  // Client-side search filtering by expression, meaning, or question text
+  // Tìm kiếm & lọc trực tiếp trên TOÀN BỘ 700+ câu hỏi trong ngân hàng
   const filteredQuestions = useMemo(() => {
-    if (!searchQuery.trim()) return questions;
-    const q = searchQuery.trim().toLowerCase();
-    return questions.filter(
-      (item) =>
-        item.expression?.toLowerCase().includes(q) ||
-        item.meaning?.toLowerCase().includes(q) ||
-        item.question?.toLowerCase().includes(q) ||
-        item.correctAnswer?.toLowerCase().includes(q)
-    );
-  }, [questions, searchQuery]);
+    let list = questions;
+
+    // Lọc theo loại câu hỏi
+    if (selectedTypeId !== "ALL") {
+      list = list.filter((item) => item.questionTypeId === selectedTypeId);
+    }
+
+    // Lọc theo trạng thái duyệt (Draft | Published)
+    if (selectedReviewStatus !== "ALL") {
+      list = list.filter((item) => item.status === selectedReviewStatus);
+    }
+
+    // Lọc theo từ khóa tìm kiếm (từ vựng, nghĩa tiếng Việt, cách đọc, nội dung câu hỏi, đáp án, hoặc ID câu hỏi)
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      list = list.filter(
+        (item) =>
+          item.id?.toLowerCase().includes(q) ||
+          item.expression?.toLowerCase().includes(q) ||
+          item.meaning?.toLowerCase().includes(q) ||
+          item.reading?.toLowerCase().includes(q) ||
+          (item.mediaMetadata?.reading &&
+            String(item.mediaMetadata.reading).toLowerCase().includes(q)) ||
+          item.question?.toLowerCase().includes(q) ||
+          item.correctAnswer?.toLowerCase().includes(q)
+      );
+    }
+
+    return list;
+  }, [questions, searchQuery, selectedTypeId, selectedReviewStatus]);
+
+  // Phân trang trên tập kết quả đã lọc
+  const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / pageSize));
+
+  // Tự động điều chỉnh trang nếu trang hiện tại vượt quá tổng số trang sau khi lọc
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(1);
+    }
+  }, [currentPage, totalPages]);
+
+  const paginatedQuestions = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredQuestions.slice(start, start + pageSize);
+  }, [filteredQuestions, currentPage, pageSize]);
 
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
@@ -200,6 +204,16 @@ function QuestionBankContent() {
 
         {/* Header Action Button */}
         <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => loadData(true)}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-[#1c2936] border border-slate-200 dark:border-slate-700 rounded-xl transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+            title="Tải lại toàn bộ ngân hàng câu hỏi"
+          >
+            <RotateCcw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
+            <span>Làm mới</span>
+          </button>
           <Link
             href="/curator/question-bank/create"
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl shadow-xs transition-all hover:shadow-md cursor-pointer"
@@ -249,11 +263,27 @@ function QuestionBankContent() {
               <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Tìm theo từ vựng, ngữ nghĩa, nội dung câu hỏi..."
+                placeholder="Tìm theo từ vựng (ví dụ: PM), ngữ nghĩa, câu hỏi, ID..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267]"
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full pl-9 pr-8 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267]"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setCurrentPage(1);
+                  }}
+                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  title="Xóa tìm kiếm"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
             {/* Status Filter (Review Status: Draft | Published) */}
@@ -314,6 +344,7 @@ function QuestionBankContent() {
               <option value={10}>10 / trang</option>
               <option value={20}>20 / trang</option>
               <option value={50}>50 / trang</option>
+              <option value={100}>100 / trang</option>
             </select>
           </div>
         </div>
@@ -337,7 +368,7 @@ function QuestionBankContent() {
           </div>
           <button
             type="button"
-            onClick={fetchQuestions}
+            onClick={() => loadData(true)}
             className="px-4 py-2 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl transition-colors cursor-pointer"
           >
             Thử lại
@@ -350,7 +381,9 @@ function QuestionBankContent() {
             Không tìm thấy câu hỏi nào phù hợp
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-            Không có câu hỏi nào khớp với từ khóa tìm kiếm hoặc tiêu chí lọc hiện tại.
+            {searchQuery.trim()
+              ? `Không có câu hỏi nào khớp với từ khóa "${searchQuery.trim()}".`
+              : "Không có câu hỏi nào khớp với các tiêu chí lọc hiện tại."}
           </p>
           {hasActiveFilters ? (
             <button
@@ -384,7 +417,7 @@ function QuestionBankContent() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {filteredQuestions.map((q) => {
+              {paginatedQuestions.map((q) => {
                 const typeInfo = resolveQuestionType(q.questionTypeId, q.questionTypeCode);
                 const mediaType = (q.mediaType || "NONE").toUpperCase();
 
@@ -482,12 +515,12 @@ function QuestionBankContent() {
 
       {/* ── 5. Thanh phân trang ─────────────────────────────────────────────── */}
       {!isLoading && filteredQuestions.length > 0 && (
-        <div className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-            Trang {currentPage}
-            {!hasActiveFilters && bankStats.total > 0
-              ? ` / ${Math.ceil(bankStats.total / pageSize)} • Đang hiển thị ${filteredQuestions.length} câu hỏi (Tổng ${bankStats.total})`
-              : ` • Đang hiển thị ${filteredQuestions.length} câu hỏi`}
+            Trang {currentPage} / {totalPages}
+            {hasActiveFilters
+              ? ` • Đang hiển thị ${paginatedQuestions.length} / ${filteredQuestions.length} câu hỏi khớp (Tổng ${bankStats.total || questions.length})`
+              : ` • Đang hiển thị ${paginatedQuestions.length} / ${filteredQuestions.length} câu hỏi (Tổng ${bankStats.total || questions.length})`}
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -500,16 +533,12 @@ function QuestionBankContent() {
               <span>Trang trước</span>
             </button>
             <span className="text-xs font-mono font-bold text-[#5B8267] px-2">
-              {currentPage}
+              {currentPage} / {totalPages}
             </span>
             <button
               type="button"
-              disabled={
-                (!hasActiveFilters && bankStats.total > 0
-                  ? currentPage >= Math.ceil(bankStats.total / pageSize)
-                  : questions.length < pageSize) || isLoading
-              }
-              onClick={() => setCurrentPage((p) => p + 1)}
+              disabled={currentPage >= totalPages || isLoading}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#18232e] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-lg transition-colors disabled:opacity-40 cursor-pointer"
             >
               <span>Trang tiếp</span>

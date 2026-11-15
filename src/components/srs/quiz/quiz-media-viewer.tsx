@@ -94,6 +94,7 @@ export function QuizMediaViewer({
   const [isBufferingAudio, setIsBufferingAudio] = useState(false);
   const [audioSpeed, setAudioSpeed] = useState<number>(1.0);
   const [audioProgress, setAudioProgress] = useState<number>(0);
+  const [currentAudioTime, setCurrentAudioTime] = useState<number>(parsedStart);
   const audioRef = useRef<HTMLVideoElement | null>(null);
   const audioResetTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -104,6 +105,7 @@ export function QuizMediaViewer({
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
   const [isBufferingVideo, setIsBufferingVideo] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
+  const [currentVideoTime, setCurrentVideoTime] = useState<number>(parsedStart);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoResetTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -126,9 +128,15 @@ export function QuizMediaViewer({
     setIsPlayingAudio(false);
     setIsBufferingAudio(false);
     setAudioProgress(0);
+    setCurrentAudioTime(parsedStart);
     setIsPlayingVideo(false);
     setIsBufferingVideo(false);
     setVideoProgress(0);
+    setCurrentVideoTime(parsedStart);
+
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
 
     if (audioResetTimerRef.current) clearTimeout(audioResetTimerRef.current);
     if (videoResetTimerRef.current) clearTimeout(videoResetTimerRef.current);
@@ -141,7 +149,7 @@ export function QuizMediaViewer({
       videoRef.current.pause();
       if (parsedStart != null) videoRef.current.currentTime = parsedStart;
     }
-  }, [audioUrl, videoUrl, startTime, endTime]);
+  }, [audioUrl, videoUrl, startTime, endTime, parsedStart]);
 
   // Dọn dẹp tài nguyên khi unmount
   useEffect(() => {
@@ -157,21 +165,67 @@ export function QuizMediaViewer({
   }, []);
 
   // ── XỬ LÝ AUDIO HỘI THOẠI ──────────────────────────────────────────────────────────
+  // ── RAF Ticker 60fps đồng bộ thời gian và thanh tiến trình Audio mượt mà ─────────────
+  useEffect(() => {
+    if (!isPlayingAudio) return;
+    let animId: number;
+
+    const tick = () => {
+      const player = audioRef.current;
+      if (player) {
+        const cur = player.currentTime;
+        setCurrentAudioTime(cur);
+
+        const total = effectiveEnd - parsedStart;
+        if (total > 0) {
+          const progressTime = Math.max(0, cur - parsedStart);
+          const pct = Math.min(100, Math.max(0, (progressTime / total) * 100));
+          setAudioProgress(pct);
+        }
+
+        if (cur >= effectiveEnd || player.ended) {
+          player.pause();
+          setIsPlayingAudio(false);
+          setIsBufferingAudio(false);
+          setAudioProgress(100);
+          setCurrentAudioTime(effectiveEnd);
+
+          if (audioResetTimerRef.current) clearTimeout(audioResetTimerRef.current);
+          audioResetTimerRef.current = setTimeout(() => {
+            if (audioRef.current && parsedStart != null) {
+              audioRef.current.currentTime = parsedStart;
+            }
+            setAudioProgress(0);
+            setCurrentAudioTime(parsedStart);
+          }, 700);
+          return;
+        }
+      }
+      animId = requestAnimationFrame(tick);
+    };
+
+    animId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(animId);
+  }, [isPlayingAudio, parsedStart, effectiveEnd]);
+
   const handleAudioTimeUpdate = () => {
     if (!audioRef.current) return;
     const player = audioRef.current;
+    setCurrentAudioTime(player.currentTime);
 
     if (player.currentTime >= effectiveEnd || player.ended) {
       player.pause();
       setIsPlayingAudio(false);
       setIsBufferingAudio(false);
       setAudioProgress(100);
+      setCurrentAudioTime(effectiveEnd);
       if (audioResetTimerRef.current) clearTimeout(audioResetTimerRef.current);
       audioResetTimerRef.current = setTimeout(() => {
         if (audioRef.current && parsedStart != null) {
           audioRef.current.currentTime = parsedStart;
         }
         setAudioProgress(0);
+        setCurrentAudioTime(parsedStart);
       }, 700);
       return;
     }
@@ -184,20 +238,51 @@ export function QuizMediaViewer({
     }
   };
 
+  const handleSeekAudio = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!audioRef.current) return;
+    const player = audioRef.current;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+    const total = effectiveEnd - parsedStart;
+    const targetTime = parsedStart + ratio * total;
+    player.currentTime = targetTime;
+    setCurrentAudioTime(targetTime);
+    setAudioProgress(ratio * 100);
+  };
+
   const handleAudioEnded = () => {
     setIsPlayingAudio(false);
     setIsBufferingAudio(false);
     setAudioProgress(100);
+    setCurrentAudioTime(effectiveEnd);
     if (audioResetTimerRef.current) clearTimeout(audioResetTimerRef.current);
     audioResetTimerRef.current = setTimeout(() => {
       if (audioRef.current && parsedStart != null) {
         audioRef.current.currentTime = parsedStart;
       }
       setAudioProgress(0);
+      setCurrentAudioTime(parsedStart);
     }, 700);
   };
 
   const togglePlayAudio = () => {
+    // 1. Kiểm tra nếu đang phát (dù bằng HTML5 player hay Web Speech Synthesis) -> Dừng ngay lập tức!
+    const isPlayerPlaying = Boolean(audioRef.current && !audioRef.current.paused);
+    const isSpeechSpeaking = typeof window !== "undefined" && Boolean(window.speechSynthesis?.speaking);
+
+    if (isPlayingAudio || isPlayerPlaying || isSpeechSpeaking) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      setIsPlayingAudio(false);
+      setIsBufferingAudio(false);
+      return;
+    }
+
     if (!audioUrl) {
       fallbackSpeechAudio();
       return;
@@ -211,19 +296,13 @@ export function QuizMediaViewer({
       audioResetTimerRef.current = null;
     }
 
-    if (isPlayingAudio) {
-      player.pause();
-      setIsPlayingAudio(false);
-      setIsBufferingAudio(false);
-      return;
-    }
-
     // Nếu đang ở cuối đoạn hoặc trước startTime, tua lại từ đầu phân đoạn
     if (
       player.currentTime >= effectiveEnd - 0.1 ||
       player.currentTime < parsedStart
     ) {
       player.currentTime = parsedStart;
+      setCurrentAudioTime(parsedStart);
       setAudioProgress(0);
     }
 
@@ -250,6 +329,7 @@ export function QuizMediaViewer({
 
     if (audioResetTimerRef.current) clearTimeout(audioResetTimerRef.current);
     player.currentTime = parsedStart;
+    setCurrentAudioTime(parsedStart);
     setAudioProgress(0);
     player.playbackRate = audioSpeed;
 
@@ -276,6 +356,12 @@ export function QuizMediaViewer({
   const fallbackSpeechAudio = () => {
     if (!audioText) return;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      if (isPlayingAudio || window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        setIsPlayingAudio(false);
+        setAudioProgress(0);
+        return;
+      }
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(audioText);
       utterance.lang = "ja-JP";
@@ -296,21 +382,67 @@ export function QuizMediaViewer({
   };
 
   // ── XỬ LÝ VIDEO CLIP NGỮ CẢNH ──────────────────────────────────────────────────────────
+  // ── RAF Ticker 60fps đồng bộ thời gian và thanh tiến trình Video mượt mà ─────────────
+  useEffect(() => {
+    if (!isPlayingVideo) return;
+    let animId: number;
+
+    const tick = () => {
+      const player = videoRef.current;
+      if (player) {
+        const cur = player.currentTime;
+        setCurrentVideoTime(cur);
+
+        const total = effectiveEnd - parsedStart;
+        if (total > 0) {
+          const progressTime = Math.max(0, cur - parsedStart);
+          const pct = Math.min(100, Math.max(0, (progressTime / total) * 100));
+          setVideoProgress(pct);
+        }
+
+        if (cur >= effectiveEnd || player.ended) {
+          player.pause();
+          setIsPlayingVideo(false);
+          setIsBufferingVideo(false);
+          setVideoProgress(100);
+          setCurrentVideoTime(effectiveEnd);
+
+          if (videoResetTimerRef.current) clearTimeout(videoResetTimerRef.current);
+          videoResetTimerRef.current = setTimeout(() => {
+            if (videoRef.current && parsedStart != null) {
+              videoRef.current.currentTime = parsedStart;
+            }
+            setVideoProgress(0);
+            setCurrentVideoTime(parsedStart);
+          }, 700);
+          return;
+        }
+      }
+      animId = requestAnimationFrame(tick);
+    };
+
+    animId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(animId);
+  }, [isPlayingVideo, parsedStart, effectiveEnd]);
+
   const handleVideoTimeUpdate = () => {
     if (!videoRef.current) return;
     const player = videoRef.current;
+    setCurrentVideoTime(player.currentTime);
 
     if (player.currentTime >= effectiveEnd || player.ended) {
       player.pause();
       setIsPlayingVideo(false);
       setIsBufferingVideo(false);
       setVideoProgress(100);
+      setCurrentVideoTime(effectiveEnd);
       if (videoResetTimerRef.current) clearTimeout(videoResetTimerRef.current);
       videoResetTimerRef.current = setTimeout(() => {
         if (videoRef.current && parsedStart != null) {
           videoRef.current.currentTime = parsedStart;
         }
         setVideoProgress(0);
+        setCurrentVideoTime(parsedStart);
       }, 700);
       return;
     }
@@ -323,20 +455,40 @@ export function QuizMediaViewer({
     }
   };
 
+  const handleSeekVideo = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (!videoRef.current) return;
+    const player = videoRef.current;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+    const total = effectiveEnd - parsedStart;
+    const targetTime = parsedStart + ratio * total;
+    player.currentTime = targetTime;
+    setCurrentVideoTime(targetTime);
+    setVideoProgress(ratio * 100);
+  };
+
   const handleVideoEnded = () => {
     setIsPlayingVideo(false);
     setIsBufferingVideo(false);
     setVideoProgress(100);
+    setCurrentVideoTime(effectiveEnd);
     if (videoResetTimerRef.current) clearTimeout(videoResetTimerRef.current);
     videoResetTimerRef.current = setTimeout(() => {
       if (videoRef.current && parsedStart != null) {
         videoRef.current.currentTime = parsedStart;
       }
       setVideoProgress(0);
+      setCurrentVideoTime(parsedStart);
     }, 700);
   };
 
   const handleToggleVideoPlay = () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+
     if (!videoRef.current) return;
     const player = videoRef.current;
 
@@ -345,7 +497,7 @@ export function QuizMediaViewer({
       videoResetTimerRef.current = null;
     }
 
-    if (isPlayingVideo) {
+    if (isPlayingVideo || !player.paused) {
       player.pause();
       setIsPlayingVideo(false);
       setIsBufferingVideo(false);
@@ -358,6 +510,7 @@ export function QuizMediaViewer({
       player.currentTime < parsedStart
     ) {
       player.currentTime = parsedStart;
+      setCurrentVideoTime(parsedStart);
       setVideoProgress(0);
     }
 
@@ -381,6 +534,7 @@ export function QuizMediaViewer({
 
     if (videoResetTimerRef.current) clearTimeout(videoResetTimerRef.current);
     player.currentTime = parsedStart;
+    setCurrentVideoTime(parsedStart);
     setVideoProgress(0);
 
     player
@@ -416,10 +570,13 @@ export function QuizMediaViewer({
             src={audioUrl}
             preload="auto"
             playsInline
-            className="hidden"
+            aria-hidden="true"
+            tabIndex={-1}
+            className="absolute -top-[9999px] -left-[9999px] w-1 h-1 opacity-0 pointer-events-none -z-50"
             onLoadedMetadata={() => {
               if (audioRef.current && parsedStart != null) {
                 audioRef.current.currentTime = parsedStart;
+                setCurrentAudioTime(parsedStart);
               }
             }}
             onCanPlay={() => {
@@ -430,10 +587,13 @@ export function QuizMediaViewer({
                 audioRef.current.currentTime < parsedStart
               ) {
                 audioRef.current.currentTime = parsedStart;
+                setCurrentAudioTime(parsedStart);
               }
             }}
             onWaiting={() => setIsBufferingAudio(true)}
             onPlaying={() => setIsBufferingAudio(false)}
+            onPlay={() => setIsPlayingAudio(true)}
+            onPause={() => setIsPlayingAudio(false)}
             onTimeUpdate={handleAudioTimeUpdate}
             onEnded={handleAudioEnded}
           />
@@ -466,7 +626,6 @@ export function QuizMediaViewer({
           <button
             type="button"
             onClick={togglePlayAudio}
-            disabled={isBufferingAudio}
             className={cn(
               "w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center transition-transform active:scale-95 shadow-md cursor-pointer shrink-0",
               isPlayingAudio
@@ -474,9 +633,7 @@ export function QuizMediaViewer({
                 : "bg-[#5B8267] hover:bg-[#4a6b54] text-white"
             )}
             title={
-              isBufferingAudio
-                ? "Đang tải dữ liệu âm thanh..."
-                : isPlayingAudio
+              isPlayingAudio
                 ? "Tạm dừng"
                 : "Nghe đoạn âm thanh"
             }
@@ -500,23 +657,37 @@ export function QuizMediaViewer({
             <RotateCcw className="w-4 h-4" />
           </button>
 
-          {/* Thanh Tiến Trình (Progress Bar mượt mà, chạy hết 100% không bị ngắt đuôi) */}
+          {/* Thanh Tiến Trình (Progress Bar mượt mà, có thể click tua) */}
           <div className="flex-1 flex flex-col justify-center gap-1.5 min-w-0">
-            <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative border border-slate-200/60 dark:border-slate-700/60">
+            <div
+              onClick={handleSeekAudio}
+              className="group/seek h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative border border-slate-200/80 dark:border-slate-700/80 cursor-pointer flex items-center p-0.5 select-none"
+              title="Click để tua đến đoạn cần nghe"
+            >
               <div
                 style={{ width: `${audioProgress}%` }}
-                className="h-full rounded-full bg-[#5B8267] transition-all duration-150 ease-linear shadow-xs"
+                className="h-full rounded-full bg-[#5B8267] transition-all duration-75 ease-linear shadow-xs relative"
               />
             </div>
 
-            <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-              <span>Bắt đầu: {formatSecondsMmSsMs(parsedStart)}</span>
-              <span>
-                {isPlayingAudio
-                  ? "Đang phát đoạn thoại..."
-                  : isBufferingAudio
-                  ? "Đang đệm âm thanh..."
-                  : "Kết thúc: " + formatSecondsMmSsMs(parsedEnd)}
+            <div className="flex items-center justify-between text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
+              <span className="font-bold text-slate-700 dark:text-slate-200">
+                {formatSecondsMmSsMs(currentAudioTime)}
+              </span>
+              <span className="text-[10px] text-slate-400">
+                {isPlayingAudio ? (
+                  <span className="text-[#5B8267] dark:text-emerald-400 font-semibold flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-ping" />
+                    Đang phát (+{Math.max(0, currentAudioTime - parsedStart).toFixed(1)}s)
+                  </span>
+                ) : isBufferingAudio ? (
+                  "Đang đệm âm thanh..."
+                ) : (
+                  `Đoạn: ${(parsedEnd - parsedStart).toFixed(1)}s`
+                )}
+              </span>
+              <span className="font-medium text-slate-600 dark:text-slate-300">
+                {formatSecondsMmSsMs(parsedEnd)}
               </span>
             </div>
           </div>
@@ -638,6 +809,7 @@ export function QuizMediaViewer({
               onLoadedMetadata={() => {
                 if (videoRef.current && parsedStart != null) {
                   videoRef.current.currentTime = parsedStart;
+                  setCurrentVideoTime(parsedStart);
                 }
               }}
               onCanPlay={() => {
@@ -649,10 +821,13 @@ export function QuizMediaViewer({
                   !isPlayingVideo
                 ) {
                   videoRef.current.currentTime = parsedStart;
+                  setCurrentVideoTime(parsedStart);
                 }
               }}
               onWaiting={() => setIsBufferingVideo(true)}
               onPlaying={() => setIsBufferingVideo(false)}
+              onPlay={() => setIsPlayingVideo(true)}
+              onPause={() => setIsPlayingVideo(false)}
               onTimeUpdate={handleVideoTimeUpdate}
               onEnded={handleVideoEnded}
               className="w-full h-full object-cover max-h-[220px] sm:max-h-[260px]"
@@ -675,9 +850,14 @@ export function QuizMediaViewer({
             </div>
           )}
 
-          {/* Nút Play / Pause chính giữa video */}
+          {/* Nút Play / Pause chính giữa video (tự ẩn khi đang phát để không che phụ đề và mặt nhân vật, rê chuột vào sẽ hiện ra) */}
           <div
-            className="absolute inset-0 flex items-center justify-center bg-black/25 hover:bg-black/40 transition-colors cursor-pointer"
+            className={cn(
+              "absolute inset-0 flex items-center justify-center transition-all duration-200 cursor-pointer",
+              isPlayingVideo
+                ? "bg-black/15 opacity-0 group-hover/vid:opacity-100 hover:bg-black/30"
+                : "bg-black/35 opacity-100"
+            )}
             onClick={handleToggleVideoPlay}
           >
             <button
@@ -701,31 +881,22 @@ export function QuizMediaViewer({
             </button>
           </div>
 
-          {/* Header Bar của Video Clip (Tên bài học & Phân đoạn phát) */}
-          <div className="absolute top-2 left-2 right-2 flex items-center justify-between text-[11px] font-bold text-white bg-black/65 backdrop-blur-xs px-3 py-1.5 rounded-xl">
-            <div className="flex items-center gap-1.5 truncate">
-              <Video className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="truncate">{videoTitle || "Video ngữ cảnh"}</span>
-            </div>
-            <div className="flex items-center gap-1 shrink-0 font-mono text-emerald-300 text-xs">
-              <span>
-                {formatSecondsMmSs(parsedStart)} - {formatSecondsMmSs(parsedEnd)}
-              </span>
-            </div>
-          </div>
-
           {/* Bottom Controls Bar: Thanh tiến trình phân đoạn & Nút phát lại */}
           <div className="absolute bottom-0 inset-x-0 p-2.5 bg-gradient-to-t from-black/85 via-black/50 to-transparent flex flex-col gap-1.5">
-            {/* Progress track */}
-            <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden relative">
+            {/* Progress track (Có thể click để tua phân đoạn video) */}
+            <div
+              onClick={handleSeekVideo}
+              className="h-2.5 w-full rounded-full bg-white/20 overflow-hidden relative cursor-pointer p-0.5 flex items-center"
+              title="Click để tua đến đoạn cần xem"
+            >
               <div
                 style={{ width: `${videoProgress}%` }}
-                className="h-full rounded-full bg-[#5B8267] transition-all duration-150 ease-linear"
+                className="h-full rounded-full bg-[#5B8267] transition-all duration-75 ease-linear"
               />
             </div>
 
-            <div className="flex items-center justify-between text-[10px] text-white/90 font-mono">
-              <span>{formatSecondsMmSsMs(parsedStart)}</span>
+            <div className="flex items-center justify-between text-[10.5px] text-white/90 font-mono">
+              <span className="font-bold text-emerald-300">{formatSecondsMmSsMs(currentVideoTime)}</span>
               <button
                 type="button"
                 onClick={handleReplayVideoSegment}

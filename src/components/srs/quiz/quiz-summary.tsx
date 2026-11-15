@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   Trophy,
@@ -49,15 +49,31 @@ export function QuizSummary({
     updatedQuestions && updatedQuestions.length > 0 ? 0 : null
   );
   const currentItem = selectedIndex !== null ? updatedQuestions[selectedIndex] : null;
+  const questionCardScrollRef = useRef<HTMLDivElement | null>(null);
+
+  // Cuộn mượt về đầu thẻ khi chuyển câu hỏi
+  useEffect(() => {
+    if (questionCardScrollRef.current) {
+      questionCardScrollRef.current.scrollTop = 0;
+    }
+  }, [selectedIndex]);
 
   // Animated score and progress bar states
   const [animatedPercent, setAnimatedPercent] = useState<number>(0);
   const [barPercent, setBarPercent] = useState<number>(0);
 
-  // Audio speech synthesis helper - đọc tiếng Nhật cho câu hỏi
+  // Audio speech synthesis helper - đọc tiếng Nhật cho câu hỏi (hỗ trợ toggle Dừng khi click lại)
+  const [speakingText, setSpeakingText] = useState<string | null>(null);
+
   const handlePlayAudio = (text: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      if (speakingText === text && window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        setSpeakingText(null);
+        return;
+      }
+
       window.speechSynthesis.cancel();
       let textToSpeak = text;
       const bMatch = text.match(/「([^」]+)」/);
@@ -69,6 +85,9 @@ export function QuizSummary({
       const utterance = new SpeechSynthesisUtterance(textToSpeak || text);
       utterance.lang = "ja-JP";
       utterance.rate = 0.85;
+      utterance.onend = () => setSpeakingText(null);
+      utterance.onerror = () => setSpeakingText(null);
+      setSpeakingText(text);
       window.speechSynthesis.speak(utterance);
     }
   };
@@ -243,11 +262,11 @@ export function QuizSummary({
             </p>
           </div>
 
-          {/* 3. THẺ CÂU HỎI & CÁC ĐÁP ÁN ĐÃ CHỌN (KHÓA CỨNG CHIỀU CAO XUỐNG ĐÁY) */}
+          {/* 3. THẺ CÂU HỎI & CÁC ĐÁP ÁN ĐÃ CHỌN (HỖ TRỢ CUỘN CHUỘT KHI NHIỀU THÔNG TIN) */}
           {currentItem && selectedIndex !== null && (
-            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-3.5 shadow-xs flex-1 min-h-0 flex flex-col justify-between animate-in fade-in duration-150 overflow-hidden">
-              {/* Header: Số câu + Trạng thái + Ngữ cảnh video + Nút chuyển câu */}
-              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800 shrink-0">
+            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex-1 min-h-0 flex flex-col animate-in fade-in duration-150 overflow-hidden">
+              {/* Header: Số câu + Trạng thái + Ngữ cảnh video + Nút chuyển câu (Cố định ở đầu thẻ) */}
+              <div className="flex items-center justify-between gap-2 p-3 sm:p-3.5 pb-2 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-white/95 dark:bg-slate-900/95 z-10">
                 <div className="flex items-center gap-2 min-w-0">
                   <div
                     className={cn(
@@ -275,7 +294,8 @@ export function QuizSummary({
                         {currentItem.isCorrect ? "Đúng" : "Chưa đúng"}
                       </span>
                       {/* Video / Audio ngữ cảnh nhỏ gọn */}
-                      {currentItem.question.originContext && (
+                      {currentItem.question.originContext?.videoTitle &&
+                        currentItem.question.originContext.videoTitle !== "Video ngữ cảnh" && (
                         <span className="inline-flex items-center gap-1 text-[9.5px] text-slate-500 dark:text-slate-400 bg-slate-100/70 dark:bg-slate-800/60 px-1.5 py-0.2 rounded border border-slate-200/50 dark:border-slate-700/50 max-w-[200px] truncate">
                           <Video className="w-2.5 h-2.5 text-[#5B8267] shrink-0" />
                           <span className="truncate">{currentItem.question.originContext.videoTitle}</span>
@@ -317,8 +337,14 @@ export function QuizSummary({
                 </div>
               </div>
 
-              {/* KHU VỰC CÂU HỎI TRỌNG TÂM - CĂN GIỮA ĐẦY ĐỦ, LẤP ĐẦY KHOẢNG TRỐNG */}
-              <div className="flex-1 min-h-0 flex flex-col justify-center items-center py-2 sm:py-2.5 space-y-2">
+              {/* KHU VỰC NỘI DUNG CÂU HỎI & CÁC ĐÁP ÁN: CHO PHÉP LĂN CHUỘT KHI NHIỀU THÔNG TIN (MEDIA, TEXT DÀI) */}
+              <div
+                ref={questionCardScrollRef}
+                className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-thin p-3 sm:p-3.5 pt-2.5"
+              >
+                <div className="min-h-full flex flex-col justify-between gap-3">
+                  {/* KHU VỰC CÂU HỎI TRỌNG TÂM - CĂN GIỮA ĐẦY ĐỦ */}
+                  <div className="flex flex-col justify-center items-center py-1 sm:py-1.5 space-y-2 w-full">
                 {/* 1. MEDIA VIEWER (AUDIO / IMAGE / VIDEO) NẾU CÂU HỎI CÓ ĐA PHƯƠNG TIỆN */}
                 {(currentItem.question.imageUrl ||
                   currentItem.question.audioUrl ||
@@ -329,7 +355,7 @@ export function QuizSummary({
                     currentItem.question.originContext?.videoSrc)) ? (
                   <div className="w-full max-w-lg shrink-0">
                     <QuizMediaViewer
-                      type={currentItem.question.questionType}
+                      type={currentItem.question.mediaType || currentItem.question.questionType}
                       audioUrl={currentItem.question.audioUrl}
                       audioText={
                         targetWord ||
@@ -371,8 +397,13 @@ export function QuizSummary({
                       <button
                         type="button"
                         onClick={() => handlePlayAudio(targetWord)}
-                        className="p-1.5 rounded-xl bg-white dark:bg-slate-700 text-slate-400 hover:text-[#5B8267] shadow-2xs border border-slate-200/60 dark:border-slate-600 transition-colors cursor-pointer"
-                        title="Nghe phát âm từ vựng"
+                        className={cn(
+                          "p-1.5 rounded-xl shadow-2xs border transition-colors cursor-pointer",
+                          speakingText === targetWord
+                            ? "bg-[#5B8267]/15 border-[#5B8267] text-[#5B8267] animate-pulse"
+                            : "bg-white dark:bg-slate-700 text-slate-400 hover:text-[#5B8267] border-slate-200/60 dark:border-slate-600"
+                        )}
+                        title={speakingText === targetWord ? "Dừng phát âm" : "Nghe phát âm từ vựng"}
                       >
                         <Volume2 className="w-4 h-4 text-[#5B8267]" />
                       </button>
@@ -389,7 +420,7 @@ export function QuizSummary({
               </div>
 
               {/* KHU VỰC DANH SÁCH CÂU TRẢ LỜI CỐ ĐỊNH / THU GỌN GỌN GÀNG THEO YÊU CẦU */}
-              <div className="shrink-0 pt-1">
+              <div className="shrink-0 pt-1 pb-1">
                 {isTypingQuestion ? (
                   /* DẠNG GÕ CHỮ (Writing / Dictation): 2 cột so sánh câu đã nhập vs đáp án đúng */
                   <div className="grid grid-cols-2 gap-2">
@@ -494,6 +525,8 @@ export function QuizSummary({
                     })}
                   </div>
                 )}
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -554,7 +587,11 @@ export function QuizSummary({
               </button>
 
               <Link
-                href={`/srs?quiz_completed=true&due_reviewed=${result.dueReviewedCount ?? 0}&reviewed=${result.totalQuestions}&correct=${result.correctCount}&accuracy=${result.accuracyRate}&solidified=${result.solidifiedCount || 0}`}
+                href={
+                  result.totalQuestions > 0
+                    ? `/srs?quiz_completed=true&due_reviewed=${result.dueReviewedCount ?? 0}&reviewed=${result.totalQuestions}&correct=${result.correctCount}&accuracy=${result.accuracyRate}&solidified=${result.solidifiedCount || 0}`
+                    : "/srs"
+                }
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs"
               >
                 <Brain className="w-3.5 h-3.5 text-[#5B8267]" />
