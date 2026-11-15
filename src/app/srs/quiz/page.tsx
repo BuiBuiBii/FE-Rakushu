@@ -2984,15 +2984,15 @@ function SrsQuizContent() {
         <div className="flex-1 min-h-0 flex flex-col pb-2 lg:pb-0">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4.5 items-stretch flex-1 min-h-0 h-full">
             {/* CỘT TRÁI (Left Column - 5 cols): TIẾN ĐỘ CÂU HỎI & HÀNH ĐỘNG */}
-            <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-2.5 sm:space-y-3 self-stretch shrink-0 justify-start">
+            <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-3 sm:space-y-3.5 self-stretch shrink-0 justify-start">
               {/* Question Progress Tracker Card (Bảng câu hỏi) */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-2xs space-y-2.5 shrink-0">
-                <div className="flex items-center justify-between">
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-4.5 shadow-2xs space-y-3 shrink-0">
+                <div className="flex items-center justify-between pb-0.5">
                   <div>
                     <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                       Bảng câu hỏi
                     </h3>
-                    <div className="text-lg font-black text-slate-800 dark:text-slate-100 mt-0.5">
+                    <div className="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100 mt-0.5">
                       Câu {currentIndex + 1}{" "}
                       <span className="text-xs font-semibold text-slate-400">
                         / {questions.length} câu
@@ -3007,7 +3007,7 @@ function SrsQuizContent() {
                 </div>
 
                 {/* Progress bar */}
-                <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden my-1">
                   <div
                     className="h-full bg-[#5B8267] rounded-full transition-all duration-300"
                     style={{ width: `${Math.max(5, progressPercent)}%` }}
@@ -3015,7 +3015,7 @@ function SrsQuizContent() {
                 </div>
 
                 {/* Numbered Question Grid Table */}
-                <div className="grid grid-cols-6 gap-1.5 sm:gap-2 p-0.5 max-h-[300px] sm:max-h-[340px] overflow-y-auto scrollbar-thin pr-1">
+                <div className="grid grid-cols-6 gap-1.5 sm:gap-2 py-2 px-1 max-h-[300px] sm:max-h-[340px] overflow-y-auto scrollbar-thin">
                   {questions.map((q, qIdx) => {
                     const isCurrent = qIdx === currentIndex;
                     const isAnswered = Boolean(answers[qIdx] && answers[qIdx].trim() !== "");
@@ -3055,7 +3055,7 @@ function SrsQuizContent() {
                 </div>
 
                 {/* Legend */}
-                <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+                <div className="pt-3 mt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-md bg-[#5B8267]" />
                     <span>Đang làm</span>

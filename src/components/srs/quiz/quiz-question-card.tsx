@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { CheckCircle2, XCircle, Keyboard, Eraser, Flag } from "lucide-react";
+import { CheckCircle2, XCircle, Keyboard, Eraser, Flag, Volume2, HelpCircle } from "lucide-react";
 import { SrsQuizQuestion } from "@/types/srs";
 import { cn } from "@/lib/utils";
 import { LearnerReportModal } from "@/components/watch/learner-report-modal";
@@ -240,24 +240,20 @@ export function QuizQuestionCard({
 
       {/* Answer Area */}
       {isTypingQuestion ? (
-        /* DẠNG GÕ NGHĨA / GÕ TỪ: Phần câu hỏi và ô nhập xích lên trên một chút, gọn gàng và tập trung */
-        <div className="mt-4 sm:mt-7 lg:mt-8 mb-auto w-full max-w-xl mx-auto space-y-5 text-center flex flex-col justify-center">
+        /* DẠNG GÕ NGHĨA / GÕ TỪ / NGHE CHÉP: Ô câu hỏi và ô nhập có khoảng thở trên dưới rõ ràng, cân đối */
+        <div className="my-3 sm:my-5 w-full max-w-xl mx-auto space-y-4 sm:space-y-5 text-center flex flex-col justify-center">
           {/* CÂU HỎI & TỪ KHÓA MỤC TIÊU Ở TRÊN */}
-          <div className="space-y-2.5">
-            <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
-              {isTypeMeaning
-                ? "Hãy nhập ý nghĩa tiếng Việt của từ/ngữ pháp:"
-                : isTypeReading
-                ? "Hãy nhập cách đọc Hiragana của từ/ngữ pháp:"
-                : isAudioDictation
-                ? "Lắng nghe âm thanh và gõ lại từ vựng hoặc câu thoại:"
-                : "Hãy nhập câu trả lời của bạn:"}
-            </p>
-
-            {/* Với câu hỏi Audio Dictation: Chỉ hiển thị từ khóa mục tiêu SAU KHI đã trả lời (để tránh làm lộ đáp án trước) */}
+          <div className="space-y-2">
             {targetWord && (!isAudioDictation || isAnswered) ? (
-              <div className="space-y-1.5">
-                <div className="inline-block px-5 py-2 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+              <div className="space-y-2">
+                <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+                  {isTypeMeaning
+                    ? "Hãy nhập ý nghĩa tiếng Việt của từ/ngữ pháp:"
+                    : isTypeReading
+                    ? "Hãy nhập cách đọc Hiragana của từ/ngữ pháp:"
+                    : "Hãy nhập câu trả lời của bạn:"}
+                </p>
+                <div className="inline-block px-5 py-2.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
                   <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black font-japanese text-slate-900 dark:text-white tracking-wide">
                     「{targetWord}」
                   </h2>
@@ -269,17 +265,36 @@ export function QuizQuestionCard({
                 )}
               </div>
             ) : isAudioDictation && question.mediaMetadata?.clozeSentence ? (
-              <div className="space-y-1.5">
-                <div className="inline-block px-4 py-2 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+              <div className="space-y-2">
+                <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+                  Lắng nghe âm thanh và điền từ thích hợp vào câu thoại:
+                </p>
+                <div className="inline-block px-5 py-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
                   <p className="text-base sm:text-lg font-bold font-japanese text-slate-900 dark:text-white tracking-wide">
                     {question.mediaMetadata.clozeSentence}
                   </p>
                 </div>
               </div>
             ) : (
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed">
-                {question.question}
-              </h2>
+              /* Ô CÂU HỎI ĐƯỢC ĐÓNG KHUNG CARD RÕ RÀNG VỚI PADDING TRÊN VÀ DƯỚI THOÁNG ĐÃNG */
+              <div className="w-full rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/90 dark:border-slate-700/70 p-4 sm:p-5 shadow-2xs space-y-2 text-center">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/15">
+                  {isAudioDictation ? (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Đề bài nghe chép chính tả (Audio Dictation)</span>
+                    </>
+                  ) : (
+                    <>
+                      <HelpCircle className="w-3.5 h-3.5" />
+                      <span>Nội dung câu hỏi</span>
+                    </>
+                  )}
+                </div>
+                <h2 className="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 leading-relaxed pt-0.5">
+                  {question.question}
+                </h2>
+              </div>
             )}
           </div>
 
