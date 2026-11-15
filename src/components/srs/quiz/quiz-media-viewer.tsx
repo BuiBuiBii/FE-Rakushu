@@ -134,6 +134,10 @@ export function QuizMediaViewer({
     setVideoProgress(0);
     setCurrentVideoTime(parsedStart);
 
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+
     if (audioResetTimerRef.current) clearTimeout(audioResetTimerRef.current);
     if (videoResetTimerRef.current) clearTimeout(videoResetTimerRef.current);
 
@@ -481,6 +485,10 @@ export function QuizMediaViewer({
   };
 
   const handleToggleVideoPlay = () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+
     if (!videoRef.current) return;
     const player = videoRef.current;
 
@@ -842,9 +850,14 @@ export function QuizMediaViewer({
             </div>
           )}
 
-          {/* Nút Play / Pause chính giữa video */}
+          {/* Nút Play / Pause chính giữa video (tự ẩn khi đang phát để không che phụ đề và mặt nhân vật, rê chuột vào sẽ hiện ra) */}
           <div
-            className="absolute inset-0 flex items-center justify-center bg-black/25 hover:bg-black/40 transition-colors cursor-pointer"
+            className={cn(
+              "absolute inset-0 flex items-center justify-center transition-all duration-200 cursor-pointer",
+              isPlayingVideo
+                ? "bg-black/15 opacity-0 group-hover/vid:opacity-100 hover:bg-black/30"
+                : "bg-black/35 opacity-100"
+            )}
             onClick={handleToggleVideoPlay}
           >
             <button

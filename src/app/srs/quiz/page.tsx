@@ -437,10 +437,19 @@ function buildFallbackQuestionFromAnswerResult(r: any, idx: number): SrsQuizQues
     text: String(c.text || "").trim(),
   }));
 
-  const mediaType = r.mediaType || (r.mediaUrl ? "VIDEO" : "NONE");
-  const isVideo = mediaType === "VIDEO" || Boolean(meta.videoTitle || meta.timestamp || meta.startTime != null);
-  const isAudio = mediaType === "AUDIO";
-  const isImage = mediaType === "IMAGE";
+  const rawMediaType = String(r.mediaType || "").toUpperCase();
+  const rawQType = String(r.questionType || "").toUpperCase();
+  const isAudio =
+    rawMediaType === "AUDIO" ||
+    rawQType.includes("AUDIO") ||
+    rawQType.includes("DICTATION");
+  const isVideo =
+    !isAudio &&
+    (rawMediaType === "VIDEO" ||
+      rawQType.includes("VIDEO") ||
+      Boolean(r.mediaUrl && (meta.videoTitle || meta.timestamp || meta.startTime != null)));
+  const isImage = !isAudio && !isVideo && (rawMediaType === "IMAGE" || rawQType.includes("IMAGE"));
+  const mediaType = isVideo ? "VIDEO" : isAudio ? "AUDIO" : isImage ? "IMAGE" : "NONE";
 
   return {
     id: r.itemId || r.id || `q_${idx + 1}`,

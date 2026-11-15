@@ -355,7 +355,7 @@ export function QuizSummary({
                     currentItem.question.originContext?.videoSrc)) ? (
                   <div className="w-full max-w-lg shrink-0">
                     <QuizMediaViewer
-                      type={currentItem.question.questionType}
+                      type={currentItem.question.mediaType || currentItem.question.questionType}
                       audioUrl={currentItem.question.audioUrl}
                       audioText={
                         targetWord ||
