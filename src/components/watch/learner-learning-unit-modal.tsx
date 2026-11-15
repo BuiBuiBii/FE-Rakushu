@@ -161,7 +161,7 @@ export function LearnerLearningUnitModal({
           }
           setIsSavedFlashcard(true);
           if (resolvedId) setSavedItemId(resolvedId);
-          toast.success(`Đã lưu "${exprVal}" vào Sổ tay ôn tập SRS!`, {
+          toast.success(`Đã lưu 「${exprVal}」 vào Sổ tay ôn tập !`, {
             id: `modal-srs-${meaningId}`,
             duration: 3000,
             icon: "✨",
@@ -194,7 +194,7 @@ export function LearnerLearningUnitModal({
                 (learningUnitId && item.learningUnitId === learningUnitId)
             );
             if (matched?.id) setSavedItemId(matched.id);
-            toast("Từ vựng này đã có trong Sổ tay ôn tập của bạn rồi!", {
+            toast(`Từ vựng 「${exprVal}」 đã có trong Sổ tay ôn tập của bạn rồi!`, {
               id: `modal-srs-${meaningId}`,
               duration: 3000,
               icon: "ℹ️",
@@ -244,7 +244,7 @@ export function LearnerLearningUnitModal({
 
         setIsSavedFlashcard(false);
         setSavedItemId(null);
-        toast(`Đã gỡ "${exprVal}" khỏi Sổ tay SRS`, {
+        toast(`Đã gỡ 「${exprVal}」 khỏi Sổ tay ôn tập !`, {
           id: `modal-srs-${meaningId}`,
           duration: 2500,
           icon: "🗑️",
@@ -511,7 +511,7 @@ export function LearnerLearningUnitModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28] flex items-center justify-between">
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28] flex items-center justify-start">
           <button
             type="button"
             onClick={() => setIsReportOpen(true)}
@@ -520,13 +520,6 @@ export function LearnerLearningUnitModal({
           >
             <Flag className="w-3.5 h-3.5 text-rose-500" />
             <span>Báo cáo nội dung</span>
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
-          >
-            Đóng
           </button>
         </div>
       </div>

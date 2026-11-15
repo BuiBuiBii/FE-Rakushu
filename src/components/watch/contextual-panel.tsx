@@ -343,7 +343,7 @@ export function ContextualPanel({
           });
         }
 
-        toast.success(`Đã lưu "${currentToken.kanji}" vào Sổ tay ôn tập SRS!`, {
+        toast.success(`Đã lưu 「${currentToken.kanji}」 vào Sổ tay ôn tập !`, {
           id: `srs-save-${targetId}`,
           duration: 3000,
           icon: "✨",
@@ -366,7 +366,7 @@ export function ContextualPanel({
           String(err?.response?.data?.detail || "").toLowerCase().includes("already exists")
         ) {
           // Giữ nguyên trạng thái đã lưu trên UI và thông báo nhẹ nhàng
-          toast("Từ vựng này đã có trong Sổ tay ôn tập của bạn rồi!", {
+          toast(`Từ vựng 「${currentToken.kanji}」 đã có trong Sổ tay ôn tập của bạn rồi!`, {
             id: `srs-save-${targetId}`,
             duration: 3000,
             icon: "ℹ️",
@@ -446,7 +446,7 @@ export function ContextualPanel({
       }
 
       if (deleteSucceeded) {
-        toast(`Đã gỡ "${currentToken.kanji}" khỏi Sổ tay SRS`, {
+        toast(`Đã gỡ 「${currentToken.kanji}」 khỏi Sổ tay ôn tập !`, {
           id: `srs-save-${targetId}`,
           duration: 2500,
         });
@@ -623,12 +623,12 @@ export function ContextualPanel({
                     ) : isTokenSaved ? (
                       <>
                         <Check className="w-4 h-4 text-white" />
-                        <span>✓ Đã lưu vào Flashcard SRS</span>
+                        <span>Đã lưu vào Flashcard SRS</span>
                       </>
                     ) : (
                       <>
                         <Star className="w-4 h-4 fill-[#E8A33D] text-[#E8A33D]" />
-                        <span>⭐ Lưu vào Flashcard SRS</span>
+                        <span>Lưu vào Flashcard SRS</span>
                       </>
                     )}
                   </button>
