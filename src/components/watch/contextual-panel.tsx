@@ -85,7 +85,7 @@ export function ContextualPanel({
     let isMounted = true;
     const fetchSavedItems = async () => {
       try {
-        const items = await srsApi.getSavedItems();
+        const items = await srsApi.getSavedItems({ pageSize: 100 });
         if (!isMounted) return;
         const savedIds = new Set<string>();
         const map = new Map<string, string>();
@@ -114,8 +114,29 @@ export function ContextualPanel({
       }
     };
     fetchSavedItems();
+
+    // Tự động làm mới dữ liệu khi người dùng quay lại tab/cửa sổ video hoặc có sự kiện thay đổi từ vựng
+    const handleFocus = () => {
+      fetchSavedItems();
+    };
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        fetchSavedItems();
+      }
+    };
+    const handleSrsChanged = () => {
+      fetchSavedItems();
+    };
+
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("srs_saved_items_changed", handleSrsChanged);
+
     return () => {
       isMounted = false;
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("srs_saved_items_changed", handleSrsChanged);
     };
   }, [savedItemsSyncKey]);
 
@@ -327,6 +348,9 @@ export function ContextualPanel({
           duration: 3000,
           icon: "✨",
         });
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("srs_saved_items_changed"));
+        }
       } catch (err: any) {
         const errCode = err?.response?.data?.errorCode || err?.response?.data?.code;
         const status = err?.response?.status;
@@ -426,6 +450,9 @@ export function ContextualPanel({
           id: `srs-save-${targetId}`,
           duration: 2500,
         });
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("srs_saved_items_changed"));
+        }
       }
       setIsSavingToken(false);
     }

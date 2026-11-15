@@ -1418,6 +1418,7 @@ export default function SrsUnifiedHubPage() {
 
         try {
           localStorage.setItem("srs_deleted_card_ids", JSON.stringify(nextDeleted));
+          window.dispatchEvent(new CustomEvent("srs_saved_items_changed"));
         } catch {}
 
         toast.success(

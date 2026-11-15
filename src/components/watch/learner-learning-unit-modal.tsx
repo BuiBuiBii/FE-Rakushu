@@ -105,7 +105,7 @@ export function LearnerLearningUnitModal({
     const exprVal = data.knowledgeUnit?.expression;
 
     srsApi
-      .getSavedItems()
+      .getSavedItems({ pageSize: 100 })
       .then((items) => {
         if (!isMounted) return;
         const matched = items.find(
@@ -167,6 +167,9 @@ export function LearnerLearningUnitModal({
             icon: "✨",
           });
           onSavedStateChange?.();
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("srs_saved_items_changed"));
+          }
         } catch (err: any) {
           const errCode =
             err?.response?.data?.errorCode || err?.response?.data?.code;
@@ -197,6 +200,9 @@ export function LearnerLearningUnitModal({
               icon: "ℹ️",
             });
             onSavedStateChange?.();
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("srs_saved_items_changed"));
+          }
           } else {
             toast.error(
               getApiErrorMessage(
