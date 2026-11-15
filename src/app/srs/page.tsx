@@ -418,12 +418,26 @@ export default function SrsUnifiedHubPage() {
     // Fallback qua search params nếu có
     const params = new URLSearchParams(window.location.search);
     if (!quizData && params.get("quiz_completed") === "true") {
+      const parsedReviewed = parseInt(params.get("reviewed") ?? "", 10);
+      const parsedDue = parseInt(params.get("due_reviewed") ?? "", 10);
+      const parsedCorrect = parseInt(params.get("correct") ?? "", 10);
+      const parsedAcc = parseInt(params.get("accuracy") ?? "", 10);
+      const parsedSolid = parseInt(params.get("solidified") ?? "", 10);
+
+      const reviewedVal = Number.isNaN(parsedReviewed) ? 0 : Math.max(0, parsedReviewed);
+      const correctVal = Number.isNaN(parsedCorrect) ? 0 : Math.max(0, parsedCorrect);
+      const accuracyVal = Number.isNaN(parsedAcc)
+        ? reviewedVal > 0
+          ? Math.round((correctVal / reviewedVal) * 100)
+          : 0
+        : Math.max(0, Math.min(100, parsedAcc));
+
       quizData = {
-        reviewed: parseInt(params.get("reviewed") || "0", 10) || 8,
-        dueReviewed: parseInt(params.get("due_reviewed") || "0", 10),
-        correct: parseInt(params.get("correct") || "0", 10) || 7,
-        accuracy: parseInt(params.get("accuracy") || "0", 10) || 88,
-        solidified: parseInt(params.get("solidified") || "0", 10) || 1,
+        reviewed: reviewedVal,
+        dueReviewed: Number.isNaN(parsedDue) ? 0 : Math.max(0, parsedDue),
+        correct: correctVal,
+        accuracy: accuracyVal,
+        solidified: Number.isNaN(parsedSolid) ? 0 : Math.max(0, parsedSolid),
       };
       isFromQuiz = true;
       const url = new URL(window.location.href);
