@@ -77,11 +77,11 @@ export function QuestionDeleteModal({
           </div>
         </div>
 
-        <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40 text-xs text-amber-800 dark:text-amber-300 leading-relaxed space-y-1">
-          <div className="font-semibold">Cơ chế xóa an toàn của hệ thống:</div>
-          <ul className="list-disc pl-4 space-y-0.5">
-            <li>Nếu câu hỏi <strong>chưa từng được làm</strong> trong bài Quiz nào: sẽ bị xóa vĩnh viễn.</li>
-            <li>Nếu câu hỏi <strong>đã từng được làm</strong> bởi người học: sẽ được tự động chuyển sang trạng thái Ẩn (Soft-delete) để bảo toàn lịch sử ôn tập và biểu đồ SRS.</li>
+        <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40 text-xs text-amber-800 dark:text-amber-300 leading-relaxed space-y-1.5">
+          <div className="font-semibold">Cơ chế quản lý câu hỏi & tự động sinh nháp của hệ thống:</div>
+          <ul className="list-disc pl-4 space-y-1">
+            <li>Nếu câu hỏi <strong>chưa từng được làm</strong> trong bài Quiz nào: sẽ bị xóa vĩnh viễn. Nếu từ này không còn câu hỏi nào khác, AI sẽ tự động sinh câu hỏi nháp mới để Curator duyệt.</li>
+            <li>Nếu câu hỏi <strong>đã từng được làm</strong> bởi học viên: sẽ được chuyển sang trạng thái Ẩn (Soft-delete) để bảo toàn lịch sử ôn tập và biểu đồ SRS; đồng thời AI sẽ <strong>ngừng tự động sinh nháp</strong> cho từ này nhằm tránh lặp vô tận.</li>
           </ul>
         </div>
 
