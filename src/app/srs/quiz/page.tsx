@@ -3154,7 +3154,7 @@ function SrsQuizContent() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+            className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
           >
             {/* Nút tắt X ở góc trên bên phải popup */}
             <button
@@ -3166,11 +3166,7 @@ function SrsQuizContent() {
               <X className="w-4 h-4" />
             </button>
 
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-md shadow-[#5B8267]/20">
-              <Sparkles className="w-7 h-7" />
-            </div>
-
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 pt-1">
               <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
                 {answeredCount < realQuestionsCount
                   ? "Xác nhận nộp bài sớm?"
@@ -3198,16 +3194,10 @@ function SrsQuizContent() {
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 text-xs text-left space-y-1.5">
-              <div className="font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 text-xs">
-                <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0" />
-                <span>Sau khi nộp bài:</span>
-              </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                • Hệ thống sẽ chấm điểm và tự động cập nhật lịch ôn tập từ vựng cho bạn.
-              </p>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                • Những câu làm sai sẽ được ưu tiên xếp lịch để bạn ôn lại sớm nhất.
+            <div className="p-2.5 sm:p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/50 text-xs text-left flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0 mt-0.5" />
+              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Hệ thống sẽ chấm điểm, cập nhật lịch ôn tập SM-2 và ưu tiên câu sai ôn lại sớm nhất.
               </p>
             </div>
 
