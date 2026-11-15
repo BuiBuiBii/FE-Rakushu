@@ -4,9 +4,15 @@ let _cachedBankStats: {
   data: BankQuestionStatsDto;
   timestamp: number;
 } | null = null;
+let _cachedAllBankQuestions: {
+  questions: BankQuestionDto[];
+  stats: BankQuestionStatsDto;
+  timestamp: number;
+} | null = null;
 
 export const invalidateBankStatsCache = (): void => {
   _cachedBankStats = null;
+  _cachedAllBankQuestions = null;
 };
 
 import { axiosClient } from "./axios-client";
@@ -1272,46 +1278,63 @@ export const srsApi = {
   },
 
   /**
-   * 4.7 (SRS 2.0) Thống kê toàn bộ Ngân hàng Câu hỏi trong Database (Không giới hạn bởi bảng hiện tại)
-   * Duyệt qua toàn bộ ngân hàng câu hỏi để tính toán số liệu chính xác cấp hệ thống
+   * 4.7 (SRS 2.0) Lấy toàn bộ danh sách câu hỏi trong ngân hàng & tự động tổng hợp KPIs
+   * Hỗ trợ tìm kiếm, lọc tức thì trên toàn bộ 700+ câu hỏi không bị sót trang
    */
-  getBankQuestionStats: async (
+  getAllQuestions: async (
     forceRefresh: boolean = false
-  ): Promise<BankQuestionStatsDto> => {
-    // 1. Kiểm tra cache nếu còn hiệu lực trong 30 giây
+  ): Promise<{ questions: BankQuestionDto[]; stats: BankQuestionStatsDto }> => {
     if (
       !forceRefresh &&
-      _cachedBankStats &&
-      Date.now() - _cachedBankStats.timestamp < 30_000
+      _cachedAllBankQuestions &&
+      Date.now() - _cachedAllBankQuestions.timestamp < 30_000
     ) {
-      return _cachedBankStats.data;
+      return _cachedAllBankQuestions;
     }
 
     const pageSize = 100;
-    const allQuestions: BankQuestionDto[] = [];
-
-    // Tải trang đầu tiên
     const firstPage = await srsApi.getQuestions({ page: 1, pageSize });
-    if (Array.isArray(firstPage)) {
-      allQuestions.push(...firstPage);
-    }
+    const allRaw: BankQuestionDto[] = [...firstPage];
 
-    // Nếu trang đầu đủ pageSize items, tiếp tục tải các trang còn lại
-    if (firstPage && firstPage.length === pageSize) {
-      let currentPage = 2;
-      while (true) {
-        const batch = await srsApi.getQuestions({ page: currentPage, pageSize });
-        if (!batch || batch.length === 0) break;
-        allQuestions.push(...batch);
-        if (batch.length < pageSize || currentPage >= 50) break;
-        currentPage++;
+    let pageStart = 2;
+    let hasMore = firstPage.length === pageSize;
+    while (hasMore) {
+      const pageNumbers = Array.from({ length: 10 }, (_, i) => pageStart + i);
+      const results = await Promise.all(
+        pageNumbers.map((p) =>
+          srsApi.getQuestions({ page: p, pageSize }).catch(() => [])
+        )
+      );
+      let foundEmpty = false;
+      for (const batch of results) {
+        if (Array.isArray(batch) && batch.length > 0) {
+          allRaw.push(...batch);
+          if (batch.length < pageSize) {
+            foundEmpty = true;
+            break;
+          }
+        } else {
+          foundEmpty = true;
+          break;
+        }
+      }
+      if (foundEmpty || pageStart > 50) {
+        hasMore = false;
+      } else {
+        pageStart += 10;
       }
     }
 
     // Loại trừ câu hỏi đã bị xóa mềm (Status == Published nhưng isActive === false)
-    const validQuestions = allQuestions.filter(
-      (q) => !(q.status === "Published" && q.isActive === false)
-    );
+    // và khử trùng lặp (nếu có id trùng do chênh lệch paging)
+    const seenIds = new Set<string>();
+    const validQuestions: BankQuestionDto[] = [];
+    for (const q of allRaw) {
+      if (q.status === "Published" && q.isActive === false) continue;
+      if (seenIds.has(q.id)) continue;
+      seenIds.add(q.id);
+      validQuestions.push(q);
+    }
 
     const total = validQuestions.length;
     const draft = validQuestions.filter((q) => q.status === "Draft").length;
@@ -1324,11 +1347,27 @@ export const srsApi = {
 
     const statsResult: BankQuestionStatsDto = { total, draft, published, media };
 
+    _cachedAllBankQuestions = {
+      questions: validQuestions,
+      stats: statsResult,
+      timestamp: Date.now(),
+    };
     _cachedBankStats = {
       data: statsResult,
       timestamp: Date.now(),
     };
 
-    return statsResult;
+    return _cachedAllBankQuestions;
+  },
+
+  /**
+   * 4.8 (SRS 2.0) Thống kê toàn bộ Ngân hàng Câu hỏi trong Database (Không giới hạn bởi bảng hiện tại)
+   * Tái sử dụng dữ liệu từ getAllQuestions để tính toán số liệu chính xác cấp hệ thống
+   */
+  getBankQuestionStats: async (
+    forceRefresh: boolean = false
+  ): Promise<BankQuestionStatsDto> => {
+    const res = await srsApi.getAllQuestions(forceRefresh);
+    return res.stats;
   },
 };
