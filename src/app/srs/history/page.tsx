@@ -1991,11 +1991,11 @@ function SrsHistoryPageContent() {
 
                       <div className="space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                         <p className="truncate">
-                          Tạo: {formatDateTime(item.createdAt)}
+                          Bắt đầu: {formatDateTime(item.createdAt)}
                         </p>
                         <p className="truncate">
                           {item.completedAt
-                            ? `Nộp: ${formatDateTime(item.completedAt)}`
+                            ? `Hoàn thành: ${formatDateTime(item.completedAt)}`
                             : `Hết hạn: ${formatDateTime(item.expiresAt)}`}
                         </p>
                       </div>
@@ -2118,7 +2118,7 @@ function SrsHistoryPageContent() {
                       </p>
                       <p className="truncate">
                         {item.completedAt
-                          ? `Xong: ${formatDateTime(item.completedAt)}`
+                          ? `Hoàn thành: ${formatDateTime(item.completedAt)}`
                           : `Hết hạn: ${formatDateTime(item.expiresAt)}`}
                       </p>
                     </div>
@@ -2257,14 +2257,14 @@ function SrsHistoryPageContent() {
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {detailKind === "quiz" && quizDetail
                       ? quizDetail.completedAt
-                        ? `Nộp lúc ${formatDateTime(quizDetail.completedAt)}`
-                        : `Tạo lúc ${formatDateTime(quizDetail.createdAt)}`
+                        ? `Hoàn thành lúc ${formatDateTime(quizDetail.completedAt)}`
+                        : `Bắt đầu lúc ${formatDateTime(quizDetail.createdAt)}`
                       : detailKind === "quiz" && (quizSessionDetail || quizSummaryFallback)
-                        ? `Tạo lúc ${formatDateTime(quizSessionDetail?.createdAt || quizSummaryFallback?.createdAt)} · Hết hạn ${formatDateTime(quizSessionDetail?.expiresAt || quizSummaryFallback?.expiresAt)}`
+                        ? `Bắt đầu lúc ${formatDateTime(quizSessionDetail?.createdAt || quizSummaryFallback?.createdAt)} · Hết hạn ${formatDateTime(quizSessionDetail?.expiresAt || quizSummaryFallback?.expiresAt)}`
                         : detailKind === "flashcard" && flashcardDetail
                           ? `Hoàn thành lúc ${formatDateTime(flashcardDetail.completedAt)}`
                           : detailKind === "flashcard" && (flashcardSessionDetail || flashcardSummaryFallback)
-                            ? `Bắt đầu ${formatDateTime(flashcardSessionDetail?.startedAt || flashcardSessionDetail?.createdAt || flashcardSummaryFallback?.createdAt)} · Hết hạn ${formatDateTime(flashcardSessionDetail?.expiresAt || flashcardSummaryFallback?.expiresAt)}`
+                            ? `Bắt đầu lúc ${formatDateTime(flashcardSessionDetail?.startedAt || flashcardSessionDetail?.createdAt || flashcardSummaryFallback?.createdAt)} · Hết hạn ${formatDateTime(flashcardSessionDetail?.expiresAt || flashcardSummaryFallback?.expiresAt)}`
                             : "Đang tải chi tiết..."}
                   </p>
                 </div>
