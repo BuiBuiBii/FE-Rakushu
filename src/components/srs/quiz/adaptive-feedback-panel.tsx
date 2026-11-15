@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { SrsQuizQuestion } from "@/types/srs";
 import { cn } from "@/lib/utils";
+import { SafeMarkdownView } from "@/components/common/safe-markdown-view";
 
 interface AdaptiveFeedbackPanelProps {
   question: SrsQuizQuestion;
@@ -246,9 +247,12 @@ export function AdaptiveFeedbackPanel({
               {isCorrect ? adaptiveFeedback.correctTitle : "Cần củng cố thêm!"}
             </h3>
 
-            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal whitespace-pre-line">
-              {primaryExplanationText}
-            </p>
+            {primaryExplanationText && (
+              <SafeMarkdownView
+                content={primaryExplanationText}
+                className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal"
+              />
+            )}
           </div>
 
           {/* 1.2 Giải thích đáp án & Ngữ cảnh sử dụng / Native Pro Tip */}
@@ -260,9 +264,10 @@ export function AdaptiveFeedbackPanel({
                     <Lightbulb className="w-4 h-4" />
                     <span>Giải thích chi tiết đáp án</span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-                    {baseExplanationText}
-                  </p>
+                  <SafeMarkdownView
+                    content={baseExplanationText}
+                    className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"
+                  />
                 </div>
               )}
 
