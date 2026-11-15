@@ -64,9 +64,17 @@ export async function fetchLearnerTranscriptLearningItems(
 export function mapLearningItemToLearnerUnit(
   item: LearnerTranscriptLearningItem
 ): LearnerLearningUnit {
+  const resolvedMeaningId =
+    item.knowledgeMeaning?.id ||
+    (item as any).knowledgeMeaningId ||
+    (item as any).meaningId ||
+    (item as any).KnowledgeMeaningId ||
+    (item as any).MeaningId ||
+    (item as any).KnowledgeMeaning?.Id;
+
   return {
-    id: item.knowledgeUnit?.id || item.id,
-    meaningId: item.knowledgeMeaning?.id || (item as any).meaningId || (item as any).knowledgeMeaningId || item.id,
+    id: item.id || item.knowledgeUnit?.id,
+    meaningId: resolvedMeaningId || undefined,
     transcriptSegmentId: item.transcriptLineId || (item as any).transcriptSegmentId || item.id,
     startIndex: item.startIndex,
     endIndex: item.endIndex,
@@ -150,10 +158,18 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
     const learningUnits: LearnerLearningUnit[] = rawUnits.map((lu: any) => {
       const expr = lu.expression || lu.knowledgeUnit?.expression || "";
       const meta = EXPRESSION_METADATA[expr] || {};
+      const resolvedMeaningId =
+        lu.knowledgeMeaning?.id ||
+        lu.knowledgeMeaningId ||
+        lu.meaningId ||
+        (lu as any).KnowledgeMeaningId ||
+        (lu as any).MeaningId ||
+        (lu as any).KnowledgeMeaning?.Id ||
+        (lu as any).knowledgeMeaning?.meaningId;
 
       return {
         id: lu.id || lu.knowledgeUnit?.id || `lu-${line.sequence}-${lu.startIndex}`,
-        meaningId: lu.meaningId || lu.knowledgeMeaning?.id || lu.knowledgeMeaningId || lu.id || lu.knowledgeUnit?.id,
+        meaningId: resolvedMeaningId || undefined,
         transcriptSegmentId: lu.transcriptSegmentId || lu.transcriptLineId || line.id,
         startIndex: lu.startIndex ?? 0,
         endIndex: lu.endIndex ?? 0,

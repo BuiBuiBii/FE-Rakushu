@@ -934,6 +934,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
           {/* Right Section: Contextual Learning Panel (Ẩn khi bật chế độ rạp chiếu phim Cinematic) */}
           <ContextualPanel
+            videoId={params.videoId}
             subtitles={activeSubtitles}
             activeSubtitleId={activeSubtitleId}
             currentTime={currentTime}

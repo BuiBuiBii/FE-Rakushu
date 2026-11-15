@@ -18,6 +18,7 @@ import { SubtitleItem, WatchTabType, WordToken } from "@/types/watch";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
+import { learningUnitApi } from "@/api/learning-unit.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { LearnerReportModal } from "./learner-report-modal";
 import { ContextualAiTab } from "./contextual-ai-tab";
@@ -32,6 +33,7 @@ interface LearnerCharacterSpeaker {
 }
 
 interface ContextualPanelProps {
+  videoId?: string;
   subtitles: SubtitleItem[];
   activeSubtitleId: string;
   currentTime?: number;
@@ -49,6 +51,7 @@ interface ContextualPanelProps {
 }
 
 export function ContextualPanel({
+  videoId,
   subtitles,
   activeSubtitleId,
   currentTime,
@@ -265,34 +268,58 @@ export function ContextualPanel({
     if (!currentToken || isSavingToken) return;
     const isCurrentlySaved = isTokenSaved;
     const targetId = currentToken.id;
-    const meaningId = currentToken.meaningId || currentToken.id;
-
     if (!isCurrentlySaved) {
       setIsSavingToken(true);
+
+      // 1. Xác định chính xác meaningId thuộc bảng knowledge_meanings
+      let targetMeaningId = currentToken.meaningId;
+
+      // Nếu meaningId chưa có hoặc đang trùng với ID của LearningUnit (dấu hiệu chưa resolve đúng knowledgeMeaning):
+      if ((!targetMeaningId || targetMeaningId === currentToken.id) && videoId) {
+        const segId = currentToken.segmentId || currentToken.transcriptSegmentId || activeSubtitleId;
+        const luId = currentToken.id;
+        if (segId && luId && !luId.startsWith("tok-") && !luId.startsWith("lu-")) {
+          try {
+            const detail = await learningUnitApi.getLearningUnitById(videoId, segId, luId);
+            if (detail?.knowledgeMeaning?.id) {
+              targetMeaningId = detail.knowledgeMeaning.id;
+            }
+          } catch (detailErr) {
+            console.warn("Không thể tải chi tiết learning unit để lấy knowledgeMeaningId:", detailErr);
+          }
+        }
+      }
+
+      if (!targetMeaningId || targetMeaningId.startsWith("tok-") || targetMeaningId.startsWith("lu-")) {
+        setIsSavingToken(false);
+        toast.error("Đơn vị học tập này chưa có thông tin nét nghĩa hợp lệ để lưu vào Sổ tay.", {
+          id: `srs-save-error-${targetId}`,
+        });
+        return;
+      }
+
       // Optimistic state update
       setSavedTokenIds((prev) => {
         const next = new Set(prev);
         next.add(targetId);
-        if (meaningId) next.add(meaningId);
+        next.add(targetMeaningId);
         next.add(currentToken.kanji);
         return next;
       });
 
       try {
         // Gọi API chuẩn SRS 2.0: POST /api/srs/saved-items ({ meaningId }) -> trả về savedItemId (UUID)
-        if (meaningId && !meaningId.startsWith("tok-") && !meaningId.startsWith("lu-")) {
-          const savedItemId = await srsApi.saveSavedItem({
-            meaningId: meaningId,
+        const savedItemId = await srsApi.saveSavedItem({
+          meaningId: targetMeaningId,
+        });
+        if (savedItemId) {
+          setSavedItemMap((prev) => {
+            const next = new Map(prev);
+            next.set(targetId, savedItemId);
+            next.set(targetMeaningId, savedItemId);
+            next.set(currentToken.kanji, savedItemId);
+            return next;
           });
-          if (savedItemId) {
-            setSavedItemMap((prev) => {
-              const next = new Map(prev);
-              next.set(targetId, savedItemId);
-              next.set(meaningId, savedItemId);
-              next.set(currentToken.kanji, savedItemId);
-              return next;
-            });
-          }
         }
 
         toast.success(`Đã lưu "${currentToken.kanji}" vào Sổ tay ôn tập SRS!`, {
@@ -325,17 +352,21 @@ export function ContextualPanel({
           setSavedTokenIds((prev) => {
             const next = new Set(prev);
             next.delete(targetId);
-            if (meaningId) next.delete(meaningId);
+            next.delete(targetMeaningId);
             next.delete(currentToken.kanji);
             return next;
           });
           console.error("Lỗi khi lưu từ vào SRS:", err);
-          toast.error(getApiErrorMessage(err, "Không thể lưu từ vựng vào Sổ tay. Vui lòng thử lại!"));
+          toast.error(
+            getApiErrorMessage(err, "Không thể lưu từ vựng vào Sổ tay. Vui lòng thử lại!"),
+            { id: `srs-save-error-${targetId}` }
+          );
         }
       } finally {
         setIsSavingToken(false);
       }
     } else {
+      const meaningId = currentToken.meaningId || currentToken.id;
       setIsSavingToken(true);
       // Optimistic update: gỡ bỏ từ vựng trên UI
       setSavedTokenIds((prev) => {
