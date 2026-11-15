@@ -14,6 +14,7 @@ import {
   Search,
   Globe,
   Lock,
+  Pencil,
 } from "lucide-react";
 import { ShadowingSessionDto } from "@/types/shadowing-session";
 import {
@@ -35,6 +36,7 @@ interface SessionsDirectoryProps {
   onVisibilityFilterChange: (value: VisibilityFilterOption) => void;
   onJoin: (sessionId: string) => void;
   onEnter: (sessionId: string) => void;
+  onEdit?: (session: ShadowingSessionDto) => void;
   joiningId?: string | null;
 }
 
@@ -76,6 +78,7 @@ export function SessionsDirectory({
   onVisibilityFilterChange,
   onJoin,
   onEnter,
+  onEdit,
   joiningId,
 }: SessionsDirectoryProps) {
   const [searchTerm, setSearchTerm] = useState("");
@@ -434,7 +437,19 @@ export function SessionsDirectory({
                 </div>
 
                 {/* Col 5: Action Button */}
-                <div className="md:col-span-2 flex items-center md:justify-end">
+                <div className="md:col-span-2 flex items-center md:justify-end gap-2">
+                  {isHost && isScheduled && onEdit && (
+                    <button
+                      type="button"
+                      onClick={() => onEdit(session)}
+                      title="Cập nhật thông tin phòng"
+                      aria-label={`Cập nhật ${session.title || "phòng"}`}
+                      className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267]/50 hover:bg-[#5B8267]/5 transition-all shrink-0"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
                   {isMember || !isPublic ? (
                     <button
                       type="button"

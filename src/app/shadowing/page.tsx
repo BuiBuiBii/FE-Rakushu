@@ -19,6 +19,10 @@ import {
   VisibilityFilterOption,
 } from "@/components/shadowing/lobby";
 import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  EditSessionModal,
+  EditSessionSubmitData,
+} from "@/components/shadowing/edit-session-modal";
 
 export default function ShadowingLobbyPage() {
   const router = useRouter();
@@ -39,6 +43,9 @@ export default function ShadowingLobbyPage() {
 
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [processingInviteId, setProcessingInviteId] = useState<string | null>(null);
+  const [editingSession, setEditingSession] = useState<ShadowingSessionDto | null>(
+    null
+  );
 
   // Load Current User Profile
   useEffect(() => {
@@ -191,6 +198,23 @@ export default function ShadowingLobbyPage() {
     }
   };
 
+  const handleUpdateSession = async (
+    targetSessionId: string,
+    data: EditSessionSubmitData
+  ) => {
+    try {
+      await shadowingSessionApi.updateShadowingSession(targetSessionId, data);
+      toast.success("Đã cập nhật thông tin phòng");
+      setEditingSession(null);
+      await Promise.all([fetchPublicSessions(), fetchMySessions()]);
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(err, "Không thể cập nhật thông tin phòng.")
+      );
+      throw err;
+    }
+  };
+
   // Filter "Phòng của tôi": chỉ giữ phòng do chính người dùng làm chủ phòng (hoặc phòng riêng tư được mời)
   // Phòng công khai của người dùng khác đã tham gia sẽ hiển thị ở mục "Phòng công khai"
   const displayedMySessions = useMemo(() => {
@@ -272,7 +296,15 @@ export default function ShadowingLobbyPage() {
         onVisibilityFilterChange={handleVisibilityFilterChange}
         onJoin={handleJoinSession}
         onEnter={handleEnterSession}
+        onEdit={(session) => setEditingSession(session)}
         joiningId={joiningId}
+      />
+
+      <EditSessionModal
+        session={editingSession}
+        isOpen={Boolean(editingSession)}
+        onClose={() => setEditingSession(null)}
+        onSubmit={handleUpdateSession}
       />
     </div>
   );

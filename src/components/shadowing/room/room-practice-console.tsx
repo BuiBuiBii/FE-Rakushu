@@ -109,7 +109,7 @@ export function RoomPracticeConsole({
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       try {
         mediaRecorderRef.current.stop();
-      } catch {}
+      } catch { }
     }
     if (audioUrl) {
       URL.revokeObjectURL(audioUrl);
@@ -201,7 +201,7 @@ export function RoomPracticeConsole({
           all.find((a) => a.status === "InProgress") ||
           (all.length ? all[all.length - 1] : null);
         if (found) targetAttemptId = found.id;
-      } catch {}
+      } catch { }
     }
 
     if (!targetAttemptId) {
@@ -268,7 +268,7 @@ export function RoomPracticeConsole({
           all.find((a) => a.status === "InProgress") ||
           (all.length ? all[all.length - 1] : null);
         if (found) targetAttemptId = found.id;
-      } catch {}
+      } catch { }
     }
 
     if (!targetAttemptId) {
@@ -317,17 +317,16 @@ export function RoomPracticeConsole({
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
       {/* Dynamic Turn Banner */}
       <div
-        className={`rounded-xl p-3.5 border transition-all ${
-          isScheduled
-            ? "bg-amber-500/10 border-amber-500/20 text-amber-800 dark:text-amber-300"
-            : isCancelled
+        className={`rounded-xl p-3.5 border transition-all ${isScheduled
+          ? "bg-amber-500/10 border-amber-500/20 text-amber-800 dark:text-amber-300"
+          : isCancelled
             ? "bg-rose-500/10 border-rose-500/20 text-rose-800 dark:text-rose-300"
             : isCompleted
-            ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-800 dark:text-emerald-300"
-            : isMyTurn
-            ? "bg-[#5B8267]/15 border-[#5B8267]/30 text-[#476952] dark:text-[#78A885] ring-2 ring-[#5B8267]/20 shadow-sm"
-            : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-        }`}
+              ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-800 dark:text-emerald-300"
+              : isMyTurn
+                ? "bg-[#5B8267]/15 border-[#5B8267]/30 text-[#476952] dark:text-[#78A885] ring-2 ring-[#5B8267]/20 shadow-sm"
+                : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+          }`}
       >
         <div className="flex items-center gap-2 font-bold text-sm">
           {isScheduled ? (

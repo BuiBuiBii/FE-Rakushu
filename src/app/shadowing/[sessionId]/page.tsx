@@ -1047,11 +1047,11 @@ export default function ShadowingRoomPage() {
     setSession((prev) =>
       prev?.invitations
         ? {
-            ...prev,
-            invitations: prev.invitations.filter(
-              (inv) => !isSameId(inv.id, invitationId)
-            ),
-          }
+          ...prev,
+          invitations: prev.invitations.filter(
+            (inv) => !isSameId(inv.id, invitationId)
+          ),
+        }
         : prev
     );
     broadcastAction("INVITATIONS_UPDATED");
@@ -1263,11 +1263,10 @@ export default function ShadowingRoomPage() {
 
             {/* Unified Tabbed Panel: Danh sách câu thoại & Tiến độ (Mặc định) | Lời thoại đồng bộ */}
             <div
-              className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col overflow-hidden ${
-                isAllDialogueCompleted
-                  ? "h-[520px] lg:h-[620px] xl:h-[680px]"
-                  : "h-[460px] lg:h-[560px] xl:h-[620px]"
-              }`}
+              className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col overflow-hidden ${isAllDialogueCompleted
+                ? "h-[520px] lg:h-[620px] xl:h-[680px]"
+                : "h-[460px] lg:h-[560px] xl:h-[620px]"
+                }`}
             >
               {/* Option Tabs Header */}
               <div className="p-2.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex-none">
