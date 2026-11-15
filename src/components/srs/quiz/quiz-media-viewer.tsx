@@ -701,19 +701,6 @@ export function QuizMediaViewer({
             </button>
           </div>
 
-          {/* Header Bar của Video Clip (Tên bài học & Phân đoạn phát) */}
-          <div className="absolute top-2 left-2 right-2 flex items-center justify-between text-[11px] font-bold text-white bg-black/65 backdrop-blur-xs px-3 py-1.5 rounded-xl">
-            <div className="flex items-center gap-1.5 truncate">
-              <Video className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="truncate">{videoTitle || "Video ngữ cảnh"}</span>
-            </div>
-            <div className="flex items-center gap-1 shrink-0 font-mono text-emerald-300 text-xs">
-              <span>
-                {formatSecondsMmSs(parsedStart)} - {formatSecondsMmSs(parsedEnd)}
-              </span>
-            </div>
-          </div>
-
           {/* Bottom Controls Bar: Thanh tiến trình phân đoạn & Nút phát lại */}
           <div className="absolute bottom-0 inset-x-0 p-2.5 bg-gradient-to-t from-black/85 via-black/50 to-transparent flex flex-col gap-1.5">
             {/* Progress track */}

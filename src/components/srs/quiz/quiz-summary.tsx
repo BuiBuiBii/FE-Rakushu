@@ -283,7 +283,8 @@ export function QuizSummary({
                         {currentItem.isCorrect ? "Đúng" : "Chưa đúng"}
                       </span>
                       {/* Video / Audio ngữ cảnh nhỏ gọn */}
-                      {currentItem.question.originContext && (
+                      {currentItem.question.originContext?.videoTitle &&
+                        currentItem.question.originContext.videoTitle !== "Video ngữ cảnh" && (
                         <span className="inline-flex items-center gap-1 text-[9.5px] text-slate-500 dark:text-slate-400 bg-slate-100/70 dark:bg-slate-800/60 px-1.5 py-0.2 rounded border border-slate-200/50 dark:border-slate-700/50 max-w-[200px] truncate">
                           <Video className="w-2.5 h-2.5 text-[#5B8267] shrink-0" />
                           <span className="truncate">{currentItem.question.originContext.videoTitle}</span>
