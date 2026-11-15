@@ -92,8 +92,8 @@ export function RoomTimelineLines({
   const isMemberMine = (m?: ShadowingSessionMemberDto | null) =>
     Boolean(
       m &&
-        ((myMember?.id && isSameId(m.id, myMember.id)) ||
-          isSameId(m.user?.id, currentUserId))
+      ((myMember?.id && isSameId(m.id, myMember.id)) ||
+        isSameId(m.user?.id, currentUserId))
     );
 
   // Annotate role items with their 1-based script index and owner member
@@ -326,11 +326,10 @@ export function RoomTimelineLines({
                     setSelectedLineId(null);
                     setFilterMode("mine");
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                    filterMode === "mine"
-                      ? "bg-[#5B8267] text-white shadow-sm"
-                      : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${filterMode === "mine"
+                    ? "bg-[#5B8267] text-white shadow-sm"
+                    : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    }`}
                 >
                   Câu của bạn ({ownLineCount})
                 </button>
@@ -342,11 +341,10 @@ export function RoomTimelineLines({
                   setSelectedLineId(null);
                   setFilterMode("all");
                 }}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                  filterMode === "all"
-                    ? "bg-[#5B8267] text-white shadow-sm"
-                    : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
-                }`}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${filterMode === "all"
+                  ? "bg-[#5B8267] text-white shadow-sm"
+                  : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  }`}
               >
                 Tất cả ({roleEntries.length})
               </button>
@@ -359,11 +357,10 @@ export function RoomTimelineLines({
                     setSelectedLineId(null);
                     setFilterMode(member.id);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                    isSameId(filterMode, member.id)
-                      ? "bg-[#5B8267] text-white shadow-sm"
-                      : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${isSameId(filterMode, member.id)
+                    ? "bg-[#5B8267] text-white shadow-sm"
+                    : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    }`}
                 >
                   {member.user?.fullName || member.role?.speakerName || "Thành viên"} ({count})
                 </button>
@@ -401,7 +398,7 @@ export function RoomTimelineLines({
                       className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-extrabold text-slate-900 dark:text-slate-100"
                     >
                       <Award className="w-3.5 h-3.5" />
-                      <span>Overall: {round1(focusedLatestAsm.overallScore)} / 100</span>
+                      <span>Tổng quan: {round1(focusedLatestAsm.overallScore)} / 100</span>
                     </span>
                   )}
 
@@ -440,7 +437,7 @@ export function RoomTimelineLines({
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     {normalizeState(focusedEntry.data.attempt?.status) === "Cancelled"
                       ? "Lượt luyện tập đã bị huỷ nên không có kết quả đánh giá."
-                      : "Chưa có điểm Overall. Bấm “Tải đánh giá” để cập nhật kết quả mới nhất."}
+                      : "Chưa có điểm tổng quan. Bấm “Tải đánh giá” để cập nhật kết quả mới nhất."}
                   </p>
                 )}
             </div>
@@ -449,7 +446,7 @@ export function RoomTimelineLines({
               <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   <Award className="w-3.5 h-3.5 text-[#5B8267]" />
-                  <span>Overall:</span>
+                  <span>Tổng quan:</span>
                 </span>
                 {assessedMembersList.map((m) => {
                   const entry = assessmentsByMember?.get(m.id);
@@ -589,11 +586,10 @@ export function RoomTimelineLines({
               key={line.id}
               ref={isCurrent ? currentLineRef : null}
               onClick={() => onSeekTo(item.start)}
-              className={`rounded-xl border p-3 transition-all cursor-pointer flex items-start gap-3 border-l-4 ${
-                isCurrent
-                  ? "bg-[#5B8267]/10 border-[#5B8267] ring-1 ring-[#5B8267]/30"
-                  : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-              }`}
+              className={`rounded-xl border p-3 transition-all cursor-pointer flex items-start gap-3 border-l-4 ${isCurrent
+                ? "bg-[#5B8267]/10 border-[#5B8267] ring-1 ring-[#5B8267]/30"
+                : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                }`}
               style={{ borderLeftColor: roleColor }}
             >
               {/* Index number */}
@@ -706,9 +702,9 @@ export function RoomTimelineLines({
                       </span>
                       {(isNum(accScore) || isNum(pitchScore)) && (
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                          {isNum(accScore) ? `Acc ${round1(accScore)}` : ""}
+                          {isNum(accScore) ? `Độ chính xác ${round1(accScore)}` : ""}
                           {isNum(accScore) && isNum(pitchScore) ? " · " : ""}
-                          {isNum(pitchScore) ? `Pitch ${round1(pitchScore)}` : ""}
+                          {isNum(pitchScore) ? `Cao độ ${round1(pitchScore)}` : ""}
                         </span>
                       )}
                     </button>
