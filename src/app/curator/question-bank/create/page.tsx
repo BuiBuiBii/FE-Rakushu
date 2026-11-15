@@ -685,11 +685,11 @@ export default function CuratorCreateQuestionPage() {
               </div>
 
               <textarea
-                rows={2}
+                rows={6}
                 value={explanation}
                 onChange={(e) => setExplanation(e.target.value)}
                 placeholder="Giải thích tại sao đáp án này đúng, lưu ý cách dùng từ..."
-                className="w-full px-4 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] leading-relaxed resize-y"
+                className="w-full px-4 py-3 min-h-[160px] text-xs sm:text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] leading-relaxed resize-y"
               />
             </div>
           </form>
