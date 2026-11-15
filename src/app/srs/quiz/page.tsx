@@ -2901,7 +2901,7 @@ function SrsQuizContent() {
         <div className="flex-1 min-h-0 flex flex-col pb-2 lg:pb-0">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4.5 items-stretch flex-1 min-h-0 h-full">
             {/* CỘT TRÁI (Left Column - 5 cols): TIẾN ĐỘ CÂU HỎI & HÀNH ĐỘNG */}
-            <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-2.5 sm:space-y-3 self-stretch shrink-0 justify-between">
+            <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-2.5 sm:space-y-3 self-stretch shrink-0 justify-start">
               {/* Question Progress Tracker Card (Bảng câu hỏi) */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-2xs space-y-2.5 shrink-0">
                 <div className="flex items-center justify-between">
@@ -2932,7 +2932,7 @@ function SrsQuizContent() {
                 </div>
 
                 {/* Numbered Question Grid Table */}
-                <div className="grid grid-cols-6 gap-1.5 sm:gap-2 p-0.5">
+                <div className="grid grid-cols-6 gap-1.5 sm:gap-2 p-0.5 max-h-[300px] sm:max-h-[340px] overflow-y-auto scrollbar-thin pr-1">
                   {questions.map((q, qIdx) => {
                     const isCurrent = qIdx === currentIndex;
                     const isAnswered = Boolean(answers[qIdx] && answers[qIdx].trim() !== "");
