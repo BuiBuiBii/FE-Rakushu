@@ -805,9 +805,44 @@ export const srsApi = {
    * Endpoints: POST /api/srs/quizzes/{quizId}/retry -> GET /api/srs/attempts/{newAttemptId}
    */
   retryQuiz: async (quizId: string): Promise<QuizAttemptDto> => {
-    const response = await axiosClient.post<any>(
-      `/api/srs/quizzes/${quizId}/retry`
-    );
+    let response: any;
+    try {
+      response = await axiosClient.post<any>(
+        `/api/srs/quizzes/${quizId}/retry`
+      );
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const errCode =
+        err?.response?.data?.errorCode || err?.response?.data?.code || "";
+      const detailStr = String(err?.response?.data?.detail || "");
+      if (
+        status === 409 ||
+        errCode === "QUIZ_ATTEMPT.ALREADY_IN_PROGRESS" ||
+        detailStr.toLowerCase().includes("in progress")
+      ) {
+        try {
+          const activeList = await srsApi.getAttempts({
+            status: "InProgress",
+            pageNumber: 1,
+            pageSize: 1,
+          });
+          const stuckId = activeList?.items?.[0]?.id;
+          if (stuckId) {
+            await srsApi.deleteAttempt(stuckId);
+            response = await axiosClient.post<any>(
+              `/api/srs/quizzes/${quizId}/retry`
+            );
+          } else {
+            throw err;
+          }
+        } catch {
+          throw err;
+        }
+      } else {
+        throw err;
+      }
+    }
+
     let newAttemptId = extractUuidFromCreatedResponse(response);
 
     if (!newAttemptId) {

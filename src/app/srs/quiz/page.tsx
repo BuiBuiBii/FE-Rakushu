@@ -117,7 +117,16 @@ function mapQuizAttemptDtoToQuestions(
   const realQuestions: SrsQuizQuestion[] = rawQuestions.map((q, idx) => {
     const promptText = q.question || "";
     const seq = q.sequence ?? idx + 1;
-    const meta = q.mediaMetadata;
+
+    // Hỗ trợ parse JSON string nếu backend serialize mediaMetadata thành chuỗi
+    let meta: any = q.mediaMetadata;
+    if (typeof meta === "string") {
+      try {
+        meta = JSON.parse(meta);
+      } catch {
+        meta = null;
+      }
+    }
 
     // Trích xuất từ khóa ưu tiên từ mediaMetadata.targetWord, rồi mới parse câu hỏi
     const bracketMatch = promptText.match(/「([^」]+)」/);
@@ -137,43 +146,121 @@ function mapQuizAttemptDtoToQuestions(
 
     const kanjiWord = meta?.targetWord || matchedItem?.expression || cleanWord || promptText;
     const reading = meta?.reading || "";
+    const clozeSentence = meta?.clozeSentence || meta?.cloze_sentence || "";
     const exampleJp =
       meta?.fullSentence ||
-      meta?.clozeSentence ||
+      clozeSentence ||
       (cleanWord ? `「${cleanWord}」` : "");
     const exampleVi =
       meta?.vietnameseSub ||
+      meta?.vietnamese_sub ||
       matchedItem?.meaning ||
       (reading ? `Cách đọc: ${reading}` : "");
 
-    const videoTitle =
-      (meta as any)?.videoTitle ||
-      matchedItem?.videoContexts?.[0]?.videoTitle ||
-      "Video ngữ cảnh";
-    const timestamp =
-      typeof meta?.startTime === "number"
-        ? formatSecondsMmSs(meta.startTime)
-        : matchedItem?.videoContexts?.[0]?.startTime
-        ? String(matchedItem.videoContexts[0].startTime).slice(0, 5)
-        : "00:00";
+    // Helper chuẩn hóa đường dẫn URL tuyệt đối nếu Backend trả về relative path hoặc storage key
+    const resolveAbsoluteMediaUrl = (url?: string | null): string | undefined => {
+      if (!url || typeof url !== "string" || !url.trim()) return undefined;
+      const trimmed = url.trim();
+      if (
+        trimmed.startsWith("http://") ||
+        trimmed.startsWith("https://") ||
+        trimmed.startsWith("blob:") ||
+        trimmed.startsWith("data:")
+      ) {
+        return trimmed;
+      }
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+      return `${baseUrl.replace(/\/+$/, "")}/${trimmed.replace(/^\/+/, "")}`;
+    };
 
+    const rawType = (q.questionType || "").toUpperCase();
     const normalizedMediaType = String(q.mediaType || "NONE").toUpperCase();
-    const resolvedMediaUrl = q.mediaUrl || undefined;
-    const imageUrl = normalizedMediaType === "IMAGE" ? resolvedMediaUrl : undefined;
-    const audioUrl = normalizedMediaType === "AUDIO" ? resolvedMediaUrl : undefined;
-    const videoUrl =
-      normalizedMediaType === "VIDEO"
-        ? resolvedMediaUrl
-        : matchedItem?.videoContexts?.[0]?.videoUrl || undefined;
 
-    const resolvedVideoThumbnail =
-      (q as any)?.thumbnailUrl ||
-      (q as any)?.videoThumbnail ||
-      (meta as any)?.thumbnailUrl ||
-      (meta as any)?.videoThumbnail ||
-      matchedItem?.videoContexts?.[0]?.thumbnailUrl ||
-      imageUrl ||
-      undefined;
+    // Xác định chính xác kiểu Media dựa trên thông tin câu hỏi của lượt thi (API GET attempt)
+    const isVideoQuestion = normalizedMediaType === "VIDEO" || rawType.includes("VIDEO");
+    const isAudioQuestion =
+      normalizedMediaType === "AUDIO" ||
+      rawType.includes("AUDIO") ||
+      rawType.includes("DICTATION") ||
+      rawType.includes("LISTEN");
+    const isImageQuestion = normalizedMediaType === "IMAGE";
+
+    // Tìm URL media thực tế từ q.mediaUrl hoặc meta.videoUrl/meta.mediaUrl
+    const rawMediaUrl =
+      q.mediaUrl ||
+      meta?.videoUrl ||
+      meta?.mediaUrl ||
+      meta?.videoSrc ||
+      (q as any)?.media_url;
+    const resolvedMediaUrl = resolveAbsoluteMediaUrl(rawMediaUrl);
+
+    const imageUrl = isImageQuestion ? resolvedMediaUrl : undefined;
+    const audioUrl = isAudioQuestion ? resolvedMediaUrl : undefined;
+    const videoUrl = isVideoQuestion ? resolvedMediaUrl : undefined;
+
+    // Helper parse số giây linh hoạt từ number, string float ("7.13") hoặc TimeSpan ("00:07.13")
+    const parseTimeValue = (val: unknown): number | undefined => {
+      if (val === undefined || val === null) return undefined;
+      if (typeof val === "number" && !isNaN(val)) return Math.max(0, val);
+      const str = String(val).trim();
+      if (!str) return undefined;
+      if (!str.includes(":")) {
+        const num = parseFloat(str);
+        return isNaN(num) ? undefined : Math.max(0, num);
+      }
+      const parts = str.split(":").map(Number);
+      if (parts.some(isNaN)) return undefined;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return undefined;
+    };
+
+    // Chỉ gán mốc thời gian khi câu hỏi thực sự có Media (Video hoặc Audio) từ Backend
+    const startTimeSeconds =
+      isVideoQuestion || isAudioQuestion
+        ? parseTimeValue(meta?.startTime ?? meta?.start_time ?? (q as any)?.startTime)
+        : undefined;
+
+    const rawEndSec =
+      isVideoQuestion || isAudioQuestion
+        ? parseTimeValue(meta?.endTime ?? meta?.end_time ?? (q as any)?.endTime)
+        : undefined;
+
+    const endTimeSeconds =
+      rawEndSec && startTimeSeconds != null && rawEndSec > startTimeSeconds
+        ? rawEndSec
+        : startTimeSeconds != null
+        ? startTimeSeconds + 5
+        : undefined;
+
+    const videoTitle = isVideoQuestion
+      ? meta?.videoTitle || meta?.video_title || "Video ngữ cảnh"
+      : isAudioQuestion
+      ? meta?.videoTitle || meta?.video_title || "Audio hội thoại"
+      : undefined;
+
+    const timestamp =
+      typeof startTimeSeconds === "number"
+        ? formatSecondsMmSs(startTimeSeconds)
+        : undefined;
+
+    const resolvedVideoThumbnail = isVideoQuestion
+      ? (q as any)?.thumbnailUrl || meta?.thumbnailUrl || imageUrl || undefined
+      : undefined;
+
+    // originContext: CHỈ tạo ngữ cảnh video khi câu hỏi thực sự là câu hỏi VIDEO
+    const originContext = isVideoQuestion
+      ? {
+          videoId: meta?.videoId || "video-context",
+          videoTitle: videoTitle || "Video ngữ cảnh",
+          timestamp: timestamp || "00:00",
+          startTimeSeconds,
+          endTimeSeconds,
+          savedText: clozeSentence || exampleJp || promptText,
+          videoThumbnail: resolvedVideoThumbnail,
+          videoSrc: videoUrl,
+        }
+      : undefined;
 
     return {
       id: q.itemId || `q-${idx}`,
@@ -182,15 +269,10 @@ function mapQuizAttemptDtoToQuestions(
       questionType: q.questionType || undefined,
       kanjiWord,
       reading,
+      startTimeSeconds,
+      endTimeSeconds,
       originType: "saved_phrase",
-      originContext: {
-        videoId: matchedItem?.videoContexts?.[0]?.videoId || "immersion-video",
-        videoTitle,
-        timestamp,
-        savedText: exampleJp || promptText,
-        videoThumbnail: resolvedVideoThumbnail,
-        videoSrc: videoUrl,
-      },
+      originContext: originContext as any,
       options: (q.choices || []).map((c) => ({
         id: c.id,
         text: c.text,
@@ -218,8 +300,8 @@ function mapQuizAttemptDtoToQuestions(
         tags: ["Hội thoại", "Video trích dẫn"],
         exampleSentenceJp: exampleJp,
         exampleSentenceVi: exampleVi,
-        videoTitle,
-        timestamp,
+        videoTitle: videoTitle || "Video bài học",
+        timestamp: timestamp || "00:00",
         videoThumbnail: resolvedVideoThumbnail,
       },
       sm2State: {
@@ -231,6 +313,8 @@ function mapQuizAttemptDtoToQuestions(
       imageUrl,
       audioUrl,
       videoUrl,
+      mediaType: normalizedMediaType,
+      mediaMetadata: meta,
     };
   });
 
@@ -609,10 +693,12 @@ function parseQuizApiError(err: any): ParsedQuizError {
     };
   }
 
-  // 4a. Không có câu hỏi nào trong ngân hàng đề thi (404 / NO_QUESTIONS_AVAILABLE)
+  // 4a. Không có câu hỏi nào trong ngân hàng đề thi (400 / 404 / NO_QUESTIONS_AVAILABLE)
   if (
     fullRaw.includes("no_questions_available") ||
-    fullRaw.includes("no bank questions found")
+    fullRaw.includes("no bank questions found") ||
+    fullRaw.includes("no questions") ||
+    (fullRaw.includes("question") && (fullRaw.includes("not found") || fullRaw.includes("empty") || fullRaw.includes("chưa có câu hỏi")))
   ) {
     return {
       title: "Chưa có câu hỏi trong ngân hàng đề thi",
@@ -620,7 +706,7 @@ function parseQuizApiError(err: any): ParsedQuizError {
         "Tất cả các từ vựng bạn vừa chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi (đang được Giám tuyển / Curator biên soạn).",
       suggestion:
         "Vui lòng quay lại Sổ tay SRS và tick chọn các từ vựng khác để làm bài nhé!",
-      technicalDetail: `HTTP 404: ${backendDetail || "No bank questions found for the selected items."}`,
+      technicalDetail: `HTTP ${status}: ${backendDetail || "No bank questions found for the selected items."}`,
       type: "eligibility",
       canRetry: false,
     };
@@ -656,9 +742,9 @@ function parseQuizApiError(err: any): ParsedQuizError {
     return {
       title: "Chưa chọn từ vựng để làm Quiz",
       message:
-        "Bài thi trắc nghiệm Quiz cần tối thiểu 2 từ vựng hợp lệ trong Sổ tay SRS để hệ thống tạo câu hỏi và 4 phương án A, B, C, D.",
+        "Bài thi trắc nghiệm Quiz cần tối thiểu 1 từ vựng hợp lệ trong Sổ tay SRS để hệ thống tạo câu hỏi.",
       suggestion:
-        "Hãy quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên trước khi bắt đầu bài thi nhé!",
+        "Hãy quay lại Sổ tay SRS và tick chọn từ vựng trước khi bắt đầu bài thi nhé!",
       technicalDetail: `HTTP 400: ${backendDetail || "At least one item must be selected"}`,
       type: "eligibility",
       canRetry: false,
@@ -718,7 +804,6 @@ function SrsQuizContent() {
   const [quizLoadError, setQuizLoadError] = useState<ParsedQuizError | null>(null);
   const [skippedItems, setSkippedItems] = useState<SkippedItemDto[]>([]);
   const [showSkippedNoticeModal, setShowSkippedNoticeModal] = useState<boolean>(false);
-  const [dontShowSkippedNoticeAgain, setDontShowSkippedNoticeAgain] = useState<boolean>(false);
 
   // Hàng đợi lưu đáp án tức thời theo từng câu hỏi (POST/PUT /api/srs/attempts/{attemptId}/details)
   const detailIdMapRef = useRef<Record<string, string>>({});
@@ -864,6 +949,7 @@ function SrsQuizContent() {
   const hasInitiatedRef = useRef<string | null>(null);
   const isInitializingRef = useRef<boolean>(false);
   const isSubmittingRef = useRef<boolean>(false);
+  const hasSubmittedRef = useRef<boolean>(false);
   const isTrappingBackRef = useRef<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -907,12 +993,7 @@ function SrsQuizContent() {
               // Khôi phục danh sách từ vựng bị bỏ qua (skippedItems) nếu có trong snapshot
               if (Array.isArray(cachedAttempt?.skippedItems) && cachedAttempt.skippedItems.length > 0) {
                 setSkippedItems(cachedAttempt.skippedItems);
-                if (typeof window !== "undefined") {
-                  const isNoticeHidden = localStorage.getItem("srs_hide_skipped_quiz_modal") === "true";
-                  if (!isNoticeHidden) {
-                    setShowSkippedNoticeModal(true);
-                  }
-                }
+                setShowSkippedNoticeModal(true);
               } else {
                 setSkippedItems([]);
               }
@@ -995,12 +1076,32 @@ function SrsQuizContent() {
       if (!idToResume) return false;
       const res = await srsApi.getAttemptById(idToResume);
 
+      // NẾU BÀI THI ĐÃ HOÀN THÀNH: Tải kết quả và hiển thị trực tiếp màn hình tổng kết QuizSummary (không redirect /srs)
+      if (res?.status === "Completed") {
+        try {
+          const finishedResult = await srsApi.getAttemptResult(idToResume);
+          if (finishedResult) {
+            applySubmittedResult(finishedResult, {});
+            setAttemptId(idToResume);
+            if (finishedResult.quizId) setQuizId(finishedResult.quizId);
+            setIsCompleted(true);
+            setIsLoadingQuiz(false);
+            if (typeof window !== "undefined") {
+              localStorage.removeItem("srs_active_attempt_id");
+              sessionStorage.removeItem("srs_active_attempt_id");
+            }
+            return true;
+          }
+        } catch (fetchErr) {
+          console.warn("Không thể tải kết quả bài thi đã hoàn thành:", fetchErr);
+        }
+      }
+
       // KIỂM TRA TRẠNG THÁI BÀI THI TỪ BACKEND:
-      // Nếu bài thi đã kết thúc (Canceled, Completed, Expired) hoặc đã quá hạn expiresAt:
+      // Nếu bài thi đã kết thúc (Canceled, Expired) hoặc đã quá hạn expiresAt:
       // Tuyệt đối KHÔNG khôi phục, dọn sạch storage!
       const isDeadStatus =
         res?.status === "Canceled" ||
-        res?.status === "Completed" ||
         res?.status === "Expired";
       const startTimeMs = res?.createdAt
         ? new Date(res.createdAt).getTime()
@@ -1058,6 +1159,9 @@ function SrsQuizContent() {
       const userItemsMap = await loadUserItemsMapForQuiz(candidateIds);
       const restoredQuestions = mapQuizAttemptDtoToQuestions(res, userItemsMap);
       const activeId = res.id || idToResume;
+      if (res?.quizId) {
+        setQuizId(res.quizId);
+      }
 
       // Khôi phục map detailId đã lưu (nếu cùng trình duyệt) & đáp án đã chọn trên Backend
       detailIdMapRef.current = {};
@@ -1102,12 +1206,7 @@ function SrsQuizContent() {
       // Khôi phục danh sách từ vựng bị bỏ qua (skippedItems) nếu có
       if (Array.isArray(res?.skippedItems) && res.skippedItems.length > 0) {
         setSkippedItems(res.skippedItems);
-        if (typeof window !== "undefined") {
-          const isNoticeHidden = localStorage.getItem("srs_hide_skipped_quiz_modal") === "true";
-          if (!isNoticeHidden) {
-            setShowSkippedNoticeModal(true);
-          }
-        }
+        setShowSkippedNoticeModal(true);
       } else {
         setSkippedItems([]);
       }
@@ -1137,7 +1236,10 @@ function SrsQuizContent() {
   // 1. Khởi tạo đề thi Quiz từ Backend qua SRS 2.0 (POST /api/srs/quizzes)
   const initQuizAttempt = useCallback(
     async (forceNew: boolean = false, overrideCardIds?: string[]) => {
-      if (!forceNew && isInitializingRef.current) return;
+      if (!forceNew && (isInitializingRef.current || hasSubmittedRef.current || isCompleted)) return;
+      if (forceNew) {
+        hasSubmittedRef.current = false;
+      }
       isInitializingRef.current = true;
       isSubmittingRef.current = false;
       setIsLoadingQuiz(true);
@@ -1176,15 +1278,20 @@ function SrsQuizContent() {
 
         // Kiểm tra nếu bài thi vừa bị hủy gần đây hoặc người dùng bấm Back từ trang SRS về lại URL cũ
         if (typeof window !== "undefined" && !forceNew) {
-          const cancelledAt = Number(sessionStorage.getItem("srs_quiz_cancelled_at") || 0);
-          const isRecentlyCancelled = Date.now() - cancelledAt < 3600000;
-          const isStarted = sessionStorage.getItem("srs_quiz_session_started");
+          const isPendingDiscardActive = Boolean(pendingLaunch?.discardActive);
+          if (isPendingDiscardActive) {
+            sessionStorage.removeItem("srs_quiz_cancelled_at");
+          } else {
+            const cancelledAt = Number(sessionStorage.getItem("srs_quiz_cancelled_at") || 0);
+            const isRecentlyCancelled = Date.now() - cancelledAt < 3600000;
+            const isStarted = sessionStorage.getItem("srs_quiz_session_started");
 
-          if (isRecentlyCancelled && !isStarted && (wordsParam || attemptIdParam || pendingLaunch)) {
-            console.info("Người dùng back về URL bài thi đã hủy mà không bấm Làm bài mới. Đang quay về /srs...");
-            clearPendingQuizLaunch();
-            router.replace("/srs");
-            return;
+            if (isRecentlyCancelled && !isStarted && (wordsParam || attemptIdParam)) {
+              console.info("Người dùng back về URL bài thi đã hủy mà không bấm Làm bài mới. Đang quay về /srs...");
+              clearPendingQuizLaunch();
+              router.replace("/srs");
+              return;
+            }
           }
         }
 
@@ -1256,52 +1363,34 @@ function SrsQuizContent() {
       const preferredQuizMode =
         effectiveQuizMode === "practice" ? "Cramming" : "SrsReview";
 
-      // Trường hợp 1: Không có cardIds cụ thể -> Tự động nạp các từ đến hạn hoặc từ đang học trong Sổ tay của học viên
+      // Trường hợp không có cardIds cụ thể (không được truyền từ Sổ tay hoặc Launch config):
+      // TUYỆT ĐỐI KHÔNG tự động quét cả sổ tay để sinh đề mới ngoài ý muốn!
       if (cardIds.length === 0) {
-        let candidateItems: SrsItemDto[] = [];
-        try {
-          const dueItems = await srsApi.getSavedItems({ isActive: true, dueOnly: true, pageSize: 50 });
-          candidateItems = dueItems;
-          if (candidateItems.length < 2) {
-            const allActive = await srsApi.getSavedItems({ isActive: true, pageSize: 50 });
-            candidateItems = allActive;
-          }
-        } catch (fetchErr) {
-          console.warn("Không thể tự động nạp từ vựng cho đề Quiz:", fetchErr);
-        }
-
-        const autoValidIds = candidateItems.map((w) => w.id).filter(isGuid).slice(0, 50);
-
-        if (autoValidIds.length < 2) {
-          setQuizLoadError({
-            title: "Chưa có đủ từ vựng để làm Quiz",
-            message:
-              "Bài thi trắc nghiệm Quiz cần tối thiểu 2 thẻ từ vựng trong Sổ tay SRS để hệ thống tạo câu hỏi và các phương án lựa chọn (A, B, C, D).",
-            suggestion:
-              "Vui lòng quay lại Sổ tay SRS tick chọn từ vựng, hoặc xem thêm video bài học để lưu từ mới trước khi làm bài nhé!",
-            technicalDetail: `Số từ khả dụng: ${autoValidIds.length} (yêu cầu tối thiểu: 2)`,
-            type: "eligibility",
-            canRetry: false,
-          });
-          setIsLoadingQuiz(false);
-          return;
-        }
-
-        cardIds = autoValidIds;
+        setQuizLoadError({
+          title: "Chưa chọn từ vựng để ôn tập",
+          message:
+            "Vui lòng quay lại Sổ tay SRS tick chọn từ vựng cần ôn tập hoặc chọn bài học cụ thể để bắt đầu.",
+          suggestion: "Bấm nút bên dưới để quay về Sổ tay SRS nhé!",
+          technicalDetail: "Không có itemIds được truyền vào để tạo đề thi Quiz.",
+          type: "eligibility",
+          canRetry: false,
+        });
+        setIsLoadingQuiz(false);
+        return;
       }
 
       // Đảm bảo danh sách từ vựng độc nhất và tối đa 50 từ theo quy định của đề thi Backend
       const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
       setQuizCardIds(uniqueCardIds);
 
-      if (uniqueCardIds.length < 2) {
+      if (uniqueCardIds.length < 1) {
         setQuizLoadError({
-          title: "Số lượng từ chưa đủ để làm Quiz",
+          title: "Chưa chọn từ vựng để làm Quiz",
           message:
-            "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và 4 phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ.",
+            "Bài thi Quiz trắc nghiệm cần tối thiểu 1 thẻ từ vựng để tạo đề thi. Bạn chưa chọn từ nào.",
           suggestion:
-            "Vui lòng quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên để hệ thống tạo đề thi nhé!",
-          technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 2)`,
+            "Vui lòng quay lại Sổ tay SRS và tick chọn từ vựng để hệ thống tạo đề thi nhé!",
+          technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 1)`,
           type: "eligibility",
           canRetry: false,
         });
@@ -1391,11 +1480,8 @@ function SrsQuizContent() {
       // Cập nhật danh sách từ vựng bị bỏ qua (skippedItems)
       const currentSkipped = attempt.skippedItems || [];
       setSkippedItems(currentSkipped);
-      if (currentSkipped.length > 0 && typeof window !== "undefined") {
-        const isNoticeHidden = localStorage.getItem("srs_hide_skipped_quiz_modal") === "true";
-        if (!isNoticeHidden) {
-          setShowSkippedNoticeModal(true);
-        }
+      if (currentSkipped.length > 0) {
+        setShowSkippedNoticeModal(true);
       }
 
       // Khởi tạo hạn chót theo expiresAt hoặc createdAt + 60 phút từ Backend
@@ -1508,11 +1594,12 @@ function SrsQuizContent() {
 
   const initKey = `${wordsParam || ""}_${modeParam || ""}_${attemptIdParam || ""}`;
   useEffect(() => {
+    if (hasSubmittedRef.current || isCompleted) return;
     if (attemptIdParam && activeAttemptIdRef.current === attemptIdParam) return;
     if (hasInitiatedRef.current === initKey) return;
     hasInitiatedRef.current = initKey;
     initQuizAttempt();
-  }, [initQuizAttempt, initKey, attemptIdParam]);
+  }, [initQuizAttempt, initKey, attemptIdParam, isCompleted]);
 
   // Hiệu ứng đếm ngược đồng hồ 60 phút theo thời gian thực (tránh lệch khi chuyển tab/sleep)
   useEffect(() => {
@@ -1954,7 +2041,7 @@ function SrsQuizContent() {
         );
       }
 
-      // Xóa triệt để toàn bộ phiên làm bài khỏi localStorage và sessionStorage khi đã nộp bài thành công
+      // Dọn dẹp storage phiên làm dở & cập nhật URL giữ attemptId với cờ completed=true để tránh re-trigger
       if (typeof window !== "undefined") {
         localStorage.removeItem(`srs_attempt_details_${attemptId}`);
         localStorage.removeItem("srs_active_attempt_id");
@@ -1962,10 +2049,12 @@ function SrsQuizContent() {
         localStorage.removeItem("srs_active_quiz_snapshot");
         localStorage.removeItem("srs_active_quiz_answers");
         const url = new URL(window.location.href);
-        url.searchParams.delete("attemptId");
+        url.searchParams.set("attemptId", attemptId);
+        url.searchParams.set("completed", "true");
         window.history.replaceState({}, "", url.toString());
       }
 
+      hasSubmittedRef.current = true;
       setIsCompleted(true);
     } catch (err: any) {
       isSubmittingRef.current = false;
@@ -1991,7 +2080,8 @@ function SrsQuizContent() {
               localStorage.removeItem("srs_active_quiz_snapshot");
               localStorage.removeItem("srs_active_quiz_answers");
               const url = new URL(window.location.href);
-              url.searchParams.delete("attemptId");
+              url.searchParams.set("attemptId", attemptId);
+              url.searchParams.set("completed", "true");
               window.history.replaceState({}, "", url.toString());
             }
 
@@ -1999,6 +2089,7 @@ function SrsQuizContent() {
             if (finishedResult.isEvaluated === false) {
               startAiEvaluationPolling(attemptId, finalAnswers);
             }
+            hasSubmittedRef.current = true;
             setIsCompleted(true);
             setSubmitError(null);
             return;
@@ -2084,9 +2175,8 @@ function SrsQuizContent() {
       );
     }
 
-    // Nếu ở câu cuối cùng ➔ Kiểm tra và mở popup xác nhận nộp bài
+    // Nếu ở câu cuối cùng: Giữ nguyên để học viên xem lại hoặc bấm nộp bài trên thanh Header
     if (isLastQuestion) {
-      handleRequestSubmit(updatedAnswers);
       return;
     }
 
@@ -2169,6 +2259,7 @@ function SrsQuizContent() {
     }
 
     setIsLoadingQuiz(true);
+    hasSubmittedRef.current = false;
     setQuizLoadError(null);
     setSubmitError(null);
     setShowConfirmSubmitModal(false);
@@ -2720,6 +2811,9 @@ function SrsQuizContent() {
           mode={activeMode}
           feedback={feedbackParam}
           onRequestCancel={!isExpired ? () => setShowCancelModal(true) : undefined}
+          onRequestSubmit={!isExpired ? () => handleRequestSubmit() : undefined}
+          isSubmitting={isSubmitting}
+          answeredCount={Object.keys(answers).length}
         />
       )}
 
@@ -2900,49 +2994,34 @@ function SrsQuizContent() {
 
               {/* Action Button: Chuyển câu / Nộp bài */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-2xs space-y-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleConfirmAndNext}
-                  disabled={isSubmitting || (!currentAnswer && !currentQuestion?.isSkipped)}
-                  className={cn(
-                    "w-full inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white shadow-md transition-all select-none",
-                    (currentAnswer || currentQuestion?.isSkipped) && !isSubmitting
-                      ? "bg-[#5B8267] hover:bg-[#4a6b54] shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] cursor-pointer"
-                      : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none"
-                  )}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Đang nộp bài & chấm điểm...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>
-                        {isLastQuestion
-                          ? "Hoàn thành & Nộp bài"
-                          : "Câu tiếp theo"}
-                      </span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-
-                {/* Nút nộp bài ngay khi đã làm ít nhất 1 câu (hỗ trợ nộp sớm không bắt buộc làm hết) */}
-                {answeredCount > 0 && !(isLastQuestion && (Boolean(currentAnswer) || currentQuestion?.isSkipped)) && (
+                {!isLastQuestion ? (
                   <button
                     type="button"
-                    onClick={() => handleRequestSubmit()}
-                    disabled={isSubmitting}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-[#5B8267]/40 text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/5 hover:bg-[#5B8267]/10 font-bold text-xs transition-colors cursor-pointer"
+                    onClick={handleConfirmAndNext}
+                    disabled={isSubmitting || (!currentAnswer && !currentQuestion?.isSkipped)}
+                    className={cn(
+                      "w-full inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white shadow-md transition-all select-none",
+                      (currentAnswer || currentQuestion?.isSkipped) && !isSubmitting
+                        ? "bg-[#5B8267] hover:bg-[#4a6b54] shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] cursor-pointer"
+                        : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none"
+                    )}
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>
-                      {isAllAnswered
-                        ? `Đã trả lời đủ ${realQuestionsCount}/${realQuestionsCount} câu • Nộp bài ngay`
-                        : `Nộp bài ngay (${answeredCount}/${realQuestionsCount} câu đã làm)`}
-                    </span>
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Đang xử lý...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Câu tiếp theo</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
                   </button>
+                ) : (
+                  <div className="w-full text-center py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Đã đến câu cuối cùng. Bấm <strong>Nộp bài</strong> ở thanh trên để hoàn thành.
+                  </div>
                 )}
 
                 <div className="text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed">
@@ -3017,12 +3096,12 @@ function SrsQuizContent() {
                       Từ vựng này chưa có câu hỏi chính thức trong ngân hàng đề thi. Giám tuyển (Curator) đang biên soạn và kiểm duyệt câu hỏi cho từ này.
                     </p>
                     <p className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 leading-normal">
-                      Hệ thống tự động bảo toàn độ vững bền trí nhớ SM-2. Bạn không cần làm câu này, hãy bấm <strong>Câu tiếp theo</strong> hoặc <strong>Nộp bài</strong> nhé!
+                      Hệ thống tự động bảo toàn độ vững bền trí nhớ SM-2. Bạn không cần làm câu này, hãy bấm <strong>Câu tiếp theo</strong> hoặc nộp bài ở thanh tiêu đề nhé!
                     </p>
                   </div>
 
-                  <div className="pt-2 flex items-center justify-center gap-3">
-                    {currentIndex < questions.length - 1 ? (
+                  {currentIndex < questions.length - 1 && (
+                    <div className="pt-2 flex items-center justify-center gap-3">
                       <button
                         type="button"
                         onClick={handleConfirmAndNext}
@@ -3031,25 +3110,18 @@ function SrsQuizContent() {
                         <span>Sang câu tiếp theo</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleRequestSubmit()}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Nộp bài thi</span>
-                      </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <>
-                  {/* Origin & Dialogue Context */}
-                  <QuizOriginCard
-                    originType={currentQuestion.originType}
-                    context={currentQuestion.originContext}
-                  />
+                  {/* Origin & Dialogue Context (Chỉ hiển thị khi câu hỏi thực sự tạo từ hỏi đáp AI Q&A) */}
+                  {currentQuestion.originType === "ai_qa" && currentQuestion.originContext && (
+                    <QuizOriginCard
+                      originType={currentQuestion.originType}
+                      context={currentQuestion.originContext}
+                    />
+                  )}
 
                   {/* Quiz Question Card */}
                   <QuizQuestionCard
@@ -3315,29 +3387,10 @@ function SrsQuizContent() {
               • Bạn không cần làm những câu này và thuật toán SM-2 vẫn bảo toàn dữ liệu học tập của bạn.
             </p>
 
-            <div className="pt-1 flex items-center justify-center">
-              <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none group">
-                <input
-                  type="checkbox"
-                  checked={dontShowSkippedNoticeAgain}
-                  onChange={(e) => setDontShowSkippedNoticeAgain(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
-                />
-                <span className="group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors">
-                  Không hiển thị lại lần sau
-                </span>
-              </label>
-            </div>
-
             <div className="pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  if (dontShowSkippedNoticeAgain && typeof window !== "undefined") {
-                    localStorage.setItem("srs_hide_skipped_quiz_modal", "true");
-                  }
-                  setShowSkippedNoticeModal(false);
-                }}
+                onClick={() => setShowSkippedNoticeModal(false)}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
               >
                 Tôi đã hiểu

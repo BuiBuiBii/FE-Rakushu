@@ -30,10 +30,14 @@ export function QuizQuestionCard({
   const rawType = (question.questionType || "").toUpperCase();
   const isTypeReading = rawType.includes("TYPE_READING");
   const isTypeMeaning = rawType.includes("TYPE_MEANING");
+  const isAudioDictation =
+    rawType.includes("DICTATION") ||
+    rawType.includes("AUDIO") ||
+    question.mediaType === "AUDIO";
   const isTypingQuestion =
     isTypeReading ||
     isTypeMeaning ||
-    rawType.includes("DICTATION") ||
+    isAudioDictation ||
     !question.options ||
     question.options.length === 0 ||
     /typing|writing|input|fill|text/i.test(question.questionType || "");
@@ -173,8 +177,8 @@ export function QuizQuestionCard({
             )}
           </div>
 
-          {/* Chỉ hiển thị Từ khóa góc phải với câu hỏi Trắc nghiệm nhiều lựa chọn */}
-          {!isTypingQuestion && displayKeyword && (
+          {/* Chỉ hiển thị Từ khóa góc phải với câu hỏi Trắc nghiệm nhiều lựa chọn (Ẩn với câu Cloze/Điền khuyết cho đến khi đã trả lời) */}
+          {!isTypingQuestion && (!rawType.includes("CLOZE") || isAnswered) && displayKeyword && (
             <div className="flex items-baseline gap-1.5 text-xs text-slate-400">
               <span>Từ khóa:</span>
               <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100 font-japanese">
@@ -197,24 +201,29 @@ export function QuizQuestionCard({
         )}
       </div>
 
-      {/* MEDIA VIEWER: Listening Audio / Image / Video */}
-      {(question.imageUrl ||
+      {/* MEDIA VIEWER: Video clip / Audio hội thoại / Image (Chỉ render khi câu hỏi thực sự có Media từ Backend) */}
+      {(question.videoUrl ||
         question.audioUrl ||
-        rawType.includes("LISTEN") ||
-        rawType.includes("AUDIO") ||
-        question.videoUrl ||
-        (rawType.includes("VIDEO") && question.originContext?.videoSrc)) && (
+        question.imageUrl ||
+        (question.mediaType === "VIDEO" && question.originContext?.videoSrc)) && (
         <div className="shrink-0 w-full max-w-xl mx-auto pt-3 pb-1">
           <QuizMediaViewer
-            type={question.questionType}
+            type={question.mediaType || question.questionType}
             audioUrl={question.audioUrl}
             audioText={targetWord || question.kanjiWord || question.originContext?.savedText}
             imageUrl={question.imageUrl}
-            imageCaption={question.originContext?.videoTitle || targetWord || question.kanjiWord}
+            imageCaption={question.mediaMetadata?.videoTitle || question.originContext?.videoTitle || targetWord || question.kanjiWord}
             videoUrl={question.videoUrl || question.originContext?.videoSrc}
             videoThumbnail={question.originContext?.videoThumbnail}
-            videoTitle={question.originContext?.videoTitle}
+            videoTitle={
+              question.mediaMetadata?.videoTitle ||
+              (question.mediaMetadata as any)?.video_title ||
+              question.originContext?.videoTitle ||
+              (question.mediaType === "AUDIO" ? "Audio hội thoại bài học" : "Video ngữ cảnh bài học")
+            }
             timestamp={question.originContext?.timestamp}
+            startTime={question.startTimeSeconds ?? question.mediaMetadata?.startTime ?? (question.mediaMetadata as any)?.start_time ?? question.originContext?.startTimeSeconds}
+            endTime={question.endTimeSeconds ?? question.mediaMetadata?.endTime ?? (question.mediaMetadata as any)?.end_time ?? question.originContext?.endTimeSeconds}
           />
         </div>
       )}
@@ -230,10 +239,13 @@ export function QuizQuestionCard({
                 ? "Hãy nhập ý nghĩa tiếng Việt của từ/ngữ pháp:"
                 : isTypeReading
                 ? "Hãy nhập cách đọc Hiragana của từ/ngữ pháp:"
+                : isAudioDictation
+                ? "Lắng nghe âm thanh và gõ lại từ vựng hoặc câu thoại:"
                 : "Hãy nhập câu trả lời của bạn:"}
             </p>
 
-            {targetWord ? (
+            {/* Với câu hỏi Audio Dictation: Chỉ hiển thị từ khóa mục tiêu SAU KHI đã trả lời (để tránh làm lộ đáp án trước) */}
+            {targetWord && (!isAudioDictation || isAnswered) ? (
               <div className="space-y-1.5">
                 <div className="inline-block px-5 py-2 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
                   <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black font-japanese text-slate-900 dark:text-white tracking-wide">
@@ -245,6 +257,14 @@ export function QuizQuestionCard({
                     [{question.reading}]
                   </p>
                 )}
+              </div>
+            ) : isAudioDictation && question.mediaMetadata?.clozeSentence ? (
+              <div className="space-y-1.5">
+                <div className="inline-block px-4 py-2 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+                  <p className="text-base sm:text-lg font-bold font-japanese text-slate-900 dark:text-white tracking-wide">
+                    {question.mediaMetadata.clozeSentence}
+                  </p>
+                </div>
               </div>
             ) : (
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed">

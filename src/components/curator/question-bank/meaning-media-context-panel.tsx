@@ -21,7 +21,6 @@ interface MeaningMediaContextPanelProps {
   targetWord?: string;
   mediaType: "VIDEO" | "AUDIO";
   onSelectContext: (ctx: MeaningMediaContextDto) => void;
-  onOpenManualFallback?: () => void;
   onUseClozeSentence?: (cloze: string) => void;
 }
 
@@ -31,7 +30,6 @@ export function MeaningMediaContextPanel({
   targetWord,
   mediaType,
   onSelectContext,
-  onOpenManualFallback,
   onUseClozeSentence,
 }: MeaningMediaContextPanelProps) {
   const [contexts, setContexts] = useState<MeaningMediaContextDto[]>([]);
@@ -52,7 +50,13 @@ export function MeaningMediaContextPanel({
       .getMeaningMediaContexts(meaningId, { maxCount: 20 })
       .then((items) => {
         if (!isMounted) return;
-        setContexts(Array.isArray(items) ? items : []);
+        const list = Array.isArray(items) ? items : [];
+        setContexts(list);
+
+        // TỰ ĐỘNG CHỌN ĐOẠN ĐẦU TIÊN (Cách 1: Auto-select)
+        if (list.length > 0) {
+          onSelectContext(list[0]);
+        }
       })
       .catch((err) => {
         if (!isMounted) return;
@@ -101,7 +105,9 @@ export function MeaningMediaContextPanel({
       </div>
 
       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-        Chọn 1 đoạn trích để gắn media (URL &amp; Metadata) và xem trước ở cột trái:
+        {contexts.length > 1
+          ? "Đã tự động chọn đoạn đầu tiên. Bạn có thể click chọn đoạn khác bên dưới nếu muốn thay đổi:"
+          : "Đoạn video bài học có chứa từ vựng này (đã tự động liên kết và mở xem trước ở cột phải):"}
       </p>
 
       {/* Loading */}
@@ -188,11 +194,11 @@ export function MeaningMediaContextPanel({
                   {isSelected ? (
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#5B8267]">
                       <Eye className="w-3 h-3" />
-                      Đang xem ở cột trái
+                      Đang liên kết (Xem trước ở cột phải)
                     </span>
                   ) : (
                     <span className="text-[10px] text-slate-400 group-hover/ctx:text-[#5B8267] transition-colors">
-                      Click để gắn đoạn này ➔
+                      Click để đổi sang đoạn này ➔
                     </span>
                   )}
 
@@ -204,7 +210,7 @@ export function MeaningMediaContextPanel({
                         onUseClozeSentence(ctx.clozeSentence);
                       }}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold text-[#5B8267] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
-                      title="Dùng câu đục lỗ này làm đề bài câu hỏi bên trái"
+                      title="Dùng câu đục lỗ này làm đề bài câu hỏi"
                     >
                       <Sparkles className="w-3 h-3" />
                       <span>Dùng câu đục lỗ</span>
@@ -219,20 +225,13 @@ export function MeaningMediaContextPanel({
 
       {/* Empty State */}
       {!loading && contexts.length === 0 && !error && (
-        <div className="p-4 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-2.5">
-          <p className="text-xs text-slate-500">
-            Từ vựng này chưa có đoạn video bài học khớp tự động.
+        <div className="p-4 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 space-y-1.5 bg-slate-50/50 dark:bg-slate-900/30">
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            Từ vựng này chưa xuất hiện trong các đoạn video bài học có sẵn.
           </p>
-          {onOpenManualFallback && (
-            <button
-              type="button"
-              onClick={onOpenManualFallback}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
-            >
-              <Film className="w-3.5 h-3.5" />
-              <span>Chọn thủ công từ danh sách bài học...</span>
-            </button>
-          )}
+          <p className="text-[11px] text-slate-400">
+            Gợi ý: Hãy đổi sang dạng câu hỏi <strong>Văn bản (Text)</strong> như Trắc nghiệm hoặc Gõ phím ở bước 2.
+          </p>
         </div>
       )}
     </div>

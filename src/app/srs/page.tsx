@@ -197,6 +197,7 @@ export default function SrsUnifiedHubPage() {
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [filterDueOnly, setFilterDueOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [bentoPageSize, setBentoPageSize] = useState<number>(8);
   const [sortCycleOrder, setSortCycleOrder] = useState<"asc" | "desc">("asc");
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
@@ -527,7 +528,11 @@ export default function SrsUnifiedHubPage() {
         localStorage.removeItem("srs_active_quiz_answers");
       }
       if (typeof window !== "undefined") {
-        sessionStorage.setItem("srs_quiz_cancelled_at", String(Date.now()));
+        if (!andStartNew) {
+          sessionStorage.setItem("srs_quiz_cancelled_at", String(Date.now()));
+        } else {
+          sessionStorage.removeItem("srs_quiz_cancelled_at");
+        }
         sessionStorage.removeItem("srs_quiz_session_started");
       }
       setActiveQuizAttemptId(null);
@@ -1446,10 +1451,6 @@ export default function SrsUnifiedHubPage() {
 
     if (activeFlashcardSessionId) {
       setActiveModalKind("flashcard");
-      toast("Bạn đang có phiên học Flashcard đang dở dang. Vui lòng chọn 'Tiếp tục học' hoặc 'Hủy phiên cũ'!", {
-        icon: "⚠️",
-        id: "active-flashcard-conflict",
-      });
       return;
     }
 
@@ -1480,40 +1481,23 @@ export default function SrsUnifiedHubPage() {
 
   const handlePracticeSingleQuiz = useCallback(
     (word: SavedSrsWord) => {
-      // Đảm bảo tối thiểu 2 từ để Backend khởi tạo đề thi trắc nghiệm
-      const companionPool = filteredWords.length >= 2 ? filteredWords : activeWords;
-      const companions = companionPool
-        .filter((w) => w.id !== word.id)
-        .slice(0, 2);
-      const quizWords = [word, ...companions];
-      const uniqueIds = Array.from(new Set(quizWords.map((w) => w.id)));
-
-      if (uniqueIds.length < 2) {
-        toast.error("Cần có tối thiểu 2 từ vựng trong sổ tay để tạo đề Quiz trắc nghiệm!");
-        return;
-      }
-
-      const dueWordIds = quizWords
-        .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
-        .map((w) => w.id);
+      const uniqueIds = [word.id];
+      const isWordDue =
+        word.isDue || word.dueStatus === "due_today" || word.dueStatus === "overdue";
 
       if (activeQuizAttemptId) {
         setActiveModalKind("quiz");
-        toast("Bạn đang có một bài Quiz đang làm dở dang. Vui lòng chọn 'Tiếp tục làm tiếp' hoặc 'Hủy bài cũ'!", {
-          icon: "⚠️",
-          id: "active-quiz-conflict",
-        });
         return;
       }
 
       savePendingQuizLaunch({
         itemIds: uniqueIds,
-        dueWordIds,
+        dueWordIds: isWordDue ? [word.id] : [],
         mode: "exam",
       });
       router.push("/srs/quiz");
     },
-    [filteredWords, activeWords, router]
+    [activeQuizAttemptId, router]
   );
 
   // Navigate to Smart Quiz directly (Hỗ trợ báo lỗi qua react-hot-toast cả khi ở trên và khi cuộn xuống dưới)
@@ -1541,9 +1525,9 @@ export default function SrsUnifiedHubPage() {
       // Đảm bảo mảng unique và tối đa 50 từ theo quy định của đề thi Backend
       const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id))).slice(0, 50);
 
-      if (uniqueIds.length < 2) {
+      if (uniqueIds.length < 1) {
         toast.error(
-          `Cần chọn tối thiểu 2 từ vựng khác nhau để làm bài Quiz (hiện có ${uniqueIds.length} từ). Vui lòng tick chọn ít nhất 2 từ!`,
+          "Vui lòng chọn ít nhất 1 từ vựng để làm bài Quiz!",
           {
             id: "srs-quiz-min-cards",
             position: toastPosition,
@@ -1561,11 +1545,6 @@ export default function SrsUnifiedHubPage() {
 
       if (activeQuizAttemptId) {
         setActiveModalKind("quiz");
-        toast("Bạn đang có một bài Quiz đang làm dở dang. Vui lòng chọn 'Tiếp tục làm tiếp' hoặc 'Hủy bài cũ'!", {
-          icon: "⚠️",
-          id: "active-quiz-conflict",
-          position: toastPosition,
-        });
         return;
       }
 
@@ -1636,9 +1615,6 @@ export default function SrsUnifiedHubPage() {
                     <h2 className="text-sm sm:text-base font-extrabold text-[#2d3436] dark:text-white leading-tight truncate">
                       Trọng tâm ôn tập hôm nay
                     </h2>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      Thuật toán SM-2 chọn lọc 1–2 từ vựng ưu tiên cao nhất cần củng cố
-                    </p>
                   </div>
                 </div>
 
@@ -2309,6 +2285,8 @@ export default function SrsUnifiedHubPage() {
                   sortCycleOrder={sortCycleOrder}
                   onToggleCycleSort={toggleCycleSort}
                   isDueOnlyTab={filterDueOnly}
+                  pageSize={bentoPageSize}
+                  onPageSizeChange={setBentoPageSize}
                 />
               )}
         </div>

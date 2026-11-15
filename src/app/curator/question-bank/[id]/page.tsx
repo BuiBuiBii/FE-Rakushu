@@ -32,7 +32,6 @@ import {
 import { QuestionDeleteModal } from "@/components/curator/question-bank/question-delete-modal";
 import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
-import { SystemVideoSegmentPicker } from "@/components/curator/question-bank/system-video-segment-picker";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 export default function CuratorQuestionDetailPage() {
@@ -59,8 +58,6 @@ export default function CuratorQuestionDetailPage() {
   const [isPending, startTransition] = useTransition();
   const [isApproving, setIsApproving] = useState<boolean>(false);
   const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
-  const [showManualPickerModal, setShowManualPickerModal] =
-    useState<boolean>(false);
 
   // Load question detail
   useEffect(() => {
@@ -372,7 +369,7 @@ export default function CuratorQuestionDetailPage() {
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
       <Toaster position="top-right" />
 
-      {/* ── 1. Top Breadcrumbs & Header ───────────────────────────────────── */}
+      {/* ── 1. Top Breadcrumbs & Header Actions ───────────────────────────── */}
       <div className="shrink-0 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <Link
@@ -395,26 +392,80 @@ export default function CuratorQuestionDetailPage() {
           </span>
         </nav>
 
-        {/* Trạng thái duyệt */}
-        <span
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-            isDraft
-              ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-              : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-          }`}
-        >
+        {/* Header Actions & Trạng thái duyệt */}
+        <div className="flex items-center gap-2.5">
+          {/* Trạng thái duyệt */}
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+              isDraft
+                ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+            }`}
+          >
+            {isDraft ? (
+              <>
+                <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
+                <span>Bản nháp (Chờ duyệt)</span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Đã duyệt (Chính thức)</span>
+              </>
+            )}
+          </span>
+
+          {/* Nút Xóa */}
+          <button
+            type="button"
+            onClick={() => setShowDeleteModal(true)}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Xóa</span>
+          </button>
+
+          {/* Nút Duyệt / Lưu */}
           {isDraft ? (
-            <>
-              <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
-              <span>Bản nháp LLM (Chờ duyệt)</span>
-            </>
+            <button
+              type="button"
+              disabled={isApproving || isPending}
+              onClick={handleApprove}
+              className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+            >
+              {isApproving ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Đang duyệt...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Duyệt câu hỏi này</span>
+                </>
+              )}
+            </button>
           ) : (
-            <>
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Đã duyệt (Chính thức)</span>
-            </>
+            <button
+              type="button"
+              disabled={isPending || isApproving}
+              onClick={() => handleSave()}
+              className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+            >
+              {isPending ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Đang lưu...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Lưu thay đổi</span>
+                </>
+              )}
+            </button>
           )}
-        </span>
+        </div>
       </div>
 
       {/* ── 2. Bố cục 2 Cột: Trái Điền/Sửa thông tin - Phải Show kết quả & Thao tác ── */}
@@ -520,7 +571,6 @@ export default function CuratorQuestionDetailPage() {
                 targetWord={question.expression || undefined}
                 mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
                 onSelectContext={handleSelectMediaContext}
-                onOpenManualFallback={() => setShowManualPickerModal(true)}
                 onUseClozeSentence={handleUseClozeSentence}
               />
             )}
@@ -639,68 +689,10 @@ export default function CuratorQuestionDetailPage() {
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════════
-            BÊN PHẢI (lg:col-span-5 xl:col-span-5): SHOW KẾT QUẢ VÀ NÚT TẠO / LƯU
+            BÊN PHẢI (lg:col-span-5 xl:col-span-5): SHOW KẾT QUẢ XEM TRƯỚC
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="lg:col-span-5 xl:col-span-5 h-full overflow-y-auto pr-1 pb-16 space-y-5 shrink-0">
-          {/* 1. Hộp Hành động & Phê duyệt */}
-          <div className="p-5 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-3 shrink-0">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Thao tác kiểm định
-            </span>
-
-            <div className="space-y-2 pt-1">
-              {isDraft ? (
-                <button
-                  type="button"
-                  disabled={isApproving || isPending}
-                  onClick={handleApprove}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-2xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-                >
-                  {isApproving ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu &amp; duyệt...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Duyệt câu hỏi này</span>
-                    </>
-                  )}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={isPending || isApproving}
-                  onClick={() => handleSave()}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-2xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-                >
-                  {isPending ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-3.5 h-3.5" />
-                      <span>Lưu thay đổi</span>
-                    </>
-                  )}
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setShowDeleteModal(true)}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900 rounded-2xl transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Xóa câu hỏi này</span>
-              </button>
-            </div>
-          </div>
-
-          {/* 2. SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
+          {/* SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
           <QuestionLivePreview
             questionTypeId={questionTypeId}
             questionText={questionText}
@@ -735,50 +727,6 @@ export default function CuratorQuestionDetailPage() {
           router.push("/curator/question-bank");
         }}
       />
-
-      {/* Modal: Bộ chọn Video & Phân đoạn thủ công mở rộng */}
-      {showManualPickerModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-4xl max-h-[90vh] bg-white dark:bg-[#151f28] rounded-3xl border border-slate-200 dark:border-slate-800 p-6 overflow-y-auto space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <Film className="w-5 h-5 text-[#5B8267]" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-50">
-                  Tìm kiếm &amp; Chọn video bài học trong hệ thống
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowManualPickerModal(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <SystemVideoSegmentPicker
-              mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
-              meaningId={targetMeaningId}
-              initialMediaUrl={mediaUrl}
-              initialMetadata={mediaMetadata}
-              targetWord={question.expression || undefined}
-              onSelectSegment={(sel) => {
-                setMediaUrl(sel.mediaUrl);
-                setMediaMetadata(sel.mediaMetadata);
-                if (sel.suggestedPrompt && !questionText.trim()) {
-                  setQuestionText(sel.suggestedPrompt);
-                }
-                setShowManualPickerModal(false);
-                toast.success("✓ Đã chọn phân đoạn video bài học!");
-              }}
-              onClear={() => {
-                setMediaUrl("");
-                setMediaMetadata(null);
-              }}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

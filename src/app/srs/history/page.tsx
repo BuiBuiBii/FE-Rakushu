@@ -297,22 +297,16 @@ function getQuizModeBadge(mode?: string | null) {
   if (isPracticeOnly) {
     return {
       isPracticeOnly: true,
-      label:
-        mode === "PracticeAll"
-          ? "Luyện tập (PracticeAll · Không tính SM-2)"
-          : "Ôn tự do (Cramming · Không tính SM-2)",
-      shortLabel:
-        mode === "PracticeAll"
-          ? "Luyện tập · Không tính SM-2"
-          : "Ôn tự do · Không tính SM-2",
+      label: "Ôn tập",
+      shortLabel: "Ôn tập",
       className:
         "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/70",
     };
   }
   return {
     isPracticeOnly: false,
-    label: "Ôn chuẩn SM-2 (SrsReview)",
-    shortLabel: "Ôn chuẩn SM-2",
+    label: "Review",
+    shortLabel: "Review",
     className:
       "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70",
   };
@@ -522,35 +516,177 @@ function resolveWordDetailHref(
   return null;
 }
 
-function QuestionVideoPlayer({
+function parseHistoryMediaSeconds(val: unknown): number | null {
+  if (typeof val === "number" && !isNaN(val)) return Math.max(0, val);
+  if (typeof val !== "string" || !val.trim()) return null;
+  const s = val.trim();
+  if (/^\d+(\.\d+)?$/.test(s)) {
+    const n = parseFloat(s);
+    return isNaN(n) ? null : Math.max(0, n);
+  }
+  const parts = s.split(":").map(Number);
+  if (parts.some(isNaN)) return null;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return null;
+}
+
+function formatHistoryMediaSeconds(seconds: number): string {
+  if (isNaN(seconds) || seconds < 0) return "00:00";
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function QuestionAudioPlayer({
   src,
+  startTime,
+  endTime,
   onPlay,
 }: {
   src: string;
+  startTime?: number | null;
+  endTime?: number | null;
+  onPlay?: (element: HTMLMediaElement) => void;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  return (
+    <div className="w-full max-w-md flex flex-col gap-1.5">
+      <audio
+        ref={audioRef}
+        controls
+        preload="metadata"
+        src={src}
+        className="w-full h-9"
+        onLoadedMetadata={() => {
+          if (audioRef.current && startTime != null) {
+            audioRef.current.currentTime = startTime;
+          }
+        }}
+        onTimeUpdate={() => {
+          if (!audioRef.current) return;
+          if (endTime != null && audioRef.current.currentTime >= endTime) {
+            audioRef.current.pause();
+            if (startTime != null) {
+              audioRef.current.currentTime = startTime;
+            }
+          }
+        }}
+        onPlay={(e) => {
+          const a = e.currentTarget;
+          if (
+            startTime != null &&
+            (a.currentTime < startTime || (endTime != null && a.currentTime >= endTime))
+          ) {
+            a.currentTime = startTime;
+          }
+          onPlay?.(a);
+        }}
+      />
+      {startTime != null && (
+        <div className="flex items-center justify-between text-[10.5px] text-slate-500 font-mono px-1">
+          <span>
+            Đoạn từ vựng: {formatHistoryMediaSeconds(startTime)} -{" "}
+            {formatHistoryMediaSeconds(endTime ?? startTime + 5)}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (audioRef.current) {
+                audioRef.current.currentTime = startTime;
+                audioRef.current.play().catch(() => {});
+              }
+            }}
+            className="text-[#5B8267] hover:underline font-bold cursor-pointer"
+          >
+            ↺ Nghe lại
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QuestionVideoPlayer({
+  src,
+  startTime,
+  endTime,
+  onPlay,
+}: {
+  src: string;
+  startTime?: number | null;
+  endTime?: number | null;
   onPlay?: (element: HTMLMediaElement) => void;
 }) {
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
+  const handleReplaySegment = () => {
+    if (!videoRef.current) return;
+    videoRef.current.currentTime = startTime ?? 0;
+    videoRef.current.play().catch(() => {});
+  };
+
   return (
-    <div className="relative w-full max-w-xl mx-auto rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-slate-800 aspect-video shadow-md flex items-center justify-center select-none">
+    <div className="relative w-full max-w-xl mx-auto rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-slate-800 aspect-video shadow-md flex items-center justify-center select-none group/vid">
       <video
         ref={videoRef}
         controls
-        preload="auto"
+        preload="metadata"
         playsInline
         src={src}
         className="w-full h-full object-contain"
+        onLoadedMetadata={() => {
+          if (videoRef.current && startTime != null) {
+            videoRef.current.currentTime = startTime;
+          }
+        }}
         onWaiting={() => setIsBuffering(true)}
         onCanPlay={() => setIsBuffering(false)}
         onPlaying={() => setIsBuffering(false)}
         onSeeking={() => setIsBuffering(true)}
         onSeeked={() => setIsBuffering(false)}
+        onTimeUpdate={() => {
+          if (!videoRef.current) return;
+          if (endTime != null && videoRef.current.currentTime >= endTime) {
+            videoRef.current.pause();
+            if (startTime != null) {
+              videoRef.current.currentTime = startTime;
+            }
+          }
+        }}
         onPlay={(e) => {
+          const v = e.currentTarget;
+          if (
+            startTime != null &&
+            (v.currentTime < startTime || (endTime != null && v.currentTime >= endTime))
+          ) {
+            v.currentTime = startTime;
+          }
           setIsBuffering(false);
-          onPlay?.(e.currentTarget);
+          onPlay?.(v);
         }}
       />
+
+      {/* Badge phân đoạn cắt chứa từ vựng */}
+      {startTime != null && (
+        <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-2 bg-black/75 backdrop-blur-xs px-2.5 py-1 rounded-xl border border-white/10 text-white shadow-sm pointer-events-auto">
+          <span className="text-[10px] font-bold text-emerald-400">Đoạn chứa từ:</span>
+          <span className="text-[10px] font-mono text-slate-200">
+            {formatHistoryMediaSeconds(startTime)} -{" "}
+            {formatHistoryMediaSeconds(endTime ?? startTime + 5)}
+          </span>
+          <button
+            type="button"
+            onClick={handleReplaySegment}
+            className="ml-1 text-[10px] font-bold text-emerald-300 hover:text-white underline cursor-pointer"
+            title="Phát lại đoạn từ vựng"
+          >
+            ↺ Phát lại
+          </button>
+        </div>
+      )}
 
       {isBuffering && (
         <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center gap-2 pointer-events-none z-10 transition-opacity">
@@ -567,23 +703,33 @@ function QuestionVideoPlayer({
 function renderQuestionMedia(
   mediaType?: string | null,
   mediaUrl?: string | null,
-  onPlay?: (element: HTMLMediaElement) => void
+  onPlay?: (element: HTMLMediaElement) => void,
+  mediaMetadata?: QuestionMediaMetadataDto | null
 ) {
   if (!mediaUrl) return null;
   const upperType = (mediaType || "").toUpperCase();
   const lowerUrl = mediaUrl.toLowerCase();
+
+  const rawStart = parseHistoryMediaSeconds(mediaMetadata?.startTime);
+  const rawEnd = parseHistoryMediaSeconds(mediaMetadata?.endTime);
+  const startTime = rawStart ?? null;
+  const endTime =
+    rawEnd && startTime != null && rawEnd > startTime
+      ? rawEnd
+      : startTime != null
+      ? startTime + 5
+      : null;
 
   if (
     upperType === "AUDIO" ||
     /\.(mp3|wav|ogg|m4a|aac)(\?|$)/i.test(lowerUrl)
   ) {
     return (
-      <audio
-        controls
-        preload="none"
+      <QuestionAudioPlayer
         src={mediaUrl}
-        className="w-full max-w-md h-9"
-        onPlay={(e) => onPlay?.(e.currentTarget)}
+        startTime={startTime}
+        endTime={endTime}
+        onPlay={onPlay}
       />
     );
   }
@@ -592,7 +738,14 @@ function renderQuestionMedia(
     upperType === "VIDEO" ||
     /\.(mp4|webm|mov)(\?|$)/i.test(lowerUrl)
   ) {
-    return <QuestionVideoPlayer src={mediaUrl} onPlay={onPlay} />;
+    return (
+      <QuestionVideoPlayer
+        src={mediaUrl}
+        startTime={startTime}
+        endTime={endTime}
+        onPlay={onPlay}
+      />
+    );
   }
 
   if (
@@ -885,7 +1038,6 @@ function SrsHistoryPageContent() {
     useState<FlashcardSessionDto | null>(null);
   const [flashcardSummaryFallback, setFlashcardSummaryFallback] =
     useState<FlashcardSessionSummaryDto | null>(null);
-  const [isRetryingQuiz, setIsRetryingQuiz] = useState(false);
   const [quizEvalTimedOut, setQuizEvalTimedOut] = useState(false);
   const [isRefreshingQuizEval, setIsRefreshingQuizEval] = useState(false);
 
@@ -1328,23 +1480,6 @@ function SrsHistoryPageContent() {
     loadFlashcardDetailModal,
   ]);
 
-  const handleRetryQuizFromHistory = async (quizId: string) => {
-    if (!quizId || isRetryingQuiz) return;
-    setIsRetryingQuiz(true);
-    try {
-      const attempt = await srsApi.retryQuiz(quizId);
-      clearModalState();
-      lastHandledDeepLinkRef.current = null;
-      router.push(`/srs/quiz?attemptId=${attempt.id}`);
-    } catch (err) {
-      setDetailError(
-        classifyHistoryError(err, "Không thể tạo lượt làm lại bài Quiz.")
-      );
-    } finally {
-      setIsRetryingQuiz(false);
-    }
-  };
-
   const activePagination = activeTab === "quiz" ? quizData : flashcardData;
   const quizItems: QuizAttemptSummaryDto[] = quizData?.items ?? [];
   const flashcardItems: FlashcardSessionSummaryDto[] =
@@ -1544,15 +1679,9 @@ function SrsHistoryPageContent() {
                         )}
                       </div>
 
-                      {item.score != null ? (
-                        <span className="text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
-                          {Math.round(item.score)}%
-                        </span>
-                      ) : (
-                        <span className="text-xs font-black font-mono text-slate-500 dark:text-slate-400 shrink-0">
-                          {item.answeredItems}/{item.totalItems}
-                        </span>
-                      )}
+                      <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
+                        {item.score != null ? Math.round(item.score) : progressPct}%
+                      </span>
                     </div>
 
                     {/* Phần giữa: Thống kê ngắn + Thanh tiến độ + Thời gian */}
@@ -1678,7 +1807,7 @@ function SrsHistoryPageContent() {
                   {/* Hàng trên: Nhãn Flashcard + Tỷ lệ hoàn thành */}
                   <div className="flex items-start justify-between gap-2">
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 truncate">
-                      Flashcard SM-2
+                      Review
                     </span>
                     <span className="text-base font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
                       {progressPct}%
@@ -2009,7 +2138,8 @@ function SrsHistoryPageContent() {
                           const mediaNode = renderQuestionMedia(
                             ans.mediaType,
                             ans.mediaUrl,
-                            handleMediaPlay
+                            handleMediaPlay,
+                            ans.mediaMetadata
                           );
 
                           const cardBorderClass = ans.isUnanswered
@@ -2467,7 +2597,8 @@ function SrsHistoryPageContent() {
                                   {renderQuestionMedia(
                                     q.mediaType,
                                     q.mediaUrl,
-                                    handleMediaPlay
+                                    handleMediaPlay,
+                                    q.mediaMetadata
                                   )}
                                 </div>
                               )}
@@ -2618,27 +2749,12 @@ function SrsHistoryPageContent() {
               ) : null}
             </div>
 
-            {/* Modal Footer */}
+            {/* Modal Footer (Chỉ xem chi tiết - Luồng Retry chỉ thực hiện ở Trang Kết Quả QuizSummary) */}
             <div className="px-5 py-3.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50/70 dark:bg-slate-900">
-              {detailKind === "quiz" && quizDetail?.quizId && (
-                <button
-                  type="button"
-                  disabled={isRetryingQuiz}
-                  onClick={() => handleRetryQuizFromHistory(quizDetail.quizId)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white disabled:opacity-60 transition-colors"
-                >
-                  {isRetryingQuiz ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  )}
-                  Làm lại toàn bộ Quiz
-                </button>
-              )}
               <button
                 type="button"
                 onClick={closeDetailModal}
-                className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="px-5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Đóng
               </button>

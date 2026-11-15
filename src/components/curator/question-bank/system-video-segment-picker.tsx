@@ -101,8 +101,16 @@ export function SystemVideoSegmentPicker({
 
   // --- Mini Media Player Preview ---
   const [isPlayingPreview, setIsPlayingPreview] = useState<boolean>(false);
+  const [isBufferingPreview, setIsBufferingPreview] = useState<boolean>(false);
   const [previewProgress, setPreviewProgress] = useState<number>(0);
   const videoPlayerRef = useRef<HTMLVideoElement | null>(null);
+  const previewResetTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewResetTimerRef.current) clearTimeout(previewResetTimerRef.current);
+    };
+  }, []);
 
   // 1. Tự động gọi API mới: GET /api/knowledge-meanings/{meaningId}/media-contexts khi có meaningId
   useEffect(() => {
@@ -423,13 +431,25 @@ export function SystemVideoSegmentPicker({
     if (!chosenDisplay || !videoPlayerRef.current) return;
     const player = videoPlayerRef.current;
 
+    if (previewResetTimerRef.current) {
+      clearTimeout(previewResetTimerRef.current);
+      previewResetTimerRef.current = null;
+    }
+
     if (isPlayingPreview) {
       player.pause();
       setIsPlayingPreview(false);
+      setIsBufferingPreview(false);
       return;
     }
 
-    player.currentTime = chosenDisplay.startTime;
+    const effectiveEndTime = chosenDisplay.endTime + 0.45;
+
+    if (player.currentTime >= effectiveEndTime - 0.1 || player.currentTime < chosenDisplay.startTime) {
+      player.currentTime = chosenDisplay.startTime;
+      setPreviewProgress(0);
+    }
+
     player
       .play()
       .then(() => {
@@ -438,23 +458,63 @@ export function SystemVideoSegmentPicker({
       .catch((err) => {
         console.warn("Không thể phát media preview:", err);
       });
+  };
 
-    const onTimeUpdate = () => {
-      if (player.currentTime >= chosenDisplay.endTime) {
-        player.pause();
-        setIsPlayingPreview(false);
-        player.removeEventListener("timeupdate", onTimeUpdate);
-      } else {
-        const totalDuration = chosenDisplay.endTime - chosenDisplay.startTime;
-        const currentOffset = Math.max(0, player.currentTime - chosenDisplay.startTime);
-        setPreviewProgress(totalDuration > 0 ? (currentOffset / totalDuration) * 100 : 0);
-      }
-    };
+  const handlePreviewTimeUpdate = () => {
+    if (!chosenDisplay || !videoPlayerRef.current) return;
+    const player = videoPlayerRef.current;
+    const effectiveEndTime = chosenDisplay.endTime + 0.45;
 
-    player.addEventListener("timeupdate", onTimeUpdate);
+    if (player.currentTime >= effectiveEndTime || player.ended) {
+      player.pause();
+      setIsPlayingPreview(false);
+      setIsBufferingPreview(false);
+      setPreviewProgress(100);
+      if (previewResetTimerRef.current) clearTimeout(previewResetTimerRef.current);
+      previewResetTimerRef.current = setTimeout(() => {
+        setPreviewProgress(0);
+      }, 700);
+      return;
+    }
+
+    const totalDuration = effectiveEndTime - chosenDisplay.startTime;
+    const currentOffset = Math.max(0, player.currentTime - chosenDisplay.startTime);
+    if (totalDuration > 0) {
+      setPreviewProgress(Math.min(100, Math.max(0, (currentOffset / totalDuration) * 100)));
+    }
+  };
+
+  const handlePreviewEnded = () => {
+    setIsPlayingPreview(false);
+    setIsBufferingPreview(false);
+    setPreviewProgress(100);
+    if (previewResetTimerRef.current) clearTimeout(previewResetTimerRef.current);
+    previewResetTimerRef.current = setTimeout(() => {
+      setPreviewProgress(0);
+    }, 700);
+  };
+
+  const handleSeekPreview = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!chosenDisplay || !videoPlayerRef.current) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const effectiveEndTime = chosenDisplay.endTime + 0.45;
+    const target = chosenDisplay.startTime + ratio * (effectiveEndTime - chosenDisplay.startTime);
+    videoPlayerRef.current.currentTime = target;
+    setPreviewProgress(ratio * 100);
+    if (!isPlayingPreview) {
+      videoPlayerRef.current
+        .play()
+        .then(() => setIsPlayingPreview(true))
+        .catch(() => {});
+    }
   };
 
   const stopPreview = () => {
+    if (previewResetTimerRef.current) {
+      clearTimeout(previewResetTimerRef.current);
+      previewResetTimerRef.current = null;
+    }
     if (videoPlayerRef.current) {
       videoPlayerRef.current.pause();
     }
@@ -592,8 +652,13 @@ export function SystemVideoSegmentPicker({
                   <video
                     ref={videoPlayerRef}
                     src={chosenDisplay.playableUrl}
-                    preload="metadata"
+                    preload="auto"
                     playsInline
+                    onWaiting={() => setIsBufferingPreview(true)}
+                    onPlaying={() => setIsBufferingPreview(false)}
+                    onCanPlay={() => setIsBufferingPreview(false)}
+                    onTimeUpdate={handlePreviewTimeUpdate}
+                    onEnded={handlePreviewEnded}
                     className="w-full h-44 object-cover"
                   />
                   <div
@@ -604,7 +669,9 @@ export function SystemVideoSegmentPicker({
                       type="button"
                       className="w-10 h-10 rounded-full bg-[#5B8267] hover:bg-[#486751] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105"
                     >
-                      {isPlayingPreview ? (
+                      {isBufferingPreview ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : isPlayingPreview ? (
                         <Pause className="w-4 h-4" />
                       ) : (
                         <Play className="w-4 h-4 fill-current ml-0.5" />
@@ -614,12 +681,17 @@ export function SystemVideoSegmentPicker({
                 </div>
               ) : (
                 /* ĐỐI VỚI AUDIO_DICTATION: Che/ẩn hoàn toàn khung hình video, chỉ hiện giao diện âm thanh */
-                <div className="p-3 rounded-xl bg-slate-900 text-white flex items-center gap-3">
+                <div className="p-3.5 rounded-xl bg-slate-900 text-white flex items-center gap-3.5">
                   {/* Thẻ video ẩn dưới nền để lấy stream tiếng */}
                   <video
                     ref={videoPlayerRef}
                     src={chosenDisplay.playableUrl}
-                    preload="metadata"
+                    preload="auto"
+                    onWaiting={() => setIsBufferingPreview(true)}
+                    onPlaying={() => setIsBufferingPreview(false)}
+                    onCanPlay={() => setIsBufferingPreview(false)}
+                    onTimeUpdate={handlePreviewTimeUpdate}
+                    onEnded={handlePreviewEnded}
                     className="hidden"
                   />
 
@@ -628,50 +700,46 @@ export function SystemVideoSegmentPicker({
                     type="button"
                     onClick={handleTogglePreview}
                     className="w-9 h-9 rounded-full bg-teal-500 hover:bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-md transition-transform hover:scale-105 cursor-pointer"
-                    title={isPlayingPreview ? "Tạm dừng" : "Nghe thử âm thanh thoại"}
+                    title={isBufferingPreview ? "Đang tải dữ liệu âm thanh..." : isPlayingPreview ? "Tạm dừng" : "Nghe thử âm thanh thoại"}
                   >
-                    {isPlayingPreview ? (
+                    {isBufferingPreview ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : isPlayingPreview ? (
                       <Pause className="w-4 h-4" />
                     ) : (
                       <Play className="w-4 h-4 fill-current ml-0.5" />
                     )}
                   </button>
 
-                  {/* Thông tin Audio & Sóng âm hoạt họa */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-teal-400">
-                      <Headphones className="w-3.5 h-3.5" />
-                      <span>Audio luyện nghe</span>
-                      <span className="text-[10px] font-normal text-slate-400">
-                        (Khung hình video đã được che)
+                  {/* Thông tin Audio & Thanh tiến trình */}
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-teal-400">
+                        <Headphones className="w-3.5 h-3.5" />
+                        <span>Audio luyện nghe</span>
+                        <span className="text-[10px] font-normal text-slate-400">
+                          (Khung hình video đã được che)
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono font-medium text-teal-400/80">
+                        {Math.round(previewProgress)}%
                       </span>
                     </div>
 
                     {/* Thanh tiến trình */}
-                    <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+                    <div
+                      onClick={handleSeekPreview}
+                      className="w-full h-2 bg-slate-800 rounded-full overflow-hidden p-[1px] cursor-pointer group"
+                      title="Click để tua audio"
+                    >
                       <div
-                        className="h-full bg-teal-400 transition-all duration-150"
+                        className={cn(
+                          "h-full bg-teal-400 rounded-full shadow-xs group-hover:bg-teal-300",
+                          previewProgress === 0 ? "transition-none" : "transition-all duration-150 ease-out"
+                        )}
                         style={{ width: `${previewProgress}%` }}
                       />
                     </div>
-                  </div>
-
-                  {/* Sóng âm sống động khi audio đang chạy */}
-                  <div className="flex items-end gap-0.5 h-5 px-1.5 py-0.5 rounded bg-slate-800 shrink-0">
-                    {[40, 75, 55, 90, 60, 85, 45, 70].map((h, i) => (
-                      <span
-                        key={i}
-                        style={{
-                          height: isPlayingPreview ? `${h}%` : "30%",
-                          transition: "height 0.15s ease",
-                          animationDelay: `${i * 0.1}s`,
-                        }}
-                        className={cn(
-                          "w-1 rounded-full",
-                          isPlayingPreview ? "bg-teal-400 animate-pulse" : "bg-slate-600"
-                        )}
-                      />
-                    ))}
                   </div>
                 </div>
               )}

@@ -829,10 +829,10 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             </div>
           </div>
 
-          {/* Video Canvas Box (Chiều cao cố định vừa vặn, nhường không gian cho khung câu dài bên dưới) */}
+          {/* Video Canvas Box (Thu gọn nhẹ chiều cao theo Hướng 2 để nhường không gian cho câu dài mà không làm cuộn trang) */}
           <div
             onClick={handleTogglePlay}
-            className="relative w-full aspect-video h-[195px] sm:h-[220px] xl:h-[245px] bg-black rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center group overflow-hidden cursor-pointer select-none"
+            className="relative w-full aspect-video h-[175px] sm:h-[195px] xl:h-[215px] bg-black rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center group overflow-hidden cursor-pointer select-none"
             title={isPlaying ? "Bấm để tạm dừng" : "Bấm để phát"}
           >
           {youtubeVideoId ? (
@@ -1052,9 +1052,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-        {/* 3. Context Sentence Card (Cố định cứng vị trí 3 nút Quên/Khó/Dễ ở mức câu dài + khoảng đệm đáy thoáng không đụng đáy) */}
-        <div className="w-full max-w-[600px] xl:max-w-[650px] mx-auto shrink-0 border border-slate-200/90 dark:border-slate-800 rounded-xl pt-2.5 pb-4 sm:pb-5 px-3 sm:px-4 bg-white dark:bg-slate-900/80 text-center flex flex-col justify-between gap-2 shadow-2xs">
-          <div className="h-[124px] sm:h-[130px] shrink-0 flex flex-col items-center justify-center gap-1 overflow-hidden">
+        {/* 3. Context Sentence Card (Không gian mở rộng thoải mái cho câu dài + Furigana, không bị bóp hay cắt xén) */}
+        <div className="w-full max-w-[600px] xl:max-w-[650px] mx-auto shrink-0 border border-slate-200/90 dark:border-slate-800 rounded-xl pt-2 pb-3.5 sm:pb-4 px-3 sm:px-4 bg-white dark:bg-slate-900/80 text-center flex flex-col justify-between gap-1.5 shadow-2xs">
+          <div className="min-h-[140px] sm:min-h-[155px] flex flex-col items-center justify-center gap-1.5 py-1">
             {/* Japanese Furigana Sentence (line-height >= 2.0 per DESIGN.md) */}
             <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-[2.05] flex items-center justify-center flex-wrap gap-x-1 gap-y-0.5 select-none">
               {displayTokens.map((token, idx) => {

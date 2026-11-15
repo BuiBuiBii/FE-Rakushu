@@ -363,7 +363,7 @@ function SrsFlashcardsContent() {
 
   // Fallback deck khi chưa có phiên hoặc chạy ở chế độ xem trước
   const fallbackDeck = useMemo(() => {
-    if (!wordsParam) return MOCK_IMMERSION_FLASHCARDS;
+    if (!wordsParam) return [];
     const selectedIds = wordsParam
       .split(",")
       .map((s) => s.trim())
@@ -378,7 +378,6 @@ function SrsFlashcardsContent() {
   const [isSubmittingSession, setIsSubmittingSession] = useState<boolean>(false);
   const [isCancellingSession, setIsCancellingSession] = useState<boolean>(false);
   const [showCancelModal, setShowCancelModal] = useState<boolean>(false);
-  const [showSubmitModal, setShowSubmitModal] = useState<boolean>(false);
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   // Đồng hồ đếm ngược 24 giờ của phiên Flashcard
@@ -397,7 +396,7 @@ function SrsFlashcardsContent() {
 
   const [deck, setDeck] = useState<ImmersionFlashcard[]>(fallbackDeck);
   const [selectedCardId, setSelectedCardId] = useState<string>(
-    fallbackDeck[0]?.id || MOCK_IMMERSION_FLASHCARDS[0]?.id || ""
+    fallbackDeck[0]?.id || ""
   );
   const [cardRatings, setCardRatings] = useState<
     Record<string, FlashcardRatingType>
@@ -644,8 +643,14 @@ function SrsFlashcardsContent() {
 
       const session = await activeFlashcardSessionInitPromise;
       if (!session) {
-        setDeck(fallbackDeck);
-        if (fallbackDeck[0]?.id) setSelectedCardId(fallbackDeck[0].id);
+        if (fallbackDeck.length > 0) {
+          setDeck(fallbackDeck);
+          if (fallbackDeck[0]?.id) setSelectedCardId(fallbackDeck[0].id);
+        } else {
+          setDeck([]);
+          setSelectedCardId("");
+          setSessionLoadNotice("Sổ tay SRS của bạn hiện chưa có từ vựng nào để học Flashcard. Hãy lưu thêm từ mới từ video nhé!");
+        }
         setIsLoadingSession(false);
         return;
       }
@@ -871,7 +876,6 @@ function SrsFlashcardsContent() {
       setTimeRemaining(remaining);
       if (remaining <= 0) {
         setIsExpired(true);
-        setShowSubmitModal(false);
         if (typeof window !== "undefined") {
           localStorage.removeItem("srs_active_flashcard_session_id");
         }
@@ -1238,11 +1242,6 @@ function SrsFlashcardsContent() {
       // Auto advance to next card if enabled
       if (autoPlayNext && currentIndex < deck.length - 1) {
         setSelectedCardId(deck[currentIndex + 1].id);
-      } else if (
-        currentIndex === deck.length - 1 &&
-        Object.keys(nextRatings).length > 0
-      ) {
-        setShowSubmitModal(true);
       }
     },
     [
@@ -1260,8 +1259,8 @@ function SrsFlashcardsContent() {
   );
 
   // Xử lý khi bấm nút "Hoàn tất phiên học" ở header:
-  // Hỗ trợ nộp sớm khi đã đánh giá tối thiểu 1 thẻ (chỉ tính các thẻ đã đánh giá)
-  const handleRequestOpenSubmitModal = () => {
+  // Nộp trực tiếp khi đã đánh giá tối thiểu 1 thẻ (không hiển thị popup xác nhận)
+  const handleRequestSubmitSession = () => {
     if (completedCount === 0) {
       toast.error(
         "Bạn chưa đánh giá thẻ nào (Quên / Khó / Dễ). Hãy đánh giá ít nhất 1 thẻ trước khi nộp nhé!",
@@ -1270,7 +1269,7 @@ function SrsFlashcardsContent() {
       return;
     }
 
-    setShowSubmitModal(true);
+    handleSubmitFlashcardSession();
   };
 
   // Nộp kết quả phiên học Flashcard lên Backend (PATCH /api/srs/flashcard-sessions/{id}/submit)
@@ -1291,7 +1290,6 @@ function SrsFlashcardsContent() {
       toast.success(
         `Đã ghi nhận ${ratedEntries.length}/${deck.length} thẻ từ vựng vừa ôn tập vào Sổ tay SRS!`
       );
-      setShowSubmitModal(false);
       router.push("/srs");
       return;
     }
@@ -1340,7 +1338,6 @@ function SrsFlashcardsContent() {
         { icon: "🎉", duration: 4500 }
       );
       isExitingSessionRef.current = true;
-      setShowSubmitModal(false);
       router.push("/srs");
     } catch (err: any) {
       const errCode =
@@ -1355,13 +1352,11 @@ function SrsFlashcardsContent() {
             .includes("expired"))
       ) {
         setIsExpired(true);
-        setShowSubmitModal(false);
         if (typeof window !== "undefined") {
           localStorage.removeItem("srs_active_flashcard_session_id");
         }
         toast.error(getApiErrorMessage(err));
       } else {
-        setShowSubmitModal(false);
         toast.error(
           getApiErrorMessage(
             err,
@@ -1431,10 +1426,6 @@ function SrsFlashcardsContent() {
           handleDismissCancelModal();
           return;
         }
-        if (showSubmitModal) {
-          setShowSubmitModal(false);
-          return;
-        }
       }
 
       // Ignore if typing in input
@@ -1447,7 +1438,6 @@ function SrsFlashcardsContent() {
 
       if (
         showCancelModal ||
-        showSubmitModal ||
         isExpired ||
         (typeof document !== "undefined" && Boolean(document.querySelector('[role="dialog"]')))
       ) {
@@ -1480,7 +1470,6 @@ function SrsFlashcardsContent() {
     handlePrevious,
     handleNext,
     showCancelModal,
-    showSubmitModal,
     isExpired,
   ]);
 
@@ -1552,7 +1541,7 @@ function SrsFlashcardsContent() {
             {completedCount > 0 && !isExpired && (
               <button
                 type="button"
-                onClick={handleRequestOpenSubmitModal}
+                onClick={handleRequestSubmitSession}
                 disabled={isSubmittingSession}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95 bg-[#5B8267] hover:bg-[#4A6B54] text-white"
                 title={`Nộp và cập nhật lịch ôn tập cho ${completedCount}/${deck.length} thẻ đã đánh giá`}
@@ -1623,6 +1612,27 @@ function SrsFlashcardsContent() {
             Đang khởi tạo phiên học Flashcard & tải ngữ cảnh video...
           </p>
         </div>
+      ) : deck.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center p-8 space-y-4 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center shadow-sm">
+            <Sparkles className="w-7 h-7 text-[#5B8267]" />
+          </div>
+          <div className="space-y-1.5 max-w-sm">
+            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+              Chưa có thẻ Flashcard để ôn tập
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              {sessionLoadNotice ||
+                "Sổ tay của bạn hiện chưa có từ vựng nào cần ôn tập. Hãy quay lại Sổ tay SRS để chọn từ ôn tập nhé!"}
+            </p>
+          </div>
+          <Link
+            href="/srs"
+            className="px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white text-xs font-bold transition-all shadow-md shadow-[#5B8267]/20"
+          >
+            Quay về Trung tâm SRS
+          </Link>
+        </div>
       ) : (
         <main className="flex-1 min-h-0 w-full px-2.5 sm:px-4 lg:px-4 py-2 sm:py-2.5 flex flex-col lg:flex-row gap-3 overflow-y-auto lg:overflow-hidden">
           {/* Left Column: Cards Sidebar */}
@@ -1664,105 +1674,6 @@ function SrsFlashcardsContent() {
           </div>
         </main>
       )}
-
-      {/* ── MODAL XÁC NHẬN HOÀN TẤT PHIÊN HỌC FLASHCARD (POST /submit) ── */}
-      {isMounted &&
-        showSubmitModal &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            onClick={() => !isSubmittingSession && setShowSubmitModal(false)}
-            className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
-            >
-              <button
-                type="button"
-                disabled={isSubmittingSession}
-                onClick={() => setShowSubmitModal(false)}
-                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-md shadow-[#5B8267]/20">
-                <Sparkles className="w-7 h-7" />
-              </div>
-
-              <div className="space-y-1.5">
-                <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                  {completedCount < deck.length
-                    ? "Hoàn tất phiên học sớm?"
-                    : "Hoàn thành phiên ôn tập!"}
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {completedCount < deck.length ? (
-                    <>
-                      Bạn đã đánh giá{" "}
-                      <strong className="text-[#5B8267] font-bold">
-                        {completedCount}/{deck.length}
-                      </strong>{" "}
-                      từ vựng. Hệ thống sẽ lưu kết quả và cập nhật lịch SM-2 chỉ cho{" "}
-                      <strong>{completedCount} từ đã đánh giá</strong>.
-                    </>
-                  ) : (
-                    <>
-                      Bạn đã xem và đánh giá xong toàn bộ{" "}
-                      <strong className="text-[#5B8267] font-bold">
-                        {completedCount}/{deck.length}
-                      </strong>{" "}
-                      từ vựng trong phiên này.
-                    </>
-                  )}
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 text-xs text-left space-y-1.5">
-                <div className="font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 text-xs">
-                  <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0" />
-                  <span>Cách hệ thống lên lịch ôn cho bạn:</span>
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  • <strong>Từ nhớ tốt (Dễ):</strong> Sẽ được giãn cách và nhắc lại sau nhiều ngày nữa.
-                </p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  • <strong>Từ chưa vững (Quên / Khó):</strong> Sẽ được xếp lịch ưu tiên ôn lại sớm hơn để nhớ sâu.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={isSubmittingSession}
-                  onClick={() => setShowSubmitModal(false)}
-                  className="w-1/2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
-                >
-                  Xem lại thẻ
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSubmitFlashcardSession}
-                  disabled={isSubmittingSession}
-                  className="w-1/2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
-                >
-                  {isSubmittingSession ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu...</span>
-                    </>
-                  ) : (
-                    <span>Lưu & Hoàn tất</span>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
 
       {/* ── MODAL XÁC NHẬN TIẾP TỤC / HỦY PHIÊN FLASHCARD (DELETE /flashcard-sessions/{id}) ── */}
       {isMounted &&

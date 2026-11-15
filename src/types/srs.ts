@@ -38,6 +38,8 @@ export interface QuizOriginContext {
   videoTitle: string;
   timestamp: string; // e.g. "02:45"
   timestampSeconds?: number;
+  startTimeSeconds?: number;
+  endTimeSeconds?: number;
   videoThumbnail?: string;
   videoSrc?: string;
   savedText: string; // The phrase or subtitle line
@@ -115,6 +117,10 @@ export interface SrsQuizQuestion {
   imageUrl?: string;
   audioUrl?: string;
   videoUrl?: string;
+  mediaType?: string;
+  mediaMetadata?: any;
+  startTimeSeconds?: number;
+  endTimeSeconds?: number;
   audioDurationSeconds?: number;
 }
 

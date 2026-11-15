@@ -30,7 +30,6 @@ import {
 import { QuestionTypeSelect } from "@/components/curator/question-bank/question-type-select";
 import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
-import { SystemVideoSegmentPicker } from "@/components/curator/question-bank/system-video-segment-picker";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 export default function CuratorCreateQuestionPage() {
@@ -58,7 +57,6 @@ export default function CuratorCreateQuestionPage() {
   const [mediaType, setMediaType] = useState<string>("NONE");
   const [mediaUrl, setMediaUrl] = useState<string>("");
   const [mediaMetadata, setMediaMetadata] = useState<any | null>(null);
-  const [showManualPicker, setShowManualPicker] = useState<boolean>(false);
 
   // Step 5: Choices & Correct Answer (Cố định 4 phương án A, B, C, D)
   const [choices, setChoices] = useState<{ id: string; text: string }[]>([
@@ -197,16 +195,42 @@ export default function CuratorCreateQuestionPage() {
       targetWord: selectedUnit?.expression || "",
     });
 
-    // Chỉ gợi ý điền câu hỏi nếu Curator chưa soạn nội dung để không ghi đè câu hỏi của Curator
-    if (!questionText.trim()) {
+    // Tự động điền câu đục lỗ mẫu vào đề bài (hoặc prompt audio)
+    if (
+      !questionText.trim() ||
+      questionText.startsWith("Xem đoạn video và chọn từ") ||
+      questionText.startsWith("Lắng nghe đoạn âm thanh")
+    ) {
       if (isVideoCloze && ctx.clozeSentence) {
         setQuestionText(ctx.clozeSentence);
       } else if (isAudioDictation) {
-        setQuestionText("Lắng nghe đoạn âm thanh thoại và gõ lại chính xác từ vựng hoặc câu thoại:");
+        setQuestionText(
+          "Lắng nghe đoạn âm thanh thoại và gõ lại chính xác từ vựng hoặc câu thoại:"
+        );
       }
     }
 
-    toast.success("✓ Đã gắn media và mở xem trước ở cột phải!");
+    // Tự động điền dịch nghĩa tiếng Việt vào ô giải thích nếu chưa có
+    if (!explanation.trim() && ctx.translatedSentence) {
+      setExplanation(`Dịch nghĩa câu thoại: ${ctx.translatedSentence}`);
+    }
+
+    // Tự động gán từ vựng mục tiêu vào đáp án đúng A (nếu chưa điền)
+    if (selectedUnit?.expression) {
+      if (isVideoCloze) {
+        setChoices((prev) => {
+          const updated = [...prev];
+          if (!updated[0]?.text.trim()) {
+            updated[0] = { ...updated[0], text: selectedUnit.expression };
+          }
+          return updated;
+        });
+      } else if (isAudioDictation && !correctAnswer.trim()) {
+        setCorrectAnswer(selectedUnit.expression);
+      }
+    }
+
+    toast.success("✓ Đã gắn video và mở xem trước ở cột phải!");
   };
 
   const handleUseClozeSentence = (cloze: string) => {
@@ -310,7 +334,7 @@ export default function CuratorCreateQuestionPage() {
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
       <Toaster position="top-right" />
 
-      {/* ── 1. Top Breadcrumbs ────────────────────────────────────────────── */}
+      {/* ── 1. Top Breadcrumbs & Header Actions ───────────────────────────── */}
       <div className="shrink-0 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <Link
@@ -332,6 +356,35 @@ export default function CuratorCreateQuestionPage() {
             Tạo câu hỏi mới
           </span>
         </nav>
+
+        {/* Nút Tạo và Hủy trên thanh Header (Không chiếm thẻ ở cột phải) */}
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/curator/question-bank"
+            className="px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+          >
+            Hủy bỏ
+          </Link>
+
+          <button
+            type="submit"
+            form="create-question-form"
+            disabled={isPending}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#486751] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+          >
+            {isPending ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Đang tạo...</span>
+              </>
+            ) : (
+              <>
+                <Save className="w-3.5 h-3.5" />
+                <span>Tạo câu hỏi này</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* ── 2. Bố cục 2 Cột: Bên trái Điền thông tin, Bên phải Show kết quả & Nút tạo ── */}
@@ -492,7 +545,6 @@ export default function CuratorCreateQuestionPage() {
                   targetWord={selectedUnit?.expression}
                   mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
                   onSelectContext={handleSelectContext}
-                  onOpenManualFallback={() => setShowManualPicker(true)}
                   onUseClozeSentence={handleUseClozeSentence}
                 />
               </div>
@@ -644,45 +696,10 @@ export default function CuratorCreateQuestionPage() {
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════════
-            BÊN PHẢI (lg:col-span-5 xl:col-span-5): SHOW KẾT QUẢ VÀ NÚT TẠO
+            BÊN PHẢI (lg:col-span-5 xl:col-span-5): SHOW KẾT QUẢ XEM TRƯỚC
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="lg:col-span-5 xl:col-span-5 h-full overflow-y-auto pr-1 pb-16 space-y-5 shrink-0">
-          {/* 1. Hộp Thao tác tạo (NÚT TẠO CÂU HỎI) */}
-          <div className="p-5 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-3 shrink-0">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Thao tác xuất bản
-            </span>
-
-            <div className="space-y-2 pt-1">
-              <button
-                type="submit"
-                form="create-question-form"
-                disabled={isPending}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white bg-[#5B8267] hover:bg-[#486751] rounded-2xl shadow-sm hover:shadow transition-all disabled:opacity-50 cursor-pointer"
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Đang tạo câu hỏi...</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-4 h-4" />
-                    <span>Tạo câu hỏi này</span>
-                  </>
-                )}
-              </button>
-
-              <Link
-                href="/curator/question-bank"
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-2xl transition-colors cursor-pointer"
-              >
-                <span>Hủy bỏ &amp; Quay lại</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* 2. SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
+          {/* SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
           <QuestionLivePreview
             questionTypeId={questionTypeId}
             questionText={questionText}
@@ -702,48 +719,6 @@ export default function CuratorCreateQuestionPage() {
           />
         </div>
       </div>
-
-      {/* ── MODAL CHỌN THỦ CÔNG TỪ 15 BÀI HỌC (NẾU CẦN DUYỆT THỦ CÔNG) ── */}
-      {showManualPicker && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#5B8267]" />
-                <span>Bộ chọn thủ công từ 15 bài học hệ thống</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowManualPicker(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <SystemVideoSegmentPicker
-              mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
-              meaningId={meaningId}
-              initialMediaUrl={mediaUrl}
-              initialMetadata={mediaMetadata}
-              targetWord={selectedUnit?.expression}
-              onSelectSegment={(sel) => {
-                setMediaUrl(sel.mediaUrl);
-                setMediaMetadata(sel.mediaMetadata);
-                if (sel.suggestedPrompt && !questionText.trim()) {
-                  setQuestionText(sel.suggestedPrompt);
-                }
-                setShowManualPicker(false);
-                toast.success("✓ Đã chọn phân đoạn video bài học!");
-              }}
-              onClear={() => {
-                setMediaUrl("");
-                setMediaMetadata(null);
-              }}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }
