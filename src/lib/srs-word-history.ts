@@ -163,7 +163,15 @@ export function buildTimelineFromBackendSchedule(
         ? `Giãn cách: ${h.intervalDays} ngày`
         : `Giãn cách: ${prevIntervalDays}d → ${h.intervalDays}d (${deltaInterval >= 0 ? "+" : ""}${deltaInterval}d)`;
 
-    const detailNote = `Đánh giá: ${h.quality}/5đ • ${intervalChangeStr} • Độ dễ: ${h.easinessFactor.toFixed(2)} • Nhớ đúng: ${h.repetitions} • Quên: ${h.lapses}`;
+    const qText =
+      h.quality >= 5
+        ? "Phản xạ xuất sắc"
+        : h.quality === 4
+        ? "Nhớ tốt"
+        : h.quality === 3
+        ? "Nhớ chậm / Do dự"
+        : "Chưa nhớ (Quên)";
+    const detailNote = `Đánh giá: ${qText} • ${intervalChangeStr} • Nhớ liên tiếp: ${h.repetitions} lần`;
 
     chronologicalEvents.push({
       id: `audit-${schedule.savedItemId}-${h.reviewNumber}-${h.reviewedAt}`,

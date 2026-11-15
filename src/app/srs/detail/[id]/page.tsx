@@ -86,7 +86,7 @@ export default function SrsWordDetailPage() {
   const [activePointIndex, setActivePointIndex] = useState<number | null>(null);
   const [selectedClipIndex, setSelectedClipIndex] = useState<number>(0);
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
-  const [chartMetric, setChartMetric] = useState<"interval" | "ef" | "quality">("interval");
+  const [chartMetric, setChartMetric] = useState<"interval" | "repetition" | "quality">("interval");
 
   // Tải thông tin từ vựng từ Backend API hoặc danh mục cục bộ
   useEffect(() => {
@@ -320,12 +320,19 @@ export default function SrsWordDetailPage() {
       if (chartMetric === "interval") {
         score = ev.newIntervalDays;
         displayValue = `${score}d`;
-      } else if (chartMetric === "ef") {
-        score = ev.easinessFactor ?? 2.5;
-        displayValue = `EF ${score.toFixed(2)}`;
+      } else if (chartMetric === "repetition") {
+        score = ev.repetitions ?? 0;
+        displayValue = `${score} lần`;
       } else {
-        score = ev.quality ?? (ev.isPositive ? 4 : 2);
-        displayValue = `${score}/5`;
+        score = ev.quality ?? (ev.isPositive ? 4 : 1);
+        displayValue =
+          score >= 5
+            ? "Xuất sắc"
+            : score === 4
+            ? "Nhớ tốt"
+            : score === 3
+            ? "Do dự"
+            : "Quên";
       }
 
       return {
@@ -470,15 +477,24 @@ export default function SrsWordDetailPage() {
   let gridValues: number[] = [5, 4, 3, 2, 1, 0];
 
   if (chartMetric === "quality") {
-    minVal = 0;
+    minVal = 1;
     maxVal = 5;
-    unitLabel = "đ";
-    gridValues = [5, 4, 3, 2, 1, 0];
-  } else if (chartMetric === "ef") {
-    minVal = 1.2;
-    maxVal = 3.0;
     unitLabel = "";
-    gridValues = [3.0, 2.6, 2.2, 1.8, 1.4];
+    gridValues = [5, 4, 3, 1];
+  } else if (chartMetric === "repetition") {
+    minVal = 0;
+    const maxRep = Math.max(1, ...graphPoints.map((p) => p.score));
+    const ceiling = Math.max(4, maxRep <= 4 ? 4 : Math.ceil(maxRep * 1.25));
+    maxVal = ceiling;
+    unitLabel = " lần";
+    const gridVals = [
+      ceiling,
+      Math.round(ceiling * 0.75),
+      Math.round(ceiling * 0.5),
+      Math.round(ceiling * 0.25),
+      0,
+    ];
+    gridValues = Array.from(new Set(gridVals)).sort((a, b) => b - a);
   } else {
     // interval
     minVal = 0;
@@ -753,19 +769,6 @@ export default function SrsWordDetailPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setChartMetric("ef")}
-                    className={cn(
-                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
-                      chartMetric === "ef"
-                        ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
-                        : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                    )}
-                    title="Đánh giá mức độ dễ hay khó nhớ của từ này đối với bạn"
-                  >
-                    Độ dễ ghi nhớ
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setChartMetric("quality")}
                     className={cn(
                       "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
@@ -773,9 +776,22 @@ export default function SrsWordDetailPage() {
                         ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                     )}
-                    title="Điểm chất lượng nhớ từ 0 (quên) đến 5 (thuộc làu)"
+                    title="Đánh giá chất lượng nhớ (Quên, Do dự, Nhớ tốt, Xuất sắc)"
                   >
-                    Điểm đánh giá (0-5đ)
+                    Đánh giá chất lượng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartMetric("repetition")}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
+                      chartMetric === "repetition"
+                        ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
+                        : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    )}
+                    title="Chuỗi số lần ghi nhớ chính xác liên tiếp"
+                  >
+                    Độ nhớ liên tiếp
                   </button>
                 </div>
               </div>
@@ -814,8 +830,8 @@ export default function SrsWordDetailPage() {
                       chartMetric === "interval"
                         ? val >= 21
                         : chartMetric === "quality"
-                        ? val === 3
-                        : val === 2.5;
+                        ? val >= 4
+                        : val >= 3;
                     return (
                       <g key={`grid-line-${val}`}>
                         <line
@@ -836,12 +852,20 @@ export default function SrsWordDetailPage() {
                           x={paddingX - 8}
                           y={y + 3.5}
                           textAnchor="end"
-                          fontSize="9.5"
+                          fontSize="9"
                           fill={isBenchmark ? "#059669" : "#94a3b8"}
                           fontWeight={isBenchmark ? "bold" : "normal"}
-                          fontFamily="monospace"
+                          fontFamily="sans-serif"
                         >
-                          {chartMetric === "ef" ? val.toFixed(1) : val}{unitLabel}
+                          {chartMetric === "quality"
+                            ? val >= 5
+                              ? "Xuất sắc"
+                              : val === 4
+                              ? "Nhớ tốt"
+                              : val === 3
+                              ? "Do dự"
+                              : "Quên"
+                            : `${val}${unitLabel}`}
                         </text>
                       </g>
                     );
@@ -876,6 +900,15 @@ export default function SrsWordDetailPage() {
                         className="cursor-pointer group"
                         onMouseEnter={() => setActivePointIndex(idx)}
                         onMouseLeave={() => setActivePointIndex(null)}
+                        onClick={() => {
+                          setActivePointIndex(idx);
+                          const targetKey = pt.rawEvent?.id || `ev-${idx}`;
+                          setExpandedHistoryId(targetKey);
+                          const el = document.getElementById(`history-event-${targetKey}`);
+                          if (el) {
+                            el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                          }
+                        }}
                       >
                         {isHovered && (
                           <circle
@@ -966,11 +999,11 @@ export default function SrsWordDetailPage() {
           </div>
 
           {/* ── CỘT PHẢI (4 CỘT TRÊN LG/XL): BẢNG LỊCH SỬ CÁC PHIÊN ÔN TẬP KÉO CAO TOÀN TRANG ── */}
-          <div className="lg:col-span-5 xl:col-span-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4.5 shadow-xs flex flex-col justify-between gap-2.5 min-h-[600px]">
+          <div className="lg:col-span-5 xl:col-span-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4.5 shadow-xs flex flex-col justify-start gap-2.5 min-h-[600px]">
             <div className="flex items-center justify-between">
               <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Lịch sử các phiên ôn tập (History)</span>
+                <span>Lịch sử các phiên ôn tập</span>
               </h3>
               <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                 {variation.events.length} mốc ghi nhận
@@ -999,6 +1032,7 @@ export default function SrsWordDetailPage() {
                   return (
                     <div
                       key={eventKey}
+                      id={`history-event-${eventKey}`}
                       onClick={() =>
                         setExpandedHistoryId((prev) =>
                           prev === eventKey ? null : eventKey
@@ -1007,7 +1041,7 @@ export default function SrsWordDetailPage() {
                       className={cn(
                         "p-2.5 sm:p-3 rounded-xl border transition-all cursor-pointer select-none",
                         isExpanded
-                          ? "bg-slate-50 dark:bg-slate-800/80 border-[#5B8267]/60 shadow-2xs"
+                          ? "bg-slate-50 dark:bg-slate-800/80 border-[#5B8267]/60 shadow-2xs ring-2 ring-[#5B8267]/30"
                           : "bg-slate-50/90 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/40"
                       )}
                       title={isExpanded ? "Bấm để thu gọn" : "Bấm để xem đầy đủ thông tin"}
@@ -1052,64 +1086,52 @@ export default function SrsWordDetailPage() {
                               <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                                 {/* Chip 1: Kết quả nhớ */}
                                 {isQuiz ? (
-                                  ev.isPositive ? (
+                                  (ev.quality ?? (ev.isPositive ? 4 : 1)) >= 5 ? (
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+                                      <Sparkles className="w-2.5 h-2.5" />
+                                      <span>Phản xạ xuất sắc</span>
+                                    </span>
+                                  ) : (ev.quality ?? (ev.isPositive ? 4 : 1)) === 4 ? (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/60 dark:border-sky-800/60">
                                       <CheckCircle2 className="w-2.5 h-2.5" />
-                                      <span>Làm đúng ({ev.quality ?? 4}/5đ)</span>
+                                      <span>Nhớ tốt</span>
+                                    </span>
+                                  ) : (ev.quality ?? (ev.isPositive ? 4 : 1)) === 3 ? (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
+                                      <AlertCircle className="w-2.5 h-2.5" />
+                                      <span>Nhớ chậm / Do dự</span>
                                     </span>
                                   ) : (
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60">
                                       <XCircle className="w-2.5 h-2.5" />
-                                      <span>Làm sai ({ev.quality ?? 1}/5đ)</span>
+                                      <span>Chưa nhớ (Quên)</span>
                                     </span>
                                   )
                                 ) : isFlashcard ? (
                                   (ev.quality ?? 3) >= 5 ? (
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
                                       <Sparkles className="w-2.5 h-2.5" />
-                                      <span>Nhớ rất dễ (5/5đ)</span>
+                                      <span>Phản xạ xuất sắc</span>
                                     </span>
                                   ) : (ev.quality ?? 3) === 4 ? (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/60 dark:border-sky-800/60">
                                       <CheckCircle2 className="w-2.5 h-2.5" />
-                                      <span>Nhớ tốt (4/5đ)</span>
+                                      <span>Nhớ tốt</span>
                                     </span>
                                   ) : (ev.quality ?? 3) === 3 ? (
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
                                       <AlertCircle className="w-2.5 h-2.5" />
-                                      <span>Khá khó nhớ (3/5đ)</span>
+                                      <span>Nhớ chậm / Do dự</span>
                                     </span>
                                   ) : (
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60">
                                       <XCircle className="w-2.5 h-2.5" />
-                                      <span>Đã quên (1/5đ)</span>
+                                      <span>Chưa nhớ (Quên)</span>
                                     </span>
                                   )
                                 ) : (
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
                                     <span>Từ mới lưu</span>
-                                  </span>
-                                )}
-
-                                {/* Chip 2: Hạn ôn lại */}
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
-                                  <Clock className="w-2.5 h-2.5 text-slate-400" />
-                                  <span>Ôn lại sau {ev.newIntervalDays} ngày</span>
-                                </span>
-
-                                {/* Chip 3: Mức độ ghi nhớ của từ */}
-                                {typeof ev.easinessFactor === "number" && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700">
-                                    <span>
-                                      Độ dễ:{" "}
-                                      <b className="text-slate-800 dark:text-slate-200 font-bold">
-                                        {ev.easinessFactor >= 2.6
-                                          ? "Dễ nhớ"
-                                          : ev.easinessFactor >= 2.2
-                                          ? "Vừa phải"
-                                          : "Khá khó"}
-                                      </b>
-                                    </span>
                                   </span>
                                 )}
                               </div>
@@ -1188,23 +1210,23 @@ export default function SrsWordDetailPage() {
                           </p>
 
                           {/* Bảng chỉ số tóm tắt thân thiện */}
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
                             <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
                               <span className="text-[10px] text-slate-400 block">Đánh giá nhớ</span>
-                              <span className="text-xs font-bold font-mono text-slate-800 dark:text-slate-200">
-                                {ev.quality ?? 0}/5 điểm
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                {(ev.quality ?? 3) >= 5
+                                  ? "Xuất sắc"
+                                  : (ev.quality ?? 3) === 4
+                                  ? "Nhớ tốt"
+                                  : (ev.quality ?? 3) === 3
+                                  ? "Do dự"
+                                  : "Quên"}
                               </span>
                             </div>
                             <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
                               <span className="text-[10px] text-slate-400 block">Giãn cách ôn</span>
                               <span className="text-xs font-bold font-mono text-slate-800 dark:text-slate-200">
                                 {ev.newIntervalDays} ngày
-                              </span>
-                            </div>
-                            <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
-                              <span className="text-[10px] text-slate-400 block">Độ dễ từ</span>
-                              <span className="text-xs font-bold font-mono text-slate-800 dark:text-slate-200">
-                                {typeof ev.easinessFactor === "number" ? ev.easinessFactor.toFixed(2) : "2.50"}
                               </span>
                             </div>
                             <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
