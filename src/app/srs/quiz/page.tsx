@@ -1047,6 +1047,7 @@ function SrsQuizContent() {
   const isSubmittingRef = useRef<boolean>(false);
   const hasSubmittedRef = useRef<boolean>(false);
   const isTrappingBackRef = useRef<boolean>(false);
+  const isRestartingRef = useRef<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showConfirmSubmitModal, setShowConfirmSubmitModal] = useState<boolean>(false);
@@ -1174,6 +1175,7 @@ function SrsQuizContent() {
 
       // NẾU BÀI THI ĐÃ HOÀN THÀNH: Tải kết quả và hiển thị trực tiếp màn hình tổng kết QuizSummary (không redirect /srs)
       if (res?.status === "Completed") {
+        if (isRestartingRef.current) return false;
         try {
           const finishedResult = await srsApi.getAttemptResult(idToResume);
           if (finishedResult) {
@@ -1334,6 +1336,7 @@ function SrsQuizContent() {
   // 1. Khởi tạo đề thi Quiz từ Backend qua SRS 2.0 (POST /api/srs/quizzes)
   const initQuizAttempt = useCallback(
     async (forceNew: boolean = false, overrideCardIds?: string[]) => {
+      if (isRestartingRef.current) return;
       if (!forceNew && (isInitializingRef.current || hasSubmittedRef.current || isCompleted)) return;
       if (forceNew) {
         hasSubmittedRef.current = false;
@@ -1705,12 +1708,14 @@ function SrsQuizContent() {
 
   const initKey = `${wordsParam || ""}_${modeParam || ""}_${attemptIdParam || ""}`;
   useEffect(() => {
+    if (isRestartingRef.current) return;
     if (hasSubmittedRef.current || isCompleted) return;
+    if (searchParams.get("completed") === "true") return;
     if (attemptIdParam && activeAttemptIdRef.current === attemptIdParam) return;
     if (hasInitiatedRef.current === initKey) return;
     hasInitiatedRef.current = initKey;
     initQuizAttempt();
-  }, [initQuizAttempt, initKey, attemptIdParam, isCompleted]);
+  }, [initQuizAttempt, initKey, attemptIdParam, isCompleted, searchParams]);
 
   // Hiệu ứng đếm ngược đồng hồ 60 phút theo thời gian thực (tránh lệch khi chuyển tab/sleep)
   useEffect(() => {
@@ -1924,9 +1929,17 @@ function SrsQuizContent() {
       const MAX_POLLS = 12; // ~30s
 
       const pollEvaluation = async () => {
+        if (isRestartingRef.current || !hasSubmittedRef.current) {
+          aiEvalPollTimerRef.current = null;
+          return;
+        }
         pollCount += 1;
         try {
           const refreshed = await srsApi.getAttemptResult(targetAttemptId);
+          if (isRestartingRef.current || !hasSubmittedRef.current) {
+            aiEvalPollTimerRef.current = null;
+            return;
+          }
           const isDead =
             (refreshed as any).status === "Expired" ||
             (refreshed as any).status === "Canceled" ||
@@ -2377,6 +2390,9 @@ function SrsQuizContent() {
 
   // 8. Làm lại bài thi qua API chuẩn SRS 2.0 (POST /api/srs/quizzes/{quizId}/retry)
   const handleRestart = async () => {
+    if (isRestartingRef.current) return;
+    isRestartingRef.current = true;
+
     // Thu thập danh sách ID các từ vựng của bài thi hiện tại để nếu retry theo quizId thất bại
     // thì hệ thống sẽ làm lại đúng các từ này thay vì tự động quét toàn bộ 23 từ đến hạn trong sổ tay!
     const currentCardIds = Array.from(
@@ -2389,7 +2405,8 @@ function SrsQuizContent() {
     );
 
     if (!attemptId && !quizId) {
-      initQuizAttempt(true, currentCardIds);
+      await initQuizAttempt(true, currentCardIds);
+      isRestartingRef.current = false;
       return;
     }
 
@@ -2426,6 +2443,7 @@ function SrsQuizContent() {
       const retryAttemptId = newAttempt.id;
 
       activeAttemptIdRef.current = retryAttemptId;
+      hasInitiatedRef.current = `${wordsParam || ""}_${modeParam || ""}_${retryAttemptId}`;
       clearPendingQuizLaunch();
       sanitizeSrsQuizUrl(retryAttemptId);
       setAttemptId(retryAttemptId);
@@ -2437,7 +2455,15 @@ function SrsQuizContent() {
         localStorage.setItem("srs_active_attempt_id", retryAttemptId);
         sessionStorage.setItem("srs_active_attempt_id", retryAttemptId);
         localStorage.setItem("srs_active_quiz_snapshot", JSON.stringify(newAttempt));
+        const url = new URL(window.location.href);
+        url.searchParams.delete("completed");
+        url.searchParams.set("attemptId", retryAttemptId);
+        window.history.replaceState({}, "", url.toString());
       }
+      try {
+        router.replace(`/srs/quiz?attemptId=${retryAttemptId}`);
+      } catch {}
+
       const candidateIds = (newAttempt.questions || [])
         .map((q: any) => q.savedItemId || q.itemId)
         .filter(Boolean) as string[];
@@ -2467,9 +2493,12 @@ function SrsQuizContent() {
       questionActiveStartRef.current = Date.now();
     } catch (err: any) {
       console.warn("Lỗi khi retry theo quizId, tự động tạo lượt làm lại với đúng bộ từ hiện tại:", err);
-      initQuizAttempt(true, currentCardIds);
+      await initQuizAttempt(true, currentCardIds);
     } finally {
       setIsLoadingQuiz(false);
+      setTimeout(() => {
+        isRestartingRef.current = false;
+      }, 350);
     }
   };
 
@@ -3264,6 +3293,7 @@ function SrsQuizContent() {
             onRestart={handleRestart}
             onRefreshEvaluation={handleManualRefreshEvaluation}
             isRefreshingAi={isRefreshingAi}
+            isRestarting={isLoadingQuiz}
           />
         )
       )}

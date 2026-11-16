@@ -27,6 +27,7 @@ interface QuizSummaryProps {
   onRestart: () => void;
   onRefreshEvaluation?: () => void;
   isRefreshingAi?: boolean;
+  isRestarting?: boolean;
   headerExtra?: React.ReactNode;
 }
 
@@ -35,6 +36,7 @@ export function QuizSummary({
   onRestart,
   onRefreshEvaluation,
   isRefreshingAi = false,
+  isRestarting = false,
   headerExtra,
 }: QuizSummaryProps) {
   const {
@@ -577,10 +579,15 @@ export function QuizSummary({
               <button
                 type="button"
                 onClick={onRestart}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs cursor-pointer"
+                disabled={isRestarting}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
               >
-                <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
-                <span>Làm lại Quiz</span>
+                {isRestarting ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />
+                ) : (
+                  <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
+                )}
+                <span>{isRestarting ? "Đang tạo lại..." : "Làm lại Quiz"}</span>
               </button>
 
               <Link
