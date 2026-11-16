@@ -2151,6 +2151,11 @@ export default function SrsUnifiedHubPage() {
                   <span className="text-2xl font-black font-mono leading-none text-emerald-600 dark:text-emerald-400">
                     {animatedMasteryRate}%
                   </span>
+                  {deltas.masteredDiff > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 inline-flex items-center">
+                      +{deltas.masteredDiff}
+                    </span>
+                  )}
                 </div>
 
                 <div className="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mt-1.5">
