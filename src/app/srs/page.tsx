@@ -1074,10 +1074,11 @@ export default function SrsUnifiedHubPage() {
         status: sm2Next.newStatus,
         sm2State: {
           ...item.sm2State,
-          repetitions: sm2Next.repetitions,
-          easeFactor: sm2Next.easinessFactor,
-          retentionScore: sm2Next.retentionScore,
-          intervalDays: sm2Next.intervalDays,
+          repetitions: item.sm2State.repetitions,
+          easeFactor: item.sm2State.easeFactor,
+          lapses: item.sm2State.lapses,
+          retentionScore: item.sm2State.retentionScore,
+          intervalDays: item.sm2State.intervalDays,
           nextReviewDate: sm2Next.dueAt,
         },
       };
@@ -1128,11 +1129,9 @@ export default function SrsUnifiedHubPage() {
           const initialBase = {
             date: todayStr,
             retention: metrics ? Math.round(metrics.trueRetentionRate) : baseRetention,
-            mastered: metrics?.masteredWordsCount ?? rawWords.filter((w) => w.dueStatus === "solidified" || w.sm2State.repetitions >= 3).length,
+            mastered: metrics?.masteredWordsCount ?? rawWords.filter((w) => typeof w.sm2State?.intervalDays === "number" && w.sm2State.intervalDays >= 21).length,
             learning: metrics ? Math.max(0, metrics.totalActiveWords - metrics.masteredWordsCount) : rawWords.filter(
-              (w) =>
-                (w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3 && w.dueStatus !== "solidified") ||
-                (w.sm2State.repetitions === 0 && ((w.sm2State.lapses ?? 0) > 0 || (w.sm2State.easeFactor ?? 2.5) <= 1.3))
+              (w) => (w.sm2State?.intervalDays ?? 0) < 21
             ).length,
             due: metrics?.totalDueCount ?? baseDueWords.length,
             dueCardIds: baseDueWords.map((w) => w.id),
@@ -1429,10 +1428,7 @@ export default function SrsUnifiedHubPage() {
       );
     } else if (activeFilter === "mastered") {
       list = list.filter(
-        (w) =>
-          (typeof w.sm2State?.intervalDays === "number" && w.sm2State.intervalDays >= 21) ||
-          (typeof w.sm2State?.repetitions === "number" && w.sm2State.repetitions >= 3) ||
-          w.dueStatus === "solidified"
+        (w) => typeof w.sm2State?.intervalDays === "number" && w.sm2State.intervalDays >= 21
       );
     }
 
