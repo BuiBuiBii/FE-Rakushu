@@ -1705,40 +1705,16 @@ function SrsHistoryPageContent() {
       setFlashcardSummaryFallback(summaryItem ?? null);
 
       try {
-        if (summaryItem) {
-          if (summaryItem.status === "Completed") {
-            const res = await srsApi.getFlashcardSessionResult(sessionId);
-            if (detailRequestSeqRef.current !== reqId) return;
-            setFlashcardDetail(res);
-          } else {
-            // Kiểu A: Expired / Canceled / InProgress không gọi /result để tránh lỗi NotCompleted
-            try {
-              const res = await srsApi.getFlashcardSession(sessionId);
-              if (detailRequestSeqRef.current !== reqId) return;
-              setFlashcardSessionDetail(res);
-            } catch {
-              // Phiên đã hủy có thể không còn danh sách thẻ từ API; giữ summary fallback
-            }
-          }
-          return;
-        }
-
-        // Deep link (?sessionId=...): kiểm tra status bằng GET .../flashcard-sessions/{id} trước, chỉ gọi /result khi Completed
-        const sessionRes = await srsApi.getFlashcardSession(sessionId);
+        const res = await srsApi.getFlashcardSession(sessionId);
         if (detailRequestSeqRef.current !== reqId) return;
-
-        if (sessionRes.status === "Completed") {
-          const resultRes = await srsApi.getFlashcardSessionResult(sessionId);
-          if (detailRequestSeqRef.current !== reqId) return;
-          setFlashcardDetail(resultRes);
-        } else {
-          setFlashcardSessionDetail(sessionRes);
-        }
+        setFlashcardSessionDetail(res);
       } catch (err) {
         if (detailRequestSeqRef.current !== reqId) return;
-        setDetailError(
-          classifyHistoryError(err, "Không thể tải chi tiết phiên Flashcard.")
-        );
+        if (!summaryItem) {
+          setDetailError(
+            classifyHistoryError(err, "Không thể tải chi tiết phiên Flashcard.")
+          );
+        }
       } finally {
         if (detailRequestSeqRef.current === reqId) {
           setDetailLoading(false);
@@ -2290,7 +2266,9 @@ function SrsHistoryPageContent() {
                       : flashcardSessionDetail || flashcardSummaryFallback
                         ? (flashcardSessionDetail?.status || flashcardSummaryFallback?.status) === "Canceled"
                           ? "Chi tiết phiên Flashcard đã hủy"
-                          : "Chi tiết phiên Flashcard hết hạn"
+                          : (flashcardSessionDetail?.status || flashcardSummaryFallback?.status) === "Expired"
+                            ? "Chi tiết phiên Flashcard hết hạn"
+                            : "Chi tiết phiên Flashcard đã hoàn thành"
                         : "Chi tiết phiên ôn tập Flashcard"}
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -2302,11 +2280,12 @@ function SrsHistoryPageContent() {
                           : `Bắt đầu lúc ${formatDateTime(quizDetail.createdAt)}`
                       : detailKind === "quiz" && (quizSessionDetail || quizSummaryFallback)
                         ? `Bắt đầu lúc ${formatDateTime(quizSessionDetail?.createdAt || quizSummaryFallback?.createdAt)} · Hết hạn ${formatDateTime(quizSessionDetail?.expiresAt || quizSummaryFallback?.expiresAt)}`
-                        : detailKind === "flashcard" && flashcardDetail
-                          ? `Hoàn thành lúc ${formatDateTime(flashcardDetail.completedAt)}`
-                          : detailKind === "flashcard" && (flashcardSessionDetail || flashcardSummaryFallback)
-                            ? `Bắt đầu lúc ${formatDateTime(flashcardSessionDetail?.startedAt || flashcardSessionDetail?.createdAt || flashcardSummaryFallback?.createdAt)} · Hết hạn ${formatDateTime(flashcardSessionDetail?.expiresAt || flashcardSummaryFallback?.expiresAt)}`
-                            : "Đang tải chi tiết..."}
+
+                        : detailKind === "flashcard" && (flashcardSessionDetail || flashcardSummaryFallback)
+                          ? (flashcardSessionDetail?.status || flashcardSummaryFallback?.status) === "Completed" && (flashcardSessionDetail?.completedAt || flashcardSummaryFallback?.completedAt)
+                            ? `Hoàn thành lúc ${formatDateTime(flashcardSessionDetail?.completedAt || flashcardSummaryFallback?.completedAt)}`
+                            : `Bắt đầu lúc ${formatDateTime(flashcardSessionDetail?.startedAt || flashcardSessionDetail?.createdAt || flashcardSummaryFallback?.createdAt)} · Hết hạn ${formatDateTime(flashcardSessionDetail?.expiresAt || flashcardSummaryFallback?.expiresAt)}`
+                          : "Đang tải chi tiết..."}
                   </p>
                 </div>
               </div>
@@ -2648,157 +2627,6 @@ function SrsHistoryPageContent() {
                     </>
                   );
                 })()
-              ) : detailKind === "flashcard" && flashcardDetail ? (
-                (() => {
-                  const totalRated = Math.max(
-                    1,
-                    flashcardDetail.easyCount +
-                      flashcardDetail.hardCount +
-                      flashcardDetail.forgotCount
-                  );
-                  const easyPct = Math.round(
-                    (flashcardDetail.easyCount / totalRated) * 100
-                  );
-                  const hardPct = Math.round(
-                    (flashcardDetail.hardCount / totalRated) * 100
-                  );
-                  const forgotPct = Math.max(0, 100 - easyPct - hardPct);
-
-                  return (
-                    <>
-                      {/* Tổng quan Flashcard */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                            Tổng số thẻ
-                          </p>
-                          <p className="text-xl font-black text-slate-900 dark:text-slate-100">
-                            {flashcardDetail.totalItems}
-                          </p>
-                        </div>
-                        <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 p-3">
-                          <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                            Nhớ dễ (Easy)
-                          </p>
-                          <p className="text-xl font-black text-emerald-700 dark:text-emerald-300">
-                            {flashcardDetail.easyCount}
-                          </p>
-                        </div>
-                        <div className="rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-3">
-                          <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                            Hơi khó (Hard)
-                          </p>
-                          <p className="text-xl font-black text-amber-700 dark:text-amber-300">
-                            {flashcardDetail.hardCount}
-                          </p>
-                        </div>
-                        <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 p-3">
-                          <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                            Quên (Forgot)
-                          </p>
-                          <p className="text-xl font-black text-rose-700 dark:text-rose-300">
-                            {flashcardDetail.forgotCount}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Thanh tóm tắt phân bố đánh giá */}
-                      <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 p-3 space-y-2">
-                        <div className="w-full h-2.5 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex">
-                          {flashcardDetail.easyCount > 0 && (
-                            <div
-                              className="h-full bg-emerald-500 transition-all"
-                              style={{
-                                width: `${(flashcardDetail.easyCount / totalRated) * 100}%`,
-                              }}
-                              title={`Nhớ dễ: ${flashcardDetail.easyCount}`}
-                            />
-                          )}
-                          {flashcardDetail.hardCount > 0 && (
-                            <div
-                              className="h-full bg-amber-500 transition-all"
-                              style={{
-                                width: `${(flashcardDetail.hardCount / totalRated) * 100}%`,
-                              }}
-                              title={`Hơi khó: ${flashcardDetail.hardCount}`}
-                            />
-                          )}
-                          {flashcardDetail.forgotCount > 0 && (
-                            <div
-                              className="h-full bg-rose-500 transition-all"
-                              style={{
-                                width: `${(flashcardDetail.forgotCount / totalRated) * 100}%`,
-                              }}
-                              title={`Quên: ${flashcardDetail.forgotCount}`}
-                            />
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          <span className="text-emerald-700 dark:text-emerald-300">
-                            Dễ: {easyPct}%
-                          </span>
-                          <span className="text-amber-700 dark:text-amber-300">
-                            Khó: {hardPct}%
-                          </span>
-                          <span className="text-rose-700 dark:text-rose-300">
-                            Quên: {forgotPct}%
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Danh sách từng từ */}
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            Kết quả từng thẻ ({flashcardDetail.results?.length ?? 0})
-                          </h3>
-                        </div>
-                        {(flashcardDetail.results ?? []).map((card) => {
-                          const ratingBadge = getRatingBadge(card.rating);
-                          return (
-                            <Link
-                              key={card.savedItemId}
-                              href={`/srs/detail/${encodeURIComponent(card.savedItemId)}`}
-                              className="w-full text-left rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 hover:border-[#5B8267]/60 hover:bg-[#5B8267]/4 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-colors group"
-                            >
-                              <div className="space-y-0.5">
-                                <div className="flex items-baseline gap-2">
-                                  <span className="text-base font-black text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
-                                    {card.expression || "--"}
-                                  </span>
-                                  {card.reading && (
-                                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                                      ({card.reading})
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-xs text-slate-600 dark:text-slate-300">
-                                  {card.meaning || "--"}
-                                </p>
-                              </div>
-
-                              <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span
-                                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${ratingBadge.className}`}
-                                  >
-                                    {ratingBadge.label}
-                                  </span>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                                  <span className="inline-flex items-center gap-1">
-                                    <Calendar className="w-3 h-3" />
-                                    Hẹn ôn: {formatDateTime(card.nextDueAt)}
-                                  </span>
-                                </div>
-                              </div>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </>
-                  );
-                })()
               ) : detailKind === "quiz" && (quizSessionDetail || quizSummaryFallback) ? (
                 (() => {
                   const status =
@@ -2938,8 +2766,9 @@ function SrsHistoryPageContent() {
                   const status =
                     flashcardSessionDetail?.status ||
                     flashcardSummaryFallback?.status ||
-                    "Expired";
+                    "Completed";
                   const badge = getStatusBadge(status);
+                  const isCompleted = status === "Completed";
                   const cards =
                     flashcardSessionDetail?.cards ??
                     flashcardSessionDetail?.items ??
@@ -2954,6 +2783,18 @@ function SrsHistoryPageContent() {
                   const expiresAt =
                     flashcardSessionDetail?.expiresAt ||
                     flashcardSummaryFallback?.expiresAt;
+                  const completedAt =
+                    flashcardSessionDetail?.completedAt ||
+                    flashcardSummaryFallback?.completedAt;
+
+                  const easyCount = cards.filter((c) => c.rating === "Easy").length;
+                  const hardCount = cards.filter((c) => c.rating === "Hard").length;
+                  const forgotCount = cards.filter((c) => c.rating === "Forgot").length;
+                  const unratedCount = cards.filter((c) => !c.rating).length;
+                  const totalRated = Math.max(1, easyCount + hardCount + forgotCount);
+                  const easyPct = Math.round((easyCount / totalRated) * 100);
+                  const hardPct = Math.round((hardCount / totalRated) * 100);
+                  const forgotPct = Math.max(0, 100 - easyPct - hardPct);
 
                   return (
                     <>
@@ -2965,7 +2806,13 @@ function SrsHistoryPageContent() {
                           {badge.label}
                         </span>
                         <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          Lịch SM-2 của thẻ từ vựng chưa chấm dứt điểm được bảo toàn
+                          {isCompleted
+                            ? unratedCount > 0
+                              ? "Các thẻ đã đánh giá được cập nhật lịch SM-2. Thẻ chưa đánh giá được giữ nguyên lịch."
+                              : "Tất cả các thẻ trong phiên đã được đánh giá và cập nhật lịch SM-2."
+                            : status === "Canceled"
+                            ? "Lịch SM-2 của thẻ từ vựng chưa chấm dứt điểm được bảo toàn"
+                            : "Phiên hết hạn: Các thẻ đã đánh giá được cập nhật lịch SM-2, thẻ chưa làm được bảo toàn"}
                         </span>
                       </div>
 
@@ -2988,13 +2835,88 @@ function SrsHistoryPageContent() {
                         </div>
                         <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
                           <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                            Thời hạn phiên
+                            {isCompleted ? "Thời gian hoàn thành" : "Thời hạn phiên"}
                           </p>
                           <p className="text-xs font-bold text-slate-700 dark:text-slate-200 mt-1.5">
-                            {formatDateTime(expiresAt)}
+                            {formatDateTime(isCompleted ? (completedAt || expiresAt) : expiresAt)}
                           </p>
                         </div>
                       </div>
+
+                      {/* Phân bố đánh giá nếu có thẻ đã đánh giá */}
+                      {completedItems > 0 && (
+                        <>
+                          <div className="grid grid-cols-3 gap-3">
+                            <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 p-3">
+                              <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                                Nhớ dễ (Easy)
+                              </p>
+                              <p className="text-xl font-black text-emerald-700 dark:text-emerald-300">
+                                {easyCount}
+                              </p>
+                            </div>
+                            <div className="rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-3">
+                              <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                                Hơi khó (Hard)
+                              </p>
+                              <p className="text-xl font-black text-amber-700 dark:text-amber-300">
+                                {hardCount}
+                              </p>
+                            </div>
+                            <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 p-3">
+                              <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                                Quên (Forgot)
+                              </p>
+                              <p className="text-xl font-black text-rose-700 dark:text-rose-300">
+                                {forgotCount}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 p-3 space-y-2">
+                            <div className="w-full h-2.5 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex">
+                              {easyCount > 0 && (
+                                <div
+                                  className="h-full bg-emerald-500 transition-all"
+                                  style={{
+                                    width: `${(easyCount / totalRated) * 100}%`,
+                                  }}
+                                  title={`Nhớ dễ: ${easyCount}`}
+                                />
+                              )}
+                              {hardCount > 0 && (
+                                <div
+                                  className="h-full bg-amber-500 transition-all"
+                                  style={{
+                                    width: `${(hardCount / totalRated) * 100}%`,
+                                  }}
+                                  title={`Hơi khó: ${hardCount}`}
+                                />
+                              )}
+                              {forgotCount > 0 && (
+                                <div
+                                  className="h-full bg-rose-500 transition-all"
+                                  style={{
+                                    width: `${(forgotCount / totalRated) * 100}%`,
+                                  }}
+                                  title={`Quên: ${forgotCount}`}
+                                />
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                              <span className="text-emerald-700 dark:text-emerald-300">
+                                Dễ: {easyPct}%
+                              </span>
+                              <span className="text-amber-700 dark:text-amber-300">
+                                Khó: {hardPct}%
+                              </span>
+                              <span className="text-rose-700 dark:text-rose-300">
+                                Quên: {forgotPct}%
+                              </span>
+                            </div>
+                          </div>
+                        </>
+                      )}
 
                       {cards.length > 0 ? (
                         <div className="space-y-2.5">
