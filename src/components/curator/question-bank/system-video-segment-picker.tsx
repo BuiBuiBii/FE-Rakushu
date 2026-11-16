@@ -560,16 +560,11 @@ export function SystemVideoSegmentPicker({
                   ? "Đoạn Video ngữ cảnh (VIDEO_CLOZE)"
                   : "Đoạn Audio hội thoại (AUDIO_DICTATION)"}
               </span>
-              {mediaType === "AUDIO" && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded font-normal bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-                  Ẩn khung hình video
-                </span>
-              )}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {mediaType === "VIDEO"
                 ? "Xem video bài học để chọn từ điền vào phụ đề đục lỗ ( ? )"
-                : "Nghe âm thanh để gõ lại từ vựng (Khung hình bị che để người học chỉ luyện nghe)"}
+                : "Nghe âm thanh câu thoại để gõ lại từ vựng chính xác"}
             </p>
           </div>
         </div>
@@ -713,17 +708,9 @@ export function SystemVideoSegmentPicker({
 
                   {/* Thông tin Audio & Thanh tiến trình */}
                   <div className="flex-1 min-w-0 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-teal-400">
-                        <Headphones className="w-3.5 h-3.5" />
-                        <span>Audio luyện nghe</span>
-                        <span className="text-[10px] font-normal text-slate-400">
-                          (Khung hình video đã được che)
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-mono font-medium text-teal-400/80">
-                        {Math.round(previewProgress)}%
-                      </span>
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-teal-400">
+                      <Headphones className="w-3.5 h-3.5" />
+                      <span>Audio luyện nghe</span>
                     </div>
 
                     {/* Thanh tiến trình */}

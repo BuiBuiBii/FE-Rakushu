@@ -37,8 +37,11 @@ interface SrsWordBentoGridProps {
   onPracticeFlashcard?: (word: SavedSrsWord) => void;
   onPracticeQuiz?: (word: SavedSrsWord) => void;
   onOpenDetail?: (word: SavedSrsWord) => void;
-  sortCycleOrder: "asc" | "desc";
-  onToggleCycleSort: () => void;
+  sortBy?: "saved" | "due" | "leech" | "alphabetical";
+  sortOrder?: "asc" | "desc";
+  onToggleSortOrder?: () => void;
+  sortCycleOrder?: "asc" | "desc";
+  onToggleCycleSort?: () => void;
   isDueOnlyTab?: boolean;
   pageSize?: number;
   onPageSizeChange?: (size: number) => void;
@@ -93,6 +96,8 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
   onPracticeQuiz,
 }) => {
   const reps = word.sm2State?.repetitions ?? 0;
+  const lapses = word.sm2State?.lapses ?? 0;
+  const isNewWord = reps === 0 && lapses === 0;
   const intervalDays =
     typeof word.sm2State?.intervalDays === "number"
       ? word.sm2State.intervalDays
@@ -101,7 +106,6 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
       : 1;
   const easeFactor = word.sm2State?.easeFactor ?? 2.5;
   const retentionScore = word.sm2State?.retentionScore ?? 20;
-  const hasLapsed = word.tags?.includes("Cần củng cố") || easeFactor <= 1.3;
 
   const lessonInfo = formatVideoLessonTitle(word.videoTitle);
   const firstClip = word.videoClips?.[0];
@@ -120,17 +124,17 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
     }
   };
 
-  // Màu viền và màu nền thẻ theo cấp độ khẩn cấp
+  // Màu viền và màu nền thẻ theo 4 cấp độ: Quá hạn (đỏ), Cần ôn hôm nay (vàng), Đang học (xanh tím), Đã học (xanh lá)
   let borderTheme =
-    "border-indigo-200/90 dark:border-indigo-800/60 bg-white dark:bg-slate-900";
+    "border-indigo-200/90 dark:border-indigo-800/70 bg-indigo-50/15 dark:bg-indigo-950/10";
   let statusBadge = (
-    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
-      <Clock className="w-2.5 h-2.5 text-indigo-500" />
-      <span>{word.dueText || "Đang học"}</span>
+    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-100/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
+      <Clock className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
+      <span>{word.dueText || "Còn 1 ngày"}</span>
     </span>
   );
 
-  if (word.dueStatus === "overdue" || hasLapsed) {
+  if (word.dueStatus === "overdue") {
     borderTheme =
       "border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/10";
     statusBadge = (
@@ -145,16 +149,25 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
     statusBadge = (
       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0">
         <Flame className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
-        <span>Cần ôn</span>
+        <span>Tới hạn</span>
       </span>
     );
   } else if (word.dueStatus === "solidified" || reps >= 3) {
     borderTheme =
       "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/20 dark:bg-emerald-950/10";
     statusBadge = (
-      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0">
-        <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
-        <span>{word.dueText || `Ôn tập (${intervalDays}d)`}</span>
+      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0">
+        <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
+        <span>{word.dueText || "Đã học"}</span>
+      </span>
+    );
+  } else {
+    borderTheme =
+      "border-indigo-200/90 dark:border-indigo-800/70 bg-indigo-50/15 dark:bg-indigo-950/10";
+    statusBadge = (
+      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-100/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
+        <Clock className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
+        <span>{word.dueText || "Còn 1 ngày"}</span>
       </span>
     );
   }
@@ -168,7 +181,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
           : borderTheme
       }`}
     >
-      {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox + STT (bên trái), Chu kỳ + % Độ nhớ (bên phải cân đối) */}
+      {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox (trái), Tag cảnh báo nếu cần củng cố (phải) */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
@@ -187,6 +200,14 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
             {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
           </button>
         </div>
+
+        {/* Nếu từ cần củng cố gấp */}
+        {(word.tags?.includes("Cần củng cố") || lapses >= 8) && (
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
+            <Flame className="w-2.5 h-2.5 fill-current" />
+            <span>Cần củng cố</span>
+          </span>
+        )}
       </div>
 
       {/* PHẦN 2 - THÂN THẺ NGANG: CHỮ + NGHĨA (TRÁI) VÀ VIDEO (PHẢI) CÙNG 1 HÀNG */}
@@ -255,10 +276,18 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
         </div>
       </div>
 
-      {/* PHẦN 3 - HÀNG ĐÁY: Status Badge bên trái + Nút Mở Modal Detail bên phải */}
+      {/* PHẦN 3 - HÀNG ĐÁY: Status Badge + Chỉ số Rep/Lap bên trái + Nút Mở Modal Detail bên phải */}
       <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
-        <div className="min-w-0">
+        <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
           {statusBadge}
+          <span
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 whitespace-nowrap shrink-0"
+            title={`Chu kỳ ôn thành công: ${reps} • Số lần quên: ${lapses}`}
+          >
+            <span>Rep: {reps}</span>
+            <span className="opacity-40">•</span>
+            <span>Lap: {lapses}</span>
+          </span>
         </div>
 
         {/* Nút bấm chuyển sang trang riêng Detail có Biểu đồ Graph SM-2 */}
@@ -287,6 +316,9 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   onPracticeFlashcard,
   onPracticeQuiz,
   onOpenDetail,
+  sortBy,
+  sortOrder,
+  onToggleSortOrder,
   sortCycleOrder,
   onToggleCycleSort,
   isDueOnlyTab = false,
@@ -295,6 +327,24 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
 }) => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [internalPageSize, setInternalPageSize] = useState<number>(DEFAULT_CARDS_PER_PAGE);
+
+  const currentSortBy = sortBy ?? (isDueOnlyTab ? "due" : "saved");
+  const currentSortOrder = sortOrder ?? sortCycleOrder ?? (currentSortBy === "due" || currentSortBy === "alphabetical" ? "asc" : "desc");
+  const handleToggleSort = onToggleSortOrder ?? onToggleCycleSort;
+
+  const dynamicSortLabel = useMemo(() => {
+    switch (currentSortBy) {
+      case "due":
+        return `Sắp xếp: ${currentSortOrder === "asc" ? "Gấp → Xa" : "Xa → Gấp"}`;
+      case "leech":
+        return `Sắp xếp: ${currentSortOrder === "desc" ? "Khó → Dễ" : "Dễ → Khó"}`;
+      case "alphabetical":
+        return `Sắp xếp: ${currentSortOrder === "asc" ? "A → Z" : "Z → A"}`;
+      case "saved":
+      default:
+        return `Sắp xếp: ${currentSortOrder === "desc" ? "Mới nhất → Cũ" : "Cũ → Mới nhất"}`;
+    }
+  }, [currentSortBy, currentSortOrder]);
 
   const pageSize = propPageSize ?? internalPageSize;
 
@@ -328,7 +378,7 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
           <span className="text-slate-400 dark:text-slate-500 font-medium">Màu thẻ:</span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-            <span>Quá hạn / Hay quên</span>
+            <span>Quá hạn</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
@@ -336,11 +386,11 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-            <span>Từ mới / Đang học</span>
+            <span>Đang học</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span>Đã thuộc</span>
+            <span>Đã học</span>
           </span>
         </div>
 
@@ -372,20 +422,12 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
 
           <button
             type="button"
-            onClick={onToggleCycleSort}
+            onClick={handleToggleSort}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B8267] hover:text-[#5B8267] transition-colors cursor-pointer shadow-2xs"
-            title={
-              isDueOnlyTab
-                ? "Đảo chiều sắp xếp theo mức độ khẩn cấp"
-                : "Đảo chiều sắp xếp theo thời gian lưu"
-            }
+            title="Đảo chiều sắp xếp danh sách"
           >
-            <span>
-              {isDueOnlyTab
-                ? `Ưu tiên: ${sortCycleOrder === "asc" ? "Gấp ➔ Xa" : "Xa ➔ Gấp"}`
-                : `Sắp xếp: ${sortCycleOrder === "asc" ? "Mới nhất ➔ Cũ" : "Cũ ➔ Mới nhất"}`}
-            </span>
-            {sortCycleOrder === "asc" ? (
+            <span>{dynamicSortLabel}</span>
+            {currentSortOrder === "asc" ? (
               <ArrowDownWideNarrow className="w-3.5 h-3.5 text-[#5B8267]" />
             ) : (
               <ArrowUpNarrowWide className="w-3.5 h-3.5 text-[#5B8267]" />

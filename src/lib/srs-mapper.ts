@@ -52,7 +52,7 @@ export function mapSrsCardToSavedWord(
 
   if (!isCardActive) {
     dueStatus = "learning";
-    dueText = "Tạm ngưng ôn tập";
+    dueText = "Tạm ngưng";
   } else if (hasDueAt && dueDate.getTime() < startOfToday) {
     dueStatus = "overdue";
     const diffDays = Math.max(
@@ -62,19 +62,14 @@ export function mapSrsCardToSavedWord(
     dueText = `Quá hạn ${diffDays} ngày`;
   } else if (isDue) {
     dueStatus = "due_today";
-    dueText = "Đến hạn ôn hôm nay";
+    dueText = "Tới hạn";
   } else if (hasDueAt) {
     const daysLeft = Math.max(
       1,
       Math.ceil((dueDate.getTime() - startOfToday) / dayMs)
     );
-    if (isMastered) {
-      dueStatus = "solidified";
-      dueText = daysLeft === 1 ? "Hẹn ôn ngày mai" : `Còn ${daysLeft} ngày`;
-    } else {
-      dueStatus = "learning";
-      dueText = daysLeft === 1 ? "Hẹn ôn ngày mai" : `Còn ${daysLeft} ngày`;
-    }
+    dueStatus = "learning";
+    dueText = `Còn ${daysLeft} ngày`;
   }
 
   // Ước lượng retention score dựa trên trạng thái SM-2 chuẩn (khi xem chi tiết có đủ số liệu)
@@ -225,6 +220,7 @@ export function mapSrsCardToSavedWord(
       easeFactor: cardEf,
       intervalDays: cardInterval,
       retentionScore: retentionScore,
+      lapses: cardLapses,
       nextReviewDate: card.dueAt || undefined,
     },
     isDue,

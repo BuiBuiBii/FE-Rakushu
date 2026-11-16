@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Clock,
   Eye,
+  Gauge,
   Headphones,
   Layers,
   Loader2,
@@ -29,6 +30,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type {
@@ -680,28 +682,6 @@ function QuestionAudioPlayer({
       });
   };
 
-  const handleReplay = () => {
-    if (!audioRef.current) return;
-    const player = audioRef.current;
-
-    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-    player.currentTime = startSec;
-    setProgress(0);
-    player.playbackRate = speed;
-
-    player
-      .play()
-      .then(() => {
-        setIsPlaying(true);
-        setIsBuffering(false);
-        onPlay?.(player);
-      })
-      .catch(() => {
-        setIsPlaying(false);
-        setIsBuffering(false);
-      });
-  };
-
   const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
@@ -714,7 +694,14 @@ function QuestionAudioPlayer({
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3 shadow-md flex flex-col gap-2 select-none">
+    <div
+      className={cn(
+        "w-full max-w-md rounded-2xl border transition-all duration-200 select-none shadow-sm p-3.5 sm:p-4",
+        isPlaying
+          ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-2 ring-[#5B8267]/20"
+          : "border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95"
+      )}
+    >
       {/* HTML5 video element ẩn dùng để phát trực tiếp cả MP4 video và file Audio mà không bị lỗi container */}
       <video
         ref={audioRef}
@@ -734,68 +721,41 @@ function QuestionAudioPlayer({
         onEnded={handleEnded}
       />
 
-      {/* Header bar: Badge & Khoảng thời gian phân đoạn */}
-      <div className="flex items-center justify-between text-xs text-slate-300">
-        <div className="flex items-center gap-1.5 font-bold text-emerald-400">
-          <Headphones className="w-3.5 h-3.5" />
-          <span>Audio câu thoại</span>
-        </div>
-        {rawEndSec != null && (
-          <div className="flex items-center gap-2 font-mono text-[11px] text-slate-400">
-            <span>
-              Đoạn từ vựng: {formatHistoryMediaSeconds(startSec)} - {formatHistoryMediaSeconds(rawEndSec)}
-            </span>
-          </div>
-        )}
-      </div>
-
       {/* Controls row */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-3">
         {/* Nút Play / Pause */}
         <button
           type="button"
           onClick={handleTogglePlay}
           disabled={isBuffering}
-          className="w-10 h-10 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white flex items-center justify-center transition-transform active:scale-95 shadow-md cursor-pointer shrink-0"
+          className={cn(
+            "w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center transition-transform active:scale-95 shadow-md cursor-pointer shrink-0",
+            isPlaying
+              ? "bg-[#5B8267] text-white animate-pulse"
+              : "bg-[#5B8267] hover:bg-[#4a6b54] text-white"
+          )}
           title={isPlaying ? "Tạm dừng" : "Phát phân đoạn"}
         >
           {isBuffering ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="w-5 h-5 animate-spin" />
           ) : isPlaying ? (
-            <Pause className="w-4 h-4 fill-current" />
+            <Pause className="w-5 h-5 fill-current" />
           ) : (
-            <Play className="w-4 h-4 fill-current ml-0.5" />
+            <Play className="w-5 h-5 fill-current ml-0.5" />
           )}
         </button>
 
-        {/* Nút Replay */}
-        <button
-          type="button"
-          onClick={handleReplay}
-          className="w-8 h-8 rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
-          title="Phát lại từ đầu phân đoạn"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-        </button>
-
-        {/* Segment Progress Bar (Chỉ hiển thị và chạy từ 0% đến 100% của đúng phân đoạn câu hỏi) */}
-        <div
-          className="flex-1 flex flex-col justify-center gap-1 min-w-0 cursor-pointer"
-          onClick={handleSeek}
-          title="Bấm để tua trong phân đoạn"
-        >
-          <div className="h-2 w-full rounded-full bg-slate-800 border border-slate-700 overflow-hidden relative">
+        {/* Thanh Tiến Trình (Progress Bar mượt mà, có thể click tua) */}
+        <div className="flex-1 flex flex-col justify-center min-w-0">
+          <div
+            onClick={handleSeek}
+            className="group/seek h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative border border-slate-200/80 dark:border-slate-700/80 cursor-pointer flex items-center p-0.5 select-none"
+            title="Click để tua đến đoạn cần nghe"
+          >
             <div
               style={{ width: `${progress}%` }}
-              className="h-full rounded-full bg-[#5B8267] transition-all duration-100 ease-linear shadow-xs"
+              className="h-full rounded-full bg-[#5B8267] transition-all duration-75 ease-linear shadow-xs relative"
             />
-          </div>
-          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-            <span>{formatHistoryMediaSeconds(startSec)}</span>
-            <span className="text-emerald-400 font-semibold">
-              {isPlaying ? "Đang phát đoạn..." : "Nhấn Play để nghe"}
-            </span>
-            <span>{rawEndSec != null ? formatHistoryMediaSeconds(rawEndSec) : ""}</span>
           </div>
         </div>
 
@@ -807,10 +767,16 @@ function QuestionAudioPlayer({
             setSpeed(next);
             if (audioRef.current) audioRef.current.playbackRate = next;
           }}
-          className="px-2 py-1 rounded-lg text-[11px] font-bold font-mono border border-slate-700 bg-slate-800 text-slate-300 hover:border-[#5B8267] transition-colors shrink-0 cursor-pointer"
+          className={cn(
+            "px-2.5 py-1 rounded-xl text-xs font-bold font-mono border transition-colors cursor-pointer flex items-center gap-1 shrink-0",
+            speed === 0.75
+              ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700"
+              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]"
+          )}
           title="Đổi tốc độ nghe (1.0x / 0.75x)"
         >
-          {speed}x
+          <Gauge className="w-3.5 h-3.5 text-[#5B8267]" />
+          <span>{speed}x</span>
         </button>
       </div>
     </div>

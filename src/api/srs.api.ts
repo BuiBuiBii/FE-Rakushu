@@ -49,6 +49,7 @@ import {
   UpdateBankQuestionPayload,
   GetBankQuestionsParams,
   BankQuestionStatsDto,
+  SrsQuestionTypeDto,
 } from "@/types/srs-api";
 import { resolveVideoIdFromLesson } from "@/services/video-thumbnail-service";
 
@@ -278,6 +279,21 @@ function normalizeSrsItem(raw: any): SrsItemDto {
     isRevoked: Boolean(raw.isRevoked),
     dueAt: raw.dueAt ?? "",
     savedAt: raw.savedAt || raw.createdAt || raw.dueAt || new Date().toISOString(),
+    repetitions:
+      typeof raw.repetitions === "number"
+        ? raw.repetitions
+        : typeof raw.repetitionTimes === "number"
+        ? raw.repetitionTimes
+        : 0,
+    lapses: typeof raw.lapses === "number" ? raw.lapses : 0,
+    intervalDays:
+      typeof raw.intervalDays === "number" ? raw.intervalDays : 1,
+    easinessFactor:
+      typeof raw.easinessFactor === "number"
+        ? raw.easinessFactor
+        : typeof raw.easeFactor === "number"
+        ? raw.easeFactor
+        : 2.5,
     videoContexts: normalizedVideoContexts,
   };
 }
@@ -489,9 +505,24 @@ export const srsApi = {
   },
 
   /**
+   * 1.0 (SRS 2.0) Lấy danh sách dạng câu hỏi đang hoạt động (Active Question Types)
+   * Endpoint: GET /api/srs/question-types
+   * Auth: Bearer Token (Curator / Admin)
+   */
+  getQuestionTypes: async (): Promise<SrsQuestionTypeDto[]> => {
+    try {
+      const response = await axiosClient.get<SrsQuestionTypeDto[]>("/api/srs/question-types");
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (err: any) {
+      console.warn("Lỗi khi tải danh sách question-types từ Backend:", err);
+      return [];
+    }
+  },
+
+  /**
    * 1.1 (SRS 2.0) Lấy danh sách nhẹ các từ vựng đã lưu kèm ngày đến hạn (không gồm videoContexts)
    * Endpoint: GET /api/srs/saved-items
-   * Query params: isActive (boolean), dueOnly (boolean), page (int), pageSize (int)
+   * Query params: isActive (boolean), dueOnly (boolean), filter (string), sortBy (string), sortOrder (asc/desc), page (int), pageSize (int)
    */
   getSavedItems: async (
     params?: GetSavedItemsParams
@@ -500,6 +531,9 @@ export const srsApi = {
       const queryParams: Record<string, any> = {};
       if (params?.isActive !== undefined) queryParams.isActive = params.isActive;
       if (params?.dueOnly !== undefined) queryParams.dueOnly = params.dueOnly;
+      if (params?.filter && params.filter.trim() !== "") queryParams.filter = params.filter.trim();
+      if (params?.sortBy && params.sortBy.trim() !== "") queryParams.sortBy = params.sortBy.trim();
+      if (params?.sortOrder) queryParams.sortOrder = params.sortOrder;
       if (params?.page !== undefined) queryParams.page = params.page;
       if (params?.pageSize !== undefined) queryParams.pageSize = params.pageSize;
 

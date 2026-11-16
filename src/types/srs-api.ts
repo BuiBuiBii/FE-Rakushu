@@ -84,6 +84,12 @@ export interface GetSavedItemsParams {
   isActive?: boolean;
   /** Chỉ lấy các từ đã đến hạn ôn tập (true/false) */
   dueOnly?: boolean;
+  /** Bộ lọc nhóm từ theo Backend: 'all' | 'due' | 'leech' | 'mastered' | 'learning' | 'paused' */
+  filter?: "all" | "due" | "leech" | "mastered" | "learning" | "paused" | string;
+  /** Sắp xếp theo: 'saved' | 'due' | 'leech' | 'alphabetical' */
+  sortBy?: "saved" | "due" | "leech" | "alphabetical" | string;
+  /** Hướng sắp xếp: 'asc' (tăng dần) | 'desc' (giảm dần) */
+  sortOrder?: "asc" | "desc";
   /** Trang hiện tại (phân trang) */
   page?: number;
   /** Số lượng bản ghi trên mỗi trang */
@@ -104,6 +110,26 @@ export interface SavedItemSummaryDto {
   dueAt?: string | null;
   savedAt: string;
   isRevoked: boolean;
+  /** Số lần quên / trả lời sai (Lapses) */
+  lapses?: number;
+  /** Hệ số dễ dàng Easiness Factor (SM-2 EF, mặc định 2.5) */
+  easinessFactor?: number;
+  /** Khoảng cách ngày ôn tập theo thuật toán SM-2 */
+  intervalDays?: number;
+  /** Số lần ôn tập thành công liên tiếp (Repetitions) */
+  repetitions?: number;
+}
+
+/**
+ * DTO dạng câu hỏi ôn tập trả về từ Backend: GET /api/srs/question-types
+ */
+export interface SrsQuestionTypeDto {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  expectedDurationSeconds: number;
+  isActive: boolean;
 }
 
 /**

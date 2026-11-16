@@ -33,6 +33,7 @@ export interface RichTextEditorProps {
   disabled?: boolean;
   className?: string;
   compact?: boolean;
+  disableLinks?: boolean;
 }
 
 export function RichTextEditor({
@@ -44,6 +45,7 @@ export function RichTextEditor({
   disabled = false,
   className = "",
   compact = false,
+  disableLinks = false,
 }: RichTextEditorProps) {
   const [isMounted, setIsMounted] = useState(false);
   const [showLinkInput, setShowLinkInput] = useState(false);
@@ -67,14 +69,19 @@ export function RichTextEditor({
         },
       }),
       Underline,
-      Link.configure({
-        openOnClick: false,
-        HTMLAttributes: {
-          class: "text-[#5B8267] underline underline-offset-2 hover:text-[#476852] cursor-pointer",
-          target: "_blank",
-          rel: "noopener noreferrer",
-        },
-      }),
+      ...(disableLinks
+        ? []
+        : [
+            Link.configure({
+              openOnClick: false,
+              HTMLAttributes: {
+                class:
+                  "text-[#5B8267] underline underline-offset-2 hover:text-[#476852] cursor-pointer",
+                target: "_blank",
+                rel: "noopener noreferrer",
+              },
+            }),
+          ]),
       Placeholder.configure({
         placeholder,
         emptyEditorClass: "is-editor-empty",
@@ -274,28 +281,32 @@ export function RichTextEditor({
           <Code className={iconSize} />
         </button>
 
-        <span className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-1" />
+        {!disableLinks && (
+          <>
+            <span className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-1" />
 
-        {/* Links */}
-        <button
-          type="button"
-          onClick={() => {
-            if (editor.isActive("link")) {
-              editor.chain().focus().unsetLink().run();
-            } else {
-              setLinkUrl(editor.getAttributes("link").href || "");
-              setShowLinkInput((prev) => !prev);
-            }
-          }}
-          className={`${btnBase} ${editor.isActive("link") ? btnActive : ""}`}
-          title={editor.isActive("link") ? "Xóa liên kết" : "Chèn liên kết URL"}
-        >
-          {editor.isActive("link") ? (
-            <Unlink className={iconSize} />
-          ) : (
-            <Link2 className={iconSize} />
-          )}
-        </button>
+            {/* Links */}
+            <button
+              type="button"
+              onClick={() => {
+                if (editor.isActive("link")) {
+                  editor.chain().focus().unsetLink().run();
+                } else {
+                  setLinkUrl(editor.getAttributes("link").href || "");
+                  setShowLinkInput((prev) => !prev);
+                }
+              }}
+              className={`${btnBase} ${editor.isActive("link") ? btnActive : ""}`}
+              title={editor.isActive("link") ? "Xóa liên kết" : "Chèn liên kết URL"}
+            >
+              {editor.isActive("link") ? (
+                <Unlink className={iconSize} />
+              ) : (
+                <Link2 className={iconSize} />
+              )}
+            </button>
+          </>
+        )}
 
         <button
           type="button"
@@ -329,7 +340,7 @@ export function RichTextEditor({
       </div>
 
       {/* Inline Link Prompt Modal/Row */}
-      {showLinkInput && (
+      {!disableLinks && showLinkInput && (
         <div className="flex items-center gap-2 p-2 bg-slate-100/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 animate-fadeIn">
           <input
             type="url"
@@ -381,7 +392,11 @@ export function RichTextEditor({
 
       {/* Footer Meta: Character Count */}
       <div className="flex items-center justify-between px-3 py-1.5 border-t border-slate-100 dark:border-slate-800/60 text-[10px] text-slate-400 select-none">
-        <span className="italic">Định dạng hỗ trợ: Bold, Italic, List, Heading, Link, Quote</span>
+        <span className="italic">
+          {disableLinks
+            ? "Định dạng hỗ trợ: In đậm, In nghiêng, Gạch chân, Gạch ngang, Tiêu đề, Danh sách, Trích dẫn, Code"
+            : "Định dạng hỗ trợ: Bold, Italic, List, Heading, Link, Quote"}
+        </span>
         <span>{editor.getText().length} ký tự</span>
       </div>
     </div>

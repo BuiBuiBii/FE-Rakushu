@@ -13,13 +13,19 @@ import {
   Clock,
   Sparkles,
   Check,
+  Loader2,
 } from "lucide-react";
-import { SrsQuestionTypeInfo, SRS_QUESTION_TYPES } from "@/types/question-bank";
+import {
+  SrsQuestionTypeInfo,
+  SRS_QUESTION_TYPES,
+  registerDynamicQuestionTypes,
+} from "@/types/question-bank";
+import { srsApi } from "@/api/srs.api";
 import { cn } from "@/lib/utils";
 
 interface QuestionTypeSelectProps {
   value: string;
-  onChange: (typeId: string) => void;
+  onChange: (typeId: string, typeInfo?: SrsQuestionTypeInfo) => void;
   disabled?: boolean;
 }
 
@@ -29,10 +35,68 @@ export function QuestionTypeSelect({
   disabled = false,
 }: QuestionTypeSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [types, setTypes] = useState<SrsQuestionTypeInfo[]>(SRS_QUESTION_TYPES);
+  const [loading, setLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
+  // Fetch active question types dynamically from API
+  useEffect(() => {
+    let isMounted = true;
+    setLoading(true);
+
+    srsApi
+      .getQuestionTypes()
+      .then((apiTypes) => {
+        if (!isMounted || !Array.isArray(apiTypes) || apiTypes.length === 0) return;
+        const activeTypes = apiTypes.filter((t) => t.isActive !== false);
+        const merged: SrsQuestionTypeInfo[] = activeTypes.map((item) => {
+          const fallback = SRS_QUESTION_TYPES.find(
+            (f) => f.code.toUpperCase() === item.code.toUpperCase()
+          );
+          return {
+            id: item.id || fallback?.id || item.code,
+            code: item.code,
+            name: item.name || fallback?.name || item.code,
+            description: item.description || fallback?.description || "",
+            iconName: fallback?.iconName || "BookOpen",
+            badgeBg: fallback?.badgeBg || "bg-slate-50 dark:bg-slate-900",
+            badgeText: fallback?.badgeText || "text-slate-700 dark:text-slate-300",
+            badgeBorder: fallback?.badgeBorder || "border-slate-200 dark:border-slate-800",
+            expectedDurationSeconds:
+              item.expectedDurationSeconds ?? fallback?.expectedDurationSeconds,
+          };
+        });
+
+        if (merged.length > 0) {
+          registerDynamicQuestionTypes(merged);
+          setTypes(merged);
+        }
+      })
+      .catch((err) => {
+        console.warn("Không thể tải danh sách question-types từ API, dùng fallback:", err);
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const selectedType =
-    SRS_QUESTION_TYPES.find((t) => t.id === value) || SRS_QUESTION_TYPES[0];
+    types.find(
+      (t) =>
+        t.id.toLowerCase() === value?.toLowerCase() ||
+        t.code.toUpperCase() === value?.toUpperCase()
+    ) ||
+    SRS_QUESTION_TYPES.find(
+      (t) =>
+        t.id.toLowerCase() === value?.toLowerCase() ||
+        t.code.toUpperCase() === value?.toUpperCase()
+    ) ||
+    types[0] ||
+    SRS_QUESTION_TYPES[0];
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -103,8 +167,7 @@ export function QuestionTypeSelect({
                 {selectedType.name}
               </span>
               {isMediaGroup ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]">
-                  <Sparkles className="w-3 h-3" />
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]">
                   Ngữ cảnh Video
                 </span>
               ) : (
@@ -120,6 +183,11 @@ export function QuestionTypeSelect({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {loading && (
+            <span title="Đang đồng bộ dạng câu hỏi...">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5B8267]" />
+            </span>
+          )}
           <ChevronDown
             className={cn(
               "w-4 h-4 text-slate-400 transition-transform duration-200",
@@ -134,9 +202,8 @@ export function QuestionTypeSelect({
         <div className="absolute left-0 right-0 top-full mt-2 z-50 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700/80 shadow-xl overflow-hidden p-2 space-y-2">
           {/* GROUP 1: MEDIA CONTEXT (VIDEO & AUDIO) */}
           <div className="space-y-1">
-            <div className="px-3 py-1.5 text-[10px] uppercase font-bold tracking-wider text-[#5B8267] dark:text-[#7ba989] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Dạng câu hỏi Ngữ cảnh Video / Audio (API mới)</span>
+            <div className="px-3 py-1.5 text-[10px] uppercase font-bold tracking-wider text-[#5B8267] dark:text-[#7ba989]">
+              <span>Dạng câu hỏi Ngữ cảnh Video / Audio</span>
             </div>
 
             {mediaTypes.map((t) => {
@@ -146,7 +213,7 @@ export function QuestionTypeSelect({
                   key={t.id}
                   type="button"
                   onClick={() => {
-                    onChange(t.id);
+                    onChange(t.id, t);
                     setIsOpen(false);
                   }}
                   className={cn(
@@ -190,7 +257,7 @@ export function QuestionTypeSelect({
                   key={t.id}
                   type="button"
                   onClick={() => {
-                    onChange(t.id);
+                    onChange(t.id, t);
                     setIsOpen(false);
                   }}
                   className={cn(

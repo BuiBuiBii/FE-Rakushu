@@ -133,7 +133,7 @@ export const SrsWordPillCloud: React.FC<SrsWordPillCloudProps> = ({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-            <span>Quá hạn / Hay quên</span>
+            <span>Quá hạn</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
@@ -141,11 +141,11 @@ export const SrsWordPillCloud: React.FC<SrsWordPillCloudProps> = ({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-            <span>Từ mới / Đang học</span>
+            <span>Đang học</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span>Đã thuộc vững</span>
+            <span>Đã học</span>
           </span>
         </div>
 

@@ -156,7 +156,7 @@ export function SelectedMediaPreview({
               ) : (
                 <>
                   <Headphones className="w-3.5 h-3.5" />
-                  Audio đã liên kết (Ẩn khung hình)
+                  Audio đã liên kết
                 </>
               )}
             </span>
@@ -293,17 +293,9 @@ export function SelectedMediaPreview({
               </button>
 
               <div className="flex-1 min-w-0 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-teal-400">
-                    <Headphones className="w-3.5 h-3.5" />
-                    <span>Audio luyện nghe chính tả</span>
-                    <span className="text-[10px] font-normal text-slate-400">
-                      (Khung hình video đã được che)
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-mono font-medium text-teal-400/80">
-                    {Math.round(progress)}%
-                  </span>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-teal-400">
+                  <Headphones className="w-3.5 h-3.5" />
+                  <span>Audio luyện nghe chính tả</span>
                 </div>
 
                 <div

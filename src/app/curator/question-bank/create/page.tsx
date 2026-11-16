@@ -25,11 +25,14 @@ import { CreateBankQuestionPayload } from "@/types/srs-api";
 import { MeaningMediaContextDto } from "@/types/knowledge-meaning";
 import {
   SRS_QUESTION_TYPES,
+  SrsQuestionTypeInfo,
+  resolveQuestionType,
   extractApiErrorMessage,
 } from "@/types/question-bank";
 import { QuestionTypeSelect } from "@/components/curator/question-bank/question-type-select";
 import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 export default function CuratorCreateQuestionPage() {
@@ -139,9 +142,9 @@ export default function CuratorCreateQuestionPage() {
   };
 
   // Handler: Đổi dạng câu hỏi -> Tự động nhận diện media context
-  const handleTypeChange = (typeId: string) => {
+  const handleTypeChange = (typeId: string, info?: SrsQuestionTypeInfo) => {
     setQuestionTypeId(typeId);
-    const selectedType = SRS_QUESTION_TYPES.find((t) => t.id === typeId);
+    const selectedType = info || resolveQuestionType(typeId);
     if (!selectedType) return;
 
     if (selectedType.code === "VIDEO_CLOZE") {
@@ -684,12 +687,13 @@ export default function CuratorCreateQuestionPage() {
                 </div>
               </div>
 
-              <textarea
-                rows={6}
+              <RichTextEditor
                 value={explanation}
-                onChange={(e) => setExplanation(e.target.value)}
+                onChange={setExplanation}
                 placeholder="Giải thích tại sao đáp án này đúng, lưu ý cách dùng từ..."
-                className="w-full px-4 py-3 min-h-[160px] text-xs sm:text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] leading-relaxed resize-y"
+                minHeight="120px"
+                maxHeight="320px"
+                disableLinks
               />
             </div>
           </form>
