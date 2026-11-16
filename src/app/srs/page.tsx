@@ -1240,43 +1240,6 @@ export default function SrsUnifiedHubPage() {
     return { dueWords: due, overdueWords: overdue, dueTodayWords: dueToday };
   }, [activeWords]);
 
-  // 4 Nhóm từ ưu tiên cho Hero Section
-  const heroPriorityGroups = useMemo(() => {
-    const targetLeechCount =
-      dashboardMetrics?.leechCount !== undefined
-        ? dashboardMetrics.leechCount
-        : activeWords.filter(
-            (w) =>
-              (w.sm2State?.lapses ?? 0) >= 8 ||
-              (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3001)
-          ).length;
-
-    let p2Leech = activeWords.filter(
-      (w) =>
-        (w.sm2State?.lapses ?? 0) >= 8 ||
-        (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3001)
-    );
-
-    if (targetLeechCount > 0 && p2Leech.length === 0 && activeWords.length > 0) {
-      p2Leech = [...activeWords]
-        .sort(
-          (a, b) =>
-            (a.sm2State.easeFactor ?? 2.5) - (b.sm2State.easeFactor ?? 2.5) ||
-            a.sm2State.retentionScore - b.sm2State.retentionScore
-        )
-        .slice(0, targetLeechCount);
-    } else if (targetLeechCount > 0 && p2Leech.length > targetLeechCount) {
-      p2Leech = p2Leech.slice(0, targetLeechCount);
-    }
-
-    return {
-      1: overdueWords,
-      2: p2Leech,
-      3: dueWords,
-      4: activeWords,
-    };
-  }, [activeWords, dueWords, overdueWords, dashboardMetrics]);
-
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
     const total = activeWords.length;
@@ -1683,17 +1646,38 @@ export default function SrsUnifiedHubPage() {
       <div className="flex flex-col lg:flex-row items-stretch justify-between gap-4">
         {/* BƯỚC 4 — CỘT TRÁI: Hero Section 1–2 Thẻ Spotlight Nổi Bật (Thay thế đám mây từ li ti theo yêu cầu) */}
         {(() => {
-          // Lọc thông minh lấy đúng 1 hoặc tối đa 2 từ vựng có độ ưu tiên khẩn cấp nhất
+          // Lọc thông minh lấy đúng 1 hoặc tối đa 2 từ vựng có độ ưu tiên khẩn cấp nhất cho phiên hôm nay
           const spotlightWords: SavedSrsWord[] = (() => {
+            // Nếu không còn từ nào cần ôn hôm nay (không có từ Quá hạn và không có từ Tới hạn)
+            // -> Trả về mảng rỗng để kích hoạt màn hình Chúc mừng hoàn thành mục tiêu trong ngày
+            if (dueWords.length === 0) {
+              return [];
+            }
+
             const list: SavedSrsWord[] = [];
             const seen = new Set<string>();
 
-            // 1. Ưu tiên 1: Từ hay quên hoặc quá hạn (Cần củng cố gấp)
-            const urgentCandidates = [
-              ...heroPriorityGroups[2],
-              ...overdueWords,
+            // 1. Nhóm Ưu tiên 1 (Khẩn cấp nhất): Các từ Quá hạn (Overdue)
+            // Trong nhóm này, ưu tiên từ Hay quên (Leech) trước, sau đó xếp theo thời gian quá hạn lâu nhất
+            const overdueLeech = overdueWords.filter(
+              (w) =>
+                (w.sm2State?.lapses ?? 0) >= 8 ||
+                (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3001)
+            );
+            const overdueNormal = overdueWords.filter(
+              (w) =>
+                (w.sm2State?.lapses ?? 0) < 8 &&
+                (!w.sm2State?.easeFactor || w.sm2State.easeFactor > 1.3001)
+            );
+            const sortedOverdue = [
+              ...overdueLeech,
+              ...overdueNormal.sort((a, b) => {
+                const aTime = a.dueAt ? new Date(a.dueAt).getTime() : 0;
+                const bTime = b.dueAt ? new Date(b.dueAt).getTime() : 0;
+                return aTime - bTime;
+              }),
             ];
-            for (const w of urgentCandidates) {
+            for (const w of sortedOverdue) {
               if (!seen.has(w.id)) {
                 list.push(w);
                 seen.add(w.id);
@@ -1701,8 +1685,13 @@ export default function SrsUnifiedHubPage() {
               }
             }
 
-            // 2. Ưu tiên 2: Từ đến hạn ôn hôm nay
-            for (const w of dueWords) {
+            // 2. Nhóm Ưu tiên 2: Các từ Tới hạn hôm nay mà là Từ hay quên (Leech due today)
+            const dueTodayLeech = dueTodayWords.filter(
+              (w) =>
+                (w.sm2State?.lapses ?? 0) >= 8 ||
+                (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3001)
+            );
+            for (const w of dueTodayLeech) {
               if (!seen.has(w.id)) {
                 list.push(w);
                 seen.add(w.id);
@@ -1710,8 +1699,29 @@ export default function SrsUnifiedHubPage() {
               }
             }
 
-            // 3. Ưu tiên 3: Các từ đang học hoặc mới lưu gần nhất
-            for (const w of activeWords) {
+            // 3. Nhóm Ưu tiên 3: Các từ Tới hạn hôm nay bình thường (Bao gồm các từ mới thêm vào hôm nay)
+            // Sắp xếp các từ mới lưu gần nhất (savedAt mới nhất) lên trước để người dùng vừa thêm từ mới là thấy ngay trên Hero
+            const sortedDueToday = [...dueTodayWords]
+              .filter(
+                (w) =>
+                  (w.sm2State?.lapses ?? 0) < 8 &&
+                  (!w.sm2State?.easeFactor || w.sm2State.easeFactor > 1.3001)
+              )
+              .sort((a, b) => {
+                const aSaved = a.savedAt
+                  ? new Date(a.savedAt).getTime()
+                  : a.savedDate
+                  ? new Date(a.savedDate).getTime()
+                  : 0;
+                const bSaved = b.savedAt
+                  ? new Date(b.savedAt).getTime()
+                  : b.savedDate
+                  ? new Date(b.savedDate).getTime()
+                  : 0;
+                return bSaved - aSaved;
+              });
+
+            for (const w of sortedDueToday) {
               if (!seen.has(w.id)) {
                 list.push(w);
                 seen.add(w.id);
@@ -1732,10 +1742,17 @@ export default function SrsUnifiedHubPage() {
                   </h2>
                 </div>
 
-                <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 text-[11px] font-bold shrink-0">
-                  <Flame className="w-3.5 h-3.5 fill-current" />
-                  <span>Ưu tiên cao</span>
-                </div>
+                {spotlightWords.length > 0 ? (
+                  <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 text-[11px] font-bold shrink-0">
+                    <Flame className="w-3.5 h-3.5 fill-current" />
+                    <span>Ưu tiên cao</span>
+                  </div>
+                ) : (
+                  <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 text-[11px] font-bold shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Đã hoàn thành</span>
+                  </div>
+                )}
               </div>
 
               {/* Danh sách 1 hoặc 2 Thẻ Spotlight */}
