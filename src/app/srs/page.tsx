@@ -2120,7 +2120,7 @@ export default function SrsUnifiedHubPage() {
                   </div>
 
                   <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                    Các từ cần củng cố và hay quên
+                    Các từ sai ít nhất 8 lần
                   </p>
                 </div>
               );
