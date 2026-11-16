@@ -202,6 +202,7 @@ export default function SrsUnifiedHubPage() {
   const isDueOnlyTab = activeCategory === "due";
   const [searchQuery, setSearchQuery] = useState("");
   const [bentoPageSize, setBentoPageSize] = useState<number>(8);
+  const [sortCycleOrder, setSortCycleOrder] = useState<"asc" | "desc">("asc");
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
   const [isLoadingPreviewVideo, setIsLoadingPreviewVideo] = useState<boolean>(false);
@@ -672,6 +673,10 @@ export default function SrsUnifiedHubPage() {
       setIsCancellingActiveFlashcard(false);
     }
   };
+
+  const toggleCycleSort = useCallback(() => {
+    setSortCycleOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+  }, []);
 
   const handleOpenPreviewVideo = useCallback(async (word: SavedSrsWord) => {
     setPreviewWord(word);
@@ -1412,18 +1417,18 @@ export default function SrsUnifiedHubPage() {
       if (activeCategory === "due") {
         const scoreA = getReviewUrgencyScore(a);
         const scoreB = getReviewUrgencyScore(b);
-        return scoreA - scoreB;
+        return sortCycleOrder === "asc" ? scoreA - scoreB : scoreB - scoreA;
       }
 
       // 4. Mặc định: Mới lưu nhất (SavedAt desc: mới nhất lên đầu)
       const timeA = a.savedAt ? new Date(a.savedAt).getTime() : 0;
       const timeB = b.savedAt ? new Date(b.savedAt).getTime() : 0;
       if (timeA !== timeB) {
-        return timeB - timeA;
+        return sortCycleOrder === "asc" ? timeB - timeA : timeA - timeB;
       }
       return 0;
     });
-  }, [activeWords, searchQuery, activeCategory]);
+  }, [activeWords, searchQuery, sortCycleOrder, activeCategory]);
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -1702,11 +1707,19 @@ export default function SrsUnifiedHubPage() {
                 <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
                   {spotlightWords.map((item) => {
                     const isSelected = selectedWordIds.includes(item.id);
+                    const isOverdue = item.dueStatus === "overdue";
+                    const isDueToday = item.dueStatus === "due_today" || item.isDue;
                     const isLeech =
                       item.tags?.includes("Cần củng cố") ||
                       (item.sm2State?.easeFactor ?? 2.5) <= 1.3 ||
-                      item.dueStatus === "overdue";
+                      isOverdue;
                     const lessonTitle = formatVideoLessonTitle(item.videoTitle).displayTitle;
+
+                    const borderTheme = isOverdue
+                      ? "border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/10"
+                      : isDueToday
+                      ? "border-amber-300 dark:border-amber-800/80 bg-amber-50/20 dark:bg-amber-950/10"
+                      : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900";
 
                     return (
                       <div
@@ -1715,13 +1728,11 @@ export default function SrsUnifiedHubPage() {
                         className={cn(
                           "relative rounded-2xl border-2 p-3 sm:p-3.5 flex flex-col justify-between gap-2 transition-all cursor-pointer shadow-2xs hover:shadow-md group",
                           isSelected
-                            ? "border-[#5B8267] dark:border-emerald-500 bg-[#5B8267]/5 dark:bg-emerald-950/20 shadow-xs"
-                            : isLeech
-                            ? "border-rose-300 dark:border-rose-800/80 bg-rose-50/30 dark:bg-rose-950/20"
-                            : "border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 hover:border-[#5B8267]/40"
+                            ? "!border-[#5B8267] dark:!border-emerald-500 bg-[#5B8267]/5 dark:bg-emerald-950/20 shadow-xs"
+                            : borderTheme
                         )}
                       >
-                        {/* Hàng Đỉnh Thẻ Spotlight */}
+                        {/* Hàng Đỉnh Thẻ Spotlight: Checkbox + Tag Cảnh báo + Badge Rep/Lap */}
                         <div className="flex items-center justify-between gap-2 shrink-0">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <button
@@ -1741,18 +1752,28 @@ export default function SrsUnifiedHubPage() {
                               {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                             </button>
 
-                            {isLeech ? (
+                            {item.tags?.includes("Cần củng cố") || (item.sm2State?.easeFactor ?? 2.5) <= 1.3 ? (
                               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap">
                                 <Flame className="w-2.5 h-2.5 fill-current" />
                                 <span>Cần củng cố gấp</span>
                               </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap">
-                                <Clock className="w-2.5 h-2.5" />
-                                <span>Đến hạn ôn</span>
+                            ) : isOverdue ? (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap">
+                                <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
+                                <span>Cần củng cố gấp</span>
                               </span>
-                            )}
+                            ) : null}
                           </div>
+
+                          {/* Chỉ số Repetition - Lapses từ Backend */}
+                          <span
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 shrink-0"
+                            title={`Chu kỳ ôn thành công: ${item.sm2State?.repetitions ?? 0} • Số lần quên: ${item.sm2State?.lapses ?? 0}`}
+                          >
+                            <span>Rep: {item.sm2State?.repetitions ?? 0}</span>
+                            <span className="opacity-40">•</span>
+                            <span>Lap: {item.sm2State?.lapses ?? 0}</span>
+                          </span>
                         </div>
 
                         {/* Thân Ngang: Chữ Kanji To + Loa + Nghĩa (Trái) & Video 16:9 (Phải) */}
@@ -1825,11 +1846,24 @@ export default function SrsUnifiedHubPage() {
                           </div>
                         </div>
 
-                        {/* Hàng Đáy: Thông tin hạn ôn & Nút xem chi tiết */}
+                        {/* Hàng Đáy: Thông tin hạn ôn (bọc Badge chuẩn đồng bộ với Bento) & Nút xem chi tiết */}
                         <div className="pt-1.5 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
-                          <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate">
-                            {item.dueText || "Đang học"}
-                          </span>
+                          {isOverdue ? (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
+                              <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
+                              <span>{item.dueText || "Quá hạn"}</span>
+                            </span>
+                          ) : isDueToday ? (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0">
+                              <Flame className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
+                              <span>Tới hạn</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0">
+                              <Clock className="w-2.5 h-2.5 text-slate-500 dark:text-slate-400" />
+                              <span>{item.dueText || "Còn 1 ngày"}</span>
+                            </span>
+                          )}
 
                           <div className="flex items-center gap-1.5 shrink-0">
                             <Link
@@ -2549,6 +2583,8 @@ export default function SrsUnifiedHubPage() {
                   onPreviewVideo={handleOpenPreviewVideo}
                   onPracticeFlashcard={handlePracticeSingleFlashcard}
                   onPracticeQuiz={handlePracticeSingleQuiz}
+                  sortCycleOrder={sortCycleOrder}
+                  onToggleCycleSort={toggleCycleSort}
                   isDueOnlyTab={isDueOnlyTab}
                   pageSize={bentoPageSize}
                   onPageSizeChange={setBentoPageSize}
