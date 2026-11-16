@@ -24,7 +24,10 @@ import {
   ArrowUpNarrowWide,
   ArrowUpRight,
   Activity,
+  X,
+  Minus,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { SavedSrsWord } from "@/types/srs";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 import { buildWordVariationTimeline, SrsWordHistoryEvent } from "@/lib/srs-word-history";
@@ -134,13 +137,13 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
     </span>
   );
 
-  if (word.dueStatus === "overdue") {
+  if (word.dueStatus === "overdue" || lapses >= 8 || word.tags?.includes("Cần củng cố")) {
     borderTheme =
       "border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/10";
     statusBadge = (
       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
         <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
-        <span>{word.dueText}</span>
+        <span>{word.dueText || (word.dueStatus === "overdue" ? "Quá hạn" : "Cần củng cố")}</span>
       </span>
     );
   } else if (word.dueStatus === "due_today" || word.isDue) {
@@ -280,13 +283,30 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
       <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
         <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
           {statusBadge}
+          {/* 2 Badges: Đúng & Sai (Thân thiện với người học) */}
           <span
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 whitespace-nowrap shrink-0"
-            title={`Chu kỳ ôn thành công: ${reps} • Số lần quên: ${lapses}`}
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0"
+            title={`Đã nhớ đúng liên tiếp: ${reps} lần`}
           >
-            <span>Rep: {reps}</span>
-            <span className="opacity-40">•</span>
-            <span>Lap: {lapses}</span>
+            <Check className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 stroke-[3]" />
+            <span>Đúng: {reps}</span>
+          </span>
+
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border whitespace-nowrap shrink-0",
+              lapses > 0
+                ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                : "bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+            )}
+            title={lapses > 0 ? `Đã làm sai / quên: ${lapses} lần` : "Chưa từng làm sai lần nào"}
+          >
+            {lapses > 0 ? (
+              <X className="w-2.5 h-2.5 text-rose-500 stroke-[3]" />
+            ) : (
+              <Minus className="w-2.5 h-2.5 text-slate-400" />
+            )}
+            <span>Sai: {lapses}</span>
           </span>
         </div>
 

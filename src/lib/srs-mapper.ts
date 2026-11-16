@@ -22,6 +22,15 @@ export function mapSrsCardToSavedWord(
     now.getMonth(),
     now.getDate()
   ).getTime();
+  const endOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    23,
+    59,
+    59,
+    999
+  ).getTime();
   const isCardActive = !("isActive" in card) || card.isActive !== false;
   const hasDueAt = Boolean(card.dueAt);
   const dueDate = hasDueAt ? new Date(card.dueAt) : now;
@@ -29,7 +38,7 @@ export function mapSrsCardToSavedWord(
     isCardActive && hasDueAt
       ? dueCardIds
         ? dueCardIds.has(cardId)
-        : dueDate <= now
+        : dueDate.getTime() <= endOfToday
       : false;
   const cardEf =
     ("easinessFactor" in card && typeof card.easinessFactor === "number"
@@ -68,8 +77,8 @@ export function mapSrsCardToSavedWord(
       1,
       Math.ceil((dueDate.getTime() - startOfToday) / dayMs)
     );
-    dueStatus = "learning";
-    dueText = `Còn ${daysLeft} ngày`;
+    dueStatus = isMastered ? "solidified" : "learning";
+    dueText = isMastered ? `Đã học (${daysLeft} ngày)` : `Còn ${daysLeft} ngày`;
   }
 
   // Ước lượng retention score dựa trên trạng thái SM-2 chuẩn (khi xem chi tiết có đủ số liệu)
