@@ -562,10 +562,10 @@ export default function SrsWordDetailPage() {
         } L ${coords[0].x} ${paddingTop + plotHeight} Z`;
 
   return (
-    <div className="w-full space-y-3 pb-2 pt-0 animate-in fade-in duration-300">
-      <div className="w-full max-w-[1500px] mx-auto space-y-3">
+    <div className="w-full lg:h-[calc(100vh-2rem)] lg:max-h-[calc(100vh-2rem)] lg:overflow-hidden flex flex-col justify-between animate-in fade-in duration-300">
+      <div className="w-full max-w-[1500px] mx-auto flex-1 flex flex-col min-h-0 space-y-2 sm:space-y-2.5">
         {/* ── BREADCRUMB: ĐỒNG BỘ PHONG CÁCH CHUNG, BỎ PHẦN TIẾNG NHẬT TRÊN BREADCRUMB THEO YÊU CẦU ── */}
-        <nav aria-label="Breadcrumb" className="py-0">
+        <nav aria-label="Breadcrumb" className="py-0 shrink-0">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
             <Link
               href="/srs"
@@ -580,22 +580,16 @@ export default function SrsWordDetailPage() {
         </nav>
 
         {/* ══════════════════════════════════════════════════════════════════════
-            TẦNG 1: 3 KHỐI TRÊN CÙNG (ĐƯA PHẦN TRÊN LÊN, KẾT THÚC NGAY ĐƯỜNG CHIA ~260PX)
-            - Ô 1: THÔNG TIN TỪ VỰNG & CÁC VIDEO NGỮ CẢNH BÀI HỌC (4 CỘT)
-            - Ô 2: Ô VIDEO NGỮ CẢNH GỌN GÀNG, ĐỦ 3 NÚT CONTROL (4 CỘT)
-            - Ô 3: 4 THẺ CHỈ SỐ CỦA TỪ VỰNG SRS (2X2 GRID, GỌN GÀNG VỪA VẶN)
-            ══════════════════════════════════════════════════════════════════════ */}
-        {/* ══════════════════════════════════════════════════════════════════════
             GRID CHÍNH: 8 CỘT BÊN TRÁI (TỪ VỰNG, VIDEO & BIỂU ĐỒ), 
             4 CỘT BÊN PHẢI (LỊCH SỬ CÁC PHIÊN ÔN TẬP KÉO DÀI THEO CHIỀU CAO)
             ══════════════════════════════════════════════════════════════════════ */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch flex-1 min-h-0">
           {/* ── CỘT TRÁI (8 CỘT): TỪ VỰNG, VIDEO BÀI HỌC VÀ BIỂU ĐỒ BIẾN THIÊN ── */}
-          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-3.5">
+          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-2.5 min-h-0 h-full">
             {/* Hàng 1 (Nửa trên): 2 Ô Từ vựng & Video bài học */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-stretch shrink-0">
               {/* Ô 1: TỪ VỰNG & CÁC VIDEO NGỮ CẢNH BÀI HỌC */}
-              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col gap-2 h-full">
+              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between h-[280px] sm:h-[285px]">
                 {/* Phần Đầu: Kanji + Loa ngang hàng, Nghĩa, Badge trạng thái */}
                 <div className="space-y-1 shrink-0">
                   {/* Hàng 1: Kanji giảm cỡ vừa vặn + Loa phát âm nằm ngay ngang hàng */}
@@ -639,19 +633,19 @@ export default function SrsWordDetailPage() {
                   </div>
                 </div>
 
-                {/* Danh sách Các video bài học chứa từ này: tự động co giãn lấp đầy chiều cao, không bị thừa khoảng trắng */}
-                <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 space-y-1 flex-1 min-h-0 flex flex-col">
+                {/* Danh sách Các video bài học chứa từ này: thu gọn, có thanh cuộn chuột */}
+                <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 space-y-1 flex-1 min-h-0 flex flex-col overflow-hidden">
                   <div className="flex items-center justify-between shrink-0">
                     <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
                       <Layers className="w-3 h-3 text-[#5B8267]" />
                       <span>Các video bài học ({availableClips.length})</span>
                     </span>
                     <span className="text-[9.5px] text-slate-400 font-mono">
-                      Bấm để chuyển
+                      Cuộn để xem
                     </span>
                   </div>
 
-                  <div className="p-0.5 space-y-1 flex-1 min-h-[90px] overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+                  <div className="p-0.5 space-y-1 flex-1 min-h-0 max-h-[175px] overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700 pr-1">
                     {availableClips.map((clip, idx) => {
                       const isSelected = idx === selectedClipIndex;
                       const clipLesson = formatVideoLessonTitle(clip.videoTitle).displayTitle;
@@ -692,8 +686,8 @@ export default function SrsWordDetailPage() {
               </div>
 
               {/* Ô 2: Ô VIDEO NGỮ CẢNH GỌN GÀNG, KHÔNG BỊ TRÀN XUỐNG DƯỚI */}
-              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-1.5">
-                <div className="flex items-center justify-between">
+              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-1.5 h-[280px] sm:h-[285px]">
+                <div className="flex items-center justify-between shrink-0">
                   <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
                     <Video className="w-3 h-3 text-[#5B8267]" />
                     <span>Video ngữ cảnh bài học</span>
@@ -704,7 +698,7 @@ export default function SrsWordDetailPage() {
                 </div>
 
                 {/* Trình phát Video bài học với 3 nút điều khiển thiết yếu */}
-                <div className="w-full">
+                <div className="w-full shrink-0">
                   {activeClip ? (
                     <div className="w-full">
                       <EmbeddedVideoClip
@@ -724,7 +718,7 @@ export default function SrsWordDetailPage() {
                 </div>
 
                 {/* Phụ đề song ngữ dưới Video: hiển thị trọn vẹn 100% câu thoại không bị truncate cắt cụt */}
-                <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-1 max-h-[85px] overflow-y-auto scrollbar-thin">
+                <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-0.5 max-h-[60px] overflow-y-auto scrollbar-thin shrink-0">
                   <p className="text-[11px] font-bold font-japanese text-slate-800 dark:text-slate-100 whitespace-normal break-words leading-snug">
                     {activeClip?.subtitleJp || activeClip?.originalSentence || word.word}
                   </p>
@@ -736,8 +730,8 @@ export default function SrsWordDetailPage() {
             </div>
 
             {/* Hàng 2 (Nửa dưới): BIỂU ĐỒ GRAPH BIẾN THIÊN CHỈ SỐ SM-2 */}
-            <div className="flex-1 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4.5 shadow-xs flex flex-col justify-between gap-2.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex-1 min-h-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <TrendingUp className="w-3.5 h-3.5" />
@@ -796,8 +790,8 @@ export default function SrsWordDetailPage() {
                 </div>
               </div>
 
-              {/* Khung Biểu Đồ SVG Kéo Xuống Để Không Bị Thừa Trang */}
-              <div className="relative w-full h-[275px] sm:h-[295px] xl:h-[315px] bg-slate-50/70 dark:bg-slate-950/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2 overflow-hidden shadow-2xs">
+              {/* Khung Biểu Đồ SVG */}
+              <div className="relative w-full flex-1 min-h-[160px] max-h-[260px] bg-slate-50/70 dark:bg-slate-950/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2 overflow-hidden shadow-2xs">
                 {coords.length === 0 ? (
                   <div className="w-full h-full flex flex-col items-center justify-center text-center p-4 text-slate-400 space-y-2">
                     <TrendingUp className="w-8 h-8 text-slate-300 dark:text-slate-600" />
@@ -999,8 +993,8 @@ export default function SrsWordDetailPage() {
           </div>
 
           {/* ── CỘT PHẢI (4 CỘT TRÊN LG/XL): BẢNG LỊCH SỬ CÁC PHIÊN ÔN TẬP KÉO CAO TOÀN TRANG ── */}
-          <div className="lg:col-span-5 xl:col-span-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4.5 shadow-xs flex flex-col justify-start gap-2.5 min-h-[600px]">
-            <div className="flex items-center justify-between">
+          <div className="lg:col-span-5 xl:col-span-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-start gap-2 h-full min-h-0">
+            <div className="flex items-center justify-between shrink-0">
               <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>Lịch sử các phiên ôn tập</span>
@@ -1021,7 +1015,7 @@ export default function SrsWordDetailPage() {
                 </p>
               </div>
             ) : (
-              <div className="space-y-2 flex-1 max-h-[570px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+              <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
                 {variation.events.map((ev, idx) => {
                   const eventKey = ev.id || `ev-${idx}`;
                   const isExpanded = expandedHistoryId === eventKey;

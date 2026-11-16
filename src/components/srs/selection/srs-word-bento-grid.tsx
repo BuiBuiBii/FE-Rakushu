@@ -20,6 +20,8 @@ import {
   History,
   RotateCcw,
   ArrowRight,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
   ArrowUpRight,
   Activity,
 } from "lucide-react";
@@ -35,8 +37,8 @@ interface SrsWordBentoGridProps {
   onPracticeFlashcard?: (word: SavedSrsWord) => void;
   onPracticeQuiz?: (word: SavedSrsWord) => void;
   onOpenDetail?: (word: SavedSrsWord) => void;
-  sortCycleOrder?: "asc" | "desc";
-  onToggleCycleSort?: () => void;
+  sortCycleOrder: "asc" | "desc";
+  onToggleCycleSort: () => void;
   isDueOnlyTab?: boolean;
   pageSize?: number;
   onPageSizeChange?: (size: number) => void;
@@ -380,6 +382,28 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
               <ChevronDown className="w-3 h-3 text-slate-400 pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={onToggleCycleSort}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B8267] hover:text-[#5B8267] transition-colors cursor-pointer shadow-2xs"
+            title={
+              isDueOnlyTab
+                ? "Đảo chiều sắp xếp theo mức độ khẩn cấp"
+                : "Đảo chiều sắp xếp theo thời gian lưu"
+            }
+          >
+            <span>
+              {isDueOnlyTab
+                ? `Ưu tiên: ${sortCycleOrder === "asc" ? "Gấp ➔ Xa" : "Xa ➔ Gấp"}`
+                : `Sắp xếp: ${sortCycleOrder === "asc" ? "Mới nhất ➔ Cũ" : "Cũ ➔ Mới nhất"}`}
+            </span>
+            {sortCycleOrder === "asc" ? (
+              <ArrowDownWideNarrow className="w-3.5 h-3.5 text-[#5B8267]" />
+            ) : (
+              <ArrowUpNarrowWide className="w-3.5 h-3.5 text-[#5B8267]" />
+            )}
+          </button>
         </div>
       </div>
 
