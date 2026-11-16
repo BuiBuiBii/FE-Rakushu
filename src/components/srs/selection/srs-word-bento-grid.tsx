@@ -28,6 +28,7 @@ import {
 import { SavedSrsWord } from "@/types/srs";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 import { buildWordVariationTimeline, SrsWordHistoryEvent } from "@/lib/srs-word-history";
+import { evaluateWordDueStatus } from "@/lib/srs-mapper";
 
 interface SrsWordBentoGridProps {
   words: SavedSrsWord[];
@@ -124,50 +125,35 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
     }
   };
 
-  // Màu viền và màu nền thẻ theo 4 cấp độ: Quá hạn (đỏ), Cần ôn hôm nay (vàng), Đang học (xanh tím), Đã học (xanh lá)
+  // Đánh giá trực tiếp hạn ôn từ dueAt / SM-2 schedule (Quá hạn -> Tới hạn -> Chưa tới hạn)
+  const dueEval = evaluateWordDueStatus(word);
+
+  // Màu viền và màu nền thẻ theo 3 cấp độ: Quá hạn (đỏ), Tới hạn (vàng), Chưa tới hạn (xanh tím)
   let borderTheme =
     "border-indigo-200/90 dark:border-indigo-800/70 bg-indigo-50/15 dark:bg-indigo-950/10";
   let statusBadge = (
     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-100/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
       <Clock className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
-      <span>{word.dueText || "Còn 1 ngày"}</span>
+      <span>{dueEval.dueText}</span>
     </span>
   );
 
-  if (word.dueStatus === "overdue") {
+  if (dueEval.isOverdue) {
     borderTheme =
       "border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/10";
     statusBadge = (
       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
         <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
-        <span>{word.dueText}</span>
+        <span>{dueEval.dueText}</span>
       </span>
     );
-  } else if (word.dueStatus === "due_today" || word.isDue) {
+  } else if (dueEval.isDueToday) {
     borderTheme =
       "border-amber-300 dark:border-amber-800/80 bg-amber-50/20 dark:bg-amber-950/10";
     statusBadge = (
       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0">
         <Flame className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
         <span>Tới hạn</span>
-      </span>
-    );
-  } else if (word.dueStatus === "solidified" || reps >= 3) {
-    borderTheme =
-      "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/20 dark:bg-emerald-950/10";
-    statusBadge = (
-      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0">
-        <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
-        <span>{word.dueText || "Đã học"}</span>
-      </span>
-    );
-  } else {
-    borderTheme =
-      "border-indigo-200/90 dark:border-indigo-800/70 bg-indigo-50/15 dark:bg-indigo-950/10";
-    statusBadge = (
-      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-100/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
-        <Clock className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
-        <span>{word.dueText || "Còn 1 ngày"}</span>
       </span>
     );
   }
@@ -376,15 +362,11 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-            <span>Cần ôn hôm nay</span>
+            <span>Tới hạn</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-            <span>Đang học</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span>Đã học</span>
+            <span>Chưa tới hạn</span>
           </span>
         </div>
 

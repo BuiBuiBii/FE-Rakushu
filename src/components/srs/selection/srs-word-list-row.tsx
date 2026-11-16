@@ -23,6 +23,7 @@ import {
 import { SavedSrsWord } from "@/types/srs";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 import { buildWordVariationTimeline } from "@/lib/srs-word-history";
+import { evaluateWordDueStatus } from "@/lib/srs-mapper";
 
 interface SrsWordListRowProps {
   word: SavedSrsWord;
@@ -242,36 +243,34 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
 
         {/* Cột 3 (2/12): Tiến độ & Hạn ôn (Gộp Chu kỳ + Trạng thái không trùng lặp) */}
         <div className="hidden lg:flex lg:col-span-2 flex-col items-center justify-center text-center min-w-0">
-          {word.dueStatus === "overdue" ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 shadow-2xs">
-              <AlertTriangle className="w-3 h-3 text-rose-500 shrink-0" />
-              <span>{word.dueText}</span>
-            </span>
-          ) : word.dueStatus === "due_today" ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 shadow-2xs">
-              <Flame className="w-3 h-3 fill-amber-500 text-amber-500 shrink-0" />
-              <span>Cần ôn hôm nay</span>
-            </span>
-          ) : word.dueStatus === "solidified" ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 shadow-2xs">
-              <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-              <span>Ôn tập ({intervalDays} ngày)</span>
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 shadow-2xs">
-              <Clock className="w-3 h-3 text-indigo-500 shrink-0" />
-              <span>{reps === 0 && !hasLapsed ? "Từ mới lưu" : `Đang học (${reps}/3)`}</span>
-            </span>
-          )}
+          {(() => {
+            const dueEval = evaluateWordDueStatus(word);
+            if (dueEval.isOverdue) {
+              return (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 shadow-2xs">
+                  <AlertTriangle className="w-3 h-3 text-rose-500 shrink-0" />
+                  <span>{dueEval.dueText}</span>
+                </span>
+              );
+            }
+            if (dueEval.isDueToday) {
+              return (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 shadow-2xs">
+                  <Flame className="w-3 h-3 fill-amber-500 text-amber-500 shrink-0" />
+                  <span>Tới hạn</span>
+                </span>
+              );
+            }
+            return (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 shadow-2xs">
+                <Clock className="w-3 h-3 text-indigo-500 shrink-0" />
+                <span>{dueEval.dueText}</span>
+              </span>
+            );
+          })()}
 
           <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-1">
-            {reps === 0 && !hasLapsed
-              ? "Chưa ôn (0/3 lần)"
-              : hasLapsed && reps === 0
-              ? `Cần củng cố • Chu kỳ ${intervalDays}d`
-              : reps < 3
-              ? `Tiến độ ${reps}/3 • Chu kỳ ${intervalDays}d`
-              : `Nhớ vững (${reps} lần) • ${intervalDays}d`}
+            Chu kỳ {intervalDays} ngày
           </span>
         </div>
 

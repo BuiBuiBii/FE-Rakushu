@@ -27,6 +27,7 @@ import {
 import { SavedSrsWord } from "@/types/srs";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 import { buildWordVariationTimeline } from "@/lib/srs-word-history";
+import { evaluateWordDueStatus } from "@/lib/srs-mapper";
 
 interface SrsWordPillCloudProps {
   words: SavedSrsWord[];
@@ -137,15 +138,11 @@ export const SrsWordPillCloud: React.FC<SrsWordPillCloudProps> = ({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-            <span>Cần ôn hôm nay</span>
+            <span>Tới hạn</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-            <span>Đang học</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span>Đã học</span>
+            <span>Chưa tới hạn</span>
           </span>
         </div>
 
@@ -180,23 +177,24 @@ export const SrsWordPillCloud: React.FC<SrsWordPillCloudProps> = ({
           const hasLapsed =
             word.tags?.includes("Cần củng cố") || easeFactor <= 1.3;
 
-          // Xác định màu viền của viên thuốc theo cấp độ khẩn cấp
+          // Xác định màu viền của viên thuốc theo cấp độ khẩn cấp (Quá hạn -> Tới hạn -> Chưa tới hạn)
+          const dueEval = evaluateWordDueStatus(word);
           let pillBorderClass =
             "border-indigo-200/90 dark:border-indigo-800/70 bg-white dark:bg-slate-900 hover:border-indigo-400";
           let dotColorClass = "bg-indigo-500";
 
-          if (word.dueStatus === "overdue" || hasLapsed) {
+          if (dueEval.isOverdue || hasLapsed) {
             pillBorderClass =
               "border-rose-300 dark:border-rose-800/80 bg-rose-50/30 dark:bg-rose-950/20 hover:border-rose-400";
             dotColorClass = "bg-rose-500";
-          } else if (word.dueStatus === "due_today" || word.isDue) {
+          } else if (dueEval.isDueToday) {
             pillBorderClass =
               "border-amber-300 dark:border-amber-800/80 bg-amber-50/30 dark:bg-amber-950/20 hover:border-amber-400";
             dotColorClass = "bg-amber-500";
-          } else if (word.dueStatus === "solidified" || (word.sm2State?.repetitions ?? 0) >= 3) {
+          } else {
             pillBorderClass =
-              "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/25 dark:bg-emerald-950/20 hover:border-emerald-400";
-            dotColorClass = "bg-emerald-500";
+              "border-indigo-200/90 dark:border-indigo-800/70 bg-white dark:bg-slate-900 hover:border-indigo-400";
+            dotColorClass = "bg-indigo-500";
           }
 
           return (
@@ -352,27 +350,31 @@ export const SrsWordPillCloud: React.FC<SrsWordPillCloudProps> = ({
                       )}
 
                       {/* Badge trạng thái hạn ôn */}
-                      {activeWord.dueStatus === "overdue" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-                          <AlertTriangle className="w-3 h-3 text-rose-500" />
-                          <span>{activeWord.dueText}</span>
-                        </span>
-                      ) : activeWord.dueStatus === "due_today" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                          <Flame className="w-3 h-3 fill-amber-500 text-amber-500" />
-                          <span>Cần ôn hôm nay</span>
-                        </span>
-                      ) : activeWord.dueStatus === "solidified" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          <span>Đã thuộc ({intervalDays} ngày)</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                          <Clock className="w-3 h-3 text-indigo-500" />
-                          <span>{activeWord.dueText}</span>
-                        </span>
-                      )}
+                      {(() => {
+                        const dueEval = evaluateWordDueStatus(activeWord);
+                        if (dueEval.isOverdue) {
+                          return (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                              <AlertTriangle className="w-3 h-3 text-rose-500" />
+                              <span>{dueEval.dueText}</span>
+                            </span>
+                          );
+                        }
+                        if (dueEval.isDueToday) {
+                          return (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              <Flame className="w-3 h-3 fill-amber-500 text-amber-500" />
+                              <span>Tới hạn</span>
+                            </span>
+                          );
+                        }
+                        return (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                            <Clock className="w-3 h-3 text-indigo-500" />
+                            <span>{dueEval.dueText}</span>
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">
