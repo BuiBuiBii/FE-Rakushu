@@ -169,7 +169,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
           : borderTheme
       }`}
     >
-      {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox (trái), Chỉ số Rep - Lap (phải, ẩn với từ mới) */}
+      {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox (trái), Tag cảnh báo nếu cần củng cố (phải) */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
@@ -189,15 +189,11 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
           </button>
         </div>
 
-        {/* Chỉ số Repetition - Lapses từ Backend (ẩn hoàn toàn với từ mới) */}
-        {!isNewWord && (
-          <span
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 shrink-0"
-            title={`Chu kỳ ôn thành công: ${reps} • Số lần quên: ${lapses}`}
-          >
-            <span>Rep: {reps}</span>
-            <span className="opacity-40">•</span>
-            <span>Lap: {lapses}</span>
+        {/* Nếu từ cần củng cố gấp */}
+        {(word.tags?.includes("Cần củng cố") || lapses >= 8) && (
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
+            <Flame className="w-2.5 h-2.5 fill-current" />
+            <span>Cần củng cố</span>
           </span>
         )}
       </div>
@@ -268,10 +264,18 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
         </div>
       </div>
 
-      {/* PHẦN 3 - HÀNG ĐÁY: Status Badge bên trái + Nút Mở Modal Detail bên phải */}
+      {/* PHẦN 3 - HÀNG ĐÁY: Status Badge + Chỉ số Rep/Lap bên trái + Nút Mở Modal Detail bên phải */}
       <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
-        <div className="min-w-0">
+        <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
           {statusBadge}
+          <span
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 whitespace-nowrap shrink-0"
+            title={`Chu kỳ ôn thành công: ${reps} • Số lần quên: ${lapses}`}
+          >
+            <span>Rep: {reps}</span>
+            <span className="opacity-40">•</span>
+            <span>Lap: {lapses}</span>
+          </span>
         </div>
 
         {/* Nút bấm chuyển sang trang riêng Detail có Biểu đồ Graph SM-2 */}
@@ -341,7 +345,7 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
           <span className="text-slate-400 dark:text-slate-500 font-medium">Màu thẻ:</span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-            <span>Quá hạn / Hay quên</span>
+            <span>Quá hạn</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
@@ -349,11 +353,11 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-            <span>Từ mới / Đang học</span>
+            <span>Đang học</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span>Đã thuộc</span>
+            <span>Đã học</span>
           </span>
         </div>
 
