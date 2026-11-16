@@ -22,15 +22,23 @@ export function mapSrsCardToSavedWord(
     now.getMonth(),
     now.getDate()
   ).getTime();
+  const endOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    23,
+    59,
+    59,
+    999
+  ).getTime();
   const isCardActive = !("isActive" in card) || card.isActive !== false;
   const hasDueAt = Boolean(card.dueAt);
   const dueDate = hasDueAt ? new Date(card.dueAt) : now;
-  const isDue =
-    isCardActive && hasDueAt
-      ? dueCardIds
-        ? dueCardIds.has(cardId)
-        : dueDate <= now
-      : false;
+  const isDue = isCardActive
+    ? dueCardIds
+      ? dueCardIds.has(cardId)
+      : hasDueAt && dueDate.getTime() <= endOfToday
+    : false;
   const cardEf =
     ("easinessFactor" in card && typeof card.easinessFactor === "number"
       ? card.easinessFactor
@@ -41,7 +49,6 @@ export function mapSrsCardToSavedWord(
     typeof card.repetitions === "number"
       ? card.repetitions
       : (card as any).repetitionTimes ?? 0;
-  const hasLapsed = cardLapses > 0 || cardEf <= 1.3;
   const cardInterval =
     typeof card.intervalDays === "number" ? card.intervalDays : 1;
 
@@ -68,8 +75,8 @@ export function mapSrsCardToSavedWord(
       1,
       Math.ceil((dueDate.getTime() - startOfToday) / dayMs)
     );
-    dueStatus = "learning";
-    dueText = `Còn ${daysLeft} ngày`;
+    dueStatus = isMastered ? "solidified" : "learning";
+    dueText = isMastered ? `Đã học (${daysLeft} ngày)` : `Còn ${daysLeft} ngày`;
   }
 
   // Ước lượng retention score dựa trên trạng thái SM-2 chuẩn (khi xem chi tiết có đủ số liệu)
@@ -185,10 +192,7 @@ export function mapSrsCardToSavedWord(
     getCachedVideoThumbnail(videoId) ||
     "";
 
-  const tags: string[] = [
-    "SRS",
-    ...(hasLapsed && cardReps < 3 ? ["Cần củng cố"] : []),
-  ];
+  const tags: string[] = ["SRS"];
 
   return {
     id: cardId,

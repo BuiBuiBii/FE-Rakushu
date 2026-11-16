@@ -48,7 +48,7 @@ interface SrsWordBentoGridProps {
 }
 
 const DEFAULT_CARDS_PER_PAGE = 8; // Mặc định 4 cột x 2 hàng = 8 thẻ nhỏ gọn, vừa khít khung màn hình
-const PAGE_SIZE_OPTIONS = [8, 16, 32, 50] as const;
+const PAGE_SIZE_OPTIONS = [8, 16, 32, 52] as const;
 
 function formatHistoryDate(dateStr?: string): string {
   if (!dateStr) return "Gần đây";
@@ -181,7 +181,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
           : borderTheme
       }`}
     >
-      {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox (trái), Tag cảnh báo nếu cần củng cố (phải) */}
+      {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox (trái) + Badge hạn ôn (phải) */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
@@ -201,13 +201,8 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
           </button>
         </div>
 
-        {/* Nếu từ cần củng cố gấp */}
-        {(word.tags?.includes("Cần củng cố") || lapses >= 8) && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
-            <Flame className="w-2.5 h-2.5 fill-current" />
-            <span>Cần củng cố</span>
-          </span>
-        )}
+        {/* Badge trạng thái hạn ôn đưa lên góc trên bên phải */}
+        {statusBadge}
       </div>
 
       {/* PHẦN 2 - THÂN THẺ NGANG: CHỮ + NGHĨA (TRÁI) VÀ VIDEO (PHẢI) CÙNG 1 HÀNG */}
@@ -276,17 +271,16 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
         </div>
       </div>
 
-      {/* PHẦN 3 - HÀNG ĐÁY: Status Badge + Chỉ số Rep/Lap bên trái + Nút Mở Modal Detail bên phải */}
+      {/* PHẦN 3 - HÀNG ĐÁY: Đúng liên tiếp & Sai bên trái + Nút Mở Modal Detail bên phải */}
       <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
         <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-          {statusBadge}
           <span
             className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 whitespace-nowrap shrink-0"
-            title={`Chu kỳ ôn thành công: ${reps} • Số lần quên: ${lapses}`}
+            title={`Số lần làm đúng liên tiếp: ${reps} • Số lần làm sai: ${lapses}`}
           >
-            <span>Rep: {reps}</span>
+            <span>Đúng liên tiếp: {reps}</span>
             <span className="opacity-40">•</span>
-            <span>Lap: {lapses}</span>
+            <span>Sai: {lapses}</span>
           </span>
         </div>
 

@@ -17,7 +17,7 @@ import {
   BarChart3,
   X,
   CheckCircle2,
-  Sparkles,
+  Calendar,
   Clock,
   Video,
   Volume2,
@@ -1022,7 +1022,7 @@ export default function SrsUnifiedHubPage() {
         lastRepetitions: item.sm2State.repetitions,
         lastInterval: item.sm2State.intervalDays,
         lastFactor: item.sm2State.easeFactor || 2.5,
-        lastLapses: item.tags?.includes("Cần củng cố") ? 1 : 0,
+        lastLapses: item.sm2State.lapses ?? 0,
         quality,
         alreadyAdvancedToday: alreadyAdvancedByBackend,
       });
@@ -1049,7 +1049,6 @@ export default function SrsUnifiedHubPage() {
         new Set([
           ...(item.tags || ["SRS"]).filter((t) => t !== "Chưa ôn lần nào" && !t.startsWith("Ôn ")),
           `Ôn ${sm2Next.repetitions} lần`,
-          ...(isFailed ? ["Cần củng cố"] : []),
         ])
       );
 
@@ -1072,7 +1071,7 @@ export default function SrsUnifiedHubPage() {
     };
 
     try {
-      const [items, metrics] = await Promise.all([
+      const [items, metrics, dueItems] = await Promise.all([
         srsApi.getSavedItems({
           isActive: true,
           pageSize: 100,
@@ -1081,11 +1080,21 @@ export default function SrsUnifiedHubPage() {
           console.warn("Could not load SRS schedule metrics from server:", err);
           return null;
         }),
+        srsApi.getSavedItems({
+          isActive: true,
+          dueOnly: true,
+          pageSize: 100,
+        }).catch((err) => {
+          console.warn("Could not load due items from server:", err);
+          return [];
+        }),
       ]);
       if (metrics) {
         setDashboardMetrics(metrics);
       }
-      const rawWords = items.map((card) => mapSrsCardToSavedWord(card));
+      const dueCardIdSet =
+        dueItems && dueItems.length > 0 ? new Set(dueItems.map((d) => d.id)) : undefined;
+      const rawWords = items.map((card) => mapSrsCardToSavedWord(card, dueCardIdSet));
 
       setDeletedCardIds([]);
       try {
@@ -1111,7 +1120,7 @@ export default function SrsUnifiedHubPage() {
             learning: rawWords.filter(
               (w) =>
                 (w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3 && w.dueStatus !== "solidified") ||
-                (w.sm2State.repetitions === 0 && w.tags?.includes("Cần củng cố"))
+                (w.sm2State.repetitions === 0 && ((w.sm2State.lapses ?? 0) > 0 || (w.sm2State.easeFactor ?? 2.5) <= 1.3))
             ).length,
             due: baseDueWords.length,
             dueCardIds: baseDueWords.map((w) => w.id),
@@ -1219,14 +1228,14 @@ export default function SrsUnifiedHubPage() {
         ? dashboardMetrics.leechCount
         : activeWords.filter(
             (w) =>
-              (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3) ||
-              w.tags?.includes("Cần củng cố")
+              (w.sm2State?.lapses ?? 0) >= 8 ||
+              (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3001)
           ).length;
 
     let p2Leech = activeWords.filter(
       (w) =>
-        (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3) ||
-        w.tags?.includes("Cần củng cố")
+        (w.sm2State?.lapses ?? 0) >= 8 ||
+        (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3001)
     );
 
     if (targetLeechCount > 0 && p2Leech.length === 0 && activeWords.length > 0) {
@@ -1331,10 +1340,8 @@ export default function SrsUnifiedHubPage() {
   const effectiveRetentionRate = dashboardMetrics ? Math.round(dashboardMetrics.trueRetentionRate) : stats.avgRetention;
   const effectiveLeechCount =
     dashboardMetrics?.leechCount ??
-    words.filter(
-      (w) =>
-        (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3) ||
-        w.tags?.includes("Cần củng cố")
+    activeWords.filter(
+      (w) => (w.sm2State?.lapses ?? 0) >= 8 || (w.sm2State?.easeFactor ?? 2.5) <= 1.3001
     ).length;
   const effectiveMasteredCount = dashboardMetrics?.masteredWordsCount ?? stats.masteredCount;
   const effectiveMasteryRate = dashboardMetrics ? Math.round(dashboardMetrics.masteryRate) : Math.round((effectiveMasteredCount / (effectiveTotalActive || 1)) * 100);
@@ -1388,10 +1395,7 @@ export default function SrsUnifiedHubPage() {
       );
     } else if (activeFilter === "leech") {
       list = list.filter(
-        (w) =>
-          (typeof w.sm2State?.lapses === "number" && w.sm2State.lapses >= 8) ||
-          (typeof w.sm2State?.easeFactor === "number" && w.sm2State.easeFactor <= 1.3001) ||
-          w.tags?.includes("Cần củng cố")
+        (w) => (w.sm2State?.lapses ?? 0) >= 8 || (w.sm2State?.easeFactor ?? 2.5) <= 1.3001
       );
     } else if (activeFilter === "mastered") {
       list = list.filter(
@@ -1696,15 +1700,10 @@ export default function SrsUnifiedHubPage() {
             <div className="flex-1 min-w-0 lg:h-[316px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3 overflow-hidden">
               {/* Header của Hero Section */}
               <div className="shrink-0 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-[#5B8267] text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Sparkles className="w-4 h-4 fill-current" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-extrabold text-[#2d3436] dark:text-white leading-tight truncate">
-                      Trọng tâm ôn tập hôm nay
-                    </h2>
-                  </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-[#2d3436] dark:text-white leading-tight truncate">
+                    Trọng tâm ôn tập hôm nay
+                  </h2>
                 </div>
 
                 <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 text-[11px] font-bold shrink-0">
@@ -1730,17 +1729,37 @@ export default function SrsUnifiedHubPage() {
                     const isSelected = selectedWordIds.includes(item.id);
                     const isOverdue = item.dueStatus === "overdue";
                     const isDueToday = item.dueStatus === "due_today" || item.isDue;
-                    const isLeech =
-                      item.tags?.includes("Cần củng cố") ||
-                      (item.sm2State?.easeFactor ?? 2.5) <= 1.3 ||
-                      isOverdue;
                     const lessonTitle = formatVideoLessonTitle(item.videoTitle).displayTitle;
 
                     const borderTheme = isOverdue
                       ? "border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/10"
                       : isDueToday
                       ? "border-amber-300 dark:border-amber-800/80 bg-amber-50/20 dark:bg-amber-950/10"
-                      : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900";
+                      : item.dueStatus === "solidified" || (item.sm2State?.repetitions ?? 0) >= 3
+                      ? "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/20 dark:bg-emerald-950/10"
+                      : "border-indigo-200/90 dark:border-indigo-800/70 bg-indigo-50/15 dark:bg-indigo-950/10";
+
+                    const statusBadge = isOverdue ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
+                        <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
+                        <span>{item.dueText || "Quá hạn"}</span>
+                      </span>
+                    ) : isDueToday ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0">
+                        <Flame className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
+                        <span>Tới hạn</span>
+                      </span>
+                    ) : item.dueStatus === "solidified" || (item.sm2State?.repetitions ?? 0) >= 3 ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0">
+                        <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>{item.dueText || "Đã học"}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-100/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
+                        <Clock className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
+                        <span>{item.dueText || "Còn 1 ngày"}</span>
+                      </span>
+                    );
 
                     return (
                       <div
@@ -1753,48 +1772,27 @@ export default function SrsUnifiedHubPage() {
                             : borderTheme
                         )}
                       >
-                        {/* Hàng Đỉnh Thẻ Spotlight: Checkbox + Tag Cảnh báo + Badge Rep/Lap */}
+                        {/* Hàng Đỉnh Thẻ Spotlight: Checkbox (trái) + Badge hạn ôn (phải) */}
                         <div className="flex items-center justify-between gap-2 shrink-0">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleToggleSelect(item.id);
-                              }}
-                              className={cn(
-                                "w-4 h-4 rounded flex items-center justify-center transition-colors shrink-0 cursor-pointer",
-                                isSelected
-                                  ? "bg-[#5B8267] text-white border border-[#5B8267]"
-                                  : "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-[#5B8267]"
-                              )}
-                              title={isSelected ? "Bỏ chọn từ này" : "Chọn từ này để ôn tập"}
-                            >
-                              {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                            </button>
-
-                            {item.tags?.includes("Cần củng cố") || (item.sm2State?.easeFactor ?? 2.5) <= 1.3 ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap">
-                                <Flame className="w-2.5 h-2.5 fill-current" />
-                                <span>Cần củng cố gấp</span>
-                              </span>
-                            ) : isOverdue ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap">
-                                <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
-                                <span>Cần củng cố gấp</span>
-                              </span>
-                            ) : null}
-                          </div>
-
-                          {/* Chỉ số Repetition - Lapses từ Backend */}
-                          <span
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 shrink-0"
-                            title={`Chu kỳ ôn thành công: ${item.sm2State?.repetitions ?? 0} • Số lần quên: ${item.sm2State?.lapses ?? 0}`}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleSelect(item.id);
+                            }}
+                            className={cn(
+                              "w-4 h-4 rounded flex items-center justify-center transition-colors shrink-0 cursor-pointer",
+                              isSelected
+                                ? "bg-[#5B8267] text-white border border-[#5B8267]"
+                                : "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-[#5B8267]"
+                            )}
+                            title={isSelected ? "Bỏ chọn từ này" : "Chọn từ này để ôn tập"}
                           >
-                            <span>Rep: {item.sm2State?.repetitions ?? 0}</span>
-                            <span className="opacity-40">•</span>
-                            <span>Lap: {item.sm2State?.lapses ?? 0}</span>
-                          </span>
+                            {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                          </button>
+
+                          {/* Badge trạng thái hạn ôn đưa lên góc trên bên phải */}
+                          {statusBadge}
                         </div>
 
                         {/* Thân Ngang: Chữ Kanji To + Loa + Nghĩa (Trái) & Video 16:9 (Phải) */}
@@ -1867,33 +1865,27 @@ export default function SrsUnifiedHubPage() {
                           </div>
                         </div>
 
-                        {/* Hàng Đáy: Thông tin hạn ôn (bọc Badge chuẩn đồng bộ với Bento) & Nút xem chi tiết */}
+                        {/* Hàng Đáy: Đúng liên tiếp & Sai bên trái + Nút xem chi tiết (phải) */}
                         <div className="pt-1.5 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
-                          {isOverdue ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
-                              <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
-                              <span>{item.dueText || "Quá hạn"}</span>
+                          <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 whitespace-nowrap shrink-0"
+                              title={`Số lần làm đúng liên tiếp: ${item.sm2State?.repetitions ?? 0} • Số lần làm sai: ${item.sm2State?.lapses ?? 0}`}
+                            >
+                              <span>Đúng liên tiếp: {item.sm2State?.repetitions ?? 0}</span>
+                              <span className="opacity-40">•</span>
+                              <span>Sai: {item.sm2State?.lapses ?? 0}</span>
                             </span>
-                          ) : isDueToday ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0">
-                              <Flame className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
-                              <span>Tới hạn</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0">
-                              <Clock className="w-2.5 h-2.5 text-slate-500 dark:text-slate-400" />
-                              <span>{item.dueText || "Còn 1 ngày"}</span>
-                            </span>
-                          )}
+                          </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
                             <Link
                               href={`/srs/detail/${item.id}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[10px] font-bold transition-all shadow-2xs active:scale-95 cursor-pointer"
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[10px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
                               title="Mở trang chi tiết: Biểu đồ biến thiên & Video bài học"
                             >
-                              <Activity className="w-2.5 h-2.5 text-[#5B8267]" />
+                              <Activity className="w-2.5 h-2.5" />
                               <span>Chi tiết ➔</span>
                             </Link>
                           </div>
@@ -1959,34 +1951,18 @@ export default function SrsUnifiedHubPage() {
                     "rounded-2xl border p-3 flex flex-col justify-between gap-1.5 transition-all cursor-pointer",
                     activeFilter === "due"
                       ? "ring-2 ring-amber-500 shadow-md bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700"
-                      : hasOverdue
-                      ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 hover:border-rose-300"
                       : "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60 hover:border-amber-300"
                   )}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={cn(
-                        "text-[11px] font-bold uppercase tracking-wide truncate",
-                        hasOverdue ? "text-rose-800 dark:text-rose-300" : "text-amber-800 dark:text-amber-300"
-                      )}
-                    >
+                    <span className="text-[11px] font-bold uppercase tracking-wide truncate text-amber-800 dark:text-amber-300">
                       Cần ôn hôm nay
                     </span>
-                    {hasOverdue ? (
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-                    ) : (
-                      <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 fill-current shrink-0" />
-                    )}
+                    <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 fill-current shrink-0" />
                   </div>
 
                   <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span
-                      className={cn(
-                        "text-2xl font-black font-mono leading-none",
-                        hasOverdue ? "text-rose-900 dark:text-rose-200" : "text-amber-900 dark:text-amber-200"
-                      )}
-                    >
+                    <span className="text-2xl font-black font-mono leading-none text-amber-900 dark:text-amber-200">
                       {animatedDueCount}
                     </span>
                     <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -2005,7 +1981,7 @@ export default function SrsUnifiedHubPage() {
                         -{todayDueReviewedCount || quizCompletedInfo?.dueReviewed}
                       </span>
                     ) : hasOverdue ? (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500 text-white">
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-white">
                         +{effectiveOverdueCount} trễ
                       </span>
                     ) : null}
@@ -2224,7 +2200,7 @@ export default function SrsUnifiedHubPage() {
                   <div className="flex items-center gap-1.5">
                     {sortBy === "saved" && (
                       <>
-                        <Sparkles className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                        <Calendar className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
                         <span>Ngày lưu</span>
                       </>
                     )}
@@ -2275,7 +2251,7 @@ export default function SrsUnifiedHubPage() {
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
-                          <Sparkles className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                          <Calendar className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-xs font-bold">Ngày lưu</div>
@@ -2372,29 +2348,6 @@ export default function SrsUnifiedHubPage() {
                   </div>
                 )}
               </div>
-
-              {/* Huy hiệu Báo hiệu Đang Lọc theo KPI ở trên (nếu có lọc) */}
-              {activeFilter !== "all" && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold shrink-0 animate-in fade-in">
-                  <span>
-                    Đang lọc:{" "}
-                    {activeFilter === "due"
-                      ? "Cần ôn hôm nay"
-                      : activeFilter === "leech"
-                      ? "Từ hay quên"
-                      : "Thành thạo"}{" "}
-                    ({filteredWords.length} từ)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveFilter("all")}
-                    className="p-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full cursor-pointer ml-0.5 text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                    title="Bỏ lọc danh sách (Xem tất cả)"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
 
               {/* Chọn tất cả từ đang lọc */}
               <button
