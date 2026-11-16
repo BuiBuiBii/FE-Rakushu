@@ -60,16 +60,18 @@ export function mapSrsCardToSavedWord(
   if (!isCardActive) {
     dueStatus = "learning";
     dueText = "Tạm ngưng";
-  } else if (hasDueAt && dueDate.getTime() < startOfToday) {
-    dueStatus = "overdue";
-    const diffDays = Math.max(
-      1,
-      Math.floor((startOfToday - dueDate.getTime()) / dayMs)
-    );
-    dueText = `Quá hạn ${diffDays} ngày`;
   } else if (isDue) {
-    dueStatus = "due_today";
-    dueText = "Tới hạn";
+    if (hasDueAt && dueDate.getTime() < startOfToday) {
+      dueStatus = "overdue";
+      const diffDays = Math.max(
+        1,
+        Math.floor((startOfToday - dueDate.getTime()) / dayMs)
+      );
+      dueText = `Quá hạn ${diffDays} ngày`;
+    } else {
+      dueStatus = "due_today";
+      dueText = "Tới hạn";
+    }
   } else if (hasDueAt) {
     const daysLeft = Math.max(
       1,

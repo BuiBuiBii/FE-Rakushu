@@ -1074,16 +1074,15 @@ export default function SrsUnifiedHubPage() {
       const [items, metrics, dueItems] = await Promise.all([
         srsApi.getSavedItems({
           isActive: true,
-          pageSize: 100,
+          pageSize: 200,
         }),
         srsApi.getScheduleMetrics().catch((err) => {
           console.warn("Could not load SRS schedule metrics from server:", err);
           return null;
         }),
         srsApi.getSavedItems({
-          isActive: true,
-          dueOnly: true,
-          pageSize: 100,
+          filter: "due",
+          pageSize: 200,
         }).catch((err) => {
           console.warn("Could not load due items from server:", err);
           return [];
@@ -1115,17 +1114,26 @@ export default function SrsUnifiedHubPage() {
           );
           const initialBase = {
             date: todayStr,
-            retention: baseRetention,
-            mastered: rawWords.filter((w) => w.dueStatus === "solidified" || w.sm2State.repetitions >= 3).length,
-            learning: rawWords.filter(
+            retention: metrics ? Math.round(metrics.trueRetentionRate) : baseRetention,
+            mastered: metrics?.masteredWordsCount ?? rawWords.filter((w) => w.dueStatus === "solidified" || w.sm2State.repetitions >= 3).length,
+            learning: metrics ? Math.max(0, metrics.totalActiveWords - metrics.masteredWordsCount) : rawWords.filter(
               (w) =>
                 (w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3 && w.dueStatus !== "solidified") ||
                 (w.sm2State.repetitions === 0 && ((w.sm2State.lapses ?? 0) > 0 || (w.sm2State.easeFactor ?? 2.5) <= 1.3))
             ).length,
-            due: baseDueWords.length,
+            due: metrics?.totalDueCount ?? baseDueWords.length,
             dueCardIds: baseDueWords.map((w) => w.id),
           };
           localStorage.setItem(baselineKey, JSON.stringify(initialBase));
+        } else if (localStorage.getItem(baselineKey)) {
+          try {
+            const parsed = JSON.parse(localStorage.getItem(baselineKey)!);
+            // Sửa lỗi mốc ban đầu bị lưu 0 từ thành thạo dẫn tới nhảy +6 không chính xác
+            if (metrics && parsed.mastered === 0 && metrics.masteredWordsCount > 0) {
+              parsed.mastered = metrics.masteredWordsCount;
+              localStorage.setItem(baselineKey, JSON.stringify(parsed));
+            }
+          } catch {}
         }
       }
 
@@ -1291,24 +1299,33 @@ export default function SrsUnifiedHubPage() {
     try {
       const raw = localStorage.getItem(baselineKey);
       if (raw) {
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        if (dashboardMetrics && parsed.mastered === 0 && dashboardMetrics.masteredWordsCount > 0) {
+          parsed.mastered = dashboardMetrics.masteredWordsCount;
+          localStorage.setItem(baselineKey, JSON.stringify(parsed));
+        }
+        return parsed;
       }
       // Khởi tạo baseline từ lúc bắt đầu ngày hôm nay
-      const baseRetention = Math.round(
-        activeWords.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (activeWords.length || 1)
-      );
+      const baseRetention = dashboardMetrics
+        ? Math.round(dashboardMetrics.trueRetentionRate)
+        : Math.round(
+            activeWords.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (activeWords.length || 1)
+          );
       const initialBase = {
         date: todayStr,
         retention: baseRetention,
-        mastered: stats.masteredCount,
-        learning: stats.learningCount,
+        mastered: dashboardMetrics?.masteredWordsCount ?? stats.masteredCount,
+        learning: dashboardMetrics
+          ? Math.max(0, dashboardMetrics.totalActiveWords - dashboardMetrics.masteredWordsCount)
+          : stats.learningCount,
       };
       localStorage.setItem(baselineKey, JSON.stringify(initialBase));
       return initialBase;
     } catch {
       return null;
     }
-  }, [activeWords.length, stats.masteredCount, stats.learningCount]);
+  }, [activeWords.length, stats.masteredCount, stats.learningCount, dashboardMetrics]);
 
   // Chênh lệch (Delta) của 4 thẻ so với mốc bắt đầu ngày hôm đó
   const deltas = useMemo(() => {
@@ -2354,10 +2371,18 @@ export default function SrsUnifiedHubPage() {
                 type="button"
                 onClick={handleSelectFiltered}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0 whitespace-nowrap"
-                title="Chọn tất cả các từ đang hiển thị trên bảng theo bộ lọc / tìm kiếm hiện tại"
+                title={
+                  activeFilter !== "all" || searchQuery.trim()
+                    ? "Chọn tất cả các từ đang hiển thị trên bảng theo bộ lọc hiện tại"
+                    : "Chọn tất cả từ vựng trong sổ tay"
+                }
               >
                 <Check className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Chọn đang lọc ({filteredWords.length})</span>
+                <span>
+                  {activeFilter !== "all" || searchQuery.trim()
+                    ? `Chọn đang lọc (${filteredWords.length})`
+                    : `Chọn tất cả (${filteredWords.length})`}
+                </span>
               </button>
 
               {selectedWordIds.length > 0 && (

@@ -530,8 +530,11 @@ export const srsApi = {
     try {
       const queryParams: Record<string, any> = {};
       if (params?.isActive !== undefined) queryParams.isActive = params.isActive;
-      if (params?.dueOnly !== undefined) queryParams.dueOnly = params.dueOnly;
-      if (params?.filter && params.filter.trim() !== "") queryParams.filter = params.filter.trim();
+      if (params?.filter && params.filter.trim() !== "") {
+        queryParams.filter = params.filter.trim();
+      } else if (params?.dueOnly) {
+        queryParams.filter = "due";
+      }
       if (params?.sortBy && params.sortBy.trim() !== "") queryParams.sortBy = params.sortBy.trim();
       if (params?.sortOrder) queryParams.sortOrder = params.sortOrder;
       if (params?.page !== undefined) queryParams.page = params.page;
