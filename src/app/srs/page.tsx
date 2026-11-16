@@ -202,7 +202,6 @@ export default function SrsUnifiedHubPage() {
   const isDueOnlyTab = activeCategory === "due";
   const [searchQuery, setSearchQuery] = useState("");
   const [bentoPageSize, setBentoPageSize] = useState<number>(8);
-  const [sortCycleOrder, setSortCycleOrder] = useState<"asc" | "desc">("asc");
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
   const [isLoadingPreviewVideo, setIsLoadingPreviewVideo] = useState<boolean>(false);
@@ -673,10 +672,6 @@ export default function SrsUnifiedHubPage() {
       setIsCancellingActiveFlashcard(false);
     }
   };
-
-  const toggleCycleSort = useCallback(() => {
-    setSortCycleOrder((prev) => (prev === "asc" ? "desc" : "asc"));
-  }, []);
 
   const handleOpenPreviewVideo = useCallback(async (word: SavedSrsWord) => {
     setPreviewWord(word);
@@ -1417,18 +1412,18 @@ export default function SrsUnifiedHubPage() {
       if (activeCategory === "due") {
         const scoreA = getReviewUrgencyScore(a);
         const scoreB = getReviewUrgencyScore(b);
-        return sortCycleOrder === "asc" ? scoreA - scoreB : scoreB - scoreA;
+        return scoreA - scoreB;
       }
 
       // 4. Mặc định: Mới lưu nhất (SavedAt desc: mới nhất lên đầu)
       const timeA = a.savedAt ? new Date(a.savedAt).getTime() : 0;
       const timeB = b.savedAt ? new Date(b.savedAt).getTime() : 0;
       if (timeA !== timeB) {
-        return sortCycleOrder === "asc" ? timeB - timeA : timeA - timeB;
+        return timeB - timeA;
       }
       return 0;
     });
-  }, [activeWords, searchQuery, sortCycleOrder, activeCategory]);
+  }, [activeWords, searchQuery, activeCategory]);
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -2554,8 +2549,6 @@ export default function SrsUnifiedHubPage() {
                   onPreviewVideo={handleOpenPreviewVideo}
                   onPracticeFlashcard={handlePracticeSingleFlashcard}
                   onPracticeQuiz={handlePracticeSingleQuiz}
-                  sortCycleOrder={sortCycleOrder}
-                  onToggleCycleSort={toggleCycleSort}
                   isDueOnlyTab={isDueOnlyTab}
                   pageSize={bentoPageSize}
                   onPageSizeChange={setBentoPageSize}
