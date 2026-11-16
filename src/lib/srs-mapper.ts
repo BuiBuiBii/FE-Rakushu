@@ -50,7 +50,6 @@ export function mapSrsCardToSavedWord(
     typeof card.repetitions === "number"
       ? card.repetitions
       : (card as any).repetitionTimes ?? 0;
-  const hasLapsed = cardLapses > 0 || cardEf <= 1.3;
   const cardInterval =
     typeof card.intervalDays === "number" ? card.intervalDays : 1;
 
@@ -194,10 +193,7 @@ export function mapSrsCardToSavedWord(
     getCachedVideoThumbnail(videoId) ||
     "";
 
-  const tags: string[] = [
-    "SRS",
-    ...(hasLapsed && cardReps < 3 ? ["Cần củng cố"] : []),
-  ];
+  const tags: string[] = ["SRS"];
 
   return {
     id: cardId,

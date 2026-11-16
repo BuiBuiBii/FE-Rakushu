@@ -181,7 +181,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
           : borderTheme
       }`}
     >
-      {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox (trái), Tag cảnh báo nếu cần củng cố (phải) */}
+      {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
@@ -200,14 +200,6 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
             {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
           </button>
         </div>
-
-        {/* Nếu từ cần củng cố gấp */}
-        {(word.tags?.includes("Cần củng cố") || lapses >= 8) && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
-            <Flame className="w-2.5 h-2.5 fill-current" />
-            <span>Cần củng cố</span>
-          </span>
-        )}
       </div>
 
       {/* PHẦN 2 - THÂN THẺ NGANG: CHỮ + NGHĨA (TRÁI) VÀ VIDEO (PHẢI) CÙNG 1 HÀNG */}

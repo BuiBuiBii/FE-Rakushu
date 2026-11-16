@@ -1022,7 +1022,7 @@ export default function SrsUnifiedHubPage() {
         lastRepetitions: item.sm2State.repetitions,
         lastInterval: item.sm2State.intervalDays,
         lastFactor: item.sm2State.easeFactor || 2.5,
-        lastLapses: item.tags?.includes("Cần củng cố") ? 1 : 0,
+        lastLapses: item.sm2State.lapses ?? 0,
         quality,
         alreadyAdvancedToday: alreadyAdvancedByBackend,
       });
@@ -1049,7 +1049,6 @@ export default function SrsUnifiedHubPage() {
         new Set([
           ...(item.tags || ["SRS"]).filter((t) => t !== "Chưa ôn lần nào" && !t.startsWith("Ôn ")),
           `Ôn ${sm2Next.repetitions} lần`,
-          ...(isFailed ? ["Cần củng cố"] : []),
         ])
       );
 
@@ -1111,7 +1110,7 @@ export default function SrsUnifiedHubPage() {
             learning: rawWords.filter(
               (w) =>
                 (w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3 && w.dueStatus !== "solidified") ||
-                (w.sm2State.repetitions === 0 && w.tags?.includes("Cần củng cố"))
+                (w.sm2State.repetitions === 0 && ((w.sm2State.lapses ?? 0) > 0 || (w.sm2State.easeFactor ?? 2.5) <= 1.3))
             ).length,
             due: baseDueWords.length,
             dueCardIds: baseDueWords.map((w) => w.id),
@@ -1725,10 +1724,6 @@ export default function SrsUnifiedHubPage() {
                     const isSelected = selectedWordIds.includes(item.id);
                     const isOverdue = item.dueStatus === "overdue";
                     const isDueToday = item.dueStatus === "due_today" || item.isDue;
-                    const isLeech =
-                      item.tags?.includes("Cần củng cố") ||
-                      (item.sm2State?.easeFactor ?? 2.5) <= 1.3 ||
-                      isOverdue;
                     const lessonTitle = formatVideoLessonTitle(item.videoTitle).displayTitle;
 
                     const borderTheme = isOverdue
@@ -1750,7 +1745,7 @@ export default function SrsUnifiedHubPage() {
                             : borderTheme
                         )}
                       >
-                        {/* Hàng Đỉnh Thẻ Spotlight: Checkbox (trái) + Tag Cảnh báo nếu cần củng cố (phải) */}
+                        {/* Hàng Đỉnh Thẻ Spotlight: Checkbox */}
                         <div className="flex items-center justify-between gap-2 shrink-0">
                           <button
                             type="button"
@@ -1768,14 +1763,6 @@ export default function SrsUnifiedHubPage() {
                           >
                             {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                           </button>
-
-                          {/* Tag Cần củng cố nằm góc phải (bỏ chữ gấp đi) */}
-                          {(item.tags?.includes("Cần củng cố") || (item.sm2State?.easeFactor ?? 2.5) <= 1.3 || (item.sm2State?.lapses ?? 0) >= 8) && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
-                              <Flame className="w-2.5 h-2.5 fill-current" />
-                              <span>Cần củng cố</span>
-                            </span>
-                          )}
                         </div>
 
                         {/* Thân Ngang: Chữ Kanji To + Loa + Nghĩa (Trái) & Video 16:9 (Phải) */}
@@ -1888,10 +1875,10 @@ export default function SrsUnifiedHubPage() {
                             <Link
                               href={`/srs/detail/${item.id}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[10px] font-bold transition-all shadow-2xs active:scale-95 cursor-pointer"
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[10px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
                               title="Mở trang chi tiết: Biểu đồ biến thiên & Video bài học"
                             >
-                              <Activity className="w-2.5 h-2.5 text-[#5B8267]" />
+                              <Activity className="w-2.5 h-2.5" />
                               <span>Chi tiết ➔</span>
                             </Link>
                           </div>
