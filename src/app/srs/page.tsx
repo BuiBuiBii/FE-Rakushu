@@ -194,7 +194,9 @@ export default function SrsUnifiedHubPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
-  const [filterDueOnly, setFilterDueOnly] = useState<boolean>(false);
+  type SrsFilterCategory = "saved" | "due" | "leech" | "alphabetical" | "mastered";
+  const [activeCategory, setActiveCategory] = useState<SrsFilterCategory>("saved");
+  const isDueOnlyTab = activeCategory === "due";
   const [searchQuery, setSearchQuery] = useState("");
   const [bentoPageSize, setBentoPageSize] = useState<number>(8);
   const [sortCycleOrder, setSortCycleOrder] = useState<"asc" | "desc">("asc");
@@ -1341,14 +1343,28 @@ export default function SrsUnifiedHubPage() {
     isCountAnimating
   );
 
-  // Filter words by search query & Urgency / Recency Sorting
+  // Filter words by category & search query & Urgency / Recency Sorting
   const filteredWords = useMemo(() => {
     let list = activeWords;
 
-    // Lọc theo tab: "Đến hạn ôn" vs "Tất cả"
-    if (filterDueOnly) {
+    // Lọc theo Category
+    if (activeCategory === "due") {
       list = list.filter(
         (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
+      );
+    } else if (activeCategory === "leech") {
+      list = list.filter(
+        (w) =>
+          (typeof w.sm2State?.lapses === "number" && w.sm2State.lapses >= 8) ||
+          (typeof w.sm2State?.easeFactor === "number" && w.sm2State.easeFactor <= 1.3001) ||
+          w.tags?.includes("Cần củng cố")
+      );
+    } else if (activeCategory === "mastered") {
+      list = list.filter(
+        (w) =>
+          (typeof w.sm2State?.intervalDays === "number" && w.sm2State.intervalDays >= 21) ||
+          (typeof w.sm2State?.repetitions === "number" && w.sm2State.repetitions >= 3) ||
+          w.dueStatus === "solidified"
       );
     }
 
@@ -1357,21 +1373,41 @@ export default function SrsUnifiedHubPage() {
     }
 
     return [...list].sort((a, b) => {
-      // Tab "Tất cả": Sắp xếp theo thời điểm lưu từ video (mới nhất -> cũ hơn)
-      if (!filterDueOnly) {
-        const timeA = a.savedAt ? new Date(a.savedAt).getTime() : 0;
-        const timeB = b.savedAt ? new Date(b.savedAt).getTime() : 0;
-        if (timeA !== timeB) {
-          return sortCycleOrder === "asc" ? timeB - timeA : timeA - timeB;
-        }
+      // 1. Sắp xếp theo Bảng chữ cái (Hiragana A -> Z, rồi đến Kanji)
+      if (activeCategory === "alphabetical") {
+        const readA = a.reading || a.word;
+        const readB = b.reading || b.word;
+        const comp = readA.localeCompare(readB, "ja");
+        if (comp !== 0) return comp;
+        return a.word.localeCompare(b.word, "ja");
       }
 
-      // Tab "Đến hạn ôn" hoặc khi cùng thời điểm: sắp xếp theo mức độ khẩn cấp SM-2
-      const scoreA = getReviewUrgencyScore(a);
-      const scoreB = getReviewUrgencyScore(b);
-      return sortCycleOrder === "asc" ? scoreA - scoreB : scoreB - scoreA;
+      // 2. Sắp xếp theo Từ hay quên nhất (Lapses giảm dần, rồi đến EF tăng dần)
+      if (activeCategory === "leech") {
+        const lapseA = a.sm2State?.lapses ?? 0;
+        const lapseB = b.sm2State?.lapses ?? 0;
+        if (lapseA !== lapseB) return lapseB - lapseA;
+        const efA = a.sm2State?.easeFactor ?? 2.5;
+        const efB = b.sm2State?.easeFactor ?? 2.5;
+        return efA - efB;
+      }
+
+      // 3. Sắp xếp theo Cần ôn gấp (dueAt sớm nhất / quá hạn xa nhất lên đầu)
+      if (activeCategory === "due") {
+        const scoreA = getReviewUrgencyScore(a);
+        const scoreB = getReviewUrgencyScore(b);
+        return sortCycleOrder === "asc" ? scoreA - scoreB : scoreB - scoreA;
+      }
+
+      // 4. Mặc định: Mới lưu nhất (SavedAt desc: mới nhất lên đầu)
+      const timeA = a.savedAt ? new Date(a.savedAt).getTime() : 0;
+      const timeB = b.savedAt ? new Date(b.savedAt).getTime() : 0;
+      if (timeA !== timeB) {
+        return sortCycleOrder === "asc" ? timeB - timeA : timeA - timeB;
+      }
+      return 0;
     });
-  }, [activeWords, searchQuery, sortCycleOrder, filterDueOnly]);
+  }, [activeWords, searchQuery, sortCycleOrder, activeCategory]);
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -1820,7 +1856,14 @@ export default function SrsUnifiedHubPage() {
                 <Clock className="w-3 h-3" />
                 Lịch sử
               </Link>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+              <span
+                onClick={() => {
+                  setActiveCategory("saved");
+                  wordListRef.current?.scrollIntoView({ behavior: "smooth" });
+                }}
+                className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                title="Bấm để xem tất cả từ vựng"
+              >
                 Tổng: {effectiveTotalActive} từ
               </span>
             </div>
@@ -1833,7 +1876,7 @@ export default function SrsUnifiedHubPage() {
               return (
                 <div
                   onClick={() => {
-                    setFilterDueOnly(true);
+                    setActiveCategory("due");
                     wordListRef.current?.scrollIntoView({ behavior: "smooth" });
                   }}
                   className={cn(
@@ -1891,10 +1934,10 @@ export default function SrsUnifiedHubPage() {
                   </div>
 
                   <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                    {hasOverdue
-                      ? `Có ${effectiveOverdueCount} từ quá hạn cần gấp`
-                      : effectiveDueCount > 0
-                      ? `Còn ${effectiveDueCount} từ đến hạn`
+                    {effectiveDueCount > 0
+                      ? effectiveOverdueCount > 0
+                        ? `Có ${effectiveOverdueCount} từ quá hạn, ${effectiveDueTodayCount} từ tới hạn`
+                        : `Có ${effectiveDueTodayCount} từ tới hạn hôm nay`
                       : "Đã hoàn tất hôm nay"}
                   </p>
                 </div>
@@ -1953,15 +1996,13 @@ export default function SrsUnifiedHubPage() {
               return (
                 <div
                   onClick={() => {
-                    if (hasLeech) {
-                      setSearchQuery("Cần củng cố");
-                      wordListRef.current?.scrollIntoView({ behavior: "smooth" });
-                    }
+                    setActiveCategory("leech");
+                    wordListRef.current?.scrollIntoView({ behavior: "smooth" });
                   }}
                   className={cn(
-                    "rounded-2xl border p-3 flex flex-col justify-between gap-1.5 transition-all",
+                    "rounded-2xl border p-3 flex flex-col justify-between gap-1.5 transition-all cursor-pointer",
                     hasLeech
-                      ? "bg-rose-50/60 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 cursor-pointer hover:border-rose-300"
+                      ? "bg-rose-50/60 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 hover:border-rose-300"
                       : "bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-800"
                   )}
                 >
@@ -2006,7 +2047,7 @@ export default function SrsUnifiedHubPage() {
                   </div>
 
                   <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                    {hasLeech ? "Bấm để lọc & ôn kỹ lại" : "Không có từ bị kẹt"}
+                    Các từ sai ít nhất 8 lần (Lapses ≥ 8)
                   </p>
                 </div>
               );
@@ -2015,7 +2056,7 @@ export default function SrsUnifiedHubPage() {
             {/* Ô 4: Mức độ thành thạo */}
             <div
               onClick={() => {
-                setFilterDueOnly(false);
+                setActiveCategory("mastered");
                 wordListRef.current?.scrollIntoView({ behavior: "smooth" });
               }}
               className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800 p-3 flex flex-col justify-between gap-1.5 transition-all cursor-pointer"
@@ -2082,38 +2123,94 @@ export default function SrsUnifiedHubPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 xl:flex-1 xl:min-w-[340px]">
-              {/* Bộ lọc API: dueOnly (Tất cả / Đến hạn ôn) */}
+              {/* 4 Nút danh mục theo chuẩn Backend: Mới lưu, Cần ôn, Từ hay quên, Bảng chữ cái */}
               <div
                 className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0"
                 role="group"
-                aria-label="Lọc theo hạn ôn tập (dueOnly)"
+                aria-label="Danh mục và sắp xếp từ vựng"
               >
                 <button
                   type="button"
-                  onClick={() => setFilterDueOnly(false)}
+                  onClick={() => setActiveCategory("saved")}
                   className={cn(
-                    "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-                    !filterDueOnly
+                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                    activeCategory === "saved"
                       ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
                       : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                   )}
+                  title="Sắp xếp theo ngày lưu mới nhất (SavedAt desc)"
                 >
-                  Tất cả
+                  <Sparkles className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                  <span>Mới lưu</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFilterDueOnly(true)}
+                  onClick={() => setActiveCategory("due")}
                   className={cn(
                     "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-                    filterDueOnly
+                    activeCategory === "due"
                       ? "bg-white dark:bg-slate-900 text-amber-600 dark:text-amber-400 shadow-xs"
                       : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                   )}
+                  title="Gom các từ quá hạn và tới hạn hôm nay lên đầu"
                 >
-                  <Flame className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Đến hạn ôn</span>
+                  <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                  <span>Cần ôn</span>
+                  {effectiveDueCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
+                      {effectiveDueCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveCategory("leech")}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                    activeCategory === "leech"
+                      ? "bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                  title="Gom các từ hay quên (Lapses >= 8 hoặc EF <= 1.3001) lên đầu"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                  <span>Từ hay quên</span>
+                  {effectiveLeechCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                      {effectiveLeechCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveCategory("alphabetical")}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                    activeCategory === "alphabetical"
+                      ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                  title="Tra cứu từ điển theo thứ tự bảng chữ cái Hiragana (あ -> ん)"
+                >
+                  <ArrowDownWideNarrow className="w-3.5 h-3.5 text-indigo-500" />
+                  <span>Bảng chữ cái</span>
                 </button>
               </div>
+
+              {activeCategory === "mastered" && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Đang lọc: Thành thạo ({filteredWords.length})</span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveCategory("saved")}
+                    className="p-0.5 hover:bg-emerald-100 dark:hover:bg-emerald-900 rounded-full cursor-pointer ml-1"
+                    title="Bỏ lọc thành thạo"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
 
               {/* Chọn tất cả từ đang lọc */}
               <button
@@ -2201,7 +2298,7 @@ export default function SrsUnifiedHubPage() {
                     <span>Thử lại</span>
                   </button>
                 </div>
-              ) : dueWords.length === 0 && filterDueOnly ? (
+              ) : dueWords.length === 0 && isDueOnlyTab ? (
                 <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
                   <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
                     <CheckCircle2 className="w-6 h-6 text-[#5B8267]" />
@@ -2214,7 +2311,7 @@ export default function SrsUnifiedHubPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => setFilterDueOnly(false)}
+                    onClick={() => setActiveCategory("saved")}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer mt-2"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -2278,7 +2375,7 @@ export default function SrsUnifiedHubPage() {
                   onPracticeQuiz={handlePracticeSingleQuiz}
                   sortCycleOrder={sortCycleOrder}
                   onToggleCycleSort={toggleCycleSort}
-                  isDueOnlyTab={filterDueOnly}
+                  isDueOnlyTab={isDueOnlyTab}
                   pageSize={bentoPageSize}
                   onPageSizeChange={setBentoPageSize}
                 />
