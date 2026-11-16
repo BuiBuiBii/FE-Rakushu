@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   ArrowLeft,
   Play,
-  RotateCcw,
   UserPlus,
   Trash2,
   Ban,
@@ -16,6 +16,10 @@ import {
   Globe,
   Lock,
   ChevronDown,
+  Clock,
+  Loader2,
+  Mail,
+  Settings,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -30,6 +34,10 @@ import { TranscriptSegmentLearningDto } from "@/types/video";
 import { formatDateTime, getRoleColor, isSameId } from "./room-utils";
 import { RoomMembersRoster } from "./room-members-roster";
 import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  PendingSessionInvitation,
+  isPendingInvitationStatus,
+} from "@/lib/shadowing-invitations";
 
 interface RoomHeaderProps {
   session: ShadowingSessionDto;
@@ -50,8 +58,11 @@ interface RoomHeaderProps {
   onDeleteSession: () => Promise<void>;
   onLeaveSession: () => Promise<void>;
   onRefresh: () => Promise<void>;
-  onInviteLearners: (emails: string[]) => Promise<void>;
+  onInviteLearners: (emails: string[]) => Promise<string[] | void>;
+  pendingInvitations?: PendingSessionInvitation[];
+  onDeleteInvitation?: (invitationId: string) => Promise<void>;
   onSelectRole: (memberId: string, roleId: string) => Promise<void>;
+  onSwapRoles?: (firstMemberId: string, secondMemberId: string) => Promise<void>;
   onKickMember: (memberId: string) => Promise<void>;
   isStarting?: boolean;
 }
@@ -76,7 +87,10 @@ export function RoomHeader({
   onLeaveSession,
   onRefresh,
   onInviteLearners,
+  pendingInvitations = [],
+  onDeleteInvitation,
   onSelectRole,
+  onSwapRoles,
   onKickMember,
   isStarting = false,
 }: RoomHeaderProps) {
@@ -84,11 +98,18 @@ export function RoomHeader({
   const [inviteInput, setInviteInput] = useState("");
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [isInviting, setIsInviting] = useState(false);
+  const [deletingInvitationId, setDeletingInvitationId] = useState<string | null>(null);
   const [isRosterOpen, setIsRosterOpen] = useState(false);
+  const [isHostMenuOpen, setIsHostMenuOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    "leave" | "cancel" | "delete" | null
+  >(null);
+  const [isConfirmingAction, setIsConfirmingAction] = useState(false);
   const rosterWrapperRef = useRef<HTMLDivElement>(null);
+  const hostMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isRosterOpen) return;
+    if (!isRosterOpen && !isHostMenuOpen && !confirmAction) return;
 
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
@@ -96,16 +117,28 @@ export function RoomHeader({
         return;
       }
       if (
+        isRosterOpen &&
         rosterWrapperRef.current &&
         !rosterWrapperRef.current.contains(event.target as Node)
       ) {
         setIsRosterOpen(false);
+      }
+      if (
+        isHostMenuOpen &&
+        hostMenuRef.current &&
+        !hostMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsHostMenuOpen(false);
       }
     };
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsRosterOpen(false);
+        setIsHostMenuOpen(false);
+        if (!isConfirmingAction) {
+          setConfirmAction(null);
+        }
       }
     };
 
@@ -115,7 +148,7 @@ export function RoomHeader({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [isRosterOpen]);
+  }, [isRosterOpen, isHostMenuOpen, confirmAction, isConfirmingAction]);
 
   const isScheduled = session.status === "Scheduled";
   const isInProgress = session.status === "InProgress";
@@ -136,10 +169,11 @@ export function RoomHeader({
 
   const totalRoles = roles.length;
   const membersWithRole = members.filter((m) => !!(m.shadowingRoleId || m.role?.id)).length;
+  const allMembersChosenRole = members.length > 0 && membersWithRole === members.length;
   const isReadyToStart =
     totalRoles > 0 &&
     members.length === totalRoles &&
-    membersWithRole === totalRoles;
+    allMembersChosenRole;
 
   const handleSendInvite = async () => {
     setInviteError(null);
@@ -170,11 +204,15 @@ export function RoomHeader({
 
     try {
       setIsInviting(true);
-      await onInviteLearners(rawEmails);
+      const invitedLabels = await onInviteLearners(rawEmails);
+      const displayTargets =
+        Array.isArray(invitedLabels) && invitedLabels.length > 0
+          ? invitedLabels
+          : rawEmails;
       setInviteInput("");
       setInviteError(null);
       setIsInviteOpen(false);
-      toast.success(`Đã gửi lời mời tới ${rawEmails.length} người học`);
+      toast.success(`Đã mời ${displayTargets.join(", ")} vào phòng`);
     } catch (err: unknown) {
       const msg = getApiErrorMessage(
         err,
@@ -184,6 +222,40 @@ export function RoomHeader({
       toast.error(msg);
     } finally {
       setIsInviting(false);
+    }
+  };
+
+  const visiblePendingInvitations = pendingInvitations.filter((inv) =>
+    isPendingInvitationStatus(inv.status)
+  );
+
+  const handleDeletePendingInvitation = async (
+    invitation: PendingSessionInvitation
+  ) => {
+    if (!onDeleteInvitation || !isHost || !isScheduled) return;
+    const recipientLabel =
+      invitation.learnerName || invitation.email || "người học này";
+    if (
+      !window.confirm(
+        `Xóa lời mời đang chờ gửi tới ${recipientLabel}?`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setDeletingInvitationId(invitation.id);
+      await onDeleteInvitation(invitation.id);
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(
+          err,
+          "Không thể xóa lời mời. Lời mời có thể đã được phản hồi hoặc hết hạn."
+        )
+      );
+      await onRefresh();
+    } finally {
+      setDeletingInvitationId(null);
     }
   };
 
@@ -285,67 +357,27 @@ export function RoomHeader({
 
         {/* Right: Actions */}
         <div className="flex items-center gap-2 flex-wrap justify-end">
-          {/* Refresh button */}
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-            title="Làm mới trạng thái"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-
-          {/* Host Actions when Scheduled */}
+          {/* Start Session (Host when Scheduled; active only when all members joined and chose roles, read-only otherwise) */}
           {isHost && isScheduled && (
-            <>
-              {/* Invite button */}
-              <button
-                type="button"
-                onClick={() => setIsInviteOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-              >
-                <UserPlus className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Mời thành viên</span>
-              </button>
-
-              {/* Start Session */}
-              <button
-                type="button"
-                onClick={onStartSession}
-                disabled={!isReadyToStart || isStarting}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-                title={
-                  !isReadyToStart
-                    ? `Cần đủ ${totalRoles} thành viên và mọi người đều đã chọn vai để bắt đầu`
-                    : "Bắt đầu buổi luyện tập"
-                }
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>{isStarting ? "Đang bắt đầu..." : "Bắt đầu luyện tập"}</span>
-              </button>
-
-              {/* Cancel Session */}
-              <button
-                type="button"
-                onClick={onCancelSession}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
-                title="Huỷ buổi luyện tập này"
-              >
-                <Ban className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Huỷ phòng</span>
-              </button>
-            </>
-          )}
-
-          {/* Host delete button if solo */}
-          {isHost && isScheduled && members.length <= 1 && (
             <button
               type="button"
-              onClick={onDeleteSession}
-              className="p-2 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
-              title="Xoá phòng này vĩnh viễn"
+              onClick={isReadyToStart ? onStartSession : undefined}
+              disabled={!isReadyToStart || isStarting}
+              aria-disabled={!isReadyToStart || isStarting}
+              aria-readonly={!isReadyToStart}
+              className={
+                isReadyToStart
+                  ? "inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                  : "inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 cursor-not-allowed select-none"
+              }
+              title={
+                !isReadyToStart
+                  ? `Cần đủ ${totalRoles} thành viên và toàn bộ thành viên đều đã chọn vai để bắt đầu`
+                  : "Bắt đầu buổi luyện tập"
+              }
             >
-              <Trash2 className="w-4 h-4" />
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>{isStarting ? "Đang bắt đầu..." : "Bắt đầu luyện tập"}</span>
             </button>
           )}
 
@@ -353,7 +385,7 @@ export function RoomHeader({
           {!isHost && isScheduled && myMember && (
             <button
               type="button"
-              onClick={onLeaveSession}
+              onClick={() => setConfirmAction("leave")}
               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border border-slate-200 dark:border-slate-700"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -361,7 +393,7 @@ export function RoomHeader({
             </button>
           )}
 
-          {/* Top-right Members & Roles Button: switches to active speaker turn during practice */}
+          {/* Members & Roles Button: switches to active speaker turn during practice */}
           <div ref={rosterWrapperRef} className="relative">
             <button
               type="button"
@@ -463,66 +495,377 @@ export function RoomHeader({
                   isHost={isHost}
                   isScheduled={isScheduled}
                   onSelectRole={onSelectRole}
+                  onSwapRoles={onSwapRoles}
                   onKickMember={onKickMember}
                 />
               </div>
             )}
           </div>
+
+          {/* Combined Host Room Settings Menu (far right): Mời thành viên, Huỷ phòng, Xoá phòng */}
+          {isHost && isScheduled && (
+            <div ref={hostMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsHostMenuOpen((prev) => !prev)}
+                aria-expanded={isHostMenuOpen}
+                aria-haspopup="menu"
+                className={
+                  isHostMenuOpen
+                    ? "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#5B8267] bg-[#5B8267]/10 text-[#476952] dark:text-[#84B092] transition-colors"
+                    : "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                }
+                title="Cài đặt phòng"
+              >
+                <Settings className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                <span>Cài đặt phòng</span>
+                {visiblePendingInvitations.length > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                    {visiblePendingInvitations.length}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                    isHostMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {isHostMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-1.5 w-52 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1.5 z-50"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsHostMenuOpen(false);
+                      setIsInviteOpen(true);
+                      void onRefresh();
+                    }}
+                    className="w-full px-3 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <UserPlus className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>Mời thành viên</span>
+                    </span>
+                    {visiblePendingInvitations.length > 0 && (
+                      <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                        {visiblePendingInvitations.length}
+                      </span>
+                    )}
+                  </button>
+
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsHostMenuOpen(false);
+                      setConfirmAction("cancel");
+                    }}
+                    className="w-full px-3 py-2 text-left text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors"
+                  >
+                    <Ban className="w-3.5 h-3.5" />
+                    <span>Huỷ phòng</span>
+                  </button>
+
+                  {members.length <= 1 && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsHostMenuOpen(false);
+                        setConfirmAction("delete");
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Xoá phòng</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Invite Modal / Backdrop */}
-      {isInviteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md shadow-xl">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-2 flex items-center gap-2">
-              <UserPlus className="w-5 h-5 text-[#5B8267]" />
-              Mời người học vào phòng
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Nhập địa chỉ email của những người học bạn muốn mời, phân tách bằng dấu phẩy
-              hoặc xuống dòng. Lời mời sẽ tự động hết hạn sau 1 giờ kể từ thời gian bắt đầu dự kiến.
-            </p>
-
-            <textarea
-              rows={4}
-              value={inviteInput}
-              onChange={(e) => {
-                setInviteInput(e.target.value);
-                if (inviteError) setInviteError(null);
-              }}
-              placeholder="Ví dụ: learner1@example.com, learner2@example.com"
-              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267] text-slate-900 dark:text-slate-100 resize-none"
-            />
-            {inviteError && (
-              <p className="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400">
-                {inviteError}
+      {/* Invite Modal / Backdrop (portaled to escape header z-30 stacking context) */}
+      {isInviteOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-4"
+            onClick={() => {
+              if (!isInviting && !deletingInvitationId) {
+                setInviteError(null);
+                setIsInviteOpen(false);
+              }
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl"
+            >
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-2 flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-[#5B8267]" />
+                Mời người học vào phòng
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+                Nhập địa chỉ email của những người học bạn muốn mời, phân tách bằng dấu phẩy
+                hoặc xuống dòng. Lời mời sẽ tự động hết hạn sau 1 giờ kể từ thời gian bắt đầu dự kiến.
               </p>
-            )}
 
-            <div className="flex items-center justify-end gap-2 mt-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setInviteError(null);
-                  setIsInviteOpen(false);
+              <textarea
+                rows={4}
+                value={inviteInput}
+                onChange={(e) => {
+                  setInviteInput(e.target.value);
+                  if (inviteError) setInviteError(null);
                 }}
-                className="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                Đóng
-              </button>
-              <button
-                type="button"
-                onClick={handleSendInvite}
-                disabled={isInviting}
-                className="px-4 py-2 text-sm font-medium rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 transition-colors"
-              >
-                {isInviting ? "Đang gửi..." : "Gửi lời mời"}
-              </button>
+                placeholder="Ví dụ: learner1@example.com, learner2@example.com"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267] text-slate-900 dark:text-slate-100 resize-none"
+              />
+              {inviteError && (
+                <p className="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {inviteError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 mt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInviteError(null);
+                    setIsInviteOpen(false);
+                  }}
+                  className="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendInvite}
+                  disabled={isInviting}
+                  className="px-4 py-2 text-sm font-medium rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 transition-colors"
+                >
+                  {isInviting ? "Đang gửi..." : "Gửi lời mời"}
+                </button>
+              </div>
+
+              {visiblePendingInvitations.length > 0 && (
+                <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-amber-500" />
+                      <span>
+                        Lời mời đang chờ ({visiblePendingInvitations.length})
+                      </span>
+                    </h4>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                      Chủ phòng có thể xóa lời mời ở trạng thái chờ
+                    </span>
+                  </div>
+
+                  <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                    {visiblePendingInvitations.map((inv) => {
+                      const isDeletingThis = deletingInvitationId === inv.id;
+                      const primaryLabel =
+                        inv.email ||
+                        inv.learnerName ||
+                        inv.learnerId ||
+                        "Lời mời đang chờ";
+
+                      return (
+                        <div
+                          key={inv.id}
+                          className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <p className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">
+                                {primaryLabel}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 mt-1 flex-wrap">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                Đang chờ
+                              </span>
+                              {inv.sentAt && (
+                                <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                  Gửi lúc {formatDateTime(inv.sentAt)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {onDeleteInvitation && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePendingInvitation(inv)}
+                              disabled={Boolean(deletingInvitationId)}
+                              title="Xóa lời mời đang chờ"
+                              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 disabled:opacity-50 transition-colors"
+                            >
+                              {isDeletingThis ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" />
+                              )}
+                              <span>{isDeletingThis ? "Đang xóa..." : "Xóa"}</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
+
+      {/* Unified Room Action Confirmation Card Modal (Leave / Cancel / Delete) */}
+      {confirmAction &&
+        typeof document !== "undefined" &&
+        (() => {
+          const actionMeta = {
+            leave: {
+              icon: <LogOut className="w-6 h-6" />,
+              title: "Xác nhận rời khỏi phòng?",
+              description: session.title ? (
+                <>
+                  Bạn có chắc chắn muốn rời khỏi phòng{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    &ldquo;{session.title}&rdquo;
+                  </strong>{" "}
+                  không? Vai nhân vật bạn đã chọn trong phòng sẽ được giải phóng cho người học khác.
+                </>
+              ) : (
+                "Bạn có chắc chắn muốn rời khỏi phòng luyện tập này không? Vai nhân vật bạn đã chọn trong phòng sẽ được giải phóng cho người học khác."
+              ),
+              cancelLabel: "Ở lại phòng",
+              confirmLabel: "Xác nhận rời phòng",
+              loadingLabel: "Đang rời phòng...",
+              handler: onLeaveSession,
+            },
+            cancel: {
+              icon: <Ban className="w-6 h-6" />,
+              title: "Xác nhận huỷ buổi luyện tập?",
+              description: session.title ? (
+                <>
+                  Buổi luyện tập{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    &ldquo;{session.title}&rdquo;
+                  </strong>{" "}
+                  sẽ được chuyển sang trạng thái Đã huỷ và các lời mời đang chờ sẽ bị thu hồi. Các thành viên sẽ không thể tiếp tục buổi luyện tập này.
+                </>
+              ) : (
+                "Buổi luyện tập này sẽ được chuyển sang trạng thái Đã huỷ và các lời mời đang chờ sẽ bị thu hồi. Các thành viên sẽ không thể tiếp tục buổi luyện tập này."
+              ),
+              cancelLabel: "Giữ lại phòng",
+              confirmLabel: "Xác nhận huỷ phòng",
+              loadingLabel: "Đang huỷ phòng...",
+              handler: onCancelSession,
+            },
+            delete: {
+              icon: <Trash2 className="w-6 h-6" />,
+              title: "Xác nhận xoá phòng này?",
+              description: session.title ? (
+                <>
+                  Hành động này sẽ xoá vĩnh viễn phòng{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    &ldquo;{session.title}&rdquo;
+                  </strong>
+                  . Bạn sẽ không thể khôi phục sau khi xoá.
+                </>
+              ) : (
+                "Hành động này sẽ xoá vĩnh viễn phòng này. Bạn sẽ không thể khôi phục sau khi xoá."
+              ),
+              cancelLabel: "Hủy bỏ",
+              confirmLabel: "Xác nhận xoá phòng",
+              loadingLabel: "Đang xoá phòng...",
+              handler: onDeleteSession,
+            },
+          }[confirmAction];
+
+          return createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="room-action-confirm-title"
+              onClick={() => {
+                if (!isConfirmingAction) {
+                  setConfirmAction(null);
+                }
+              }}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in zoom-in-95 duration-200"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                  {actionMeta.icon}
+                </div>
+
+                <div className="text-center space-y-1.5">
+                  <h3
+                    id="room-action-confirm-title"
+                    className="text-base font-bold text-slate-900 dark:text-white"
+                  >
+                    {actionMeta.title}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {actionMeta.description}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={isConfirmingAction}
+                    onClick={() => setConfirmAction(null)}
+                    className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer transition-colors"
+                  >
+                    {actionMeta.cancelLabel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isConfirmingAction}
+                    onClick={async () => {
+                      try {
+                        setIsConfirmingAction(true);
+                        await actionMeta.handler();
+                        setConfirmAction(null);
+                      } finally {
+                        setIsConfirmingAction(false);
+                      }
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                  >
+                    {isConfirmingAction && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    <span>
+                      {isConfirmingAction
+                        ? actionMeta.loadingLabel
+                        : actionMeta.confirmLabel}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          );
+        })()}
     </div>
   );
 }

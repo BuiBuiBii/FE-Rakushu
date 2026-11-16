@@ -95,8 +95,14 @@ interface PitchAlignedDto {
 }
 
 interface PitchAssessmentJson {
-  score?: number;
-  mean_distance?: number;
+  score?: number | string | null;
+  Score?: number | string | null;
+  pitch_score?: number | string | null;
+  pitchScore?: number | string | null;
+  similarity_score?: number | string | null;
+  pitch_similarity_score?: number | string | null;
+  overall_score?: number | string | null;
+  mean_distance?: number | null;
   teacher?: PitchTrackDto;
   student?: PitchTrackDto;
   aligned?: PitchAlignedDto;
@@ -115,6 +121,17 @@ export const round1 = (v: number) => Math.round(v * 10) / 10;
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const ticksToSec = (ticks: number) => ticks / 1e7;
 
+function toNum(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string") {
+    const trimmed = v.trim();
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
 function safeJsonParse<T>(raw: unknown): T | null {
   if (raw == null || raw === "") return null;
   if (typeof raw === "object") return raw as T;
@@ -124,6 +141,37 @@ function safeJsonParse<T>(raw: unknown): T | null {
   } catch {
     return null;
   }
+}
+
+export function resolvePitchScore(
+  ad?: AssessmentDetailDto | null,
+  pitchJson?: PitchAssessmentJson | null
+): number | null {
+  const adRec = ad as (AssessmentDetailDto & Record<string, unknown>) | null | undefined;
+  const parsedPitch =
+    pitchJson !== undefined
+      ? pitchJson
+      : safeJsonParse<PitchAssessmentJson>(ad?.pitchSimilarityAssessmentResponse);
+
+  const candidates: unknown[] = [
+    ad?.pitchSimilarityScore,
+    adRec?.PitchSimilarityScore,
+    adRec?.pitchScore,
+    adRec?.PitchScore,
+    parsedPitch?.score,
+    parsedPitch?.Score,
+    parsedPitch?.pitch_score,
+    parsedPitch?.pitchScore,
+    parsedPitch?.similarity_score,
+    parsedPitch?.pitch_similarity_score,
+    parsedPitch?.overall_score,
+  ];
+
+  for (const c of candidates) {
+    const n = toNum(c);
+    if (n != null) return n;
+  }
+  return null;
 }
 
 export interface ScoreTierStyle {
@@ -195,29 +243,48 @@ export function getAssessmentTypeLabel(type?: string | null): string {
   return type || "Đánh giá";
 }
 
-export function getDetailTotalScore(ad?: AssessmentDetailDto | null): number | null {
-  if (!ad) return null;
+export interface AssessmentDisplayScores {
+  accuracyScore: number | null;
+  pitchScore: number | null;
+  totalScore: number | null;
+}
+
+export function getAssessmentDisplayScores(
+  ad?: AssessmentDetailDto | null
+): AssessmentDisplayScores {
+  if (!ad) {
+    return { accuracyScore: null, pitchScore: null, totalScore: null };
+  }
   const azure = safeJsonParse<AzureAssessmentJson>(ad.accuracyAssessmentResponse);
   const pitchJson = safeJsonParse<PitchAssessmentJson>(ad.pitchSimilarityAssessmentResponse);
   const nbest = azure?.NBest?.[0];
 
-  const acc = isNum(ad.accuracyScore)
-    ? ad.accuracyScore
-    : isNum(nbest?.PronScore)
-      ? nbest.PronScore
-      : isNum(nbest?.AccuracyScore)
-        ? nbest.AccuracyScore
-        : null;
-  const pitch = isNum(ad.pitchSimilarityScore)
-    ? ad.pitchSimilarityScore
-    : isNum(pitchJson?.score)
-      ? pitchJson.score
-      : null;
+  const accuracyScore =
+    toNum(ad.accuracyScore) ??
+    toNum(nbest?.AccuracyScore) ??
+    toNum(nbest?.PronScore) ??
+    null;
+  const resolvedPitch = resolvePitchScore(ad, pitchJson);
+  const pitchScore = resolvedPitch ?? (accuracyScore != null ? 0 : null);
 
-  if (acc != null && pitch != null) return round1((acc + pitch) / 2);
-  if (acc != null) return round1(acc);
-  if (pitch != null) return round1(pitch);
-  return null;
+  let totalScore: number | null = null;
+  if (accuracyScore != null && pitchScore != null) {
+    totalScore = round1((accuracyScore + pitchScore) / 2);
+  } else if (accuracyScore != null) {
+    totalScore = round1(accuracyScore);
+  } else if (pitchScore != null) {
+    totalScore = round1(pitchScore);
+  }
+
+  return {
+    accuracyScore: accuracyScore != null ? round1(accuracyScore) : null,
+    pitchScore: pitchScore != null ? round1(pitchScore) : null,
+    totalScore,
+  };
+}
+
+export function getDetailTotalScore(ad?: AssessmentDetailDto | null): number | null {
+  return getAssessmentDisplayScores(ad).totalScore;
 }
 
 export function getAttemptStatusBadge(status?: string | null): { label: string; className: string } {
@@ -322,22 +389,33 @@ function renderWordTooltipContent(word: AzureWordDto): React.ReactNode {
     );
   };
 
+  const errorLabel =
+    !word.ErrorType || word.ErrorType === "None"
+      ? "Không có"
+      : word.ErrorType === "Mispronunciation"
+        ? "Phát âm sai"
+        : word.ErrorType === "Omission"
+          ? "Bỏ sót từ"
+          : word.ErrorType === "Insertion"
+            ? "Thêm từ"
+            : word.ErrorType;
+
   return (
     <div className="space-y-1">
       <div className="font-bold text-sm">
-        {word.Word || "—"} · Accuracy{" "}
+        {word.Word || "—"} · Độ chính xác{" "}
         <span className="text-emerald-400">{Math.round(word.AccuracyScore ?? 0)}/100</span>
       </div>
       <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
         <span className="text-slate-400">Lỗi:</span>
-        <span>{word.ErrorType || "None"}</span>
+        <span>{errorLabel}</span>
         <span className="text-slate-400">Thời gian:</span>
         <span>
           {round2(t0)}s → {round2(t0 + dur)}s (dài {round2(dur)}s)
         </span>
         {isNum(word.Confidence) && word.Confidence > 0 && (
           <>
-            <span className="text-slate-400">Confidence:</span>
+            <span className="text-slate-400">Độ tin cậy:</span>
             <span>{round2(word.Confidence)}</span>
           </>
         )}
@@ -351,18 +429,345 @@ function renderWordTooltipContent(word: AzureWordDto): React.ReactNode {
         )}
       </div>
       {renderCells(syllables, "Âm tiết")}
-      {renderCells(phonemes, "Âm vị (phoneme)")}
+      {renderCells(phonemes, "Âm vị")}
+    </div>
+  );
+}
+
+interface ScoreMetricPoint {
+  key: string;
+  label: string;
+  score: number | null;
+}
+
+function extractAssessmentMetricPoints(ad: AssessmentDetailDto): {
+  metrics: ScoreMetricPoint[];
+  pitchScore: number | null;
+} {
+  const azure = safeJsonParse<AzureAssessmentJson>(ad.accuracyAssessmentResponse);
+  const pitchJson = safeJsonParse<PitchAssessmentJson>(ad.pitchSimilarityAssessmentResponse);
+  const nbest = azure?.NBest?.[0];
+
+  const acc = toNum(nbest?.AccuracyScore) ?? toNum(ad.accuracyScore);
+  const fluency = toNum(nbest?.FluencyScore);
+  const completeness = toNum(nbest?.CompletenessScore);
+  const pron = toNum(nbest?.PronScore);
+  const pitch = resolvePitchScore(ad, pitchJson) ?? (acc != null ? 0 : null);
+
+  const metrics: ScoreMetricPoint[] = [];
+  if (acc != null) metrics.push({ key: "accuracy", label: "Độ chính xác", score: round1(acc) });
+  if (fluency != null) metrics.push({ key: "fluency", label: "Độ trôi chảy", score: round1(fluency) });
+  if (completeness != null) {
+    metrics.push({ key: "completeness", label: "Độ đầy đủ", score: round1(completeness) });
+  }
+  if (pron != null) metrics.push({ key: "pronunciation", label: "Phát âm", score: round1(pron) });
+  metrics.push({
+    key: "pitch",
+    label: "Cao độ",
+    score: pitch != null ? round1(pitch) : null,
+  });
+
+  return {
+    metrics,
+    pitchScore: pitch != null ? round1(pitch) : null,
+  };
+}
+
+function ScoreCircleGraph({ score }: { score: number }) {
+  const size = 86;
+  const strokeWidth = 7.5;
+  const center = size / 2;
+  const radius = center - strokeWidth / 2 - 2;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(100, score));
+  const dashOffset = circumference * (1 - clamped / 100);
+  const tier = getScoreTier(score);
+
+  return (
+    <div className="flex flex-col items-center justify-center shrink-0 gap-1">
+      <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            strokeWidth={strokeWidth}
+            className="stroke-slate-200 dark:stroke-slate-800"
+          />
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke={tier.underlineColor}
+            strokeWidth={strokeWidth}
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+            strokeLinecap="round"
+            className="transition-all duration-500 ease-out"
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+          <span className={`text-lg font-extrabold tabular-nums ${tier.textClass}`}>
+            {round1(score)}
+          </span>
+          <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 mt-0.5">
+            / 100
+          </span>
+        </div>
+      </div>
+      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+        Điểm tổng
+      </span>
+    </div>
+  );
+}
+
+function MetricsLineGraph({
+  metrics,
+  onHoverTooltip,
+}: {
+  metrics: ScoreMetricPoint[];
+  onHoverTooltip: (tip: TooltipState | null) => void;
+}) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const gradId = React.useId();
+
+  if (metrics.length === 0) return null;
+
+  const W = 420;
+  const H = 132;
+  const pl = 34;
+  const pr = 26;
+  const pt = 20;
+  const pb = 24;
+  const cw = W - pl - pr;
+  const ch = H - pt - pb;
+
+  const getX = (idx: number) =>
+    metrics.length === 1 ? pl + cw / 2 : pl + (idx / (metrics.length - 1)) * cw;
+  const getY = (val: number) => {
+    const clamped = Math.max(0, Math.min(100, val));
+    return pt + (1 - clamped / 100) * ch;
+  };
+
+  const points = metrics.map((m, idx) => {
+    const hasScore = m.score != null && isNum(m.score);
+    return {
+      ...m,
+      hasScore,
+      x: getX(idx),
+      y: hasScore ? getY(m.score as number) : getY(0),
+      tier: getScoreTier(m.score),
+    };
+  });
+
+  // Build connected segments across consecutive points that have valid numeric scores
+  const numericRuns: (typeof points)[] = [];
+  let currentRun: typeof points = [];
+  points.forEach((p) => {
+    if (p.hasScore) {
+      currentRun.push(p);
+    } else if (currentRun.length > 0) {
+      numericRuns.push(currentRun);
+      currentRun = [];
+    }
+  });
+  if (currentRun.length > 0) numericRuns.push(currentRun);
+
+  const linePaths = numericRuns
+    .filter((run) => run.length > 1)
+    .map((run) =>
+      run.map((p, idx) => `${idx === 0 ? "M" : "L"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ")
+    );
+
+  const areaPaths = numericRuns
+    .filter((run) => run.length > 1)
+    .map((run) => {
+      const lp = run
+        .map((p, idx) => `${idx === 0 ? "M" : "L"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+        .join(" ");
+      return `${lp} L${run[run.length - 1].x.toFixed(1)} ${(pt + ch).toFixed(1)} L${run[0].x.toFixed(1)} ${(pt + ch).toFixed(1)} Z`;
+    });
+
+  const gridValues = [100, 50, 0];
+
+  return (
+    <div className="flex-1 min-w-0 w-full">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full h-auto block select-none overflow-visible"
+        onMouseLeave={() => {
+          setHoverIdx(null);
+          onHoverTooltip(null);
+        }}
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#5B8267" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#5B8267" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        {gridValues.map((gv) => {
+          const gy = getY(gv);
+          return (
+            <g key={gv}>
+              <line
+                x1={pl}
+                x2={W - pr}
+                y1={gy}
+                y2={gy}
+                strokeDasharray={gv === 0 ? undefined : "3 3"}
+                className="stroke-slate-200 dark:stroke-slate-800"
+              />
+              <text
+                x={pl - 6}
+                y={gy + 3}
+                fontSize={9}
+                textAnchor="end"
+                className="fill-slate-400 dark:fill-slate-500 tabular-nums"
+              >
+                {gv}
+              </text>
+            </g>
+          );
+        })}
+
+        {areaPaths.map((ap, i) => (
+          <path key={`area-${i}`} d={ap} fill={`url(#${gradId})`} />
+        ))}
+
+        {linePaths.map((lp, i) => (
+          <path
+            key={`line-${i}`}
+            d={lp}
+            fill="none"
+            stroke="#5B8267"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
+
+        {points.map((p, idx) => {
+          const isHovered = hoverIdx === idx;
+          const labelY = p.hasScore && (p.score as number) > 86 ? p.y + 14 : p.y - 8;
+          const tooltipBody = (
+            <div className="space-y-0.5">
+              <div className="font-bold">{p.label}</div>
+              <div className="text-[11px] text-slate-300">
+                {p.hasScore ? (
+                  <>
+                    Điểm: <strong className="text-white">{p.score}</strong> / 100
+                  </>
+                ) : (
+                  <span>Chưa có điểm {p.label} cho câu này</span>
+                )}
+              </div>
+            </div>
+          );
+
+          return (
+            <g key={p.key}>
+              {isHovered && (
+                <line
+                  x1={p.x}
+                  x2={p.x}
+                  y1={pt}
+                  y2={pt + ch}
+                  stroke="#94a3b8"
+                  strokeDasharray="2 2"
+                />
+              )}
+              {p.hasScore ? (
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={isHovered ? 5.5 : 4}
+                  fill={p.tier.underlineColor}
+                  stroke="#ffffff"
+                  strokeWidth={1.6}
+                  className="transition-all"
+                />
+              ) : (
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={isHovered ? 5 : 3.8}
+                  fill="#ffffff"
+                  stroke="#94a3b8"
+                  strokeWidth={1.5}
+                  strokeDasharray="2 2"
+                />
+              )}
+              <text
+                x={p.x}
+                y={labelY}
+                fontSize={10}
+                fontWeight="700"
+                textAnchor="middle"
+                fill={p.hasScore ? p.tier.underlineColor : "#94a3b8"}
+                className="tabular-nums"
+              >
+                {p.hasScore ? p.score : "—"}
+              </text>
+              <text
+                x={p.x}
+                y={H - 6}
+                fontSize={9.5}
+                fontWeight={isHovered ? "700" : "500"}
+                textAnchor="middle"
+                className={
+                  isHovered
+                    ? "fill-slate-900 dark:fill-slate-100"
+                    : p.hasScore
+                      ? "fill-slate-500 dark:fill-slate-400"
+                      : "fill-slate-400 dark:fill-slate-500"
+                }
+              >
+                {p.label}
+              </text>
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={18}
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={(e) => {
+                  setHoverIdx(idx);
+                  onHoverTooltip({
+                    x: e.clientX,
+                    y: e.clientY,
+                    content: tooltipBody,
+                  });
+                }}
+                onMouseMove={(e) => {
+                  onHoverTooltip({
+                    x: e.clientX,
+                    y: e.clientY,
+                    content: tooltipBody,
+                  });
+                }}
+                onMouseLeave={() => {
+                  setHoverIdx(null);
+                  onHoverTooltip(null);
+                }}
+              />
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }
 
 function AzureAccuracyView({
   detail,
-  line,
   onHoverTooltip,
 }: {
   detail: AssessmentDetailDto;
-  line?: ShadowingRoleLineDto;
   onHoverTooltip: (tip: TooltipState | null) => void;
 }) {
   const [hoveredWordIdx, setHoveredWordIdx] = useState<number | null>(null);
@@ -372,117 +777,55 @@ function AzureAccuracyView({
     [detail.accuracyAssessmentResponse]
   );
 
-  if (!parsed) {
+  const nbest = parsed?.NBest?.[0];
+
+  if (!parsed || !nbest) {
     return (
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Chưa có / không đọc được dữ liệu chi tiết Accuracy.
+        {!parsed
+          ? "Chưa có / không đọc được dữ liệu chi tiết Accuracy."
+          : `Azure: ${parsed.RecognitionStatus || "Không có kết quả nhận diện giọng nói."}`}
       </p>
     );
   }
 
-  const nbest = parsed.NBest?.[0];
-  if (!nbest) {
-    return (
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        Azure: {parsed.RecognitionStatus || "Không có kết quả nhận diện giọng nói."}
-      </p>
-    );
-  }
-
-  const metrics: [string, number | undefined][] = [
-    ["Accuracy", nbest.AccuracyScore],
-    ["Fluency", nbest.FluencyScore],
-    ["Completeness", nbest.CompletenessScore],
-    ["Pronunciation", nbest.PronScore],
-  ];
-  const validMetrics = metrics.filter((m): m is [string, number] => isNum(m[1]));
   const words = nbest.Words || [];
 
   return (
-    <div className="space-y-2.5">
-      {validMetrics.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {validMetrics.map(([label, val]) => (
-            <span
-              key={label}
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300"
-            >
-              <span>{label}:</span>
-              <strong className="text-slate-900 dark:text-slate-100">{round1(val)}</strong>
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Discrete 4-tier legend (no gradient) */}
-      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-        <span>Mức điểm cụm:</span>
-        <span className="inline-flex items-center gap-1 font-medium text-red-600 dark:text-red-400">
-          <span className="w-2 h-2 rounded-full bg-[#dc2626]" />
-          <span>&lt;30</span>
-        </span>
-        <span className="inline-flex items-center gap-1 font-medium text-orange-600 dark:text-orange-400">
-          <span className="w-2 h-2 rounded-full bg-[#ea580c]" />
-          <span>30–59</span>
-        </span>
-        <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
-          <span className="w-2 h-2 rounded-full bg-[#ca8a04]" />
-          <span>60–79</span>
-        </span>
-        <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
-          <span className="w-2 h-2 rounded-full bg-[#16a34a]" />
-          <span>≥80 (Good)</span>
-        </span>
-        <span className="text-slate-400 dark:text-slate-500">· Rê chuột vào cụm để xem chi tiết</span>
-      </div>
-
-      {/* Inline underlined phrase chunks (no individual cards) */}
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1.5 py-1">
-        {words.map((word, idx) => {
-          const isBad = Boolean(word.ErrorType && word.ErrorType !== "None");
-          const tier = getScoreTier(word.AccuracyScore);
-          const isHovered = hoveredWordIdx === idx;
-          return (
-            <span
-              key={idx}
-              onMouseEnter={() => setHoveredWordIdx(idx)}
-              onMouseMove={(e) =>
-                onHoverTooltip({
-                  x: e.clientX,
-                  y: e.clientY,
-                  content: renderWordTooltipContent(word),
-                })
-              }
-              onMouseLeave={() => {
-                setHoveredWordIdx(null);
-                onHoverTooltip(null);
-              }}
-              style={{
-                textDecorationLine: "underline",
-                textDecorationColor: tier.underlineColor,
-                textDecorationThickness: isHovered ? "3px" : "2px",
-                textUnderlineOffset: "5px",
-                textDecorationStyle: isBad ? "wavy" : "solid",
-                backgroundColor: isHovered ? tier.hoverBgColor : "transparent",
-              }}
-              className={`inline-flex items-baseline px-1 py-0.5 rounded-md text-base sm:text-[17px] font-medium leading-relaxed cursor-help transition-colors ${tier.textClass}`}
-            >
-              {word.Word || "—"}
-            </span>
-          );
-        })}
-      </div>
-
-      {parsed.DisplayText && (
-        <div className="text-xs text-slate-500 dark:text-slate-400 pt-0.5">
-          Nhận diện: <span className="italic text-slate-700 dark:text-slate-200">“{parsed.DisplayText}”</span>
-          {line?.text && (
-            <>
-              {" · "}Chuẩn: <span className="italic text-slate-700 dark:text-slate-200">“{line.text}”</span>
-            </>
-          )}
-        </div>
-      )}
+    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1.5 py-1">
+      {words.map((word, idx) => {
+        const isBad = Boolean(word.ErrorType && word.ErrorType !== "None");
+        const tier = getScoreTier(word.AccuracyScore);
+        const isHovered = hoveredWordIdx === idx;
+        return (
+          <span
+            key={idx}
+            onMouseEnter={() => setHoveredWordIdx(idx)}
+            onMouseMove={(e) =>
+              onHoverTooltip({
+                x: e.clientX,
+                y: e.clientY,
+                content: renderWordTooltipContent(word),
+              })
+            }
+            onMouseLeave={() => {
+              setHoveredWordIdx(null);
+              onHoverTooltip(null);
+            }}
+            style={{
+              textDecorationLine: "underline",
+              textDecorationColor: tier.underlineColor,
+              textDecorationThickness: isHovered ? "3px" : "2px",
+              textUnderlineOffset: "5px",
+              textDecorationStyle: isBad ? "wavy" : "solid",
+              backgroundColor: isHovered ? tier.hoverBgColor : "transparent",
+            }}
+            className={`inline-flex items-baseline px-1 py-0.5 rounded-md text-base sm:text-[17px] font-medium leading-relaxed cursor-help transition-colors ${tier.textClass}`}
+          >
+            {word.Word || "—"}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -547,7 +890,7 @@ function PitchContourChart({
   const sT = St.pitch?.ts || [];
 
   const W = 680;
-  const pl = 42;
+  const pl = 48;
   const pr = 12;
   const tb = Tc.begin_ts ?? 0;
   const te = Tc.end_ts ?? Tc.duration ?? 0;
@@ -719,7 +1062,7 @@ function PitchContourChart({
           {renderTicks(x0, x1, xf, top + ph)}
 
           <text x={pl - 4} y={yP} fontSize={9} textAnchor="end" fill={PINK}>
-            learner
+            người nói
           </text>
           {renderPhonemeRow(
             (St.phonemes || []).filter((p) => p.start >= sb - 0.02 && p.end <= se + 0.05),
@@ -756,7 +1099,7 @@ function PitchContourChart({
             fontSize={10}
             className="fill-slate-500 dark:fill-slate-400"
           >
-            lệch (gốc − learner), ±{round2(mx)}
+            lệch (gốc − người nói), ±{round2(mx)}
           </text>
 
           {cursorX != null && (
@@ -828,7 +1171,7 @@ function PitchContourChart({
         />
         {renderTicks(x0, x1, xf, top + ph)}
         <text x={pl - 4} y={yP} fontSize={9} textAnchor="end" fill={PINK}>
-          learner
+          người nói
         </text>
         {renderPhonemeRow(St.phonemes, (t) => xf(t - sb), yP, PINK)}
       </>
@@ -924,7 +1267,7 @@ function PitchContourChart({
           gốc
         </text>
         <text x={pl - 4} y={t2 + 12} fontSize={9} textAnchor="end" fill={PINK}>
-          learner
+          người nói
         </text>
       </>
     );
@@ -975,13 +1318,13 @@ function PitchContourChart({
             <span>
               {round2(tTime)}s {tPh ? `(${tPh})` : ""}
             </span>
-            <span className="text-slate-400">Thời gian learner:</span>
+            <span className="text-slate-400">Thời gian người nói:</span>
             <span>
               {isNum(sTime) ? `${round2(sTime)}s` : "—"} {sPh ? `(${sPh})` : ""}
             </span>
-            <span className="text-slate-400">Pitch gốc:</span>
+            <span className="text-slate-400">Cao độ gốc:</span>
             <span>{isNum(tpVal) ? round2(tpVal) : "— (vô thanh)"}</span>
-            <span className="text-slate-400">Pitch learner:</span>
+            <span className="text-slate-400">Cao độ người nói:</span>
             <span>{isNum(spVal) ? round2(spVal) : "— (vô thanh)"}</span>
             {isNum(tpVal) && isNum(spVal) && (
               <>
@@ -1004,11 +1347,11 @@ function PitchContourChart({
         <div className="flex items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300">
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-3.5 h-1 rounded bg-[#4f46e5]" />
-            <span>Audio gốc (teacher)</span>
+            <span>Âm thanh gốc</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-3.5 h-1 rounded bg-[#db2777]" />
-            <span>Learner (student)</span>
+            <span>Người nói</span>
           </span>
         </div>
 
@@ -1021,9 +1364,9 @@ function PitchContourChart({
           }}
           className="px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#5B8267]"
         >
-          <option value="aligned">Căn DTW – chồng contour</option>
+          <option value="aligned">Căn DTW – chồng đường cao độ</option>
           <option value="links">Đường nối DTW</option>
-          <option value="raw">Contour thô theo thời gian</option>
+          <option value="raw">Đường cao độ thô theo thời gian</option>
         </select>
       </div>
 
@@ -1050,9 +1393,14 @@ function PitchContourChart({
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
         <span>
-          Độ giống pitch:{" "}
+          Độ giống cao độ:{" "}
           <strong className="text-slate-800 dark:text-slate-200">
-            {isNum(pitchData.score) ? round1(pitchData.score) : "—"}
+            {(() => {
+              const p =
+                resolvePitchScore(detail, pitchData) ??
+                (toNum(detail.accuracyScore) != null ? 0 : null);
+              return p != null ? round1(p) : "—";
+            })()}
           </strong>
         </span>
         <span>·</span>
@@ -1061,12 +1409,65 @@ function PitchContourChart({
           <strong className="text-slate-800 dark:text-slate-200">
             {isNum(pitchData.mean_distance) ? round2(pitchData.mean_distance) : "—"}
           </strong>{" "}
-          (pitch chuẩn hoá)
+          (cao độ chuẩn hoá)
         </span>
         <span>·</span>
         <span>
-          Thời lượng: gốc {round2(Tc.duration || 0)}s / learner {round2(St.duration || 0)}s
+          Thời lượng: gốc {round2(Tc.duration || 0)}s / người nói {round2(St.duration || 0)}s
         </span>
+      </div>
+    </div>
+  );
+}
+
+function AssessmentDetailCard({
+  ad,
+  onHoverTooltip,
+}: {
+  ad: AssessmentDetailDto;
+  onHoverTooltip: (tip: TooltipState | null) => void;
+}) {
+  const totalScore = getDetailTotalScore(ad);
+  const { metrics } = useMemo(() => extractAssessmentMetricPoints(ad), [ad]);
+
+  return (
+    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3">
+      {/* Circle Graph (Điểm tổng) + Line Graph (Các chỉ số thành phần) */}
+      {(isNum(totalScore) || metrics.length > 0) && (
+        <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-3 flex flex-col sm:flex-row items-center gap-4">
+          {isNum(totalScore) && <ScoreCircleGraph score={totalScore} />}
+          {metrics.length > 0 && (
+            <div className="flex-1 min-w-0 w-full space-y-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Biểu đồ điểm thành phần
+              </div>
+              <MetricsLineGraph metrics={metrics} onHoverTooltip={onHoverTooltip} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {ad.feedback && (
+        <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+          {ad.feedback}
+        </p>
+      )}
+
+      {/* Word-level Accuracy Breakdown */}
+      <div className="pt-1 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Độ chính xác theo từng chữ
+        </div>
+        <AzureAccuracyView detail={ad} onHoverTooltip={onHoverTooltip} />
+      </div>
+
+      {/* Pitch Contour DTW Chart */}
+      <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
+          <span>Đường cao độ (căn DTW)</span>
+        </div>
+        <PitchContourChart detail={ad} onHoverTooltip={onHoverTooltip} />
       </div>
     </div>
   );
@@ -1515,7 +1916,7 @@ export function RoomAssessments({
                         >
                           <Award className="w-4 h-4 shrink-0" />
                           <span className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
-                            Điểm Overall
+                            Điểm tổng quan
                           </span>
                           <span className="text-base font-extrabold leading-none">
                             {round1(asm.overallScore)}
@@ -1652,7 +2053,7 @@ export function RoomAssessments({
                             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
                           >
                             <Volume2 className="w-3 h-3 text-indigo-500" />
-                            <span>Audio gốc</span>
+                            <span>Âm thanh gốc</span>
                           </button>
                         )}
                       </div>
@@ -1661,90 +2062,13 @@ export function RoomAssessments({
                     {/* Line Assessment Detail Body */}
                     {matchingDetails.length > 0 ? (
                       <div className="space-y-3">
-                        {matchingDetails.map((ad) => {
-                          const totalScore = getDetailTotalScore(ad);
-                          return (
-                            <div
-                              key={ad.id}
-                              className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3"
-                            >
-                              {/* Line Scores Row */}
-                              <div className="flex items-center flex-wrap gap-3">
-                                {isNum(totalScore) && (
-                                  <div className="inline-flex items-center gap-1.5">
-                                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                      Điểm tổng
-                                    </span>
-                                    <span
-                                      style={getScoreBadgeStyle(totalScore)}
-                                      className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
-                                    >
-                                      {totalScore} / 100
-                                    </span>
-                                  </div>
-                                )}
-
-                                {isNum(ad.accuracyScore) && (
-                                  <div className="inline-flex items-center gap-1.5">
-                                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                                      Accuracy
-                                    </span>
-                                    <span
-                                      style={getScoreBadgeStyle(ad.accuracyScore)}
-                                      className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
-                                    >
-                                      {round1(ad.accuracyScore)}
-                                    </span>
-                                  </div>
-                                )}
-
-                                {isNum(ad.pitchSimilarityScore) && (
-                                  <div className="inline-flex items-center gap-1.5">
-                                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                                      Pitch
-                                    </span>
-                                    <span
-                                      style={getScoreBadgeStyle(ad.pitchSimilarityScore)}
-                                      className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
-                                    >
-                                      {round1(ad.pitchSimilarityScore)}
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-
-                              {ad.feedback && (
-                                <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
-                                  {ad.feedback}
-                                </p>
-                              )}
-
-                              {/* Word-level Accuracy Breakdown */}
-                              <div className="pt-1 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                  Accuracy theo từng chữ
-                                </div>
-                                <AzureAccuracyView
-                                  detail={ad}
-                                  line={line}
-                                  onHoverTooltip={setTooltip}
-                                />
-                              </div>
-
-                              {/* Pitch Contour DTW Chart */}
-                              <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                  <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
-                                  <span>Pitch contour (căn DTW)</span>
-                                </div>
-                                <PitchContourChart
-                                  detail={ad}
-                                  onHoverTooltip={setTooltip}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
+                        {matchingDetails.map((ad) => (
+                          <AssessmentDetailCard
+                            key={ad.id}
+                            ad={ad}
+                            onHoverTooltip={setTooltip}
+                          />
+                        ))}
                       </div>
                     ) : (
                       !activeDetailItem.isSkipped && (
@@ -1799,9 +2123,11 @@ export function RoomAssessments({
                     const lineIndex = line ? roleLines.indexOf(line) + 1 : 0;
                     const matchingDetails = getMatchingDetails(detailItem.id);
                     const primaryDetail = matchingDetails[matchingDetails.length - 1] || null;
-                    const primaryAcc = primaryDetail?.accuracyScore;
-                    const primaryPitch = primaryDetail?.pitchSimilarityScore;
-                    const lineTotalScore = getDetailTotalScore(primaryDetail);
+                    const {
+                      accuracyScore: primaryAcc,
+                      pitchScore: primaryPitch,
+                      totalScore: lineTotalScore,
+                    } = getAssessmentDisplayScores(primaryDetail);
                     const lineRoleName =
                       roles.find((r) => isSameId(r.id, line?.shadowingRoleId))?.speakerName ||
                       activeRoleName;
@@ -1871,7 +2197,7 @@ export function RoomAssessments({
                                 className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
                               >
                                 <Volume2 className="w-3 h-3 text-indigo-500" />
-                                <span>Audio gốc</span>
+                                <span>Âm thanh gốc</span>
                               </button>
                             )}
                           </div>
@@ -1889,9 +2215,9 @@ export function RoomAssessments({
                               </span>
                               {(isNum(primaryAcc) || isNum(primaryPitch)) && (
                                 <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                                  {isNum(primaryAcc) ? `Acc ${round1(primaryAcc)}` : ""}
+                                  {isNum(primaryAcc) ? `Độ chính xác ${round1(primaryAcc)}` : ""}
                                   {isNum(primaryAcc) && isNum(primaryPitch) ? " · " : ""}
-                                  {isNum(primaryPitch) ? `Pitch ${round1(primaryPitch)}` : ""}
+                                  {isNum(primaryPitch) ? `Cao độ ${round1(primaryPitch)}` : ""}
                                 </span>
                               )}
                             </div>
@@ -2376,87 +2702,13 @@ export function LineAssessmentDetailPanel({
         </div>
       ) : matchingDetails.length > 0 ? (
         <div className="space-y-3">
-          {matchingDetails.map((ad) => {
-            const totalScore = getDetailTotalScore(ad);
-            return (
-              <div
-                key={ad.id}
-                className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3"
-              >
-                {/* Scores Row */}
-                <div className="flex items-center flex-wrap gap-3">
-                  {isNum(totalScore) && (
-                    <div className="inline-flex items-center gap-1.5">
-                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        Điểm tổng
-                      </span>
-                      <span
-                        style={getScoreBadgeStyle(totalScore)}
-                        className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
-                      >
-                        {totalScore} / 100
-                      </span>
-                    </div>
-                  )}
-
-                  {isNum(ad.accuracyScore) && (
-                    <div className="inline-flex items-center gap-1.5">
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        Accuracy
-                      </span>
-                      <span
-                        style={getScoreBadgeStyle(ad.accuracyScore)}
-                        className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
-                      >
-                        {round1(ad.accuracyScore)}
-                      </span>
-                    </div>
-                  )}
-
-                  {isNum(ad.pitchSimilarityScore) && (
-                    <div className="inline-flex items-center gap-1.5">
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        Pitch
-                      </span>
-                      <span
-                        style={getScoreBadgeStyle(ad.pitchSimilarityScore)}
-                        className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
-                      >
-                        {round1(ad.pitchSimilarityScore)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {ad.feedback && (
-                  <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
-                    {ad.feedback}
-                  </p>
-                )}
-
-                {/* Word-level Accuracy Breakdown */}
-                <div className="pt-1 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Accuracy theo từng chữ
-                  </div>
-                  <AzureAccuracyView
-                    detail={ad}
-                    line={line}
-                    onHoverTooltip={setTooltip}
-                  />
-                </div>
-
-                {/* Pitch Contour DTW Chart */}
-                <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
-                    <span>Pitch contour (căn DTW)</span>
-                  </div>
-                  <PitchContourChart detail={ad} onHoverTooltip={setTooltip} />
-                </div>
-              </div>
-            );
-          })}
+          {matchingDetails.map((ad) => (
+            <AssessmentDetailCard
+              key={ad.id}
+              ad={ad}
+              onHoverTooltip={setTooltip}
+            />
+          ))}
         </div>
       ) : (
         !attemptDetail?.isSkipped && (

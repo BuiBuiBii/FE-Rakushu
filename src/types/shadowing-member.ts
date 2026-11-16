@@ -18,4 +18,9 @@ export interface ChooseRoleRequestDto {
   roleId: string;
 }
 
+export interface SwapRolesRequestDto {
+  firstMemberId: string;
+  secondMemberId: string;
+}
+
 

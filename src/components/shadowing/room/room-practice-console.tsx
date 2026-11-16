@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import {
   Mic,
   Square,
@@ -30,6 +30,7 @@ import {
   getItemStepInfo,
   formatDuration,
   isSameId,
+  parseSeconds,
 } from "./room-utils";
 
 interface RoomPracticeConsoleProps {
@@ -85,47 +86,92 @@ export function RoomPracticeConsole({
 }: RoomPracticeConsoleProps) {
   const [recState, setRecState] = useState<RecordState>("idle");
   const [recordDuration, setRecordDuration] = useState(0);
+  const [maxDurationMs, setMaxDurationMs] = useState(0);
+  const [wasAutoStopped, setWasAutoStopped] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStepText, setSubmitStepText] = useState("");
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordedBlobRef = useRef<Blob | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
   const startTimeRef = useRef<number>(0);
+  const maxDurationMsRef = useRef<number>(0);
   const lastLineIdRef = useRef<string | null>(null);
+
+  const lineMaxDurationMs = useMemo(() => {
+    if (!currentLine) return 0;
+    const startSec = parseSeconds(currentLine.startTime);
+    const endSec = parseSeconds(currentLine.endTime);
+    return Math.max(0, Math.round((endSec - startSec) * 1000));
+  }, [currentLine]);
+
+  const resetRecording = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (autoStopRef.current) {
+      clearTimeout(autoStopRef.current);
+      autoStopRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      try {
+        mediaRecorderRef.current.onstop = null;
+        mediaRecorderRef.current.stop();
+      } catch { }
+    }
+    mediaRecorderRef.current = null;
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    setAudioUrl(null);
+    recordedBlobRef.current = null;
+    audioChunksRef.current = [];
+    maxDurationMsRef.current = 0;
+    setRecordDuration(0);
+    setMaxDurationMs(0);
+    setWasAutoStopped(false);
+    setRecState("idle");
+    setSubmitStepText("");
+  }, []);
 
   // Reset recording state if current line changes
   useEffect(() => {
-    if (currentLine && lastLineIdRef.current !== currentLine.id) {
-      lastLineIdRef.current = currentLine.id;
+    const nextId = currentLine?.id || null;
+    if (lastLineIdRef.current !== nextId) {
+      lastLineIdRef.current = nextId;
       resetRecording();
     }
-  }, [currentLine]);
+  }, [currentLine?.id, resetRecording]);
 
-  const resetRecording = () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-      try {
-        mediaRecorderRef.current.stop();
-      } catch {}
-    }
-    if (audioUrl) {
-      URL.revokeObjectURL(audioUrl);
-      setAudioUrl(null);
-    }
-    recordedBlobRef.current = null;
-    audioChunksRef.current = [];
-    setRecordDuration(0);
-    setRecState("idle");
-    setSubmitStepText("");
-  };
+  // Cleanup recorder, stream & timers on unmount
+  useEffect(() => {
+    return () => {
+      resetRecording();
+    };
+  }, [resetRecording]);
 
   const handleStartRecord = async () => {
     if (!isMyTurn || !currentLine) return;
+    if (lineMaxDurationMs <= 0) {
+      toast.error("Câu thoại này không có khoảng thời gian hợp lệ để ghi âm.");
+      return;
+    }
+
     onStopPlayback();
     resetRecording();
+
+    const capturedMaxMs = lineMaxDurationMs;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -141,8 +187,11 @@ export function RoomPracticeConsole({
         supportedMime ? { mimeType: supportedMime } : {}
       );
       mediaRecorderRef.current = recorder;
+      mediaStreamRef.current = stream;
       audioChunksRef.current = [];
-      startTimeRef.current = Date.now();
+      maxDurationMsRef.current = capturedMaxMs;
+      setMaxDurationMs(capturedMaxMs);
+      setWasAutoStopped(false);
 
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) {
@@ -151,23 +200,56 @@ export function RoomPracticeConsole({
       };
 
       recorder.onstop = () => {
+        if (timerRef.current) {
+          clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+        if (autoStopRef.current) {
+          clearTimeout(autoStopRef.current);
+          autoStopRef.current = null;
+        }
         stream.getTracks().forEach((t) => t.stop());
+        if (mediaStreamRef.current === stream) {
+          mediaStreamRef.current = null;
+        }
+
+        const finalDurationMs = Math.min(
+          Math.max(0, Date.now() - startTimeRef.current),
+          capturedMaxMs
+        );
+        setRecordDuration(finalDurationMs / 1000);
+
         const blob = new Blob(audioChunksRef.current, {
           type: recorder.mimeType || "audio/webm",
         });
         recordedBlobRef.current = blob;
         const url = URL.createObjectURL(blob);
+        audioUrlRef.current = url;
         setAudioUrl(url);
         setRecState("review");
-        if (timerRef.current) clearInterval(timerRef.current);
       };
 
+      startTimeRef.current = Date.now();
       recorder.start(100);
       setRecState("recording");
 
+      autoStopRef.current = setTimeout(() => {
+        if (recorder.state === "recording") {
+          setWasAutoStopped(true);
+          toast("Đã hết thời lượng cho phép của câu thoại – tự động dừng ghi âm.", {
+            icon: "⏱️",
+          });
+          recorder.stop();
+        }
+      }, capturedMaxMs);
+
       timerRef.current = setInterval(() => {
-        setRecordDuration((Date.now() - startTimeRef.current) / 1000);
-      }, 100);
+        const elapsedMs = Math.min(
+          Math.max(0, Date.now() - startTimeRef.current),
+          capturedMaxMs
+        );
+        setRecordDuration(elapsedMs / 1000);
+      }, 50);
     } catch (err: any) {
       const name = err?.name || "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
@@ -181,6 +263,10 @@ export function RoomPracticeConsole({
   };
 
   const handleStopRecord = () => {
+    if (autoStopRef.current) {
+      clearTimeout(autoStopRef.current);
+      autoStopRef.current = null;
+    }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
       mediaRecorderRef.current.stop();
     }
@@ -201,7 +287,7 @@ export function RoomPracticeConsole({
           all.find((a) => a.status === "InProgress") ||
           (all.length ? all[all.length - 1] : null);
         if (found) targetAttemptId = found.id;
-      } catch {}
+      } catch { }
     }
 
     if (!targetAttemptId) {
@@ -234,7 +320,11 @@ export function RoomPracticeConsole({
       }
 
       setSubmitStepText("3/3: Đang ghi nhận kết quả...");
-      const durationMs = Math.round(recordDuration * 1000);
+      const rawDurationMs = Math.round(recordDuration * 1000);
+      const durationMs =
+        maxDurationMsRef.current > 0
+          ? Math.min(rawDurationMs, maxDurationMsRef.current)
+          : rawDurationMs;
       await shadowingAttemptApi.createShadowingAttemptDetail(sessionId, targetAttemptId, {
         roleLineId: currentLine.id,
         audioKey: key,
@@ -268,7 +358,7 @@ export function RoomPracticeConsole({
           all.find((a) => a.status === "InProgress") ||
           (all.length ? all[all.length - 1] : null);
         if (found) targetAttemptId = found.id;
-      } catch {}
+      } catch { }
     }
 
     if (!targetAttemptId) {
@@ -317,17 +407,16 @@ export function RoomPracticeConsole({
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
       {/* Dynamic Turn Banner */}
       <div
-        className={`rounded-xl p-3.5 border transition-all ${
-          isScheduled
-            ? "bg-amber-500/10 border-amber-500/20 text-amber-800 dark:text-amber-300"
-            : isCancelled
+        className={`rounded-xl p-3.5 border transition-all ${isScheduled
+          ? "bg-amber-500/10 border-amber-500/20 text-amber-800 dark:text-amber-300"
+          : isCancelled
             ? "bg-rose-500/10 border-rose-500/20 text-rose-800 dark:text-rose-300"
             : isCompleted
-            ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-800 dark:text-emerald-300"
-            : isMyTurn
-            ? "bg-[#5B8267]/15 border-[#5B8267]/30 text-[#476952] dark:text-[#78A885] ring-2 ring-[#5B8267]/20 shadow-sm"
-            : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-        }`}
+              ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-800 dark:text-emerald-300"
+              : isMyTurn
+                ? "bg-[#5B8267]/15 border-[#5B8267]/30 text-[#476952] dark:text-[#78A885] ring-2 ring-[#5B8267]/20 shadow-sm"
+                : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+          }`}
       >
         <div className="flex items-center gap-2 font-bold text-sm">
           {isScheduled ? (
@@ -446,20 +535,65 @@ export function RoomPracticeConsole({
 
       {/* Recording & Action Console */}
       <div className="space-y-2.5">
-        {/* Status text or live timer */}
-        {recState === "recording" && (
-          <div className="flex items-center justify-center gap-2 py-2.5 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-600 dark:text-rose-400 font-medium text-sm animate-pulse">
-            <Radio className="w-4 h-4 text-rose-600 animate-spin" />
-            <span>Đang ghi âm: {recordDuration.toFixed(1)} giây</span>
+        {/* Duration hint before recording */}
+        {recState === "idle" && isMyTurn && isInProgress && lineMaxDurationMs > 0 && (
+          <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
+              <span>Thời lượng tối đa cho phép theo câu thoại</span>
+            </span>
+            <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+              {(lineMaxDurationMs / 1000).toFixed(2)}s
+            </span>
           </div>
         )}
+
+        {/* Status text, live timer & duration cap bar */}
+        {recState === "recording" && (() => {
+          const capMs = maxDurationMs > 0 ? maxDurationMs : lineMaxDurationMs;
+          const capSec = capMs / 1000;
+          const pct = capMs > 0 ? Math.min(100, (recordDuration * 1000 / capMs) * 100) : 0;
+          return (
+            <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl space-y-2">
+              <div className="flex items-center justify-between gap-2 text-rose-600 dark:text-rose-400 font-medium text-xs sm:text-sm">
+                <div className="flex items-center gap-2">
+                  <Radio className="w-4 h-4 text-rose-600 animate-spin shrink-0" />
+                  <span>Đang ghi âm…</span>
+                </div>
+                <span className="font-bold tabular-nums">
+                  {recordDuration.toFixed(2)}s
+                  {capMs > 0 ? ` / ${capSec.toFixed(2)}s` : ""}
+                </span>
+              </div>
+              {capMs > 0 && (
+                <div className="w-full h-1.5 rounded-full bg-rose-500/20 overflow-hidden">
+                  <div
+                    className="h-full bg-rose-600 transition-[width] duration-75"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Audio review player */}
         {recState === "review" && audioUrl && (
           <div className="space-y-2 p-3 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">
-              Bản thu của bạn ({recordDuration.toFixed(1)}s):
-            </span>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                Bản thu của bạn ({recordDuration.toFixed(2)}s
+                {(maxDurationMs || lineMaxDurationMs) > 0
+                  ? ` / ${((maxDurationMs || lineMaxDurationMs) / 1000).toFixed(2)}s`
+                  : ""}
+                ):
+              </span>
+              {wasAutoStopped && (
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                  Đã tự động dừng khi hết thời lượng câu thoại
+                </span>
+              )}
+            </div>
             <audio src={audioUrl} controls className="w-full h-8" />
           </div>
         )}
@@ -494,7 +628,12 @@ export function RoomPracticeConsole({
               <button
                 type="button"
                 onClick={handleStartRecord}
-                disabled={!isMyTurn || !isInProgress || isSubmitting}
+                disabled={
+                  !isMyTurn ||
+                  !isInProgress ||
+                  isSubmitting ||
+                  lineMaxDurationMs <= 0
+                }
                 className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
               >
                 <Mic className="w-4 h-4" />

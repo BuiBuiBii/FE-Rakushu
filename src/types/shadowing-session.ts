@@ -1,3 +1,5 @@
+import type { ShadowingSessionInvitationDto } from "./shadowing-invitation";
+
 export type ShadowingSessionVisibility = "Public" | "Private" | string;
 export type ShadowingSessionStatus = "Scheduled" | "InProgress" | "Completed" | "Cancelled" | string;
 
@@ -64,6 +66,7 @@ export interface ShadowingSessionDto {
   host: SessionUserDto;
   material: SessionMaterialDto;
   members?: SessionMemberDto[] | null;
+  invitations?: ShadowingSessionInvitationDto[] | null;
   maxMemberNumbers: number;
   currentMemberNumbers: number;
 }
