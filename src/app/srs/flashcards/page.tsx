@@ -860,7 +860,7 @@ function SrsFlashcardsContent() {
     initFlashcardSession();
   }, [initFlashcardSession]);
 
-  // Đồng hồ đếm ngược 60 phút cho phiên học Flashcard
+  // Đồng hồ đếm ngược 24 giờ cho phiên học Flashcard
   useEffect(() => {
     if (!sessionId || isLoadingSession) return;
 

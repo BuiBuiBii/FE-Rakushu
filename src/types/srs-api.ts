@@ -655,7 +655,7 @@ export interface QuizAttemptResultDto {
  * Trạng thái chuẩn hóa của Phiên học Flashcard & Quiz Attempt trong SRS 2.0:
  * - InProgress (0): Đang diễn ra
  * - Completed (1): Đã hoàn thành nộp bài
- * - Expired (2): Hết hạn (60 phút)
+ * - Expired (2): Hết hạn (24 giờ)
  * - Canceled (3): Người học chủ động hủy (thay thế hoàn toàn trạng thái Abandoned cũ)
  */
 export type SrsSessionStatus = "InProgress" | "Completed" | "Expired" | "Canceled";

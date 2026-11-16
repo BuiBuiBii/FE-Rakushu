@@ -1011,8 +1011,8 @@ function SrsQuizContent() {
     []
   );
 
-  // State đồng hồ đếm ngược 60 phút
-  const [timeRemaining, setTimeRemaining] = useState<number>(3600);
+  // State đồng hồ đếm ngược 24 giờ
+  const [timeRemaining, setTimeRemaining] = useState<number>(86400);
   const [isExpired, setIsExpired] = useState<boolean>(false);
   const expireTimeMsRef = useRef<number | null>(null);
   const hasAutoExpiredRef = useRef<boolean>(false);
@@ -1127,7 +1127,7 @@ function SrsQuizContent() {
                 : Date.now();
               const expireTimeMs = cachedAttempt.expiresAt
                 ? new Date(cachedAttempt.expiresAt).getTime()
-                : startTimeMs + 60 * 60 * 1000;
+                : startTimeMs + 24 * 60 * 60 * 1000;
               const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
 
               // Nếu bài thi trong snapshot đã quá hạn -> Dọn sạch storage và chốt Expired trên Backend
@@ -1154,7 +1154,7 @@ function SrsQuizContent() {
 
               expireTimeMsRef.current = expireTimeMs;
               hasAutoExpiredRef.current = false;
-              setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
+              setTimeRemaining(initialRemaining > 0 ? initialRemaining : 86400);
               setIsExpired(false);
 
               localStorage.setItem("srs_active_attempt_id", activeId);
@@ -1208,7 +1208,7 @@ function SrsQuizContent() {
         : Date.now();
       const expireTimeMs = res?.expiresAt
         ? new Date(res.expiresAt).getTime()
-        : startTimeMs + 60 * 60 * 1000;
+        : startTimeMs + 24 * 60 * 60 * 1000;
       const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
       const isPastDue = initialRemaining <= 0;
 
@@ -1311,10 +1311,10 @@ function SrsQuizContent() {
         setSkippedItems([]);
       }
 
-      // Khôi phục đồng hồ đếm ngược 60 phút theo startedAt từ Backend
+      // Khôi phục đồng hồ đếm ngược 24 giờ theo startedAt từ Backend
       expireTimeMsRef.current = expireTimeMs;
       hasAutoExpiredRef.current = false;
-      setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
+      setTimeRemaining(initialRemaining > 0 ? initialRemaining : 86400);
       setIsExpired(false);
 
       // Lưu lại vào cả localStorage và sessionStorage để không bao giờ bị mất
@@ -1362,7 +1362,7 @@ function SrsQuizContent() {
       setShowCancelModal(false);
       setIsCompleted(false);
       setSessionResult(null);
-      setTimeRemaining(3600);
+      setTimeRemaining(86400);
       setIsExpired(false);
       expireTimeMsRef.current = null;
       questionElapsedTimesRef.current = {};
@@ -1598,17 +1598,17 @@ function SrsQuizContent() {
         setShowSkippedNoticeModal(true);
       }
 
-      // Khởi tạo hạn chót theo expiresAt hoặc createdAt + 60 phút từ Backend
+      // Khởi tạo hạn chót theo expiresAt hoặc createdAt + 24 giờ từ Backend
       const startTimeMs = attempt.createdAt
         ? new Date(attempt.createdAt).getTime()
         : Date.now();
       const expireTimeMs = attempt.expiresAt
         ? new Date(attempt.expiresAt).getTime()
-        : startTimeMs + 60 * 60 * 1000;
+        : startTimeMs + 24 * 60 * 60 * 1000;
       expireTimeMsRef.current = expireTimeMs;
       hasAutoExpiredRef.current = false;
       const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
-      setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
+      setTimeRemaining(initialRemaining > 0 ? initialRemaining : 86400);
       setIsExpired(initialRemaining <= 0);
 
       // Bắt đầu bấm giờ cho câu đầu tiên
@@ -1676,7 +1676,7 @@ function SrsQuizContent() {
                   : Date.now();
                 const stuckExpire = stuckInfo.expiresAt
                   ? new Date(stuckInfo.expiresAt).getTime()
-                  : stuckStart + 60 * 60 * 1000;
+                  : stuckStart + 24 * 60 * 60 * 1000;
                 if (!Number.isNaN(stuckExpire) && stuckExpire <= Date.now()) {
                   const waitMs = Math.max(0, stuckExpire + 2000 - Date.now());
                   if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
@@ -1717,7 +1717,7 @@ function SrsQuizContent() {
     initQuizAttempt();
   }, [initQuizAttempt, initKey, attemptIdParam, isCompleted, searchParams]);
 
-  // Hiệu ứng đếm ngược đồng hồ 60 phút theo thời gian thực (tránh lệch khi chuyển tab/sleep)
+  // Hiệu ứng đếm ngược đồng hồ 24 giờ theo thời gian thực (tránh lệch khi chuyển tab/sleep)
   useEffect(() => {
     if (!attemptId || isCompleted || isLoadingQuiz || quizLoadError) return;
 
@@ -2001,9 +2001,7 @@ function SrsQuizContent() {
         localStorage.removeItem(`srs_attempt_details_${attemptId}`);
         localStorage.removeItem("srs_active_attempt_id");
       }
-      setSubmitError(
-        "Thời gian làm bài thi (60 phút) đã hết hạn. Bài thi đã tự động bị hủy theo quy định SM-2."
-      );
+      setSubmitError(null);
       return;
     }
 
@@ -2260,6 +2258,8 @@ function SrsQuizContent() {
           localStorage.removeItem("srs_active_quiz_snapshot");
           localStorage.removeItem("srs_active_quiz_answers");
         }
+        setSubmitError(null);
+        return;
       }
       setSubmitError(
         getApiErrorMessage(err, "Không thể nộp bài thi lên máy chủ. Vui lòng bấm thử lại!")
@@ -2477,16 +2477,16 @@ function SrsQuizContent() {
       setIsCompleted(false);
       setSessionResult(null);
 
-      // Đặt lại hạn chót theo expiresAt hoặc createdAt + 60 phút
+      // Đặt lại hạn chót theo expiresAt hoặc createdAt + 24 giờ
       const startTimeMs = newAttempt.createdAt
         ? new Date(newAttempt.createdAt).getTime()
         : Date.now();
       const expireTimeMs = newAttempt.expiresAt
         ? new Date(newAttempt.expiresAt).getTime()
-        : startTimeMs + 60 * 60 * 1000;
+        : startTimeMs + 24 * 60 * 60 * 1000;
       expireTimeMsRef.current = expireTimeMs;
       const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
-      setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
+      setTimeRemaining(initialRemaining > 0 ? initialRemaining : 86400);
       setIsExpired(initialRemaining <= 0);
 
       questionElapsedTimesRef.current = {};
@@ -2640,61 +2640,6 @@ function SrsQuizContent() {
       setIsCancellingStuck(false);
     }
   };
-
-  // 10b. Tạo bài thi mới ngay lập tức sau khi hết hạn 60 phút hoặc cần đổi đề
-  const handleForceCreateNewQuiz = useCallback(async () => {
-    setIsExpired(false);
-    setQuizLoadError(null);
-    const toastId = toast.loading("Đang khởi tạo đề thi mới...");
-    clearPendingDetailTimers();
-    try {
-      const targetId = stuckAttemptId || activeAttemptIdRef.current;
-      if (typeof window !== "undefined") {
-        if (targetId) {
-          localStorage.removeItem(`srs_attempt_details_${targetId}`);
-        }
-        localStorage.removeItem("srs_active_attempt_id");
-        sessionStorage.removeItem("srs_active_attempt_id");
-        localStorage.removeItem("srs_active_quiz_snapshot");
-        localStorage.removeItem("srs_active_quiz_answers");
-        const url = new URL(window.location.href);
-        url.searchParams.delete("attemptId");
-        window.history.replaceState({}, "", url.toString());
-      }
-
-      if (targetId) {
-        try {
-          const expireMs = expireTimeMsRef.current;
-          const isLocallyExpired =
-            isExpired || (expireMs !== null && Date.now() >= expireMs);
-          if (isLocallyExpired) {
-            const waitMs =
-              expireMs !== null ? Math.max(0, expireMs + 2000 - Date.now()) : 0;
-            if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
-            await srsApi.expireAttempt(targetId);
-          } else {
-            const remote = await srsApi.getAttemptById(targetId).catch(() => null);
-            const remoteExpire = remote?.expiresAt
-              ? new Date(remote.expiresAt).getTime()
-              : Infinity;
-            if (remote?.status === "InProgress" && !Number.isNaN(remoteExpire) && remoteExpire <= Date.now()) {
-              const waitMs = Math.max(0, remoteExpire + 2000 - Date.now());
-              if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
-              await srsApi.expireAttempt(targetId);
-            } else if (!remote || remote.status === "InProgress") {
-              await srsApi.deleteAttempt(targetId);
-            }
-          }
-        } catch {}
-      }
-
-      toast.success("Đang bốc câu hỏi mới...", { id: toastId });
-      await initQuizAttempt(true);
-    } catch (err: any) {
-      console.error("Lỗi khi tạo bài thi mới:", err);
-      toast.error("Không thể tạo bài thi mới. Vui lòng thử lại!", { id: toastId });
-    }
-  }, [clearPendingDetailTimers, initQuizAttempt, isExpired, stuckAttemptId]);
 
   const progressPercent =
     realQuestionsCount > 0
@@ -2974,29 +2919,21 @@ function SrsQuizContent() {
         </div>
       )}
 
-      {/* Cảnh báo khi bài thi đã hết hạn 60 phút */}
+      {/* Cảnh báo khi bài thi đã hết hạn 24 giờ */}
       {isExpired && !isCompleted && (
         <div className="shrink-0 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200 shadow-2xs">
           <div className="flex items-center gap-2.5">
             <Clock className="w-5 h-5 text-rose-600 shrink-0 animate-pulse" />
             <div>
               <div className="font-bold text-sm text-rose-900 dark:text-rose-100">
-                Thời gian làm bài thi (60 phút) đã hết hạn!
+                Phiên kiểm tra đã hết hạn (24 giờ)
               </div>
               <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">
-                Bài thi đã quá thời hạn 60 phút và tự động bị hủy theo quy định SM-2 (không trừ điểm SM-2 và đã tự động giải phóng khóa phiên thi).
+                Thời gian làm bài đã vượt quá 24 giờ. Kết quả những câu đã làm được bảo toàn và cập nhật lịch ôn tập SM-2.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleForceCreateNewQuiz}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs transition-colors shadow-xs cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Tạo bài thi mới ngay</span>
-            </button>
             <Link
               href="/srs"
               className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs text-center transition-colors shadow-xs"
@@ -3008,7 +2945,7 @@ function SrsQuizContent() {
       )}
 
       {/* Thông báo lỗi khi nộp bài thất bại hoặc nhắc nhở chưa chọn đáp án */}
-      {submitError && (
+      {!isExpired && submitError && (
         <div
           className={cn(
             "p-3.5 sm:p-4 rounded-2xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-200",

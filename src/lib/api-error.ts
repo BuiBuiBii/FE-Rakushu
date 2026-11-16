@@ -75,7 +75,7 @@ const ERROR_CODE_MAP: Record<string, string> = {
 
   // Bài thi Quiz (QUIZ_ATTEMPT)
   "QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS": "Bạn đang có một bài thi đang dở dang chưa hoàn tất. Vui lòng tiếp tục làm bài hoặc hủy bài thi cũ trước khi tạo bài mới.",
-  "QUIZ_ATTEMPT.EXPIRED": "Thời gian làm bài thi (60 phút) đã hết hạn. Bài thi đã tự động đóng và điểm số SM-2 của bạn được bảo toàn nguyên vẹn.",
+  "QUIZ_ATTEMPT.EXPIRED": "Phiên kiểm tra đã hết hạn (24 giờ). Kết quả các câu đã làm được bảo toàn và cập nhật lịch ôn tập SM-2.",
   "QUIZ_ATTEMPT.NOT_FOUND": "Không tìm thấy bài thi với mã đã cung cấp.",
   "QUIZ_ATTEMPT.ATTEMPT_NOT_COMPLETED": "Bài thi trước chưa được nộp hoàn thành, không thể xem kết quả hoặc thi lại.",
   "QUIZ_ATTEMPT.ALREADY_SUBMITTED": "Bài thi này đã được nộp chấm điểm trước đó.",
@@ -84,9 +84,9 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "QUIZ_ATTEMPT.INVALID_ANSWERS": "Danh sách câu trả lời nộp lên không hợp lệ hoặc bị thiếu.",
 
   // Phiên học Thẻ ghi nhớ Flashcard (FLASHCARD_SESSION)
-  "FLASHCARD_SESSION.ACTIVE_SESSION_EXISTS": "Bạn đang có một phiên học Flashcard dở dang trong vòng 60 phút. Vui lòng tiếp tục hoặc hủy phiên cũ trước khi bắt đầu phiên mới.",
+  "FLASHCARD_SESSION.ACTIVE_SESSION_EXISTS": "Bạn đang có một phiên học Flashcard dở dang trong vòng 24 giờ. Vui lòng tiếp tục hoặc hủy phiên cũ trước khi bắt đầu phiên mới.",
   "FLASHCARD_SESSION.NOT_FOUND": "Không tìm thấy phiên học Flashcard với mã đã cung cấp.",
-  "FLASHCARD_SESSION.EXPIRED": "Thời gian phiên học Flashcard (60 phút) đã hết hạn. Phiên học đã tự động đóng và điểm SM-2 của bạn được bảo toàn.",
+  "FLASHCARD_SESSION.EXPIRED": "Phiên học Flashcard đã hết hạn (24 giờ). Kết quả các thẻ đã học được bảo toàn và cập nhật lịch ôn tập.",
   "FLASHCARD_SESSION.INCOMPLETE_RATINGS": "Bạn chưa đánh giá đầy đủ tất cả các thẻ từ vựng trong phiên học (Quên / Khó / Dễ). Vui lòng đánh giá đủ 100% số thẻ trước khi nộp!",
   "FLASHCARD_SESSION.ALREADY_COMPLETED": "Phiên học Flashcard này đã được nộp hoàn tất trước đó.",
   "FLASHCARD_SESSION.ALREADY_CANCELLED": "Phiên học Flashcard này đã được hủy trước đó.",
@@ -208,8 +208,8 @@ const DETAIL_TRANSLATIONS: Record<string, string> = {
   "saved item not found": "Không tìm thấy thẻ từ vựng trong sổ tay của bạn.",
   "active quiz attempt already exists": "Bạn đang có một bài thi dở dang chưa hoàn tất. Vui lòng tiếp tục hoặc hủy bài thi cũ trước khi tạo bài mới.",
   "active flashcard session already exists": "Bạn đang có một phiên học Flashcard dở dang. Vui lòng tiếp tục hoặc hủy phiên cũ trước khi tạo phiên mới.",
-  "quiz attempt has expired": "Thời gian làm bài thi (60 phút) đã hết hạn. Điểm SM-2 của bạn được bảo toàn nguyên vẹn.",
-  "flashcard session has expired": "Thời gian phiên học Flashcard (60 phút) đã hết hạn. Điểm SM-2 của bạn được bảo toàn.",
+  "quiz attempt has expired": "Phiên kiểm tra đã hết hạn (24 giờ). Kết quả các câu đã làm được bảo toàn và cập nhật lịch ôn tập SM-2.",
+  "flashcard session has expired": "Phiên học Flashcard đã hết hạn (24 giờ). Kết quả các thẻ đã học được bảo toàn và cập nhật lịch ôn tập.",
   "flashcard session not found": "Không tìm thấy phiên học Flashcard yêu cầu.",
   "quiz attempt not found": "Không tìm thấy bài kiểm tra yêu cầu.",
   "no mistakes to retry": "Chúc mừng! Bạn đã trả lời đúng 100%, không có câu sai nào để thi lại.",
