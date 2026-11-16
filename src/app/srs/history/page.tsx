@@ -347,6 +347,7 @@ interface MergedQuizReviewItem {
 
 function adaptQuizSessionToResult(session: QuizAttemptDto): QuizAttemptResultDto {
   const questions = session.questions ?? [];
+  const isExpiredOrCanceled = session.status === "Expired" || session.status === "Canceled";
   return {
     id: session.id,
     quizId: session.quizId ?? "",
@@ -358,7 +359,7 @@ function adaptQuizSessionToResult(session: QuizAttemptDto): QuizAttemptResultDto
     correctItems: typeof session.correctItems === "number" ? session.correctItems : 0,
     createdAt: session.createdAt,
     completedAt: session.completedAt || session.expiresAt || null,
-    isEvaluated: session.isEvaluated ?? true,
+    isEvaluated: isExpiredOrCanceled ? true : (session.isEvaluated ?? true),
     answers: questions.map((q, idx) => ({
       itemId: q.itemId,
       savedItemId: q.savedItemId ?? null,
@@ -1990,7 +1991,7 @@ function SrsHistoryPageContent() {
                         >
                           {modeBadge.shortLabel}
                         </span>
-                        {isCompleted && !item.isEvaluated && (
+                        {isCompleted && !isExpired && !item.isEvaluated && (
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
                             <Loader2 className="w-2.5 h-2.5 animate-spin" />
                             AI chấm
@@ -2418,7 +2419,11 @@ function SrsHistoryPageContent() {
                             Chấm điểm AI
                           </p>
                           <p className="text-xs font-black mt-1">
-                            {quizDetail.isEvaluated ? (
+                            {quizDetail.status === "Expired" || quizDetail.status === "Canceled" ? (
+                              <span className="text-slate-500 dark:text-slate-400 font-bold">
+                                Không khả dụng
+                              </span>
+                            ) : quizDetail.isEvaluated ? (
                               <span className="text-emerald-600 dark:text-emerald-400">
                                 Đã hoàn tất
                               </span>

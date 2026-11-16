@@ -544,7 +544,10 @@ export function QuizSummary({
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 {accuracyRate >= 80 ? "Xuất sắc! 🎉" : accuracyRate >= 50 ? "Khá tốt! 👏" : "Cần ôn tập thêm 💪"}
               </span>
-              {result.isEvaluated === false && (
+              {!result.isExpired &&
+                result.status !== "Expired" &&
+                result.status !== "Canceled" &&
+                result.isEvaluated === false && (
                 result.aiEvalTimedOut && onRefreshEvaluation ? (
                   <button
                     type="button"

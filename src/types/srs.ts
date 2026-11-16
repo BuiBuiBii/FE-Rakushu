@@ -128,6 +128,8 @@ export interface SrsQuizQuestion {
 
 export interface QuizSessionResult {
   totalQuestions: number;
+  status?: string;
+  isExpired?: boolean;
   answeredQuestions?: number;
   totalAttemptQuestions?: number;
   dueReviewedCount?: number;

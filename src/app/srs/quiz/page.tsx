@@ -505,6 +505,13 @@ function mapResultToQuizSessionData(
   quizCardIds: string[],
   knownDueIds: string[]
 ) {
+  const isAttemptExpired =
+    (result as any).status === "Expired" ||
+    (result as any).isExpired === true ||
+    (result as any).status === 2;
+  const isAttemptCanceled =
+    (result as any).status === "Canceled" ||
+    (result as any).status === 3;
   const actualCardIds =
     quizCardIds.length > 0 ? quizCardIds : questions.map((q) => q.id);
   const rawResults: any[] = Array.isArray(result.answers) ? result.answers : [];
@@ -626,7 +633,7 @@ function mapResultToQuizSessionData(
           usageExampleVi: resolvedExampleVi,
           aiFeedback: rawFeedback,
           baseExplanation: rawExplanation,
-          isPendingAiEvaluation: result.isEvaluated === false,
+          isPendingAiEvaluation: !isAttemptExpired && !isAttemptCanceled && result.isEvaluated === false,
         },
       },
       userSelectedId: userRawAns || finalAnswers[qIdx],
@@ -664,8 +671,14 @@ function mapResultToQuizSessionData(
     answeredQuestions: answeredCountFromBackend,
     totalAttemptQuestions,
     dueReviewedCount: dueCardIdsInQuiz.length,
+    status: (result as any).status || (isAttemptExpired ? "Expired" : "Completed"),
+    isExpired: isAttemptExpired,
     isEvaluated:
-      typeof result.isEvaluated === "boolean" ? result.isEvaluated : true,
+      isAttemptExpired || isAttemptCanceled
+        ? true
+        : typeof result.isEvaluated === "boolean"
+        ? result.isEvaluated
+        : true,
     correctCount: correctA,
     accuracyRate: accRate,
     xpEarned: correctA * 25 + 20,
@@ -1914,6 +1927,16 @@ function SrsQuizContent() {
         pollCount += 1;
         try {
           const refreshed = await srsApi.getAttemptResult(targetAttemptId);
+          const isDead =
+            (refreshed as any).status === "Expired" ||
+            (refreshed as any).status === "Canceled" ||
+            (refreshed as any).status === 2 ||
+            (refreshed as any).status === 3;
+          if (isDead) {
+            aiEvalPollTimerRef.current = null;
+            applySubmittedResult(refreshed, finalAnswers, false);
+            return;
+          }
           const timedOut = pollCount >= MAX_POLLS && refreshed.isEvaluated === false;
           applySubmittedResult(refreshed, finalAnswers, timedOut);
           if (refreshed.isEvaluated || pollCount >= MAX_POLLS) {
@@ -2027,7 +2050,11 @@ function SrsQuizContent() {
       const dueCountInQuiz = dueCardIdsInQuiz.length;
 
       // Nếu Backend đang chấm AI bất đồng bộ (isEvaluated === false), tự động refresh feedback mỗi 2.5s (tối đa 30s)
-      if (result.isEvaluated === false) {
+      const isAttemptExpired =
+        (result as any).status === "Expired" || (result as any).status === 2;
+      const isAttemptCanceled =
+        (result as any).status === "Canceled" || (result as any).status === 3;
+      if (!isAttemptExpired && !isAttemptCanceled && result.isEvaluated === false) {
         startAiEvaluationPolling(attemptId, finalAnswers);
       }
 
@@ -2190,7 +2217,11 @@ function SrsQuizContent() {
             }
 
             applySubmittedResult(finishedResult, finalAnswers);
-            if (finishedResult.isEvaluated === false) {
+            const isFinishedExpired =
+              (finishedResult as any).status === "Expired" || (finishedResult as any).status === 2;
+            const isFinishedCanceled =
+              (finishedResult as any).status === "Canceled" || (finishedResult as any).status === 3;
+            if (!isFinishedExpired && !isFinishedCanceled && finishedResult.isEvaluated === false) {
               startAiEvaluationPolling(attemptId, finalAnswers);
             }
             hasSubmittedRef.current = true;
