@@ -28,6 +28,7 @@ import {
   HelpCircle,
   ShieldCheck,
   Compass,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ArrowDownWideNarrow,
@@ -196,6 +197,8 @@ export default function SrsUnifiedHubPage() {
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   type SrsFilterCategory = "saved" | "due" | "leech" | "alphabetical" | "mastered";
   const [activeCategory, setActiveCategory] = useState<SrsFilterCategory>("saved");
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
   const isDueOnlyTab = activeCategory === "due";
   const [searchQuery, setSearchQuery] = useState("");
   const [bentoPageSize, setBentoPageSize] = useState<number>(8);
@@ -226,6 +229,24 @@ export default function SrsUnifiedHubPage() {
   const [activeModalKind, setActiveModalKind] = useState<"quiz" | "flashcard" | null>(null);
   const [isCancellingActiveQuiz, setIsCancellingActiveQuiz] = useState<boolean>(false);
   const [isCancellingActiveFlashcard, setIsCancellingActiveFlashcard] = useState<boolean>(false);
+
+  // Đóng dropdown danh mục khi click ra ngoài
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        categoryDropdownRef.current &&
+        !categoryDropdownRef.current.contains(e.target as Node)
+      ) {
+        setIsCategoryDropdownOpen(false);
+      }
+    };
+    if (isCategoryDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isCategoryDropdownOpen]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -2123,94 +2144,254 @@ export default function SrsUnifiedHubPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 xl:flex-1 xl:min-w-[340px]">
-              {/* 4 Nút danh mục theo chuẩn Backend: Mới lưu, Cần ôn, Từ hay quên, Bảng chữ cái */}
-              <div
-                className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0"
-                role="group"
-                aria-label="Danh mục và sắp xếp từ vựng"
-              >
+              {/* Dropdown Phân loại & Sắp xếp danh mục từ vựng (Mới lưu, Cần ôn, Từ hay quên, Bảng chữ cái) */}
+              <div ref={categoryDropdownRef} className="relative shrink-0">
                 <button
                   type="button"
-                  onClick={() => setActiveCategory("saved")}
+                  onClick={() => setIsCategoryDropdownOpen((prev) => !prev)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-                    activeCategory === "saved"
-                      ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    "inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs border select-none",
+                    isCategoryDropdownOpen
+                      ? "bg-white dark:bg-slate-800 border-[#5B8267] ring-2 ring-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400"
+                      : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-600"
                   )}
-                  title="Sắp xếp theo ngày lưu mới nhất (SavedAt desc)"
+                  title="Chọn danh mục và kiểu sắp xếp từ vựng"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
-                  <span>Mới lưu</span>
+                  <div className="flex items-center gap-1.5">
+                    {activeCategory === "saved" && (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                        <span>Mới lưu</span>
+                      </>
+                    )}
+                    {activeCategory === "due" && (
+                      <>
+                        <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                        <span className="text-amber-700 dark:text-amber-300">Cần ôn</span>
+                        {effectiveDueCount > 0 && (
+                          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 font-bold">
+                            {effectiveDueCount}
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {activeCategory === "leech" && (
+                      <>
+                        <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                        <span className="text-rose-700 dark:text-rose-300">Từ hay quên</span>
+                        {effectiveLeechCount > 0 && (
+                          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 font-bold">
+                            {effectiveLeechCount}
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {activeCategory === "alphabetical" && (
+                      <>
+                        <ArrowDownWideNarrow className="w-3.5 h-3.5 text-indigo-500" />
+                        <span className="text-indigo-600 dark:text-indigo-400">Bảng chữ cái</span>
+                      </>
+                    )}
+                    {activeCategory === "mastered" && (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span className="text-emerald-700 dark:text-emerald-300">Thành thạo</span>
+                        {filteredWords.length > 0 && (
+                          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold">
+                            {filteredWords.length}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  <ChevronDown
+                    className={cn(
+                      "w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ml-0.5",
+                      isCategoryDropdownOpen && "rotate-180 text-[#5B8267]"
+                    )}
+                  />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveCategory("due")}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-                    activeCategory === "due"
-                      ? "bg-white dark:bg-slate-900 text-amber-600 dark:text-amber-400 shadow-xs"
-                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                  )}
-                  title="Gom các từ quá hạn và tới hạn hôm nay lên đầu"
-                >
-                  <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                  <span>Cần ôn</span>
-                  {effectiveDueCount > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
-                      {effectiveDueCount}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveCategory("leech")}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-                    activeCategory === "leech"
-                      ? "bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs"
-                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                  )}
-                  title="Gom các từ hay quên (Lapses >= 8 hoặc EF <= 1.3001) lên đầu"
-                >
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                  <span>Từ hay quên</span>
-                  {effectiveLeechCount > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
-                      {effectiveLeechCount}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveCategory("alphabetical")}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-                    activeCategory === "alphabetical"
-                      ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
-                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                  )}
-                  title="Tra cứu từ điển theo thứ tự bảng chữ cái Hiragana (あ -> ん)"
-                >
-                  <ArrowDownWideNarrow className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>Bảng chữ cái</span>
-                </button>
-              </div>
 
-              {activeCategory === "mastered" && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Đang lọc: Thành thạo ({filteredWords.length})</span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveCategory("saved")}
-                    className="p-0.5 hover:bg-emerald-100 dark:hover:bg-emerald-900 rounded-full cursor-pointer ml-1"
-                    title="Bỏ lọc thành thạo"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
+                {/* Dropdown Menu */}
+                {isCategoryDropdownOpen && (
+                  <div className="absolute left-0 top-full mt-1.5 z-50 w-60 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-100">
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Chọn danh mục hiển thị
+                    </div>
+
+                    {/* Mới lưu */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveCategory("saved");
+                        setIsCategoryDropdownOpen(false);
+                      }}
+                      className={cn(
+                        "w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer",
+                        activeCategory === "saved"
+                          ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 font-bold"
+                          : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
+                          <Sparkles className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold">Mới lưu</div>
+                          <p className="text-[10px] text-slate-400 font-normal truncate">
+                            Mới lưu gần đây nhất
+                          </p>
+                        </div>
+                      </div>
+                      {activeCategory === "saved" && (
+                        <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                      )}
+                    </button>
+
+                    {/* Cần ôn */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveCategory("due");
+                        setIsCategoryDropdownOpen(false);
+                      }}
+                      className={cn(
+                        "w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer",
+                        activeCategory === "due"
+                          ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-bold"
+                          : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/40 flex items-center justify-center shrink-0">
+                          <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold">Cần ôn</span>
+                            {effectiveDueCount > 0 && (
+                              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 font-bold">
+                                {effectiveDueCount}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[10px] text-slate-400 font-normal truncate">
+                            Quá hạn & tới hạn hôm nay
+                          </p>
+                        </div>
+                      </div>
+                      {activeCategory === "due" && (
+                        <Check className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                      )}
+                    </button>
+
+                    {/* Từ hay quên */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveCategory("leech");
+                        setIsCategoryDropdownOpen(false);
+                      }}
+                      className={cn(
+                        "w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer",
+                        activeCategory === "leech"
+                          ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-bold"
+                          : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center shrink-0">
+                          <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold">Từ hay quên</span>
+                            {effectiveLeechCount > 0 && (
+                              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 font-bold">
+                                {effectiveLeechCount}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[10px] text-slate-400 font-normal truncate">
+                            Sai nhiều lần (Lapses ≥ 8)
+                          </p>
+                        </div>
+                      </div>
+                      {activeCategory === "leech" && (
+                        <Check className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                      )}
+                    </button>
+
+                    {/* Bảng chữ cái */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveCategory("alphabetical");
+                        setIsCategoryDropdownOpen(false);
+                      }}
+                      className={cn(
+                        "w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer",
+                        activeCategory === "alphabetical"
+                          ? "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-bold"
+                          : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 flex items-center justify-center shrink-0">
+                          <ArrowDownWideNarrow className="w-3.5 h-3.5 text-indigo-500" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold">Bảng chữ cái</div>
+                          <p className="text-[10px] text-slate-400 font-normal truncate">
+                            Theo âm đọc Hiragana A → Z
+                          </p>
+                        </div>
+                      </div>
+                      {activeCategory === "alphabetical" && (
+                        <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      )}
+                    </button>
+
+                    {/* Thành thạo (nếu có từ thành thạo hoặc đang ở mục thành thạo) */}
+                    {(stats.masteredCount > 0 || activeCategory === "mastered") && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory("mastered");
+                          setIsCategoryDropdownOpen(false);
+                        }}
+                        className={cn(
+                          "w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer",
+                          activeCategory === "mastered"
+                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold"
+                            : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                        )}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-bold">Thành thạo</span>
+                              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold">
+                                {stats.masteredCount}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-400 font-normal truncate">
+                              Chu kỳ nhớ vững &gt; 21 ngày
+                            </p>
+                          </div>
+                        </div>
+                        {activeCategory === "mastered" && (
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Chọn tất cả từ đang lọc */}
               <button
