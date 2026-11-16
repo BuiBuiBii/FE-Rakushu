@@ -15,9 +15,51 @@ export interface PendingSessionInvitation {
 }
 
 const STORAGE_PREFIX = "shadowing_pending_invitations:";
+const RESPONDED_STORAGE_PREFIX = "shadowing_responded_invitations:";
 
 function getStorageKey(sessionId: string): string {
   return `${STORAGE_PREFIX}${sessionId}`;
+}
+
+function getRespondedStorageKey(sessionId: string): string {
+  return `${RESPONDED_STORAGE_PREFIX}${sessionId}`;
+}
+
+function getRespondedInvitationIds(sessionId: string): Set<string> {
+  if (typeof window === "undefined" || !sessionId) return new Set();
+  try {
+    const raw = window.localStorage.getItem(getRespondedStorageKey(sessionId));
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(
+      parsed
+        .filter((id): id is string => typeof id === "string" && Boolean(id.trim()))
+        .map((id) => normalizeId(id))
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+export function markInvitationResponded(
+  sessionId: string,
+  invitationId: string
+): PendingSessionInvitation[] {
+  const targetId = normalizeId(invitationId);
+  if (typeof window !== "undefined" && sessionId && targetId) {
+    try {
+      const nextSet = getRespondedInvitationIds(sessionId);
+      nextSet.add(targetId);
+      window.localStorage.setItem(
+        getRespondedStorageKey(sessionId),
+        JSON.stringify(Array.from(nextSet))
+      );
+    } catch {
+      // Ignore storage quota or private mode errors
+    }
+  }
+  return removeStoredInvitation(sessionId, invitationId);
 }
 
 export function isPendingInvitationStatus(status?: string | null): boolean {
@@ -284,8 +326,12 @@ export function reconcilePendingInvitations({
     reconciled = stored.filter((item) => isPendingInvitationStatus(item.status));
   }
 
+  const respondedIds = getRespondedInvitationIds(sessionId);
+
   reconciled = reconciled.filter(
-    (inv) => !isAlreadyJoinedMember(inv, members)
+    (inv) =>
+      !respondedIds.has(normalizeId(inv.id)) &&
+      !isAlreadyJoinedMember(inv, members)
   );
 
   writeStoredPendingInvitations(sessionId, reconciled);

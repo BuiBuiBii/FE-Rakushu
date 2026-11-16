@@ -19,10 +19,14 @@ import {
   VisibilityFilterOption,
 } from "@/components/shadowing/lobby";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { markInvitationResponded } from "@/lib/shadowing-invitations";
 import {
   EditSessionModal,
   EditSessionSubmitData,
 } from "@/components/shadowing/edit-session-modal";
+
+const isSameId = (a?: string | null, b?: string | null) =>
+  !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 export default function ShadowingLobbyPage() {
   const router = useRouter();
@@ -163,12 +167,35 @@ export default function ShadowingLobbyPage() {
     }
   };
 
+  const notifySessionRoom = (
+    targetSessionId?: string | null,
+    type = "INVITATION_RESPONDED",
+    extra?: Record<string, unknown>
+  ) => {
+    if (typeof window === "undefined" || !targetSessionId) return;
+    try {
+      if ("BroadcastChannel" in window) {
+        const ch = new BroadcastChannel(`rakushu_shadowing_${targetSessionId}`);
+        ch.postMessage({
+          type,
+          sessionId: targetSessionId,
+          timestamp: Date.now(),
+          ...extra,
+        });
+        ch.close();
+      }
+    } catch {}
+  };
+
   const handleAcceptInvitation = async (invitationId: string, sessionId: string) => {
     try {
       setProcessingInviteId(invitationId);
       await shadowingInvitationApi.respondShadowingSessionInvitation(invitationId, {
         status: "Accepted",
       });
+      markInvitationResponded(sessionId, invitationId);
+      setInvitations((prev) => prev.filter((inv) => !isSameId(inv.id, invitationId)));
+      notifySessionRoom(sessionId, "INVITATION_ACCEPTED", { invitationId });
       toast.success("Đã chấp nhận lời mời");
       await loadAllData();
       router.push(`/shadowing/${sessionId}`);
@@ -182,11 +209,19 @@ export default function ShadowingLobbyPage() {
   };
 
   const handleDeclineInvitation = async (invitationId: string) => {
+    const matchedInvite = invitations.find((inv) => isSameId(inv.id, invitationId));
     try {
       setProcessingInviteId(invitationId);
       await shadowingInvitationApi.respondShadowingSessionInvitation(invitationId, {
         status: "Rejected",
       });
+      if (matchedInvite?.sessionId) {
+        markInvitationResponded(matchedInvite.sessionId, invitationId);
+        notifySessionRoom(matchedInvite.sessionId, "INVITATION_REJECTED", {
+          invitationId,
+        });
+      }
+      setInvitations((prev) => prev.filter((inv) => !isSameId(inv.id, invitationId)));
       toast.success("Đã từ chối lời mời");
       await fetchInvitations();
     } catch (err: unknown) {

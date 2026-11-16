@@ -94,7 +94,7 @@ export default function CreateShadowingSessionPage() {
       .then((res) => {
         if (res?.id) setCurrentUserId(res.id);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Fetch Materials for Selected Video
@@ -376,7 +376,7 @@ export default function CreateShadowingSessionPage() {
             );
           saveCreatedInvitations(targetId, inviteRes, data.inviteEmails);
           toast.success(
-            `Tạo phòng thành công và đã gửi lời mời tới ${data.inviteEmails.length} thành viên!`
+            `Tạo phòng thành công và đã mời ${data.inviteEmails.join(", ")} vào phòng!`
           );
         } catch (inviteErr: unknown) {
           toast.error(

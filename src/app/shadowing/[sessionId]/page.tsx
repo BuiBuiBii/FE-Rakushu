@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Loader2, AlertCircle, ListOrdered, FileText } from "lucide-react";
-import toast from "react-hot-toast";
+import toast, { Toaster } from "react-hot-toast";
 import { HubConnectionBuilder, HubConnection, HubConnectionState } from "@microsoft/signalr";
 
 import {
@@ -135,6 +135,135 @@ export default function ShadowingRoomPage() {
   const leadInDoneForLineRef = useRef<string | null>(null);
   const broadcastRef = useRef<BroadcastChannel | null>(null);
   const hasAutoOpenedRoleModalRef = useRef<boolean>(false);
+  const prevMembersSnapshotRef = useRef<ShadowingSessionMemberDto[]>([]);
+  const hasMembersSnapshotRef = useRef<boolean>(false);
+  const notifiedRejectedInvIdsRef = useRef<Set<string>>(new Set());
+  const pendingInvitationsRef = useRef<PendingSessionInvitation[]>([]);
+
+  useEffect(() => {
+    pendingInvitationsRef.current = pendingInvitations;
+  }, [pendingInvitations]);
+
+  const pushRoomActivityEvent = useCallback(
+    (
+      kind: "invited" | "joined" | "rejected" | "left",
+      actorName: string,
+      memberId?: string
+    ) => {
+      const item: RealtimeFeedEvent = {
+        id: `room_${kind}_${Date.now()}_${Math.random()}`,
+        sessionId,
+        kind,
+        actorName,
+        memberId,
+        completedAt: new Date().toISOString(),
+      };
+      setEvents((prev) => [item, ...prev.slice(0, 49)]);
+    },
+    [sessionId]
+  );
+
+  const notifyInvitationRejected = useCallback(
+    (invitationId?: string | null, fallbackName?: string | null) => {
+      const normalizedInvId = invitationId ? invitationId.toLowerCase().trim() : "";
+      if (normalizedInvId) {
+        if (notifiedRejectedInvIdsRef.current.has(normalizedInvId)) {
+          return;
+        }
+        notifiedRejectedInvIdsRef.current.add(normalizedInvId);
+      }
+
+      const matchedPending = normalizedInvId
+        ? pendingInvitationsRef.current.find((inv) =>
+            isSameId(inv.id, normalizedInvId)
+          )
+        : undefined;
+      const who =
+        matchedPending?.learnerName ||
+        matchedPending?.email ||
+        fallbackName ||
+        "Một người học";
+
+      toast(`${who} đã từ chối lời mời vào phòng`, { icon: "🚫" });
+      pushRoomActivityEvent("rejected", who);
+    },
+    [pushRoomActivityEvent]
+  );
+
+  const syncMemberAndInvitationNotifications = useCallback(
+    (sess: ShadowingSessionDto, isInitialLoad: boolean) => {
+      const nextMembers = sess.members || [];
+      if (isInitialLoad || !hasMembersSnapshotRef.current) {
+        prevMembersSnapshotRef.current = nextMembers;
+        hasMembersSnapshotRef.current = true;
+        if (Array.isArray(sess.invitations)) {
+          sess.invitations.forEach((inv) => {
+            const st = String(inv.status || "").toLowerCase().trim();
+            if ((st === "rejected" || st === "declined") && inv.id) {
+              notifiedRejectedInvIdsRef.current.add(inv.id.toLowerCase().trim());
+            }
+          });
+        }
+        return;
+      }
+
+      const prevMembers = prevMembersSnapshotRef.current;
+      const isExistingMember = (
+        list: ShadowingSessionMemberDto[],
+        target: ShadowingSessionMemberDto
+      ) =>
+        list.some(
+          (m) =>
+            isSameId(m.id, target.id) ||
+            (target.user?.id && m.user?.id && isSameId(m.user.id, target.user.id))
+        );
+
+      nextMembers.forEach((m) => {
+        if (!isExistingMember(prevMembers, m) && !isSameId(m.user?.id, currentUserId)) {
+          const who = m.user?.fullName || m.user?.email || "Một người học";
+          toast.success(`${who} đã vào phòng`);
+          pushRoomActivityEvent("joined", who, m.id);
+        }
+      });
+
+      prevMembers.forEach((m) => {
+        if (!isExistingMember(nextMembers, m) && !isSameId(m.user?.id, currentUserId)) {
+          const who = m.user?.fullName || m.user?.email || "Một thành viên";
+          pushRoomActivityEvent("left", who, m.id);
+        }
+      });
+
+      prevMembersSnapshotRef.current = nextMembers;
+
+      if (Array.isArray(sess.invitations)) {
+        sess.invitations.forEach((inv) => {
+          const st = String(inv.status || "").toLowerCase().trim();
+          if (st === "rejected" || st === "declined") {
+            const rawInv = inv as unknown as Record<string, unknown>;
+            const fallback =
+              (typeof rawInv.learnerName === "string" && rawInv.learnerName) ||
+              (typeof rawInv.email === "string" && rawInv.email) ||
+              null;
+            notifyInvitationRejected(inv.id, fallback);
+          }
+        });
+      }
+    },
+    [currentUserId, notifyInvitationRejected, pushRoomActivityEvent]
+  );
+
+  const notifyInvitationRejectedRef = useRef(notifyInvitationRejected);
+  useEffect(() => {
+    notifyInvitationRejectedRef.current = notifyInvitationRejected;
+  }, [notifyInvitationRejected]);
+
+  const syncMemberAndInvitationNotificationsRef = useRef(
+    syncMemberAndInvitationNotifications
+  );
+  useEffect(() => {
+    syncMemberAndInvitationNotificationsRef.current =
+      syncMemberAndInvitationNotifications;
+  }, [syncMemberAndInvitationNotifications]);
 
   // Broadcast helper for zero-latency local cross-tab sync
   const broadcastAction = useCallback((actionType: string) => {
@@ -388,6 +517,7 @@ export default function ShadowingRoomPage() {
         }
       }
 
+      syncMemberAndInvitationNotificationsRef.current(sess, true);
       setSession(sess);
       setMembers(sess.members || []);
 
@@ -528,6 +658,7 @@ export default function ShadowingRoomPage() {
     try {
       const sess = await shadowingSessionApi.getShadowingSessionById(sessionId);
       sess.status = normalizeState(sess.status) as any;
+      syncMemberAndInvitationNotificationsRef.current(sess, false);
       setSession(sess);
       setMembers(sess.members || []);
       await loadState(sess, roleLinesRef.current);
@@ -555,21 +686,37 @@ export default function ShadowingRoomPage() {
         broadcastChan.onmessage = (msgEvent) => {
           if (!isSubscribed) return;
           if (msgEvent.data?.sessionId === sessionId) {
+            if (msgEvent.data?.type === "INVITATION_REJECTED") {
+              notifyInvitationRejectedRef.current(
+                msgEvent.data?.invitationId,
+                msgEvent.data?.learnerName || msgEvent.data?.email
+              );
+            }
             handleRefreshRef.current();
           }
         };
       }
     } catch { }
 
-    // Focus & visibility change sync (seamless resync when returning to tab, zero polling)
+    // Focus, visibility & cross-tab localStorage invitation sync
     const handleVisibilityOrFocus = () => {
       if (!isSubscribed) return;
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
         handleRefreshRef.current();
       }
     };
+    const handleStorageSync = (event: StorageEvent) => {
+      if (!isSubscribed || !event.key) return;
+      if (
+        event.key === `shadowing_pending_invitations:${sessionId}` ||
+        event.key === `shadowing_responded_invitations:${sessionId}`
+      ) {
+        handleRefreshRef.current();
+      }
+    };
     window.addEventListener("focus", handleVisibilityOrFocus);
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener("storage", handleStorageSync);
 
     const token = getAccessToken();
     if (!token) {
@@ -577,6 +724,7 @@ export default function ShadowingRoomPage() {
         isSubscribed = false;
         window.removeEventListener("focus", handleVisibilityOrFocus);
         document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+        window.removeEventListener("storage", handleStorageSync);
         if (broadcastChan) broadcastChan.close();
       };
     }
@@ -636,6 +784,27 @@ export default function ShadowingRoomPage() {
       }, 400);
     });
 
+    const onInvitationRejected = (payload?: any) => {
+      if (!isSubscribed) return;
+      notifyInvitationRejectedRef.current(
+        payload?.invitationId || payload?.id,
+        payload?.learnerName || payload?.email
+      );
+      handleRefreshRef.current();
+    };
+
+    const onInvitationResponded = (payload?: any) => {
+      if (!isSubscribed) return;
+      const st = String(payload?.status || "").toLowerCase().trim();
+      if (st === "rejected" || st === "declined") {
+        notifyInvitationRejectedRef.current(
+          payload?.invitationId || payload?.id,
+          payload?.learnerName || payload?.email
+        );
+      }
+      handleRefreshRef.current();
+    };
+
     connection.on("SessionStarted", onServerRefresh);
     connection.on("SessionStatusChanged", onServerRefresh);
     connection.on("SessionUpdated", onServerRefresh);
@@ -645,6 +814,13 @@ export default function ShadowingRoomPage() {
     connection.on("RoleSelected", onServerRefresh);
     connection.on("RolesSwapped", onServerRefresh);
     connection.on("MemberLeft", onServerRefresh);
+    connection.on("InvitationAccepted", onServerRefresh);
+    connection.on("InvitationRejected", onInvitationRejected);
+    connection.on("InvitationResponded", onInvitationResponded);
+    connection.on("InvitationUpdated", onServerRefresh);
+    connection.on("InvitationDeleted", onServerRefresh);
+    connection.on("InvitationCreated", onServerRefresh);
+    connection.on("InvitationsCreated", onServerRefresh);
 
     connection.onreconnecting(() => {
       if (isSubscribed) setHubStatus("reconnecting");
@@ -688,6 +864,7 @@ export default function ShadowingRoomPage() {
       isSubscribed = false;
       window.removeEventListener("focus", handleVisibilityOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("storage", handleStorageSync);
       if (broadcastChan) broadcastChan.close();
       if (hubConnRef.current) {
         const conn = hubConnRef.current;
@@ -734,6 +911,9 @@ export default function ShadowingRoomPage() {
 
   useEffect(() => {
     hasAutoOpenedRoleModalRef.current = false;
+    hasMembersSnapshotRef.current = false;
+    prevMembersSnapshotRef.current = [];
+    notifiedRejectedInvIdsRef.current.clear();
     setIsRoleSelectionOpen(false);
   }, [sessionId]);
 
@@ -768,6 +948,17 @@ export default function ShadowingRoomPage() {
   const isHost = useMemo(() => {
     return isSameId(session?.host?.id, currentUserId);
   }, [session?.host?.id, currentUserId]);
+
+  // Periodically sync while the host has pending invitations in a Scheduled session
+  useEffect(() => {
+    if (!isHost || session?.status !== "Scheduled" || pendingInvitations.length === 0) {
+      return;
+    }
+    const timer = setInterval(() => {
+      handleRefreshRef.current();
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [isHost, session?.status, pendingInvitations.length]);
 
   const timelineItems = useMemo(() => {
     return buildTimelineItems(roleLines, segments);
@@ -908,7 +1099,6 @@ export default function ShadowingRoomPage() {
   };
 
   const handleCancelSession = async () => {
-    if (!window.confirm("Bạn có chắc chắn muốn huỷ buổi luyện tập này không?")) return;
     try {
       await shadowingSessionApi.cancelShadowingSession(sessionId);
       broadcastAction("SESSION_CANCELLED");
@@ -920,7 +1110,6 @@ export default function ShadowingRoomPage() {
   };
 
   const handleDeleteSession = async () => {
-    if (!window.confirm("Bạn có chắc chắn muốn xoá phòng này vĩnh viễn không?")) return;
     try {
       await shadowingSessionApi.deleteShadowingSession(sessionId);
       broadcastAction("SESSION_DELETED");
@@ -932,7 +1121,6 @@ export default function ShadowingRoomPage() {
   };
 
   const handleLeaveSession = async () => {
-    if (!window.confirm("Bạn có muốn rời khỏi phòng này không?")) return;
     try {
       await shadowingMemberApi.leaveShadowingSession(sessionId);
       broadcastAction("MEMBER_LEFT");
@@ -1050,7 +1238,6 @@ export default function ShadowingRoomPage() {
   };
 
   const handleKickMember = async (memberId: string) => {
-    if (!window.confirm("Xoá thành viên này khỏi buổi luyện tập?")) return;
     try {
       setMembers((prev) => prev.filter((m) => !isSameId(m.id, memberId)));
       await shadowingMemberApi.removeShadowingSessionMember(sessionId, memberId);
@@ -1063,16 +1250,24 @@ export default function ShadowingRoomPage() {
     }
   };
 
-  const handleInviteLearners = async (emails: string[]) => {
+  const handleInviteLearners = async (emails: string[]): Promise<string[]> => {
     const res = await shadowingInvitationApi.createShadowingSessionInvitations(
       sessionId,
       {
         emails,
       }
     );
-    saveCreatedInvitations(sessionId, res, emails);
+    const saved = saveCreatedInvitations(sessionId, res, emails);
+    const emailSet = new Set(emails.map((e) => e.trim().toLowerCase()));
+    const matchedLabels = saved
+      .filter((inv) => inv.email && emailSet.has(inv.email.trim().toLowerCase()))
+      .map((inv) => inv.learnerName || inv.email)
+      .filter((val): val is string => Boolean(val));
+    const resultLabels = matchedLabels.length > 0 ? matchedLabels : emails;
+    pushRoomActivityEvent("invited", resultLabels.join(", "));
     broadcastAction("INVITATIONS_SENT");
     await handleRefresh();
+    return resultLabels;
   };
 
   const handleDeleteInvitation = async (invitationId: string) => {
@@ -1215,6 +1410,7 @@ export default function ShadowingRoomPage() {
 
   return (
     <div className="min-h-full flex flex-col text-slate-900 dark:text-slate-100">
+      <Toaster position="top-right" />
       {/* 1. Header */}
       <RoomHeader
         session={session}

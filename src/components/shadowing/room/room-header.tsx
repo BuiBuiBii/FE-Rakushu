@@ -58,7 +58,7 @@ interface RoomHeaderProps {
   onDeleteSession: () => Promise<void>;
   onLeaveSession: () => Promise<void>;
   onRefresh: () => Promise<void>;
-  onInviteLearners: (emails: string[]) => Promise<void>;
+  onInviteLearners: (emails: string[]) => Promise<string[] | void>;
   pendingInvitations?: PendingSessionInvitation[];
   onDeleteInvitation?: (invitationId: string) => Promise<void>;
   onSelectRole: (memberId: string, roleId: string) => Promise<void>;
@@ -101,11 +101,15 @@ export function RoomHeader({
   const [deletingInvitationId, setDeletingInvitationId] = useState<string | null>(null);
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const [isHostMenuOpen, setIsHostMenuOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    "leave" | "cancel" | "delete" | null
+  >(null);
+  const [isConfirmingAction, setIsConfirmingAction] = useState(false);
   const rosterWrapperRef = useRef<HTMLDivElement>(null);
   const hostMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isRosterOpen && !isHostMenuOpen) return;
+    if (!isRosterOpen && !isHostMenuOpen && !confirmAction) return;
 
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
@@ -132,6 +136,9 @@ export function RoomHeader({
       if (event.key === "Escape") {
         setIsRosterOpen(false);
         setIsHostMenuOpen(false);
+        if (!isConfirmingAction) {
+          setConfirmAction(null);
+        }
       }
     };
 
@@ -141,7 +148,7 @@ export function RoomHeader({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [isRosterOpen, isHostMenuOpen]);
+  }, [isRosterOpen, isHostMenuOpen, confirmAction, isConfirmingAction]);
 
   const isScheduled = session.status === "Scheduled";
   const isInProgress = session.status === "InProgress";
@@ -197,11 +204,15 @@ export function RoomHeader({
 
     try {
       setIsInviting(true);
-      await onInviteLearners(rawEmails);
+      const invitedLabels = await onInviteLearners(rawEmails);
+      const displayTargets =
+        Array.isArray(invitedLabels) && invitedLabels.length > 0
+          ? invitedLabels
+          : rawEmails;
       setInviteInput("");
       setInviteError(null);
       setIsInviteOpen(false);
-      toast.success(`Đã gửi lời mời tới ${rawEmails.length} người học`);
+      toast.success(`Đã mời ${displayTargets.join(", ")} vào phòng`);
     } catch (err: unknown) {
       const msg = getApiErrorMessage(
         err,
@@ -374,7 +385,7 @@ export function RoomHeader({
           {!isHost && isScheduled && myMember && (
             <button
               type="button"
-              onClick={onLeaveSession}
+              onClick={() => setConfirmAction("leave")}
               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border border-slate-200 dark:border-slate-700"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -531,6 +542,7 @@ export function RoomHeader({
                     onClick={() => {
                       setIsHostMenuOpen(false);
                       setIsInviteOpen(true);
+                      void onRefresh();
                     }}
                     className="w-full px-3 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors"
                   >
@@ -552,7 +564,7 @@ export function RoomHeader({
                     role="menuitem"
                     onClick={() => {
                       setIsHostMenuOpen(false);
-                      onCancelSession();
+                      setConfirmAction("cancel");
                     }}
                     className="w-full px-3 py-2 text-left text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors"
                   >
@@ -566,7 +578,7 @@ export function RoomHeader({
                       role="menuitem"
                       onClick={() => {
                         setIsHostMenuOpen(false);
-                        onDeleteSession();
+                        setConfirmAction("delete");
                       }}
                       className="w-full px-3 py-2 text-left text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors"
                     >
@@ -719,6 +731,141 @@ export function RoomHeader({
           </div>,
           document.body
         )}
+
+      {/* Unified Room Action Confirmation Card Modal (Leave / Cancel / Delete) */}
+      {confirmAction &&
+        typeof document !== "undefined" &&
+        (() => {
+          const actionMeta = {
+            leave: {
+              icon: <LogOut className="w-6 h-6" />,
+              title: "Xác nhận rời khỏi phòng?",
+              description: session.title ? (
+                <>
+                  Bạn có chắc chắn muốn rời khỏi phòng{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    &ldquo;{session.title}&rdquo;
+                  </strong>{" "}
+                  không? Vai nhân vật bạn đã chọn trong phòng sẽ được giải phóng cho người học khác.
+                </>
+              ) : (
+                "Bạn có chắc chắn muốn rời khỏi phòng luyện tập này không? Vai nhân vật bạn đã chọn trong phòng sẽ được giải phóng cho người học khác."
+              ),
+              cancelLabel: "Ở lại phòng",
+              confirmLabel: "Xác nhận rời phòng",
+              loadingLabel: "Đang rời phòng...",
+              handler: onLeaveSession,
+            },
+            cancel: {
+              icon: <Ban className="w-6 h-6" />,
+              title: "Xác nhận huỷ buổi luyện tập?",
+              description: session.title ? (
+                <>
+                  Buổi luyện tập{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    &ldquo;{session.title}&rdquo;
+                  </strong>{" "}
+                  sẽ được chuyển sang trạng thái Đã huỷ và các lời mời đang chờ sẽ bị thu hồi. Các thành viên sẽ không thể tiếp tục buổi luyện tập này.
+                </>
+              ) : (
+                "Buổi luyện tập này sẽ được chuyển sang trạng thái Đã huỷ và các lời mời đang chờ sẽ bị thu hồi. Các thành viên sẽ không thể tiếp tục buổi luyện tập này."
+              ),
+              cancelLabel: "Giữ lại phòng",
+              confirmLabel: "Xác nhận huỷ phòng",
+              loadingLabel: "Đang huỷ phòng...",
+              handler: onCancelSession,
+            },
+            delete: {
+              icon: <Trash2 className="w-6 h-6" />,
+              title: "Xác nhận xoá phòng này?",
+              description: session.title ? (
+                <>
+                  Hành động này sẽ xoá vĩnh viễn phòng{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    &ldquo;{session.title}&rdquo;
+                  </strong>
+                  . Bạn sẽ không thể khôi phục sau khi xoá.
+                </>
+              ) : (
+                "Hành động này sẽ xoá vĩnh viễn phòng này. Bạn sẽ không thể khôi phục sau khi xoá."
+              ),
+              cancelLabel: "Hủy bỏ",
+              confirmLabel: "Xác nhận xoá phòng",
+              loadingLabel: "Đang xoá phòng...",
+              handler: onDeleteSession,
+            },
+          }[confirmAction];
+
+          return createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="room-action-confirm-title"
+              onClick={() => {
+                if (!isConfirmingAction) {
+                  setConfirmAction(null);
+                }
+              }}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in zoom-in-95 duration-200"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                  {actionMeta.icon}
+                </div>
+
+                <div className="text-center space-y-1.5">
+                  <h3
+                    id="room-action-confirm-title"
+                    className="text-base font-bold text-slate-900 dark:text-white"
+                  >
+                    {actionMeta.title}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {actionMeta.description}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={isConfirmingAction}
+                    onClick={() => setConfirmAction(null)}
+                    className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer transition-colors"
+                  >
+                    {actionMeta.cancelLabel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isConfirmingAction}
+                    onClick={async () => {
+                      try {
+                        setIsConfirmingAction(true);
+                        await actionMeta.handler();
+                        setConfirmAction(null);
+                      } finally {
+                        setIsConfirmingAction(false);
+                      }
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                  >
+                    {isConfirmingAction && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    <span>
+                      {isConfirmingAction
+                        ? actionMeta.loadingLabel
+                        : actionMeta.confirmLabel}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          );
+        })()}
     </div>
   );
 }

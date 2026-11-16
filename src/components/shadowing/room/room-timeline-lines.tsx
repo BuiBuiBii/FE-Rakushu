@@ -30,6 +30,7 @@ import {
 import {
   MemberAssessmentEntry,
   LineAssessmentDetailPanel,
+  getAssessmentDisplayScores,
   getDetailTotalScore,
   getScoreBadgeStyle,
   getAttemptStatusBadge,
@@ -565,9 +566,11 @@ export function RoomTimelineLines({
             ? getLineAssessmentInfo(line.id, ownerMember)
             : null;
           const primaryAd = assessInfo?.primaryAd || null;
-          const accScore = primaryAd?.accuracyScore;
-          const pitchScore = primaryAd?.pitchSimilarityScore;
-          const lineTotalScore = assessInfo?.totalScore ?? null;
+          const displayScores = getAssessmentDisplayScores(primaryAd);
+          const accScore = displayScores.accuracyScore;
+          const pitchScore = displayScores.pitchScore;
+          const lineTotalScore =
+            assessInfo?.totalScore ?? displayScores.totalScore ?? null;
 
           const memberAudioUrl =
             (rawState === "Completed" &&

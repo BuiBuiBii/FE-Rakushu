@@ -370,6 +370,20 @@ export function RoomMembersRoster({
   const [firstMemberId, setFirstMemberId] = useState("");
   const [secondMemberId, setSecondMemberId] = useState("");
   const [isSwapping, setIsSwapping] = useState(false);
+  const [confirmKickMember, setConfirmKickMember] =
+    useState<ShadowingSessionMemberDto | null>(null);
+  const [isKicking, setIsKicking] = useState(false);
+
+  useEffect(() => {
+    if (!confirmKickMember) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isKicking) {
+        setConfirmKickMember(null);
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [confirmKickMember, isKicking]);
 
   const membersWithRoleList = useMemo(
     () =>
@@ -889,8 +903,8 @@ export function RoomMembersRoster({
                 <div className="flex justify-end">
                   <button
                     type="button"
-                    onClick={() => onKickMember(member.id)}
-                    className="inline-flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 hover:underline p-1"
+                    onClick={() => setConfirmKickMember(member)}
+                    className="inline-flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 hover:underline p-1 cursor-pointer"
                   >
                     <UserX className="w-3 h-3" />
                     <span>Xoá khỏi phòng</span>
@@ -901,6 +915,82 @@ export function RoomMembersRoster({
           );
         })}
       </div>
+
+      {/* Confirm Kick Member Card Modal */}
+      {confirmKickMember &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="kick-member-confirm-title"
+            data-role-select-portal="true"
+            onClick={() => {
+              if (!isKicking) {
+                setConfirmKickMember(null);
+              }
+            }}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in zoom-in-95 duration-200"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                <UserX className="w-6 h-6" />
+              </div>
+
+              <div className="text-center space-y-1.5">
+                <h3
+                  id="kick-member-confirm-title"
+                  className="text-base font-bold text-slate-900 dark:text-white"
+                >
+                  Xác nhận xoá thành viên khỏi phòng?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Bạn có chắc chắn muốn xoá{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    &ldquo;
+                    {confirmKickMember.user?.fullName ||
+                      confirmKickMember.user?.email ||
+                      "thành viên này"}
+                    &rdquo;
+                  </strong>{" "}
+                  khỏi buổi luyện tập này không? Vai nhân vật đã chọn (nếu có) sẽ được giải phóng.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={isKicking}
+                  onClick={() => setConfirmKickMember(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer transition-colors"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  disabled={isKicking}
+                  onClick={async () => {
+                    try {
+                      setIsKicking(true);
+                      await onKickMember(confirmKickMember.id);
+                      setConfirmKickMember(null);
+                    } finally {
+                      setIsKicking(false);
+                    }
+                  }}
+                  className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                >
+                  {isKicking && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isKicking ? "Đang xoá..." : "Xác nhận xoá"}</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

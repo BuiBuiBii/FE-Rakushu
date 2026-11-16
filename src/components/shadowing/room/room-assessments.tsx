@@ -143,7 +143,7 @@ function safeJsonParse<T>(raw: unknown): T | null {
   }
 }
 
-function resolvePitchScore(
+export function resolvePitchScore(
   ad?: AssessmentDetailDto | null,
   pitchJson?: PitchAssessmentJson | null
 ): number | null {
@@ -243,23 +243,48 @@ export function getAssessmentTypeLabel(type?: string | null): string {
   return type || "Đánh giá";
 }
 
-export function getDetailTotalScore(ad?: AssessmentDetailDto | null): number | null {
-  if (!ad) return null;
+export interface AssessmentDisplayScores {
+  accuracyScore: number | null;
+  pitchScore: number | null;
+  totalScore: number | null;
+}
+
+export function getAssessmentDisplayScores(
+  ad?: AssessmentDetailDto | null
+): AssessmentDisplayScores {
+  if (!ad) {
+    return { accuracyScore: null, pitchScore: null, totalScore: null };
+  }
   const azure = safeJsonParse<AzureAssessmentJson>(ad.accuracyAssessmentResponse);
   const pitchJson = safeJsonParse<PitchAssessmentJson>(ad.pitchSimilarityAssessmentResponse);
   const nbest = azure?.NBest?.[0];
 
-  const acc =
+  const accuracyScore =
     toNum(ad.accuracyScore) ??
-    toNum(nbest?.PronScore) ??
     toNum(nbest?.AccuracyScore) ??
+    toNum(nbest?.PronScore) ??
     null;
-  const pitch = resolvePitchScore(ad, pitchJson);
+  const resolvedPitch = resolvePitchScore(ad, pitchJson);
+  const pitchScore = resolvedPitch ?? (accuracyScore != null ? 0 : null);
 
-  if (acc != null && pitch != null) return round1((acc + pitch) / 2);
-  if (acc != null) return round1(acc);
-  if (pitch != null) return round1(pitch);
-  return null;
+  let totalScore: number | null = null;
+  if (accuracyScore != null && pitchScore != null) {
+    totalScore = round1((accuracyScore + pitchScore) / 2);
+  } else if (accuracyScore != null) {
+    totalScore = round1(accuracyScore);
+  } else if (pitchScore != null) {
+    totalScore = round1(pitchScore);
+  }
+
+  return {
+    accuracyScore: accuracyScore != null ? round1(accuracyScore) : null,
+    pitchScore: pitchScore != null ? round1(pitchScore) : null,
+    totalScore,
+  };
+}
+
+export function getDetailTotalScore(ad?: AssessmentDetailDto | null): number | null {
+  return getAssessmentDisplayScores(ad).totalScore;
 }
 
 export function getAttemptStatusBadge(status?: string | null): { label: string; className: string } {
@@ -427,7 +452,7 @@ function extractAssessmentMetricPoints(ad: AssessmentDetailDto): {
   const fluency = toNum(nbest?.FluencyScore);
   const completeness = toNum(nbest?.CompletenessScore);
   const pron = toNum(nbest?.PronScore);
-  const pitch = resolvePitchScore(ad, pitchJson);
+  const pitch = resolvePitchScore(ad, pitchJson) ?? (acc != null ? 0 : null);
 
   const metrics: ScoreMetricPoint[] = [];
   if (acc != null) metrics.push({ key: "accuracy", label: "Độ chính xác", score: round1(acc) });
@@ -1371,7 +1396,9 @@ function PitchContourChart({
           Độ giống cao độ:{" "}
           <strong className="text-slate-800 dark:text-slate-200">
             {(() => {
-              const p = resolvePitchScore(detail, pitchData);
+              const p =
+                resolvePitchScore(detail, pitchData) ??
+                (toNum(detail.accuracyScore) != null ? 0 : null);
               return p != null ? round1(p) : "—";
             })()}
           </strong>
@@ -2096,9 +2123,11 @@ export function RoomAssessments({
                     const lineIndex = line ? roleLines.indexOf(line) + 1 : 0;
                     const matchingDetails = getMatchingDetails(detailItem.id);
                     const primaryDetail = matchingDetails[matchingDetails.length - 1] || null;
-                    const primaryAcc = primaryDetail?.accuracyScore;
-                    const primaryPitch = primaryDetail?.pitchSimilarityScore;
-                    const lineTotalScore = getDetailTotalScore(primaryDetail);
+                    const {
+                      accuracyScore: primaryAcc,
+                      pitchScore: primaryPitch,
+                      totalScore: lineTotalScore,
+                    } = getAssessmentDisplayScores(primaryDetail);
                     const lineRoleName =
                       roles.find((r) => isSameId(r.id, line?.shadowingRoleId))?.speakerName ||
                       activeRoleName;
