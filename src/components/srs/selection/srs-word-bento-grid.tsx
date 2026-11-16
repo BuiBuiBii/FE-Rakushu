@@ -93,6 +93,8 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
   onPracticeQuiz,
 }) => {
   const reps = word.sm2State?.repetitions ?? 0;
+  const lapses = word.sm2State?.lapses ?? 0;
+  const isNewWord = reps === 0 && lapses === 0;
   const intervalDays =
     typeof word.sm2State?.intervalDays === "number"
       ? word.sm2State.intervalDays
@@ -101,7 +103,6 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
       : 1;
   const easeFactor = word.sm2State?.easeFactor ?? 2.5;
   const retentionScore = word.sm2State?.retentionScore ?? 20;
-  const hasLapsed = word.tags?.includes("Cần củng cố") || easeFactor <= 1.3;
 
   const lessonInfo = formatVideoLessonTitle(word.videoTitle);
   const firstClip = word.videoClips?.[0];
@@ -120,17 +121,17 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
     }
   };
 
-  // Màu viền và màu nền thẻ theo cấp độ khẩn cấp
+  // Màu viền và màu nền thẻ theo 3 cấp độ hạn ôn (Quá hạn .. ngày, Tới hạn, Còn .. ngày)
   let borderTheme =
-    "border-indigo-200/90 dark:border-indigo-800/60 bg-white dark:bg-slate-900";
+    "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900";
   let statusBadge = (
-    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
-      <Clock className="w-2.5 h-2.5 text-indigo-500" />
-      <span>{word.dueText || "Đang học"}</span>
+    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0">
+      <Clock className="w-2.5 h-2.5 text-slate-500 dark:text-slate-400" />
+      <span>{word.dueText || "Còn 1 ngày"}</span>
     </span>
   );
 
-  if (word.dueStatus === "overdue" || hasLapsed) {
+  if (word.dueStatus === "overdue") {
     borderTheme =
       "border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/10";
     statusBadge = (
@@ -145,16 +146,16 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
     statusBadge = (
       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0">
         <Flame className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
-        <span>Cần ôn</span>
+        <span>Tới hạn</span>
       </span>
     );
-  } else if (word.dueStatus === "solidified" || reps >= 3) {
+  } else {
     borderTheme =
-      "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/20 dark:bg-emerald-950/10";
+      "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900";
     statusBadge = (
-      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0">
-        <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
-        <span>{word.dueText || `Ôn tập (${intervalDays}d)`}</span>
+      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0">
+        <Clock className="w-2.5 h-2.5 text-slate-500 dark:text-slate-400" />
+        <span>{word.dueText || "Còn 1 ngày"}</span>
       </span>
     );
   }
@@ -168,7 +169,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
           : borderTheme
       }`}
     >
-      {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox + STT (bên trái), Chu kỳ + % Độ nhớ (bên phải cân đối) */}
+      {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox (trái), Chỉ số Rep - Lap (phải, ẩn với từ mới) */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
@@ -187,6 +188,18 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
             {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
           </button>
         </div>
+
+        {/* Chỉ số Repetition - Lapses từ Backend (ẩn hoàn toàn với từ mới) */}
+        {!isNewWord && (
+          <span
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 shrink-0"
+            title={`Chu kỳ ôn thành công: ${reps} • Số lần quên: ${lapses}`}
+          >
+            <span>Rep: {reps}</span>
+            <span className="opacity-40">•</span>
+            <span>Lap: {lapses}</span>
+          </span>
+        )}
       </div>
 
       {/* PHẦN 2 - THÂN THẺ NGANG: CHỮ + NGHĨA (TRÁI) VÀ VIDEO (PHẢI) CÙNG 1 HÀNG */}

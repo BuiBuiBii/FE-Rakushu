@@ -59,6 +59,7 @@ export interface SM2ItemState {
   easeFactor: number; // starts at 2.5
   intervalDays: number;
   retentionScore: number; // 0 - 100%
+  lapses?: number;
   lastReviewedDate?: string;
   nextReviewDate?: string;
 }
