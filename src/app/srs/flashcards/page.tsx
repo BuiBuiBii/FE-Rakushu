@@ -18,7 +18,6 @@ import {
   CheckCircle2,
   Ban,
   Loader2,
-  RefreshCw,
   Sparkles,
   X,
   BookOpen,
@@ -1154,8 +1153,35 @@ function SrsFlashcardsContent() {
         .then(async () => {
           const existingItemId = sessionItemIdMapRef.current[savedItemId];
           if (existingItemId) {
-            await srsApi.updateFlashcardSessionItem(activeSessionId, existingItemId, rating);
-            return;
+            try {
+              await srsApi.updateFlashcardSessionItem(activeSessionId, existingItemId, rating);
+              return;
+            } catch (err: any) {
+              const errCode =
+                err?.response?.data?.errorCode || err?.response?.data?.code || "";
+              const errDetail = String(
+                err?.response?.data?.detail || err?.response?.data?.message || ""
+              ).toLowerCase();
+              if (
+                errCode === "FLASHCARD_SESSION.EXPIRED" ||
+                errCode === "FLASHCARD_SESSION.NOT_IN_PROGRESS" ||
+                errCode === "FLASHCARD_SESSION.SESSION_NOT_IN_PROGRESS" ||
+                (err?.response?.status === 400 &&
+                  (errDetail.includes("expired") || errDetail.includes("not in progress")))
+              ) {
+                setIsExpired(true);
+                if (typeof window !== "undefined") {
+                  localStorage.removeItem("srs_active_flashcard_session_id");
+                }
+                return;
+              }
+              console.warn(`Không thể cập nhật rating cho thẻ ${savedItemId}:`, err);
+              toast.error(
+                getApiErrorMessage(err, "Không thể lưu đánh giá thẻ lên máy chủ."),
+                { id: `fc-rate-err-${savedItemId}` }
+              );
+              return;
+            }
           }
           try {
             const createdItemId = await srsApi.createFlashcardSessionItem(activeSessionId, {
@@ -1166,6 +1192,25 @@ function SrsFlashcardsContent() {
               sessionItemIdMapRef.current[savedItemId] = createdItemId;
             }
           } catch (err: any) {
+            const errCode =
+              err?.response?.data?.errorCode || err?.response?.data?.code || "";
+            const errDetail = String(
+              err?.response?.data?.detail || err?.response?.data?.message || ""
+            ).toLowerCase();
+            if (
+              errCode === "FLASHCARD_SESSION.EXPIRED" ||
+              errCode === "FLASHCARD_SESSION.NOT_IN_PROGRESS" ||
+              errCode === "FLASHCARD_SESSION.SESSION_NOT_IN_PROGRESS" ||
+              (err?.response?.status === 400 &&
+                (errDetail.includes("expired") || errDetail.includes("not in progress")))
+            ) {
+              setIsExpired(true);
+              if (typeof window !== "undefined") {
+                localStorage.removeItem("srs_active_flashcard_session_id");
+              }
+              return;
+            }
+
             if (err?.response?.status === 409) {
               const latest = await srsApi.getFlashcardSession(activeSessionId);
               const matched = latest.cards?.find((c) => c.savedItemId === savedItemId);
@@ -1333,20 +1378,21 @@ function SrsFlashcardsContent() {
     } catch (err: any) {
       const errCode =
         err?.response?.data?.errorCode || err?.response?.data?.code || "";
+      const errDetail = String(
+        err?.response?.data?.detail || err?.response?.data?.message || ""
+      ).toLowerCase();
       if (
         errCode === "FLASHCARD_SESSION.EXPIRED" ||
+        errCode === "FLASHCARD_SESSION.NOT_IN_PROGRESS" ||
+        errCode === "FLASHCARD_SESSION.SESSION_NOT_IN_PROGRESS" ||
         (err?.response?.status === 400 &&
-          String(
-            err?.response?.data?.message || err?.response?.data?.detail || ""
-          )
-            .toLowerCase()
-            .includes("expired"))
+          (errDetail.includes("expired") || errDetail.includes("not in progress")))
       ) {
         setIsExpired(true);
         if (typeof window !== "undefined") {
           localStorage.removeItem("srs_active_flashcard_session_id");
         }
-        toast.error(getApiErrorMessage(err));
+        return;
       } else {
         toast.error(
           getApiErrorMessage(
@@ -1555,27 +1601,19 @@ function SrsFlashcardsContent() {
 
       {/* Cảnh báo khi phiên học Flashcard đã quá hạn 24 giờ (400 FLASHCARD_SESSION.EXPIRED) */}
       {isExpired && (
-        <div className="mx-4 sm:mx-6 lg:mx-8 mt-3 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+        <div className="mx-4 sm:mx-6 lg:mx-8 mt-3 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200 shadow-2xs">
           <div className="flex items-center gap-2.5">
             <Clock className="w-5 h-5 text-rose-600 shrink-0 animate-pulse" />
             <div>
               <div className="font-bold text-sm text-rose-900 dark:text-rose-100">
-                Phiên học Flashcard (24 giờ) đã hết hạn!
+                Phiên học Flashcard đã hết hạn (24 giờ)
               </div>
               <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">
-                Phiên học đã quá thời hạn 24 giờ và tự động được giải phóng. Bạn có thể tạo phiên học mới ngay bên dưới.
+                Thời gian làm bài đã vượt quá 24 giờ. Kết quả những thẻ đã học được bảo toàn và cập nhật lịch ôn tập.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={initFlashcardSession}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs transition-colors shadow-xs cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Tạo phiên mới ngay</span>
-            </button>
             <Link
               href="/srs"
               className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs text-center transition-colors shadow-xs"

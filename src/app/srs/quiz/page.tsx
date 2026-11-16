@@ -2929,7 +2929,7 @@ function SrsQuizContent() {
                 Phiên kiểm tra đã hết hạn (24 giờ)
               </div>
               <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">
-                Thời gian làm bài đã vượt quá 24 giờ. Kết quả những câu đã làm được bảo toàn và cập nhật lịch ôn tập SM-2.
+                Thời gian làm bài đã vượt quá 24 giờ. Kết quả những câu đã làm được bảo toàn và cập nhật lịch ôn tập.
               </p>
             </div>
           </div>
