@@ -1865,14 +1865,14 @@ export default function SrsUnifiedHubPage() {
                           </div>
                         </div>
 
-                        {/* Hàng Đáy: Chỉ số Rep (đúng liên tiếp) & Sai bên trái + Nút xem chi tiết (phải) */}
+                        {/* Hàng Đáy: Đúng liên tiếp & Sai bên trái + Nút xem chi tiết (phải) */}
                         <div className="pt-1.5 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
                           <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
                             <span
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 whitespace-nowrap shrink-0"
-                              title={`Số lần làm đúng liên tiếp (Rep): ${item.sm2State?.repetitions ?? 0} • Số lần làm sai: ${item.sm2State?.lapses ?? 0}`}
+                              title={`Số lần làm đúng liên tiếp: ${item.sm2State?.repetitions ?? 0} • Số lần làm sai: ${item.sm2State?.lapses ?? 0}`}
                             >
-                              <span>Rep: {item.sm2State?.repetitions ?? 0}</span>
+                              <span>Đúng liên tiếp: {item.sm2State?.repetitions ?? 0}</span>
                               <span className="opacity-40">•</span>
                               <span>Sai: {item.sm2State?.lapses ?? 0}</span>
                             </span>
@@ -1951,34 +1951,18 @@ export default function SrsUnifiedHubPage() {
                     "rounded-2xl border p-3 flex flex-col justify-between gap-1.5 transition-all cursor-pointer",
                     activeFilter === "due"
                       ? "ring-2 ring-amber-500 shadow-md bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700"
-                      : hasOverdue
-                      ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 hover:border-rose-300"
                       : "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60 hover:border-amber-300"
                   )}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={cn(
-                        "text-[11px] font-bold uppercase tracking-wide truncate",
-                        hasOverdue ? "text-rose-800 dark:text-rose-300" : "text-amber-800 dark:text-amber-300"
-                      )}
-                    >
+                    <span className="text-[11px] font-bold uppercase tracking-wide truncate text-amber-800 dark:text-amber-300">
                       Cần ôn hôm nay
                     </span>
-                    {hasOverdue ? (
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-                    ) : (
-                      <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 fill-current shrink-0" />
-                    )}
+                    <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 fill-current shrink-0" />
                   </div>
 
                   <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span
-                      className={cn(
-                        "text-2xl font-black font-mono leading-none",
-                        hasOverdue ? "text-rose-900 dark:text-rose-200" : "text-amber-900 dark:text-amber-200"
-                      )}
-                    >
+                    <span className="text-2xl font-black font-mono leading-none text-amber-900 dark:text-amber-200">
                       {animatedDueCount}
                     </span>
                     <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -1997,7 +1981,7 @@ export default function SrsUnifiedHubPage() {
                         -{todayDueReviewedCount || quizCompletedInfo?.dueReviewed}
                       </span>
                     ) : hasOverdue ? (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500 text-white">
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-white">
                         +{effectiveOverdueCount} trễ
                       </span>
                     ) : null}

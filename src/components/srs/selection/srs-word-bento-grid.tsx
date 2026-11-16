@@ -271,14 +271,14 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
         </div>
       </div>
 
-      {/* PHẦN 3 - HÀNG ĐÁY: Chỉ số Rep (đúng liên tiếp) & Sai bên trái + Nút Mở Modal Detail bên phải */}
+      {/* PHẦN 3 - HÀNG ĐÁY: Đúng liên tiếp & Sai bên trái + Nút Mở Modal Detail bên phải */}
       <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
         <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
           <span
             className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 whitespace-nowrap shrink-0"
-            title={`Số lần làm đúng liên tiếp (Rep): ${reps} • Số lần làm sai: ${lapses}`}
+            title={`Số lần làm đúng liên tiếp: ${reps} • Số lần làm sai: ${lapses}`}
           >
-            <span>Rep: {reps}</span>
+            <span>Đúng liên tiếp: {reps}</span>
             <span className="opacity-40">•</span>
             <span>Sai: {lapses}</span>
           </span>
