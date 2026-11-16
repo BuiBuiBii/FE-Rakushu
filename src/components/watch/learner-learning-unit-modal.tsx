@@ -164,7 +164,6 @@ export function LearnerLearningUnitModal({
           toast.success(`Đã lưu 「${exprVal}」 vào Sổ tay ôn tập !`, {
             id: `modal-srs-${meaningId}`,
             duration: 3000,
-            icon: "✨",
           });
           onSavedStateChange?.();
           if (typeof window !== "undefined") {

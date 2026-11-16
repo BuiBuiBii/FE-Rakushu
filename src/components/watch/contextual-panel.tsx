@@ -346,7 +346,6 @@ export function ContextualPanel({
         toast.success(`Đã lưu 「${currentToken.kanji}」 vào Sổ tay ôn tập !`, {
           id: `srs-save-${targetId}`,
           duration: 3000,
-          icon: "✨",
         });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("srs_saved_items_changed"));
@@ -553,7 +552,7 @@ export function ContextualPanel({
               </div>
             ) : (
               /* Card Tra cứu từ vựng chi tiết */
-              <div className="p-3.5 bg-slate-50/90 dark:bg-[#16202c] rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+              <div className="p-4 sm:p-4.5 bg-slate-50/90 dark:bg-[#16202c] rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
                 {/* Header Card: Tag đang chọn */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -622,13 +621,13 @@ export function ContextualPanel({
                 )}
 
                 {/* Nút [⭐ Lưu vào Flashcard SRS] - Phối hợp: 🔵 Xanh trời (#2E90D9) + ⭐ Cam mật ong (#E8A33D) -> Chuyển 🟢 Xanh matcha (#5B8267) khi đã lưu */}
-                <div className="pt-1.5">
+                <div className="pt-2 space-y-2.5">
                   <button
                     type="button"
                     disabled={isSavingToken}
                     onClick={handleToggleSaveFlashcard}
                     className={cn(
-                      "w-full py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-xs active:scale-[0.98] cursor-pointer disabled:opacity-60",
+                      "w-full py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-xs active:scale-[0.98] cursor-pointer disabled:opacity-60",
                       isTokenSaved
                         ? "bg-[#5B8267] hover:bg-[#4d6f57] text-white border border-[#476852] shadow-sm"
                         : "bg-[#2E90D9] hover:bg-[#257bbb] text-white"
@@ -653,7 +652,7 @@ export function ContextualPanel({
                   </button>
 
                   {/* Nút Báo cáo nội dung bài học */}
-                  <div className="flex items-center justify-end">
+                  <div className="flex items-center justify-end pt-1">
                     <button
                       type="button"
                       onClick={() => {

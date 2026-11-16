@@ -167,8 +167,7 @@ export function QuestionTypeSelect({
                 {selectedType.name}
               </span>
               {isMediaGroup ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]">
-                  <Sparkles className="w-3 h-3" />
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]">
                   Ngữ cảnh Video
                 </span>
               ) : (
@@ -203,9 +202,8 @@ export function QuestionTypeSelect({
         <div className="absolute left-0 right-0 top-full mt-2 z-50 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700/80 shadow-xl overflow-hidden p-2 space-y-2">
           {/* GROUP 1: MEDIA CONTEXT (VIDEO & AUDIO) */}
           <div className="space-y-1">
-            <div className="px-3 py-1.5 text-[10px] uppercase font-bold tracking-wider text-[#5B8267] dark:text-[#7ba989] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Dạng câu hỏi Ngữ cảnh Video / Audio (API mới)</span>
+            <div className="px-3 py-1.5 text-[10px] uppercase font-bold tracking-wider text-[#5B8267] dark:text-[#7ba989]">
+              <span>Dạng câu hỏi Ngữ cảnh Video / Audio</span>
             </div>
 
             {mediaTypes.map((t) => {
