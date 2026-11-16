@@ -20,7 +20,6 @@ import {
   SM2Grade,
   VideoContextClip,
 } from "@/types/srs";
-import { calculateSm2 } from "@/lib/sm2-engine";
 
 interface ImmersionVideoStudioProps {
   card: ImmersionFlashcard;
@@ -473,41 +472,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     }
     setActiveTokenIndex(tokenIndex);
   };
-
-  // Dự tính số ngày ôn tiếp theo theo công thức chuẩn SM-2 cho 3 nút Quên (Q1) / Khó (Q3) / Dễ (Q5)
-  const sm2IntervalPreviews = useMemo(() => {
-    const lastReps = card.sm2State?.repetitions ?? 0;
-    const lastInterval = card.sm2State?.intervalDays ?? 0;
-    const lastEf = card.sm2State?.easeFactor ?? 2.5;
-
-    const forgotOut = calculateSm2({
-      lastRepetitions: lastReps,
-      lastInterval,
-      lastFactor: lastEf,
-      lastLapses: 0,
-      quality: 1,
-    });
-    const hardOut = calculateSm2({
-      lastRepetitions: lastReps,
-      lastInterval,
-      lastFactor: lastEf,
-      lastLapses: 0,
-      quality: 3,
-    });
-    const easyOut = calculateSm2({
-      lastRepetitions: lastReps,
-      lastInterval,
-      lastFactor: lastEf,
-      lastLapses: 0,
-      quality: 5,
-    });
-
-    return {
-      forgotDays: forgotOut.intervalDays,
-      hardDays: hardOut.intervalDays,
-      easyDays: easyOut.intervalDays,
-    };
-  }, [card.sm2State]);
 
   // Danh sách các từ khóa mục tiêu để đánh dấu trong câu Romaji
   const romajiCandidates = useMemo(() => {
@@ -1122,9 +1086,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               }`}
             >
               <span>Quên (1)</span>
-              <span className="px-1.5 py-0.5 rounded bg-rose-500/10 text-[10px] font-mono font-bold">
-                {sm2IntervalPreviews.forgotDays}d
-              </span>
             </button>
 
             <button
@@ -1138,9 +1099,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               }`}
             >
               <span>Khó (2)</span>
-              <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-[10px] font-mono font-bold">
-                {sm2IntervalPreviews.hardDays}d
-              </span>
             </button>
 
             <button
@@ -1154,15 +1112,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               }`}
             >
               <span>Dễ (Space)</span>
-              <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
-                  card.rating === "Easy"
-                    ? "bg-white/20 text-white"
-                    : "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300"
-                }`}
-              >
-                {sm2IntervalPreviews.easyDays}d
-              </span>
             </button>
 
             {activeClip.grammarPoint && (
