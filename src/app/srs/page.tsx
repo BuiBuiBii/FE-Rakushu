@@ -1331,11 +1331,7 @@ export default function SrsUnifiedHubPage() {
   const effectiveRetentionRate = dashboardMetrics ? Math.round(dashboardMetrics.trueRetentionRate) : stats.avgRetention;
   const effectiveLeechCount =
     dashboardMetrics?.leechCount ??
-    words.filter(
-      (w) =>
-        (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3) ||
-        w.tags?.includes("Cần củng cố")
-    ).length;
+    activeWords.filter((w) => (w.sm2State?.lapses ?? 0) >= 8).length;
   const effectiveMasteredCount = dashboardMetrics?.masteredWordsCount ?? stats.masteredCount;
   const effectiveMasteryRate = dashboardMetrics ? Math.round(dashboardMetrics.masteryRate) : Math.round((effectiveMasteredCount / (effectiveTotalActive || 1)) * 100);
   const effectiveLearningCount = dashboardMetrics ? Math.max(0, dashboardMetrics.totalActiveWords - dashboardMetrics.masteredWordsCount) : stats.learningCount;
@@ -1387,12 +1383,7 @@ export default function SrsUnifiedHubPage() {
         (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
       );
     } else if (activeFilter === "leech") {
-      list = list.filter(
-        (w) =>
-          (typeof w.sm2State?.lapses === "number" && w.sm2State.lapses >= 8) ||
-          (typeof w.sm2State?.easeFactor === "number" && w.sm2State.easeFactor <= 1.3001) ||
-          w.tags?.includes("Cần củng cố")
-      );
+      list = list.filter((w) => (w.sm2State?.lapses ?? 0) >= 8);
     } else if (activeFilter === "mastered") {
       list = list.filter(
         (w) =>
@@ -2375,29 +2366,6 @@ export default function SrsUnifiedHubPage() {
                   </div>
                 )}
               </div>
-
-              {/* Huy hiệu Báo hiệu Đang Lọc theo KPI ở trên (nếu có lọc) */}
-              {activeFilter !== "all" && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold shrink-0 animate-in fade-in">
-                  <span>
-                    Đang lọc:{" "}
-                    {activeFilter === "due"
-                      ? "Cần ôn hôm nay"
-                      : activeFilter === "leech"
-                      ? "Từ hay quên"
-                      : "Thành thạo"}{" "}
-                    ({filteredWords.length} từ)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveFilter("all")}
-                    className="p-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full cursor-pointer ml-0.5 text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                    title="Bỏ lọc danh sách (Xem tất cả)"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
 
               {/* Chọn tất cả từ đang lọc */}
               <button
