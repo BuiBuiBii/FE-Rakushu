@@ -1,17 +1,32 @@
 "use client";
 
 import React from "react";
-import { Activity, CheckCircle, SkipForward, Play, Trash2 } from "lucide-react";
+import {
+  Activity,
+  CheckCircle,
+  SkipForward,
+  Play,
+  Trash2,
+  UserPlus,
+  UserCheck,
+  UserX,
+  LogOut,
+} from "lucide-react";
 import { ShadowingRoleLineDto } from "@/types/shadowing";
 import { ShadowingSessionMemberDto } from "@/types/shadowing-session";
 import { isSameId } from "./room-utils";
 
+export type RealtimeEventKind = "line" | "invited" | "joined" | "rejected" | "left";
+
 export interface RealtimeFeedEvent {
   id: string;
   sessionId: string;
-  roleLineId: string;
+  kind?: RealtimeEventKind;
+  roleLineId?: string;
   memberId?: string;
-  isSkipped: boolean;
+  actorName?: string | null;
+  message?: string | null;
+  isSkipped?: boolean;
   completedAt: string;
   isLocal?: boolean;
 }
@@ -71,7 +86,7 @@ export function RoomRealtimeFeed({
       <div className="max-h-[150px] overflow-y-auto space-y-2 text-xs divide-y divide-slate-100 dark:divide-slate-800 scrollbar-thin">
         {events.length === 0 ? (
           <div className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
-            Chưa có sự kiện hoàn thành nào trong phòng.
+            Chưa có sự kiện nào trong phòng.
           </div>
         ) : (
           events.map((ev) => {
@@ -79,13 +94,57 @@ export function RoomRealtimeFeed({
               (m) =>
                 isSameId(m.id, ev.memberId) || isSameId(m.user?.id, ev.memberId)
             );
-            const line = roleLines.find((l) => isSameId(l.id, ev.roleLineId));
-            const who = member?.user?.fullName || "Thành viên";
+            const line = ev.roleLineId
+              ? roleLines.find((l) => isSameId(l.id, ev.roleLineId))
+              : undefined;
+            const who = ev.actorName || member?.user?.fullName || member?.user?.email || "Thành viên";
             const time = new Date(ev.completedAt).toLocaleTimeString("vi-VN", {
               hour: "2-digit",
               minute: "2-digit",
               second: "2-digit",
             });
+
+            const kind = ev.kind || "line";
+
+            let icon = <CheckCircle className="w-3.5 h-3.5 text-emerald-500 mt-0.5 flex-none" />;
+            let titleNode: React.ReactNode = (
+              <>
+                <span className="font-semibold">{who}</span>{" "}
+                {ev.isSkipped ? "đã bỏ qua câu thoại" : "đã hoàn thành câu thoại"}
+              </>
+            );
+
+            if (kind === "line" && ev.isSkipped) {
+              icon = <SkipForward className="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-none" />;
+            } else if (kind === "invited") {
+              icon = <UserPlus className="w-3.5 h-3.5 text-[#5B8267] mt-0.5 flex-none" />;
+              titleNode = ev.message || (
+                <>
+                  Đã mời <span className="font-semibold">{who}</span> vào phòng
+                </>
+              );
+            } else if (kind === "joined") {
+              icon = <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 mt-0.5 flex-none" />;
+              titleNode = ev.message || (
+                <>
+                  <span className="font-semibold">{who}</span> đã vào phòng
+                </>
+              );
+            } else if (kind === "rejected") {
+              icon = <UserX className="w-3.5 h-3.5 text-rose-500 mt-0.5 flex-none" />;
+              titleNode = ev.message || (
+                <>
+                  <span className="font-semibold">{who}</span> đã từ chối lời mời vào phòng
+                </>
+              );
+            } else if (kind === "left") {
+              icon = <LogOut className="w-3.5 h-3.5 text-slate-500 mt-0.5 flex-none" />;
+              titleNode = ev.message || (
+                <>
+                  <span className="font-semibold">{who}</span> đã rời phòng
+                </>
+              );
+            }
 
             return (
               <div
@@ -93,16 +152,11 @@ export function RoomRealtimeFeed({
                 className="pt-2 first:pt-0 flex items-start justify-between gap-2"
               >
                 <div className="flex items-start gap-2 min-w-0">
-                  {ev.isSkipped ? (
-                    <SkipForward className="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-none" />
-                  ) : (
-                    <CheckCircle className="w-3.5 h-3.5 text-emerald-500 mt-0.5 flex-none" />
-                  )}
+                  {icon}
 
                   <div className="min-w-0">
                     <p className="text-slate-900 dark:text-slate-100 font-medium truncate">
-                      <span className="font-semibold">{who}</span>{" "}
-                      {ev.isSkipped ? "đã bỏ qua câu thoại" : "đã hoàn thành câu thoại"}
+                      {titleNode}
                     </p>
                     {line && (
                       <p className="text-slate-500 dark:text-slate-400 text-[11px] truncate italic">

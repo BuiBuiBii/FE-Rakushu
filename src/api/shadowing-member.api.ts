@@ -2,6 +2,7 @@ import { axiosClient } from "./axios-client";
 import {
   ShadowingSessionMemberDto,
   ChooseRoleRequestDto,
+  SwapRolesRequestDto,
 } from "@/types/shadowing-member";
 
 
@@ -46,6 +47,22 @@ export const shadowingMemberApi = {
   ): Promise<void> => {
     const response = await axiosClient.put(
       `/api/shadowing-sessions/${sessionId}/members/${memberId}/role`,
+      data
+    );
+    return response.data;
+  },
+
+  /**
+   * PUT /api/shadowing-sessions/{sessionId}/members/role/swap
+   * Learner (host)
+   * Host swaps the roles of two members of a Scheduled session. Both members must have chosen a role.
+   */
+  swapShadowingSessionRoles: async (
+    sessionId: string,
+    data: SwapRolesRequestDto
+  ): Promise<void> => {
+    const response = await axiosClient.put(
+      `/api/shadowing-sessions/${sessionId}/members/role/swap`,
       data
     );
     return response.data;
