@@ -43,7 +43,6 @@ import {
   UpdateFlashcardSessionItemRequest,
   SubmitFlashcardSessionRequest,
   SubmitFlashcardSessionResponse,
-  FlashcardSessionResultDto,
   BankQuestionDto,
   CreateBankQuestionPayload,
   UpdateBankQuestionPayload,
@@ -1105,7 +1104,6 @@ export const srsApi = {
   /**
    * 3.3 (SRS 2.0) Nộp kết quả hoàn thành phiên học thẻ Flashcard (bắt buộc dùng PATCH, không cần body)
    * Endpoint: PATCH /api/srs/flashcard-sessions/{sessionId}/submit -> 204 No Content
-   * Tự động gọi kèm GET /result để trả về thống kê & khoảng cách SM-2 mới cho UI.
    */
   submitFlashcardSession: async (
     sessionId: string,
@@ -1120,33 +1118,11 @@ export const srsApi = {
       } catch {}
     }
 
-    const result = await srsApi.getFlashcardSessionResult(sessionId).catch(() => null);
-    if (result) {
-      return {
-        ...result,
-        status: result.status || "Completed",
-        totalReviewed: result.totalItems,
-      };
-    }
-
     return {
       sessionId,
       status: "Completed",
       completedAt: new Date().toISOString(),
     };
-  },
-
-  /**
-   * 3.3b (SRS 2.0) Lấy kết quả tổng kết & khoảng cách SM-2 mới sau khi hoàn thành phiên Flashcard
-   * Endpoint: GET /api/srs/flashcard-sessions/{sessionId}/result
-   */
-  getFlashcardSessionResult: async (
-    sessionId: string
-  ): Promise<FlashcardSessionResultDto> => {
-    const response = await axiosClient.get<FlashcardSessionResultDto>(
-      `/api/srs/flashcard-sessions/${sessionId}/result`
-    );
-    return response.data;
   },
 
   /**

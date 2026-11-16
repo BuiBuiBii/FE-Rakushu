@@ -36,7 +36,6 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import type {
   FlashcardSessionDto,
   FlashcardSessionPaginatedList,
-  FlashcardSessionResultDto,
   FlashcardSessionSummaryDto,
   QuestionMediaMetadataDto,
   QuizAnswerResultDto,
@@ -1343,8 +1342,6 @@ function SrsHistoryPageContent() {
     useState<QuizAttemptDto | null>(null);
   const [quizSummaryFallback, setQuizSummaryFallback] =
     useState<QuizAttemptSummaryDto | null>(null);
-  const [flashcardDetail, setFlashcardDetail] =
-    useState<FlashcardSessionResultDto | null>(null);
   const [flashcardSessionDetail, setFlashcardSessionDetail] =
     useState<FlashcardSessionDto | null>(null);
   const [flashcardSummaryFallback, setFlashcardSummaryFallback] =
@@ -1491,7 +1488,6 @@ function SrsHistoryPageContent() {
     setQuizDetail(null);
     setQuizSessionDetail(null);
     setQuizSummaryFallback(null);
-    setFlashcardDetail(null);
     setFlashcardSessionDetail(null);
     setFlashcardSummaryFallback(null);
     setQuizEvalTimedOut(false);
@@ -1546,7 +1542,6 @@ function SrsHistoryPageContent() {
       setQuizDetail(null);
       setQuizSessionDetail(null);
       setQuizSummaryFallback(summaryItem ?? null);
-      setFlashcardDetail(null);
       setFlashcardSessionDetail(null);
       setFlashcardSummaryFallback(null);
       setQuizEvalTimedOut(false);
@@ -1700,7 +1695,6 @@ function SrsHistoryPageContent() {
       setQuizDetail(null);
       setQuizSessionDetail(null);
       setQuizSummaryFallback(null);
-      setFlashcardDetail(null);
       setFlashcardSessionDetail(null);
       setFlashcardSummaryFallback(summaryItem ?? null);
 
