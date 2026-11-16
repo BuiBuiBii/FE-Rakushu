@@ -2023,17 +2023,17 @@ export default function SrsUnifiedHubPage() {
             })()}
 
             {/* Ô 2: Tỉ lệ nhớ thực tế (30 ngày) */}
-            <div className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 flex flex-col justify-between gap-1.5">
+            <div className="rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/60 p-3 flex flex-col justify-between gap-1.5">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide truncate">
+                <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 uppercase tracking-wide truncate">
                   Tỉ lệ nhớ (30d)
                 </span>
-                <BarChart3 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                <BarChart3 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
               </div>
 
               <div>
                 <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="text-2xl font-black font-mono leading-none text-slate-900 dark:text-white">
+                  <span className="text-2xl font-black font-mono leading-none text-indigo-950 dark:text-indigo-100">
                     {animatedAvgRetention}%
                   </span>
                   {deltas.retentionDiff > 0 ? (
@@ -2053,9 +2053,9 @@ export default function SrsUnifiedHubPage() {
                   )}
                 </div>
 
-                <div className="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mt-1.5">
+                <div className="w-full h-1 bg-indigo-200/60 dark:bg-indigo-900/60 rounded-full overflow-hidden mt-1.5">
                   <div
-                    className="h-full bg-[#5B8267] rounded-full transition-all duration-700"
+                    className="h-full bg-indigo-500 rounded-full transition-all duration-700"
                     style={{ width: `${Math.min(100, Math.max(0, animatedAvgRetention))}%` }}
                   />
                 </div>
@@ -2127,7 +2127,7 @@ export default function SrsUnifiedHubPage() {
                   </div>
 
                   <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                    Các từ cần củng cố và hay quên nhiều lần
+                    Các từ cần củng cố và hay quên
                   </p>
                 </div>
               );
@@ -2143,11 +2143,11 @@ export default function SrsUnifiedHubPage() {
                 "rounded-2xl border p-3 flex flex-col justify-between gap-1.5 transition-all cursor-pointer",
                 activeFilter === "mastered"
                   ? "ring-2 ring-emerald-500 shadow-md bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700"
-                  : "bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800"
+                  : "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/60 hover:border-emerald-300 dark:hover:border-emerald-700"
               )}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide truncate">
+                <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide truncate">
                   Thành thạo
                 </span>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
