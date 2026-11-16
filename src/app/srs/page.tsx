@@ -56,7 +56,7 @@ import { srsApi } from "@/api/srs.api";
 import { SrsDashboardMetricsDto, SrsItemDto } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { calculateSm2WithDailyGuard } from "@/lib/sm2-engine";
-import { mapSrsCardToSavedWord } from "@/lib/srs-mapper";
+import { mapSrsCardToSavedWord, evaluateWordDueStatus } from "@/lib/srs-mapper";
 import { cn } from "@/lib/utils";
 
 // Helper: Remove Vietnamese tones and lowercase for accent-insensitive search
@@ -950,7 +950,22 @@ export default function SrsUnifiedHubPage() {
   const fetchSrsCards = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+    const startOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    ).getTime();
+    const endOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      23,
+      59,
+      59,
+      999
+    ).getTime();
 
     // Lấy danh sách ID thẻ đã ôn tập hôm nay từ localStorage và sessionStorage
     let reviewedCardIds: string[] = [];
@@ -994,12 +1009,23 @@ export default function SrsUnifiedHubPage() {
         }
       } catch {}
     }
-    reviewedCardIds = Array.from(new Set(reviewedCardIds));
+    reviewedCardIds = Array.from(new Set(reviewedCardIds)).filter(
+      (id) => typeof id === "string" && id.trim().length > 0
+    );
 
     const applyReviewUpdates = (item: SavedSrsWord): SavedSrsWord => {
-      const isReviewed = reviewedCardIds.some(
-        (rid) => rid === item.id || rid === item.word || rid === item.reading
-      );
+      // 1. Nếu từ vựng có hạn ôn thực tế từ server nằm trong quá khứ (dueAt < startOfToday):
+      // TUYỆT ĐỐI KHÔNG ghi đè từ thống kê localStorage cũ -> giữ nguyên trạng thái Quá hạn từ Backend Database
+      const rawDueAt = item.dueAt || item.sm2State?.nextReviewDate;
+      const dueDate = rawDueAt ? new Date(rawDueAt) : null;
+      const dueTime = dueDate && !isNaN(dueDate.getTime()) ? dueDate.getTime() : null;
+      const isServerOverdue = dueTime !== null && dueTime < startOfToday;
+      if (isServerOverdue) {
+        return item;
+      }
+
+      // 2. Chỉ áp dụng cho đúng ID thẻ từ vựng này
+      const isReviewed = reviewedCardIds.some((rid) => rid === item.id);
       if (!isReviewed) return item;
 
       const isWrong = wrongCardIds.some(
@@ -1028,22 +1054,8 @@ export default function SrsUnifiedHubPage() {
       });
 
       const isSolid = sm2Next.newStatus === "Review" || sm2Next.repetitions >= 3;
-      const isFailed = quality < 3;
-
-      let dueText = "Đã ôn hôm nay";
-      if (isSolid) {
-        dueText =
-          sm2Next.repetitions === 3
-            ? `Đạt chuẩn qua Ôn tập (3/3 • ${sm2Next.intervalDays} ngày)`
-            : `Ôn tập (${sm2Next.intervalDays} ngày)`;
-      } else if (isFailed) {
-        dueText =
-          item.sm2State.repetitions >= 3
-            ? "Làm sai (Rớt về Đang học • 1 ngày)"
-            : "Cần củng cố (Đang học • 1 ngày)";
-      } else {
-        dueText = `Đang học (${sm2Next.repetitions}/3 • ${sm2Next.intervalDays} ngày)`;
-      }
+      const daysLeft = Math.max(1, sm2Next.intervalDays || 1);
+      const dueText = `Chưa tới hạn (${daysLeft} ngày)`;
 
       const nextTags = Array.from(
         new Set([
@@ -1054,6 +1066,7 @@ export default function SrsUnifiedHubPage() {
 
       return {
         ...item,
+        dueAt: sm2Next.dueAt,
         isDue: false,
         dueStatus: isSolid ? ("solidified" as const) : ("learning" as const),
         dueText,
@@ -1219,13 +1232,12 @@ export default function SrsUnifiedHubPage() {
 
   // Nhóm từ đến hạn & quá hạn phục vụ Hero Spotlight và chọn từ mặc định
   const { dueWords, overdueWords, dueTodayWords } = useMemo(() => {
-    const overdue = activeWords.filter((w) => w.dueStatus === "overdue");
-    const dueToday = activeWords.filter(
-      (w) => w.dueStatus === "due_today" || (w.isDue && w.dueStatus !== "overdue")
-    );
-    const due = activeWords.filter(
-      (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
-    );
+    const overdue = activeWords.filter((w) => evaluateWordDueStatus(w).isOverdue);
+    const dueToday = activeWords.filter((w) => evaluateWordDueStatus(w).isDueToday);
+    const due = activeWords.filter((w) => {
+      const ev = evaluateWordDueStatus(w);
+      return ev.isOverdue || ev.isDueToday;
+    });
     return { dueWords: due, overdueWords: overdue, dueTodayWords: dueToday };
   }, [activeWords]);
 
@@ -1407,9 +1419,10 @@ export default function SrsUnifiedHubPage() {
 
     // Bước 1: Lọc theo Bộ lọc KPI (activeFilter)
     if (activeFilter === "due") {
-      list = list.filter(
-        (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
-      );
+      list = list.filter((w) => {
+        const ev = evaluateWordDueStatus(w);
+        return ev.isOverdue || ev.isDueToday;
+      });
     } else if (activeFilter === "leech") {
       list = list.filter(
         (w) => (w.sm2State?.lapses ?? 0) >= 8 || (w.sm2State?.easeFactor ?? 2.5) <= 1.3001
@@ -1744,37 +1757,31 @@ export default function SrsUnifiedHubPage() {
                 <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
                   {spotlightWords.map((item) => {
                     const isSelected = selectedWordIds.includes(item.id);
-                    const isOverdue = item.dueStatus === "overdue";
-                    const isDueToday = item.dueStatus === "due_today" || item.isDue;
+                    const dueEval = evaluateWordDueStatus(item);
+                    const isOverdue = dueEval.isOverdue;
+                    const isDueToday = dueEval.isDueToday;
                     const lessonTitle = formatVideoLessonTitle(item.videoTitle).displayTitle;
 
                     const borderTheme = isOverdue
                       ? "border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/10"
                       : isDueToday
                       ? "border-amber-300 dark:border-amber-800/80 bg-amber-50/20 dark:bg-amber-950/10"
-                      : item.dueStatus === "solidified" || (item.sm2State?.repetitions ?? 0) >= 3
-                      ? "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/20 dark:bg-emerald-950/10"
                       : "border-indigo-200/90 dark:border-indigo-800/70 bg-indigo-50/15 dark:bg-indigo-950/10";
 
                     const statusBadge = isOverdue ? (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
                         <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
-                        <span>{item.dueText || "Quá hạn"}</span>
+                        <span>{dueEval.dueText}</span>
                       </span>
                     ) : isDueToday ? (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0">
                         <Flame className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
                         <span>Tới hạn</span>
                       </span>
-                    ) : item.dueStatus === "solidified" || (item.sm2State?.repetitions ?? 0) >= 3 ? (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0">
-                        <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
-                        <span>{item.dueText || "Đã học"}</span>
-                      </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-100/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
                         <Clock className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
-                        <span>{item.dueText || "Còn 1 ngày"}</span>
+                        <span>{dueEval.dueText}</span>
                       </span>
                     );
 

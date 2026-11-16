@@ -233,6 +233,7 @@ export interface SavedSrsWord {
   savedOrigin: "saved_phrase" | "ai_qa";
   savedDate: string; // e.g. "2026-09-20"
   savedAt?: string; // ISO timestamp chuẩn từ Backend e.g. "2026-11-13T02:53:33.03076Z"
+  dueAt?: string; // Mốc thời gian đến hạn ôn tập SM-2 chuẩn (ISO)
   sm2State: SM2ItemState;
   isDue: boolean; // Calculated from SM-2 retention & nextReviewDate
   dueStatus: SrsDueStatus;

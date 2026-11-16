@@ -32,13 +32,15 @@ export function mapSrsCardToSavedWord(
     999
   ).getTime();
   const isCardActive = !("isActive" in card) || card.isActive !== false;
-  const hasDueAt = Boolean(card.dueAt);
-  const dueDate = hasDueAt ? new Date(card.dueAt) : now;
-  const isDue = isCardActive
-    ? dueCardIds
-      ? dueCardIds.has(cardId)
-      : hasDueAt && dueDate.getTime() <= endOfToday
-    : false;
+  const rawDueAt =
+    card.dueAt ||
+    (card as any).due_at ||
+    (card as any).dueDate ||
+    (card as any).nextReviewDate;
+  const hasDueAt = Boolean(rawDueAt && String(rawDueAt).trim() !== "");
+  const dueDate = hasDueAt ? new Date(rawDueAt) : null;
+  const dueTime = dueDate && !isNaN(dueDate.getTime()) ? dueDate.getTime() : null;
+
   const cardEf =
     ("easinessFactor" in card && typeof card.easinessFactor === "number"
       ? card.easinessFactor
@@ -53,32 +55,40 @@ export function mapSrsCardToSavedWord(
     typeof card.intervalDays === "number" ? card.intervalDays : 1;
 
   const dayMs = 24 * 60 * 60 * 1000;
+  let isDue = false;
   let dueStatus: SavedSrsWord["dueStatus"] = "learning";
-  let dueText = "Đang học";
-  const isMastered = cardInterval >= 21 || cardReps >= 3;
+  let dueText = `Chưa tới hạn (${cardInterval} ngày)`;
 
   if (!isCardActive) {
     dueStatus = "learning";
     dueText = "Tạm ngưng";
-  } else if (isDue) {
-    if (hasDueAt && dueDate.getTime() < startOfToday) {
+    isDue = false;
+  } else if (dueTime !== null) {
+    if (dueTime < startOfToday) {
+      isDue = true;
       dueStatus = "overdue";
       const diffDays = Math.max(
         1,
-        Math.floor((startOfToday - dueDate.getTime()) / dayMs)
+        Math.floor((startOfToday - dueTime) / dayMs)
       );
       dueText = `Quá hạn ${diffDays} ngày`;
-    } else {
+    } else if (dueTime <= endOfToday || (dueCardIds && dueCardIds.has(cardId))) {
+      isDue = true;
       dueStatus = "due_today";
       dueText = "Tới hạn";
+    } else {
+      isDue = false;
+      dueStatus = "learning";
+      const daysLeft = Math.max(
+        1,
+        Math.ceil((dueTime - endOfToday) / dayMs)
+      );
+      dueText = `Chưa tới hạn (${daysLeft} ngày)`;
     }
-  } else if (hasDueAt) {
-    const daysLeft = Math.max(
-      1,
-      Math.ceil((dueDate.getTime() - startOfToday) / dayMs)
-    );
-    dueStatus = isMastered ? "solidified" : "learning";
-    dueText = isMastered ? `Đã học (${daysLeft} ngày)` : `Còn ${daysLeft} ngày`;
+  } else {
+    isDue = Boolean(dueCardIds && dueCardIds.has(cardId));
+    dueStatus = isDue ? "due_today" : "learning";
+    dueText = isDue ? "Tới hạn" : `Chưa tới hạn (${cardInterval} ngày)`;
   }
 
   // Ước lượng retention score dựa trên trạng thái SM-2 chuẩn (khi xem chi tiết có đủ số liệu)
@@ -221,17 +231,129 @@ export function mapSrsCardToSavedWord(
         : card.dueAt
         ? card.dueAt
         : undefined,
+    dueAt: rawDueAt ? String(rawDueAt) : undefined,
     sm2State: {
       repetitions: cardReps,
       easeFactor: cardEf,
       intervalDays: cardInterval,
       retentionScore: retentionScore,
       lapses: cardLapses,
-      nextReviewDate: card.dueAt || undefined,
+      nextReviewDate: rawDueAt ? String(rawDueAt) : undefined,
     },
     isDue,
     dueStatus,
     dueText,
     tags,
+  };
+}
+
+export interface WordDueEvaluation {
+  isOverdue: boolean;
+  isDueToday: boolean;
+  overdueDays: number;
+  daysLeft: number;
+  dueText: string;
+  status: "overdue" | "due_today" | "learning";
+}
+
+/**
+ * Đánh giá chính xác trạng thái hạn ôn của thẻ từ vựng dựa trên mốc thời gian dueAt / nextReviewDate
+ */
+export function evaluateWordDueStatus(word: {
+  dueAt?: string | null;
+  dueStatus?: string | null;
+  dueText?: string | null;
+  isDue?: boolean | null;
+  sm2State?: { nextReviewDate?: string | null; intervalDays?: number | null } | null;
+}): WordDueEvaluation {
+  const rawDueAt =
+    word.dueAt ||
+    word.sm2State?.nextReviewDate ||
+    (word as any)?.dueDate ||
+    (word as any)?.due_at;
+  const dueDate = rawDueAt ? new Date(rawDueAt) : null;
+  const dueTime =
+    dueDate && !isNaN(dueDate.getTime()) ? dueDate.getTime() : null;
+
+  const now = new Date();
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  ).getTime();
+  const endOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    23,
+    59,
+    59,
+    999
+  ).getTime();
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  // 1. Kiểm tra QUÁ HẠN: dueTime < startOfToday HOẶC word.dueStatus === "overdue"
+  if (dueTime !== null && dueTime < startOfToday) {
+    const overdueDays = Math.max(
+      1,
+      Math.floor((startOfToday - dueTime) / dayMs)
+    );
+    return {
+      isOverdue: true,
+      isDueToday: false,
+      overdueDays,
+      daysLeft: 0,
+      dueText: `Quá hạn ${overdueDays} ngày`,
+      status: "overdue",
+    };
+  }
+
+  if (word.dueStatus === "overdue") {
+    return {
+      isOverdue: true,
+      isDueToday: false,
+      overdueDays: 1,
+      daysLeft: 0,
+      dueText:
+        word.dueText && word.dueText.startsWith("Quá hạn")
+          ? word.dueText
+          : "Quá hạn 1 ngày",
+      status: "overdue",
+    };
+  }
+
+  // 2. Kiểm tra TỚI HẠN (hôm nay): dueTime <= endOfToday HOẶC word.isDue HOẶC word.dueStatus === "due_today"
+  if (
+    (dueTime !== null && dueTime <= endOfToday) ||
+    word.isDue ||
+    word.dueStatus === "due_today"
+  ) {
+    return {
+      isOverdue: false,
+      isDueToday: true,
+      overdueDays: 0,
+      daysLeft: 0,
+      dueText: "Tới hạn",
+      status: "due_today",
+    };
+  }
+
+  // 3. CHƯA TỚI HẠN: dueTime > endOfToday
+  const intervalDays =
+    typeof word.sm2State?.intervalDays === "number"
+      ? word.sm2State.intervalDays
+      : 1;
+  const daysLeft =
+    dueTime !== null && dueTime > endOfToday
+      ? Math.max(1, Math.ceil((dueTime - endOfToday) / dayMs))
+      : intervalDays;
+
+  return {
+    isOverdue: false,
+    isDueToday: false,
+    overdueDays: 0,
+    daysLeft,
+    dueText: `Chưa tới hạn (${daysLeft} ngày)`,
+    status: "learning",
   };
 }
