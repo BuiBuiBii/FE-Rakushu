@@ -1739,6 +1739,28 @@ export default function SrsUnifiedHubPage() {
                       ? "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/20 dark:bg-emerald-950/10"
                       : "border-indigo-200/90 dark:border-indigo-800/70 bg-indigo-50/15 dark:bg-indigo-950/10";
 
+                    const statusBadge = isOverdue ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
+                        <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
+                        <span>{item.dueText || "Quá hạn"}</span>
+                      </span>
+                    ) : isDueToday ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0">
+                        <Flame className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
+                        <span>Tới hạn</span>
+                      </span>
+                    ) : item.dueStatus === "solidified" || (item.sm2State?.repetitions ?? 0) >= 3 ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0">
+                        <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>{item.dueText || "Đã học"}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-100/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
+                        <Clock className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
+                        <span>{item.dueText || "Còn 1 ngày"}</span>
+                      </span>
+                    );
+
                     return (
                       <div
                         key={`spotlight-${item.id}`}
@@ -1750,7 +1772,7 @@ export default function SrsUnifiedHubPage() {
                             : borderTheme
                         )}
                       >
-                        {/* Hàng Đỉnh Thẻ Spotlight: Checkbox */}
+                        {/* Hàng Đỉnh Thẻ Spotlight: Checkbox (trái) + Badge hạn ôn (phải) */}
                         <div className="flex items-center justify-between gap-2 shrink-0">
                           <button
                             type="button"
@@ -1768,6 +1790,9 @@ export default function SrsUnifiedHubPage() {
                           >
                             {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                           </button>
+
+                          {/* Badge trạng thái hạn ôn đưa lên góc trên bên phải */}
+                          {statusBadge}
                         </div>
 
                         {/* Thân Ngang: Chữ Kanji To + Loa + Nghĩa (Trái) & Video 16:9 (Phải) */}
@@ -1840,39 +1865,16 @@ export default function SrsUnifiedHubPage() {
                           </div>
                         </div>
 
-                        {/* Hàng Đáy: Thông tin hạn ôn & Rep/Lap (trái) + Nút xem chi tiết (phải) */}
+                        {/* Hàng Đáy: Chỉ số Rep (đúng liên tiếp) & Sai bên trái + Nút xem chi tiết (phải) */}
                         <div className="pt-1.5 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
                           <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                            {isOverdue ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
-                                <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
-                                <span>{item.dueText || "Quá hạn"}</span>
-                              </span>
-                            ) : isDueToday ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0">
-                                <Flame className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
-                                <span>Tới hạn</span>
-                              </span>
-                            ) : item.dueStatus === "solidified" || (item.sm2State?.repetitions ?? 0) >= 3 ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0">
-                                <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
-                                <span>{item.dueText || "Đã học"}</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-100/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
-                                <Clock className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
-                                <span>{item.dueText || "Còn 1 ngày"}</span>
-                              </span>
-                            )}
-
-                            {/* Chỉ số Repetition - Lapses từ Backend (đưa xuống dưới cạnh badge hạn ôn) */}
                             <span
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 whitespace-nowrap shrink-0"
-                              title={`Chu kỳ ôn thành công: ${item.sm2State?.repetitions ?? 0} • Số lần quên: ${item.sm2State?.lapses ?? 0}`}
+                              title={`Số lần làm đúng liên tiếp (Rep): ${item.sm2State?.repetitions ?? 0} • Số lần làm sai: ${item.sm2State?.lapses ?? 0}`}
                             >
                               <span>Rep: {item.sm2State?.repetitions ?? 0}</span>
                               <span className="opacity-40">•</span>
-                              <span>Lap: {item.sm2State?.lapses ?? 0}</span>
+                              <span>Sai: {item.sm2State?.lapses ?? 0}</span>
                             </span>
                           </div>
 
@@ -2265,7 +2267,7 @@ export default function SrsUnifiedHubPage() {
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
-                          <Sparkles className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                          <Calendar className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-xs font-bold">Ngày lưu</div>

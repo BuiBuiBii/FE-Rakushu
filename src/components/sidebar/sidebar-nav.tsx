@@ -57,10 +57,6 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     subtitle: "Trung tâm Ôn tập",
     href: "/srs",
     icon: BrainCircuit,
-    badge: {
-      text: "8 CẦN ÔN",
-      variant: "circle",
-    },
   },
   {
     id: "srs-history",
