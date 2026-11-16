@@ -25,6 +25,8 @@ import { CreateBankQuestionPayload } from "@/types/srs-api";
 import { MeaningMediaContextDto } from "@/types/knowledge-meaning";
 import {
   SRS_QUESTION_TYPES,
+  SrsQuestionTypeInfo,
+  resolveQuestionType,
   extractApiErrorMessage,
 } from "@/types/question-bank";
 import { QuestionTypeSelect } from "@/components/curator/question-bank/question-type-select";
@@ -140,9 +142,9 @@ export default function CuratorCreateQuestionPage() {
   };
 
   // Handler: Đổi dạng câu hỏi -> Tự động nhận diện media context
-  const handleTypeChange = (typeId: string) => {
+  const handleTypeChange = (typeId: string, info?: SrsQuestionTypeInfo) => {
     setQuestionTypeId(typeId);
-    const selectedType = SRS_QUESTION_TYPES.find((t) => t.id === typeId);
+    const selectedType = info || resolveQuestionType(typeId);
     if (!selectedType) return;
 
     if (selectedType.code === "VIDEO_CLOZE") {

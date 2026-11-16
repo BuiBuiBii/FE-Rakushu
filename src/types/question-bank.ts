@@ -92,14 +92,30 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
   },
 ];
 
+let _dynamicQuestionTypes: SrsQuestionTypeInfo[] = [];
+
+export function registerDynamicQuestionTypes(types: SrsQuestionTypeInfo[]) {
+  if (Array.isArray(types) && types.length > 0) {
+    _dynamicQuestionTypes = types;
+  }
+}
+
 export function getQuestionTypeById(id?: string | null): SrsQuestionTypeInfo | undefined {
   if (!id) return undefined;
-  return SRS_QUESTION_TYPES.find((t) => t.id.toLowerCase() === id.toLowerCase());
+  const lower = id.toLowerCase();
+  return (
+    _dynamicQuestionTypes.find((t) => t.id.toLowerCase() === lower) ||
+    SRS_QUESTION_TYPES.find((t) => t.id.toLowerCase() === lower)
+  );
 }
 
 export function getQuestionTypeByCode(code?: string | null): SrsQuestionTypeInfo | undefined {
   if (!code) return undefined;
-  return SRS_QUESTION_TYPES.find((t) => t.code.toUpperCase() === code.toUpperCase());
+  const upper = code.toUpperCase();
+  return (
+    _dynamicQuestionTypes.find((t) => t.code.toUpperCase() === upper) ||
+    SRS_QUESTION_TYPES.find((t) => t.code.toUpperCase() === upper)
+  );
 }
 
 export function resolveQuestionType(id?: string | null, code?: string | null): SrsQuestionTypeInfo {
