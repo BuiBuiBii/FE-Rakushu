@@ -34,12 +34,11 @@ export function mapSrsCardToSavedWord(
   const isCardActive = !("isActive" in card) || card.isActive !== false;
   const hasDueAt = Boolean(card.dueAt);
   const dueDate = hasDueAt ? new Date(card.dueAt) : now;
-  const isDue =
-    isCardActive && hasDueAt
-      ? dueCardIds
-        ? dueCardIds.has(cardId)
-        : dueDate.getTime() <= endOfToday
-      : false;
+  const isDue = isCardActive
+    ? dueCardIds
+      ? dueCardIds.has(cardId)
+      : hasDueAt && dueDate.getTime() <= endOfToday
+    : false;
   const cardEf =
     ("easinessFactor" in card && typeof card.easinessFactor === "number"
       ? card.easinessFactor

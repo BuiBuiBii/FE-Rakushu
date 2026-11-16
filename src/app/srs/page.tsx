@@ -1071,7 +1071,7 @@ export default function SrsUnifiedHubPage() {
     };
 
     try {
-      const [items, metrics] = await Promise.all([
+      const [items, metrics, dueItems] = await Promise.all([
         srsApi.getSavedItems({
           isActive: true,
           pageSize: 100,
@@ -1080,11 +1080,21 @@ export default function SrsUnifiedHubPage() {
           console.warn("Could not load SRS schedule metrics from server:", err);
           return null;
         }),
+        srsApi.getSavedItems({
+          isActive: true,
+          dueOnly: true,
+          pageSize: 100,
+        }).catch((err) => {
+          console.warn("Could not load due items from server:", err);
+          return [];
+        }),
       ]);
       if (metrics) {
         setDashboardMetrics(metrics);
       }
-      const rawWords = items.map((card) => mapSrsCardToSavedWord(card));
+      const dueCardIdSet =
+        dueItems && dueItems.length > 0 ? new Set(dueItems.map((d) => d.id)) : undefined;
+      const rawWords = items.map((card) => mapSrsCardToSavedWord(card, dueCardIdSet));
 
       setDeletedCardIds([]);
       try {
