@@ -37,8 +37,11 @@ interface SrsWordBentoGridProps {
   onPracticeFlashcard?: (word: SavedSrsWord) => void;
   onPracticeQuiz?: (word: SavedSrsWord) => void;
   onOpenDetail?: (word: SavedSrsWord) => void;
-  sortCycleOrder: "asc" | "desc";
-  onToggleCycleSort: () => void;
+  sortBy?: "saved" | "due" | "leech" | "alphabetical";
+  sortOrder?: "asc" | "desc";
+  onToggleSortOrder?: () => void;
+  sortCycleOrder?: "asc" | "desc";
+  onToggleCycleSort?: () => void;
   isDueOnlyTab?: boolean;
   pageSize?: number;
   onPageSizeChange?: (size: number) => void;
@@ -304,6 +307,9 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   onPracticeFlashcard,
   onPracticeQuiz,
   onOpenDetail,
+  sortBy,
+  sortOrder,
+  onToggleSortOrder,
   sortCycleOrder,
   onToggleCycleSort,
   isDueOnlyTab = false,
@@ -312,6 +318,24 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
 }) => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [internalPageSize, setInternalPageSize] = useState<number>(DEFAULT_CARDS_PER_PAGE);
+
+  const currentSortBy = sortBy ?? (isDueOnlyTab ? "due" : "saved");
+  const currentSortOrder = sortOrder ?? sortCycleOrder ?? (currentSortBy === "due" || currentSortBy === "alphabetical" ? "asc" : "desc");
+  const handleToggleSort = onToggleSortOrder ?? onToggleCycleSort;
+
+  const dynamicSortLabel = useMemo(() => {
+    switch (currentSortBy) {
+      case "due":
+        return `Sắp xếp: ${currentSortOrder === "asc" ? "Gấp → Xa" : "Xa → Gấp"}`;
+      case "leech":
+        return `Sắp xếp: ${currentSortOrder === "desc" ? "Khó → Dễ" : "Dễ → Khó"}`;
+      case "alphabetical":
+        return `Sắp xếp: ${currentSortOrder === "asc" ? "A → Z" : "Z → A"}`;
+      case "saved":
+      default:
+        return `Sắp xếp: ${currentSortOrder === "desc" ? "Mới nhất → Cũ" : "Cũ → Mới nhất"}`;
+    }
+  }, [currentSortBy, currentSortOrder]);
 
   const pageSize = propPageSize ?? internalPageSize;
 
@@ -389,20 +413,12 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
 
           <button
             type="button"
-            onClick={onToggleCycleSort}
+            onClick={handleToggleSort}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B8267] hover:text-[#5B8267] transition-colors cursor-pointer shadow-2xs"
-            title={
-              isDueOnlyTab
-                ? "Đảo chiều sắp xếp theo mức độ khẩn cấp"
-                : "Đảo chiều sắp xếp theo thời gian lưu"
-            }
+            title="Đảo chiều sắp xếp danh sách"
           >
-            <span>
-              {isDueOnlyTab
-                ? `Ưu tiên: ${sortCycleOrder === "asc" ? "Gấp ➔ Xa" : "Xa ➔ Gấp"}`
-                : `Sắp xếp: ${sortCycleOrder === "asc" ? "Mới nhất ➔ Cũ" : "Cũ ➔ Mới nhất"}`}
-            </span>
-            {sortCycleOrder === "asc" ? (
+            <span>{dynamicSortLabel}</span>
+            {currentSortOrder === "asc" ? (
               <ArrowDownWideNarrow className="w-3.5 h-3.5 text-[#5B8267]" />
             ) : (
               <ArrowUpNarrowWide className="w-3.5 h-3.5 text-[#5B8267]" />
