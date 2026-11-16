@@ -17,7 +17,7 @@ import {
   BarChart3,
   X,
   CheckCircle2,
-  Sparkles,
+  Calendar,
   Clock,
   Video,
   Volume2,
@@ -1700,15 +1700,10 @@ export default function SrsUnifiedHubPage() {
             <div className="flex-1 min-w-0 lg:h-[316px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3 overflow-hidden">
               {/* Header của Hero Section */}
               <div className="shrink-0 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-[#5B8267] text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Sparkles className="w-4 h-4 fill-current" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-extrabold text-[#2d3436] dark:text-white leading-tight truncate">
-                      Trọng tâm ôn tập hôm nay
-                    </h2>
-                  </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-[#2d3436] dark:text-white leading-tight truncate">
+                    Trọng tâm ôn tập hôm nay
+                  </h2>
                 </div>
 
                 <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 text-[11px] font-bold shrink-0">
@@ -2219,7 +2214,7 @@ export default function SrsUnifiedHubPage() {
                   <div className="flex items-center gap-1.5">
                     {sortBy === "saved" && (
                       <>
-                        <Sparkles className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                        <Calendar className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
                         <span>Ngày lưu</span>
                       </>
                     )}
