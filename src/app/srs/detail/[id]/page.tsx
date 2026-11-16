@@ -595,9 +595,9 @@ export default function SrsWordDetailPage() {
             {/* Hàng 1 (Nửa trên): 2 Ô Từ vựng & Video bài học */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch">
               {/* Ô 1: TỪ VỰNG & CÁC VIDEO NGỮ CẢNH BÀI HỌC */}
-              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-2">
+              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col gap-2 h-full">
                 {/* Phần Đầu: Kanji + Loa ngang hàng, Nghĩa, Badge trạng thái */}
-                <div className="space-y-1">
+                <div className="space-y-1 shrink-0">
                   {/* Hàng 1: Kanji giảm cỡ vừa vặn + Loa phát âm nằm ngay ngang hàng */}
                   <div className="flex items-center gap-2 min-w-0">
                     <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
@@ -639,9 +639,9 @@ export default function SrsWordDetailPage() {
                   </div>
                 </div>
 
-                {/* Danh sách Các video bài học chứa từ này: gọn gàng, vừa vặn không bị thừa khoảng trắng */}
-                <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 space-y-1 flex-1">
-                  <div className="flex items-center justify-between">
+                {/* Danh sách Các video bài học chứa từ này: tự động co giãn lấp đầy chiều cao, không bị thừa khoảng trắng */}
+                <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 space-y-1 flex-1 min-h-0 flex flex-col">
+                  <div className="flex items-center justify-between shrink-0">
                     <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
                       <Layers className="w-3 h-3 text-[#5B8267]" />
                       <span>Các video bài học ({availableClips.length})</span>
@@ -651,7 +651,7 @@ export default function SrsWordDetailPage() {
                     </span>
                   </div>
 
-                  <div className="p-0.5 space-y-1 max-h-[95px] overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+                  <div className="p-0.5 space-y-1 flex-1 min-h-[90px] overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
                     {availableClips.map((clip, idx) => {
                       const isSelected = idx === selectedClipIndex;
                       const clipLesson = formatVideoLessonTitle(clip.videoTitle).displayTitle;
@@ -723,12 +723,12 @@ export default function SrsWordDetailPage() {
                   )}
                 </div>
 
-                {/* Phụ đề song ngữ dưới Video */}
-                <div className="p-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-0.5">
-                  <p className="text-[10.5px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                {/* Phụ đề song ngữ dưới Video: hiển thị trọn vẹn 100% câu thoại không bị truncate cắt cụt */}
+                <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-1 max-h-[85px] overflow-y-auto scrollbar-thin">
+                  <p className="text-[11px] font-bold font-japanese text-slate-800 dark:text-slate-100 whitespace-normal break-words leading-snug">
                     {activeClip?.subtitleJp || activeClip?.originalSentence || word.word}
                   </p>
-                  <p className="text-[9.5px] text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 whitespace-normal break-words leading-relaxed">
                     {activeClip?.sentenceVi || activeClip?.translatedSentence || word.meaning}
                   </p>
                 </div>
