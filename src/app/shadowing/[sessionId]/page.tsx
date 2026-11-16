@@ -58,6 +58,7 @@ import {
   RoomRealtimeFeed,
   RealtimeFeedEvent,
   useSessionAssessments,
+  RoleSelectionModal,
 } from "@/components/shadowing/room";
 
 export default function ShadowingRoomPage() {
@@ -123,6 +124,7 @@ export default function ShadowingRoomPage() {
   const [activeScriptTab, setActiveScriptTab] = useState<"timeline" | "transcript">("timeline");
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isStarting, setIsStarting] = useState<boolean>(false);
+  const [isRoleSelectionOpen, setIsRoleSelectionOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // References
@@ -132,6 +134,7 @@ export default function ShadowingRoomPage() {
   const hubConnRef = useRef<HubConnection | null>(null);
   const leadInDoneForLineRef = useRef<string | null>(null);
   const broadcastRef = useRef<BroadcastChannel | null>(null);
+  const hasAutoOpenedRoleModalRef = useRef<boolean>(false);
 
   // Broadcast helper for zero-latency local cross-tab sync
   const broadcastAction = useCallback((actionType: string) => {
@@ -729,6 +732,31 @@ export default function ShadowingRoomPage() {
     );
   }, [members, currentUserId, currentUserEmail]);
 
+  useEffect(() => {
+    hasAutoOpenedRoleModalRef.current = false;
+    setIsRoleSelectionOpen(false);
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!session || session.status !== "Scheduled") {
+      setIsRoleSelectionOpen(false);
+      return;
+    }
+    if (
+      isLoading ||
+      hasAutoOpenedRoleModalRef.current ||
+      !myMember ||
+      roles.length === 0
+    ) {
+      return;
+    }
+    hasAutoOpenedRoleModalRef.current = true;
+    const myCurrentRoleId = myMember.shadowingRoleId || myMember.role?.id;
+    if (!myCurrentRoleId) {
+      setIsRoleSelectionOpen(true);
+    }
+  }, [isLoading, session, myMember, roles.length]);
+
   const isMyTurn = useMemo((): boolean => {
     if (!currentLine || !currentLineOwner) return false;
     return Boolean(
@@ -915,10 +943,13 @@ export default function ShadowingRoomPage() {
     }
   };
 
-  const handleSelectRole = async (memberId: string, roleId: string) => {
+  const selectMemberRole = async (
+    memberId: string,
+    roleId: string
+  ): Promise<boolean> => {
     if (!roleId) {
       toast.error("Vui lòng chọn một vai diễn hợp lệ.");
-      return;
+      return false;
     }
     try {
       setMembers((prev) =>
@@ -936,10 +967,16 @@ export default function ShadowingRoomPage() {
       broadcastAction("ROLE_SELECTED");
       toast.success("Đã cập nhật vai diễn");
       await handleRefresh();
+      return true;
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Không thể cập nhật vai diễn."));
       await handleRefresh();
+      return false;
     }
+  };
+
+  const handleSelectRole = async (memberId: string, roleId: string) => {
+    await selectMemberRole(memberId, roleId);
   };
 
   const handleSwapRoles = async (
@@ -1349,6 +1386,18 @@ export default function ShadowingRoomPage() {
           </div>
         </div>
       </div>
+
+      {/* Role selection popup when a learner enters without a chosen character */}
+      <RoleSelectionModal
+        isOpen={isRoleSelectionOpen && session.status === "Scheduled"}
+        sessionTitle={session.title}
+        myMember={myMember}
+        members={members}
+        roles={roles}
+        roleLines={roleLines}
+        onSelectRole={selectMemberRole}
+        onClose={() => setIsRoleSelectionOpen(false)}
+      />
     </div>
   );
 }
