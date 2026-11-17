@@ -110,9 +110,8 @@ export function VideoLearnerInfoCard({ video }: { video: StudioVideo }) {
 
   return (
     <div
-      className={`rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800/80 shadow-xs p-3 sm:p-3.5 ${
-        !isCurated ? "space-y-2.5" : ""
-      }`}
+      className={`rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800/80 shadow-xs p-3 sm:p-3.5 ${!isCurated ? "space-y-2.5" : ""
+        }`}
     >
       {/* 1. Dòng 1: Chỉ hiển thị thông tin khi video do Learner gửi lên (Không hiển thị thông tin Curator) */}
       {!isCurated && (

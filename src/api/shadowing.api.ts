@@ -18,9 +18,9 @@ import {
 export const shadowingApi = {
   /**
    * GET /api/videos/{videoId}/shadowing-materials
-   * Learner, Curator
+   * Learner
    * Gets materials of a video with paging, filter by status.
-   * Learner sees all materials of their own video, otherwise only Ready materials; Curator sees all.
+   * Learner sees all materials of their own video, otherwise only Ready materials.
    */
   getShadowingMaterials: async (
     videoId: string,
@@ -35,7 +35,7 @@ export const shadowingApi = {
 
   /**
    * GET /api/videos/{videoId}/shadowing-materials/{materialId}
-   * Learner, Curator
+   * Learner
    * Gets a material by id. Learner only gets Ready materials.
    */
   getShadowingMaterialById: async (
@@ -52,7 +52,7 @@ export const shadowingApi = {
 
   /**
    * POST /api/videos/{videoId}/shadowing-materials
-   * Learner, Curator
+   * Learner
    * Creates a shadowing material for a transcript segment range with the selected transcript speakers.
    */
   createShadowingMaterial: async (
@@ -68,7 +68,7 @@ export const shadowingApi = {
 
   /**
    * PUT /api/shadowing-materials/{materialId}
-   * Learner, Curator
+   * Learner
    * Updates name, segment range and transcript speakers. Range/speakers can only change while no session exists;
    * roles and lines are rebuilt and the material returns to Processing.
    */
@@ -85,7 +85,7 @@ export const shadowingApi = {
 
   /**
    * DELETE /api/shadowing-materials/{materialId}
-   * Learner, Curator
+   * Learner
    * Deletes a material (with its roles and lines) only when no session has been created from it.
    */
   deleteShadowingMaterial: async (
@@ -101,7 +101,7 @@ export const shadowingApi = {
 
   /**
    * GET /api/shadowing-materials/{materialId}/roles
-   * Curator
+   * Learner
    * Gets all roles of a material ordered by sortOrder.
    */
   getShadowingRoles: async (
@@ -115,7 +115,7 @@ export const shadowingApi = {
 
   /**
    * GET /api/shadowing-materials/{materialId}/roles/{shadowingRoleId}/lines
-   * Curator
+   * Learner
    * Gets role lines of a material with paging, filter by speakerId or roleId. AudioUrl is a presigned read URL.
    */
   getShadowingRoleLines: async (
