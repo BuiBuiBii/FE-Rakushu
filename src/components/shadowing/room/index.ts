@@ -7,5 +7,6 @@ export * from "./room-members-roster";
 export * from "./room-practice-console";
 export * from "./room-realtime-feed";
 export * from "./room-assessments";
+export * from "./room-ranking-chart";
 export * from "./role-selection-modal";
 

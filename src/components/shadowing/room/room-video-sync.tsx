@@ -3,7 +3,6 @@
 import React, { useRef, useEffect, useState, useImperativeHandle, forwardRef } from "react";
 import {
   Video as VideoIcon,
-  Settings,
   Play,
   Pause,
   SkipBack,
@@ -28,8 +27,8 @@ export interface RoomVideoRef {
 interface RoomVideoSyncProps {
   video: VideoDetailDto | null;
   materialRange: { start: number; end: number } | null;
-  autoSeek: boolean;
-  onAutoSeekChange: (val: boolean) => void;
+  autoSeek?: boolean;
+  onAutoSeekChange?: (val: boolean) => void;
   onTimeUpdate?: (currentTime: number) => void;
 }
 
@@ -37,16 +36,14 @@ const SPEEDS = ["0.75x", "1.0x", "1.25x", "1.5x", "2.0x"];
 
 export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
   function RoomVideoSync(
-    { video, materialRange, autoSeek, onAutoSeekChange, onTimeUpdate },
+    { video, materialRange, onTimeUpdate },
     ref
   ) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const segmentIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-    const [overrideUrl, setOverrideUrl] = useState("");
     const [activeVideoSrc, setActiveVideoSrc] = useState("");
-    const [showOverride, setShowOverride] = useState(false);
 
     // Player UI states matching VideoPlayer (/watch)
     const [isPlaying, setIsPlaying] = useState(false);
@@ -236,25 +233,18 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       },
     }));
 
-    const applyOverrideUrl = () => {
-      if (overrideUrl.trim()) {
-        setActiveVideoSrc(overrideUrl.trim());
-        setShowOverride(false);
-      }
-    };
-
     const progressPercent = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
 
     return (
-      <div className="w-full space-y-2.5">
-        {/* 16:9 Video Player capped at half-screen height */}
+      <div className="w-full">
+        {/* 16:9 Video Player capped to leave room for the ranking chart */}
         <div
           ref={containerRef}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
           className={cn(
             "relative w-full aspect-video rounded-2xl overflow-hidden group bg-black shadow-lg border border-slate-200 dark:border-slate-800 select-none",
-            !isFullscreen && "max-h-[46vh]"
+            !isFullscreen && "max-h-[42vh]"
           )}
         >
           {activeVideoSrc ? (
@@ -433,80 +423,6 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
             <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
               <VideoIcon className="w-12 h-12 mx-auto mb-2 opacity-40" />
               <p className="text-xs sm:text-sm">Chưa có liên kết video trực tiếp.</p>
-              <button
-                type="button"
-                onClick={() => setShowOverride(true)}
-                className="mt-2 text-xs text-[#5B8267] hover:underline font-medium"
-              >
-                Nhập đường dẫn video thủ công
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Compact Control & Range Bar Below Player */}
-        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 shadow-sm text-xs">
-          <div className="flex items-center justify-between flex-wrap gap-2 text-slate-500 dark:text-slate-400">
-            <div className="flex items-center gap-3 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
-                <VideoIcon className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>
-                  {materialRange
-                    ? `Đoạn trích luyện: ${formatDuration(materialRange.start)} – ${formatDuration(
-                        materialRange.end
-                      )}`
-                    : "Toàn bộ video"}
-                </span>
-              </span>
-
-              {video?.title && (
-                <>
-                  <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
-                  <span className="truncate max-w-[260px] sm:max-w-sm text-slate-600 dark:text-slate-300 font-medium">
-                    {video.title}
-                  </span>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={autoSeek}
-                  onChange={(e) => onAutoSeekChange(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded text-[#5B8267] focus:ring-[#5B8267]"
-                />
-                <span>Tự tua tới câu thoại</span>
-              </label>
-
-              <button
-                type="button"
-                onClick={() => setShowOverride(!showOverride)}
-                className="p-1 rounded text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                title="Cài đặt đường dẫn video"
-              >
-                <Settings className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {showOverride && (
-            <div className="mt-2.5 pt-2.5 border-t border-slate-200 dark:border-slate-700 flex items-center gap-2">
-              <input
-                type="text"
-                value={overrideUrl}
-                onChange={(e) => setOverrideUrl(e.target.value)}
-                placeholder="Dán link video trực tiếp (https://...)"
-                className="flex-1 px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#5B8267]"
-              />
-              <button
-                type="button"
-                onClick={applyOverrideUrl}
-                className="px-3 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] transition-colors"
-              >
-                Áp dụng
-              </button>
             </div>
           )}
         </div>

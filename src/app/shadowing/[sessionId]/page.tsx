@@ -55,8 +55,7 @@ import {
   RoomTranscriptSync,
   RoomTimelineLines,
   RoomPracticeConsole,
-  RoomRealtimeFeed,
-  RealtimeFeedEvent,
+  RoomRankingChart,
   useSessionAssessments,
   RoleSelectionModal,
 } from "@/components/shadowing/room";
@@ -110,18 +109,18 @@ export default function ShadowingRoomPage() {
   const [attempt, setAttempt] = useState<AttemptSummaryDto | null>(null);
   const [allAttempts, setAllAttempts] = useState<AttemptSummaryDto[]>([]);
 
-  // Realtime & Logs
+  // Realtime Status
   const [hubStatus, setHubStatus] = useState<"connected" | "reconnecting" | "disconnected" | "error">(
     "disconnected"
   );
-  const [events, setEvents] = useState<RealtimeFeedEvent[]>([]);
 
   // UI & Playback Settings
   const [videoTime, setVideoTime] = useState<number>(0);
-  const [autoSeek, setAutoSeek] = useState<boolean>(true);
+  const autoSeek = true;
   const [autoPlayLeadIn, setAutoPlayLeadIn] = useState<boolean>(true);
   const [playbackText, setPlaybackText] = useState<string>("");
   const [activeScriptTab, setActiveScriptTab] = useState<"timeline" | "transcript">("timeline");
+  const [timelineFilterMode, setTimelineFilterMode] = useState<string>("all");
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isStarting, setIsStarting] = useState<boolean>(false);
   const [isRoleSelectionOpen, setIsRoleSelectionOpen] = useState<boolean>(false);
@@ -143,25 +142,6 @@ export default function ShadowingRoomPage() {
   useEffect(() => {
     pendingInvitationsRef.current = pendingInvitations;
   }, [pendingInvitations]);
-
-  const pushRoomActivityEvent = useCallback(
-    (
-      kind: "invited" | "joined" | "rejected" | "left",
-      actorName: string,
-      memberId?: string
-    ) => {
-      const item: RealtimeFeedEvent = {
-        id: `room_${kind}_${Date.now()}_${Math.random()}`,
-        sessionId,
-        kind,
-        actorName,
-        memberId,
-        completedAt: new Date().toISOString(),
-      };
-      setEvents((prev) => [item, ...prev.slice(0, 49)]);
-    },
-    [sessionId]
-  );
 
   const notifyInvitationRejected = useCallback(
     (invitationId?: string | null, fallbackName?: string | null) => {
@@ -185,9 +165,8 @@ export default function ShadowingRoomPage() {
         "Một người học";
 
       toast(`${who} đã từ chối lời mời vào phòng`, { icon: "🚫" });
-      pushRoomActivityEvent("rejected", who);
     },
-    [pushRoomActivityEvent]
+    []
   );
 
   const syncMemberAndInvitationNotifications = useCallback(
@@ -222,14 +201,6 @@ export default function ShadowingRoomPage() {
         if (!isExistingMember(prevMembers, m) && !isSameId(m.user?.id, currentUserId)) {
           const who = m.user?.fullName || m.user?.email || "Một người học";
           toast.success(`${who} đã vào phòng`);
-          pushRoomActivityEvent("joined", who, m.id);
-        }
-      });
-
-      prevMembers.forEach((m) => {
-        if (!isExistingMember(nextMembers, m) && !isSameId(m.user?.id, currentUserId)) {
-          const who = m.user?.fullName || m.user?.email || "Một thành viên";
-          pushRoomActivityEvent("left", who, m.id);
         }
       });
 
@@ -249,7 +220,7 @@ export default function ShadowingRoomPage() {
         });
       }
     },
-    [currentUserId, notifyInvitationRejected, pushRoomActivityEvent]
+    [currentUserId, notifyInvitationRejected]
   );
 
   const notifyInvitationRejectedRef = useRef(notifyInvitationRejected);
@@ -750,17 +721,6 @@ export default function ShadowingRoomPage() {
     connection.on("RoleLineCompleted", (payload: any) => {
       if (!isSubscribed) return;
       if (payload.sessionId && payload.sessionId !== sessionId) return;
-
-      const eventItem: RealtimeFeedEvent = {
-        id: `ev_${Date.now()}_${Math.random()}`,
-        sessionId: payload.sessionId,
-        roleLineId: payload.roleLineId,
-        memberId: payload.memberId,
-        isSkipped: !!payload.isSkipped,
-        completedAt: payload.completedAt || new Date().toISOString(),
-      };
-
-      setEvents((prev) => [eventItem, ...prev.slice(0, 49)]);
 
       // Optimistically update progress in local state
       setProgressMap((prevMap) => {
@@ -1264,7 +1224,6 @@ export default function ShadowingRoomPage() {
       .map((inv) => inv.learnerName || inv.email)
       .filter((val): val is string => Boolean(val));
     const resultLabels = matchedLabels.length > 0 ? matchedLabels : emails;
-    pushRoomActivityEvent("invited", resultLabels.join(", "));
     broadcastAction("INVITATIONS_SENT");
     await handleRefresh();
     return resultLabels;
@@ -1291,17 +1250,6 @@ export default function ShadowingRoomPage() {
   };
 
   const handleLineCompleted = (roleLineId: string, isSkipped: boolean) => {
-    const eventItem: RealtimeFeedEvent = {
-      id: `local_${Date.now()}`,
-      sessionId,
-      roleLineId,
-      memberId: myMember?.id,
-      isSkipped,
-      completedAt: new Date().toISOString(),
-      isLocal: true,
-    };
-    setEvents((prev) => [eventItem, ...prev]);
-
     // Optimistically advance progress
     setProgressMap((prev) => {
       const next = new Map(prev);
@@ -1333,35 +1281,6 @@ export default function ShadowingRoomPage() {
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Không thể huỷ lượt luyện tập."));
     }
-  };
-
-  const handleSimulateEvent = () => {
-    if (!currentLine) return;
-    const eventItem: RealtimeFeedEvent = {
-      id: `sim_${Date.now()}`,
-      sessionId,
-      roleLineId: currentLine.id,
-      memberId: currentLineOwner?.id,
-      isSkipped: false,
-      completedAt: new Date().toISOString(),
-      isLocal: true,
-    };
-    setEvents((prev) => [eventItem, ...prev]);
-
-    setProgressMap((prev) => {
-      const next = new Map(prev);
-      const ex = next.get(currentLine.id);
-      next.set(currentLine.id, {
-        ...(ex || ({} as any)),
-        roleLineId: currentLine.id,
-        memberId: currentLineOwner?.id,
-        state: "Completed" as any,
-        sortOrder: ex?.sortOrder ?? 0,
-      });
-      return next;
-    });
-
-    toast.success("Đã mô phỏng sự kiện hoàn thành thành công");
   };
 
   // Render Loading
@@ -1409,7 +1328,7 @@ export default function ShadowingRoomPage() {
   const roleLineCount = timelineItems.filter((i) => i.kind === "role").length;
 
   return (
-    <div className="min-h-full flex flex-col text-slate-900 dark:text-slate-100">
+    <div className="min-h-full lg:h-full flex flex-col text-slate-900 dark:text-slate-100">
       <Toaster position="top-right" />
       {/* 1. Header */}
       <RoomHeader
@@ -1441,66 +1360,71 @@ export default function ShadowingRoomPage() {
       />
 
       {/* 2. Main Two-Column Studio Layout */}
-      <div className="flex-1 w-full p-4 sm:p-5 lg:p-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-          {/* Left Column (6 cols = 50% width): Half-Screen Video Player, Realtime Logs */}
-          <div className="lg:col-span-6 space-y-4">
-            {/* Half-Screen Video Player */}
-            <RoomVideoSync
-              ref={videoRef}
-              video={video}
-              materialRange={materialRange}
-              autoSeek={autoSeek}
-              onAutoSeekChange={setAutoSeek}
-              onTimeUpdate={handleTimeUpdate}
-            />
+      <div className="flex-1 min-h-0 w-full p-4 sm:p-5 lg:overflow-hidden">
+        <div className="h-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+          {/* Left Column (6 cols = 50% width): Video Player + Interactive Ranking Chart */}
+          <div className="lg:col-span-6 lg:h-full lg:min-h-0 flex flex-col gap-4">
+            <div className="flex-none">
+              <RoomVideoSync
+                ref={videoRef}
+                video={video}
+                materialRange={materialRange}
+                onTimeUpdate={handleTimeUpdate}
+              />
+            </div>
 
-            {/* Realtime Activity Feed */}
-            <RoomRealtimeFeed
-              events={events}
+            <RoomRankingChart
               members={members}
-              roleLines={roleLines}
-              currentLine={currentLine}
-              onSimulateEvent={handleSimulateEvent}
-              onClearEvents={() => setEvents([])}
+              roles={roles}
+              timelineItems={timelineItems}
+              progressMap={progressMap}
+              myMember={myMember}
+              currentUserId={currentUserId}
+              assessmentsByMember={assessmentsByMember}
+              isAllDialogueCompleted={isAllDialogueCompleted}
+              isLoadingAssessments={isLoadingAssessments}
+              onRefreshAssessments={refreshAllAssessments}
+              filterMode={timelineFilterMode}
+              onSelectFilter={(mode) => {
+                setTimelineFilterMode(mode);
+                setActiveScriptTab("timeline");
+              }}
             />
           </div>
 
-          {/* Right Column (6 cols = 50% width): Practice Console + Tabbed Transcript/Timeline */}
-          <div className="lg:col-span-6 flex flex-col gap-4">
-            {/* Practice & Recording Console */}
-            <RoomPracticeConsole
-              sessionId={sessionId}
-              attemptId={attempt?.id}
-              attemptStatus={attempt?.status}
-              sessionStatus={session.status}
-              currentLine={currentLine}
-              currentIndex={currentIndex}
-              totalLines={roleLines.length}
-              currentOwnerMember={currentLineOwner}
-              isMyTurn={isMyTurn}
-              myMember={myMember}
-              timelineItems={timelineItems}
-              members={members}
-              roles={roles}
-              currentUserId={currentUserId}
-              autoPlayLeadIn={autoPlayLeadIn}
-              onAutoPlayLeadInChange={setAutoPlayLeadIn}
-              onPlayLeadIn={runSequentialSteps}
-              onStopPlayback={stopPlayer}
-              onPlayReferenceAudio={(line) => handlePlayLine(line, "orig")}
-              onLineCompleted={handleLineCompleted}
-              onCancelAttempt={handleCancelAttempt}
-              playbackText={playbackText}
-            />
+          {/* Right Column (6 cols = 50% width): Practice Console (while active) + Tabbed Transcript/Timeline */}
+          <div className="lg:col-span-6 lg:h-full lg:min-h-0 flex flex-col gap-4">
+            {!isAllDialogueCompleted && (
+              <div className="flex-none">
+                <RoomPracticeConsole
+                  sessionId={sessionId}
+                  attemptId={attempt?.id}
+                  attemptStatus={attempt?.status}
+                  sessionStatus={session.status}
+                  currentLine={currentLine}
+                  currentIndex={currentIndex}
+                  totalLines={roleLines.length}
+                  currentOwnerMember={currentLineOwner}
+                  isMyTurn={isMyTurn}
+                  myMember={myMember}
+                  timelineItems={timelineItems}
+                  members={members}
+                  roles={roles}
+                  currentUserId={currentUserId}
+                  autoPlayLeadIn={autoPlayLeadIn}
+                  onAutoPlayLeadInChange={setAutoPlayLeadIn}
+                  onPlayLeadIn={runSequentialSteps}
+                  onStopPlayback={stopPlayer}
+                  onPlayReferenceAudio={(line) => handlePlayLine(line, "orig")}
+                  onLineCompleted={handleLineCompleted}
+                  onCancelAttempt={handleCancelAttempt}
+                  playbackText={playbackText}
+                />
+              </div>
+            )}
 
             {/* Unified Tabbed Panel: Danh sách câu thoại & Tiến độ (Mặc định) | Lời thoại đồng bộ */}
-            <div
-              className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col overflow-hidden ${isAllDialogueCompleted
-                ? "h-[520px] lg:h-[620px] xl:h-[680px]"
-                : "h-[460px] lg:h-[560px] xl:h-[620px]"
-                }`}
-            >
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col overflow-hidden h-[520px] lg:h-auto lg:flex-1 lg:min-h-0">
               {/* Option Tabs Header */}
               <div className="p-2.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex-none">
                 <div className="w-full flex items-center p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 gap-1">
@@ -1565,6 +1489,8 @@ export default function ShadowingRoomPage() {
                   isLoadingAssessments={isLoadingAssessments}
                   onRefreshAssessments={refreshAllAssessments}
                   onPlayAudioUrl={handlePlayAudioUrl}
+                  filterMode={timelineFilterMode}
+                  onFilterModeChange={setTimelineFilterMode}
                 />
               ) : (
                 <RoomTranscriptSync
