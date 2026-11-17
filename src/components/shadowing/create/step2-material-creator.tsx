@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   Sparkles,
   Check,
@@ -10,10 +10,13 @@ import {
   User,
   Layers,
   AlertCircle,
+  Pencil,
+  X,
 } from "lucide-react";
 import { SpeakerDto } from "@/types/speaker";
 import { LearnerVideoItem } from "@/types/video-api";
 import { SubtitleItem } from "@/types/watch";
+import { ShadowingMaterialDto } from "@/types/shadowing";
 import { shadowingApi } from "@/api/shadowing.api";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
@@ -26,6 +29,8 @@ interface Step2MaterialCreatorProps {
   isLoadingSegments?: boolean;
   speakers: SpeakerDto[];
   existingMaterialNames?: string[];
+  editingMaterial?: ShadowingMaterialDto | null;
+  onCancelEdit?: () => void;
   onRefreshMaterials: () => void;
 }
 
@@ -36,6 +41,8 @@ export function Step2MaterialCreator({
   isLoadingSegments = false,
   speakers,
   existingMaterialNames = [],
+  editingMaterial = null,
+  onCancelEdit,
   onRefreshMaterials,
 }: Step2MaterialCreatorProps) {
   const videoId = video?.id || null;
@@ -49,6 +56,8 @@ export function Step2MaterialCreator({
   const [selectedSpeakerIds, setSelectedSpeakerIds] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const pendingEditSpeakerIdsRef = useRef<string[] | null>(null);
+  const wasEditingRef = useRef<boolean>(false);
 
   const validateMaterialName = (rawValue: string): string | null => {
     const trimmed = rawValue.trim();
@@ -69,7 +78,11 @@ export function Step2MaterialCreator({
       return "Tên trích đoạn phải chứa ít nhất một chữ cái hoặc chữ số.";
     }
     const lower = trimmed.toLowerCase();
+    const currentEditingOriginalName = (editingMaterial?.name || "")
+      .trim()
+      .toLowerCase();
     if (
+      lower !== currentEditingOriginalName &&
       existingMaterialNames.some(
         (existing) => existing.trim().toLowerCase() === lower
       )
@@ -78,6 +91,51 @@ export function Step2MaterialCreator({
     }
     return null;
   };
+
+  // Sync form fields when entering or exiting edit mode
+  useEffect(() => {
+    if (editingMaterial) {
+      wasEditingRef.current = true;
+      setMaterialName(editingMaterial.name || "");
+      setNameError(null);
+      setNameTouched(false);
+      setFormError(null);
+      setPickStep("start");
+
+      if (
+        editingMaterial.startTranscriptSegmentId &&
+        segments.some((s) => s.id === editingMaterial.startTranscriptSegmentId)
+      ) {
+        setStartSegId(editingMaterial.startTranscriptSegmentId);
+      }
+      if (
+        editingMaterial.endTranscriptSegmentId &&
+        segments.some((s) => s.id === editingMaterial.endTranscriptSegmentId)
+      ) {
+        setEndSegId(editingMaterial.endTranscriptSegmentId);
+      }
+
+      const roleSpeakerIds = (editingMaterial.roles || [])
+        .map((r) => r.speakerId)
+        .filter(Boolean);
+      pendingEditSpeakerIdsRef.current = roleSpeakerIds;
+      if (roleSpeakerIds.length > 0) {
+        setSelectedSpeakerIds(roleSpeakerIds);
+      }
+    } else if (wasEditingRef.current) {
+      wasEditingRef.current = false;
+      pendingEditSpeakerIdsRef.current = null;
+      setMaterialName("");
+      setNameError(null);
+      setNameTouched(false);
+      setFormError(null);
+      setPickStep("start");
+      if (segments.length > 0) {
+        setStartSegId(segments[0].id);
+        setEndSegId(segments[segments.length - 1].id);
+      }
+    }
+  }, [editingMaterial, segments]);
 
   // Reset form errors when switching video
   useEffect(() => {
@@ -156,8 +214,19 @@ export function Step2MaterialCreator({
     return filtered.length > 0 ? filtered : speakers;
   }, [segments, normalizedRange, speakers]);
 
-  // Default selected speakers to all range speakers
+  // Default selected speakers to all range speakers (preserving pre-filled speakers when entering edit mode)
   useEffect(() => {
+    if (pendingEditSpeakerIdsRef.current) {
+      const pending = pendingEditSpeakerIdsRef.current;
+      pendingEditSpeakerIdsRef.current = null;
+      const validIds = pending.filter((id) =>
+        rangeSpeakers.some((sp) => sp.id === id)
+      );
+      setSelectedSpeakerIds(
+        validIds.length > 0 ? validIds : rangeSpeakers.map((s) => s.id)
+      );
+      return;
+    }
     setSelectedSpeakerIds(rangeSpeakers.map((s) => s.id));
   }, [rangeSpeakers]);
 
@@ -249,21 +318,43 @@ export function Step2MaterialCreator({
 
     try {
       setIsSubmitting(true);
-      await shadowingApi.createShadowingMaterial(videoId, {
-        name: trimmedName,
-        startTranscriptSegmentId: startSegId,
-        endTranscriptSegmentId: endSegId,
-        speakerIds: selectedSpeakerIds,
-      });
+      if (editingMaterial) {
+        await shadowingApi.updateShadowingMaterial(editingMaterial.id, {
+          name: trimmedName,
+          startTranscriptSegmentId: startSegId,
+          endTranscriptSegmentId: endSegId,
+          speakerIds: selectedSpeakerIds,
+        });
 
-      toast.success("Đã tạo trích đoạn. Hệ thống đang tiến hành bóc tách...");
-      setMaterialName("");
-      setNameError(null);
-      setNameTouched(false);
-      setFormError(null);
-      onRefreshMaterials();
+        toast.success("Đã cập nhật trích đoạn. Hệ thống đang xử lý lại...");
+        setMaterialName("");
+        setNameError(null);
+        setNameTouched(false);
+        setFormError(null);
+        onCancelEdit?.();
+        onRefreshMaterials();
+      } else {
+        await shadowingApi.createShadowingMaterial(videoId, {
+          name: trimmedName,
+          startTranscriptSegmentId: startSegId,
+          endTranscriptSegmentId: endSegId,
+          speakerIds: selectedSpeakerIds,
+        });
+
+        toast.success("Đã tạo trích đoạn. Hệ thống đang tiến hành bóc tách...");
+        setMaterialName("");
+        setNameError(null);
+        setNameTouched(false);
+        setFormError(null);
+        onRefreshMaterials();
+      }
     } catch (err: unknown) {
-      const msg = getApiErrorMessage(err, "Không thể tạo trích đoạn. Vui lòng thử lại.");
+      const msg = getApiErrorMessage(
+        err,
+        editingMaterial
+          ? "Không thể cập nhật trích đoạn. Vui lòng thử lại."
+          : "Không thể tạo trích đoạn. Vui lòng thử lại."
+      );
       setFormError(msg);
       toast.error(msg);
     } finally {
@@ -293,18 +384,38 @@ export function Step2MaterialCreator({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80">
         <div className="flex items-center gap-2.5">
-          <span className="w-6 h-6 rounded-full bg-[#5B8267] text-white text-xs font-bold flex items-center justify-center shrink-0">
-            2
+          <span
+            className={cn(
+              "w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0",
+              editingMaterial ? "bg-amber-500" : "bg-[#5B8267]"
+            )}
+          >
+            {editingMaterial ? <Pencil className="w-3.5 h-3.5" /> : "2"}
           </span>
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Tạo trích đoạn luyện tập
+              {editingMaterial
+                ? `Cập nhật trích đoạn: ${editingMaterial.name || "Trích đoạn"}`
+                : "Tạo trích đoạn luyện tập"}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Xem trước video, chọn đoạn hội thoại từ câu bắt đầu đến kết thúc và phân vai nhân vật
+              {editingMaterial
+                ? "Chỉnh sửa tên, khoảng câu thoại và nhân vật (khoảng/nhân vật chỉ đổi được khi chưa có phòng luyện tập)"
+                : "Xem trước video, chọn đoạn hội thoại từ câu bắt đầu đến kết thúc và phân vai nhân vật"}
             </p>
           </div>
         </div>
+
+        {editingMaterial && onCancelEdit && (
+          <button
+            type="button"
+            onClick={onCancelEdit}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shrink-0 self-start sm:self-auto cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Huỷ chỉnh sửa</span>
+          </button>
+        )}
       </div>
 
       {/* Selected Video Thumbnail & Metadata Preview */}
@@ -744,22 +855,42 @@ export function Step2MaterialCreator({
           </div>
         )}
 
-        {/* Submit Create Button */}
-        <div className="pt-2 flex justify-end">
+        {/* Submit Create / Update Button */}
+        <div className="pt-2 flex items-center justify-end gap-2">
+          {editingMaterial && onCancelEdit && (
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              disabled={isSubmitting}
+              className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 transition-all cursor-pointer"
+            >
+              Huỷ
+            </button>
+          )}
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-40 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1.5 shadow-sm"
+            className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-40 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
           >
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Đang tạo trích đoạn...</span>
+                <span>
+                  {editingMaterial
+                    ? "Đang cập nhật..."
+                    : "Đang tạo trích đoạn..."}
+                </span>
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4" />
-                <span>Tạo trích đoạn mới</span>
+                {editingMaterial ? (
+                  <Pencil className="w-4 h-4" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                <span>
+                  {editingMaterial ? "Lưu cập nhật" : "Tạo trích đoạn mới"}
+                </span>
               </>
             )}
           </button>

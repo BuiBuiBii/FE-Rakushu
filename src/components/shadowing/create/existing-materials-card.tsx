@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
   Trash2,
+  Pencil,
   Loader2,
   RotateCcw,
   ArrowRight,
@@ -25,7 +26,9 @@ interface ExistingMaterialsCardProps {
   speakers: SpeakerDto[];
   materials: ShadowingMaterialDto[];
   selectedMaterialId: string | null;
+  editingMaterialId?: string | null;
   onSelectMaterial: (material: ShadowingMaterialDto) => void;
+  onEditMaterial?: (material: ShadowingMaterialDto) => void;
   onRefreshMaterials: () => void;
   isLoadingMaterials: boolean;
 }
@@ -35,7 +38,9 @@ export function ExistingMaterialsCard({
   speakers,
   materials,
   selectedMaterialId,
+  editingMaterialId = null,
   onSelectMaterial,
+  onEditMaterial,
   onRefreshMaterials,
   isLoadingMaterials,
 }: ExistingMaterialsCardProps) {
@@ -164,6 +169,7 @@ export function ExistingMaterialsCard({
           <div className="space-y-2.5">
             {pagedMaterials.map((mat) => {
               const isSelected = mat.id === selectedMaterialId;
+              const isEditing = mat.id === editingMaterialId;
               const isReady = mat.status === "Ready";
               const isDeleting = deletingId === mat.id;
 
@@ -176,9 +182,11 @@ export function ExistingMaterialsCard({
                     isReady
                       ? "cursor-pointer hover:border-[#5B8267] hover:bg-[#5B8267]/5 dark:hover:bg-[#5B8267]/10"
                       : "opacity-80 cursor-not-allowed",
-                    isSelected
-                      ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/15 ring-2 ring-[#5B8267]/20"
-                      : "border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/50"
+                    isEditing
+                      ? "border-amber-500 bg-amber-500/5 dark:bg-amber-500/10 ring-2 ring-amber-500/20"
+                      : isSelected
+                        ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/15 ring-2 ring-[#5B8267]/20"
+                        : "border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/50"
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -201,19 +209,40 @@ export function ExistingMaterialsCard({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => handleDeleteMaterial(mat, e)}
-                      disabled={isDeleting}
-                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all shrink-0"
-                      title="Xóa trích đoạn"
-                    >
-                      {isDeleting ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
-                      ) : (
-                        <Trash2 className="w-3.5 h-3.5" />
+                    <div className="flex items-center gap-1 shrink-0">
+                      {onEditMaterial && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditMaterial(mat);
+                          }}
+                          className={cn(
+                            "p-1 rounded-lg transition-all cursor-pointer",
+                            isEditing
+                              ? "text-amber-600 bg-amber-100 dark:bg-amber-950/40"
+                              : "text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10"
+                          )}
+                          title="Cập nhật trích đoạn"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
                       )}
-                    </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteMaterial(mat, e)}
+                        disabled={isDeleting}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all cursor-pointer"
+                        title="Xóa trích đoạn"
+                      >
+                        {isDeleting ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Role Chips with Avatar & Theme Color */}

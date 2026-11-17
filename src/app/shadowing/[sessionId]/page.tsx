@@ -1358,9 +1358,6 @@ export default function ShadowingRoomPage() {
 
   const handleCancelAttempt = async () => {
     if (!attempt) return;
-    if (!window.confirm("Huỷ lượt luyện tập cá nhân? Các câu thoại còn lại của bạn sẽ được chuyển sang âm thanh mẫu.")) {
-      return;
-    }
     try {
       await shadowingAttemptApi.cancelShadowingAttempt(sessionId, attempt.id);
       toast.success("Đã huỷ lượt luyện tập cá nhân");
