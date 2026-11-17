@@ -10,9 +10,7 @@ import {
   Loader2,
   Film,
   AlertCircle,
-  Mail,
   UserPlus,
-  Plus,
   X,
   Users,
 } from "lucide-react";
@@ -20,6 +18,11 @@ import { ShadowingMaterialDto } from "@/types/shadowing";
 import { SpeakerDto } from "@/types/speaker";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
+import {
+  InviteCollaboratorModal,
+  InviteCollaboratorItem,
+  CollaboratorAvatar,
+} from "@/components/shadowing/invite-collaborator-modal";
 
 interface Step3SessionCreatorProps {
   selectedMaterial: ShadowingMaterialDto;
@@ -36,8 +39,6 @@ interface Step3SessionCreatorProps {
     inviteEmails: string[];
   }) => void;
 }
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const AVATAR_TONES = [
   "bg-[#5B8267]/15 text-[#476952] dark:text-emerald-300 border-[#5B8267]/30",
@@ -70,20 +71,23 @@ export function Step3SessionCreator({
   const [title, setTitle] = useState("");
   const [visibility, setVisibility] = useState<"Public" | "Private">("Public");
   const [scheduledTime, setScheduledTime] = useState(getDefaultScheduledTime(10));
-  const [emailInput, setEmailInput] = useState("");
-  const [inviteEmails, setInviteEmails] = useState<string[]>([]);
-  const [emailError, setEmailError] = useState<string | null>(null);
+  const [invitedMembers, setInvitedMembers] = useState<InviteCollaboratorItem[]>([]);
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{
     title?: string;
     scheduledTime?: string;
   }>({});
+
+  const inviteEmails = useMemo(
+    () => invitedMembers.map((m) => m.email),
+    [invitedMembers]
+  );
 
   useEffect(() => {
     if (selectedMaterial) {
       setTitle(`Luyện nói: ${selectedMaterial.name || "Hội thoại"}`);
       setScheduledTime(getDefaultScheduledTime(10));
       setFieldErrors({});
-      setEmailError(null);
     }
   }, [selectedMaterial.id, selectedMaterial.name]);
 
@@ -101,88 +105,28 @@ export function Step3SessionCreator({
     setFieldErrors((prev) => ({ ...prev, scheduledTime: undefined }));
   };
 
-  const tryAddEmails = (rawValue: string): { added: boolean; validList?: string[] } => {
-    const tokens = Array.from(
-      new Set(
-        rawValue
-          .split(/[\s,;]+/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-      )
-    );
-
-    if (!tokens.length) {
-      return { added: false };
-    }
-
-    const invalid = tokens.filter((email) => !EMAIL_REGEX.test(email));
-    if (invalid.length > 0) {
-      setEmailError(`Email không hợp lệ: ${invalid.join(", ")}`);
-      return { added: false };
-    }
-
-    const existingLower = new Set(inviteEmails.map((e) => e.toLowerCase()));
-    const nextToAdd = tokens.filter((e) => !existingLower.has(e.toLowerCase()));
-
-    if (!nextToAdd.length) {
-      setEmailError("Email này đã có trong danh sách mời.");
-      return { added: false };
-    }
-
-    const updated = [...inviteEmails, ...nextToAdd];
-    setInviteEmails(updated);
-    setEmailInput("");
-    setEmailError(null);
-    return { added: true, validList: updated };
-  };
-
-  const handleAddEmailClick = () => {
-    if (!emailInput.trim()) {
-      setEmailError("Vui lòng nhập email người học cần mời.");
-      return;
-    }
-    tryAddEmails(emailInput);
-  };
-
-  const handleEmailKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === "," || e.key === ";") {
-      e.preventDefault();
-      if (emailInput.trim()) {
-        tryAddEmails(emailInput);
-      }
-    } else if (e.key === "Backspace" && !emailInput && inviteEmails.length > 0) {
-      setInviteEmails((prev) => prev.slice(0, -1));
-    }
-  };
-
-  const handleEmailPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    const pasted = e.clipboardData.getData("text");
-    if (pasted && /[\s,;]+/.test(pasted)) {
-      e.preventDefault();
-      tryAddEmails(pasted);
-    }
+  const handleConfirmCollaborators = (items: InviteCollaboratorItem[]) => {
+    setInvitedMembers((prev) => {
+      const existingLower = new Set(prev.map((m) => m.email.toLowerCase()));
+      const next = items.filter(
+        (item) => !existingLower.has(item.email.toLowerCase())
+      );
+      return [...prev, ...next];
+    });
+    setIsInviteModalOpen(false);
   };
 
   const handleRemoveEmail = (targetEmail: string) => {
-    setInviteEmails((prev) => prev.filter((item) => item !== targetEmail));
-    if (emailError) setEmailError(null);
+    setInvitedMembers((prev) =>
+      prev.filter(
+        (item) => item.email.toLowerCase() !== targetEmail.toLowerCase()
+      )
+    );
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedMaterial) return;
-
-    let finalInviteEmails = inviteEmails;
-    if (emailInput.trim()) {
-      const result = tryAddEmails(emailInput);
-      if (!result.added) {
-        toast.error("Vui lòng kiểm tra lại email người học vừa nhập.");
-        return;
-      }
-      if (result.validList) {
-        finalInviteEmails = result.validList;
-      }
-    }
 
     const nextErrors: { title?: string; scheduledTime?: string } = {};
     const cleanTitle = title.trim();
@@ -223,7 +167,7 @@ export function Step3SessionCreator({
       title: cleanTitle,
       visibility,
       scheduledStartAt: isoDate,
-      inviteEmails: finalInviteEmails,
+      inviteEmails,
     });
   };
 
@@ -491,90 +435,55 @@ export function Step3SessionCreator({
                 Mời thành viên qua email
               </span>
               <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-                {inviteEmails.length}
+                {invitedMembers.length}
               </span>
             </div>
 
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {visibility === "Private"
-                ? "Phòng riêng tư: thêm người học được phép tham gia"
-                : "Tuỳ chọn: gửi lời mời trực tiếp tới bạn học"}
-            </span>
+            <button
+              type="button"
+              onClick={() => setIsInviteModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#476952] text-white transition-colors shadow-2xs cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Thêm thành viên</span>
+            </button>
           </div>
 
           <div className="p-4 space-y-3">
-            {/* Search / Add Input Row */}
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={emailInput}
-                    onChange={(e) => {
-                      setEmailInput(e.target.value);
-                      if (emailError) setEmailError(null);
-                    }}
-                    onKeyDown={handleEmailKeyDown}
-                    onPaste={handleEmailPaste}
-                    placeholder="Nhập email người học rồi nhấn Enter (vd: learner1@example.com)..."
-                    className={cn(
-                      "w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2",
-                      emailError
-                        ? "border-rose-400 focus:ring-rose-400/50"
-                        : "border-slate-200 dark:border-slate-700 focus:ring-[#5B8267]"
-                    )}
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleAddEmailClick}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white transition-colors shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Thêm</span>
-                </button>
-              </div>
-
-              {emailError ? (
-                <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                  {emailError}
-                </p>
-              ) : (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Có thể nhập nhiều email cách nhau bằng dấu phẩy hoặc khoảng trắng. Lời mời có hiệu lực đến 1 giờ sau giờ bắt đầu dự kiến.
-                </p>
-              )}
-            </div>
-
             {/* GitHub-style Member List Rows */}
-            {inviteEmails.length > 0 ? (
+            {invitedMembers.length > 0 ? (
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-                {inviteEmails.map((email, index) => {
+                {invitedMembers.map((member, index) => {
                   const tone = AVATAR_TONES[index % AVATAR_TONES.length];
-                  const initial = email.charAt(0).toUpperCase();
 
                   return (
                     <div
-                      key={email}
+                      key={member.email}
                       className="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={cn(
-                            "w-7 h-7 rounded-full border flex items-center justify-center text-xs font-bold shrink-0",
-                            tone
-                          )}
-                        >
-                          {initial}
-                        </div>
+                        <CollaboratorAvatar
+                          avatarUrl={member.avatarUrl}
+                          fullName={member.fullName}
+                          email={member.email}
+                          sizeClass="w-8 h-8 text-xs"
+                          fallbackClass={tone}
+                        />
                         <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 truncate">
-                            {email}
-                          </p>
-                          <p className="text-[11px] text-slate-400">
-                            Sẽ nhận lời mời tham gia phòng ngay khi tạo
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
+                              {member.fullName || member.email}
+                            </p>
+                            {member.jlptLevel && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#5B8267]/12 text-[#3d654a] dark:text-emerald-300 border border-[#5B8267]/25">
+                                {member.jlptLevel}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-400 truncate">
+                            {member.fullName
+                              ? `${member.email} • Sẽ nhận lời mời khi tạo phòng`
+                              : "Sẽ nhận lời mời tham gia phòng ngay khi tạo"}
                           </p>
                         </div>
                       </div>
@@ -585,10 +494,10 @@ export function Step3SessionCreator({
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleRemoveEmail(email)}
-                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-                          title={`Gỡ ${email}`}
-                          aria-label={`Gỡ ${email}`}
+                          onClick={() => handleRemoveEmail(member.email)}
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                          title={`Gỡ ${member.fullName || member.email}`}
+                          aria-label={`Gỡ ${member.fullName || member.email}`}
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -598,18 +507,43 @@ export function Step3SessionCreator({
                 })}
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 px-4 py-5 text-center space-y-1">
+              <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 px-4 py-5 text-center space-y-2">
                 <Users className="w-5 h-5 mx-auto text-slate-400" />
-                <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                  Chưa có thành viên nào trong danh sách mời
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  Nhập email ở ô phía trên để mời bạn học cùng luyện nói.
-                </p>
+                <div className="space-y-0.5">
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Chưa có thành viên nào trong danh sách mời
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {visibility === "Private"
+                      ? "Phòng riêng tư: thêm người học được phép tham gia."
+                      : "Nhấn Thêm thành viên để tìm tên người dùng và gửi lời mời."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsInviteModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#5B8267]/50 hover:text-[#5B8267] transition-colors cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Mời thành viên</span>
+                </button>
               </div>
             )}
+
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Lời mời có hiệu lực đến 1 giờ sau giờ bắt đầu dự kiến.
+            </p>
           </div>
         </div>
+
+        <InviteCollaboratorModal
+          isOpen={isInviteModalOpen}
+          onClose={() => setIsInviteModalOpen(false)}
+          roomTitle={title.trim() || selectedMaterial.name}
+          confirmLabel="Thêm vào danh sách mời"
+          existingEmails={inviteEmails}
+          onConfirm={handleConfirmCollaborators}
+        />
 
         {submitError && (
           <div className="flex items-start gap-2 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
