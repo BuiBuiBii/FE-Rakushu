@@ -58,6 +58,7 @@ import {
   RoomRankingChart,
   useSessionAssessments,
   RoleSelectionModal,
+  SessionCompletionModal,
 } from "@/components/shadowing/room";
 
 export default function ShadowingRoomPage() {
@@ -124,7 +125,10 @@ export default function ShadowingRoomPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isStarting, setIsStarting] = useState<boolean>(false);
   const [isRoleSelectionOpen, setIsRoleSelectionOpen] = useState<boolean>(false);
+  const [isCompletionModalOpen, setIsCompletionModalOpen] = useState<boolean>(false);
+  const [isPlayingGroupDub, setIsPlayingGroupDub] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const prevDialogueCompletedRef = useRef<boolean | null>(null);
 
   // References
   const videoRef = useRef<RoomVideoRef | null>(null);
@@ -296,6 +300,8 @@ export default function ShadowingRoomPage() {
       activeAudioRef.current = null;
     }
     videoRef.current?.pause();
+    videoRef.current?.setMuted(false);
+    setIsPlayingGroupDub(false);
     setPlaybackText("");
   }, []);
 
@@ -951,6 +957,32 @@ export default function ShadowingRoomPage() {
     currentUserId,
   });
 
+  // Reset completion modal state when switching sessions
+  useEffect(() => {
+    prevDialogueCompletedRef.current = null;
+    setIsCompletionModalOpen(false);
+  }, [sessionId]);
+
+  // Auto-open celebration modal when all dialogue lines complete (or first visit to a completed room in this browser session)
+  useEffect(() => {
+    if (!session) return;
+    const prev = prevDialogueCompletedRef.current;
+    prevDialogueCompletedRef.current = isAllDialogueCompleted;
+
+    if (!isAllDialogueCompleted) return;
+
+    const seenKey = `shadowing_celebration_seen:${sessionId}`;
+    const alreadySeen =
+      typeof window !== "undefined" && sessionStorage.getItem(seenKey) === "1";
+
+    if (prev === false || (prev === null && !alreadySeen)) {
+      setIsCompletionModalOpen(true);
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(seenKey, "1");
+      }
+    }
+  }, [session, sessionId, isAllDialogueCompleted]);
+
   // Auto-seek video when current line changes
   useEffect(() => {
     if (autoSeek && currentLine && videoRef.current) {
@@ -1023,6 +1055,62 @@ export default function ShadowingRoomPage() {
     },
     [runSequentialSteps]
   );
+
+  // Play the full video dubbed with the group's shadowing audio (falling back to original video audio for skipped/extra lines)
+  const handlePlayGroupDubbedVideo = useCallback(async () => {
+    if (timelineItems.length === 0) return;
+
+    stopPlayer();
+    const currentToken = ++playerTokenRef.current;
+    setIsPlayingGroupDub(true);
+
+    for (const item of timelineItems) {
+      if (currentToken !== playerTokenRef.current) return;
+
+      const step = getItemStepInfo(item, members, progressMap);
+
+      // Fallback to assessment detail audioUrl if progressMap doesn't carry memberAudioUrl
+      if (!step.url && item.kind === "role" && item.line) {
+        const line = item.line;
+        const prog = progressMap.get(line.id);
+        const ownerMember = members.find(
+          (m) =>
+            isSameId(m.shadowingRoleId || m.role?.id, line.shadowingRoleId) ||
+            (prog?.memberId && (isSameId(m.id, prog.memberId) || isSameId(m.user?.id, prog.memberId)))
+        );
+        if (ownerMember) {
+          const detailItems = assessmentsByMember.get(ownerMember.id)?.data?.details?.items || [];
+          const matched = detailItems.find(
+            (d) => isSameId(d.roleLineId, line.id) && !d.isSkipped && Boolean(d.audioUrl)
+          );
+          if (matched?.audioUrl) {
+            step.url = matched.audioUrl;
+          }
+        }
+      }
+
+      if (step.url) {
+        setPlaybackText(`${step.who}: ${step.label}`);
+        videoRef.current?.setMuted(true);
+        videoRef.current?.seekTo(item.start);
+        videoRef.current?.play();
+        await playStep(step, currentToken);
+        if (currentToken !== playerTokenRef.current) return;
+        videoRef.current?.pause();
+      } else {
+        setPlaybackText(`${step.who}: ${step.label} (âm thanh gốc)`);
+        videoRef.current?.setMuted(false);
+        await playStep({ ...step, start: item.start, end: item.end }, currentToken);
+      }
+    }
+
+    if (currentToken === playerTokenRef.current) {
+      videoRef.current?.pause();
+      videoRef.current?.setMuted(false);
+      setIsPlayingGroupDub(false);
+      setPlaybackText("");
+    }
+  }, [timelineItems, members, progressMap, assessmentsByMember, stopPlayer, playStep]);
 
   // Video time update handler
   const handleTimeUpdate = useCallback((t: number) => {
@@ -1389,6 +1477,11 @@ export default function ShadowingRoomPage() {
                 setTimelineFilterMode(mode);
                 setActiveScriptTab("timeline");
               }}
+              onOpenSummary={() => setIsCompletionModalOpen(true)}
+              onPlayGroupVideo={handlePlayGroupDubbedVideo}
+              onStopGroupVideo={stopPlayer}
+              isPlayingGroupVideo={isPlayingGroupDub}
+              playbackText={playbackText}
             />
           </div>
 
@@ -1519,6 +1612,32 @@ export default function ShadowingRoomPage() {
         roleLines={roleLines}
         onSelectRole={selectMemberRole}
         onClose={() => setIsRoleSelectionOpen(false)}
+      />
+
+      {/* Session completion celebration & ranking summary modal */}
+      <SessionCompletionModal
+        isOpen={isCompletionModalOpen}
+        sessionTitle={session.title}
+        members={members}
+        roles={roles}
+        timelineItems={timelineItems}
+        progressMap={progressMap}
+        myMember={myMember}
+        currentUserId={currentUserId}
+        assessmentsByMember={assessmentsByMember}
+        onPlayGroupDubbedVideo={() => {
+          setIsCompletionModalOpen(false);
+          if (typeof window !== "undefined") {
+            sessionStorage.setItem(`shadowing_celebration_seen:${sessionId}`, "1");
+          }
+          handlePlayGroupDubbedVideo();
+        }}
+        onClose={() => {
+          setIsCompletionModalOpen(false);
+          if (typeof window !== "undefined") {
+            sessionStorage.setItem(`shadowing_celebration_seen:${sessionId}`, "1");
+          }
+        }}
       />
     </div>
   );

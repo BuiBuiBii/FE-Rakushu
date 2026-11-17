@@ -20,7 +20,9 @@ import { cn } from "@/lib/utils";
 export interface RoomVideoRef {
   seekTo: (timeSeconds: number) => void;
   playSegment: (start: number, end: number) => Promise<void>;
+  play: () => void;
   pause: () => void;
+  setMuted: (muted: boolean) => void;
   getCurrentTime: () => number;
 }
 
@@ -222,11 +224,20 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
             });
         });
       },
+      play: () => {
+        videoRef.current?.play().catch(() => {});
+      },
       pause: () => {
         if (segmentIntervalRef.current) {
           clearInterval(segmentIntervalRef.current);
         }
         videoRef.current?.pause();
+      },
+      setMuted: (muted: boolean) => {
+        setIsMuted(muted);
+        if (videoRef.current) {
+          videoRef.current.muted = muted;
+        }
       },
       getCurrentTime: () => {
         return videoRef.current?.currentTime || 0;

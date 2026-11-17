@@ -442,16 +442,6 @@ export default function CreateShadowingSessionPage() {
         </nav>
       </div>
 
-      {/* Page Title */}
-      <div className="space-y-0.5">
-        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-          Tạo phòng Luyện nói phân vai
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Cắt đoạn hội thoại từ video bài học và tạo phòng để cùng luyện tập
-        </p>
-      </div>
-
       {/* Main Form Grid: Left (4 cols) Step 1 + Existing Materials (4/page); Right (8 cols) Step 2; Step 3 Pop-up */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Cột 1 (Bên trái): Chọn video + Các trích đoạn đã có (phân trang 4 trích đoạn/trang) */}
