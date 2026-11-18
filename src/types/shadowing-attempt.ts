@@ -100,5 +100,19 @@ export interface CreateAttemptDetailRequestDto {
   isSkipped?: boolean | null;
 }
 
+export interface ReevaluatedDetailInput {
+  attemptDetailId: string;
+  accuracyScore: number;
+  accuracyAssessmentResponse?: string | null;
+  pitchSimilarityScore?: number | null;
+  pitchSimilarityAssessmentResponse?: string | null;
+  feedback?: string | null;
+}
+
+export interface ReevaluateAssessmentRequestDto {
+  overallFeedback?: string | null;
+  details?: ReevaluatedDetailInput[] | null;
+}
+
 
 

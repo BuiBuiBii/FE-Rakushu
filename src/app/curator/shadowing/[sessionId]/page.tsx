@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import toast, { Toaster } from "react-hot-toast";
 import {
   Home,
   ChevronRight,
@@ -25,6 +26,14 @@ import {
   AlertTriangle,
   Crown,
   UserCheck,
+  Award,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+  Pencil,
+  Save,
+  X,
+  Loader2,
 } from "lucide-react";
 import {
   shadowingSessionApi,
@@ -39,8 +48,12 @@ import {
 import {
   AttemptSummaryDto,
   AttemptViewDto,
+  AttemptWithAssessmentsDto,
+  AssessmentWithDetailsDto,
+  AssessmentDetailDto,
   AttemptDetailDto,
   MissingRoleLineDto,
+  ReevaluatedDetailInput,
 } from "@/types/shadowing-attempt";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
@@ -52,6 +65,13 @@ import {
   isSameId,
   normalizeState,
 } from "@/components/shadowing/room/room-utils";
+import {
+  AssessmentDetailCard,
+  getAssessmentDisplayScores,
+  getAssessmentTypeLabel,
+  isNum,
+  round1,
+} from "@/components/shadowing/room/room-assessments";
 import { cn } from "@/lib/utils";
 
 type SkippedFilter = "all" | "recorded" | "skipped";
@@ -169,14 +189,38 @@ export default function CuratorShadowingDetailPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("attempts");
   const [attemptStatusFilter, setAttemptStatusFilter] = useState<string>("all");
 
-  // Selected attempt detail state
+  // Selected attempt detail + assessment state
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
-  const [attemptView, setAttemptView] = useState<AttemptViewDto | null>(null);
+  const [attemptView, setAttemptView] = useState<
+    AttemptWithAssessmentsDto | AttemptViewDto | null
+  >(null);
+  const [selectedAssessmentId, setSelectedAssessmentId] = useState<string | null>(
+    null
+  );
+  const [expandedAssessmentDetailIds, setExpandedAssessmentDetailIds] =
+    useState<Record<string, boolean>>({});
   const [isLoadingAttemptView, setIsLoadingAttemptView] = useState(false);
   const [attemptViewError, setAttemptViewError] = useState<string | null>(null);
   const [skippedFilter, setSkippedFilter] = useState<SkippedFilter>("all");
   const [detailPage, setDetailPage] = useState(1);
   const detailPageSize = 15;
+
+  // Curator reevaluation state
+  const [isReevaluating, setIsReevaluating] = useState(false);
+  const [reevalOverallFeedback, setReevalOverallFeedback] = useState("");
+  const [reevalDetailsDraft, setReevalDetailsDraft] = useState<
+    Record<
+      string,
+      {
+        included: boolean;
+        accuracyScore: string;
+        pitchSimilarityScore: string;
+        feedback: string;
+      }
+    >
+  >({});
+  const [isSubmittingReeval, setIsSubmittingReeval] = useState(false);
+  const [reevalError, setReevalError] = useState<string | null>(null);
 
   const fetchSessionAndAttempts = useCallback(
     async (silent = false) => {
@@ -276,6 +320,13 @@ export default function CuratorShadowingDetailPage() {
     fetchSessionAndAttempts(false);
   }, [fetchSessionAndAttempts]);
 
+  useEffect(() => {
+    setExpandedAssessmentDetailIds({});
+    setSelectedAssessmentId(null);
+    setIsReevaluating(false);
+    setReevalError(null);
+  }, [selectedAttemptId]);
+
   const fetchAttemptDetail = useCallback(async () => {
     if (!sessionId || !selectedAttemptId) {
       setAttemptView(null);
@@ -293,15 +344,43 @@ export default function CuratorShadowingDetailPage() {
             ? false
             : undefined;
 
-      const data = await shadowingAttemptApi.getShadowingAttempt(
-        sessionId,
-        selectedAttemptId,
-        {
-          pageNumber: detailPage,
-          pageSize: detailPageSize,
-          isSkipped: isSkippedParam,
-        }
+      const targetAttempt = attempts.find((a) =>
+        isSameId(a.id, selectedAttemptId)
       );
+      const baseParams = {
+        pageNumber: detailPage,
+        pageSize: detailPageSize,
+        isSkipped: isSkippedParam,
+      };
+
+      let data: AttemptWithAssessmentsDto | AttemptViewDto;
+      try {
+        data = await shadowingAttemptApi.getShadowingAttemptAssessments(
+          sessionId,
+          selectedAttemptId,
+          {
+            ...baseParams,
+            ...(targetAttempt?.memberId
+              ? { memberId: targetAttempt.memberId }
+              : {}),
+          }
+        );
+      } catch {
+        try {
+          data = await shadowingAttemptApi.getShadowingAttemptAssessments(
+            sessionId,
+            selectedAttemptId,
+            baseParams
+          );
+        } catch {
+          data = await shadowingAttemptApi.getShadowingAttempt(
+            sessionId,
+            selectedAttemptId,
+            baseParams
+          );
+        }
+      }
+
       setAttemptView(data);
     } catch (err) {
       setAttemptView(null);
@@ -314,7 +393,7 @@ export default function CuratorShadowingDetailPage() {
     } finally {
       setIsLoadingAttemptView(false);
     }
-  }, [sessionId, selectedAttemptId, skippedFilter, detailPage]);
+  }, [sessionId, selectedAttemptId, skippedFilter, detailPage, attempts]);
 
   useEffect(() => {
     fetchAttemptDetail();
@@ -360,6 +439,221 @@ export default function CuratorShadowingDetailPage() {
   const selectedMember = selectedAttemptSummary
     ? resolveMemberForAttempt(selectedAttemptSummary)
     : undefined;
+
+  const assessmentsList = useMemo<AssessmentWithDetailsDto[]>(() => {
+    const raw = (attemptView as AttemptWithAssessmentsDto | null)?.assessments;
+    return Array.isArray(raw) ? raw : [];
+  }, [attemptView]);
+
+  const activeAssessment = useMemo<AssessmentWithDetailsDto | null>(() => {
+    if (assessmentsList.length === 0) return null;
+    if (selectedAssessmentId) {
+      const matched = assessmentsList.find((a) =>
+        isSameId(a.id, selectedAssessmentId)
+      );
+      if (matched) return matched;
+    }
+    return assessmentsList[assessmentsList.length - 1];
+  }, [assessmentsList, selectedAssessmentId]);
+
+  const assessmentDetailMap = useMemo(() => {
+    const map = new Map<string, AssessmentDetailDto>();
+    (activeAssessment?.details || []).forEach((ad) => {
+      if (ad.attemptDetailId) {
+        map.set(String(ad.attemptDetailId).toLowerCase(), ad);
+      }
+    });
+    return map;
+  }, [activeAssessment]);
+
+  const latestAssessment = useMemo<AssessmentWithDetailsDto | null>(() => {
+    if (assessmentsList.length === 0) return null;
+    return assessmentsList[assessmentsList.length - 1];
+  }, [assessmentsList]);
+
+  const canReevaluate = useMemo(() => {
+    return (
+      assessmentsList.length > 0 &&
+      assessmentsList.length < 2 &&
+      !assessmentsList.some((a) => a.type === "CuratorReevaluation")
+    );
+  }, [assessmentsList]);
+
+  const startReevaluation = useCallback(() => {
+    if (!latestAssessment) return;
+    setReevalOverallFeedback(latestAssessment.overallFeedback || "");
+    const nextDrafts: Record<
+      string,
+      {
+        included: boolean;
+        accuracyScore: string;
+        pitchSimilarityScore: string;
+        feedback: string;
+      }
+    > = {};
+
+    (latestAssessment.details || []).forEach((ad) => {
+      if (!ad.attemptDetailId) return;
+      const scores = getAssessmentDisplayScores(ad);
+      nextDrafts[ad.attemptDetailId] = {
+        included: false,
+        accuracyScore:
+          scores.accuracyScore != null ? String(scores.accuracyScore) : "",
+        pitchSimilarityScore:
+          scores.pitchScore != null ? String(scores.pitchScore) : "",
+        feedback: ad.feedback || "",
+      };
+    });
+
+    setReevalDetailsDraft(nextDrafts);
+    setReevalError(null);
+    setIsReevaluating(true);
+  }, [latestAssessment]);
+
+  const updateReevalDetailDraft = useCallback(
+    (
+      attemptDetailId: string,
+      patch: Partial<{
+        included: boolean;
+        accuracyScore: string;
+        pitchSimilarityScore: string;
+        feedback: string;
+      }>,
+      fallbackAd?: AssessmentDetailDto
+    ) => {
+      setReevalDetailsDraft((prev) => {
+        const existing = prev[attemptDetailId] ?? {
+          included: false,
+          accuracyScore:
+            fallbackAd && isNum(fallbackAd.accuracyScore)
+              ? String(round1(fallbackAd.accuracyScore))
+              : "",
+          pitchSimilarityScore:
+            fallbackAd && isNum(fallbackAd.pitchSimilarityScore)
+              ? String(round1(fallbackAd.pitchSimilarityScore))
+              : "",
+          feedback: fallbackAd?.feedback || "",
+        };
+        return {
+          ...prev,
+          [attemptDetailId]: {
+            ...existing,
+            ...patch,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const handleSubmitReevaluation = useCallback(async () => {
+    if (!sessionId || !selectedAttemptId || !latestAssessment) return;
+    setReevalError(null);
+
+    const latestByDetailId = new Map<string, AssessmentDetailDto>();
+    (latestAssessment.details || []).forEach((ad) => {
+      if (ad.attemptDetailId) {
+        latestByDetailId.set(String(ad.attemptDetailId).toLowerCase(), ad);
+      }
+    });
+
+    const detailsPayload: ReevaluatedDetailInput[] = [];
+    for (const [attemptDetailId, draft] of Object.entries(reevalDetailsDraft)) {
+      if (!draft.included) continue;
+
+      const accNum = Number(draft.accuracyScore.trim());
+      if (
+        !draft.accuracyScore.trim() ||
+        !Number.isFinite(accNum) ||
+        accNum < 0 ||
+        accNum > 100
+      ) {
+        const msg =
+          "Điểm độ chính xác của câu đã chỉnh sửa phải nằm trong khoảng 0 – 100.";
+        setReevalError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      let pitchNum: number | null = null;
+      if (draft.pitchSimilarityScore.trim() !== "") {
+        const parsedPitch = Number(draft.pitchSimilarityScore.trim());
+        if (
+          !Number.isFinite(parsedPitch) ||
+          parsedPitch < 0 ||
+          parsedPitch > 100
+        ) {
+          const msg =
+            "Điểm cao độ của câu đã chỉnh sửa phải nằm trong khoảng 0 – 100.";
+          setReevalError(msg);
+          toast.error(msg);
+          return;
+        }
+        pitchNum = parsedPitch;
+      }
+
+      if (!draft.feedback.trim()) {
+        const msg =
+          "Vui lòng nhập nhận xét (feedback) cho tất cả câu bạn đã chỉnh sửa điểm.";
+        setReevalError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      const orig = latestByDetailId.get(attemptDetailId.toLowerCase());
+      detailsPayload.push({
+        attemptDetailId,
+        accuracyScore: accNum,
+        accuracyAssessmentResponse: orig?.accuracyAssessmentResponse ?? null,
+        pitchSimilarityScore: pitchNum,
+        pitchSimilarityAssessmentResponse:
+          orig?.pitchSimilarityAssessmentResponse ?? null,
+        feedback: draft.feedback.trim(),
+      });
+    }
+
+    if (detailsPayload.length === 0 && !reevalOverallFeedback.trim()) {
+      const msg =
+        "Vui lòng nhập nhận xét tổng quan hoặc chọn chỉnh sửa ít nhất 1 câu.";
+      setReevalError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    try {
+      setIsSubmittingReeval(true);
+      await shadowingAttemptApi.reevaluateShadowingAssessment(
+        sessionId,
+        selectedAttemptId,
+        {
+          overallFeedback: reevalOverallFeedback.trim() || null,
+          details: detailsPayload.length > 0 ? detailsPayload : null,
+        }
+      );
+
+      toast.success("Đã tạo đánh giá lại (Curator) thành công!");
+      setIsReevaluating(false);
+      setSelectedAssessmentId(null);
+      await Promise.all([fetchAttemptDetail(), fetchSessionAndAttempts(true)]);
+    } catch (err) {
+      const msg = getApiErrorMessage(
+        err,
+        "Không thể lưu đánh giá lại lúc này. Vui lòng thử lại."
+      );
+      setReevalError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmittingReeval(false);
+    }
+  }, [
+    sessionId,
+    selectedAttemptId,
+    latestAssessment,
+    reevalDetailsDraft,
+    reevalOverallFeedback,
+    fetchAttemptDetail,
+    fetchSessionAndAttempts,
+  ]);
 
   if (isLoadingSession) {
     return (
@@ -415,6 +709,7 @@ export default function CuratorShadowingDetailPage() {
 
   return (
     <div className="space-y-4 pb-10">
+      <Toaster position="top-right" />
       {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -765,6 +1060,154 @@ export default function CuratorShadowingDetailPage() {
                     </div>
                   ) : (
                     <>
+                      {/* Assessment Overview Card */}
+                      {activeAssessment && (
+                        <div className="rounded-xl border border-[#5B8267]/25 bg-[#5B8267]/5 dark:bg-[#5B8267]/10 p-4 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267] text-white">
+                                <Award className="w-3.5 h-3.5" />
+                                <span>
+                                  {getAssessmentTypeLabel(activeAssessment.type)}
+                                </span>
+                              </span>
+                              {isNum(activeAssessment.overallScore) && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums">
+                                  Tổng quan: {round1(activeAssessment.overallScore)} / 100
+                                </span>
+                              )}
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {formatDateTime(activeAssessment.createdAt)}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {assessmentsList.length > 1 && (
+                                <div className="flex items-center gap-1 bg-white dark:bg-[#151f28] p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                                  {assessmentsList.map((asm, i) => {
+                                    const isActive = isSameId(
+                                      asm.id,
+                                      activeAssessment.id
+                                    );
+                                    return (
+                                      <button
+                                        key={asm.id}
+                                        type="button"
+                                        onClick={() => setSelectedAssessmentId(asm.id)}
+                                        className={cn(
+                                          "px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer",
+                                          isActive
+                                            ? "bg-[#5B8267] text-white"
+                                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                                        )}
+                                      >
+                                        Lần {i + 1} ({asm.type === "CuratorReevaluation" ? "Curator" : "AI"})
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {canReevaluate ? (
+                                !isReevaluating && (
+                                  <button
+                                    type="button"
+                                    onClick={startReevaluation}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#476952] text-white shadow-2xs transition-colors cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    <span>Đánh giá lại (Curator)</span>
+                                  </button>
+                                )
+                              ) : (
+                                assessmentsList.length >= 2 && (
+                                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
+                                    Đã đạt tối đa 2 lần đánh giá
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          </div>
+
+                          {isReevaluating ? (
+                            <div className="rounded-xl bg-white dark:bg-[#151f28] border border-[#5B8267]/30 p-3.5 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                  Tạo đánh giá lại của Giảng viên (CuratorReevaluation)
+                                </span>
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  Các câu không chỉnh sửa sẽ giữ nguyên từ lần đánh giá trước
+                                </span>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                  Nhận xét tổng quan
+                                </label>
+                                <textarea
+                                  rows={3}
+                                  value={reevalOverallFeedback}
+                                  onChange={(e) =>
+                                    setReevalOverallFeedback(e.target.value)
+                                  }
+                                  placeholder="Nhập nhận xét tổng quan cho lượt luyện tập của học viên..."
+                                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] px-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                                />
+                              </div>
+
+                              {reevalError && (
+                                <div className="rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 px-3 py-2 flex items-center gap-2 text-xs text-rose-700 dark:text-rose-300">
+                                  <AlertCircle className="w-4 h-4 shrink-0" />
+                                  <span>{reevalError}</span>
+                                </div>
+                              )}
+
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isSubmittingReeval}
+                                  onClick={() => {
+                                    setIsReevaluating(false);
+                                    setReevalError(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                  <span>Huỷ</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isSubmittingReeval}
+                                  onClick={handleSubmitReevaluation}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#476952] text-white disabled:opacity-50 transition-colors shadow-2xs cursor-pointer"
+                                >
+                                  {isSubmittingReeval ? (
+                                    <>
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                      <span>Đang lưu...</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Save className="w-3.5 h-3.5" />
+                                      <span>Lưu đánh giá lại</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            activeAssessment.overallFeedback && (
+                              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed bg-white/70 dark:bg-[#151f28]/70 rounded-lg p-3 border border-slate-200/70 dark:border-slate-800">
+                                <strong className="text-slate-900 dark:text-white">
+                                  Nhận xét tổng quan:{" "}
+                                </strong>
+                                {activeAssessment.overallFeedback}
+                              </p>
+                            )
+                          )}
+                        </div>
+                      )}
+
                       {/* Missing Lines Warning (when attempt cancelled) */}
                       {missingLines.length > 0 && (
                         <div className="rounded-xl bg-amber-50 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-900/50 p-4 space-y-3">
@@ -817,13 +1260,26 @@ export default function CuratorShadowingDetailPage() {
                             {detailItems.map((detail, idx) => {
                               const itemIndex =
                                 (detailPage - 1) * detailPageSize + idx + 1;
+                              const matchedAssessmentDetail =
+                                assessmentDetailMap.get(
+                                  String(detail.id).toLowerCase()
+                                );
+                              const detailScores = matchedAssessmentDetail
+                                ? getAssessmentDisplayScores(
+                                    matchedAssessmentDetail
+                                  )
+                                : null;
+                              const isAssessmentExpanded = Boolean(
+                                expandedAssessmentDetailIds[detail.id]
+                              );
+
                               return (
                                 <div
                                   key={detail.id}
                                   className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e] p-4 space-y-3"
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-2 flex-wrap">
                                       <span className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#3d654a] dark:text-[#7ba989] text-xs font-bold flex items-center justify-center">
                                         {itemIndex}
                                       </span>
@@ -844,6 +1300,16 @@ export default function CuratorShadowingDetailPage() {
                                           {formatDurationMs(detail.durationMs)}
                                         </strong>
                                       </span>
+
+                                      {detailScores &&
+                                        isNum(detailScores.totalScore) && (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#5B8267]/15 text-[#3d654a] dark:text-[#7ba989] border border-[#5B8267]/25 tabular-nums">
+                                            <Sparkles className="w-3 h-3" />
+                                            <span>
+                                              {detailScores.totalScore} / 100
+                                            </span>
+                                          </span>
+                                        )}
                                     </div>
 
                                     <span className="text-[11px] text-slate-400">
@@ -864,6 +1330,192 @@ export default function CuratorShadowingDetailPage() {
                                       Không có URL phát âm thanh cho bản thu này.
                                     </div>
                                   ) : null}
+
+                                  {matchedAssessmentDetail && (
+                                    <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                                          {isNum(detailScores?.accuracyScore) && (
+                                            <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 tabular-nums">
+                                              Độ chính xác:{" "}
+                                              <strong>
+                                                {detailScores.accuracyScore}
+                                              </strong>
+                                            </span>
+                                          )}
+                                          {isNum(detailScores?.pitchScore) && (
+                                            <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 tabular-nums">
+                                              Cao độ:{" "}
+                                              <strong>
+                                                {detailScores.pitchScore}
+                                              </strong>
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setExpandedAssessmentDetailIds(
+                                              (prev) => ({
+                                                ...prev,
+                                                [detail.id]:
+                                                  !prev[detail.id],
+                                              })
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/5 transition-colors cursor-pointer"
+                                        >
+                                          <span>
+                                            {isAssessmentExpanded
+                                              ? "Ẩn chi tiết đánh giá"
+                                              : "Xem chi tiết đánh giá"}
+                                          </span>
+                                          {isAssessmentExpanded ? (
+                                            <ChevronUp className="w-3.5 h-3.5" />
+                                          ) : (
+                                            <ChevronDown className="w-3.5 h-3.5" />
+                                          )}
+                                        </button>
+                                      </div>
+
+                                      {isReevaluating && !detail.isSkipped && (
+                                        <div className="rounded-xl bg-white dark:bg-[#151f28] border border-amber-500/35 p-3 space-y-2.5">
+                                          {(() => {
+                                            const draft = reevalDetailsDraft[
+                                              detail.id
+                                            ] ?? {
+                                              included: false,
+                                              accuracyScore:
+                                                detailScores?.accuracyScore != null
+                                                  ? String(
+                                                      detailScores.accuracyScore
+                                                    )
+                                                  : "",
+                                              pitchSimilarityScore:
+                                                detailScores?.pitchScore != null
+                                                  ? String(
+                                                      detailScores.pitchScore
+                                                    )
+                                                  : "",
+                                              feedback:
+                                                matchedAssessmentDetail.feedback ||
+                                                "",
+                                            };
+
+                                            return (
+                                              <>
+                                                <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer select-none">
+                                                  <input
+                                                    type="checkbox"
+                                                    checked={draft.included}
+                                                    onChange={(e) =>
+                                                      updateReevalDetailDraft(
+                                                        detail.id,
+                                                        {
+                                                          included:
+                                                            e.target.checked,
+                                                        },
+                                                        matchedAssessmentDetail
+                                                      )
+                                                    }
+                                                    className="w-3.5 h-3.5 rounded border-slate-300 text-[#5B8267] focus:ring-[#5B8267]"
+                                                  />
+                                                  <span>
+                                                    Chỉnh sửa điểm &amp; nhận xét câu này
+                                                  </span>
+                                                </label>
+
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                  <div className="space-y-1">
+                                                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                                      Độ chính xác (0–100) *
+                                                    </label>
+                                                    <input
+                                                      type="number"
+                                                      min={0}
+                                                      max={100}
+                                                      step="0.1"
+                                                      value={draft.accuracyScore}
+                                                      onChange={(e) =>
+                                                        updateReevalDetailDraft(
+                                                          detail.id,
+                                                          {
+                                                            included: true,
+                                                            accuracyScore:
+                                                              e.target.value,
+                                                          },
+                                                          matchedAssessmentDetail
+                                                        )
+                                                      }
+                                                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                                                    />
+                                                  </div>
+
+                                                  <div className="space-y-1">
+                                                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                                      Độ giống cao độ (0–100)
+                                                    </label>
+                                                    <input
+                                                      type="number"
+                                                      min={0}
+                                                      max={100}
+                                                      step="0.1"
+                                                      value={
+                                                        draft.pitchSimilarityScore
+                                                      }
+                                                      onChange={(e) =>
+                                                        updateReevalDetailDraft(
+                                                          detail.id,
+                                                          {
+                                                            included: true,
+                                                            pitchSimilarityScore:
+                                                              e.target.value,
+                                                          },
+                                                          matchedAssessmentDetail
+                                                        )
+                                                      }
+                                                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                                                    />
+                                                  </div>
+                                                </div>
+
+                                                <div className="space-y-1">
+                                                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                                    Nhận xét câu thoại{" "}
+                                                    {draft.included ? "*" : "(bắt buộc nếu chọn chỉnh sửa)"}
+                                                  </label>
+                                                  <textarea
+                                                    rows={2}
+                                                    value={draft.feedback}
+                                                    onChange={(e) =>
+                                                      updateReevalDetailDraft(
+                                                        detail.id,
+                                                        {
+                                                          included: true,
+                                                          feedback:
+                                                            e.target.value,
+                                                        },
+                                                        matchedAssessmentDetail
+                                                      )
+                                                    }
+                                                    placeholder="Nhập nhận xét chi tiết cho câu thu âm này..."
+                                                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                                                  />
+                                                </div>
+                                              </>
+                                            );
+                                          })()}
+                                        </div>
+                                      )}
+
+                                      {isAssessmentExpanded && (
+                                        <AssessmentDetailCard
+                                          ad={matchedAssessmentDetail}
+                                        />
+                                      )}
+                                    </div>
+                                  )}
                                 </div>
                               );
                             })}

@@ -448,7 +448,7 @@ function extractAssessmentMetricPoints(ad: AssessmentDetailDto): {
   const pitchJson = safeJsonParse<PitchAssessmentJson>(ad.pitchSimilarityAssessmentResponse);
   const nbest = azure?.NBest?.[0];
 
-  const acc = toNum(nbest?.AccuracyScore) ?? toNum(ad.accuracyScore);
+  const acc = toNum(ad.accuracyScore) ?? toNum(nbest?.AccuracyScore);
   const fluency = toNum(nbest?.FluencyScore);
   const completeness = toNum(nbest?.CompletenessScore);
   const pron = toNum(nbest?.PronScore);
@@ -1502,18 +1502,21 @@ function PitchContourChart({
   );
 }
 
-function AssessmentDetailCard({
+export function AssessmentDetailCard({
   ad,
   onHoverTooltip,
 }: {
   ad: AssessmentDetailDto;
-  onHoverTooltip: (tip: TooltipState | null) => void;
+  onHoverTooltip?: (tip: TooltipState | null) => void;
 }) {
+  const [localTooltip, setLocalTooltip] = useState<TooltipState | null>(null);
+  const handleHoverTooltip = onHoverTooltip ?? setLocalTooltip;
   const totalScore = getDetailTotalScore(ad);
   const { metrics } = useMemo(() => extractAssessmentMetricPoints(ad), [ad]);
 
   return (
     <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3">
+      {!onHoverTooltip && <FloatingTooltipPortal tooltip={localTooltip} />}
       {/* Circle Graph (Điểm tổng) + Line Graph (Các chỉ số thành phần) */}
       {(isNum(totalScore) || metrics.length > 0) && (
         <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-3 flex flex-col sm:flex-row items-center gap-4">
@@ -1523,7 +1526,7 @@ function AssessmentDetailCard({
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Biểu đồ điểm thành phần
               </div>
-              <MetricsLineGraph metrics={metrics} onHoverTooltip={onHoverTooltip} />
+              <MetricsLineGraph metrics={metrics} onHoverTooltip={handleHoverTooltip} />
             </div>
           )}
         </div>
@@ -1540,7 +1543,7 @@ function AssessmentDetailCard({
         <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           Độ chính xác theo từng chữ
         </div>
-        <AzureAccuracyView detail={ad} onHoverTooltip={onHoverTooltip} />
+        <AzureAccuracyView detail={ad} onHoverTooltip={handleHoverTooltip} />
       </div>
 
       {/* Pitch Contour DTW Chart */}
@@ -1549,7 +1552,7 @@ function AssessmentDetailCard({
           <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
           <span>Đường cao độ (căn DTW)</span>
         </div>
-        <PitchContourChart detail={ad} onHoverTooltip={onHoverTooltip} />
+        <PitchContourChart detail={ad} onHoverTooltip={handleHoverTooltip} />
       </div>
     </div>
   );
