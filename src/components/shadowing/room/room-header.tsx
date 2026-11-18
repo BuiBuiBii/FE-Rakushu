@@ -20,6 +20,9 @@ import {
   Loader2,
   Mail,
   Settings,
+  Pencil,
+  Check,
+  X,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -34,6 +37,7 @@ import { TranscriptSegmentLearningDto } from "@/types/video";
 import { formatDateTime, getRoleColor, isSameId } from "./room-utils";
 import { RoomMembersRoster } from "./room-members-roster";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { lookupUserByEmail, LookedUpLearner } from "@/lib/shadowing-learners";
 import {
   PendingSessionInvitation,
   isPendingInvitationStatus,
@@ -41,6 +45,8 @@ import {
 import {
   InviteCollaboratorModal,
   InviteCollaboratorItem,
+  CollaboratorAvatar,
+  EMAIL_FORMAT_REGEX,
 } from "@/components/shadowing/invite-collaborator-modal";
 
 interface RoomHeaderProps {
@@ -64,6 +70,11 @@ interface RoomHeaderProps {
   onRefresh: () => Promise<void>;
   onInviteLearners: (emails: string[]) => Promise<string[] | void>;
   pendingInvitations?: PendingSessionInvitation[];
+  onUpdateInvitation?: (
+    invitationId: string,
+    email: string,
+    learnerName?: string | null
+  ) => Promise<void>;
   onDeleteInvitation?: (invitationId: string) => Promise<void>;
   onSelectRole: (memberId: string, roleId: string) => Promise<void>;
   onSwapRoles?: (firstMemberId: string, secondMemberId: string) => Promise<void>;
@@ -92,6 +103,7 @@ export function RoomHeader({
   onRefresh,
   onInviteLearners,
   pendingInvitations = [],
+  onUpdateInvitation,
   onDeleteInvitation,
   onSelectRole,
   onSwapRoles,
@@ -101,6 +113,13 @@ export function RoomHeader({
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [deletingInvitationId, setDeletingInvitationId] = useState<string | null>(null);
+  const [editingInvitationId, setEditingInvitationId] = useState<string | null>(null);
+  const [editingEmail, setEditingEmail] = useState("");
+  const [editingLookup, setEditingLookup] = useState<LookedUpLearner | null>(null);
+  const [editingLookupError, setEditingLookupError] = useState<string | null>(null);
+  const [isLookingUpEditEmail, setIsLookingUpEditEmail] = useState(false);
+  const [updatingInvitationId, setUpdatingInvitationId] = useState<string | null>(null);
+  const editLookupSeqRef = useRef(0);
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const [isHostMenuOpen, setIsHostMenuOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<
@@ -234,6 +253,116 @@ export function RoomHeader({
       await onRefresh();
     } finally {
       setDeletingInvitationId(null);
+    }
+  };
+
+  // Debounced lookup when editing a Pending invitation's recipient email
+  useEffect(() => {
+    if (!editingInvitationId || !isInviteOpen) {
+      setEditingLookup(null);
+      setEditingLookupError(null);
+      setIsLookingUpEditEmail(false);
+      return;
+    }
+
+    const normalized = editingEmail.trim().toLowerCase();
+    if (!normalized || !EMAIL_FORMAT_REGEX.test(normalized)) {
+      editLookupSeqRef.current++;
+      setEditingLookup(null);
+      setEditingLookupError(null);
+      setIsLookingUpEditEmail(false);
+      return;
+    }
+
+    const seq = ++editLookupSeqRef.current;
+    setIsLookingUpEditEmail(true);
+    setEditingLookupError(null);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const found = await lookupUserByEmail(normalized);
+        if (editLookupSeqRef.current !== seq) return;
+        setEditingLookup(found);
+        setEditingLookupError(null);
+      } catch (err: unknown) {
+        if (editLookupSeqRef.current !== seq) return;
+        setEditingLookup(null);
+        const status = (err as { response?: { status?: number } })?.response
+          ?.status;
+        if (status === 404) {
+          setEditingLookupError("Không tìm thấy người học với email này.");
+        } else {
+          setEditingLookupError(
+            getApiErrorMessage(err, "Không thể kiểm tra email người học.")
+          );
+        }
+      } finally {
+        if (editLookupSeqRef.current === seq) {
+          setIsLookingUpEditEmail(false);
+        }
+      }
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [editingEmail, editingInvitationId, isInviteOpen]);
+
+  const handleStartEditInvitation = (inv: PendingSessionInvitation) => {
+    setEditingInvitationId(inv.id);
+    setEditingEmail(inv.email || "");
+    setEditingLookup(null);
+    setEditingLookupError(null);
+  };
+
+  const handleCancelEditInvitation = () => {
+    setEditingInvitationId(null);
+    setEditingEmail("");
+    setEditingLookup(null);
+    setEditingLookupError(null);
+    editLookupSeqRef.current++;
+  };
+
+  const handleSaveEditInvitation = async (inv: PendingSessionInvitation) => {
+    if (!onUpdateInvitation || !isHost || !isScheduled) return;
+    const trimmed = editingEmail.trim().toLowerCase();
+
+    if (!trimmed || !EMAIL_FORMAT_REGEX.test(trimmed)) {
+      setEditingLookupError("Vui lòng nhập đúng định dạng email người học.");
+      return;
+    }
+    if (inv.email && inv.email.trim().toLowerCase() === trimmed) {
+      handleCancelEditInvitation();
+      return;
+    }
+    const isAlreadyMember = members.some(
+      (m) => m.user?.email?.trim().toLowerCase() === trimmed
+    );
+    if (isAlreadyMember) {
+      setEditingLookupError("Người dùng này đã là thành viên trong phòng.");
+      return;
+    }
+    const isAlreadyInvited = visiblePendingInvitations.some(
+      (other) =>
+        !isSameId(other.id, inv.id) &&
+        other.email?.trim().toLowerCase() === trimmed
+    );
+    if (isAlreadyInvited) {
+      setEditingLookupError("Email này đã có trong danh sách lời mời đang chờ.");
+      return;
+    }
+
+    try {
+      setUpdatingInvitationId(inv.id);
+      await onUpdateInvitation(inv.id, trimmed, editingLookup?.fullName);
+      handleCancelEditInvitation();
+    } catch (err: unknown) {
+      const msg = getApiErrorMessage(
+        err,
+        "Không thể đổi người nhận lời mời. Lời mời có thể đã được phản hồi hoặc hết hạn."
+      );
+      setEditingLookupError(msg);
+      toast.error(msg);
+    } finally {
+      setUpdatingInvitationId(null);
     }
   };
 
@@ -575,8 +704,9 @@ export function RoomHeader({
       <InviteCollaboratorModal
         isOpen={isInviteOpen}
         onClose={() => {
-          if (!deletingInvitationId) {
+          if (!deletingInvitationId && !updatingInvitationId) {
             setInviteError(null);
+            handleCancelEditInvitation();
             setIsInviteOpen(false);
           }
         }}
@@ -594,7 +724,7 @@ export function RoomHeader({
         footerContent={
           visiblePendingInvitations.length > 0 ? (
             <div>
-              <div className="flex items-center justify-between gap-2 mb-2.5">
+              <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
                 <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-amber-500" />
                   <span>
@@ -602,13 +732,15 @@ export function RoomHeader({
                   </span>
                 </h4>
                 <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                  Chủ phòng có thể xóa lời mời ở trạng thái chờ
+                  Chủ phòng có thể đổi người nhận hoặc xóa lời mời ở trạng thái chờ
                 </span>
               </div>
 
-              <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+              <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
                 {visiblePendingInvitations.map((inv) => {
                   const isDeletingThis = deletingInvitationId === inv.id;
+                  const isEditingThis = editingInvitationId === inv.id;
+                  const isUpdatingThis = updatingInvitationId === inv.id;
                   const primaryLabel =
                     inv.learnerName ||
                     inv.email ||
@@ -618,47 +750,170 @@ export function RoomHeader({
                   return (
                     <div
                       key={inv.id}
-                      className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50"
+                      className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 space-y-2.5"
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <p className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">
-                            {primaryLabel}
-                          </p>
-                        </div>
-                        {inv.learnerName && inv.email && (
-                          <p className="text-[11px] text-slate-400 truncate pl-5">
-                            {inv.email}
-                          </p>
-                        )}
-                        <div className="flex items-center gap-2 mt-1 flex-wrap">
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
-                            Đang chờ
-                          </span>
-                          {inv.sentAt && (
-                            <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                              Gửi lúc {formatDateTime(inv.sentAt)}
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <p className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">
+                              {primaryLabel}
+                            </p>
+                          </div>
+                          {inv.learnerName && inv.email && (
+                            <p className="text-[11px] text-slate-400 truncate pl-5">
+                              {inv.email}
+                            </p>
+                          )}
+                          <div className="flex items-center gap-2 mt-1 flex-wrap">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                              Đang chờ
                             </span>
+                            {inv.sentAt && (
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                Gửi lúc {formatDateTime(inv.sentAt)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {onUpdateInvitation && !isEditingThis && (
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditInvitation(inv)}
+                              disabled={
+                                Boolean(deletingInvitationId) ||
+                                Boolean(updatingInvitationId)
+                              }
+                              title="Đổi người nhận lời mời"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#5B8267] hover:text-[#5B8267] disabled:opacity-50 transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Đổi</span>
+                            </button>
+                          )}
+
+                          {onDeleteInvitation && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePendingInvitation(inv)}
+                              disabled={
+                                Boolean(deletingInvitationId) ||
+                                Boolean(updatingInvitationId)
+                              }
+                              title="Xóa lời mời đang chờ"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 disabled:opacity-50 transition-colors cursor-pointer"
+                            >
+                              {isDeletingThis ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" />
+                              )}
+                              <span>
+                                {isDeletingThis ? "Đang xóa..." : "Xóa"}
+                              </span>
+                            </button>
                           )}
                         </div>
                       </div>
 
-                      {onDeleteInvitation && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeletePendingInvitation(inv)}
-                          disabled={Boolean(deletingInvitationId)}
-                          title="Xóa lời mời đang chờ"
-                          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 disabled:opacity-50 transition-colors cursor-pointer"
-                        >
-                          {isDeletingThis ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Trash2 className="w-3.5 h-3.5" />
+                      {isEditingThis && (
+                        <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                            Nhập email người học mới
+                          </label>
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <input
+                              type="email"
+                              value={editingEmail}
+                              disabled={isUpdatingThis}
+                              onChange={(e) => setEditingEmail(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  void handleSaveEditInvitation(inv);
+                                } else if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  handleCancelEditInvitation();
+                                }
+                              }}
+                              placeholder="vd: learner2@example.com"
+                              className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                            />
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={isUpdatingThis}
+                                onClick={handleCancelEditInvitation}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                                <span>Huỷ</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isUpdatingThis || isLookingUpEditEmail}
+                                onClick={() => handleSaveEditInvitation(inv)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-[#5B8267] hover:bg-[#476952] text-white disabled:opacity-50 transition-colors cursor-pointer"
+                              >
+                                {isUpdatingThis ? (
+                                  <>
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                    <span>Đang lưu...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Check className="w-3 h-3" />
+                                    <span>Lưu thay đổi</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          {isLookingUpEditEmail && (
+                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              <Loader2 className="w-3 h-3 animate-spin text-[#5B8267]" />
+                              <span>Đang tìm thông tin người học...</span>
+                            </div>
                           )}
-                          <span>{isDeletingThis ? "Đang xóa..." : "Xóa"}</span>
-                        </button>
+
+                          {!isLookingUpEditEmail && editingLookup && (
+                            <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-[#5B8267]/30">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <CollaboratorAvatar
+                                  avatarUrl={editingLookup.avatarUrl}
+                                  fullName={editingLookup.fullName}
+                                  email={editingLookup.email || editingEmail}
+                                  sizeClass="w-7 h-7 text-[10px]"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                                    {editingLookup.fullName || editingLookup.email}
+                                  </p>
+                                  {editingLookup.email && (
+                                    <p className="text-[10.5px] text-slate-400 truncate">
+                                      {editingLookup.email}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              {editingLookup.jlptLevel && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 shrink-0">
+                                  {editingLookup.jlptLevel}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {!isLookingUpEditEmail && editingLookupError && (
+                            <p className="text-[11px] text-rose-600 dark:text-rose-400">
+                              {editingLookupError}
+                            </p>
+                          )}
+                        </div>
                       )}
                     </div>
                   );

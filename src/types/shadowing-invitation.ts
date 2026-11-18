@@ -42,7 +42,7 @@ export interface CreateInvitationsRequestDto {
 }
 
 export interface UpdateInvitationRequestDto {
-  learnerId: string;
+  email: string;
 }
 
 export interface RespondInvitationRequestDto {
