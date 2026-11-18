@@ -8,6 +8,7 @@ import { getAccessToken, profileApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
 import { ArrowRight, AlertTriangle, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { Toaster } from "react-hot-toast";
 import {
   UserRole,
   getStoredUserRole,
@@ -166,6 +167,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {children}
         <ThemeToggle />
+        <Toaster position="top-right" />
       </div>
     );
   }
@@ -176,6 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="h-screen w-full overflow-hidden bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-slate-100">
         {children}
         <ThemeToggle />
+        <Toaster position="top-right" />
       </div>
     );
   }
@@ -338,6 +341,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <ThemeToggle />
+      <Toaster position="top-right" />
     </div>
   );
 }

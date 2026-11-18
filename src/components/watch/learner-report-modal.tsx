@@ -5,38 +5,39 @@ import { createPortal } from "react-dom";
 import { Flag, X, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
-import { loadReportsFromStorage, saveReportsToStorage } from "@/services/curator-reports-mock-data";
-import { SubtitleReport } from "@/types/curator";
+import { curationApi } from "@/api/curation.api";
+import { TargetType } from "@/types/curation";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 export interface ReportReasonOption {
   id: string; // Category code gửi lên Backend
   label: string; // Tên lỗi hiển thị tiếng Việt
-  targetType: "KnowledgeMeaning" | "LearningUnit" | "BankQuestion" | "Video";
+  targetType: TargetType;
 }
 
 /**
- * 2. Lỗi thẻ Flashcard theo đúng đặc tả hệ thống
+ * 2. Lỗi thẻ Flashcard (KnowledgeMeaning) theo đúng đặc tả hệ thống
  */
 export const FLASHCARD_REPORT_REASONS: ReportReasonOption[] = [
   {
     id: "UnclearMeaning",
-    label: "Nghĩa tiếng Việt hoặc phiên âm sai",
+    label: "Nghĩa tiếng Việt chưa rõ ràng / chưa chuẩn",
     targetType: "KnowledgeMeaning",
   },
   {
-    id: "CutoffContext",
-    label: "Clip minh họa bị cắt cụt câu",
-    targetType: "LearningUnit",
+    id: "inappropriate_context",
+    label: "Không phù hợp ngữ cảnh bài học",
+    targetType: "KnowledgeMeaning",
   },
   {
-    id: "Other",
-    label: "Vấn đề khác",
+    id: "Typo",
+    label: "Lỗi chính tả mặt chữ hoặc âm đọc",
     targetType: "KnowledgeMeaning",
   },
 ];
 
 /**
- * 3. Lỗi bài Quiz SRS theo đúng đặc tả hệ thống
+ * 3. Lỗi bài Quiz SRS (BankQuestion) theo đúng đặc tả hệ thống
  */
 export const QUIZ_REPORT_REASONS: ReportReasonOption[] = [
   {
@@ -45,8 +46,8 @@ export const QUIZ_REPORT_REASONS: ReportReasonOption[] = [
     targetType: "BankQuestion",
   },
   {
-    id: "TypingEvaluationError",
-    label: "Lỗi gõ từ (chấm sai quy tắc)",
+    id: "WrongExplanation",
+    label: "Giải thích đáp án sai",
     targetType: "BankQuestion",
   },
   {
@@ -56,48 +57,43 @@ export const QUIZ_REPORT_REASONS: ReportReasonOption[] = [
   },
   {
     id: "TypoOrFormatError",
-    label: "Sai chính tả câu hỏi/đáp án",
+    label: "Sai chính tả câu hỏi hoặc đáp án",
     targetType: "BankQuestion",
   },
   {
-    id: "ConfusingUsage",
-    label: "Giải thích đáp án sai",
-    targetType: "BankQuestion",
-  },
-  {
-    id: "Other",
-    label: "Vấn đề khác",
+    id: "TypingEvaluationError",
+    label: "Lỗi chấm bài tự luận gõ chữ",
     targetType: "BankQuestion",
   },
 ];
 
 /**
- * 1. Lỗi trình phát Video
+ * 1. Lỗi Video & Đơn vị học (LearningUnit) theo đúng đặc tả hệ thống
  */
 export const VIDEO_REPORT_REASONS: ReportReasonOption[] = [
   {
-    id: "IncorrectMatching",
-    label: "Gán nhầm từ vựng / matching sai",
-    targetType: "LearningUnit",
-  },
-  {
-    id: "OutOfVocabulary",
-    label: "Thiếu từ mới / thuật ngữ (OOV)",
+    id: "AudioVideoSync",
+    label: "Lệch âm thanh và phụ đề / video",
     targetType: "LearningUnit",
   },
   {
     id: "CutoffContext",
-    label: "Lệch mốc thời gian / cắt lẹm câu",
+    label: "Lệch mốc thời gian / bị cắt cụt câu",
+    targetType: "LearningUnit",
+  },
+  {
+    id: "IncorrectMatching",
+    label: "Gán nhầm từ vựng / highlight sai",
+    targetType: "LearningUnit",
+  },
+  {
+    id: "GrammarError",
+    label: "Lỗi ngữ pháp câu thoại",
     targetType: "LearningUnit",
   },
   {
     id: "TypoOrFormatError",
-    label: "Lời thoại Nhật hoặc phụ đề dịch sai",
-    targetType: "LearningUnit",
-  },
-  {
-    id: "Other",
-    label: "Vấn đề khác",
+    label: "Sai chính tả lời thoại hoặc phụ đề",
     targetType: "LearningUnit",
   },
 ];
@@ -178,12 +174,12 @@ export function LearnerReportModal({
 
   if (!isOpen || !isMounted || typeof document === "undefined") return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
 
     const currentOption = reasonList.find((r) => r.id === selectedReason);
-    const chosenTargetType =
+    const chosenTargetType: TargetType =
       currentOption?.targetType ||
       (targetType === "flashcard"
         ? "KnowledgeMeaning"
@@ -193,63 +189,36 @@ export function LearnerReportModal({
 
     const reasonLabel = currentOption?.label || "Báo cáo nội dung";
 
-    // Lưu vào mock data / localStorage để Curator nhìn thấy ngay lập tức
-    try {
-      const displayExpression =
-        targetType === "flashcard"
-          ? flashcard?.word || "Từ Flashcard"
-          : targetType === "quiz"
-          ? quizQuestion?.question || "Câu hỏi Quiz"
-          : learningUnit?.expression || videoTitle || "Video";
-
-      const displayMeaning =
-        targetType === "flashcard"
-          ? flashcard?.meaning || ""
-          : targetType === "quiz"
-          ? quizQuestion?.correctAnswer || ""
-          : learningUnit?.meaning || "";
-
-      const newReport: SubtitleReport = {
-        id: `rep-${Date.now()}`,
-        ticketCode: `#REP-${Math.floor(1000 + Math.random() * 9000)}`,
-        targetSurface: chosenTargetType,
-        errorCategoryCode: selectedReason,
-        targetDetail: feedbackText.trim() || reasonLabel,
-        sourceEntityId: flashcard?.id || quizQuestion?.id || learningUnit?.id || videoId,
-        videoId: videoId || "52000000-0000-0000-0000-000000000001",
-        videoTitle: videoTitle || "Video bài học",
-        videoThumbnail:
-          "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=60",
-        videoDurationFormatted: "05:00",
-        videoTimestamp: currentTime || 85,
-        timestampFormatted: timestampStr || "00:00",
-        targetToken: displayExpression,
-        originalSubtitleJp: displayExpression,
-        originalSubtitleVn: displayMeaning,
-        suggestedCorrectionVn: feedbackText.trim() || reasonLabel,
-        reportedReason: feedbackText.trim() || reasonLabel,
-        reportCategory: selectedReason as any,
-        priority: "medium",
-        status: "pending",
-        reporterName: "Học viên",
-        reporterLevel: "Học viên",
-        reporterAvatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Learner",
-        upvotesCount: 1,
-        createdAt: new Date().toISOString(),
-      };
-
-      const existingReports = loadReportsFromStorage();
-      saveReportsToStorage([newReport, ...existingReports]);
-    } catch (saveErr) {
-      console.warn("Không thể lưu báo cáo vào bộ nhớ:", saveErr);
+    // Xác định targetId tương ứng với TargetType
+    let targetId = "";
+    if (chosenTargetType === "KnowledgeMeaning") {
+      targetId = flashcard?.id || "";
+    } else if (chosenTargetType === "BankQuestion") {
+      targetId = quizQuestion?.id || "";
+    } else if (chosenTargetType === "LearningUnit") {
+      targetId = learningUnit?.id || "";
     }
 
-    setTimeout(() => {
+    if (!targetId) {
+      toast.error("Không tìm thấy mã định danh của nội dung cần báo cáo.");
+      setIsSubmitting(false);
+      return;
+    }
+
+    try {
+      await curationApi.submitIssue({
+        targetType: chosenTargetType,
+        targetId,
+        category: selectedReason,
+        learnerFeedback: feedbackText.trim() || undefined,
+      });
+
       setIsSubmitting(false);
       setIsSubmitted(true);
       toast.success("Báo cáo của bạn đã được gửi thành công tới ban kiểm định!", {
         duration: 3500,
       });
+
       setTimeout(() => {
         setIsSubmitted(false);
         setFeedbackText("");
@@ -262,7 +231,20 @@ export function LearnerReportModal({
         });
         onSubmitSuccess?.();
       }, 1000);
-    }, 400);
+    } catch (err: unknown) {
+      setIsSubmitting(false);
+      const msg = getApiErrorMessage(err);
+      if (
+        msg &&
+        (msg.toLowerCase().includes("already reported") ||
+          msg.toLowerCase().includes("đã có") ||
+          msg.toLowerCase().includes("trùng"))
+      ) {
+        toast.error("Bạn đã có một báo cáo đang chờ xử lý cho nội dung này rồi!");
+      } else {
+        toast.error(msg || "Gửi báo cáo thất bại. Vui lòng thử lại sau.");
+      }
+    }
   };
 
   const modalTitle =
