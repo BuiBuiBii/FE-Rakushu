@@ -1,5 +1,6 @@
 import { axiosClient } from "./axios-client";
 import {
+  KnowledgeUnitDto,
   KnowledgeUnitDtoPaginatedList,
   GetKnowledgeUnitsQuery,
   CreateKnowledgeUnitRequestDto,
@@ -27,6 +28,17 @@ export const knowledgeUnitApi = {
     const response = await axiosClient.get<KnowledgeUnitDtoPaginatedList>(
       "/api/knowledge-units",
       { params }
+    );
+    return response.data;
+  },
+
+  /**
+   * GET /api/knowledge-units/{id}
+   * Retrieves a specific knowledge unit by its ID.
+   */
+  getKnowledgeUnitById: async (id: string): Promise<KnowledgeUnitDto> => {
+    const response = await axiosClient.get<KnowledgeUnitDto>(
+      `/api/knowledge-units/${id}`
     );
     return response.data;
   },
