@@ -47,6 +47,10 @@ interface ContextualPanelProps {
     learningUnitId: string
   ) => void;
   savedItemsSyncKey?: number;
+  onCaptureVideoFrame?: () => Promise<{
+    dataUrl: string;
+    timestampSeconds: number;
+  } | null>;
   className?: string;
 }
 
@@ -62,6 +66,7 @@ export function ContextualPanel({
   onSelectToken,
   onViewLearningUnitDetail,
   savedItemsSyncKey,
+  onCaptureVideoFrame,
   className,
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
@@ -813,7 +818,16 @@ export function ContextualPanel({
 
         {/* TAB 2: TRỢ LÝ AI (AI ASSISTANT TAB) */}
         {activeTab === "ai" && (
-          <ContextualAiTab activeSub={activeSub} onSeekSubtitle={onSeekSubtitle} />
+          <ContextualAiTab
+            videoId={videoId}
+            subtitles={subtitles}
+            activeSub={activeSub}
+            selectedToken={currentToken}
+            currentTime={currentTime}
+            onSeekSubtitle={onSeekSubtitle}
+            onViewLearningUnitDetail={onViewLearningUnitDetail}
+            onCaptureVideoFrame={onCaptureVideoFrame}
+          />
         )}
 
         {/* TAB 3: PHỤ ĐỀ (TRANSCRIPT LIST UI WITH CHARACTER FILTER & SYNC PLAYBACK & REPLAY ONCE) */}
