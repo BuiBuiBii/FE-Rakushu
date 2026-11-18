@@ -356,12 +356,12 @@ function renderWordTooltipContent(word: AzureWordDto): React.ReactNode {
   const syllables = word.Syllables || [];
   const weakest = phonemes.length
     ? phonemes.reduce<{ score: number; index: number }>(
-        (min, p, idx) => {
-          const s = p.AccuracyScore ?? 100;
-          return s < min.score ? { score: s, index: idx } : min;
-        },
-        { score: 101, index: 0 }
-      )
+      (min, p, idx) => {
+        const s = p.AccuracyScore ?? 100;
+        return s < min.score ? { score: s, index: idx } : min;
+      },
+      { score: 101, index: 0 }
+    )
     : null;
 
   const renderCells = (arr: AzurePhonemeDto[], title: string) => {
@@ -448,7 +448,7 @@ function extractAssessmentMetricPoints(ad: AssessmentDetailDto): {
   const pitchJson = safeJsonParse<PitchAssessmentJson>(ad.pitchSimilarityAssessmentResponse);
   const nbest = azure?.NBest?.[0];
 
-  const acc = toNum(nbest?.AccuracyScore) ?? toNum(ad.accuracyScore);
+  const acc = toNum(ad.accuracyScore) ?? toNum(nbest?.AccuracyScore);
   const fluency = toNum(nbest?.FluencyScore);
   const completeness = toNum(nbest?.CompletenessScore);
   const pron = toNum(nbest?.PronScore);
@@ -524,6 +524,21 @@ function ScoreCircleGraph({ score }: { score: number }) {
   );
 }
 
+function buildSmoothWavePath(pts: { x: number; y: number }[]): string {
+  if (pts.length === 0) return "";
+  if (pts.length === 1) return `M${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  let d = `M${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const dx = p1.x - p0.x;
+    const cx1 = p0.x + dx * 0.45;
+    const cx2 = p0.x + dx * 0.55;
+    d += ` C${cx1.toFixed(1)} ${p0.y.toFixed(1)}, ${cx2.toFixed(1)} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 function MetricsLineGraph({
   metrics,
   onHoverTooltip,
@@ -533,11 +548,12 @@ function MetricsLineGraph({
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const gradId = React.useId();
+  const barGradId = React.useId();
 
   if (metrics.length === 0) return null;
 
   const W = 420;
-  const H = 132;
+  const H = 136;
   const pl = 34;
   const pr = 26;
   const pt = 20;
@@ -563,7 +579,7 @@ function MetricsLineGraph({
     };
   });
 
-  // Build connected segments across consecutive points that have valid numeric scores
+  // Build connected smooth wave segments across consecutive points that have valid numeric scores
   const numericRuns: (typeof points)[] = [];
   let currentRun: typeof points = [];
   points.forEach((p) => {
@@ -578,18 +594,56 @@ function MetricsLineGraph({
 
   const linePaths = numericRuns
     .filter((run) => run.length > 1)
-    .map((run) =>
-      run.map((p, idx) => `${idx === 0 ? "M" : "L"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ")
-    );
+    .map((run) => buildSmoothWavePath(run));
 
   const areaPaths = numericRuns
     .filter((run) => run.length > 1)
     .map((run) => {
-      const lp = run
-        .map((p, idx) => `${idx === 0 ? "M" : "L"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-        .join(" ");
+      const lp = buildSmoothWavePath(run);
       return `${lp} L${run[run.length - 1].x.toFixed(1)} ${(pt + ch).toFixed(1)} L${run[0].x.toFixed(1)} ${(pt + ch).toFixed(1)} Z`;
     });
+
+  // Generate audio-style waveform bars interpolated smoothly across metric scores
+  const BAR_COUNT = 49;
+  const barWidth = 3.2;
+  const waveBars = Array.from({ length: BAR_COUNT }, (_, bIdx) => {
+    const t = bIdx / (BAR_COUNT - 1);
+    const x = pl + t * cw;
+    const pos = points.length <= 1 ? 0 : t * (points.length - 1);
+    const i0 = Math.floor(pos);
+    const i1 = Math.min(points.length - 1, i0 + 1);
+    const localT = pos - i0;
+
+    const p0 = points[i0];
+    const p1 = points[i1];
+    const v0 = p0.hasScore ? (p0.score as number) : 0;
+    const v1 = p1.hasScore ? (p1.score as number) : 0;
+    const hasData = p0.hasScore || p1.hasScore;
+
+    const mu = (1 - Math.cos(localT * Math.PI)) / 2;
+    const baseVal = v0 * (1 - mu) + v1 * mu;
+    const ripple =
+      Math.sin(localT * Math.PI) *
+      Math.sin(bIdx * 1.85) *
+      Math.min(9, baseVal * 0.18);
+    const barVal = hasData ? Math.max(0, Math.min(100, baseVal + ripple)) : 0;
+
+    const nearestIdx = Math.round(pos);
+    const nearestPoint = points[nearestIdx];
+    const yTop = getY(barVal);
+    const height = hasData && barVal > 0 ? Math.max(3, pt + ch - yTop) : 2;
+    const y = pt + ch - height;
+
+    return {
+      bIdx,
+      x: x - barWidth / 2,
+      y,
+      height,
+      hasData,
+      nearestIdx,
+      color: nearestPoint?.hasScore ? nearestPoint.tier.underlineColor : "#94a3b8",
+    };
+  });
 
   const gridValues = [100, 50, 0];
 
@@ -605,8 +659,12 @@ function MetricsLineGraph({
       >
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#5B8267" stopOpacity="0.24" />
+            <stop offset="0%" stopColor="#5B8267" stopOpacity="0.22" />
             <stop offset="100%" stopColor="#5B8267" stopOpacity="0.02" />
+          </linearGradient>
+          <linearGradient id={barGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#5B8267" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#5B8267" stopOpacity="0.25" />
           </linearGradient>
         </defs>
 
@@ -638,6 +696,30 @@ function MetricsLineGraph({
         {areaPaths.map((ap, i) => (
           <path key={`area-${i}`} d={ap} fill={`url(#${gradId})`} />
         ))}
+
+        {/* Audio-style Waveform Bars */}
+        {waveBars.map((bar) => {
+          const isNearHovered = hoverIdx != null && bar.nearestIdx === hoverIdx;
+          return (
+            <rect
+              key={`wb-${bar.bIdx}`}
+              x={bar.x}
+              y={bar.y}
+              width={barWidth}
+              height={bar.height}
+              rx={1.6}
+              fill={
+                !bar.hasData
+                  ? "#cbd5e1"
+                  : isNearHovered
+                    ? bar.color
+                    : `url(#${barGradId})`
+              }
+              opacity={!bar.hasData ? 0.35 : isNearHovered ? 0.9 : 0.52}
+              className="transition-all duration-150"
+            />
+          );
+        })}
 
         {linePaths.map((lp, i) => (
           <path
@@ -1420,18 +1502,21 @@ function PitchContourChart({
   );
 }
 
-function AssessmentDetailCard({
+export function AssessmentDetailCard({
   ad,
   onHoverTooltip,
 }: {
   ad: AssessmentDetailDto;
-  onHoverTooltip: (tip: TooltipState | null) => void;
+  onHoverTooltip?: (tip: TooltipState | null) => void;
 }) {
+  const [localTooltip, setLocalTooltip] = useState<TooltipState | null>(null);
+  const handleHoverTooltip = onHoverTooltip ?? setLocalTooltip;
   const totalScore = getDetailTotalScore(ad);
   const { metrics } = useMemo(() => extractAssessmentMetricPoints(ad), [ad]);
 
   return (
     <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3">
+      {!onHoverTooltip && <FloatingTooltipPortal tooltip={localTooltip} />}
       {/* Circle Graph (Điểm tổng) + Line Graph (Các chỉ số thành phần) */}
       {(isNum(totalScore) || metrics.length > 0) && (
         <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-3 flex flex-col sm:flex-row items-center gap-4">
@@ -1441,7 +1526,7 @@ function AssessmentDetailCard({
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Biểu đồ điểm thành phần
               </div>
-              <MetricsLineGraph metrics={metrics} onHoverTooltip={onHoverTooltip} />
+              <MetricsLineGraph metrics={metrics} onHoverTooltip={handleHoverTooltip} />
             </div>
           )}
         </div>
@@ -1458,7 +1543,7 @@ function AssessmentDetailCard({
         <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           Độ chính xác theo từng chữ
         </div>
-        <AzureAccuracyView detail={ad} onHoverTooltip={onHoverTooltip} />
+        <AzureAccuracyView detail={ad} onHoverTooltip={handleHoverTooltip} />
       </div>
 
       {/* Pitch Contour DTW Chart */}
@@ -1467,7 +1552,7 @@ function AssessmentDetailCard({
           <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
           <span>Đường cao độ (căn DTW)</span>
         </div>
-        <PitchContourChart detail={ad} onHoverTooltip={onHoverTooltip} />
+        <PitchContourChart detail={ad} onHoverTooltip={handleHoverTooltip} />
       </div>
     </div>
   );
@@ -1579,7 +1664,7 @@ export function RoomAssessments({
     if (!activeMember) return true;
     return Boolean(
       (myMember?.id && isSameId(activeMember.id, myMember.id)) ||
-        isSameId(activeMember.user?.id, currentUserId)
+      isSameId(activeMember.user?.id, currentUserId)
     );
   }, [activeMember, myMember?.id, currentUserId]);
 
@@ -1605,12 +1690,12 @@ export function RoomAssessments({
         const candidateMemberIds: (string | undefined)[] = mine
           ? [undefined]
           : Array.from(
-              new Set(
-                [targetMemberId, targetUserId].filter(
-                  (id): id is string => Boolean(id)
-                )
+            new Set(
+              [targetMemberId, targetUserId].filter(
+                (id): id is string => Boolean(id)
               )
-            );
+            )
+          );
 
         let effectiveMemberId: string | undefined = candidateMemberIds[0];
         let firstPageRes: AttemptWithAssessmentsDto | null = null;
@@ -2089,9 +2174,8 @@ export function RoomAssessments({
                       <Filter className="w-3.5 h-3.5 text-[#5B8267]" />
                       <span>
                         {onlyOwnRoleLines && activeRoleId
-                          ? `Câu thoại của ${isMine ? "bạn" : activeMemberName}${
-                              activeRoleName ? ` (${activeRoleName})` : ""
-                            }`
+                          ? `Câu thoại của ${isMine ? "bạn" : activeMemberName}${activeRoleName ? ` (${activeRoleName})` : ""
+                          }`
                           : "Tất cả câu thoại"}
                       </span>
                     </span>
@@ -2288,10 +2372,10 @@ export async function fetchAttemptAssessmentsWithFallback(
   const candidateMemberIds: (string | undefined)[] = mine
     ? [undefined]
     : Array.from(
-        new Set(
-          [targetMemberId, targetUserId].filter((id): id is string => Boolean(id))
-        )
-      );
+      new Set(
+        [targetMemberId, targetUserId].filter((id): id is string => Boolean(id))
+      )
+    );
 
   let effectiveMemberId: string | undefined = candidateMemberIds[0];
   let firstPageRes: AttemptWithAssessmentsDto | null = null;
@@ -2504,7 +2588,7 @@ export function useSessionAssessments({
       .map((member) => {
         const mine = Boolean(
           (myMember?.id && isSameId(member.id, myMember.id)) ||
-            isSameId(member.user?.id, currentUserId)
+          isSameId(member.user?.id, currentUserId)
         );
         const attemptId =
           memberAttemptMap.get(member.id) || (mine ? myAttempt?.id || "" : "");

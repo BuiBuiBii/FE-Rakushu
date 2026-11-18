@@ -6,6 +6,7 @@ import {
   GetShadowingAttemptParams,
   GetShadowingAttemptAssessmentsParams,
   CreateAttemptDetailRequestDto,
+  ReevaluateAssessmentRequestDto,
 } from "@/types/shadowing-attempt";
 
 
@@ -73,6 +74,25 @@ export const shadowingAttemptApi = {
   ): Promise<string> => {
     const response = await axiosClient.post<string>(
       `/api/shadowing-sessions/${sessionId}/attempts/${attemptId}/details`,
+      data
+    );
+    return response.data;
+  },
+
+  /**
+   * POST /api/shadowing-sessions/{sessionId}/attempts/{attemptId}/assessments
+   * Curator
+   * Creates a CuratorReevaluation assessment from the updated details (scores 0-100, feedback required)
+   * and the overall feedback. Details not sent are copied from the latest assessment. An attempt can have at most 2 assessments.
+   * Returns: newly created assessmentId (uuid string)
+   */
+  reevaluateShadowingAssessment: async (
+    sessionId: string,
+    attemptId: string,
+    data: ReevaluateAssessmentRequestDto
+  ): Promise<string> => {
+    const response = await axiosClient.post<string>(
+      `/api/shadowing-sessions/${sessionId}/attempts/${attemptId}/assessments`,
       data
     );
     return response.data;

@@ -17,6 +17,7 @@ import {
   Users,
   LogOut,
   HelpCircle,
+  Users2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
@@ -72,6 +73,14 @@ export function CuratorSidebar() {
       href: "/curator/speakers",
       icon: Users,
       isActive: pathname.startsWith("/curator/speakers"),
+    },
+    {
+      id: "shadowing",
+      label: "Quản lý phòng luyện nói",
+      shortLabel: "Luyện nói",
+      href: "/curator/shadowing",
+      icon: Users2,
+      isActive: pathname.startsWith("/curator/shadowing"),
     },
     {
       id: "reports",

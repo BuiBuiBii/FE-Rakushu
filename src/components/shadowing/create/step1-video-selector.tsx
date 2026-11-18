@@ -74,13 +74,6 @@ export function Step1VideoSelector({
             </p>
           </div>
         </div>
-
-        {selectedVideo && (
-          <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
-            <Check className="w-3.5 h-3.5" />
-            <span>Đã chọn</span>
-          </span>
-        )}
       </div>
 
       {/* Source Toggle & Search */}

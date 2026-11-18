@@ -55,6 +55,8 @@ interface RoomTimelineLinesProps {
   isLoadingAssessments?: boolean;
   onRefreshAssessments?: () => void;
   onPlayAudioUrl?: (url: string, who: string, text?: string | null) => void;
+  filterMode?: string;
+  onFilterModeChange?: (mode: string) => void;
 }
 
 export function RoomTimelineLines({
@@ -74,12 +76,23 @@ export function RoomTimelineLines({
   isLoadingAssessments = false,
   onRefreshAssessments,
   onPlayAudioUrl,
+  filterMode: controlledFilterMode,
+  onFilterModeChange,
 }: RoomTimelineLinesProps) {
   const currentLineRef = useRef<HTMLDivElement | null>(null);
   const prevCompletedRef = useRef<boolean>(false);
 
-  const [filterMode, setFilterMode] = useState<string>("all");
+  const [internalFilterMode, setInternalFilterMode] = useState<string>("all");
+  const filterMode = controlledFilterMode ?? internalFilterMode;
+  const setFilterMode = (mode: string) => {
+    setInternalFilterMode(mode);
+    onFilterModeChange?.(mode);
+  };
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedLineId(null);
+  }, [controlledFilterMode]);
 
   useEffect(() => {
     if (currentLineRef.current) {
@@ -638,9 +651,9 @@ export function RoomTimelineLines({
                           );
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <Mic className="w-3 h-3" />
+                      <Mic className="w-3 h-3 shrink-0" />
                       <span>Bản thu của {ownerMember?.user?.fullName || "thành viên"}</span>
                     </button>
                   )}
@@ -651,9 +664,9 @@ export function RoomTimelineLines({
                       e.stopPropagation();
                       onPlayLine(line, "orig");
                     }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Volume2 className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                    <Volume2 className="w-3 h-3 shrink-0 text-slate-500 dark:text-slate-400" />
                     <span>{line.audioUrl ? "Âm thanh mẫu" : "Đoạn video gốc"}</span>
                   </button>
 
@@ -664,10 +677,10 @@ export function RoomTimelineLines({
                         e.stopPropagation();
                         setSelectedLineId(line.id);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-[#5B8267]/40 bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:text-[#78A885] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-[#5B8267]/40 bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:text-[#78A885] transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <span>Chi tiết</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
+                      <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                     </button>
                   )}
                 </div>

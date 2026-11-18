@@ -81,6 +81,8 @@ export default function CreateShadowingSessionPage() {
   const [materials, setMaterials] = useState<ShadowingMaterialDto[]>([]);
   const [selectedMaterial, setSelectedMaterial] =
     useState<ShadowingMaterialDto | null>(null);
+  const [editingMaterial, setEditingMaterial] =
+    useState<ShadowingMaterialDto | null>(null);
   const [isLoadingMaterials, setIsLoadingMaterials] = useState(false);
 
   // Step 3: Creating Session
@@ -118,6 +120,7 @@ export default function CreateShadowingSessionPage() {
   const handleSelectVideo = async (video: LearnerVideoItem | null) => {
     setSelectedVideo(video);
     setSelectedMaterial(null);
+    setEditingMaterial(null);
     setSegments([]);
     setSpeakers([]);
     setMaterials([]);
@@ -313,7 +316,7 @@ export default function CreateShadowingSessionPage() {
     [selectedVideo]
   );
 
-  // If the currently selected material was deleted from the list, return right card to Step 2
+  // If the currently selected or edited material was deleted from the list, clear it
   useEffect(() => {
     if (
       selectedMaterial &&
@@ -322,7 +325,14 @@ export default function CreateShadowingSessionPage() {
     ) {
       setSelectedMaterial(null);
     }
-  }, [materials, selectedMaterial, isLoadingMaterials]);
+    if (
+      editingMaterial &&
+      !isLoadingMaterials &&
+      !materials.some((m) => m.id === editingMaterial.id)
+    ) {
+      setEditingMaterial(null);
+    }
+  }, [materials, selectedMaterial, editingMaterial, isLoadingMaterials]);
 
   // Create Session (+ optional email invitations) Handler
   const handleCreateSession = async (data: {
@@ -442,16 +452,6 @@ export default function CreateShadowingSessionPage() {
         </nav>
       </div>
 
-      {/* Page Title */}
-      <div className="space-y-0.5">
-        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-          Tạo phòng Luyện nói phân vai
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Cắt đoạn hội thoại từ video bài học và tạo phòng để cùng luyện tập
-        </p>
-      </div>
-
       {/* Main Form Grid: Left (4 cols) Step 1 + Existing Materials (4/page); Right (8 cols) Step 2; Step 3 Pop-up */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Cột 1 (Bên trái): Chọn video + Các trích đoạn đã có (phân trang 4 trích đoạn/trang) */}
@@ -468,9 +468,16 @@ export default function CreateShadowingSessionPage() {
             speakers={speakers}
             materials={materials}
             selectedMaterialId={selectedMaterial?.id || null}
+            editingMaterialId={editingMaterial?.id || null}
             onSelectMaterial={(mat) => {
               setCreateSessionError(null);
+              setEditingMaterial(null);
               setSelectedMaterial(mat);
+            }}
+            onEditMaterial={(mat) => {
+              setCreateSessionError(null);
+              setSelectedMaterial(null);
+              setEditingMaterial(mat);
             }}
             onRefreshMaterials={() =>
               selectedVideo && fetchMaterials(selectedVideo.id)
@@ -479,7 +486,7 @@ export default function CreateShadowingSessionPage() {
           />
         </div>
 
-        {/* Cột 2 (Bên phải): Hiển thị Bước 3 (Thiết lập phòng & mời email) khi đã chọn trích đoạn, ngược lại hiển thị Bước 2 (Tạo trích đoạn) */}
+        {/* Cột 2 (Bên phải): Hiển thị Bước 3 (Thiết lập phòng & mời email) khi đã chọn trích đoạn, ngược lại hiển thị Bước 2 (Tạo / Cập nhật trích đoạn) */}
         <div className="lg:col-span-8">
           {selectedMaterial ? (
             <Step3SessionCreator
@@ -505,6 +512,8 @@ export default function CreateShadowingSessionPage() {
               existingMaterialNames={materials
                 .map((m) => m.name || "")
                 .filter(Boolean)}
+              editingMaterial={editingMaterial}
+              onCancelEdit={() => setEditingMaterial(null)}
               onRefreshMaterials={() =>
                 selectedVideo && fetchMaterials(selectedVideo.id)
               }
