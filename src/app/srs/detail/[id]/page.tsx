@@ -45,6 +45,8 @@ import {
 } from "@/lib/srs-word-history";
 import {
   formatVideoLessonTitle,
+  batchGetVideoMedia,
+  getVideoMediaInfo,
   batchGetVideoThumbnails,
 } from "@/services/video-thumbnail-service";
 import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
@@ -138,20 +140,27 @@ export default function SrsWordDetailPage() {
           )
         );
         if (videoIds.length > 0) {
-          batchGetVideoThumbnails(videoIds).then((thumbMap) => {
+          batchGetVideoMedia(videoIds).then((mediaMap) => {
             if (isCancelled) return;
             setWord((prev) => {
               if (!prev) return prev;
               const updatedClips = prev.videoClips?.map((c) => ({
                 ...c,
                 videoThumbnail:
-                  (c.videoId && thumbMap[c.videoId]) ||
-                  thumbMap[prev.videoId] ||
+                  (c.videoId && mediaMap[c.videoId]?.thumbnailUrl) ||
+                  mediaMap[prev.videoId]?.thumbnailUrl ||
                   c.videoThumbnail,
+                videoUrl:
+                  (c.videoId && mediaMap[c.videoId]?.videoUrl) ||
+                  mediaMap[prev.videoId]?.videoUrl ||
+                  c.videoUrl,
               }));
               return {
                 ...prev,
-                videoThumbnail: thumbMap[prev.videoId] || prev.videoThumbnail,
+                videoThumbnail:
+                  mediaMap[prev.videoId]?.thumbnailUrl || prev.videoThumbnail,
+                videoUrl:
+                  mediaMap[prev.videoId]?.videoUrl || prev.videoUrl,
                 videoClips: updatedClips || prev.videoClips,
               };
             });
@@ -306,6 +315,41 @@ export default function SrsWordDetailPage() {
 
   const activeClip = availableClips[selectedClipIndex] || availableClips[0];
   const lessonInfo = formatVideoLessonTitle(activeClip?.videoTitle || word?.videoTitle);
+
+  // Tự động nạp hoặc làm mới videoUrl S3 cho clip bài học đang được chọn
+  useEffect(() => {
+    const vid = activeClip?.videoId;
+    if (!vid || vid === "default-video" || vid.startsWith("mock-")) return;
+    if (activeClip.videoUrl && activeClip.videoUrl.trim().length > 0) return;
+
+    let isSubscribed = true;
+    getVideoMediaInfo(vid).then((info) => {
+      if (!isSubscribed || !info.videoUrl) return;
+      setWord((prev) => {
+        if (!prev) return prev;
+        const updated = prev.videoClips?.map((c) =>
+          c.videoId === vid
+            ? {
+                ...c,
+                videoUrl: info.videoUrl || c.videoUrl,
+                videoThumbnail: info.thumbnailUrl || c.videoThumbnail,
+              }
+            : c
+        );
+        return {
+          ...prev,
+          videoUrl: prev.videoId === vid ? info.videoUrl : prev.videoUrl,
+          videoThumbnail:
+            prev.videoId === vid ? info.thumbnailUrl : prev.videoThumbnail,
+          videoClips: updated || prev.videoClips,
+        };
+      });
+    });
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [activeClip?.videoId, activeClip?.videoUrl]);
 
   // Chuẩn bị dữ liệu cho biểu đồ đường (sắp xếp từ quá khứ đến hiện tại)
   const graphPoints = useMemo(() => {
