@@ -1058,7 +1058,7 @@ export default function SrsWordDetailPage() {
 
                   return (
                     <div
-                      className="absolute pointer-events-none z-30 px-3 py-1.5 rounded-xl bg-slate-900/95 dark:bg-slate-800/95 text-white text-[11px] shadow-xl backdrop-blur-xs space-y-0.5 border border-slate-700/80 transition-all duration-150 ease-out"
+                      className="absolute pointer-events-none z-30 px-2.5 py-1.5 rounded-xl bg-slate-900/95 dark:bg-slate-800/95 text-white text-[11px] shadow-xl backdrop-blur-xs border border-slate-700/80 transition-all duration-150 ease-out whitespace-nowrap space-y-0.5"
                       style={{
                         left: `${xPercent}%`,
                         top: `${yPercent}%`,
@@ -1067,16 +1067,17 @@ export default function SrsWordDetailPage() {
                     >
                       <div className="flex items-center gap-1.5 font-bold">
                         <span>{activePt.label}</span>
-                        <span className="font-mono text-emerald-400">
-                          {activePt.displayValue}
+                        <span className="text-[9.5px] text-slate-400 font-mono font-normal">
+                          • {activePt.date}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-300 line-clamp-1 max-w-[200px]">
-                        {activePt.note}
-                      </p>
-                      <p className="text-[9px] text-slate-400 font-mono">
-                        {activePt.date}
-                      </p>
+                      <div className="text-[11px] font-mono font-bold text-emerald-400">
+                        {chartMetric === "interval"
+                          ? `Giãn cách: ${activePt.displayValue}`
+                          : chartMetric === "quality"
+                          ? `Đánh giá: ${activePt.displayValue}`
+                          : `Chuỗi đúng: ${activePt.displayValue}`}
+                      </div>
                     </div>
                   );
                 })()}
@@ -1163,9 +1164,6 @@ export default function SrsWordDetailPage() {
                                     : isFlashcard
                                     ? "Ôn Flashcard"
                                     : "Khởi tạo từ Video")}
-                              </span>
-                              <span className="text-[10px] text-slate-400 font-mono">
-                                {formatHistoryDate(ev.timestamp)}
                               </span>
                             </div>
 
@@ -1263,9 +1261,16 @@ export default function SrsWordDetailPage() {
                         </div>
                       </div>
 
-                      {/* PHẦN XỔ XUỐNG Ở TRONG THẺ: Hiển thị giải thích tự nhiên, dễ hiểu */}
-                      {isExpanded && (
-                        <div className="mt-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-700/60 space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
+                      {/* PHẦN XỔ XUỐNG Ở TRONG THẺ: Mở ra nhẹ nhàng với CSS Grid transition */}
+                      <div
+                        className={cn(
+                          "grid transition-all duration-300 ease-out",
+                          isExpanded
+                            ? "grid-rows-[1fr] opacity-100 mt-2.5 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/60"
+                            : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                        )}
+                      >
+                        <div className="overflow-hidden space-y-2">
                           {/* Câu giải thích ngữ cảnh tự nhiên */}
                           <p className="text-[11.5px] text-slate-800 dark:text-slate-100 leading-relaxed font-medium">
                             {isQuiz ? (
@@ -1285,7 +1290,7 @@ export default function SrsWordDetailPage() {
                                 </>
                               ) : (ev.quality ?? 3) === 3 ? (
                                 <>
-                                  Bạn đánh giá từ này <b className="text-amber-600 dark:text-amber-400">khá khó nhớ</b>. Khoảng cách ôn tập được điều chỉnh nhẹ lên <b>{ev.newIntervalDays} ngày</b> để bạn sớm ôn lại.
+                                  Bạn đánh giá từ này <b className="text-amber-600 dark:text-amber-400">khá khó nhớ</b>. Thuật toán SM-2 ghi nhận bạn vẫn nhớ được từ nên chuyển sang mốc ôn tiếp theo (<b>{ev.newIntervalDays} ngày</b>), đồng thời hạ hệ số giãn cách để các lần sau bạn được ôn lại gần hơn.
                                 </>
                               ) : (
                                 <>
@@ -1307,7 +1312,7 @@ export default function SrsWordDetailPage() {
                                   : (ev.quality ?? 3) === 4
                                   ? "Nhớ tốt"
                                   : (ev.quality ?? 3) === 3
-                                  ? "Do dự"
+                                  ? "Do dự / Khó"
                                   : "Quên"}
                               </span>
                             </div>
@@ -1324,47 +1329,48 @@ export default function SrsWordDetailPage() {
                               </span>
                             </div>
                           </div>
-                          <div className="flex items-center gap-3 text-[10px] text-slate-400 flex-wrap pt-0.5">
-                            <span>
-                              Nguồn:{" "}
-                              <b className="text-slate-600 dark:text-slate-300">
-                                {isQuiz
-                                  ? "Bài kiểm tra Quiz"
-                                  : isFlashcard
-                                  ? "Flashcard ngữ cảnh"
-                                  : "Lưu từ video bài học"}
-                              </b>
-                            </span>
-                            <span>
-                              Thời điểm:{" "}
-                              <b className="text-slate-600 dark:text-slate-300 font-mono">
-                                {formatHistoryDate(ev.timestamp)}
-                              </b>
-                            </span>
+
+                          <div className="flex items-center justify-between text-[10px] text-slate-400 flex-wrap gap-2 pt-1">
+                            <div className="flex items-center gap-3">
+                              <span>
+                                Nguồn:{" "}
+                                <b className="text-slate-600 dark:text-slate-300">
+                                  {isQuiz
+                                    ? "Bài kiểm tra Quiz"
+                                    : isFlashcard
+                                    ? "Flashcard ngữ cảnh"
+                                    : "Lưu từ video bài học"}
+                                </b>
+                              </span>
+                              <span>
+                                Thời điểm:{" "}
+                                <b className="text-slate-600 dark:text-slate-300 font-mono">
+                                  {formatHistoryDate(ev.timestamp)}
+                                </b>
+                              </span>
+                            </div>
+
+                            {(isQuiz || isFlashcard) && ev.sessionId && (
+                              <Link
+                                href={
+                                  isQuiz
+                                    ? `/srs/history?tab=quiz&attemptId=${encodeURIComponent(
+                                        ev.sessionId
+                                      )}`
+                                    : `/srs/history?tab=flashcard&sessionId=${encodeURIComponent(
+                                        ev.sessionId
+                                      )}`
+                                }
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-white dark:bg-slate-900 border border-[#5B8267]/35 text-[#5B8267] dark:text-emerald-400 hover:bg-[#5B8267] hover:text-white transition-colors ml-auto"
+                              >
+                                {isQuiz ? "Xem bài Quiz" : "Xem phiên Flashcard"}
+                                <ChevronRight className="w-3 h-3" />
+                              </Link>
+                            )}
                           </div>
                         </div>
-                      )}
-
-                      {(isQuiz || isFlashcard) && ev.sessionId && (
-                        <div className="mt-2 pl-10 sm:pl-[42px]">
-                          <Link
-                            href={
-                              isQuiz
-                                ? `/srs/history?tab=quiz&attemptId=${encodeURIComponent(
-                                    ev.sessionId
-                                  )}`
-                                : `/srs/history?tab=flashcard&sessionId=${encodeURIComponent(
-                                    ev.sessionId
-                                  )}`
-                            }
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-[#5B8267]/35 text-[#5B8267] dark:text-emerald-400 hover:bg-[#5B8267] hover:text-white transition-colors"
-                          >
-                            {isQuiz ? "Xem bài Quiz" : "Xem phiên Flashcard"}
-                            <ChevronRight className="w-3 h-3" />
-                          </Link>
-                        </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}
