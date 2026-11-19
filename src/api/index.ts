@@ -28,6 +28,7 @@ export * from "./shadowing-invitation.api";
 export * from "./shadowing-member.api";
 export * from "./shadowing-attempt.api";
 export * from "./assistant.api";
+export * from "./system-configuration.api";
 
 
 
