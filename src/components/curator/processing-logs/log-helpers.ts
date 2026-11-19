@@ -1,0 +1,161 @@
+import {
+  ProcessingJobLogDetail,
+  ProcessingJobTargetType,
+  ProcessingJobType,
+} from "@/types/processing-job-log";
+
+export type DiagramViewMode = "dag" | "timeline" | "matrix";
+
+export type LogDerivedState = "success" | "failed" | "running";
+
+export const PROCESSING_TARGET_TYPES: ProcessingJobTargetType[] = [
+  "Video",
+  "ShadowingMaterial",
+  "ShadowingAttemptDetail",
+];
+
+export const PROCESSING_JOB_TYPES: ProcessingJobType[] = [
+  "YoutubeImport",
+  "LanguageModeration",
+  "ContentModeration",
+  "Transcription",
+  "Nlp",
+  "Translation",
+  "LearningUnitMatching",
+  "ShadowingAudioClip",
+  "ShadowingAudioNormalization",
+  "PronunciationAssessment",
+  "PitchAssessment",
+];
+
+export const JOB_TYPE_LABELS: Record<ProcessingJobType, string> = {
+  YoutubeImport: "Nhập từ YouTube",
+  LanguageModeration: "Kiểm duyệt ngôn ngữ",
+  ContentModeration: "Kiểm duyệt nội dung",
+  Transcription: "Tạo phụ đề ASR",
+  Nlp: "Phân tích ngữ pháp NLP",
+  Translation: "Dịch nghĩa",
+  LearningUnitMatching: "Khớp đơn vị học liệu",
+  ShadowingAudioClip: "Cắt âm thanh Shadowing",
+  ShadowingAudioNormalization: "Chuẩn hóa âm lượng",
+  PronunciationAssessment: "Chấm điểm phát âm",
+  PitchAssessment: "Đánh giá ngữ điệu Pitch",
+};
+
+export const TARGET_TYPE_LABELS: Record<ProcessingJobTargetType, string> = {
+  Video: "Video bài học",
+  ShadowingMaterial: "Học liệu Shadowing",
+  ShadowingAttemptDetail: "Lượt luyện nói Shadowing",
+};
+
+export function getLogState(log: ProcessingJobLogDetail): LogDerivedState {
+  if (log.isFailed) return "failed";
+  if (log.isSuccess) return "success";
+  return "running";
+}
+
+export function formatLogTimestamp(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+export function getDurationMs(
+  startAt?: string | null,
+  endAt?: string | null
+): number | null {
+  if (!startAt || !endAt) return null;
+  const start = new Date(startAt).getTime();
+  const end = new Date(endAt).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
+  return end - start;
+}
+
+export function formatDuration(ms: number | null): string {
+  if (ms === null) return "Đang chạy...";
+  if (ms < 1000) return `${ms}ms`;
+  const sec = ms / 1000;
+  if (sec < 60) return `${sec.toFixed(2)}s`;
+  const mins = Math.floor(sec / 60);
+  const remSec = (sec % 60).toFixed(1);
+  return `${mins}m ${remSec}s`;
+}
+
+export function formatMaybeJson(raw?: string | null): string {
+  if (!raw || !raw.trim()) return "";
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
+    (trimmed.startsWith("[") && trimmed.endsWith("]"))
+  ) {
+    try {
+      return JSON.stringify(JSON.parse(trimmed), null, 2);
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+export interface PipelineChainGroup {
+  key: string;
+  targetType: ProcessingJobTargetType;
+  targetId: string;
+  logs: ProcessingJobLogDetail[];
+  /** Các bước được gom theo từng cột `sequence` để vẽ DAG trái -> phải */
+  columns: Array<{
+    sequence: number;
+    items: ProcessingJobLogDetail[];
+  }>;
+}
+
+export function buildPipelineChains(
+  logs: ProcessingJobLogDetail[]
+): PipelineChainGroup[] {
+  const byTarget = new Map<string, ProcessingJobLogDetail[]>();
+
+  for (const log of logs) {
+    const key = `${log.targetType}::${log.targetId}`;
+    const list = byTarget.get(key) || [];
+    list.push(log);
+    byTarget.set(key, list);
+  }
+
+  const chains: PipelineChainGroup[] = [];
+
+  for (const [key, items] of Array.from(byTarget.entries())) {
+    const sorted = [...items].sort((a, b) => {
+      if (a.sequence !== b.sequence) return a.sequence - b.sequence;
+      return new Date(a.startAt).getTime() - new Date(b.startAt).getTime();
+    });
+
+    const colMap = new Map<number, ProcessingJobLogDetail[]>();
+    for (const item of sorted) {
+      const col = colMap.get(item.sequence) || [];
+      col.push(item);
+      colMap.set(item.sequence, col);
+    }
+
+    const columns = Array.from(colMap.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([sequence, colItems]) => ({ sequence, items: colItems }));
+
+    chains.push({
+      key,
+      targetType: sorted[0].targetType,
+      targetId: sorted[0].targetId,
+      logs: sorted,
+      columns,
+    });
+  }
+
+  return chains;
+}

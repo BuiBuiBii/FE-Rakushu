@@ -13,6 +13,7 @@ import {
   Activity,
   Receipt,
   LogOut,
+  Workflow,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
@@ -68,6 +69,14 @@ export function AdminSidebar() {
       href: "/admin/system",
       icon: Activity,
       isActive: pathname.startsWith("/admin/system"),
+    },
+    {
+      id: "processing-logs",
+      label: "Nhật ký xử lý Job",
+      shortLabel: "Job Logs",
+      href: "/admin/processing-logs",
+      icon: Workflow,
+      isActive: pathname.startsWith("/admin/processing-logs"),
     },
   ];
 
