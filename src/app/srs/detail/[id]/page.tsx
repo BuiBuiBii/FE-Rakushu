@@ -775,13 +775,13 @@ export default function SrsWordDetailPage() {
                   </div>
                 </div>
 
-                {/* Bộ chuyển đổi metric xem biến thiên (giao diện thân thiện cho người học) */}
-                <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
+                {/* Bộ chuyển đổi metric xem biến thiên (giao diện thân thiện cho người học, hỗ trợ cuộn ngang mượt mà trên mobile) */}
+                <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-[10px] font-bold overflow-x-auto scrollbar-none max-w-full">
                   <button
                     type="button"
                     onClick={() => setChartMetric("interval")}
                     className={cn(
-                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
+                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap",
                       chartMetric === "interval"
                         ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -794,7 +794,7 @@ export default function SrsWordDetailPage() {
                     type="button"
                     onClick={() => setChartMetric("quality")}
                     className={cn(
-                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
+                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap",
                       chartMetric === "quality"
                         ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -807,7 +807,7 @@ export default function SrsWordDetailPage() {
                     type="button"
                     onClick={() => setChartMetric("repetition")}
                     className={cn(
-                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
+                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap",
                       chartMetric === "repetition"
                         ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
