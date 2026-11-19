@@ -596,47 +596,49 @@ export default function SrsWordDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch shrink-0">
               {/* Ô 1: TỪ VỰNG & CÁC VIDEO NGỮ CẢNH BÀI HỌC */}
               <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col gap-2 h-[295px] max-h-[295px]">
-                {/* Phần Đầu: Kanji + Loa ngang hàng, Nghĩa, Badge trạng thái */}
-                <div className="space-y-1 shrink-0">
-                  {/* Hàng 1: Kanji giảm cỡ vừa vặn + Loa phát âm nằm ngay ngang hàng */}
-                  <div className="flex items-center gap-2 min-w-0">
-                    <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
-                      {word.word}
-                    </h1>
-                    <button
-                      type="button"
-                      onClick={handleSpeak}
-                      className="w-6 h-6 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-emerald-500/20 dark:text-emerald-400 dark:hover:bg-emerald-600 dark:hover:text-white flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0"
-                      title="Nghe phát âm tiếng Nhật chuẩn"
-                    >
-                      <Volume2 className="w-3 h-3" />
-                    </button>
+                {/* Phần Đầu: Kanji + Loa bên trái, Badge trạng thái góc trên bên phải, Nghĩa tiếng Việt thông thoáng */}
+                <div className="space-y-1.5 shrink-0">
+                  {/* Hàng 1: Kanji + Loa phát âm bên trái, Badge trạng thái đưa lên góc bên phải */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                        {word.word}
+                      </h1>
+                      <button
+                        type="button"
+                        onClick={handleSpeak}
+                        className="w-6 h-6 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-emerald-500/20 dark:text-emerald-400 dark:hover:bg-emerald-600 dark:hover:text-white flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0"
+                        title="Nghe phát âm tiếng Nhật chuẩn"
+                      >
+                        <Volume2 className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    {/* Badge trạng thái đưa lên góc bên phải */}
+                    <div className="shrink-0">
+                      {word.status === "Suspended" ? (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                          <Ban className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                          <span>Tạm hoãn</span>
+                        </span>
+                      ) : isLeech ? (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap">
+                          <Flame className="w-2.5 h-2.5 fill-current shrink-0" />
+                          <span>Cần củng cố ({intervalDays} ngày)</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
+                          <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                          <span>{word.dueText || `Đang học (${reps} lần đúng • ${intervalDays} ngày)`}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Hàng 2: Nghĩa tiếng Việt */}
-                  <p className="text-xs text-slate-600 dark:text-slate-300 font-medium line-clamp-1">
+                  {/* Hàng 2: Nghĩa tiếng Việt có khoảng cách rộng rãi, thông thoáng với Kanji */}
+                  <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 font-medium leading-relaxed line-clamp-1">
                     {word.meaning}
                   </p>
-
-                  {/* Hàng 3: Badge trạng thái đưa xuống dưới, có whitespace-nowrap để KHÔNG BAO GIỜ bị xuống dòng */}
-                  <div className="pt-0.5">
-                    {word.status === "Suspended" ? (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                        <Ban className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                        <span>Tạm hoãn</span>
-                      </span>
-                    ) : isLeech ? (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap">
-                        <Flame className="w-2.5 h-2.5 fill-current shrink-0" />
-                        <span>Cần củng cố ({intervalDays} ngày)</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
-                        <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
-                        <span>{word.dueText || `Đang học (${reps} lần đúng • ${intervalDays} ngày)`}</span>
-                      </span>
-                    )}
-                  </div>
                 </div>
 
                 {/* Danh sách Các video bài học chứa từ này: tự động co giãn lấp đầy chiều cao, không bị thừa khoảng trắng */}
