@@ -326,6 +326,9 @@ function CuratorStudioWorkspaceContent() {
   const videoId = (params?.id as string) || "v1";
   const timestampParam = searchParams ? searchParams.get("t") : null;
   const tabParam = searchParams ? searchParams.get("tab") : null;
+  const rawReturnTo = searchParams ? searchParams.get("returnTo") : null;
+  const safeReturnTo =
+    rawReturnTo && rawReturnTo.startsWith("/curator/") ? rawReturnTo : null;
 
   // Data & loading states
   const [video, setVideo] = useState<StudioVideo | null>(null);
@@ -3341,6 +3344,7 @@ function CuratorStudioWorkspaceContent() {
       {/* ── Video Header & Learner Info Banner Component ── */}
       <VideoHeaderBanner
         video={video}
+        returnTo={safeReturnTo}
         hasUnsavedChanges={hasUnsavedChanges}
         isAligningAi={isAligningAi}
         completionInfo={completionInfo}

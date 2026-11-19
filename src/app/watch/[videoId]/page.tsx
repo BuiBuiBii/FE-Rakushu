@@ -966,24 +966,28 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       />
 
       {/* 4. Pop-up Chi tiết Đơn vị Học tập (Learning Unit Modal) - Trang riêng của Learner không có fallback data */}
-      {viewingLearningUnit && (
-        <LearnerLearningUnitModal
-          isOpen={!!viewingLearningUnit}
-          onClose={() => setViewingLearningUnit(null)}
-          videoId={params.videoId}
-          segmentId={viewingLearningUnit.segmentId}
-          learningUnitId={viewingLearningUnit.learningUnitId}
-          onSavedStateChange={() => setSavedItemsSyncKey((prev) => prev + 1)}
-          timestampStr={(() => {
-            const matchedSub = transcriptSubtitles.find((s) => s.id === viewingLearningUnit.segmentId);
-            const timeSec = matchedSub?.timeInSeconds ?? currentTime;
-            const hrs = Math.floor(timeSec / 3600);
-            const mins = Math.floor((timeSec % 3600) / 60);
-            const secs = Math.floor(timeSec % 60);
-            return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-          })()}
-        />
-      )}
+      {viewingLearningUnit && (() => {
+        const matchedSub = transcriptSubtitles.find((s) => s.id === viewingLearningUnit.segmentId);
+        const timeSec = matchedSub?.timeInSeconds ?? currentTime;
+        const hrs = Math.floor(timeSec / 3600);
+        const mins = Math.floor((timeSec % 3600) / 60);
+        const secs = Math.floor(timeSec % 60);
+        const timestampStr = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
+        return (
+          <LearnerLearningUnitModal
+            isOpen={!!viewingLearningUnit}
+            onClose={() => setViewingLearningUnit(null)}
+            videoId={params.videoId}
+            segmentId={viewingLearningUnit.segmentId}
+            learningUnitId={viewingLearningUnit.learningUnitId}
+            sentenceJp={matchedSub?.japanese}
+            subtitleVn={matchedSub?.vietnamese}
+            onSavedStateChange={() => setSavedItemsSyncKey((prev) => prev + 1)}
+            timestampStr={timestampStr}
+          />
+        );
+      })()}
 
       <Toaster position="top-center" />
     </div>

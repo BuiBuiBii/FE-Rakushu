@@ -1,4 +1,4 @@
-export type TargetType = "LearningUnit" | "KnowledgeMeaning" | "BankQuestion";
+export type TargetType = "TranscriptSegment" | "LearningUnit" | "BankQuestion";
 
 export type ReportStatus = "Pending" | "InReview" | "Resolved" | "Dismissed";
 
@@ -52,16 +52,45 @@ export interface BankQuestionContextDto {
   expression: string | null;
   reading: string | null;
   meaning: string | null;
+  isActive?: boolean;
+}
+
+export interface CurationTargetSnapshotDto {
+  targetType: TargetType | string;
+  questionTitle?: string | null;
+  questionTypeCode?: string | null;
+  answers?: Array<string | QuestionAnswerOption>;
+  answersJson?: string | null;
+  correctAnswer?: string | null;
+  explanation?: string | null;
+  videoId?: string | null;
+  videoTitle?: string | null;
+  startTimeSeconds?: number | null;
+  endTimeSeconds?: number | null;
+  originalSentenceJp?: string | null;
+  subtitleVn?: string | null;
+  targetToken?: string | null;
+  startTokenIndex?: number | null;
+  endTokenIndex?: number | null;
+  expression?: string | null;
+  reading?: string | null;
+  meaning?: string | null;
 }
 
 export interface VideoLearningUnitContextDto {
   learningUnitId: string;
   videoId: string;
   videoTitle: string;
+  videoUrl?: string | null;
   videoThumbnail?: string | null;
+  videoDurationSeconds?: number;
   videoDurationFormatted: string | null;
   videoTimestamp: number;
   videoTimestampFormatted: string;
+  startTimeSeconds?: number;
+  endTimeSeconds?: number;
+  startTokenIndex?: number;
+  endTokenIndex?: number;
   adjustedTimestamp?: number;
   adjustedTimestampFormatted?: string;
   originalSubtitleJp: string;
@@ -99,6 +128,31 @@ export interface CuratorReportDetailDto {
   questionContext: BankQuestionContextDto | null;
   videoContext: VideoLearningUnitContextDto | null;
   meaningContext: MeaningContextDto | null;
+  reportedSnapshot?: CurationTargetSnapshotDto | null;
+}
+
+export interface LearnerTargetContextDto {
+  questionTitle?: string | null;
+  questionTypeCode?: string | null;
+  answers?: Array<string | QuestionAnswerOption>;
+  answersJson?: string | null;
+  correctAnswer?: string | null;
+  explanation?: string | null;
+  videoId?: string | null;
+  videoTitle?: string | null;
+  videoUrl?: string | null;
+  videoTimestampFormatted?: string | null;
+  startTimeSeconds?: number | null;
+  endTimeSeconds?: number | null;
+  originalSentenceJp?: string | null;
+  subtitleVn?: string | null;
+  targetToken?: string | null;
+  startTokenIndex?: number | null;
+  endTokenIndex?: number | null;
+  expression?: string | null;
+  reading?: string | null;
+  meaning?: string | null;
+  isActive?: boolean | null;
 }
 
 export interface LearnerIssueHistoryDto {
@@ -109,9 +163,13 @@ export interface LearnerIssueHistoryDto {
   category: string;
   learnerFeedback: string | null;
   createdAt: string;
+  resolvedAt?: string | null;
+  curatorNotes?: string | null;
   reportId?: string | null;
   status: "Pending" | "Investigating" | "Resolved" | "Dismissed";
   reportStatus?: string;
+  targetContext?: LearnerTargetContextDto | null;
+  reportedSnapshot?: CurationTargetSnapshotDto | null;
 }
 
 export interface SubmitIssuePayload {

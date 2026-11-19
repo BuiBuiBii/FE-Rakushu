@@ -327,6 +327,7 @@ interface MergedQuizReviewItem {
   key: string;
   sequence: number;
   itemId: string;
+  bankQuestionId?: string | null;
   savedItemId?: string | null;
   question?: string | null;
   questionType?: string | null;
@@ -361,6 +362,7 @@ function adaptQuizSessionToResult(session: QuizAttemptDto): QuizAttemptResultDto
     isEvaluated: isExpiredOrCanceled ? true : (session.isEvaluated ?? true),
     answers: questions.map((q, idx) => ({
       itemId: q.itemId,
+      bankQuestionId: q.bankQuestionId ?? null,
       savedItemId: q.savedItemId ?? null,
       sequence: q.sequence ?? idx + 1,
       question: q.question,
@@ -394,6 +396,7 @@ function buildMergedQuizItems(
         key: `${ans.itemId}-${ans.sequence || idx}`,
         sequence: ans.sequence || idx + 1,
         itemId: ans.itemId,
+        bankQuestionId: ans.bankQuestionId ?? null,
         savedItemId: ans.savedItemId ?? null,
         question: ans.question,
         questionType: ans.questionType,
@@ -439,6 +442,7 @@ function buildMergedQuizItems(
         key: `${q.itemId}-${q.sequence || idx}`,
         sequence: matched?.sequence ?? q.sequence ?? idx + 1,
         itemId: matched?.itemId ?? q.itemId,
+        bankQuestionId: matched?.bankQuestionId ?? q.bankQuestionId ?? null,
         savedItemId: matched?.savedItemId ?? q.savedItemId ?? null,
         question: matched?.question ?? q.question,
         questionType: matched?.questionType ?? q.questionType,
@@ -463,6 +467,7 @@ function buildMergedQuizItems(
         key: `extra-${ans.itemId}-${ans.sequence}`,
         sequence: ans.sequence,
         itemId: ans.itemId,
+        bankQuestionId: ans.bankQuestionId ?? null,
         savedItemId: ans.savedItemId ?? null,
         question: ans.question,
         questionType: ans.questionType,

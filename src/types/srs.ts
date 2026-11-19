@@ -90,6 +90,7 @@ export interface QuizItemFlashcard {
 
 export interface SrsQuizQuestion {
   id: string;
+  bankQuestionId?: string;
   title: string;
   question: string;
   questionType?: string;

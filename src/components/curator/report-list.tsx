@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Eye, ChevronLeft, ChevronRight, HelpCircle, Video, BookOpen } from "lucide-react";
+import { Eye, ChevronLeft, ChevronRight, HelpCircle, Video } from "lucide-react";
 import { CuratorReportSummaryDto, TargetType } from "@/types/curation";
 import { CuratorReportStatusBadge } from "./curator-report-status-badge";
 
@@ -39,10 +39,10 @@ function formatTargetType(targetType: TargetType): { label: string; icon: React.
   switch (targetType) {
     case "BankQuestion":
       return { label: "Ngân hàng câu hỏi", icon: HelpCircle };
+    case "TranscriptSegment":
+      return { label: "Câu thoại & Phụ đề", icon: Video };
     case "LearningUnit":
-      return { label: "Đơn vị học / Video", icon: Video };
-    case "KnowledgeMeaning":
-      return { label: "Từ vựng & Ý nghĩa", icon: BookOpen };
+      return { label: "Từ vựng trong video", icon: Video };
     default:
       return { label: targetType, icon: HelpCircle };
   }
@@ -50,18 +50,17 @@ function formatTargetType(targetType: TargetType): { label: string; icon: React.
 
 function formatCategoryVietnamese(category: string): string {
   const map: Record<string, string> = {
+    AudioVideoSync: "Lệch âm thanh & phụ đề",
+    CutoffContext: "Lệch mốc thời gian / cắt cụt",
+    GrammarOrTranscriptError: "Lỗi ngữ pháp / lời thoại gốc",
+    IncorrectMatching: "Gán nhầm từ vựng / highlight",
+    SubtitleTranslationError: "Bản dịch phụ đề sai nghĩa",
+    GrammarError: "Lỗi ngữ pháp",
     WrongAnswerKey: "Đáp án sai",
     WrongExplanation: "Giải thích sai",
     DuplicateOptions: "Lựa chọn trùng lặp",
-    TypoOrFormatError: "Sai chính tả / định dạng",
     TypingEvaluationError: "Lỗi chấm bài gõ",
-    AudioVideoSync: "Lệch âm thanh & video",
-    CutoffContext: "Lệch mốc thời gian / cắt cụt",
-    IncorrectMatching: "Gán nhầm từ vựng",
-    GrammarError: "Lỗi ngữ pháp",
-    UnclearMeaning: "Nghĩa tiếng Việt chưa chuẩn",
-    inappropriate_context: "Không hợp ngữ cảnh",
-    Typo: "Lỗi chính tả",
+    TypoOrFormatError: "Sai chính tả / định dạng",
   };
   return map[category] || category;
 }
@@ -212,7 +211,11 @@ export function ReportList({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors cursor-pointer border border-[#5B8267]/20"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>Thẩm định</span>
+                      <span>
+                        {report.status === "Resolved" || report.status === "Dismissed"
+                          ? "Xem chi tiết"
+                          : "Thẩm định"}
+                      </span>
                     </button>
                   </td>
                 </tr>

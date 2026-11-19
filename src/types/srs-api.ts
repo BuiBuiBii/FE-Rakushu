@@ -515,6 +515,9 @@ export interface QuizQuestionDto {
   /** ID của quiz item gắn với câu hỏi (khóa định danh trong Attempt Detail: quizItemId) */
   itemId: string;
 
+  /** (SRS 2.0) ID của câu hỏi gốc trong Ngân hàng đề (BankQuestionId - UUID) */
+  bankQuestionId?: string | null;
+
   /** (SRS 2.0) ID của từ vựng đã lưu trong sổ tay (SavedItemId - UUID) */
   savedItemId?: string | null;
 
@@ -612,6 +615,7 @@ export interface UpdateAttemptDetailRequest {
  */
 export interface QuizAnswerResultDto {
   itemId: string;
+  bankQuestionId?: string | null;
   savedItemId?: string | null;
   sequence: number;
   question?: string | null;

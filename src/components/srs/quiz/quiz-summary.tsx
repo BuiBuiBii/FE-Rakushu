@@ -16,11 +16,13 @@ import {
   Video,
   PenLine,
   Loader2,
+  Flag,
 } from "lucide-react";
 import { QuizSessionResult } from "@/types/srs";
 import { cn } from "@/lib/utils";
 import { AdaptiveFeedbackPanel } from "./adaptive-feedback-panel";
 import { QuizMediaViewer } from "./quiz-media-viewer";
+import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 
 interface QuizSummaryProps {
   result: QuizSessionResult;
@@ -52,9 +54,11 @@ export function QuizSummary({
   );
   const currentItem = selectedIndex !== null ? updatedQuestions[selectedIndex] : null;
   const questionCardScrollRef = useRef<HTMLDivElement | null>(null);
+  const [isReportOpen, setIsReportOpen] = useState(false);
 
-  // Cuộn mượt về đầu thẻ khi chuyển câu hỏi
+  // Cuộn mượt về đầu thẻ và đóng modal báo cáo khi chuyển câu hỏi
   useEffect(() => {
+    setIsReportOpen(false);
     if (questionCardScrollRef.current) {
       questionCardScrollRef.current.scrollTop = 0;
     }
@@ -301,8 +305,20 @@ export function QuizSummary({
                   </div>
                 </div>
 
-                {/* Nút chuyển câu trước / sau */}
+                {/* Nút báo cáo sự cố + chuyển câu trước / sau */}
                 <div className="flex items-center gap-1 shrink-0">
+                  {currentItem.question.bankQuestionId && (
+                    <button
+                      type="button"
+                      onClick={() => setIsReportOpen(true)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900 transition-colors cursor-pointer mr-0.5"
+                      title="Báo cáo sự cố câu hỏi này (đáp án sai, giải thích sai...)"
+                      aria-label="Báo cáo sự cố câu hỏi này"
+                    >
+                      <Flag className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     disabled={selectedIndex === 0}
@@ -661,6 +677,32 @@ export function QuizSummary({
           </div>
         </div>
       </div>
+
+      {/* Modal Báo cáo sự cố câu hỏi Quiz sau khi nộp bài (sử dụng BankQuestionId gốc) */}
+      {currentItem?.question.bankQuestionId && (
+        <LearnerReportModal
+          isOpen={isReportOpen}
+          onClose={() => setIsReportOpen(false)}
+          targetType="quiz"
+          videoId={
+            currentItem.question.originContext?.videoId ||
+            currentItem.question.originContext?.videoSrc
+          }
+          videoTitle={currentItem.question.originContext?.videoTitle}
+          timestampStr={currentItem.question.originContext?.timestamp}
+          quizQuestion={{
+            bankQuestionId: currentItem.question.bankQuestionId,
+            title: currentItem.question.title,
+            question: currentItem.question.question,
+            correctAnswer:
+              currentItem.question.options?.find(
+                (o) => o.id === currentItem.question.correctOptionId
+              )?.text ||
+              currentItem.question.correctOptionId ||
+              undefined,
+          }}
+        />
+      )}
     </div>
   );
 }

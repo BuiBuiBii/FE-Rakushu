@@ -44,6 +44,7 @@ import {
   SubmitFlashcardSessionRequest,
   SubmitFlashcardSessionResponse,
   BankQuestionDto,
+  BankQuestionStatus,
   CreateBankQuestionPayload,
   UpdateBankQuestionPayload,
   GetBankQuestionsParams,
@@ -303,6 +304,7 @@ function normalizeSrsItem(raw: any): SrsItemDto {
 function normalizeQuizQuestion(q: any, idx: number): QuizQuestionDto {
   return {
     itemId: q?.itemId ?? q?.id ?? "",
+    bankQuestionId: q?.bankQuestionId ?? null,
     savedItemId: q?.savedItemId ?? null,
     sequence: q?.sequence ?? idx + 1,
     questionType: q?.questionType ?? null,
@@ -375,6 +377,7 @@ function normalizeQuizAttemptResult(raw: any): QuizAttemptResultDto {
   const normalizedAnswers: QuizAnswerResultDto[] = rawList.map(
     (item: any, idx: number) => ({
       itemId: item?.itemId ?? "",
+      bankQuestionId: item?.bankQuestionId ?? null,
       savedItemId: item?.savedItemId ?? null,
       sequence: item?.sequence ?? idx + 1,
       question: item?.question ?? "",
@@ -413,6 +416,16 @@ function normalizeQuizAttemptResult(raw: any): QuizAttemptResultDto {
  * Chuẩn hóa câu hỏi Ngân hàng (BankQuestionSummaryDto / BankQuestionDetailDto) sang BankQuestionDto
  */
 function normalizeBankQuestion(raw: any): BankQuestionDto {
+  const rawStatus = raw?.status;
+  const normalizedStatus: BankQuestionStatus =
+    rawStatus === "Draft" || rawStatus === 1 || rawStatus === "1"
+      ? "Draft"
+      : rawStatus === "Published" || rawStatus === 2 || rawStatus === "2"
+      ? "Published"
+      : raw?.isActive === false
+      ? "Draft"
+      : "Published";
+
   return {
     id: raw?.id ?? "",
     meaningId: raw?.meaningId ?? "",
@@ -425,7 +438,7 @@ function normalizeBankQuestion(raw: any): BankQuestionDto {
     correctAnswer: raw?.correctAnswer ?? null,
     explanation: raw?.explanation ?? null,
     difficulty: raw?.difficulty != null ? String(raw.difficulty) : null,
-    status: raw?.status || (raw?.isActive === false ? "Draft" : "Published"),
+    status: normalizedStatus,
     isActive: typeof raw?.isActive === "boolean" ? raw.isActive : true,
     createdAt: raw?.createdAt ?? "",
     updatedAt: raw?.updatedAt ?? raw?.createdAt ?? "",

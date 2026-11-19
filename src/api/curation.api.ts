@@ -9,9 +9,54 @@ import {
   SubmitIssuePayload,
   SubmitIssueResponse,
   BankQuestionContextDto,
+  CurationTargetSnapshotDto,
+  QuestionAnswerOption,
   VideoLearningUnitContextDto,
   MeaningContextDto,
 } from "@/types/curation";
+
+function parseAnswersList(
+  rawAnswers: unknown,
+  answersJson?: string | null
+): Array<string | QuestionAnswerOption> {
+  if (Array.isArray(rawAnswers)) {
+    return rawAnswers;
+  }
+  if (typeof answersJson === "string" && answersJson.trim().length > 0) {
+    try {
+      const parsed = JSON.parse(answersJson);
+      return Array.isArray(parsed) ? parsed : [answersJson];
+    } catch {
+      return [answersJson];
+    }
+  }
+  return [];
+}
+
+function normalizeSnapshot(raw: any): CurationTargetSnapshotDto | null {
+  if (!raw || typeof raw !== "object") return null;
+  return {
+    targetType: raw.targetType || "",
+    questionTitle: raw.questionTitle ?? null,
+    questionTypeCode: raw.questionTypeCode ?? null,
+    answers: parseAnswersList(raw.answers, raw.answersJson),
+    answersJson: raw.answersJson ?? null,
+    correctAnswer: raw.correctAnswer ?? null,
+    explanation: raw.explanation ?? null,
+    videoId: raw.videoId ?? null,
+    videoTitle: raw.videoTitle ?? null,
+    startTimeSeconds: raw.startTimeSeconds ?? null,
+    endTimeSeconds: raw.endTimeSeconds ?? null,
+    originalSentenceJp: raw.originalSentenceJp ?? null,
+    subtitleVn: raw.subtitleVn ?? null,
+    targetToken: raw.targetToken ?? null,
+    startTokenIndex: raw.startTokenIndex ?? null,
+    endTokenIndex: raw.endTokenIndex ?? null,
+    expression: raw.expression ?? null,
+    reading: raw.reading ?? null,
+    meaning: raw.meaning ?? null,
+  };
+}
 
 export interface GetCuratorReportsParams {
   status?: ReportStatus;
@@ -50,13 +95,60 @@ export const curationApi = {
     );
     const raw = response.data;
     const rawItems = Array.isArray(raw?.items) ? raw.items : Array.isArray(raw) ? raw : [];
-    const items: LearnerIssueHistoryDto[] = rawItems.map((item: any) => ({
-      ...item,
-      id: item.id || item.issueDetailId || "",
-      status: item.reportStatus || item.status || "Pending",
-      reportStatus: item.reportStatus || item.status || "Pending",
-      targetTitle: item.targetTitle || null,
-    }));
+    const items: LearnerIssueHistoryDto[] = rawItems.map((item: any) => {
+      const rawStatus = (item.reportStatus || item.status || "Pending") as string;
+      const normalizedStatus = (
+        rawStatus === "InReview" || rawStatus === "Investigating"
+          ? "Investigating"
+          : rawStatus === "Resolved"
+          ? "Resolved"
+          : rawStatus === "Dismissed"
+          ? "Dismissed"
+          : "Pending"
+      ) as "Pending" | "Investigating" | "Resolved" | "Dismissed";
+
+      let targetContext = item.targetContext;
+      if (targetContext) {
+        let answersList: Array<string | QuestionAnswerOption> = [];
+        if (Array.isArray(targetContext.answers)) {
+          answersList = targetContext.answers;
+        } else if (typeof targetContext.answersJson === "string") {
+          try {
+            const parsed = JSON.parse(targetContext.answersJson);
+            answersList = Array.isArray(parsed) ? parsed : [targetContext.answersJson];
+          } catch {
+            answersList = [targetContext.answersJson];
+          }
+        }
+
+        targetContext = {
+          ...targetContext,
+          answers: answersList,
+          videoUrl: targetContext.videoUrl || null,
+          startTimeSeconds: targetContext.startTimeSeconds ?? null,
+          endTimeSeconds: targetContext.endTimeSeconds ?? null,
+          startTokenIndex: targetContext.startTokenIndex ?? null,
+          endTokenIndex: targetContext.endTokenIndex ?? null,
+          targetToken: targetContext.targetToken || targetContext.expression || null,
+          isActive:
+            typeof targetContext.isActive === "boolean"
+              ? targetContext.isActive
+              : null,
+        };
+      }
+
+      return {
+        ...item,
+        id: item.id || item.issueDetailId || "",
+        status: normalizedStatus,
+        reportStatus: item.reportStatus || normalizedStatus,
+        targetTitle: item.targetTitle || null,
+        curatorNotes: item.curatorNotes || null,
+        resolvedAt: item.resolvedAt || null,
+        targetContext,
+        reportedSnapshot: normalizeSnapshot(item.reportedSnapshot),
+      };
+    });
 
     return {
       items,
@@ -159,6 +251,10 @@ export const curationApi = {
         expression: rawQuestion.targetExpression || rawQuestion.expression || null,
         reading: rawQuestion.targetReading || rawQuestion.reading || null,
         meaning: rawQuestion.targetMeaning || rawQuestion.meaning || null,
+        isActive:
+          typeof rawQuestion.isActive === "boolean"
+            ? rawQuestion.isActive
+            : true,
       };
     }
 
@@ -170,10 +266,16 @@ export const curationApi = {
         learningUnitId: rawVideo.learningUnitId || "",
         videoId: rawVideo.videoId || "",
         videoTitle: rawVideo.videoTitle || "Video bài học",
+        videoUrl: rawVideo.videoUrl || null,
         videoThumbnail: rawVideo.videoThumbnail || null,
+        videoDurationSeconds: rawVideo.videoDurationSeconds ?? 0,
         videoDurationFormatted: rawVideo.videoDurationFormatted || "00:00",
         videoTimestamp: rawVideo.timestampSeconds ?? rawVideo.videoTimestamp ?? 0,
         videoTimestampFormatted: rawVideo.timestampFormatted || rawVideo.videoTimestampFormatted || "00:00",
+        startTimeSeconds: rawVideo.startTimeSeconds ?? rawVideo.timestampSeconds ?? 0,
+        endTimeSeconds: rawVideo.endTimeSeconds ?? ((rawVideo.timestampSeconds ?? 0) + 5),
+        startTokenIndex: rawVideo.startTokenIndex ?? 0,
+        endTokenIndex: rawVideo.endTokenIndex ?? 0,
         adjustedTimestamp: rawVideo.adjustedTimestamp ?? rawVideo.timestampSeconds ?? 0,
         adjustedTimestampFormatted: rawVideo.adjustedTimestampFormatted || rawVideo.timestampFormatted || "00:00",
         originalSubtitleJp: rawVideo.originalSentenceJp || rawVideo.originalSubtitleJp || "",
@@ -215,6 +317,7 @@ export const curationApi = {
       questionContext,
       videoContext,
       meaningContext,
+      reportedSnapshot: normalizeSnapshot(raw.reportedSnapshot),
     };
   },
 

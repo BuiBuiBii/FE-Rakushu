@@ -17,24 +17,23 @@ interface ReportFilterBarProps {
 }
 
 const TARGET_OPTIONS: { value: "all" | TargetType; label: string }[] = [
-  { value: "all", label: "Tất cả" },
-  { value: "BankQuestion", label: "Ngân hàng câu hỏi" },
-  { value: "LearningUnit", label: "Đơn vị học / Video" },
-  { value: "KnowledgeMeaning", label: "Từ vựng & Ý nghĩa" },
+  { value: "all", label: "Tất cả mục tiêu" },
+  { value: "TranscriptSegment", label: "Câu thoại & Phụ đề Video" },
+  { value: "LearningUnit", label: "Từ vựng trong Video" },
+  { value: "BankQuestion", label: "Ngân hàng câu hỏi SRS" },
 ];
 
 const CATEGORY_OPTIONS = [
   { value: "all", label: "Tất cả danh mục" },
-  { value: "WrongAnswerKey", label: "Đáp án sai" },
-  { value: "WrongExplanation", label: "Giải thích sai" },
-  { value: "DuplicateOptions", label: "Lựa chọn trùng lặp" },
-  { value: "TypingEvaluationError", label: "Lỗi chấm bài gõ" },
-  { value: "AudioVideoSync", label: "Lệch âm thanh & video" },
-  { value: "CutoffContext", label: "Lệch mốc thời gian" },
-  { value: "IncorrectMatching", label: "Gán nhầm từ vựng" },
-  { value: "GrammarError", label: "Lỗi ngữ pháp" },
-  { value: "UnclearMeaning", label: "Nghĩa tiếng Việt chưa chuẩn" },
-  { value: "inappropriate_context", label: "Không hợp ngữ cảnh" },
+  { value: "AudioVideoSync", label: "Lệch âm thanh & phụ đề" },
+  { value: "CutoffContext", label: "Lệch mốc thời gian / cắt cụt" },
+  { value: "GrammarOrTranscriptError", label: "Lỗi ngữ pháp / lời thoại gốc" },
+  { value: "IncorrectMatching", label: "Gán nhầm từ vựng / highlight" },
+  { value: "SubtitleTranslationError", label: "Bản dịch phụ đề sai nghĩa" },
+  { value: "WrongAnswerKey", label: "Chấm sai đáp án đúng" },
+  { value: "WrongExplanation", label: "Giải thích đáp án sai" },
+  { value: "DuplicateOptions", label: "Lựa chọn trắc nghiệm trùng" },
+  { value: "TypingEvaluationError", label: "Lỗi chấm bài tự luận gõ" },
   { value: "TypoOrFormatError", label: "Sai chính tả / định dạng" },
 ];
 
