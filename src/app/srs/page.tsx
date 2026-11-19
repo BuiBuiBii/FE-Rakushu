@@ -65,6 +65,14 @@ import { SrsDashboardMetricsDto, SrsItemDto } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { calculateSm2WithDailyGuard } from "@/lib/sm2-engine";
 import { mapSrsCardToSavedWord, evaluateWordDueStatus } from "@/lib/srs-mapper";
+import {
+  DEFAULT_SRS_PAGE_SIZE,
+  getCachedSrsPageSize,
+  setCachedSrsPageSize,
+  resetSrsPageSizeCache,
+  markSrsInternalNavigation,
+  handleSrsPageUnmount,
+} from "@/lib/srs-page-size-cache";
 import { cn } from "@/lib/utils";
 
 // Helper: Remove Vietnamese tones and lowercase for accent-insensitive search
@@ -218,7 +226,28 @@ export default function SrsUnifiedHubPage() {
   const [spotlightDirection, setSpotlightDirection] = useState<1 | -1>(1);
   const [isSpotlightFlipped, setIsSpotlightFlipped] = useState<boolean>(false);
   const [isSpotlightHovered, setIsSpotlightHovered] = useState<boolean>(false);
-  const [bentoPageSize, setBentoPageSize] = useState<number>(8);
+  const [bentoPageSize, setBentoPageSize] = useState<number>(() => getCachedSrsPageSize());
+
+  const handleBentoPageSizeChange = useCallback((nextSize: number) => {
+    setBentoPageSize(nextSize);
+    setCachedSrsPageSize(nextSize);
+  }, []);
+
+  // Lắng nghe sự kiện chuyển tab trình duyệt hoặc rời khỏi trang SRS để tự động reset về 8 thẻ
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        resetSrsPageSizeCache();
+        setBentoPageSize(DEFAULT_SRS_PAGE_SIZE);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      handleSrsPageUnmount();
+    };
+  }, []);
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
   const [isLoadingPreviewVideo, setIsLoadingPreviewVideo] = useState<boolean>(false);
@@ -543,6 +572,7 @@ export default function SrsUnifiedHubPage() {
   // Tiếp tục làm tiếp bài thi dở dang (Chuyển vào trang quiz)
   const handleResumeActiveQuiz = () => {
     setActiveModalKind(null);
+    markSrsInternalNavigation();
     if (activeQuizAttemptId) {
       router.push(`/srs/quiz?attemptId=${activeQuizAttemptId}`);
     } else {
@@ -612,6 +642,7 @@ export default function SrsUnifiedHubPage() {
           discardActive: true,
         });
         toast.success("Đã hủy bài cũ, đang chuyển vào bài thi mới!", { id: toastId });
+        markSrsInternalNavigation();
         router.push("/srs/quiz");
       } else {
         toast.success("Đã hủy bài thi dở dang thành công! Phiên ôn tập của bạn đã được giải phóng.", { id: toastId });
@@ -627,6 +658,7 @@ export default function SrsUnifiedHubPage() {
   // Tiếp tục phiên Flashcard đang học dở
   const handleResumeActiveFlashcard = () => {
     setActiveModalKind(null);
+    markSrsInternalNavigation();
     router.push("/srs/flashcards");
   };
 
@@ -678,6 +710,7 @@ export default function SrsUnifiedHubPage() {
           discardActive: true,
         });
         toast.success("Đã hủy phiên cũ, đang chuyển vào phiên Flashcard mới!", { id: toastId });
+        markSrsInternalNavigation();
         router.push("/srs/flashcards");
       } else {
         toast.success("Đã hủy phiên Flashcard dở dang thành công! Phiên học đã được giải phóng.", { id: toastId });
@@ -1699,6 +1732,7 @@ export default function SrsUnifiedHubPage() {
       itemIds: targetWords.map((w) => w.id),
       dueWordIds,
     });
+    markSrsInternalNavigation();
     router.push("/srs/flashcards");
   }, [selectedWordIds, filteredWords, activeWords, router]);
 
@@ -1710,6 +1744,7 @@ export default function SrsUnifiedHubPage() {
         itemIds: [word.id],
         dueWordIds: isWordDue ? [word.id] : [],
       });
+      markSrsInternalNavigation();
       router.push("/srs/flashcards");
     },
     [router]
@@ -1731,6 +1766,7 @@ export default function SrsUnifiedHubPage() {
         dueWordIds: isWordDue ? [word.id] : [],
         mode: "exam",
       });
+      markSrsInternalNavigation();
       router.push("/srs/quiz");
     },
     [activeQuizAttemptId, router]
@@ -1789,6 +1825,7 @@ export default function SrsUnifiedHubPage() {
         dueWordIds,
         mode,
       });
+      markSrsInternalNavigation();
       router.push("/srs/quiz");
     },
     [selectedWordIds, filteredWords, activeWords, router]
@@ -2605,7 +2642,7 @@ export default function SrsUnifiedHubPage() {
                   onToggleSortOrder={toggleSortOrder}
                   isDueOnlyTab={activeFilter === "due"}
                   pageSize={bentoPageSize}
-                  onPageSizeChange={setBentoPageSize}
+                  onPageSizeChange={handleBentoPageSizeChange}
                 />
               )}
         </div>

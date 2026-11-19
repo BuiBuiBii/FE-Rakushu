@@ -29,6 +29,13 @@ import { SavedSrsWord } from "@/types/srs";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 import { buildWordVariationTimeline, SrsWordHistoryEvent } from "@/lib/srs-word-history";
 import { evaluateWordDueStatus } from "@/lib/srs-mapper";
+import {
+  DEFAULT_SRS_PAGE_SIZE,
+  SRS_PAGE_SIZE_OPTIONS,
+  getCachedSrsPageSize,
+  setCachedSrsPageSize,
+  markSrsInternalNavigation,
+} from "@/lib/srs-page-size-cache";
 
 interface SrsWordBentoGridProps {
   words: SavedSrsWord[];
@@ -48,8 +55,8 @@ interface SrsWordBentoGridProps {
   onPageSizeChange?: (size: number) => void;
 }
 
-const DEFAULT_CARDS_PER_PAGE = 8; // Mặc định 4 cột x 2 hàng = 8 thẻ nhỏ gọn, vừa khít khung màn hình
-const PAGE_SIZE_OPTIONS = [8, 16, 32, 52] as const;
+const DEFAULT_CARDS_PER_PAGE = DEFAULT_SRS_PAGE_SIZE;
+const PAGE_SIZE_OPTIONS = SRS_PAGE_SIZE_OPTIONS;
 
 function formatHistoryDate(dateStr?: string): string {
   if (!dateStr) return "Gần đây";
@@ -275,6 +282,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
           href={`/srs/detail/${word.id}`}
           onClick={(e) => {
             e.stopPropagation();
+            markSrsInternalNavigation();
             onOpenDetail?.(word);
           }}
           className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[10px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
@@ -306,7 +314,7 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   onPageSizeChange: propOnPageSizeChange,
 }) => {
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [internalPageSize, setInternalPageSize] = useState<number>(DEFAULT_CARDS_PER_PAGE);
+  const [internalPageSize, setInternalPageSize] = useState<number>(() => getCachedSrsPageSize());
 
   const currentSortBy = sortBy ?? (isDueOnlyTab ? "due" : "saved");
   const currentSortOrder = sortOrder ?? sortCycleOrder ?? (currentSortBy === "due" || currentSortBy === "alphabetical" ? "asc" : "desc");
@@ -337,6 +345,7 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   }, [words.length, totalPages, currentPage]);
 
   const handlePageSizeChange = (nextSize: number) => {
+    setCachedSrsPageSize(nextSize);
     if (propOnPageSizeChange) {
       propOnPageSizeChange(nextSize);
     } else {
