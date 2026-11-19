@@ -4,15 +4,14 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   AudioLines,
+  Bot,
   CheckCircle2,
-  Cloud,
   CreditCard,
+  HardDrive,
   KeyRound,
   Layers,
-  Loader2,
+  Mail,
   RefreshCcw,
-  RotateCcw,
-  Save,
   Search,
   Settings,
   SlidersHorizontal,
@@ -26,20 +25,29 @@ import {
 import { getApiErrorMessage } from "@/lib/api-error";
 import { ConfigFieldCard } from "@/components/admin/system/config-field-card";
 import {
-  getGroupTabMeta,
-  groupConfigsIntoSections,
+  ConfigUpdateWarningModal,
+  PendingConfigUpdateAction,
+} from "@/components/admin/system/config-update-warning-modal";
+import {
+  buildServiceTabsFromGroups,
+  groupTabConfigsIntoSections,
   isIntegerDataType,
+  ServiceTabDefinition,
 } from "@/components/admin/system/config-helpers";
 
-function getGroupIcon(groupName?: string | null) {
-  switch ((groupName || "").trim()) {
-    case "AwsSettings":
-      return Cloud;
-    case "AzureSettings":
+function getServiceTabIcon(serviceType: ServiceTabDefinition["serviceType"]) {
+  switch (serviceType) {
+    case "bedrock":
+      return Bot;
+    case "s3":
+      return HardDrive;
+    case "ses":
+      return Mail;
+    case "azure":
       return AudioLines;
-    case "JwtSettings":
+    case "jwt":
       return KeyRound;
-    case "VnPaySettings":
+    case "vnpay":
       return CreditCard;
     default:
       return SlidersHorizontal;
@@ -48,20 +56,17 @@ function getGroupIcon(groupName?: string | null) {
 
 export default function AdminSystemPage() {
   const [groups, setGroups] = useState<SystemConfigurationGroupDto[]>([]);
-  const [activeGroupName, setActiveGroupName] = useState<string>("");
-  const [draftValues, setDraftValues] = useState<Record<string, string>>({});
+  const [activeTabId, setActiveTabId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const [savingIds, setSavingIds] = useState<Record<string, boolean>>({});
-  const [switchingTarget, setSwitchingTarget] = useState<{
-    id: string;
-    version: number;
-  } | null>(null);
-  const [isSavingBatch, setIsSavingBatch] = useState<boolean>(false);
+  const [pendingUpdate, setPendingUpdate] =
+    useState<PendingConfigUpdateAction | null>(null);
+  const [isConfirmSubmitting, setIsConfirmSubmitting] = useState<boolean>(false);
+  const [savedTokens, setSavedTokens] = useState<Record<string, number>>({});
 
   const [toast, setToast] = useState<{
     message: string;
@@ -81,24 +86,9 @@ export default function AdminSystemPage() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const syncDraftsFromGroups = useCallback(
-    (loadedGroups: SystemConfigurationGroupDto[], preserveDirty = false) => {
-      setDraftValues((prev) => {
-        const next: Record<string, string> = {};
-        for (const group of loadedGroups) {
-          for (const cfg of group.configurations || []) {
-            const serverVal = cfg.configValue ?? "";
-            if (preserveDirty && cfg.id in prev) {
-              next[cfg.id] = prev[cfg.id];
-            } else {
-              next[cfg.id] = serverVal;
-            }
-          }
-        }
-        return next;
-      });
-    },
-    []
+  const serviceTabs = useMemo(
+    () => buildServiceTabsFromGroups(groups),
+    [groups]
   );
 
   const fetchConfigurations = useCallback(
@@ -114,16 +104,13 @@ export default function AdminSystemPage() {
         const data = await systemConfigurationApi.getSystemConfigurations();
         const normalized = Array.isArray(data) ? data : [];
         setGroups(normalized);
-        syncDraftsFromGroups(normalized, false);
 
-        setActiveGroupName((prevActive) => {
-          if (
-            prevActive &&
-            normalized.some((g) => (g.groupName || "") === prevActive)
-          ) {
-            return prevActive;
+        const nextTabs = buildServiceTabsFromGroups(normalized);
+        setActiveTabId((prevId) => {
+          if (prevId && nextTabs.some((t) => t.id === prevId)) {
+            return prevId;
           }
-          return normalized[0]?.groupName || "";
+          return nextTabs[0]?.id || "";
         });
       } catch (err) {
         const msg = getApiErrorMessage(
@@ -137,23 +124,21 @@ export default function AdminSystemPage() {
         setIsRefreshing(false);
       }
     },
-    [syncDraftsFromGroups]
+    []
   );
 
   useEffect(() => {
     fetchConfigurations(false);
   }, [fetchConfigurations]);
 
-  const activeGroup = useMemo(() => {
-    if (groups.length === 0) return null;
-    return (
-      groups.find((g) => (g.groupName || "") === activeGroupName) || groups[0]
-    );
-  }, [groups, activeGroupName]);
+  const activeTab = useMemo(() => {
+    if (serviceTabs.length === 0) return null;
+    return serviceTabs.find((t) => t.id === activeTabId) || serviceTabs[0];
+  }, [serviceTabs, activeTabId]);
 
   const activeConfigs = useMemo(
-    () => activeGroup?.configurations || [],
-    [activeGroup]
+    () => activeTab?.configurations || [],
+    [activeTab]
   );
 
   const filteredConfigs = useMemo(() => {
@@ -168,38 +153,14 @@ export default function AdminSystemPage() {
   }, [activeConfigs, searchQuery]);
 
   const sections = useMemo(
-    () => groupConfigsIntoSections(activeGroup?.groupName, filteredConfigs),
-    [activeGroup?.groupName, filteredConfigs]
+    () => groupTabConfigsIntoSections(activeTab, filteredConfigs),
+    [activeTab, filteredConfigs]
   );
-
-  const dirtyConfigsInActiveTab = useMemo(
-    () =>
-      activeConfigs.filter((c) => {
-        const currentDraft = draftValues[c.id] ?? c.configValue ?? "";
-        return currentDraft !== (c.configValue ?? "");
-      }),
-    [activeConfigs, draftValues]
-  );
-
-  const getGroupDirtyCount = useCallback(
-    (group: SystemConfigurationGroupDto) => {
-      return (group.configurations || []).filter((c) => {
-        const currentDraft = draftValues[c.id] ?? c.configValue ?? "";
-        return currentDraft !== (c.configValue ?? "");
-      }).length;
-    },
-    [draftValues]
-  );
-
-  const handleDraftChange = useCallback((id: string, value: string) => {
-    setDraftValues((prev) => ({ ...prev, [id]: value }));
-  }, []);
 
   const handleLoadDetail = useCallback(
     async (id: string): Promise<SystemConfigurationDto | null> => {
       try {
-        const detail = await systemConfigurationApi.getSystemConfigurationById(id);
-        return detail;
+        return await systemConfigurationApi.getSystemConfigurationById(id);
       } catch (err) {
         showToast(
           getApiErrorMessage(err, "Không thể tải chi tiết cấu hình từ máy chủ."),
@@ -211,9 +172,8 @@ export default function AdminSystemPage() {
     [showToast]
   );
 
-  const handleSaveSingleConfig = useCallback(
-    async (config: SystemConfigurationDto) => {
-      const nextValue = draftValues[config.id] ?? config.configValue ?? "";
+  const handleRequestUpdateValue = useCallback(
+    (config: SystemConfigurationDto, nextValue: string) => {
       if (
         isIntegerDataType(config.dataType) &&
         !/^-?\d+$/.test(nextValue.trim())
@@ -225,105 +185,79 @@ export default function AdminSystemPage() {
         return;
       }
 
-      setSavingIds((prev) => ({ ...prev, [config.id]: true }));
-      try {
-        await systemConfigurationApi.updateSystemConfiguration(config.id, {
-          configValue: nextValue,
-        });
-        await fetchConfigurations(true);
-        showToast(
-          `Đã lưu phiên bản mới cho ${config.configKey || "cấu hình"}.`
-        );
-      } catch (err) {
-        showToast(
-          getApiErrorMessage(err, "Không thể cập nhật cấu hình hệ thống."),
-          "error"
-        );
-      } finally {
-        setSavingIds((prev) => ({ ...prev, [config.id]: false }));
-      }
+      setPendingUpdate({
+        config,
+        groupName: activeTab?.sourceGroupName,
+        mode: "value",
+        nextValue,
+      });
     },
-    [draftValues, fetchConfigurations, showToast]
+    [activeTab?.sourceGroupName, showToast]
   );
 
-  const handleSwitchVersion = useCallback(
-    async (config: SystemConfigurationDto, version: number) => {
-      setSwitchingTarget({ id: config.id, version });
-      try {
-        await systemConfigurationApi.updateSystemConfiguration(config.id, {
-          version,
-        });
-        await fetchConfigurations(true);
-        showToast(
-          `Đã chuyển ${config.configKey || "cấu hình"} sang phiên bản v${version}.`
-        );
-      } catch (err) {
-        showToast(
-          getApiErrorMessage(err, "Không thể chuyển phiên bản cấu hình."),
-          "error"
-        );
-      } finally {
-        setSwitchingTarget(null);
-      }
+  const handleRequestSwitchVersion = useCallback(
+    (config: SystemConfigurationDto, version: number) => {
+      setPendingUpdate({
+        config,
+        groupName: activeTab?.sourceGroupName,
+        mode: "version",
+        targetVersion: version,
+      });
     },
-    [fetchConfigurations, showToast]
+    [activeTab?.sourceGroupName]
   );
 
-  const handleRevertActiveTab = () => {
-    setDraftValues((prev) => {
-      const next = { ...prev };
-      for (const c of activeConfigs) {
-        next[c.id] = c.configValue ?? "";
-      }
-      return next;
-    });
-  };
+  const handleConfirmPendingUpdate = async () => {
+    if (!pendingUpdate) return;
 
-  const handleSaveActiveTabChanges = async () => {
-    if (dirtyConfigsInActiveTab.length === 0) return;
+    const { config, mode, nextValue, targetVersion } = pendingUpdate;
+    setIsConfirmSubmitting(true);
 
-    const invalidInt = dirtyConfigsInActiveTab.find((c) => {
-      const val = draftValues[c.id] ?? c.configValue ?? "";
-      return isIntegerDataType(c.dataType) && !/^-?\d+$/.test(val.trim());
-    });
-
-    if (invalidInt) {
-      showToast(
-        `Giá trị của ${invalidInt.configKey || "cấu hình"} phải là số nguyên hợp lệ.`,
-        "error"
-      );
-      return;
-    }
-
-    setIsSavingBatch(true);
-    let savedCount = 0;
     try {
-      for (const cfg of dirtyConfigsInActiveTab) {
-        const val = draftValues[cfg.id] ?? cfg.configValue ?? "";
-        await systemConfigurationApi.updateSystemConfiguration(cfg.id, {
-          configValue: val,
+      if (mode === "version" && typeof targetVersion === "number") {
+        await systemConfigurationApi.updateSystemConfiguration(config.id, {
+          version: targetVersion,
         });
-        savedCount += 1;
-      }
-      await fetchConfigurations(true);
-      showToast(
-        `Đã lưu ${savedCount} cấu hình trong nhóm ${activeGroup?.groupName || ""} thành công.`
-      );
-    } catch (err) {
-      if (savedCount > 0) {
         await fetchConfigurations(true);
+        setSavedTokens((prev) => ({ ...prev, [config.id]: Date.now() }));
+        showToast(
+          `Đã chuyển ${config.configKey || "cấu hình"} sang phiên bản v${targetVersion}.`
+        );
+      } else {
+        await systemConfigurationApi.updateSystemConfiguration(config.id, {
+          configValue: nextValue ?? "",
+        });
+        await fetchConfigurations(true);
+        setSavedTokens((prev) => ({ ...prev, [config.id]: Date.now() }));
+        showToast(
+          `Đã cập nhật phiên bản mới cho ${config.configKey || "cấu hình"}.`
+        );
       }
+      setPendingUpdate(null);
+    } catch (err) {
       showToast(
-        getApiErrorMessage(err, "Đã xảy ra lỗi khi lưu thay đổi cấu hình."),
+        getApiErrorMessage(err, "Không thể cập nhật cấu hình hệ thống."),
         "error"
       );
     } finally {
-      setIsSavingBatch(false);
+      setIsConfirmSubmitting(false);
     }
   };
 
   return (
     <div className="space-y-6 pb-12 animate-fadeIn">
+      {/* 5-Second Warning Confirmation Popup before PUT /api/system-configurations/{id} */}
+      <ConfigUpdateWarningModal
+        action={pendingUpdate}
+        isSubmitting={isConfirmSubmitting}
+        onCancel={() => {
+          if (!isConfirmSubmitting) {
+            setPendingUpdate(null);
+          }
+        }}
+        onConfirm={handleConfirmPendingUpdate}
+      />
+
       {/* Toast Notification */}
       {toast && (
         <div
@@ -361,14 +295,14 @@ export default function AdminSystemPage() {
             </h1>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Quản lý tham số vận hành theo từng nhóm dịch vụ và kiểm soát lịch sử phiên bản trực tiếp từ máy chủ.
+            Quản lý và chỉnh sửa riêng từng tham số theo từng dịch vụ trực tiếp từ máy chủ.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => fetchConfigurations(true)}
-          disabled={isLoading || isRefreshing || isSavingBatch}
+          disabled={isLoading || isRefreshing || isConfirmSubmitting}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors self-start sm:self-auto cursor-pointer"
         >
           <RefreshCcw
@@ -408,12 +342,12 @@ export default function AdminSystemPage() {
             <span>Thử tải lại</span>
           </button>
         </div>
-      ) : groups.length === 0 ? (
+      ) : serviceTabs.length === 0 ? (
         /* Empty State */
         <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] p-12 text-center space-y-2">
           <Layers className="w-10 h-10 text-slate-400 mx-auto" />
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            Chưa có nhóm cấu hình nào
+            Chưa có cấu hình nào
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             API hiện chưa trả về dữ liệu cấu hình hệ thống.
@@ -421,26 +355,23 @@ export default function AdminSystemPage() {
         </div>
       ) : (
         <div className="space-y-5">
-          {/* Horizontal Settings Tabs Bar (inspired by Settings reference layout) */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-[#111922] p-2">
-            <div className="flex flex-wrap items-center gap-2">
-              {groups.map((group) => {
-                const name = group.groupName || "";
-                const isActive = (activeGroup?.groupName || "") === name;
-                const Icon = getGroupIcon(name);
-                const meta = getGroupTabMeta(name);
-                const count = group.configurations?.length ?? 0;
-                const dirtyCount = getGroupDirtyCount(group);
+          {/* Horizontal Service Tabs Bar (AWS split by service: Bedrock, S3, SES + Azure, JWT, VNPay) */}
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-[#111922] p-1.5">
+            <div className="flex flex-wrap items-stretch gap-1.5">
+              {serviceTabs.map((tab) => {
+                const isActive = activeTab?.id === tab.id;
+                const Icon = getServiceTabIcon(tab.serviceType);
+                const count = tab.configurations.length;
 
                 return (
                   <button
-                    key={name || meta.label}
+                    key={tab.id}
                     type="button"
                     onClick={() => {
-                      setActiveGroupName(name);
+                      setActiveTabId(tab.id);
                       setSearchQuery("");
                     }}
-                    className={`group flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
+                    className={`group flex-1 min-w-fit flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-center transition-all cursor-pointer ${
                       isActive
                         ? "bg-white dark:bg-[#151f28] text-slate-900 dark:text-white border border-[#5B8267] ring-2 ring-[#5B8267]/15 shadow-xs"
                         : "bg-transparent text-slate-600 dark:text-slate-400 border border-transparent hover:bg-white/70 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200"
@@ -454,7 +385,7 @@ export default function AdminSystemPage() {
                       }`}
                     />
                     <span className="text-xs sm:text-sm font-bold whitespace-nowrap">
-                      {name || meta.label}
+                      {tab.shortLabel}
                     </span>
                     <span
                       className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold ${
@@ -465,28 +396,21 @@ export default function AdminSystemPage() {
                     >
                       {count}
                     </span>
-                    {dirtyCount > 0 && (
-                      <span
-                        className="w-2 h-2 rounded-full bg-amber-500 shrink-0"
-                        title={`${dirtyCount} thay đổi chưa lưu`}
-                      />
-                    )}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Active Tab Summary & Search */}
-          {activeGroup && (
+          {/* Active Service Tab Summary & Search */}
+          {activeTab && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
               <div>
                 <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  {getGroupTabMeta(activeGroup.groupName).label}
+                  {activeTab.label}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {getGroupTabMeta(activeGroup.groupName).subtitle} •{" "}
-                  {activeConfigs.length} tham số cấu hình
+                  {activeTab.subtitle} • {activeConfigs.length} tham số cấu hình
                 </p>
               </div>
 
@@ -512,7 +436,7 @@ export default function AdminSystemPage() {
             </div>
           )}
 
-          {/* Section Cards inside Active Tab */}
+          {/* Section Cards inside Active Tab (Each config edited and updated individually) */}
           {sections.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] p-10 text-center space-y-2">
               <Search className="w-8 h-8 text-slate-400 mx-auto" />
@@ -520,19 +444,20 @@ export default function AdminSystemPage() {
                 Không tìm thấy tham số cấu hình phù hợp
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Thử xóa hoặc đổi từ khóa tìm kiếm trong tab {activeGroup?.groupName}.
+                Thử xóa hoặc đổi từ khóa tìm kiếm trong tab {activeTab?.label}.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
               {sections.map((section) => {
-                const SectionIcon = getGroupIcon(activeGroup?.groupName);
+                const SectionIcon = activeTab
+                  ? getServiceTabIcon(activeTab.serviceType)
+                  : SlidersHorizontal;
                 return (
                   <section
                     key={section.id}
                     className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] p-5 sm:p-6 shadow-xs space-y-4"
                   >
-                    {/* Section Card Header (mirrors reference Settings card) */}
                     <div className="space-y-1 pb-2 border-b border-slate-100 dark:border-slate-800/80">
                       <div className="flex items-center gap-2">
                         <SectionIcon className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
@@ -545,24 +470,20 @@ export default function AdminSystemPage() {
                       </p>
                     </div>
 
-                    {/* Section Fields Grid */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {section.items.map((cfg) => (
                         <ConfigFieldCard
                           key={cfg.id}
                           config={cfg}
-                          groupName={activeGroup?.groupName}
-                          draftValue={draftValues[cfg.id] ?? cfg.configValue ?? ""}
-                          onDraftChange={handleDraftChange}
-                          onSaveNewVersion={handleSaveSingleConfig}
-                          onSwitchVersion={handleSwitchVersion}
+                          groupName={activeTab?.sourceGroupName}
+                          onRequestUpdateValue={handleRequestUpdateValue}
+                          onRequestSwitchVersion={handleRequestSwitchVersion}
                           onLoadDetail={handleLoadDetail}
-                          isSaving={Boolean(savingIds[cfg.id]) || isSavingBatch}
-                          switchingVersion={
-                            switchingTarget?.id === cfg.id
-                              ? switchingTarget.version
-                              : null
+                          isUpdatingThis={
+                            isConfirmSubmitting &&
+                            pendingUpdate?.config.id === cfg.id
                           }
+                          lastSavedAtToken={savedTokens[cfg.id] || 0}
                         />
                       ))}
                     </div>
@@ -571,58 +492,6 @@ export default function AdminSystemPage() {
               })}
             </div>
           )}
-
-          {/* Bottom Action Bar (Save changes like reference Settings footer) */}
-          <div className="sticky bottom-4 z-20 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#151f28]/95 backdrop-blur-md px-5 py-3.5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-slate-600 dark:text-slate-300">
-              {dirtyConfigsInActiveTab.length > 0 ? (
-                <span className="font-semibold text-amber-600 dark:text-amber-400">
-                  Có {dirtyConfigsInActiveTab.length} tham số đã chỉnh sửa trong tab{" "}
-                  <span className="font-mono">{activeGroup?.groupName}</span> chưa lưu.
-                </span>
-              ) : (
-                <span>
-                  Tất cả cấu hình trong tab{" "}
-                  <span className="font-mono font-semibold">
-                    {activeGroup?.groupName}
-                  </span>{" "}
-                  đang khớp với máy chủ.
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 self-end sm:self-auto">
-              <button
-                type="button"
-                onClick={handleRevertActiveTab}
-                disabled={dirtyConfigsInActiveTab.length === 0 || isSavingBatch}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Hoàn tác</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSaveActiveTabChanges}
-                disabled={dirtyConfigsInActiveTab.length === 0 || isSavingBatch}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs disabled:opacity-40 transition-colors cursor-pointer"
-              >
-                {isSavingBatch ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Save className="w-3.5 h-3.5" />
-                )}
-                <span>
-                  {isSavingBatch
-                    ? "Đang lưu..."
-                    : dirtyConfigsInActiveTab.length > 0
-                    ? `Lưu thay đổi (${dirtyConfigsInActiveTab.length})`
-                    : "Lưu thay đổi"}
-                </span>
-              </button>
-            </div>
-          </div>
         </div>
       )}
     </div>

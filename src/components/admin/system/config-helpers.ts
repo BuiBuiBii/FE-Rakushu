@@ -1,10 +1,23 @@
-import { SystemConfigurationDto } from "@/types/system-configuration";
+import {
+  SystemConfigurationDto,
+  SystemConfigurationGroupDto,
+} from "@/types/system-configuration";
 
 export interface ConfigSectionDefinition {
   id: string;
   title: string;
   subtitle: string;
   items: SystemConfigurationDto[];
+}
+
+export interface ServiceTabDefinition {
+  id: string;
+  sourceGroupName: string;
+  label: string;
+  shortLabel: string;
+  subtitle: string;
+  serviceType: "bedrock" | "s3" | "ses" | "azure" | "jwt" | "vnpay" | "generic";
+  configurations: SystemConfigurationDto[];
 }
 
 export interface GroupTabMeta {
@@ -14,16 +27,16 @@ export interface GroupTabMeta {
 
 const GROUP_TAB_META: Record<string, GroupTabMeta> = {
   AwsSettings: {
-    label: "AWS & AI Bedrock",
-    subtitle: "AI Assistant, Bedrock Models, S3 & SES",
+    label: "AWS Services",
+    subtitle: "Các dịch vụ AWS đang vận hành trên hệ thống",
   },
   AzureSettings: {
     label: "Azure Speech",
-    subtitle: "Nhận diện & chấm điểm phát âm",
+    subtitle: "Nhận diện & chấm điểm phát âm tiếng Nhật",
   },
   JwtSettings: {
     label: "JWT & Phiên đăng nhập",
-    subtitle: "Thời hạn token & xác thực email",
+    subtitle: "Thời hạn token & mã xác thực email",
   },
   VnPaySettings: {
     label: "VNPay Payment",
@@ -43,6 +56,112 @@ export function getGroupTabMeta(groupName?: string | null): GroupTabMeta {
 }
 
 /**
+ * Chia dữ liệu trả về từ GET /api/system-configurations thành các Tab theo từng Service.
+ * Riêng `AwsSettings` được tách thành các service tab độc lập: AWS Bedrock, AWS S3, AWS SES.
+ */
+export function buildServiceTabsFromGroups(
+  groups: SystemConfigurationGroupDto[]
+): ServiceTabDefinition[] {
+  const tabs: ServiceTabDefinition[] = [];
+
+  for (const group of groups) {
+    const rawGroupName = (group.groupName || "").trim();
+    const configs = Array.isArray(group.configurations)
+      ? group.configurations
+      : [];
+
+    if (rawGroupName === "AwsSettings") {
+      const assigned = new Set<string>();
+      const pick = (predicate: (c: SystemConfigurationDto) => boolean) => {
+        const matched = configs.filter(
+          (c) => !assigned.has(c.id) && predicate(c)
+        );
+        matched.forEach((c) => assigned.add(c.id));
+        return matched;
+      };
+
+      const bedrockConfigs = pick((c) =>
+        /(bedrock|assistant|prompt|guardrail)/i.test(c.configKey || "")
+      );
+      if (bedrockConfigs.length > 0) {
+        tabs.push({
+          id: "aws-bedrock",
+          sourceGroupName: rawGroupName,
+          label: "AWS Bedrock",
+          shortLabel: "AWS Bedrock",
+          subtitle:
+            "Dịch vụ AI Assistant Prompt, Bedrock Models (Converse/Embedding) & Guardrail",
+          serviceType: "bedrock",
+          configurations: bedrockConfigs,
+        });
+      }
+
+      const s3Configs = pick((c) =>
+        /(bucket|presign|s3)/i.test(c.configKey || "")
+      );
+      if (s3Configs.length > 0) {
+        tabs.push({
+          id: "aws-s3",
+          sourceGroupName: rawGroupName,
+          label: "AWS S3",
+          shortLabel: "AWS S3",
+          subtitle: "Dịch vụ lưu trữ tệp video, ảnh bìa & thời hạn Presigned URL",
+          serviceType: "s3",
+          configurations: s3Configs,
+        });
+      }
+
+      const sesConfigs = pick((c) =>
+        /(sender|email|ses)/i.test(c.configKey || "")
+      );
+      if (sesConfigs.length > 0) {
+        tabs.push({
+          id: "aws-ses",
+          sourceGroupName: rawGroupName,
+          label: "AWS SES",
+          shortLabel: "AWS SES",
+          subtitle: "Dịch vụ gửi email xác thực & thông báo hệ thống",
+          serviceType: "ses",
+          configurations: sesConfigs,
+        });
+      }
+
+      const otherAws = pick(() => true);
+      if (otherAws.length > 0) {
+        tabs.push({
+          id: "aws-other",
+          sourceGroupName: rawGroupName,
+          label: "AWS Khác",
+          shortLabel: "AWS Khác",
+          subtitle: "Các tham số dịch vụ AWS bổ sung từ máy chủ",
+          serviceType: "generic",
+          configurations: otherAws,
+        });
+      }
+      continue;
+    }
+
+    const meta = getGroupTabMeta(rawGroupName);
+    let serviceType: ServiceTabDefinition["serviceType"] = "generic";
+    if (rawGroupName === "AzureSettings") serviceType = "azure";
+    else if (rawGroupName === "JwtSettings") serviceType = "jwt";
+    else if (rawGroupName === "VnPaySettings") serviceType = "vnpay";
+
+    tabs.push({
+      id: rawGroupName || `group-${tabs.length}`,
+      sourceGroupName: rawGroupName,
+      label: meta.label,
+      shortLabel: meta.label,
+      subtitle: meta.subtitle,
+      serviceType,
+      configurations: configs,
+    });
+  }
+
+  return tabs;
+}
+
+/**
  * Rút gọn tiền tố `GroupName_` để hiển thị nhãn dễ đọc hơn.
  */
 export function formatConfigTitle(
@@ -52,7 +171,8 @@ export function formatConfigTitle(
   const key = (configKey || "").trim();
   if (!key) return "Cấu hình chưa đặt tên";
   const prefix = groupName ? `${groupName}_` : "";
-  const stripped = prefix && key.startsWith(prefix) ? key.slice(prefix.length) : key;
+  const stripped =
+    prefix && key.startsWith(prefix) ? key.slice(prefix.length) : key;
   return stripped.replace(/([a-z0-9])([A-Z])/g, "$1 $2");
 }
 
@@ -99,78 +219,48 @@ export function formatConfigDateTime(iso?: string | null): string {
 }
 
 /**
- * Phân nhóm các cấu hình trong 1 tab thành các card trực quan (dựa theo ảnh Settings & JSON).
- * Luôn đảm bảo mọi key trả về từ API đều được hiển thị (kể cả key mới).
+ * Phân nhóm các cấu hình trong 1 service tab thành các section card trực quan.
  */
-export function groupConfigsIntoSections(
-  groupName: string | null | undefined,
+export function groupTabConfigsIntoSections(
+  tab: ServiceTabDefinition | null,
   configs: SystemConfigurationDto[]
 ): ConfigSectionDefinition[] {
-  if (configs.length === 0) return [];
+  if (!tab || configs.length === 0) return [];
 
   const assignedIds = new Set<string>();
   const takeWhere = (predicate: (c: SystemConfigurationDto) => boolean) => {
-    const matched = configs.filter((c) => !assignedIds.has(c.id) && predicate(c));
+    const matched = configs.filter(
+      (c) => !assignedIds.has(c.id) && predicate(c)
+    );
     matched.forEach((c) => assignedIds.add(c.id));
     return matched;
   };
 
   const sections: ConfigSectionDefinition[] = [];
-  const name = (groupName || "").trim();
 
-  if (name === "AwsSettings") {
+  if (tab.serviceType === "bedrock") {
     const promptItems = takeWhere((c) =>
       (c.configKey || "").toLowerCase().includes("prompt")
     );
     if (promptItems.length > 0) {
       sections.push({
-        id: "aws-prompt",
-        title: "Cấu hình AI Assistant Prompt",
-        subtitle: "Thiết lập system prompt điều hướng trợ lý học tập AI.",
+        id: "bedrock-prompt",
+        title: "AI Assistant System Prompt",
+        subtitle: "Chỉnh sửa từng tham số điều hướng trợ lý học tập AI.",
         items: promptItems,
       });
     }
 
-    const modelItems = takeWhere((c) =>
-      /(model|guardrail)/i.test(c.configKey || "")
-    );
+    const modelItems = takeWhere(() => true);
     if (modelItems.length > 0) {
       sections.push({
-        id: "aws-models",
-        title: "Lựa chọn Model & Guardrail (Bedrock)",
-        subtitle: "Cấu hình model hội thoại, embedding và guardrail bảo vệ nội dung.",
+        id: "bedrock-models",
+        title: "Bedrock Model & Guardrail",
+        subtitle: "Chỉnh sửa từng model ID và thiết lập Guardrail riêng lẻ.",
         items: modelItems,
       });
     }
-
-    const infraItems = takeWhere((c) =>
-      /(bucket|presign|sender|email|s3|ses)/i.test(c.configKey || "")
-    );
-    if (infraItems.length > 0) {
-      sections.push({
-        id: "aws-infra",
-        title: "Lưu trữ S3 & Gửi Email (SES)",
-        subtitle: "Thiết lập bucket lưu trữ video/ảnh, thời hạn presigned URL và email gửi.",
-        items: infraItems,
-      });
-    }
-  } else if (name === "AzureSettings") {
-    const speechItems = takeWhere(() => true);
-    sections.push({
-      id: "azure-speech",
-      title: "Kết nối Azure Speech Service",
-      subtitle: "Thông tin xác thực và vùng (region) cho dịch vụ nhận diện giọng nói.",
-      items: speechItems,
-    });
-  } else if (name === "JwtSettings") {
-    const jwtItems = takeWhere(() => true);
-    sections.push({
-      id: "jwt-lifetime",
-      title: "Thời hạn Token & Phiên xác thực",
-      subtitle: "Kiểm soát thời gian sống của Access Token, Refresh Token và mã xác nhận email.",
-      items: jwtItems,
-    });
-  } else if (name === "VnPaySettings") {
+  } else if (tab.serviceType === "vnpay") {
     const credentialItems = takeWhere((c) =>
       /(baseurl|returnurl|tmncode|hashsecret)/i.test(c.configKey || "")
     );
@@ -178,7 +268,8 @@ export function groupConfigsIntoSections(
       sections.push({
         id: "vnpay-credentials",
         title: "Thông tin kết nối & URL VNPay",
-        subtitle: "Cấu hình mã định danh Terminal, khóa bí mật HashSecret và URL chuyển hướng.",
+        subtitle:
+          "Chỉnh sửa riêng từng thông số kết nối Terminal, HashSecret và URL trả về.",
         items: credentialItems,
       });
     }
@@ -188,7 +279,7 @@ export function groupConfigsIntoSections(
       sections.push({
         id: "vnpay-params",
         title: "Tham số giao dịch & Thời hạn thanh toán",
-        subtitle: "Thiết lập mã ngân hàng, tiền tệ, múi giờ và thời gian hết hạn giao dịch.",
+        subtitle: "Chỉnh sửa từng thông số mã ngân hàng, tiền tệ và thời gian hết hạn.",
         items: paramItems,
       });
     }
@@ -197,9 +288,9 @@ export function groupConfigsIntoSections(
   const remaining = takeWhere(() => true);
   if (remaining.length > 0) {
     sections.push({
-      id: `${name || "general"}-other`,
-      title: sections.length > 0 ? "Cấu hình bổ sung" : `Cấu hình ${name || "hệ thống"}`,
-      subtitle: "Các tham số cấu hình từ máy chủ thuộc nhóm này.",
+      id: `${tab.id}-configs`,
+      title: tab.label,
+      subtitle: tab.subtitle,
       items: remaining,
     });
   }
