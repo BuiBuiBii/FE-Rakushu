@@ -462,7 +462,7 @@ export default function SrsWordDetailPage() {
   // Tọa độ SVG cho biểu đồ đường (Kéo xuống vừa vặn màn hình, loại bỏ khoảng trắng thừa)
   const svgWidth = 850;
   const svgHeight = 270;
-  const paddingX = 45;
+  const paddingX = 48;
   const paddingTop = 25;
   const paddingBottom = 34;
   const plotWidth = svgWidth - paddingX * 2;
@@ -470,54 +470,76 @@ export default function SrsWordDetailPage() {
 
   const pointsCount = Math.max(1, graphPoints.length);
 
-  // Dynamic Min & Max based on metric (tính toán trực tiếp, không dùng hook sau early-return)
+  // Dynamic Min & Max based on metric với các bước nhảy số nguyên đều đặn (Nice Numbers)
   let minVal = 0;
   let maxVal = 5;
   let unitLabel = "";
-  let gridValues: number[] = [5, 4, 3, 2, 1, 0];
+  let gridValues: number[] = [5, 4, 3, 2, 1];
 
   if (chartMetric === "quality") {
     minVal = 1;
     maxVal = 5;
     unitLabel = "";
-    gridValues = [5, 4, 3, 1];
+    gridValues = [5, 4, 3, 2, 1];
   } else if (chartMetric === "repetition") {
     minVal = 0;
     const maxRep = Math.max(1, ...graphPoints.map((p) => p.score));
-    const ceiling = Math.max(4, maxRep <= 4 ? 4 : Math.ceil(maxRep * 1.25));
+    let ceiling = 4;
+    let step = 1;
+    if (maxRep <= 4) {
+      ceiling = 4;
+      step = 1;
+    } else if (maxRep <= 8) {
+      ceiling = 8;
+      step = 2;
+    } else if (maxRep <= 15) {
+      ceiling = 15;
+      step = 3;
+    } else {
+      step = 5;
+      ceiling = Math.ceil(maxRep / 5) * 5;
+    }
     maxVal = ceiling;
     unitLabel = " lần";
-    const gridVals = [
-      ceiling,
-      Math.round(ceiling * 0.75),
-      Math.round(ceiling * 0.5),
-      Math.round(ceiling * 0.25),
-      0,
-    ];
-    gridValues = Array.from(new Set(gridVals)).sort((a, b) => b - a);
+    const gridVals: number[] = [];
+    for (let v = ceiling; v >= 0; v -= step) {
+      gridVals.push(v);
+    }
+    gridValues = gridVals;
   } else {
-    // interval
+    // interval (Khoảng cách ôn tập - chia mốc đều đặn theo số nguyên, không làm tròn lệch)
     minVal = 0;
     const maxDay = Math.max(1, ...graphPoints.map((p) => p.score));
-    const ceiling =
-      maxDay <= 6
-        ? 7
-        : maxDay <= 14
-        ? 16
-        : maxDay <= 25
-        ? 30
-        : Math.ceil(maxDay * 1.2);
-    const step = ceiling / 4;
-    const gridVals = [
-      Math.round(ceiling),
-      Math.round(step * 3),
-      Math.round(step * 2),
-      Math.round(step * 1),
-      0,
-    ];
+    let ceiling = 7;
+    let step = 1;
+
+    if (maxDay <= 7) {
+      ceiling = 7;
+      step = 1; // 7, 6, 5, 4, 3, 2, 1, 0 (mỗi mốc cách nhau đúng 1 ngày)
+    } else if (maxDay <= 14) {
+      ceiling = 14;
+      step = 2; // 14, 12, 10, 8, 6, 4, 2, 0 (cách nhau 2 ngày)
+    } else if (maxDay <= 30) {
+      ceiling = 30;
+      step = 5; // 30, 25, 20, 15, 10, 5, 0 (cách nhau 5 ngày)
+    } else if (maxDay <= 60) {
+      ceiling = 60;
+      step = 10; // 60, 50, 40, 30, 20, 10, 0 (cách nhau 10 ngày)
+    } else if (maxDay <= 120) {
+      ceiling = 120;
+      step = 20; // 120, 100, 80, 60, 40, 20, 0 (cách nhau 20 ngày)
+    } else {
+      step = 50;
+      ceiling = Math.ceil(maxDay / 50) * 50;
+    }
+
     maxVal = ceiling;
     unitLabel = "d";
-    gridValues = Array.from(new Set(gridVals)).sort((a, b) => b - a);
+    const gridVals: number[] = [];
+    for (let v = ceiling; v >= 0; v -= step) {
+      gridVals.push(v);
+    }
+    gridValues = gridVals;
   }
 
   const valRange = Math.max(0.001, maxVal - minVal);
@@ -596,25 +618,29 @@ export default function SrsWordDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch shrink-0">
               {/* Ô 1: TỪ VỰNG & CÁC VIDEO NGỮ CẢNH BÀI HỌC */}
               <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col gap-2 h-[295px] max-h-[295px]">
-                {/* Phần Đầu: Kanji + Loa bên trái, Badge trạng thái góc trên bên phải, Nghĩa tiếng Việt thông thoáng */}
-                <div className="space-y-1.5 shrink-0">
-                  {/* Hàng 1: Kanji + Loa phát âm bên trái, Badge trạng thái đưa lên góc bên phải */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
-                        {word.word}
-                      </h1>
-                      <button
-                        type="button"
-                        onClick={handleSpeak}
-                        className="w-6 h-6 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-emerald-500/20 dark:text-emerald-400 dark:hover:bg-emerald-600 dark:hover:text-white flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0"
-                        title="Nghe phát âm tiếng Nhật chuẩn"
-                      >
-                        <Volume2 className="w-3 h-3" />
-                      </button>
-                    </div>
+                {/* Phần Đầu: Kanji + Loa ở trên; Dưới là Nghĩa tiếng Việt (trái) và Badge trạng thái (phải) */}
+                <div className="space-y-2 shrink-0">
+                  {/* Hàng 1: Kanji + Loa phát âm */}
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                      {word.word}
+                    </h1>
+                    <button
+                      type="button"
+                      onClick={handleSpeak}
+                      className="w-6 h-6 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-emerald-500/20 dark:text-emerald-400 dark:hover:bg-emerald-600 dark:hover:text-white flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0"
+                      title="Nghe phát âm tiếng Nhật chuẩn"
+                    >
+                      <Volume2 className="w-3 h-3" />
+                    </button>
+                  </div>
 
-                    {/* Badge trạng thái đưa lên góc bên phải */}
+                  {/* Hàng 2: Bên trái là Nghĩa tiếng Việt, bên phải góc dưới là Badge trạng thái */}
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 font-medium truncate flex-1 min-w-0">
+                      {word.meaning}
+                    </p>
+
                     <div className="shrink-0">
                       {word.status === "Suspended" ? (
                         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
@@ -634,11 +660,6 @@ export default function SrsWordDetailPage() {
                       )}
                     </div>
                   </div>
-
-                  {/* Hàng 2: Nghĩa tiếng Việt có khoảng cách rộng rãi, thông thoáng với Kanji */}
-                  <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 font-medium leading-relaxed line-clamp-1">
-                    {word.meaning}
-                  </p>
                 </div>
 
                 {/* Danh sách Các video bài học chứa từ này: tự động co giãn lấp đầy chiều cao, không bị thừa khoảng trắng */}
@@ -816,6 +837,7 @@ export default function SrsWordDetailPage() {
                       viewBox={`0 0 ${svgWidth} ${svgHeight}`}
                       className="w-full h-full overflow-visible"
                       preserveAspectRatio="none"
+                      onMouseLeave={() => setActivePointIndex(null)}
                     >
                   <defs>
                     <linearGradient id="detail-retention-grad" x1="0" y1="0" x2="0" y2="1">
@@ -830,7 +852,7 @@ export default function SrsWordDetailPage() {
                     const y = paddingTop + plotHeight - ratio * plotHeight;
                     const isBenchmark =
                       chartMetric === "interval"
-                        ? val >= 21
+                        ? val >= 21 || (maxVal <= 7 && val === 7)
                         : chartMetric === "quality"
                         ? val >= 4
                         : val >= 3;
@@ -860,12 +882,14 @@ export default function SrsWordDetailPage() {
                           fontFamily="sans-serif"
                         >
                           {chartMetric === "quality"
-                            ? val >= 5
+                            ? val === 5
                               ? "Xuất sắc"
                               : val === 4
                               ? "Nhớ tốt"
                               : val === 3
                               ? "Do dự"
+                              : val === 2
+                              ? "Khó"
                               : "Quên"
                             : `${val}${unitLabel}`}
                         </text>
@@ -886,6 +910,20 @@ export default function SrsWordDetailPage() {
                     strokeLinejoin="round"
                   />
 
+                  {/* Đường gióng dọc đứt nét khi hover vào điểm */}
+                  {activePointIndex !== null && coords[activePointIndex] && (
+                    <line
+                      x1={coords[activePointIndex].x}
+                      y1={paddingTop}
+                      x2={coords[activePointIndex].x}
+                      y2={paddingTop + plotHeight}
+                      stroke="#5B8267"
+                      strokeDasharray="3 3"
+                      strokeWidth="1.5"
+                      className="opacity-70 dark:opacity-90"
+                    />
+                  )}
+
                   {/* Các điểm nút (Data Points) */}
                   {coords.map((pt, idx) => {
                     const isHovered = activePointIndex === idx;
@@ -897,29 +935,15 @@ export default function SrsWordDetailPage() {
                         : "#6366f1";
 
                     return (
-                      <g
-                        key={`point-${pt.id}-${idx}`}
-                        className="cursor-pointer group"
-                        onMouseEnter={() => setActivePointIndex(idx)}
-                        onMouseLeave={() => setActivePointIndex(null)}
-                        onClick={() => {
-                          setActivePointIndex(idx);
-                          const targetKey = pt.rawEvent?.id || `ev-${idx}`;
-                          setExpandedHistoryId(targetKey);
-                          const el = document.getElementById(`history-event-${targetKey}`);
-                          if (el) {
-                            el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-                          }
-                        }}
-                      >
+                      <g key={`point-${pt.id}-${idx}`}>
                         {isHovered && (
                           <circle
                             cx={pt.x}
                             cy={pt.y}
-                            r="10"
+                            r="11"
                             fill={pointColor}
                             opacity="0.25"
-                            className="animate-ping"
+                            className="transition-all duration-150"
                           />
                         )}
 
@@ -930,7 +954,7 @@ export default function SrsWordDetailPage() {
                           fill={pointColor}
                           stroke="#ffffff"
                           strokeWidth="2"
-                          className="transition-all"
+                          className="transition-all duration-150"
                         />
 
                         {/* Nhãn giá trị ngay trên đầu */}
@@ -942,7 +966,7 @@ export default function SrsWordDetailPage() {
                           fontFamily="monospace"
                           fontWeight="bold"
                           fill={isHovered ? "#5B8267" : "#334155"}
-                          className="dark:fill-slate-200 select-none"
+                          className="dark:fill-slate-200 select-none transition-colors duration-150"
                         >
                           {pt.displayValue}
                         </text>
@@ -954,46 +978,108 @@ export default function SrsWordDetailPage() {
                           textAnchor="middle"
                           fontSize="9"
                           fontWeight="700"
-                          fill="#64748b"
-                          className="select-none"
+                          fill={isHovered ? "#0f172a" : "#64748b"}
+                          className="dark:fill-slate-300 select-none transition-colors duration-150"
                         >
                           {pt.label}
                         </text>
                       </g>
                     );
                   })}
+
+                  {/* Vùng cảm ứng theo cột rộng rãi để rê chuột mượt mà không bị giật hay lệch */}
+                  {coords.map((pt, idx) => {
+                    const bandWidth =
+                      pointsCount > 1 ? plotWidth / (pointsCount - 1) : plotWidth;
+                    const bandX =
+                      pointsCount > 1
+                        ? idx === 0
+                          ? 0
+                          : pt.x - bandWidth / 2
+                        : 0;
+                    const actualWidth =
+                      pointsCount > 1
+                        ? idx === 0
+                          ? paddingX + bandWidth / 2
+                          : idx === pointsCount - 1
+                          ? svgWidth - (pt.x - bandWidth / 2)
+                          : bandWidth
+                        : svgWidth;
+
+                    return (
+                      <rect
+                        key={`hit-band-${idx}`}
+                        x={bandX}
+                        y={0}
+                        width={actualWidth}
+                        height={svgHeight}
+                        fill="transparent"
+                        className="cursor-pointer"
+                        onMouseEnter={() => setActivePointIndex(idx)}
+                        onClick={() => {
+                          setActivePointIndex(idx);
+                          const targetKey = pt.rawEvent?.id || `ev-${idx}`;
+                          setExpandedHistoryId(targetKey);
+                          const el = document.getElementById(
+                            `history-event-${targetKey}`
+                          );
+                          if (el) {
+                            el.scrollIntoView({
+                              behavior: "smooth",
+                              block: "nearest",
+                            });
+                          }
+                        }}
+                      />
+                    );
+                  })}
                 </svg>
 
-                {/* Tooltip khi hover vào điểm trên biểu đồ */}
-                {activePointIndex !== null && coords[activePointIndex] && (
-                  <div
-                    className="absolute pointer-events-none z-20 px-2.5 py-1.5 rounded-xl bg-slate-900/95 text-white text-[11px] shadow-xl backdrop-blur-xs space-y-0.5 border border-slate-700 animate-in fade-in duration-150"
-                    style={{
-                      left: `${Math.min(
-                        85,
-                        Math.max(
-                          15,
-                          (coords[activePointIndex].x / svgWidth) * 100
-                        )
-                      )}%`,
-                      top: "10px",
-                      transform: "translateX(-50%)",
-                    }}
-                  >
-                    <div className="flex items-center gap-1.5 font-bold">
-                      <span>{coords[activePointIndex].label}</span>
-                      <span className="font-mono text-emerald-400">
-                        {coords[activePointIndex].displayValue}
-                      </span>
+                {/* Tooltip khi hover vào điểm trên biểu đồ: gắn bám theo tọa độ điểm mượt mà */}
+                {activePointIndex !== null && coords[activePointIndex] && (() => {
+                  const activePt = coords[activePointIndex];
+                  const xPercent = (activePt.x / svgWidth) * 100;
+                  const yPercent = (activePt.y / svgHeight) * 100;
+                  const isNearTop = activePt.y < 90;
+
+                  let transformStyle = "translate(-50%, calc(-100% - 14px))";
+                  if (isNearTop) {
+                    transformStyle = "translate(-50%, 14px)";
+                  }
+                  if (xPercent < 22) {
+                    transformStyle = isNearTop
+                      ? "translate(-15%, 14px)"
+                      : "translate(-15%, calc(-100% - 14px))";
+                  } else if (xPercent > 78) {
+                    transformStyle = isNearTop
+                      ? "translate(-85%, 14px)"
+                      : "translate(-85%, calc(-100% - 14px))";
+                  }
+
+                  return (
+                    <div
+                      className="absolute pointer-events-none z-30 px-3 py-1.5 rounded-xl bg-slate-900/95 dark:bg-slate-800/95 text-white text-[11px] shadow-xl backdrop-blur-xs space-y-0.5 border border-slate-700/80 transition-all duration-150 ease-out"
+                      style={{
+                        left: `${xPercent}%`,
+                        top: `${yPercent}%`,
+                        transform: transformStyle,
+                      }}
+                    >
+                      <div className="flex items-center gap-1.5 font-bold">
+                        <span>{activePt.label}</span>
+                        <span className="font-mono text-emerald-400">
+                          {activePt.displayValue}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-300 line-clamp-1 max-w-[200px]">
+                        {activePt.note}
+                      </p>
+                      <p className="text-[9px] text-slate-400 font-mono">
+                        {activePt.date}
+                      </p>
                     </div>
-                    <p className="text-[10px] text-slate-300 line-clamp-1">
-                      {coords[activePointIndex].note}
-                    </p>
-                    <p className="text-[9px] text-slate-400 font-mono">
-                      {coords[activePointIndex].date}
-                    </p>
-                  </div>
-                )}
+                  );
+                })()}
                   </>
                 )}
               </div>
