@@ -1795,7 +1795,12 @@ export default function SrsUnifiedHubPage() {
   );
 
   return (
-    <div className="space-y-6 pb-36 pt-1 animate-in fade-in duration-300 w-full">
+    <div
+      className={cn(
+        "space-y-6 pt-1 animate-in fade-in duration-300 w-full",
+        selectedWordIds.length > 0 ? "pb-24 sm:pb-28" : "pb-1"
+      )}
+    >
       {/* ── Khu vực Phía Trên: Tỉ lệ 5/12 Trái (Trọng tâm ôn tập) | 7/12 Phải (Tổng quan chỉ số) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-4">
         {/* BƯỚC 4 — CỘT TRÁI: Hero Section 1 Thẻ Spotlight + Tự động chuyển 5s & Nút chuyển qua lại (Vòng lặp tuần hoàn) */}
