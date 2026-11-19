@@ -563,7 +563,7 @@ export default function SrsWordDetailPage() {
 
   return (
     <div className="w-full lg:h-[calc(100vh-2.25rem)] lg:min-h-[560px] flex flex-col animate-in fade-in duration-300">
-      <div className="w-full max-w-[1500px] mx-auto flex-1 flex flex-col min-h-0 space-y-2">
+      <div className="w-full flex-1 flex flex-col min-h-0 space-y-2">
         {/* ── BREADCRUMB: ĐỒNG BỘ PHONG CÁCH CHUNG, BỎ PHẦN TIẾNG NHẬT TRÊN BREADCRUMB THEO YÊU CẦU ── */}
         <nav aria-label="Breadcrumb" className="py-0 shrink-0">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
