@@ -562,10 +562,10 @@ export default function SrsWordDetailPage() {
         } L ${coords[0].x} ${paddingTop + plotHeight} Z`;
 
   return (
-    <div className="w-full space-y-2.5 pb-1 pt-0 animate-in fade-in duration-300 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-hidden">
-      <div className="w-full max-w-[1500px] mx-auto space-y-2.5">
+    <div className="w-full lg:h-[calc(100vh-0.85rem)] -mb-2.5 lg:min-h-[580px] flex flex-col animate-in fade-in duration-300">
+      <div className="w-full max-w-[1500px] mx-auto flex-1 flex flex-col min-h-0 space-y-2">
         {/* ── BREADCRUMB: ĐỒNG BỘ PHONG CÁCH CHUNG, BỎ PHẦN TIẾNG NHẬT TRÊN BREADCRUMB THEO YÊU CẦU ── */}
-        <nav aria-label="Breadcrumb" className="py-0">
+        <nav aria-label="Breadcrumb" className="py-0 shrink-0">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
             <Link
               href="/srs"
@@ -589,11 +589,11 @@ export default function SrsWordDetailPage() {
             GRID CHÍNH: 8 CỘT BÊN TRÁI (TỪ VỰNG, VIDEO & BIỂU ĐỒ), 
             4 CỘT BÊN PHẢI (LỊCH SỬ CÁC PHIÊN ÔN TẬP KÉO DÀI THEO CHIỀU CAO)
             ══════════════════════════════════════════════════════════════════════ */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch flex-1 min-h-0">
           {/* ── CỘT TRÁI (8 CỘT): TỪ VỰNG, VIDEO BÀI HỌC VÀ BIỂU ĐỒ BIẾN THIÊN ── */}
-          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-3.5">
+          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-3.5 min-h-0 h-full">
             {/* Hàng 1 (Nửa trên): 2 Ô Từ vựng & Video bài học */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch shrink-0">
               {/* Ô 1: TỪ VỰNG & CÁC VIDEO NGỮ CẢNH BÀI HỌC */}
               <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col gap-2 h-[295px] max-h-[295px]">
                 {/* Phần Đầu: Kanji + Loa ngang hàng, Nghĩa, Badge trạng thái */}
@@ -736,8 +736,8 @@ export default function SrsWordDetailPage() {
             </div>
 
             {/* Hàng 2 (Nửa dưới): BIỂU ĐỒ GRAPH BIẾN THIÊN CHỈ SỐ SM-2 */}
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-2 h-[295px] max-h-[295px]">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex-1 min-h-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <TrendingUp className="w-3.5 h-3.5" />
@@ -796,8 +796,8 @@ export default function SrsWordDetailPage() {
                 </div>
               </div>
 
-              {/* Khung Biểu Đồ SVG Kéo Xuống Để Không Bị Thừa Trang */}
-              <div className="relative w-full h-[205px] sm:h-[215px] xl:h-[225px] bg-slate-50/70 dark:bg-slate-950/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2 overflow-hidden shadow-2xs">
+              {/* Khung Biểu Đồ SVG Tự Co Giãn Phủ Đều Chiều Cao */}
+              <div className="relative w-full flex-1 min-h-[170px] bg-slate-50/70 dark:bg-slate-950/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2 overflow-hidden shadow-2xs">
                 {coords.length === 0 ? (
                   <div className="w-full h-full flex flex-col items-center justify-center text-center p-4 text-slate-400 space-y-2">
                     <TrendingUp className="w-8 h-8 text-slate-300 dark:text-slate-600" />
@@ -999,7 +999,7 @@ export default function SrsWordDetailPage() {
           </div>
 
           {/* ── CỘT PHẢI (4 CỘT TRÊN LG/XL): BẢNG LỊCH SỬ CÁC PHIÊN ÔN TẬP KÉO CAO TOÀN TRANG ── */}
-          <div className="lg:col-span-5 xl:col-span-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-start gap-2 h-full lg:h-[604px] lg:max-h-[604px]">
+          <div className="lg:col-span-5 xl:col-span-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-start gap-2 h-full min-h-0">
             <div className="flex items-center justify-between shrink-0">
               <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
