@@ -18,8 +18,10 @@ import {
   Edit3,
   Tag,
   Archive,
+  ShieldAlert,
 } from "lucide-react";
 import { ImportedVideo } from "@/types/video-management";
+import { DEFAULT_VIDEO_REJECTION_REASON } from "@/types/video-api";
 import { LearnerVideoStatusBadge } from "./learner-video-status-badge";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 import { toSlug } from "@/lib/slug";
@@ -43,6 +45,8 @@ export function VideoStatusCard({
   isDeleting = false,
 }: VideoStatusCardProps) {
   const isSoftDeleted = Boolean(video.isSoftDeleted) || video.status === "archived";
+  const isImporting = !isSoftDeleted && video.status === "importing";
+  const isModerating = !isSoftDeleted && video.status === "moderating";
   const isApproved = !isSoftDeleted && (video.status === "approved" || video.status === "completed");
   const isPendingReview = !isSoftDeleted && video.status === "pending_review";
   const isRejected = !isSoftDeleted && video.status === "rejected";
@@ -111,14 +115,25 @@ export function VideoStatusCard({
           </Link>
         )}
 
-        {/* Overlay Spinner for Loading / Processing video */}
-        {(isProcessing || isPendingReview) && (
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 text-white pointer-events-none">
+        {/* Overlay Spinner for Importing / Moderating / Processing / Pending */}
+        {(isImporting || isModerating || isProcessing || isPendingReview) && (
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 text-white pointer-events-none px-3 text-center">
             <div className="w-10 h-10 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white flex items-center justify-center shadow-lg">
-              <Loader2 className="w-5 h-5 animate-spin text-[#E8A33D]" />
+              <Loader2
+                className={cn(
+                  "w-5 h-5 animate-spin",
+                  isImporting ? "text-sky-400" : isModerating ? "text-violet-400" : "text-[#E8A33D]"
+                )}
+              />
             </div>
             <span className="text-[11px] font-bold text-white/95 drop-shadow-sm">
-              Đang tải video...
+              {isImporting
+                ? "Đang nhập video từ YouTube..."
+                : isModerating
+                  ? "Đang kiểm duyệt nội dung..."
+                  : isPendingReview
+                    ? "Đang chờ kiểm định..."
+                    : "Đang tải video..."}
             </span>
           </div>
         )}
@@ -218,6 +233,21 @@ export function VideoStatusCard({
               <p className="leading-snug">
                 Video này đã bị ban biên tập (Curator) xóa mềm khỏi hệ thống. Nội dung tạm thời không khả dụng cho việc học tập.
               </p>
+            </div>
+          )}
+
+          {/* Panel: Bị từ chối (Rejected khi moderate failed hoặc từ chối) */}
+          {isRejected && (
+            <div className="mt-2.5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2.5">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+              <div className="space-y-0.5 min-w-0">
+                <p className="font-bold text-rose-700 dark:text-rose-300">
+                  Video bị từ chối kiểm duyệt
+                </p>
+                <p className="leading-relaxed text-rose-700/90 dark:text-rose-200/90">
+                  {video.rejectReason || DEFAULT_VIDEO_REJECTION_REASON}
+                </p>
+              </div>
             </div>
           )}
         </div>

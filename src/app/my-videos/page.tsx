@@ -38,7 +38,7 @@ import {
   VideoProcessingStatus,
 } from "@/types/video-management";
 import { videoApi, profileApi } from "@/api";
-import { LearnerVideoItem } from "@/types/video-api";
+import { LearnerVideoItem, resolveVideoRejectionReason } from "@/types/video-api";
 import { ContentCategoryItem } from "@/types/profile";
 import { toSlug } from "@/lib/slug";
 import { cn } from "@/lib/utils";
@@ -85,9 +85,13 @@ function mapLearnerVideoToImportedVideo(
   );
 
   let mappedStatus: VideoProcessingStatus = "pending_review";
-  const statusLower = item.status?.toLowerCase() || "";
+  const statusLower = item.status?.toLowerCase().trim() || "";
   if (isSoftDeleted) {
     mappedStatus = "archived";
+  } else if (statusLower === "importing") {
+    mappedStatus = "importing";
+  } else if (statusLower === "moderating") {
+    mappedStatus = "moderating";
   } else if (["approved", "published", "completed", "ready"].includes(statusLower)) {
     mappedStatus = "approved";
   } else if (["rejected", "declined"].includes(statusLower)) {
@@ -127,7 +131,11 @@ function mapLearnerVideoToImportedVideo(
 
   const isUrl =
     item.sourceType?.toLowerCase() === "url" ||
+    item.sourceType === "ImportedFromExternal" ||
     Boolean(item.sourceUrl && (item.sourceUrl.includes("youtube") || item.sourceUrl.includes("http")));
+
+  const rejectReason =
+    mappedStatus === "rejected" ? resolveVideoRejectionReason(item) : undefined;
 
   return {
     id: item.id,
@@ -147,6 +155,7 @@ function mapLearnerVideoToImportedVideo(
     description: item.description,
     status: mappedStatus,
     isSoftDeleted,
+    rejectReason,
     importedAt: importedDate,
     contentCategoryId: item.contentCategory?.id,
     seriesId: item.series?.id,
@@ -154,13 +163,19 @@ function mapLearnerVideoToImportedVideo(
     processingStage:
       isSoftDeleted
         ? "Đã bị xóa bởi Curator"
-        : mappedStatus === "pending_review" || mappedStatus === "processing"
-          ? "Đang tải video"
-          : mappedStatus === "approved"
-            ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
-            : mappedStatus === "rejected"
-              ? "Yêu cầu bị từ chối"
-              : undefined,
+        : mappedStatus === "importing"
+          ? "Đang nhập video từ YouTube (Importing)..."
+          : mappedStatus === "moderating"
+            ? "Đang kiểm duyệt nội dung video (Moderating)..."
+            : mappedStatus === "pending_review"
+              ? "Đang chờ kiểm định (Pending)"
+              : mappedStatus === "processing"
+                ? "Đang tải video"
+                : mappedStatus === "approved"
+                  ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
+                  : mappedStatus === "rejected"
+                    ? rejectReason
+                    : undefined,
   };
 }
 
@@ -277,7 +292,11 @@ export default function MyVideosPage() {
       if (statusFilter !== "all") {
         if (
           (statusFilter === "pending_review" || statusFilter === "processing") &&
-          (video.isSoftDeleted || (video.status !== "pending_review" && video.status !== "processing"))
+          (video.isSoftDeleted ||
+            (video.status !== "pending_review" &&
+              video.status !== "processing" &&
+              video.status !== "importing" &&
+              video.status !== "moderating"))
         ) {
           return false;
         }

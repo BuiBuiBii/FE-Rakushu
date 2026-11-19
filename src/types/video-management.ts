@@ -1,7 +1,9 @@
 export type VideoProcessingStatus =
+  | "importing"      // Đang nhập video (ví dụ từ YouTube)
+  | "moderating"     // Đang kiểm duyệt nội dung trước khi chuyển sang Pending
   | "pending_review" // Đang kiểm tra (Chờ Curator duyệt bản quyền & cấu hình)
   | "approved"       // Đã duyệt (Sẵn sàng vào học)
-  | "rejected"       // Bị từ chối (Curator từ chối nạp video kèm lý do)
+  | "rejected"       // Bị từ chối (Vi phạm nội dung hoặc Curator từ chối kèm lý do)
   | "processing"     // Đang xử lý
   | "completed"      // Alias tương đương approved
   | "canceled"       // Đã hủy bởi người dùng
