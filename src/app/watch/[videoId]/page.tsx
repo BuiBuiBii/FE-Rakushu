@@ -17,7 +17,7 @@ import { VideoPlayer, formatTime } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-unit-modal";
-import { Toaster } from "react-hot-toast";
+import toast, { Toaster } from "react-hot-toast";
 import { BelowSubtitleRecommendations } from "@/components/watch/below-subtitle-recommendations";
 import { cn } from "@/lib/utils";
 import { videoApi, speakerApi, transcriptSpeakerApi } from "@/api";
@@ -658,6 +658,114 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     }
   }, []);
 
+  // Capture current video frame for AI assistant image cropper (never manual file upload)
+  const handleCaptureVideoFrame = useCallback(async (): Promise<{
+    dataUrl: string;
+    timestampSeconds: number;
+  } | null> => {
+    const videoEl = videoRef.current;
+    const sourceUrl = videoEl?.currentSrc || resolvedVideoUrl;
+
+    if (!videoEl || !sourceUrl) {
+      toast.error("Video chưa sẵn sàng để cắt ảnh.");
+      return null;
+    }
+
+    if (videoEl.readyState < 2 || !videoEl.videoWidth || !videoEl.videoHeight) {
+      toast.error("Vui lòng đợi video tải khung hình trước khi cắt ảnh.");
+      return null;
+    }
+
+    if (!videoEl.paused) {
+      videoEl.pause();
+      setIsPlaying(false);
+    }
+
+    const captureTime = videoEl.currentTime || currentTime || 0;
+
+    const drawToDataUrl = (el: HTMLVideoElement): string => {
+      const canvas = document.createElement("canvas");
+      canvas.width = el.videoWidth;
+      canvas.height = el.videoHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        throw new Error("Trình duyệt không hỗ trợ tạo khung hình canvas.");
+      }
+      ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.92);
+    };
+
+    try {
+      const dataUrl = drawToDataUrl(videoEl);
+      return { dataUrl, timestampSeconds: captureTime };
+    } catch {
+      // Fallback using offscreen crossOrigin="anonymous" video element to avoid tainting canvas
+      try {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const tempVideo = document.createElement("video");
+          tempVideo.crossOrigin = "anonymous";
+          tempVideo.muted = true;
+          tempVideo.playsInline = true;
+          tempVideo.preload = "auto";
+          tempVideo.src = sourceUrl;
+
+          let settled = false;
+          const cleanup = () => {
+            tempVideo.removeAttribute("src");
+            tempVideo.load();
+          };
+          const fail = (err: Error) => {
+            if (!settled) {
+              settled = true;
+              cleanup();
+              reject(err);
+            }
+          };
+
+          const timeoutId = window.setTimeout(
+            () => fail(new Error("Hết thời gian chờ khung hình video.")),
+            10000
+          );
+
+          tempVideo.onloadeddata = () => {
+            try {
+              tempVideo.currentTime = captureTime;
+            } catch (seekErr) {
+              window.clearTimeout(timeoutId);
+              fail(seekErr as Error);
+            }
+          };
+
+          tempVideo.onseeked = () => {
+            window.clearTimeout(timeoutId);
+            try {
+              const url = drawToDataUrl(tempVideo);
+              if (!settled) {
+                settled = true;
+                cleanup();
+                resolve(url);
+              }
+            } catch (drawErr) {
+              fail(drawErr as Error);
+            }
+          };
+
+          tempVideo.onerror = () => {
+            window.clearTimeout(timeoutId);
+            fail(new Error("Nguồn video chưa bật CORS để cắt ảnh."));
+          };
+        });
+
+        return { dataUrl, timestampSeconds: captureTime };
+      } catch {
+        toast.error(
+          "Không thể cắt ảnh trực tiếp từ nguồn video này do hạn chế CORS của máy chủ lưu trữ."
+        );
+        return null;
+      }
+    }
+  }, [resolvedVideoUrl, currentTime]);
+
   // Keyboard shortcuts for immersive shadowing practice
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -950,6 +1058,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               setViewingLearningUnit({ segmentId, learningUnitId });
             }}
             savedItemsSyncKey={savedItemsSyncKey}
+            onCaptureVideoFrame={handleCaptureVideoFrame}
             className={cn(isCinematic ? "hidden" : "lg:col-span-4")}
           />
         </div>

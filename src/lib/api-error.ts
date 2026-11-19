@@ -145,6 +145,7 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "SHADOWING_INVITATION.NOT_FOUND": "Không tìm thấy lời mời tham gia phòng luyện tập.",
   "SHADOWING_INVITATION.EXPIRED": "Lời mời tham gia phòng này đã hết hạn.",
   "SHADOWING_INVITATION.ALREADY_RESPONDED": "Lời mời này đã được phản hồi trước đó.",
+  "SHADOWING_SESSION_INVITATION_NOT_PENDING": "Lời mời này không còn ở trạng thái Chờ (đã được phản hồi hoặc hết hạn).",
   "SHADOWING_ATTEMPT.NOT_FOUND": "Không tìm thấy lượt luyện tập hiện tại.",
   "SHADOWING_ATTEMPT.NOT_YOUR_TURN": "Hiện chưa đến lượt đọc câu thoại của bạn.",
 };

@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState, useMemo, useCallback, Suspense } fr
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight, Trash2, Loader2 } from "lucide-react";
+import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight, Trash2, Loader2, Lock } from "lucide-react";
 
 import { updateStoredOovCandidate } from "@/services/curator-mock-data";
 import { SegmentKuromojiEditorModal } from "@/components/curator/segment-kuromoji-editor-modal";
@@ -30,6 +30,7 @@ import {
   VideoHeaderBanner,
   VideoLearnerInfoCard,
   CinemaPlayer,
+  CinemaPlayerController,
   CuratorSubtitleDisplay,
   KeyboardShortcutGuide,
   CharacterRosterFilter,
@@ -58,6 +59,7 @@ import { LearnerVideoItem, VideoStatus, VideoStatusName } from "@/types/video-ap
 import { TranscriptSpeakerDto } from "@/types/transcript-speaker";
 import { SpeakerDto } from "@/types/speaker";
 import { normalizeSegmentItem } from "@/services/curator-transcript-service";
+import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from "@/lib/youtube";
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -170,6 +172,47 @@ function evaluateVideoStepCompletion(
   };
 }
 
+function resolveVideoMediaUrls(item: LearnerVideoItem): {
+  src: string;
+  thumbnailUrl: string;
+} {
+  const ytId = extractYouTubeVideoId(item.sourceUrl);
+  const thumbnailAsset = item.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "thumbnail" ||
+      a.contentType?.toLowerCase().startsWith("image/")
+  );
+  const rawThumbnail =
+    thumbnailAsset?.storageKey || item.thumbnail || item.series?.thumbnailKey || "";
+  let thumbnailUrl =
+    (ytId ? getYouTubeThumbnailUrl(ytId) : "") ||
+    "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80";
+  if (rawThumbnail.startsWith("http://") || rawThumbnail.startsWith("https://")) {
+    thumbnailUrl = rawThumbnail;
+  }
+
+  const videoAsset = item.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "video" ||
+      a.contentType?.toLowerCase().startsWith("video/")
+  );
+  const rawVideoKey = videoAsset?.storageKey || "";
+  let resolvedVideoUrl = "";
+  if (rawVideoKey.startsWith("http://") || rawVideoKey.startsWith("https://")) {
+    resolvedVideoUrl = rawVideoKey;
+  } else if (item.sourceUrl) {
+    resolvedVideoUrl = item.sourceUrl;
+  } else if (rawVideoKey) {
+    const baseUrl =
+      process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+    resolvedVideoUrl = `${baseUrl}/${rawVideoKey.replace(/^\/+/, "")}`;
+  }
+  return {
+    src: resolvedVideoUrl || "/sample-video.mp4",
+    thumbnailUrl,
+  };
+}
+
 function mapLearnerVideoToStudioVideo(
   item: LearnerVideoItem,
   customCues?: SubtitleCue[],
@@ -177,18 +220,8 @@ function mapLearnerVideoToStudioVideo(
   allCategories?: { id: string; name: string }[],
   allSeries?: { id: string; name: string }[]
 ): StudioVideo {
-  // Resolve thumbnail
-  const thumbnailAsset = item.mediaAssets?.find(
-    (a) =>
-      a.mediaType?.toLowerCase() === "thumbnail" ||
-      a.contentType?.toLowerCase().startsWith("image/")
-  );
-  const rawThumbnail = thumbnailAsset?.storageKey || item.series?.thumbnailKey || "";
-  let thumbnail =
-    "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80";
-  if (rawThumbnail.startsWith("http://") || rawThumbnail.startsWith("https://")) {
-    thumbnail = rawThumbnail;
-  }
+  const { src: finalVideoUrl, thumbnailUrl: thumbnail } =
+    resolveVideoMediaUrls(item);
 
   // Parse duration
   const durStr = item.duration || "01:37";
@@ -199,24 +232,6 @@ function mapLearnerVideoToStudioVideo(
   } else if (durParts.length === 2) {
     durSecs = durParts[0] * 60 + durParts[1];
   }
-
-  // Resolve video URL
-  const videoAsset = item.mediaAssets?.find(
-    (a) =>
-      a.mediaType?.toLowerCase() === "video" ||
-      a.contentType?.toLowerCase().startsWith("video/")
-  );
-  const rawVideoKey = videoAsset?.storageKey || "";
-  let resolvedVideoUrl = item.sourceUrl || "";
-  if (!resolvedVideoUrl && rawVideoKey) {
-    if (rawVideoKey.startsWith("http://") || rawVideoKey.startsWith("https://")) {
-      resolvedVideoUrl = rawVideoKey;
-    } else {
-      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-      resolvedVideoUrl = `${baseUrl}/${rawVideoKey.replace(/^\/+/, "")}`;
-    }
-  }
-  const finalVideoUrl = resolvedVideoUrl || "/sample-video.mp4";
 
   // Category resolution: lấy đúng tên thể loại thật từ backend (không gượng ép về Anime)
   let categoryName = item.contentCategory?.name || "";
@@ -238,9 +253,13 @@ function mapLearnerVideoToStudioVideo(
   }
 
   // Status
-  const statusLower = (item.status || "").toLowerCase();
-  let mappedStatus: "draft" | "pending" | "processing" | "reviewing" | "approved" | "rejected" | "archived" = "pending";
-  if (["approved", "completed", "published", "ready", "6"].includes(statusLower)) {
+  const statusLower = (item.status || "").toLowerCase().trim();
+  let mappedStatus: StudioVideo["status"] = "pending";
+  if (statusLower === "importing") {
+    mappedStatus = "importing";
+  } else if (statusLower === "moderating") {
+    mappedStatus = "moderating";
+  } else if (["approved", "completed", "published", "ready", "6"].includes(statusLower)) {
     mappedStatus = "approved";
   } else if (["reviewing", "review", "5"].includes(statusLower)) {
     mappedStatus = "reviewing";
@@ -436,6 +455,7 @@ function CuratorStudioWorkspaceContent() {
 
   // Refs
   const videoRef = useRef<HTMLVideoElement>(null);
+  const playerControllerRef = useRef<CinemaPlayerController | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -783,9 +803,9 @@ function CuratorStudioWorkspaceContent() {
                 isLearningUnit: cleanLus.length > 0,
                 originalSegment: c.originalSegment
                   ? {
-                      ...c.originalSegment,
-                      learningUnits: cleanLus,
-                    }
+                    ...c.originalSegment,
+                    learningUnits: cleanLus,
+                  }
                   : undefined,
               };
             });
@@ -816,17 +836,17 @@ function CuratorStudioWorkspaceContent() {
                   speakerId: matchedChar.id,
                   originalSegment: c.originalSegment
                     ? {
-                        ...c.originalSegment,
-                        transcriptSpeaker: {
-                          speakerLabel: ((matchedChar as any).label || cueLabel || c.originalSegment.transcriptSpeaker?.speakerLabel || "spk_0") as string,
-                          id: matchedChar.id,
-                          name: isAssigned ? matchedChar.name : "Chưa gán vai",
-                          japaneseName: matchedChar.japaneseName || null,
-                          themeColor: matchedChar.badgeColor,
-                          avatarKey: matchedChar.avatarUrl || null,
-                          description: c.originalSegment.transcriptSpeaker?.description || null,
-                        },
-                      }
+                      ...c.originalSegment,
+                      transcriptSpeaker: {
+                        speakerLabel: ((matchedChar as any).label || cueLabel || c.originalSegment.transcriptSpeaker?.speakerLabel || "spk_0") as string,
+                        id: matchedChar.id,
+                        name: isAssigned ? matchedChar.name : "Chưa gán vai",
+                        japaneseName: matchedChar.japaneseName || null,
+                        themeColor: matchedChar.badgeColor,
+                        avatarKey: matchedChar.avatarUrl || null,
+                        description: c.originalSegment.transcriptSpeaker?.description || null,
+                      },
+                    }
                     : undefined,
                 };
               }
@@ -977,7 +997,10 @@ function CuratorStudioWorkspaceContent() {
     if (singleReplayCueId) {
       const replayCue = cues.find((c) => c.id === singleReplayCueId);
       if (replayCue && currentTime >= replayCue.endTime) {
-        if (videoRef.current) {
+        if (playerControllerRef.current) {
+          playerControllerRef.current.pause();
+          setIsPlaying(false);
+        } else if (videoRef.current) {
           videoRef.current.pause();
           setIsPlaying(false);
         }
@@ -1036,43 +1059,73 @@ function CuratorStudioWorkspaceContent() {
 
   const togglePlay = () => {
     const v = videoRef.current;
-    if (!v) return;
-    if (v.paused) {
-      v.play();
-      setIsPlaying(true);
-    } else {
-      v.pause();
+    if (v) {
+      if (v.paused) {
+        void v.play().catch(() => { });
+        setIsPlaying(true);
+      } else {
+        v.pause();
+        setIsPlaying(false);
+      }
+      return;
+    }
+
+    const controller = playerControllerRef.current;
+    if (!controller) return;
+    if (isPlaying) {
+      controller.pause();
       setIsPlaying(false);
+    } else {
+      controller.play();
+      setIsPlaying(true);
     }
   };
 
   const seekTo = (seconds: number) => {
+    const clamped = Math.max(0, duration > 0 ? Math.min(seconds, duration) : seconds);
     const v = videoRef.current;
-    if (!v) return;
-    const clamped = Math.max(0, Math.min(seconds, duration));
-    v.currentTime = clamped;
+    if (v) {
+      v.currentTime = clamped;
+      setCurrentTime(clamped);
+      return;
+    }
+
+    const controller = playerControllerRef.current;
+    if (!controller) return;
+    controller.seekTo(clamped);
     setCurrentTime(clamped);
   };
 
   const handleReplaySingle = (cue: SubtitleCue) => {
     const v = videoRef.current;
-    if (!v) return;
+    if (v) {
+      seekTo(cue.startTime);
+      setSingleReplayCueId(cue.id);
+      setActiveCueId(cue.id);
+      const playPromise = v.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => setIsPlaying(true))
+          .catch((err) => {
+            console.warn("Video playback error, retrying:", err);
+            setTimeout(() => {
+              v.play().then(() => setIsPlaying(true)).catch(() => { });
+            }, 80);
+          });
+      } else {
+        setIsPlaying(true);
+      }
+      showToast(`Phát lại câu thoại: [${formatSecondsToTimestamp(cue.startTime)} → ${formatSecondsToTimestamp(cue.endTime)}]`);
+      return;
+    }
+
+    const controller = playerControllerRef.current;
+    if (!controller) return;
     seekTo(cue.startTime);
     setSingleReplayCueId(cue.id);
     setActiveCueId(cue.id);
-    const playPromise = v.play();
-    if (playPromise !== undefined) {
-      playPromise
-        .then(() => setIsPlaying(true))
-        .catch((err) => {
-          console.warn("Video playback error, retrying:", err);
-          setTimeout(() => {
-            v.play().then(() => setIsPlaying(true)).catch(() => { });
-          }, 80);
-        });
-    } else {
-      setIsPlaying(true);
-    }
+    controller.play();
+    setIsPlaying(true);
     showToast(`Phát lại câu thoại: [${formatSecondsToTimestamp(cue.startTime)} → ${formatSecondsToTimestamp(cue.endTime)}]`);
   };
 
@@ -1084,7 +1137,9 @@ function CuratorStudioWorkspaceContent() {
 
   const handleVolumeChange = (newVolume: number) => {
     setVolume(newVolume);
-    if (videoRef.current) {
+    if (playerControllerRef.current) {
+      playerControllerRef.current.setVolume(newVolume);
+    } else if (videoRef.current) {
       videoRef.current.volume = newVolume;
       videoRef.current.muted = newVolume === 0;
     }
@@ -1092,8 +1147,11 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const toggleMute = () => {
-    if (videoRef.current) {
-      const nextMuted = !isMuted;
+    const nextMuted = !isMuted;
+    if (playerControllerRef.current) {
+      playerControllerRef.current.setMuted(nextMuted);
+      setIsMuted(nextMuted);
+    } else if (videoRef.current) {
       videoRef.current.muted = nextMuted;
       setIsMuted(nextMuted);
     }
@@ -1101,11 +1159,39 @@ function CuratorStudioWorkspaceContent() {
 
   const changePlaybackRate = (rate: number) => {
     setPlaybackRate(rate);
-    if (videoRef.current) {
+    if (playerControllerRef.current) {
+      playerControllerRef.current.setPlaybackRate(rate);
+    } else if (videoRef.current) {
       videoRef.current.playbackRate = rate;
     }
     showToast(`Tốc độ phát: ${rate}x`);
   };
+
+  // Làm mới presigned URL của video khi để lâu hết hạn hoặc gián đoạn mạng
+  const handleRefreshVideoSource = useCallback(async (): Promise<boolean> => {
+    if (!videoId || videoId === "v1" || videoId === "vid-01") return false;
+    try {
+      const freshItem = await videoApi.getVideoById(videoId);
+      if (!freshItem?.id) return false;
+      const { src: nextSrc, thumbnailUrl: nextThumb } =
+        resolveVideoMediaUrls(freshItem);
+      if (!nextSrc || nextSrc === "/sample-video.mp4") return false;
+
+      setVideo((prev) =>
+        prev
+          ? {
+            ...prev,
+            src: nextSrc,
+            thumbnailUrl: nextThumb || prev.thumbnailUrl,
+          }
+          : prev
+      );
+      return true;
+    } catch (err) {
+      console.warn("Không thể làm mới presigned URL của video:", err);
+      return false;
+    }
+  }, [videoId]);
 
   // Keyboard accessibility
   useEffect(() => {
@@ -1147,7 +1233,10 @@ function CuratorStudioWorkspaceContent() {
           break;
         case "KeyK":
           e.preventDefault();
-          if (videoRef.current) {
+          if (playerControllerRef.current) {
+            playerControllerRef.current.pause();
+            setIsPlaying(false);
+          } else if (videoRef.current) {
             videoRef.current.pause();
             setIsPlaying(false);
           }
@@ -1308,15 +1397,15 @@ function CuratorStudioWorkspaceContent() {
       matchedChar ||
       (matchedTs
         ? {
-            id: matchedTs.id,
-            name: matchedTs.speaker?.name || matchedTs.label || "Nhân vật",
-            japaneseName: matchedTs.speaker?.japaneseName || undefined,
-            badgeColor: matchedTs.speaker?.themeColor || "#5B8267",
-            avatarUrl: matchedTs.speaker?.avatarUrl || undefined,
-            label: matchedTs.label || undefined,
-            speakerId: matchedTs.speakerId || undefined,
-            gender: "male" as const,
-          }
+          id: matchedTs.id,
+          name: matchedTs.speaker?.name || matchedTs.label || "Nhân vật",
+          japaneseName: matchedTs.speaker?.japaneseName || undefined,
+          badgeColor: matchedTs.speaker?.themeColor || "#5B8267",
+          avatarUrl: matchedTs.speaker?.avatarUrl || undefined,
+          label: matchedTs.label || undefined,
+          speakerId: matchedTs.speakerId || undefined,
+          gender: "male" as const,
+        }
         : null);
 
     // Cập nhật lại transcriptSpeaker trong originalSegment của updatedCue
@@ -1325,27 +1414,27 @@ function CuratorStudioWorkspaceContent() {
       speakerId: resolvedChar?.id || rawSpeakerId || undefined,
       originalSegment: updatedCue.originalSegment
         ? {
-            ...updatedCue.originalSegment,
-            transcriptSpeaker: resolvedChar
-              ? {
-                  speakerLabel:
-                    (resolvedChar as any).label ||
-                    updatedCue.originalSegment.transcriptSpeaker?.speakerLabel ||
-                    "spk_0",
-                  id: resolvedChar.id,
-                  name: resolvedChar.name || null,
-                  japaneseName: resolvedChar.japaneseName || null,
-                  themeColor:
-                    (resolvedChar as any).badgeColor ||
-                    (resolvedChar as any).themeColor ||
-                    null,
-                  avatarKey: resolvedChar.avatarUrl || null,
-                  description:
-                    updatedCue.originalSegment.transcriptSpeaker?.description ||
-                    null,
-                }
-              : updatedCue.originalSegment.transcriptSpeaker,
-          }
+          ...updatedCue.originalSegment,
+          transcriptSpeaker: resolvedChar
+            ? {
+              speakerLabel:
+                (resolvedChar as any).label ||
+                updatedCue.originalSegment.transcriptSpeaker?.speakerLabel ||
+                "spk_0",
+              id: resolvedChar.id,
+              name: resolvedChar.name || null,
+              japaneseName: resolvedChar.japaneseName || null,
+              themeColor:
+                (resolvedChar as any).badgeColor ||
+                (resolvedChar as any).themeColor ||
+                null,
+              avatarKey: resolvedChar.avatarUrl || null,
+              description:
+                updatedCue.originalSegment.transcriptSpeaker?.description ||
+                null,
+            }
+            : updatedCue.originalSegment.transcriptSpeaker,
+        }
         : undefined,
     };
 
@@ -1375,7 +1464,7 @@ function CuratorStudioWorkspaceContent() {
     if (typeof window !== "undefined" && videoId) {
       try {
         localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(reindexedCues));
-      } catch (_) {}
+      } catch (_) { }
     }
 
     // 3. Chuẩn bị các ứng viên speakerId để gửi lên backend
@@ -1421,8 +1510,8 @@ function CuratorStudioWorkspaceContent() {
         text: it.surface || it.text || "",
         type:
           it.type?.toLowerCase() === "punctuation" ||
-          it.surface === "。" ||
-          it.surface === "、"
+            it.surface === "。" ||
+            it.surface === "、"
             ? "Punctuation"
             : "Pronunciation",
         startTime: it.startTime || secondsToTimeSpan(updatedCue.startTime),
@@ -1441,9 +1530,9 @@ function CuratorStudioWorkspaceContent() {
               text: updatedCue.japaneseText,
               subtitle: updatedCue.vietnameseMeaning
                 ? {
-                    text: updatedCue.vietnameseMeaning,
-                    languageCode: "VN",
-                  }
+                  text: updatedCue.vietnameseMeaning,
+                  languageCode: "VN",
+                }
                 : null,
               items: itemsPayload.length > 0 ? itemsPayload : undefined,
               speakerId: candidateSpkId || undefined,
@@ -1492,9 +1581,9 @@ function CuratorStudioWorkspaceContent() {
                 text: updatedCue.japaneseText,
                 subtitle: updatedCue.vietnameseMeaning
                   ? {
-                      text: updatedCue.vietnameseMeaning,
-                      languageCode: "VN",
-                    }
+                    text: updatedCue.vietnameseMeaning,
+                    languageCode: "VN",
+                  }
                   : null,
                 items: itemsPayload.length > 0 ? itemsPayload : undefined,
                 speakerId: undefined,
@@ -1906,9 +1995,9 @@ function CuratorStudioWorkspaceContent() {
               isLearningUnit: Boolean(effectiveLus && effectiveLus.length > 0),
               originalSegment: c.originalSegment
                 ? {
-                    ...c.originalSegment,
-                    learningUnits: effectiveLus,
-                  }
+                  ...c.originalSegment,
+                  learningUnits: effectiveLus,
+                }
                 : undefined,
             };
           });
@@ -1918,7 +2007,7 @@ function CuratorStudioWorkspaceContent() {
           if (typeof window !== "undefined") {
             try {
               localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(syncedFreshCues));
-            } catch (_) {}
+            } catch (_) { }
           }
 
           if (createdSegIds[0]) setActiveCueId(createdSegIds[0]);
@@ -1985,23 +2074,23 @@ function CuratorStudioWorkspaceContent() {
         isLearningUnit: cleanPartLus.length > 0,
         originalSegment: createdSeg
           ? {
-              ...createdSeg,
-              learningUnits: cleanPartLus,
-            }
+            ...createdSeg,
+            learningUnits: cleanPartLus,
+          }
           : {
-              id: newId,
-              sequence: origSeq + pIdx,
-              startTime: part.startTime,
-              endTime: part.endTime,
-              text: part.text,
-              transcriptSpeaker: defaultSpeaker,
-              subtitle: part.subtitleText
-                ? { id: `sub-${newId}`, sequence: 1, languageCode: "VN", text: part.subtitleText }
-                : null,
-              learningUnits: cleanPartLus,
-              transcriptItems: part.transcriptItems || [],
-              bunsetsus: part.bunsetsus || [],
-            },
+            id: newId,
+            sequence: origSeq + pIdx,
+            startTime: part.startTime,
+            endTime: part.endTime,
+            text: part.text,
+            transcriptSpeaker: defaultSpeaker,
+            subtitle: part.subtitleText
+              ? { id: `sub-${newId}`, sequence: 1, languageCode: "VN", text: part.subtitleText }
+              : null,
+            learningUnits: cleanPartLus,
+            transcriptItems: part.transcriptItems || [],
+            bunsetsus: part.bunsetsus || [],
+          },
       };
     });
 
@@ -2023,7 +2112,7 @@ function CuratorStudioWorkspaceContent() {
       if (typeof window !== "undefined" && videoId) {
         try {
           localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(reindexed));
-        } catch (_) {}
+        } catch (_) { }
       }
       return reindexed;
     });
@@ -2518,9 +2607,9 @@ function CuratorStudioWorkspaceContent() {
             endTime: newSegmentData.endTime,
             subtitle: newSegmentData.subtitleText
               ? {
-                  text: newSegmentData.subtitleText,
-                  languageCode: "VN",
-                }
+                text: newSegmentData.subtitleText,
+                languageCode: "VN",
+              }
               : null,
             items: itemsPayload,
             sequence: sequenceNum,
@@ -2814,11 +2903,11 @@ function CuratorStudioWorkspaceContent() {
       prev.map((ts) =>
         ts.id === transcriptSpeakerId
           ? {
-              ...ts,
-              speakerId,
-              speaker: selectedSpeaker,
-              label: label ?? ts.label,
-            }
+            ...ts,
+            speakerId,
+            speaker: selectedSpeaker,
+            label: label ?? ts.label,
+          }
           : ts
       )
     );
@@ -2875,17 +2964,17 @@ function CuratorStudioWorkspaceContent() {
             speakerId: transcriptSpeakerId,
             originalSegment: cue.originalSegment
               ? {
-                  ...cue.originalSegment,
-                  transcriptSpeaker: {
-                    speakerLabel: resolvedLabel,
-                    id: transcriptSpeakerId,
-                    name: selectedSpeaker.name || null,
-                    japaneseName: selectedSpeaker.japaneseName || null,
-                    themeColor: selectedSpeaker.themeColor || null,
-                    avatarKey: selectedSpeaker.avatarUrl || selectedSpeaker.avatarKey || null,
-                    description: cue.originalSegment.transcriptSpeaker?.description || null,
-                  },
-                }
+                ...cue.originalSegment,
+                transcriptSpeaker: {
+                  speakerLabel: resolvedLabel,
+                  id: transcriptSpeakerId,
+                  name: selectedSpeaker.name || null,
+                  japaneseName: selectedSpeaker.japaneseName || null,
+                  themeColor: selectedSpeaker.themeColor || null,
+                  avatarKey: selectedSpeaker.avatarUrl || selectedSpeaker.avatarKey || null,
+                  description: cue.originalSegment.transcriptSpeaker?.description || null,
+                },
+              }
               : undefined,
           };
         }
@@ -2895,7 +2984,7 @@ function CuratorStudioWorkspaceContent() {
       if (typeof window !== "undefined" && videoId) {
         try {
           localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(nextCues));
-        } catch (_) {}
+        } catch (_) { }
       }
 
       return nextCues;
@@ -2972,17 +3061,17 @@ function CuratorStudioWorkspaceContent() {
             speakerId: undefined,
             originalSegment: c.originalSegment
               ? {
-                  ...c.originalSegment,
-                  transcriptSpeaker: {
-                    speakerLabel: cueLabel || c.originalSegment.transcriptSpeaker?.speakerLabel || "spk_0",
-                    id: null,
-                    name: "Chưa gán vai",
-                    japaneseName: null,
-                    themeColor: "#94a3b8",
-                    avatarKey: null,
-                    description: c.originalSegment.transcriptSpeaker?.description || null,
-                  },
-                }
+                ...c.originalSegment,
+                transcriptSpeaker: {
+                  speakerLabel: cueLabel || c.originalSegment.transcriptSpeaker?.speakerLabel || "spk_0",
+                  id: null,
+                  name: "Chưa gán vai",
+                  japaneseName: null,
+                  themeColor: "#94a3b8",
+                  avatarKey: null,
+                  description: c.originalSegment.transcriptSpeaker?.description || null,
+                },
+              }
               : undefined,
           };
         }
@@ -3113,27 +3202,27 @@ function CuratorStudioWorkspaceContent() {
             speakerId,
             originalSegment: c.originalSegment
               ? {
-                  ...c.originalSegment,
-                  transcriptSpeaker: assignedChar
-                    ? {
-                        speakerLabel: ((assignedChar as any).label || c.originalSegment.transcriptSpeaker?.speakerLabel || "spk_0") as string,
-                        id: assignedChar.id,
-                        name: assignedChar.name || null,
-                        japaneseName: assignedChar.japaneseName || null,
-                        themeColor: assignedChar.badgeColor || null,
-                        avatarKey: assignedChar.avatarUrl || null,
-                        description: c.originalSegment.transcriptSpeaker?.description || null,
-                      }
-                    : {
-                        speakerLabel: (c.originalSegment.transcriptSpeaker?.speakerLabel || "spk_0") as string,
-                        id: null,
-                        name: "Chưa gán vai",
-                        japaneseName: null,
-                        themeColor: "#94a3b8",
-                        avatarKey: null,
-                        description: null,
-                      },
-                }
+                ...c.originalSegment,
+                transcriptSpeaker: assignedChar
+                  ? {
+                    speakerLabel: ((assignedChar as any).label || c.originalSegment.transcriptSpeaker?.speakerLabel || "spk_0") as string,
+                    id: assignedChar.id,
+                    name: assignedChar.name || null,
+                    japaneseName: assignedChar.japaneseName || null,
+                    themeColor: assignedChar.badgeColor || null,
+                    avatarKey: assignedChar.avatarUrl || null,
+                    description: c.originalSegment.transcriptSpeaker?.description || null,
+                  }
+                  : {
+                    speakerLabel: (c.originalSegment.transcriptSpeaker?.speakerLabel || "spk_0") as string,
+                    id: null,
+                    name: "Chưa gán vai",
+                    japaneseName: null,
+                    themeColor: "#94a3b8",
+                    avatarKey: null,
+                    description: null,
+                  },
+              }
               : undefined,
           };
         }
@@ -3143,7 +3232,7 @@ function CuratorStudioWorkspaceContent() {
       if (typeof window !== "undefined" && videoId) {
         try {
           localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(next));
-        } catch (_) {}
+        } catch (_) { }
       }
 
       return next;
@@ -3276,6 +3365,10 @@ function CuratorStudioWorkspaceContent() {
 
   const handleStartGenerateTranscript = async () => {
     if (!video) return;
+    if (video.status === "importing" || video.status === "moderating") {
+      showToast("⚠️ Video đang trong quá trình nhập hoặc kiểm duyệt nội dung, tạm thời không thể thao tác.");
+      return;
+    }
     setIsGeneratingTranscript(true);
     try {
       await safeUpdateVideoStatus(video.id, "Processing");
@@ -3320,15 +3413,53 @@ function CuratorStudioWorkspaceContent() {
     );
   }
 
+  // ─── Render: Locked While Importing / Moderating ──────────────────────────
+
+  if (video.status === "importing" || video.status === "moderating") {
+    const isImporting = video.status === "importing";
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center">
+        <div
+          className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-4 ${
+            isImporting
+              ? "bg-sky-500/10 text-sky-500"
+              : "bg-indigo-500/10 text-indigo-500"
+          }`}
+        >
+          <Lock className="w-8 h-8" />
+        </div>
+        <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-2">
+          {isImporting
+            ? "Video đang được nhập từ YouTube"
+            : "Video đang được kiểm duyệt nội dung"}
+        </h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mb-6">
+          Video 「{video.title}」 hiện đang ở trạng thái{" "}
+          <span className="font-semibold text-slate-700 dark:text-slate-200">
+            {isImporting ? "Importing" : "Moderating"}
+          </span>
+          . Curator chỉ có thể thao tác sau khi video hoàn tất bước này và chuyển sang trạng thái chờ kiểm định (Pending).
+        </p>
+        <Link
+          href="/curator/videos"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] text-white text-sm font-semibold hover:bg-[#4a6b54] transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Quay lại danh sách video
+        </Link>
+      </div>
+    );
+  }
+
   const isLearnerVideo =
     video?.videoType === "Learner" ||
     Boolean(
       video?.uploaderName &&
-        !/curator|biên tập|tuyển chọn|admin/i.test(video.uploaderName)
+      !/curator|biên tập|tuyển chọn|admin/i.test(video.uploaderName)
     ) ||
     Boolean(
       video?.uploaderRole &&
-        /learner|học viên/i.test(video.uploaderRole)
+      /learner|học viên/i.test(video.uploaderRole)
     );
 
   return (
@@ -3377,6 +3508,7 @@ function CuratorStudioWorkspaceContent() {
           {/* 2. Cinema Player Component */}
           <CinemaPlayer
             videoRef={videoRef}
+            playerControllerRef={playerControllerRef}
             video={video}
             isPlaying={isPlaying}
             currentTime={currentTime}
@@ -3404,6 +3536,10 @@ function CuratorStudioWorkspaceContent() {
             onToggleMute={toggleMute}
             onVolumeChange={handleVolumeChange}
             onChangePlaybackRate={changePlaybackRate}
+            onRefreshSource={handleRefreshVideoSource}
+            onExternalTimeUpdate={(t) => setCurrentTime(t)}
+            onExternalDurationChange={(d) => setDuration(d)}
+            onExternalPlayStateChange={(playing) => setIsPlaying(playing)}
           />
 
           {/* 3. Interactive Subtitle Display (Learner style, replaces waveform) */}

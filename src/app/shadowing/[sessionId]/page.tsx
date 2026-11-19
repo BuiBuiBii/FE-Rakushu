@@ -30,9 +30,11 @@ import { getAccessToken, API_BASE_URL } from "@/api/axios-client";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
   PendingSessionInvitation,
+  markInvitationResponded,
   reconcilePendingInvitations,
   removeStoredInvitation,
   saveCreatedInvitations,
+  updateStoredInvitation,
 } from "@/lib/shadowing-invitations";
 
 import {
@@ -1317,24 +1319,115 @@ export default function ShadowingRoomPage() {
     return resultLabels;
   };
 
-  const handleDeleteInvitation = async (invitationId: string) => {
-    await shadowingInvitationApi.deleteShadowingSessionInvitation(invitationId);
-    removeStoredInvitation(sessionId, invitationId);
+  const isStaleInvitationError = (err: unknown): boolean => {
+    const resData = (
+      err as {
+        response?: {
+          status?: number;
+          data?: { errorCode?: string; detail?: string };
+        };
+      }
+    )?.response;
+    const status = resData?.status;
+    const errorCode = String(resData?.data?.errorCode || "").toUpperCase();
+    const detail = String(resData?.data?.detail || "").toLowerCase();
+    return (
+      status === 404 ||
+      errorCode === "SHADOWING_SESSION_INVITATION_NOT_PENDING" ||
+      errorCode === "SHADOWING_INVITATION.NOT_FOUND" ||
+      detail.includes("no longer pending")
+    );
+  };
+
+  const pruneStaleInvitation = (invitationId: string) => {
+    markInvitationResponded(sessionId, invitationId);
     setPendingInvitations((prev) =>
       prev.filter((inv) => !isSameId(inv.id, invitationId))
     );
     setSession((prev) =>
       prev?.invitations
         ? {
-          ...prev,
-          invitations: prev.invitations.filter(
-            (inv) => !isSameId(inv.id, invitationId)
-          ),
-        }
+            ...prev,
+            invitations: prev.invitations.filter(
+              (inv) => !isSameId(inv.id, invitationId)
+            ),
+          }
         : prev
     );
-    broadcastAction("INVITATIONS_UPDATED");
-    toast.success("Đã xóa lời mời đang chờ.");
+  };
+
+  const handleDeleteInvitation = async (invitationId: string) => {
+    try {
+      await shadowingInvitationApi.deleteShadowingSessionInvitation(invitationId);
+      removeStoredInvitation(sessionId, invitationId);
+      setPendingInvitations((prev) =>
+        prev.filter((inv) => !isSameId(inv.id, invitationId))
+      );
+      setSession((prev) =>
+        prev?.invitations
+          ? {
+            ...prev,
+            invitations: prev.invitations.filter(
+              (inv) => !isSameId(inv.id, invitationId)
+            ),
+          }
+          : prev
+      );
+      broadcastAction("INVITATIONS_UPDATED");
+      toast.success("Đã xóa lời mời đang chờ.");
+    } catch (err: unknown) {
+      if (isStaleInvitationError(err)) {
+        pruneStaleInvitation(invitationId);
+        broadcastAction("INVITATIONS_UPDATED");
+        toast.success(
+          "Lời mời này đã được phản hồi hoặc hết hạn và đã được dọn khỏi danh sách."
+        );
+        await handleRefresh();
+        return;
+      }
+      throw err;
+    }
+  };
+
+  const handleUpdateInvitation = async (
+    invitationId: string,
+    email: string,
+    learnerName?: string | null
+  ) => {
+    const trimmedEmail = email.trim();
+    try {
+      await shadowingInvitationApi.updateShadowingSessionInvitation(invitationId, {
+        email: trimmedEmail,
+      });
+      updateStoredInvitation(sessionId, invitationId, trimmedEmail, learnerName);
+      setPendingInvitations((prev) =>
+        prev.map((inv) =>
+          isSameId(inv.id, invitationId)
+            ? {
+                ...inv,
+                email: trimmedEmail,
+                learnerName: learnerName !== undefined ? learnerName : null,
+              }
+            : inv
+        )
+      );
+      broadcastAction("INVITATIONS_UPDATED");
+      toast.success(
+        `Đã đổi lời mời sang ${learnerName || trimmedEmail}.`
+      );
+      await handleRefresh();
+    } catch (err: unknown) {
+      if (isStaleInvitationError(err)) {
+        // Old invitation is no longer Pending (rejected/expired) -> remove stale item & send a fresh invite to the new email
+        pruneStaleInvitation(invitationId);
+        await handleInviteLearners([trimmedEmail]);
+        toast.success(
+          `Lời mời cũ đã không còn ở trạng thái Chờ; đã gửi lời mời mới tới ${learnerName || trimmedEmail}.`
+        );
+        return;
+      }
+      throw err;
+    }
   };
 
   const handleLineCompleted = (roleLineId: string, isSkipped: boolean) => {
@@ -1437,6 +1530,7 @@ export default function ShadowingRoomPage() {
         onRefresh={handleRefresh}
         onInviteLearners={handleInviteLearners}
         pendingInvitations={pendingInvitations}
+        onUpdateInvitation={handleUpdateInvitation}
         onDeleteInvitation={handleDeleteInvitation}
         onSelectRole={handleSelectRole}
         onSwapRoles={handleSwapRoles}
