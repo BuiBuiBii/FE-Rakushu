@@ -562,7 +562,7 @@ export default function SrsWordDetailPage() {
         } L ${coords[0].x} ${paddingTop + plotHeight} Z`;
 
   return (
-    <div className="w-full lg:h-[calc(100vh-0.85rem)] -mb-2.5 lg:min-h-[580px] flex flex-col animate-in fade-in duration-300">
+    <div className="w-full lg:h-[calc(100vh-1.15rem)] -mb-1 lg:min-h-[580px] flex flex-col animate-in fade-in duration-300">
       <div className="w-full max-w-[1500px] mx-auto flex-1 flex flex-col min-h-0 space-y-2">
         {/* ── BREADCRUMB: ĐỒNG BỘ PHONG CÁCH CHUNG, BỎ PHẦN TIẾNG NHẬT TRÊN BREADCRUMB THEO YÊU CẦU ── */}
         <nav aria-label="Breadcrumb" className="py-0 shrink-0">
