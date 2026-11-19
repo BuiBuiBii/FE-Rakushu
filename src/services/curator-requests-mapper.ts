@@ -24,10 +24,14 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
     durSecs = durParts[0] * 60 + durParts[1];
   }
 
-  // Map backend status to Curator IngestionRequestStatus (Draft=1, Pending=2, Rejected=3, Processing=4, Reviewing=5, Ready=6, Archived=7)
+  // Map backend status to Curator IngestionRequestStatus (Draft=1, Pending=2, Rejected=3, Processing=4, Reviewing=5, Ready=6, Archived=7, Importing, Moderating)
   let mappedStatus: IngestionRequestStatus = "pending_review";
   const statusStr = String(item.status ?? "").toLowerCase().trim();
-  if (statusStr === "6" || ["ready", "approved", "completed", "published"].includes(statusStr)) {
+  if (statusStr === "importing") {
+    mappedStatus = "importing";
+  } else if (statusStr === "moderating") {
+    mappedStatus = "moderating";
+  } else if (statusStr === "6" || ["ready", "approved", "completed", "published"].includes(statusStr)) {
     mappedStatus = "completed"; // Ready = 6
   } else if (statusStr === "5" || ["reviewing", "in_review", "under_review"].includes(statusStr)) {
     mappedStatus = "reviewing"; // Reviewing = 5

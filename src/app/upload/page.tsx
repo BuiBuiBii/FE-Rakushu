@@ -26,6 +26,7 @@ import {
   ChevronDown,
   ShieldCheck,
   Film,
+  Youtube,
 } from "lucide-react";
 import { storageApi, videoApi, profileApi, getAccessToken, seriesApi } from "@/api";
 import { ContentCategoryItem } from "@/types/profile";
@@ -33,6 +34,16 @@ import { CreateVideoRequest } from "@/types/video-api";
 import { SeriesResponse } from "@/types/series";
 import { cn } from "@/lib/utils";
 import { toSlug, cleanInputSlug } from "@/lib/slug";
+import {
+  extractYouTubeVideoId,
+  fetchYouTubeOEmbedMetadata,
+  fetchYouTubeThumbnailAsFile,
+  getYouTubeThumbnailUrl,
+  normalizeYouTubeWatchUrl,
+  secondsToTimeSpanString,
+  YouTubeOEmbedMetadata,
+} from "@/lib/youtube";
+import { YouTubePreviewPlayer } from "@/components/upload/youtube-preview-player";
 import {
   SOURCE_TYPES,
   FALLBACK_CATEGORIES,
@@ -109,8 +120,11 @@ function UploadContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Kiểu tải lên: "upload" (tệp từ máy) hoặc "external" (liên kết ngoài)
-  const [sourceMode, setSourceMode] = useState<"upload" | "external">("upload");
+  // Kiểu tải lên: "upload" (tệp từ máy) hoặc "youtube" (import link YouTube)
+  const [sourceMode, setSourceMode] = useState<"upload" | "youtube">("upload");
+  const [youtubeMeta, setYoutubeMeta] = useState<YouTubeOEmbedMetadata | null>(null);
+  const [isFetchingYoutubeMeta, setIsFetchingYoutubeMeta] = useState<boolean>(false);
+  const autoFilledYoutubeTitleRef = useRef<string>("");
 
   // Video file & S3 metadata
   const [videoKey, setVideoKey] = useState<string>("");
@@ -359,19 +373,78 @@ function UploadContent() {
     }
   };
 
+  const youtubeVideoId = useMemo(
+    () => (sourceMode === "youtube" ? extractYouTubeVideoId(sourceUrl) : null),
+    [sourceMode, sourceUrl]
+  );
+
+  // Tự động lấy thông tin YouTube (tiêu đề, kênh, thumbnail) khi dán link YouTube
+  useEffect(() => {
+    if (sourceMode === "youtube") {
+      setDuration("00:00:00");
+    }
+
+    if (!youtubeVideoId) {
+      setYoutubeMeta(null);
+      setIsFetchingYoutubeMeta(false);
+      return;
+    }
+
+    const canonicalUrl = normalizeYouTubeWatchUrl(youtubeVideoId);
+    const ytThumbUrl = getYouTubeThumbnailUrl(youtubeVideoId);
+    if (!selectedThumbnailFile && !thumbnailKey) {
+      setThumbnailPreviewUrl(ytThumbUrl);
+      setFormFieldErrors((prev) => ({ ...prev, thumbnail: "" }));
+    }
+
+    const controller = new AbortController();
+    setIsFetchingYoutubeMeta(true);
+
+    fetchYouTubeOEmbedMetadata(canonicalUrl, controller.signal)
+      .then((meta) => {
+        if (controller.signal.aborted) return;
+        setYoutubeMeta(meta);
+        const metaTitle = meta?.title?.trim();
+        if (metaTitle) {
+          setTitle((prevTitle) => {
+            const shouldAutoFill =
+              !prevTitle.trim() ||
+              prevTitle === autoFilledYoutubeTitleRef.current;
+            if (!shouldAutoFill) return prevTitle;
+            autoFilledYoutubeTitleRef.current = metaTitle;
+            if (!isSlugEditedManually) {
+              setVideoSlug(toSlug(metaTitle));
+            }
+            setFormFieldErrors((prev) => ({ ...prev, title: "", slug: "" }));
+            return metaTitle;
+          });
+        }
+        if (meta?.thumbnailUrl && !selectedThumbnailFile && !thumbnailKey) {
+          setThumbnailPreviewUrl(meta.thumbnailUrl);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsFetchingYoutubeMeta(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [sourceMode, youtubeVideoId, selectedThumbnailFile, thumbnailKey, isSlugEditedManually]);
+
   // Tạo URL xem trước video từ selectedFile
   useEffect(() => {
-    if (selectedFile) {
+    if (sourceMode === "upload" && selectedFile) {
       const url = URL.createObjectURL(selectedFile);
       setVideoPreviewUrl(url);
       setVideoPlaybackError(false);
       return () => {
         URL.revokeObjectURL(url);
       };
-    } else {
-      setVideoPreviewUrl("");
     }
-  }, [selectedFile]);
+
+    setVideoPreviewUrl("");
+  }, [sourceMode, selectedFile]);
 
   // Chụp khung hình video làm thumbnail
   const handleCaptureFrame = () => {
@@ -566,15 +639,14 @@ function UploadContent() {
       }
     } else {
       if (!sourceUrl || !sourceUrl.trim()) {
-        errs.push("Vui lòng nhập đường dẫn URL của video.");
-        fieldErrors.sourceUrl = "Vui lòng dán liên kết URL của video.";
-      } else {
-        try {
-          new URL(sourceUrl.trim());
-        } catch {
-          errs.push("Đường dẫn URL không đúng định dạng hợp lệ.");
-          fieldErrors.sourceUrl = "Định dạng URL không hợp lệ.";
-        }
+        errs.push("Vui lòng dán đường dẫn video YouTube.");
+        fieldErrors.sourceUrl = "Vui lòng dán đường dẫn video YouTube.";
+      } else if (!youtubeVideoId) {
+        errs.push(
+          "Đường dẫn YouTube không hợp lệ (hỗ trợ youtube.com/watch?v=... hoặc youtu.be/...)."
+        );
+        fieldErrors.sourceUrl =
+          "Liên kết YouTube không hợp lệ. Vui lòng kiểm tra lại.";
       }
     }
 
@@ -603,7 +675,7 @@ function UploadContent() {
       fieldErrors.category = "Vui lòng chọn thể loại nội dung.";
     }
 
-    if (!thumbnailKey && !selectedThumbnailFile) {
+    if (!thumbnailKey && !selectedThumbnailFile && !youtubeVideoId) {
       errs.push("Vui lòng tải ảnh bìa hoặc bấm 'Lấy ảnh bìa' trên video xem trước.");
       fieldErrors.thumbnail = "Ảnh bìa là bắt buộc.";
     }
@@ -641,10 +713,20 @@ function UploadContent() {
     let activeThumbnailKey = thumbnailKey;
 
     try {
-      // 1. Upload thumbnail lên S3 nếu có file ảnh mới
+      // 1. Upload thumbnail lên S3 nếu có file ảnh mới, hoặc tự lấy thumbnail YouTube nếu import YouTube
       if (selectedThumbnailFile && !activeThumbnailKey) {
         setStatusText("Đang tải ảnh bìa lên S3...");
         activeThumbnailKey = await performUploadThumbnailFile(selectedThumbnailFile);
+      } else if (!activeThumbnailKey && youtubeVideoId) {
+        setStatusText("Đang lấy ảnh bìa từ YouTube...");
+        const ytThumbFile = await fetchYouTubeThumbnailAsFile(youtubeVideoId);
+        if (ytThumbFile) {
+          try {
+            activeThumbnailKey = await performUploadThumbnailFile(ytThumbFile);
+          } catch {
+            // Backend có thể tự xử lý thumbnail từ URL YouTube nếu upload thất bại
+          }
+        }
       }
 
       // 2. Upload video lên S3 nếu là tệp máy tính và chưa upload
@@ -671,6 +753,12 @@ function UploadContent() {
         : (contentCategoryId.trim() || (categories.length > 0 ? categories[0].id : FALLBACK_CATEGORIES[0].id));
 
       const finalSourceType = sourceMode === "upload" ? "UploadedByLearner" : "ImportedFromExternal";
+      const resolvedSourceUrl =
+        sourceMode !== "upload"
+          ? youtubeVideoId
+            ? normalizeYouTubeWatchUrl(youtubeVideoId)
+            : sourceUrl.trim()
+          : undefined;
 
       const payload: CreateVideoRequest = {
         title: title.trim(),
@@ -681,16 +769,22 @@ function UploadContent() {
         seriesId: validSeriesId,
         sortOrder: Number(sortOrder) || 1,
         sourceType: finalSourceType,
-        sourceUrl: sourceMode === "external" ? sourceUrl.trim() : undefined,
+        sourceUrl: resolvedSourceUrl,
         storageKeyOfVideo: activeVideoKey || undefined,
         storageKeyOfThumbnail: finalThumbnailKey || undefined,
       };
 
-      await videoApi.createVideo(payload);
+      const createdVideo = await videoApi.createVideo(payload);
+      const createdStatus = String(createdVideo?.status || "").toLowerCase();
 
       setIsCompleted(true);
-      setStatusText("Hoàn tất đăng tải video!");
-      showToast("🎉 Đã gửi video bài học thành công!");
+      if (sourceMode === "youtube" || createdStatus === "importing") {
+        setStatusText("Đã gửi! Video YouTube đang ở trạng thái Importing → Moderating → Pending.");
+        showToast("🎉 Đã gửi video YouTube! Trạng thái: Importing → Moderating → Pending (nếu hợp lệ).");
+      } else {
+        setStatusText("Đã gửi! Video đang kiểm duyệt nội dung (Moderating → Pending).");
+        showToast("🎉 Đã gửi video! Trạng thái: Moderating → Pending (nếu hợp lệ).");
+      }
 
       setTimeout(() => {
         router.push("/my-videos");
@@ -801,11 +895,13 @@ function UploadContent() {
                   <span className="text-rose-500 font-extrabold">*</span>
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  {sourceMode === "upload" ? "Tải tệp từ thiết bị" : "Nhập đường dẫn trực tuyến"}
+                  {sourceMode === "upload"
+                    ? "Tải tệp từ thiết bị"
+                    : "Import nhanh từ YouTube"}
                 </span>
               </div>
 
-              {/* Segmented control: Tải tệp vs Liên kết ngoài */}
+              {/* Segmented control: Tải tệp vs Link YouTube */}
               <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl gap-1">
                 <button
                   type="button"
@@ -814,16 +910,23 @@ function UploadContent() {
                     if (isReadOnly) return;
                     setSourceMode("upload");
                     setSourceType("UploadedByLearner");
+                    if (selectedFile) {
+                      extractVideoDuration(selectedFile).then((dur) => {
+                        if (dur && dur !== "00:00:00" && dur !== "00:00") {
+                          setDuration(dur);
+                        }
+                      });
+                    }
                   }}
                   className={cn(
-                    "flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed",
+                    "flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed",
                     sourceMode === "upload"
                       ? "bg-white dark:bg-[#1c2630] text-slate-900 dark:text-white shadow-xs"
                       : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
                   )}
                 >
-                  <FileVideo className="w-4 h-4 text-[#5B8267]" />
-                  <span>Tệp từ máy tính</span>
+                  <FileVideo className="w-4 h-4 text-[#5B8267] shrink-0" />
+                  <span className="truncate">Tệp từ máy</span>
                 </button>
 
                 <button
@@ -831,18 +934,23 @@ function UploadContent() {
                   disabled={isReadOnly}
                   onClick={() => {
                     if (isReadOnly) return;
-                    setSourceMode("external");
+                    setSourceMode("youtube");
                     setSourceType("ImportedFromExternal");
+                    setFormFieldErrors((prev) => ({
+                      ...prev,
+                      video: "",
+                      sourceUrl: "",
+                    }));
                   }}
                   className={cn(
-                    "flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed",
-                    sourceMode === "external"
+                    "flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed",
+                    sourceMode === "youtube"
                       ? "bg-white dark:bg-[#1c2630] text-slate-900 dark:text-white shadow-xs"
                       : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
                   )}
                 >
-                  <LinkIcon className="w-4 h-4 text-sky-500" />
-                  <span>Liên kết ngoài (URL)</span>
+                  <Youtube className="w-4 h-4 text-rose-500 shrink-0" />
+                  <span className="truncate">Link YouTube</span>
                 </button>
               </div>
 
@@ -937,9 +1045,9 @@ function UploadContent() {
                   )}
                 </div>
               ) : (
-                <div className="space-y-1.5">
+                <div className="space-y-2.5">
                   <div className="relative">
-                    <LinkIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Youtube className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="url"
                       value={sourceUrl}
@@ -949,7 +1057,7 @@ function UploadContent() {
                         setSourceUrl(e.target.value);
                         setFormFieldErrors((prev) => ({ ...prev, sourceUrl: "" }));
                       }}
-                      placeholder="Dán đường dẫn video (https://www.youtube.com/watch?v=... hoặc link video trực tiếp)"
+                      placeholder="Dán link YouTube (vd: https://www.youtube.com/watch?v=dQw4w9WgXcQ hoặc https://youtu.be/...)"
                       className={cn(
                         "w-full pl-9 pr-3 py-2.5 rounded-xl border text-xs bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267] disabled:cursor-not-allowed disabled:opacity-75",
                         formFieldErrors.sourceUrl
@@ -958,6 +1066,37 @@ function UploadContent() {
                       )}
                     />
                   </div>
+
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Hỗ trợ link <span className="font-mono">youtube.com/watch?v=...</span>,{" "}
+                    <span className="font-mono">youtu.be/...</span>, Shorts và Embed. Hệ thống sẽ tự động lấy tiêu đề và ảnh bìa YouTube.
+                  </p>
+
+                  {youtubeVideoId && (
+                    <div className="flex items-center gap-3 p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-900/50">
+                      <img
+                        src={youtubeMeta?.thumbnailUrl || getYouTubeThumbnailUrl(youtubeVideoId)}
+                        alt={youtubeMeta?.title || "YouTube thumbnail"}
+                        className="w-24 aspect-video rounded-lg object-cover shrink-0 bg-slate-900 border border-rose-200/60 dark:border-rose-900/50"
+                      />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                          <Youtube className="w-3.5 h-3.5 shrink-0" />
+                          <span>Đã nhận diện video YouTube</span>
+                          {isFetchingYoutubeMeta && <Loader2 className="w-3 h-3 animate-spin" />}
+                        </div>
+                        <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                          {youtubeMeta?.title || `Video ID: ${youtubeVideoId}`}
+                        </p>
+                        {youtubeMeta?.authorName && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            Kênh: {youtubeMeta.authorName}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {formFieldErrors.sourceUrl && (
                     <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -1165,18 +1304,21 @@ function UploadContent() {
                     <input
                       type="text"
                       value={duration}
-                      readOnly={sourceMode === "upload" || isReadOnly}
+                      readOnly={sourceMode === "upload" || sourceMode === "youtube" || isReadOnly}
                       disabled={isReadOnly}
-                      onChange={(e) => setDuration(e.target.value)}
+                      onChange={(e) => {
+                        if (sourceMode === "youtube" || sourceMode === "upload") return;
+                        setDuration(e.target.value);
+                      }}
                       placeholder="00:00:00"
                       className={cn(
                         "w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]",
-                        sourceMode === "upload" || isReadOnly
-                          ? "bg-slate-100 dark:bg-slate-800/80 cursor-not-allowed border-slate-200 dark:border-slate-700"
+                        sourceMode === "upload" || sourceMode === "youtube" || isReadOnly
+                          ? "bg-slate-100 dark:bg-slate-800/80 cursor-not-allowed border-slate-200 dark:border-slate-700 pr-9"
                           : "bg-slate-50 dark:bg-[#0e161e] border-slate-200 dark:border-slate-700"
                       )}
                     />
-                    {sourceMode === "upload" && (
+                    {(sourceMode === "upload" || sourceMode === "youtube") && (
                       <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     )}
                   </div>
@@ -1456,7 +1598,16 @@ function UploadContent() {
               </div>
 
               <div className="aspect-video w-full bg-slate-950 relative flex items-center justify-center">
-                {videoPreviewUrl ? (
+                {youtubeVideoId ? (
+                  <YouTubePreviewPlayer
+                    videoId={youtubeVideoId}
+                    title={youtubeMeta?.title || title}
+                    thumbnailUrl={thumbnailPreviewUrl || youtubeMeta?.thumbnailUrl}
+                    onDurationDetected={(dur) => {
+                      setDuration(secondsToTimeSpanString(dur));
+                    }}
+                  />
+                ) : videoPreviewUrl ? (
                   videoPlaybackError ? (
                     <div className="p-4 text-center text-xs text-slate-400 space-y-1">
                       <AlertCircle className="w-6 h-6 text-amber-500 mx-auto" />
@@ -1477,7 +1628,9 @@ function UploadContent() {
                     <Film className="w-8 h-8 text-slate-600 mx-auto opacity-40" />
                     <p className="font-medium text-slate-400">Chưa có video để xem trước</p>
                     <p className="text-[11px] text-slate-500">
-                      Chọn tệp ở bên trái để xem video trực tiếp tại đây.
+                      {sourceMode === "upload"
+                        ? "Chọn tệp ở bên trái để xem video trực tiếp tại đây."
+                        : "Dán link YouTube ở bên trái để xem trước."}
                     </p>
                   </div>
                 )}
@@ -1503,7 +1656,7 @@ function UploadContent() {
                 <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                   <span>Nguồn tải:</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {sourceMode === "upload" ? "Tệp tải lên máy tính" : "Liên kết trực tuyến"}
+                    {sourceMode === "upload" ? "Tệp tải lên máy tính" : "Import từ YouTube"}
                   </span>
                 </div>
 
@@ -1601,7 +1754,9 @@ function UploadContent() {
                 )}
 
                 <p className="text-[11px] text-slate-400 text-center leading-relaxed pt-1">
-                  Video sẽ được đội ngũ Curator tiếp nhận và thẩm định chất lượng phụ đề trước khi hiển thị trong bài học.
+                  {sourceMode === "youtube"
+                    ? "Video YouTube sẽ trải qua quy trình Importing → Moderating → Pending. Nếu nội dung không hợp lệ sẽ tự động chuyển sang Rejected."
+                    : "Video tải lên sẽ ở trạng thái Moderating để kiểm duyệt nội dung trước khi chuyển sang Pending. Nếu không hợp lệ sẽ tự động chuyển sang Rejected."}
                 </p>
               </div>
             </div>

@@ -4,6 +4,8 @@
 
 export type IngestionRequestStatus =
   | "draft"              // Draft = 1: Video tạo ở dạng bản nháp
+  | "importing"          // Importing: Đang nhập video (YouTube)
+  | "moderating"         // Moderating: Đang kiểm duyệt nội dung tự động
   | "pending_review"     // Pending = 2: Chờ Curator kiểm định
   | "rejected"           // Rejected = 3: Bị từ chối bởi Curator
   | "engine_processing"  // Processing = 4: Hệ thống/AI đang xử lý

@@ -129,7 +129,7 @@ export interface StudioVideo {
   contentCategoryId?: string;
   contentCategoryName?: string;
   proficiency: "N5" | "N4" | "N3" | "N2" | "N1";
-  status: "draft" | "pending" | "processing" | "reviewing" | "approved" | "rejected" | "archived";
+  status: "draft" | "importing" | "moderating" | "pending" | "processing" | "reviewing" | "approved" | "rejected" | "archived";
   thumbnailUrl: string;
   durationSeconds: number;
   durationFormatted: string;
