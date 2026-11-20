@@ -2406,10 +2406,13 @@ function SrsHistoryPageContent() {
                 >
                   {/* Hàng trên: Nhãn Flashcard + Tỷ lệ hoàn thành */}
                   <div className="flex items-start justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 truncate">
-                      Flashcard
-                    </span>
-                    <span className="text-base font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 truncate">
+                        Flashcard
+                      </span>
+                    </div>
+
+                    <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
                       {progressPct}%
                     </span>
                   </div>

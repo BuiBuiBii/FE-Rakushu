@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowUpRight, Layers } from "lucide-react";
+import { Layers } from "lucide-react";
 import { Cell, Pie, PieChart } from "recharts";
 import {
   ChartConfig,
@@ -109,14 +108,6 @@ export function SrsHistoryFlashcardChart() {
             </p>
           </div>
         </div>
-        <Link
-          href="/statistics"
-          className="text-[11px] font-bold text-[#5B8267] hover:text-[#4a6b54] dark:text-emerald-400 dark:hover:text-emerald-300 inline-flex items-center gap-0.5 shrink-0 transition-colors"
-          title="Xem chi tiết trên Trang thống kê"
-        >
-          <span>Chi tiết</span>
-          <ArrowUpRight className="w-3 h-3" />
-        </Link>
       </div>
 
       {/* Donut Chart & Legend */}
