@@ -4,8 +4,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import {
   AlertTriangle,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  Film,
   GripVertical,
   Home,
   RotateCcw,
@@ -23,6 +26,7 @@ import { LearnerVideoItem } from "@/types/video-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { ProcessingDiagramCanvas } from "@/components/curator/processing-logs/processing-diagram-canvas";
 import { ProcessingLogPanel } from "@/components/curator/processing-logs/processing-log-panel";
+import { ProcessingVideoDirectory } from "@/components/curator/processing-logs/processing-video-directory";
 import {
   JOB_TYPE_LABELS,
   JOB_TYPES_BY_TARGET_TYPE,
@@ -46,7 +50,7 @@ function isCuratorVideo(item: LearnerVideoItem): boolean {
       item.sourceType?.toLowerCase() !== "uploadedbylearner") ||
     Boolean(
       item.learner?.fullName &&
-        /curator|biên tập|tuyển chọn|admin/i.test(item.learner.fullName)
+      /curator|biên tập|tuyển chọn|admin/i.test(item.learner.fullName)
     )
   );
 }
@@ -113,12 +117,17 @@ export function ProcessingLogsWorkspace({
   // Resizable Split Pane State ("nút kéo thủ công")
   const [leftWidthPct, setLeftWidthPct] = useState<number>(56);
   const [isRightCollapsed, setIsRightCollapsed] = useState<boolean>(false);
+  const [isVideoListCollapsed, setIsVideoListCollapsed] =
+    useState<boolean>(true);
+  const [videoTotalCount, setVideoTotalCount] = useState<number | null>(null);
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
 
+  const showVideoSidebar =
+    targetTypeFilter === "" || targetTypeFilter === "Video";
+
   const hasRequiredFilters =
     Boolean(pinnedTargetId) ||
-    Boolean(debouncedVideoSearch.trim()) ||
     (Boolean(targetTypeFilter) && Boolean(jobTypeFilter));
 
   const fetchLogs = useCallback(async () => {
@@ -248,6 +257,7 @@ export function ProcessingLogsWorkspace({
       setPinnedTargetId(targetIdParam);
       setVideoSearchQuery(targetIdParam);
       setDebouncedVideoSearch(targetIdParam);
+      setIsVideoListCollapsed(true);
       setRightSubTab("detail");
       preferFailedSelectionRef.current = true;
 
@@ -513,6 +523,31 @@ export function ProcessingLogsWorkspace({
     }
   };
 
+  const handleSelectVideoForLogs = useCallback(
+    (videoId: string, videoTitle: string) => {
+      setPinnedTargetId(videoId);
+      setPinnedVideoTitle(videoTitle);
+      setVideoSearchQuery(videoTitle);
+      setDebouncedVideoSearch(videoTitle);
+      setTargetTypeFilter("Video");
+      setIsVideoListCollapsed(true);
+      setRightSubTab("detail");
+      preferFailedSelectionRef.current = true;
+    },
+    []
+  );
+
+  const handleVideosLoaded = useCallback((items: LearnerVideoItem[]) => {
+    setVideosById((prev) => {
+      const next = { ...prev };
+      for (const v of items) {
+        next[v.id] = v;
+        checkedVideoIdsRef.current.add(v.id);
+      }
+      return next;
+    });
+  }, []);
+
   const handleClearSearch = () => {
     setVideoSearchQuery("");
     setDebouncedVideoSearch("");
@@ -529,6 +564,7 @@ export function ProcessingLogsWorkspace({
     setTargetTypeFilter("");
     setJobTypeFilter("");
     setStatusFilter("all");
+    setIsVideoListCollapsed(true);
   };
 
   const isVideoOwnerDisabled =
@@ -554,12 +590,12 @@ export function ProcessingLogsWorkspace({
         </span>
       </nav>
 
-      {/* API Query Filter Bar */}
+      {/* API Query Filter Bar + Top Collapsible Video Directory */}
       <div className="bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
-          {/* Video Title / targetId Search Input (no dropdown) */}
-          <div className="lg:col-span-3 relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2">
+          {/* Video Title / targetId Search Input with inline Danh sách Video trigger */}
+          <div className="flex-1 min-w-[260px] flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] pl-3 pr-1.5 py-1 focus-within:ring-2 focus-within:ring-[#5B8267]/30 focus-within:border-[#5B8267]">
+            <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-2 pointer-events-none" />
             <input
               type="text"
               value={videoSearchQuery}
@@ -574,30 +610,74 @@ export function ProcessingLogsWorkspace({
                 } else if (UUID_REGEX.test(trimmed)) {
                   setPinnedTargetId(trimmed);
                   setPinnedVideoTitle(null);
+                  setIsVideoListCollapsed(true);
                 } else if (pinnedVideoTitle && val !== pinnedVideoTitle) {
                   setPinnedTargetId(null);
                   setPinnedVideoTitle(null);
+                  if (showVideoSidebar) setIsVideoListCollapsed(false);
                 } else if (pinnedTargetId && val !== pinnedTargetId) {
                   setPinnedTargetId(null);
+                  if (showVideoSidebar) setIsVideoListCollapsed(false);
+                } else if (showVideoSidebar && !jobTypeFilter) {
+                  setIsVideoListCollapsed(false);
                 }
               }}
               placeholder="Lọc theo tên video hoặc mã đối tượng..."
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] pl-8 pr-7 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267]"
+              className="flex-1 min-w-0 bg-transparent py-1 text-xs text-slate-800 dark:text-slate-100 focus:outline-none"
             />
             {(videoSearchQuery || pinnedTargetId) && (
               <button
                 type="button"
                 onClick={handleClearSearch}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0"
                 title="Xóa tìm kiếm"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
+
+            {showVideoSidebar && (
+              <>
+                <span className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1.5 shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => setIsVideoListCollapsed((prev) => !prev)}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                    !isVideoListCollapsed
+                      ? "bg-[#5B8267] text-white shadow-2xs"
+                      : "bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/60 hover:text-[#5B8267]"
+                  }`}
+                  title={
+                    isVideoListCollapsed
+                      ? "Mở danh sách video"
+                      : "Thu gọn danh sách video"
+                  }
+                >
+                  <Film className="w-3 h-3 shrink-0" />
+                  <span>Danh sách Video</span>
+                  {videoTotalCount !== null && (
+                    <span
+                      className={`text-[10px] font-mono px-1 rounded ${
+                        !isVideoListCollapsed
+                          ? "bg-white/20 text-white"
+                          : "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
+                      }`}
+                    >
+                      {videoTotalCount}
+                    </span>
+                  )}
+                  {isVideoListCollapsed ? (
+                    <ChevronDown className="w-3 h-3 opacity-80" />
+                  ) : (
+                    <ChevronUp className="w-3 h-3 opacity-80" />
+                  )}
+                </button>
+              </>
+            )}
           </div>
 
           {/* Video Owner Filter: All / Learner / Curator */}
-          <div className="lg:col-span-2">
+          <div className="w-full lg:w-[155px] shrink-0">
             <select
               value={videoOwnerFilter}
               disabled={isVideoOwnerDisabled}
@@ -618,7 +698,7 @@ export function ProcessingLogsWorkspace({
           </div>
 
           {/* targetType */}
-          <div className="lg:col-span-2">
+          <div className="w-full lg:w-[165px] shrink-0">
             <select
               value={targetTypeFilter}
               onChange={(e) =>
@@ -638,12 +718,16 @@ export function ProcessingLogsWorkspace({
           </div>
 
           {/* jobType (Scoped by targetType when selected) */}
-          <div className="lg:col-span-3">
+          <div className="w-full lg:w-[185px] shrink-0">
             <select
               value={jobTypeFilter}
-              onChange={(e) =>
-                setJobTypeFilter(e.target.value as ProcessingJobType | "")
-              }
+              onChange={(e) => {
+                const nextJobType = e.target.value as ProcessingJobType | "";
+                setJobTypeFilter(nextJobType);
+                if (nextJobType) {
+                  setIsVideoListCollapsed(true);
+                }
+              }}
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 cursor-pointer"
             >
               <option value="">Chọn loại tiến trình</option>
@@ -656,7 +740,7 @@ export function ProcessingLogsWorkspace({
           </div>
 
           {/* isSuccess / isFailed + Reset */}
-          <div className="lg:col-span-2 flex items-center gap-2">
+          <div className="w-full lg:w-[140px] shrink-0 flex items-center gap-2">
             <select
               value={statusFilter}
               onChange={(e) =>
@@ -681,6 +765,21 @@ export function ProcessingLogsWorkspace({
             )}
           </div>
         </div>
+
+        {/* Collapsible Video List (thu gọn từ dưới lên ngay tại thanh search) */}
+        {showVideoSidebar && (
+          <ProcessingVideoDirectory
+            searchQuery={debouncedVideoSearch}
+            videoOwnerFilter={videoOwnerFilter}
+            selectedVideoId={pinnedTargetId}
+            isCollapsed={isVideoListCollapsed}
+            onCollapse={() => setIsVideoListCollapsed(true)}
+            onSelectVideoForLogs={handleSelectVideoForLogs}
+            onResetFilters={resetFilters}
+            onVideosLoaded={handleVideosLoaded}
+            onTotalCountChange={setVideoTotalCount}
+          />
+        )}
       </div>
 
       {/* API Error Banner */}
@@ -700,26 +799,29 @@ export function ProcessingLogsWorkspace({
         </div>
       )}
 
-      {/* Split Workspace: Left Diagram Canvas + Manual Resizer Handle + Right Task List / Details */}
+      {/* Full-Width Split Workspace: Diagram Canvas + Manual Resizer + Log Details */}
       <div
         ref={splitContainerRef}
-        className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col lg:flex-row lg:h-[calc(100vh-12rem)] lg:min-h-[580px] ${isDraggingSplit ? "select-none cursor-col-resize" : ""
-          }`}
+        className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col lg:flex-row lg:h-[calc(100vh-12rem)] lg:min-h-[580px] ${
+          isDraggingSplit ? "select-none cursor-col-resize" : ""
+        }`}
       >
-        {/* LEFT PANE: Interactive Diagrams (DAG / Timeline / Matrix) */}
+        {/* LEFT LOG PANE: Interactive Diagrams (DAG / Timeline / Matrix) */}
         <div
           style={
             !isRightCollapsed
               ? ({
-                ["--left-pane-width"]: `${leftWidthPct}%`,
-              } as React.CSSProperties)
+                  ["--left-pane-width"]: `${leftWidthPct}%`,
+                } as React.CSSProperties)
               : undefined
           }
-          className={`min-h-[420px] lg:min-h-0 lg:h-full shrink-0 ${isDraggingSplit ? "" : "transition-[width] duration-75"
-            } ${isRightCollapsed
+          className={`min-h-[420px] lg:min-h-0 lg:h-full shrink-0 ${
+            isDraggingSplit ? "" : "transition-[width] duration-75"
+          } ${
+            isRightCollapsed
               ? "w-full flex-1"
               : "w-full lg:w-[var(--left-pane-width)]"
-            }`}
+          }`}
         >
           <ProcessingDiagramCanvas
             logs={visibleLogs}
@@ -740,12 +842,13 @@ export function ProcessingLogsWorkspace({
             e.preventDefault();
             setIsDraggingSplit(true);
           }}
-          className={`hidden lg:flex relative w-3 shrink-0 items-center justify-center border-x border-slate-200 dark:border-slate-800 transition-colors z-20 ${isRightCollapsed
-            ? "bg-slate-100 dark:bg-[#0e161e] cursor-default"
-            : isDraggingSplit
-              ? "bg-[#5B8267]/25 cursor-col-resize"
-              : "bg-slate-100/90 dark:bg-[#0e161e] hover:bg-[#5B8267]/15 cursor-col-resize"
-            }`}
+          className={`hidden lg:flex relative w-3 shrink-0 items-center justify-center border-x border-slate-200 dark:border-slate-800 transition-colors z-20 ${
+            isRightCollapsed
+              ? "bg-slate-100 dark:bg-[#0e161e] cursor-default"
+              : isDraggingSplit
+                ? "bg-[#5B8267]/25 cursor-col-resize"
+                : "bg-slate-100/90 dark:bg-[#0e161e] hover:bg-[#5B8267]/15 cursor-col-resize"
+          }`}
           title={
             isRightCollapsed
               ? "Bấm nút mũi tên để mở danh sách"
@@ -775,7 +878,7 @@ export function ProcessingLogsWorkspace({
           </button>
         </div>
 
-        {/* RIGHT PANE: Task List & Log Details */}
+        {/* RIGHT LOG PANE: Task List & Log Details */}
         {!isRightCollapsed && (
           <div className="flex-1 min-w-0 min-h-[380px] lg:min-h-0 lg:h-full border-t lg:border-t-0 border-slate-200 dark:border-slate-800">
             <ProcessingLogPanel

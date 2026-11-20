@@ -184,7 +184,7 @@ export function ProcessingDiagramCanvas({
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
               {requiresFilterSelection
-                ? "Hãy chọn cả loại đối tượng và loại tiến trình (hoặc tìm theo tên video / mã đối tượng) ở thanh bộ lọc phía trên để hiển thị dữ liệu."
+                ? "Hãy chọn một video ở danh sách bên trái, hoặc chọn đầy đủ loại đối tượng và loại tiến trình ở thanh bộ lọc phía trên."
                 : "Không tìm thấy bước xử lý phù hợp với bộ lọc hiện tại."}
             </p>
           </div>
