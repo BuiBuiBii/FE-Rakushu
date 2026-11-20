@@ -103,7 +103,7 @@ function KnowledgeCoverageContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/50 dark:bg-[#0B1118] text-[#2D3436] dark:text-slate-100 p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="w-full space-y-5 pb-12 pt-1 text-[#2D3436] dark:text-slate-100">
       {/* Top Navigation & Breadcrumb */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -278,7 +278,7 @@ function KnowledgeCoverageContent() {
 
 function KnowledgeCoverageSkeleton() {
   return (
-    <div className="min-h-screen bg-slate-50/50 dark:bg-[#0B1118] p-4 sm:p-6 lg:p-8 space-y-6 animate-pulse">
+    <div className="w-full space-y-5 pb-12 pt-1 animate-pulse">
       <div className="h-4 w-44 rounded bg-slate-200/80 dark:bg-slate-800" />
       <div className="h-8 w-96 rounded-xl bg-slate-200/80 dark:bg-slate-800" />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
