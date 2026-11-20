@@ -2015,61 +2015,53 @@ export default function SrsUnifiedHubPage() {
                       : "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60 hover:border-amber-400 dark:hover:border-amber-600 hover:bg-amber-100/40 dark:hover:bg-amber-950/50"
                   )}
                 >
-                  <div className="flex-1 min-h-0 flex items-stretch justify-between gap-2.5">
-                    <div className="min-w-0 flex-1 flex flex-col justify-between">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 fill-current shrink-0" />
-                        <span className="text-[11px] font-bold uppercase tracking-wide truncate text-amber-800 dark:text-amber-300">
-                          Cần ôn tập
-                        </span>
-                      </div>
-
-                      <div className="flex items-baseline gap-1.5 flex-wrap my-auto">
-                        <span className="text-2xl sm:text-[26px] font-black font-mono leading-none text-amber-900 dark:text-amber-200">
-                          {animatedDueCount}
-                        </span>
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          từ
-                        </span>
-
-                        {(todayDueReviewedCount > 0 ||
-                          (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0)) ? (
-                          <span
-                            className={cn(
-                              "px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 inline-flex items-center gap-0.5",
-                              isCountAnimating && "animate-bounce"
-                            )}
-                          >
-                            <ArrowDown className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
-                            -{todayDueReviewedCount || quizCompletedInfo?.dueReviewed}
-                          </span>
-                        ) : null}
-                      </div>
+                  {/* Hàng trên: Tiêu đề Cần ôn tập bên trái & 2 phần Quá hạn / Tới Hạn đưa lên góc trên bên phải */}
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 fill-current shrink-0" />
+                      <span className="text-[11px] font-bold uppercase tracking-wide truncate text-amber-800 dark:text-amber-300">
+                        Cần ôn tập
+                      </span>
                     </div>
 
                     {effectiveDueCount > 0 && (
-                      <div className="shrink-0 flex flex-col items-end justify-center gap-1">
+                      <div className="flex items-center gap-1 shrink-0">
                         {hasOverdue && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/80 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/80 whitespace-nowrap">
                             <span>Quá hạn: {effectiveOverdueCount}</span>
                           </span>
                         )}
                         {effectiveDueTodayCount > 0 && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700 whitespace-nowrap">
-                            <span>Mới tới hạn: {effectiveDueTodayCount}</span>
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-mono font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700 whitespace-nowrap">
+                            <span>Tới Hạn: {effectiveDueTodayCount}</span>
                           </span>
                         )}
                       </div>
                     )}
                   </div>
 
-                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate shrink-0 leading-tight">
-                    {effectiveDueCount > 0
-                      ? effectiveOverdueCount > 0
-                        ? `Có ${effectiveOverdueCount} từ quá hạn, ${effectiveDueTodayCount} từ tới hạn`
-                        : `Có ${effectiveDueTodayCount} từ tới hạn hôm nay`
-                      : "Đã hoàn tất hôm nay"}
-                  </p>
+                  {/* Hàng dưới: Số lượng từ cần ôn tập lớn & nổi bật */}
+                  <div className="flex items-baseline gap-1.5 flex-wrap my-auto pt-1">
+                    <span className="text-2xl sm:text-[26px] font-black font-mono leading-none text-amber-900 dark:text-amber-200">
+                      {animatedDueCount}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      từ
+                    </span>
+
+                    {(todayDueReviewedCount > 0 ||
+                      (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0)) ? (
+                      <span
+                        className={cn(
+                          "px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 inline-flex items-center gap-0.5",
+                          isCountAnimating && "animate-bounce"
+                        )}
+                      >
+                        <ArrowDown className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                        -{todayDueReviewedCount || quizCompletedInfo?.dueReviewed}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
               );
             })()}
@@ -2270,35 +2262,8 @@ export default function SrsUnifiedHubPage() {
                   Danh mục từ vựng trong sổ tay ôn tập
                 </h3>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-                  {stats.total} từ vựng
+                  {activeFilter !== "all" ? `${filteredWords.length}/${stats.total} từ vựng` : `${stats.total} từ vựng`}
                 </span>
-
-                {activeFilter !== "all" && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveFilter("all")}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border transition-colors cursor-pointer shrink-0",
-                      activeFilter === "due"
-                        ? "bg-amber-100/90 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-200/80"
-                        : activeFilter === "leech"
-                        ? "bg-rose-100/90 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700 hover:bg-rose-200/80"
-                        : "bg-emerald-100/90 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-300 border-[#5B8267]/40 dark:border-emerald-700 hover:bg-emerald-200/80"
-                    )}
-                    title="Bấm để bỏ lọc và xem tất cả từ vựng"
-                  >
-                    <span>
-                      Đang lọc:{" "}
-                      {activeFilter === "due"
-                        ? "Cần ôn tập"
-                        : activeFilter === "leech"
-                        ? "Từ hay quên"
-                        : "Thành thạo"}{" "}
-                      ({filteredWords.length})
-                    </span>
-                    <X className="w-3.5 h-3.5 shrink-0" />
-                  </button>
-                )}
               </div>
             </div>
 
