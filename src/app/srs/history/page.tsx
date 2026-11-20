@@ -2207,7 +2207,7 @@ function SrsHistoryPageContent() {
             {Array.from({ length: Math.min(pageSize, 8) }).map((_, idx) => (
               <div
                 key={idx}
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 min-h-[164px] animate-pulse flex flex-col justify-between gap-3"
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 h-[178px] animate-pulse flex flex-col justify-between gap-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="h-4 w-20 rounded-full bg-slate-200 dark:bg-slate-800" />
@@ -2259,7 +2259,7 @@ function SrsHistoryPageContent() {
                   <div
                     key={item.id}
                     onClick={canOpenDetail ? handleCardClick : undefined}
-                    className={`rounded-2xl border p-3.5 shadow-2xs transition-all flex flex-col justify-between gap-2.5 min-h-[164px] ${
+                    className={`rounded-2xl border p-3.5 shadow-2xs transition-all flex flex-col justify-between gap-2.5 h-[178px] ${
                       badge.cardClassName
                     } ${canOpenDetail ? "cursor-pointer hover:shadow-md" : ""}`}
                   >
@@ -2321,9 +2321,9 @@ function SrsHistoryPageContent() {
                     </div>
 
                     {/* Hàng đáy: Status badge trái + Nút thao tác phải */}
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1.5 shrink-0">
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1.5 shrink-0 h-[34px]">
                       <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap ${badge.className}`}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap leading-none ${badge.className}`}
                       >
                         {badge.icon}
                         <span>{badge.label}</span>
@@ -2400,7 +2400,7 @@ function SrsHistoryPageContent() {
                 <div
                   key={item.id}
                   onClick={canOpenDetail ? handleCardClick : undefined}
-                  className={`rounded-2xl border p-3.5 shadow-2xs transition-all flex flex-col justify-between gap-2.5 min-h-[164px] ${
+                  className={`rounded-2xl border p-3.5 shadow-2xs transition-all flex flex-col justify-between gap-2.5 h-[178px] ${
                     badge.cardClassName
                   } ${canOpenDetail ? "cursor-pointer hover:shadow-md" : ""}`}
                 >
@@ -2447,9 +2447,9 @@ function SrsHistoryPageContent() {
                   </div>
 
                   {/* Hàng đáy: Status badge trái + Nút thao tác phải */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1.5 shrink-0">
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1.5 shrink-0 h-[34px]">
                     <span
-                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap ${badge.className}`}
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap leading-none ${badge.className}`}
                     >
                       {badge.icon}
                       <span>{badge.label}</span>
