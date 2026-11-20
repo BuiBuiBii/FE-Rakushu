@@ -584,7 +584,13 @@ export const srsApi = {
       filtered = filtered.filter((i) => i.knowledgeType === params.knowledgeType);
     }
     if (params?.status && params.status !== "ALL") {
-      filtered = filtered.filter((i) => i.status.toLowerCase() === params.status!.toLowerCase());
+      const isMasteredFilter = params.status.toLowerCase() === "mastered";
+      filtered = filtered.filter((i) => {
+        const isMastered =
+          (i.status || "").toLowerCase() === "mastered" ||
+          (typeof i.intervalDays === "number" && i.intervalDays >= 21);
+        return isMasteredFilter ? isMastered : !isMastered;
+      });
     }
     if (params?.search && params.search.trim() !== "") {
       const q = params.search.trim().toLowerCase();
@@ -617,7 +623,7 @@ export const srsApi = {
         intervalDays: item.intervalDays,
         jlptLevel: item.jlptLevel,
         knowledgeType: item.knowledgeType,
-        status: item.status,
+        status: item.intervalDays >= 21 ? "Mastered" : "Saved",
       })
     );
   },

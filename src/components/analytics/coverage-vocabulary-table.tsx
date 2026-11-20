@@ -71,10 +71,15 @@ export function CoverageVocabularyTable({
       if (selectedType !== "ALL" && item.knowledgeType !== selectedType) {
         return false;
       }
-      // 3. Lọc theo Status
+      // 3. Lọc theo Trạng thái (Đồng bộ chuẩn DB & Thống kê: Mastered >= 21 ngày, Saved < 21 ngày)
       if (selectedStatus !== "ALL") {
-        const itemStatus = item.status?.toLowerCase() || "";
-        if (itemStatus !== selectedStatus.toLowerCase()) {
+        const isMastered =
+          (item.status || "").toLowerCase() === "mastered" ||
+          (typeof item.intervalDays === "number" && item.intervalDays >= 21);
+        if (selectedStatus.toLowerCase() === "mastered" && !isMastered) {
+          return false;
+        }
+        if (selectedStatus.toLowerCase() === "saved" && isMastered) {
           return false;
         }
       }
@@ -107,10 +112,13 @@ export function CoverageVocabularyTable({
     selectedStatus !== "ALL" ||
     searchTerm.trim() !== "";
 
-  // Render badge trạng thái SM-2
+  // Render badge trạng thái chuẩn DB & Biểu đồ thống kê: Thành thạo (>= 21 ngày) hoặc Đã lưu (< 21 ngày)
   const renderStatusBadge = (status?: string | null, intervalDays?: number) => {
-    const s = (status || "").toLowerCase();
-    if (s === "mastered" || (intervalDays && intervalDays >= 21)) {
+    const isMastered =
+      (status || "").toLowerCase() === "mastered" ||
+      (typeof intervalDays === "number" && intervalDays >= 21);
+
+    if (isMastered) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#476852] dark:text-emerald-400 border border-[#5B8267]/30">
           <CheckCircle2 className="w-3 h-3" />
@@ -118,34 +126,11 @@ export function CoverageVocabularyTable({
         </span>
       );
     }
-    if (s === "due") {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-          <Clock className="w-3 h-3" />
-          <span>Đến hạn ôn</span>
-        </span>
-      );
-    }
-    if (s === "leech") {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
-          <AlertTriangle className="w-3 h-3" />
-          <span>Hay quên</span>
-        </span>
-      );
-    }
-    if (s === "new") {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">
-          <Sparkles className="w-3 h-3" />
-          <span>Mới lưu</span>
-        </span>
-      );
-    }
+
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30">
-        <Flame className="w-3 h-3" />
-        <span>Đang học</span>
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#2E90D9]/15 text-[#2070aa] dark:text-sky-300 border border-[#2E90D9]/30">
+        <BookOpen className="w-3 h-3" />
+        <span>Đã lưu</span>
       </span>
     );
   };
@@ -233,22 +218,19 @@ export function CoverageVocabularyTable({
             <option value="ProperNoun">Danh từ riêng (ProperNoun)</option>
           </select>
 
-          {/* Chọn Trạng thái SRS */}
+          {/* Chọn Trạng thái (Đồng bộ chuẩn DB & Thống kê: Chỉ có Đã lưu hoặc Thành thạo) */}
           <select
             value={selectedStatus}
             onChange={(e) => {
               onStatusChange(e.target.value);
               onPageChange(1);
             }}
-            aria-label="Chọn trạng thái ghi nhớ SRS"
+            aria-label="Chọn trạng thái"
             className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#5B8267] transition-all cursor-pointer font-medium"
           >
-            <option value="ALL">Tất cả trạng thái ghi nhớ</option>
-            <option value="Mastered">Đã thành thạo (≥ 21 ngày)</option>
-            <option value="Learning">Đang học</option>
-            <option value="Due">Đến hạn ôn tập</option>
-            <option value="Leech">Hay quên (Leech)</option>
-            <option value="New">Từ mới lưu</option>
+            <option value="ALL">Tất cả đơn vị đã lưu</option>
+            <option value="Mastered">Thành thạo (≥ 21 ngày)</option>
+            <option value="Saved">Đã lưu (Chưa đạt thành thạo)</option>
           </select>
         </div>
       </div>

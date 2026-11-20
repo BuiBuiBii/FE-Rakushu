@@ -221,7 +221,7 @@ function KnowledgeCoverageContent() {
               )}
             </div>
             <p className="text-[10.5px] text-slate-400 truncate mt-0.5">
-              Tỷ trọng đơn vị thuộc trên tổng lưu
+              Tỷ trọng đơn vị thành thạo trên tổng lưu
             </p>
           </div>
         </div>

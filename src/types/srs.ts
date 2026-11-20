@@ -230,6 +230,7 @@ export interface SavedSrsWord {
   videoTitle: string; // e.g. "Jujutsu Kaisen · Tập 2"
   timestamp: string; // e.g. "00:15"
   videoThumbnail: string;
+  videoUrl?: string;
   videoCount?: number; // Total video appearances in immersion library
   videoClips?: VideoContextClip[]; // Collection of video clips
   savedOrigin: "saved_phrase" | "ai_qa";

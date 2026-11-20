@@ -90,8 +90,8 @@ export interface GetSavedItemsParams {
   level?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
   /** Lọc theo loại kiến thức: 'Word' | 'Collocation' | 'Grammar' | 'Terminology' | 'ProperNoun' */
   knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string;
-  /** Lọc theo trạng thái SRS: 'Mastered' | 'Learning' | 'Due' | 'Leech' | 'New' */
-  status?: "Mastered" | "Learning" | "Due" | "Leech" | "New" | string;
+  /** Lọc theo trạng thái: 'Mastered' (Thành thạo) | 'Saved' (Đã lưu) */
+  status?: "Mastered" | "Saved" | string;
   /** Từ khóa tìm kiếm (Kanji, Hiragana, Tiếng Việt) */
   search?: string;
   /** Sắp xếp theo: 'saved' | 'due' | 'leech' | 'alphabetical' | 'interval' */
@@ -122,8 +122,8 @@ export interface SavedItemSummaryDto {
   jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string | null;
   /** Loại kiến thức từ knowledge.knowledge_units: Word | Collocation | Grammar | Terminology | ProperNoun */
   knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string | null;
-  /** Trạng thái tính toán SM-2: Mastered | Learning | Due | Leech | New */
-  status?: "Mastered" | "Learning" | "Due" | "Leech" | "New" | string | null;
+  /** Trạng thái tính toán SM-2 theo độ phủ: Mastered (Thành thạo >= 21 ngày) | Saved (Đã lưu < 21 ngày) */
+  status?: "Mastered" | "Saved" | string | null;
   /** Số lần quên / trả lời sai (Lapses) */
   lapses?: number;
   /** Hệ số dễ dàng Easiness Factor (SM-2 EF, mặc định 2.5) */

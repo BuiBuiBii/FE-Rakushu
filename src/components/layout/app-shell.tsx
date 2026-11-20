@@ -94,9 +94,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       // QUYỀN CURATOR: Chỉ được phép ở các route /curator
       if (role === "curator") {
         if (!isCuratorRoute) {
-          // Curator KHÔNG ĐƯỢC PHÉP vào trang của learner hay admin -> ĐIỀU HƯỚNG VỀ /curator/videos
+          // Curator KHÔNG ĐƯỢC PHÉP vào trang của learner hay admin -> ĐIỀU HƯỚNG VỀ /curator
           setAuthStatus("redirecting");
-          router.replace("/curator/videos");
+          router.replace("/curator");
           return;
         }
         setAuthStatus("authorized");

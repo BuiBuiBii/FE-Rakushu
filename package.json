@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@microsoft/signalr": "^8.0.7",
+    "@radix-ui/react-tabs": "^1.2.1",
+    "@radix-ui/react-tooltip": "^1.4.1",
     "@tiptap/extension-link": "^3.31.4",
     "@tiptap/extension-placeholder": "^3.31.4",
     "@tiptap/extension-underline": "^3.31.4",
@@ -25,6 +27,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hot-toast": "^2.6.1",
+    "recharts": "^2.15.3",
     "tailwind-merge": "^2.6.0",
     "zustand": "^5.0.3"
   },
