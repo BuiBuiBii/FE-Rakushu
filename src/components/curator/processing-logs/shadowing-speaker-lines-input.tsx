@@ -364,7 +364,7 @@ export function ShadowingSpeakerLinesInput({
         <div className="flex items-center gap-2 min-w-0">
           <User className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
           <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
-            {material.name?.trim() || "Học liệu Shadowing"}
+            {material.name?.trim() || "Học liệu"}
           </span>
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
             v{material.version} · {scopedLines.length} câu thoại

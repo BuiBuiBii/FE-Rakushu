@@ -202,6 +202,8 @@ export function ProcessingLogPanel({
     let running = 0;
     let earliestStart: number | null = null;
     let latestEnd: number | null = null;
+    let totalTasksDurationMs = 0;
+    let hasMeasuredTaskDuration = false;
 
     for (const log of logs) {
       const st = getLogState(log);
@@ -219,6 +221,12 @@ export function ProcessingLogPanel({
           latestEnd = e;
         }
       }
+
+      const d = getDurationMs(log.startAt, log.endAt);
+      if (d !== null) {
+        totalTasksDurationMs += d;
+        hasMeasuredTaskDuration = true;
+      }
     }
 
     return {
@@ -232,6 +240,7 @@ export function ProcessingLogPanel({
         earliestStart !== null && latestEnd !== null && latestEnd >= earliestStart
           ? latestEnd - earliestStart
           : null,
+      totalTasksDurationMs: hasMeasuredTaskDuration ? totalTasksDurationMs : null,
     };
   }, [logs]);
 
@@ -284,7 +293,7 @@ export function ProcessingLogPanel({
         </div>
 
         {/* Metrics Strip */}
-        <div className="grid grid-cols-3 gap-2 text-[11px]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
           <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
             <span className="text-slate-400 block text-[10px]">Bắt đầu sớm nhất</span>
             <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 truncate block">
@@ -298,9 +307,20 @@ export function ProcessingLogPanel({
             </span>
           </div>
           <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
-            <span className="text-slate-400 block text-[10px]">Tổng thời lượng</span>
+            <span className="text-slate-400 block text-[10px]">Thời lượng luồng</span>
             <span className="font-mono font-semibold text-[#5B8267] dark:text-emerald-400">
               {stats.spanMs !== null ? formatDuration(stats.spanMs) : "—"}
+            </span>
+          </div>
+          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
+            <span className="text-slate-400 block text-[10px]">Tổng tất cả tác vụ</span>
+            <span
+              className="font-mono font-semibold text-[#5B8267] dark:text-emerald-400"
+              title={`Cộng thời gian của ${stats.total} tác vụ`}
+            >
+              {stats.totalTasksDurationMs !== null
+                ? formatDuration(stats.totalTasksDurationMs)
+                : "—"}
             </span>
           </div>
         </div>
@@ -447,7 +467,13 @@ export function ProcessingLogPanel({
                         <td className="py-2.5 px-2 font-mono text-[10px] text-slate-500 dark:text-slate-400 hidden sm:table-cell whitespace-nowrap">
                           {formatLogTimestamp(log.startAt)}
                         </td>
-                        <td className="py-2.5 px-2 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200 text-right whitespace-nowrap">
+                        <td
+                          className={`py-2.5 px-2 font-mono text-[11px] font-semibold text-right whitespace-nowrap ${
+                            state === "running"
+                              ? "text-sky-600 dark:text-sky-400"
+                              : "text-slate-700 dark:text-slate-200"
+                          }`}
+                        >
                           {formatDuration(durationMs)}
                         </td>
                         <td className="py-2.5 pl-1 pr-3 text-right align-middle">

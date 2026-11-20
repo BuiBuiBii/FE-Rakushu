@@ -14,7 +14,6 @@ import {
   GripVertical,
   Home,
   Layers,
-  RotateCcw,
   Search,
   Users,
   X,
@@ -186,11 +185,14 @@ export function ProcessingLogsWorkspace({
     pinnedTargetId,
   ]);
 
+  const isFetchingLogsRef = useRef<boolean>(false);
+
   const hasRequiredFilters =
     Boolean(effectiveTargetId) ||
     (Boolean(targetTypeFilter) && Boolean(jobTypeFilter));
 
-  const fetchLogs = useCallback(async () => {
+  const fetchLogs = useCallback(async (options?: { silent?: boolean }) => {
+    const isSilent = Boolean(options?.silent);
     if (!hasRequiredFilters) {
       setLogs([]);
       setApiError(null);
@@ -198,8 +200,15 @@ export function ProcessingLogsWorkspace({
       return;
     }
 
-    setIsLoading(true);
-    setApiError(null);
+    if (isSilent && isFetchingLogsRef.current) {
+      return;
+    }
+
+    isFetchingLogsRef.current = true;
+    if (!isSilent) {
+      setIsLoading(true);
+      setApiError(null);
+    }
 
     try {
       const baseParams: GetProcessingJobLogsParams = {};
@@ -300,15 +309,20 @@ export function ProcessingLogsWorkspace({
       const data = await processingJobLogApi.getProcessingJobLogs(baseParams);
       setLogs([...data].sort((a, b) => a.sequence - b.sequence));
     } catch (err) {
-      setApiError(
-        getApiErrorMessage(
-          err,
-          "Không thể tải nhật ký tiến trình xử lý từ máy chủ."
-        )
-      );
-      setLogs([]);
+      if (!isSilent) {
+        setApiError(
+          getApiErrorMessage(
+            err,
+            "Không thể tải nhật ký tiến trình xử lý từ máy chủ."
+          )
+        );
+        setLogs([]);
+      }
     } finally {
-      setIsLoading(false);
+      isFetchingLogsRef.current = false;
+      if (!isSilent) {
+        setIsLoading(false);
+      }
     }
   }, [
     hasRequiredFilters,
@@ -563,6 +577,21 @@ export function ProcessingLogsWorkspace({
     fetchLogs();
   }, [isQueryInitialized, hasRequiredFilters, fetchLogs]);
 
+  // Auto-polling logs every 3 seconds
+  useEffect(() => {
+    if (!isQueryInitialized || !hasRequiredFilters) return;
+    const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+      fetchLogs({ silent: true });
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [isQueryInitialized, hasRequiredFilters, fetchLogs]);
+
   // Preload video metadata to support Learner vs Curator filtering
   useEffect(() => {
     if (videoOwnerFilter === "all" && targetTypeFilter !== "Video") return;
@@ -720,17 +749,6 @@ export function ProcessingLogsWorkspace({
     setSelectedLogId(log.id);
   }, []);
 
-  const hasActiveFilters =
-    Boolean(pinnedTargetId) ||
-    Boolean(manualTargetId) ||
-    Boolean(selectedMaterialId) ||
-    Boolean(selectedAttemptDetailId) ||
-    Boolean(videoSearchQuery.trim()) ||
-    videoOwnerFilter !== "all" ||
-    Boolean(targetTypeFilter) ||
-    Boolean(jobTypeFilter) ||
-    statusFilter !== "all";
-
   const availableJobTypes = useMemo(
     () =>
       targetTypeFilter
@@ -859,20 +877,17 @@ export function ProcessingLogsWorkspace({
       {
         value: "Video",
         label: TARGET_TYPE_LABELS.Video,
-        badge: "Video",
         description: "Pipeline xử lý video gốc",
       },
       {
         value: "ShadowingMaterial",
         label: TARGET_TYPE_LABELS.ShadowingMaterial,
-        badge: "Material",
-        description: "Cắt âm thanh & chuẩn hóa học liệu",
+        description: "Tách âm thanh & chuẩn hóa học liệu",
       },
       {
         value: "ShadowingAttemptDetail",
         label: TARGET_TYPE_LABELS.ShadowingAttemptDetail,
-        badge: "Assessment",
-        description: "Chấm điểm phát âm & ngữ điệu Pitch",
+        description: "Chấm điểm phát âm & ngữ điệu",
       },
     ],
     []
@@ -932,9 +947,8 @@ export function ProcessingLogsWorkspace({
           s.material?.name?.trim() ||
           `Phiên #${idx + 1}`,
         badge: s.status,
-        description: `${s.host?.fullName || s.host?.email || "Host"} · ${
-          s.material?.video?.title || "Video"
-        }`,
+        description: `${s.host?.fullName || s.host?.email || "Host"} · ${s.material?.video?.title || "Video"
+          }`,
       })),
     [sessions]
   );
@@ -1068,11 +1082,10 @@ export function ProcessingLogsWorkspace({
                   setIsVideoListCollapsed((prev) => !prev);
                 }
               }}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                showVideoSidebar && !isVideoListCollapsed
-                  ? "bg-[#5B8267] text-white shadow-2xs"
-                  : "bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/60 hover:text-[#5B8267]"
-              }`}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${showVideoSidebar && !isVideoListCollapsed
+                ? "bg-[#5B8267] text-white shadow-2xs"
+                : "bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/60 hover:text-[#5B8267]"
+                }`}
               title={
                 showVideoSidebar && !isVideoListCollapsed
                   ? "Thu gọn danh sách video"
@@ -1083,11 +1096,10 @@ export function ProcessingLogsWorkspace({
               <span>Danh sách Video</span>
               {videoTotalCount !== null && (
                 <span
-                  className={`text-[10px] font-mono px-1 rounded ${
-                    showVideoSidebar && !isVideoListCollapsed
-                      ? "bg-white/20 text-white"
-                      : "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
-                  }`}
+                  className={`text-[10px] font-mono px-1 rounded ${showVideoSidebar && !isVideoListCollapsed
+                    ? "bg-white/20 text-white"
+                    : "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
+                    }`}
                 >
                   {videoTotalCount}
                 </span>
@@ -1142,31 +1154,18 @@ export function ProcessingLogsWorkspace({
             className="w-full lg:w-[205px] shrink-0"
           />
 
-          {/* Custom Status Filter + Reset */}
-          <div className="w-full lg:w-[162px] shrink-0 flex items-center gap-2">
-            <CustomFilterSelect
-              value={statusFilter}
-              options={statusOptions}
-              onChange={(val) =>
-                setStatusFilter(val as "all" | "success" | "failed")
-              }
-              icon={<Activity className="w-3.5 h-3.5" />}
-              menuAlign="right"
-              className="flex-1 min-w-0"
-              menuClassName="w-48"
-            />
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-                title="Đặt lại bộ lọc"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+          {/* Custom Status Filter */}
+          <CustomFilterSelect
+            value={statusFilter}
+            options={statusOptions}
+            onChange={(val) =>
+              setStatusFilter(val as "all" | "success" | "failed")
+            }
+            icon={<Activity className="w-3.5 h-3.5" />}
+            menuAlign="right"
+            className="w-full lg:w-[152px] shrink-0"
+            menuClassName="w-48"
+          />
         </div>
 
         {/* Context Drill-down Bar for Material or Assessment */}
@@ -1177,16 +1176,16 @@ export function ProcessingLogsWorkspace({
               <div className="flex flex-wrap items-center gap-2 flex-1 xl:justify-end">
                 {!pinnedTargetId && !manualTargetId ? (
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Chọn một Video hoặc dán mã Material (UUID) để xem log Học
-                    liệu Shadowing.
+                    Chọn một Video hoặc dán mã học liệu (UUID) để xem log Học
+                    liệu.
                   </span>
                 ) : isLoadingMaterials ? (
                   <span className="text-[11px] text-slate-400">
-                    Đang tải danh sách Material...
+                    Đang tải danh sách học liệu...
                   </span>
                 ) : materials.length === 0 ? (
                   <span className="text-[11px] text-amber-600 dark:text-amber-400">
-                    Video này chưa có Material Shadowing nào.
+                    Video này chưa có học liệu nào.
                   </span>
                 ) : (
                   <CustomFilterSelect
@@ -1196,10 +1195,10 @@ export function ProcessingLogsWorkspace({
                       setManualTargetId(null);
                       setSelectedMaterialId(val);
                     }}
-                    placeholder="Chọn Material..."
+                    placeholder="Chọn học liệu..."
                     icon={<Layers className="w-3.5 h-3.5" />}
                     searchable
-                    searchPlaceholder="Tìm Material..."
+                    searchPlaceholder="Tìm học liệu..."
                     menuAlign="right"
                     className="w-full sm:w-72"
                     menuClassName="w-80"
@@ -1212,13 +1211,13 @@ export function ProcessingLogsWorkspace({
               <div className="flex flex-wrap items-center gap-2 flex-1 xl:justify-end">
                 {isLoadingSessions ? (
                   <span className="text-[11px] text-slate-400">
-                    Đang tải phiên Shadowing...
+                    Đang tải danh sách đánh giá phát âm...
                   </span>
                 ) : sessions.length === 0 && !manualTargetId ? (
                   <span className="text-[11px] text-amber-600 dark:text-amber-400">
                     {pinnedTargetId
-                      ? "Video này chưa có phiên Shadowing nào."
-                      : "Chưa có phiên Shadowing nào."}
+                      ? "Video này chưa có lượt đánh giá phát âm nào."
+                      : "Chưa có lượt đánh giá phát âm nào."}
                   </span>
                 ) : (
                   <>
@@ -1319,34 +1318,78 @@ export function ProcessingLogsWorkspace({
       {/* Full-Width Split Workspace: Diagram Canvas + Manual Resizer + Log Details */}
       <div
         ref={splitContainerRef}
-        className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col lg:flex-row lg:h-[calc(100vh-12rem)] lg:min-h-[580px] ${
-          isDraggingSplit ? "select-none cursor-col-resize" : ""
-        }`}
+        className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col lg:flex-row lg:h-[calc(100vh-12rem)] lg:min-h-[580px] ${isDraggingSplit ? "select-none cursor-col-resize" : ""
+          }`}
       >
         {/* LEFT LOG PANE: Interactive Diagrams (DAG / Timeline / Matrix) */}
         <div
           style={
             !isRightCollapsed
               ? ({
-                  ["--left-pane-width"]: `${leftWidthPct}%`,
-                } as React.CSSProperties)
+                ["--left-pane-width"]: `${leftWidthPct}%`,
+              } as React.CSSProperties)
               : undefined
           }
-          className={`min-h-[420px] lg:min-h-0 lg:h-full shrink-0 ${
-            isDraggingSplit ? "" : "transition-[width] duration-75"
-          } ${
-            isRightCollapsed
+          className={`min-h-[420px] lg:min-h-0 lg:h-full shrink-0 ${isDraggingSplit ? "" : "transition-[width] duration-75"
+            } ${isRightCollapsed
               ? "w-full flex-1"
               : "w-full lg:w-[var(--left-pane-width)]"
-          }`}
+            }`}
         >
-          <ProcessingDiagramCanvas
-            logs={visibleLogs}
-            selectedLogId={selectedLogId}
-            onSelectLog={handleSelectLogFromDiagram}
-            isLoading={isLoading}
-            requiresFilterSelection={!hasRequiredFilters}
-          />
+          {(() => {
+            const isLoadingTargetContext =
+              (targetTypeFilter === "ShadowingMaterial" && isLoadingMaterials) ||
+              (targetTypeFilter === "ShadowingAttemptDetail" &&
+                (isLoadingSessions ||
+                  isLoadingAttempts ||
+                  isLoadingAttemptDetails));
+
+            const noMaterialsForPinnedVideo =
+              Boolean(pinnedTargetId) &&
+              !manualTargetId &&
+              targetTypeFilter === "ShadowingMaterial" &&
+              !isLoadingMaterials &&
+              materials.length === 0;
+
+            const noAttemptsForPinnedVideo =
+              Boolean(pinnedTargetId) &&
+              !manualTargetId &&
+              targetTypeFilter === "ShadowingAttemptDetail" &&
+              !isLoadingSessions &&
+              !isLoadingAttempts &&
+              !isLoadingAttemptDetails &&
+              (sessions.length === 0 ||
+                attempts.length === 0 ||
+                attemptDetails.length === 0);
+
+            const emptyTitle = noMaterialsForPinnedVideo
+              ? "Video này chưa có học liệu nào"
+              : noAttemptsForPinnedVideo
+                ? "Video này chưa có lượt đánh giá phát âm nào"
+                : undefined;
+
+            const emptyDescription = noMaterialsForPinnedVideo
+              ? "Video đã chọn hiện chưa có học liệu nào được tạo."
+              : noAttemptsForPinnedVideo
+                ? "Video đã chọn hiện chưa có lượt đánh giá phát âm nào."
+                : undefined;
+
+            return (
+              <ProcessingDiagramCanvas
+                logs={visibleLogs}
+                selectedLogId={selectedLogId}
+                onSelectLog={handleSelectLogFromDiagram}
+                isLoading={isLoading || isLoadingTargetContext}
+                requiresFilterSelection={
+                  !hasRequiredFilters &&
+                  !noMaterialsForPinnedVideo &&
+                  !noAttemptsForPinnedVideo
+                }
+                emptyTitle={emptyTitle}
+                emptyDescription={emptyDescription}
+              />
+            );
+          })()}
         </div>
 
         {/* MANUAL DRAG RESIZER HANDLE */}
@@ -1359,13 +1402,12 @@ export function ProcessingLogsWorkspace({
             e.preventDefault();
             setIsDraggingSplit(true);
           }}
-          className={`hidden lg:flex relative w-3 shrink-0 items-center justify-center border-x border-slate-200 dark:border-slate-800 transition-colors z-20 ${
-            isRightCollapsed
-              ? "bg-slate-100 dark:bg-[#0e161e] cursor-default"
-              : isDraggingSplit
-                ? "bg-[#5B8267]/25 cursor-col-resize"
-                : "bg-slate-100/90 dark:bg-[#0e161e] hover:bg-[#5B8267]/15 cursor-col-resize"
-          }`}
+          className={`hidden lg:flex relative w-3 shrink-0 items-center justify-center border-x border-slate-200 dark:border-slate-800 transition-colors z-20 ${isRightCollapsed
+            ? "bg-slate-100 dark:bg-[#0e161e] cursor-default"
+            : isDraggingSplit
+              ? "bg-[#5B8267]/25 cursor-col-resize"
+              : "bg-slate-100/90 dark:bg-[#0e161e] hover:bg-[#5B8267]/15 cursor-col-resize"
+            }`}
           title={
             isRightCollapsed
               ? "Bấm nút mũi tên để mở danh sách"
@@ -1404,7 +1446,7 @@ export function ProcessingLogsWorkspace({
               const activeAttemptDetail =
                 selectedLog?.targetType === "ShadowingAttemptDetail"
                   ? attemptDetails.find((d) => d.id === selectedLog.targetId) ||
-                    null
+                  null
                   : null;
               const resolvedVideoId =
                 pinnedTargetId ||

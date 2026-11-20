@@ -34,10 +34,12 @@ interface ProcessingDiagramCanvasProps {
   onSelectLog: (log: ProcessingJobLogDetail) => void;
   isLoading: boolean;
   requiresFilterSelection?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
 const NODE_WIDTH = 216;
-const NODE_HEIGHT = 86;
+const NODE_HEIGHT = 94;
 const COL_GAP = 56;
 const ROW_GAP = 22;
 const TERMINAL_SIZE = 28;
@@ -49,6 +51,8 @@ export function ProcessingDiagramCanvas({
   onSelectLog,
   isLoading,
   requiresFilterSelection = false,
+  emptyTitle,
+  emptyDescription,
 }: ProcessingDiagramCanvasProps) {
   const [viewMode, setViewMode] = useState<DiagramViewMode>("dag");
   const [zoom, setZoom] = useState<number>(1);
@@ -115,11 +119,10 @@ export function ProcessingDiagramCanvas({
           <button
             type="button"
             onClick={() => setViewMode("dag")}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              viewMode === "dag"
-                ? "bg-[#5B8267] text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${viewMode === "dag"
+              ? "bg-[#5B8267] text-white shadow-xs"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+              }`}
             title="Sơ đồ luồng xử lý (DAG)"
           >
             <GitBranch className="w-3.5 h-3.5" />
@@ -129,11 +132,10 @@ export function ProcessingDiagramCanvas({
           <button
             type="button"
             onClick={() => setViewMode("timeline")}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              viewMode === "timeline"
-                ? "bg-[#5B8267] text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${viewMode === "timeline"
+              ? "bg-[#5B8267] text-white shadow-xs"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+              }`}
             title="Sơ đồ dòng thời gian thực thi"
           >
             <Timer className="w-3.5 h-3.5" />
@@ -143,11 +145,10 @@ export function ProcessingDiagramCanvas({
           <button
             type="button"
             onClick={() => setViewMode("matrix")}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              viewMode === "matrix"
-                ? "bg-[#5B8267] text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${viewMode === "matrix"
+              ? "bg-[#5B8267] text-white shadow-xs"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+              }`}
             title="Sơ đồ ma trận theo loại tác vụ"
           >
             <LayoutGrid className="w-3.5 h-3.5" />
@@ -192,14 +193,18 @@ export function ProcessingDiagramCanvas({
               <Activity className="w-6 h-6" />
             </div>
             <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
-              {requiresFilterSelection
-                ? "Vui lòng chọn đối tượng và tiến trình"
-                : "Chưa có dữ liệu luồng xử lý"}
+              {emptyTitle
+                ? emptyTitle
+                : requiresFilterSelection
+                  ? "Vui lòng chọn đối tượng và tiến trình"
+                  : "Chưa có dữ liệu luồng xử lý"}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
-              {requiresFilterSelection
-                ? "Hãy chọn một video ở danh sách bên trái, hoặc chọn đầy đủ loại đối tượng và loại tiến trình ở thanh bộ lọc phía trên."
-                : "Không tìm thấy bước xử lý phù hợp với bộ lọc hiện tại."}
+              {emptyDescription
+                ? emptyDescription
+                : requiresFilterSelection
+                  ? "Hãy chọn một video ở danh sách bên trái, hoặc chọn đầy đủ loại đối tượng và loại tiến trình ở thanh bộ lọc phía trên."
+                  : "Không tìm thấy bước xử lý phù hợp với bộ lọc hiện tại."}
             </p>
           </div>
         ) : viewMode === "dag" ? (
@@ -227,21 +232,21 @@ export function ProcessingDiagramCanvas({
 
               const postOtherColumns = hasMultiChunks
                 ? (() => {
-                    const postLogs = chain.logs.filter(
-                      (l) =>
-                        l.jobType !== "Translation" &&
-                        l.sequence >= translationSeq
-                    );
-                    const colMap = new Map<number, ProcessingJobLogDetail[]>();
-                    for (const item of postLogs) {
-                      const col = colMap.get(item.sequence) || [];
-                      col.push(item);
-                      colMap.set(item.sequence, col);
-                    }
-                    return Array.from(colMap.entries())
-                      .sort((a, b) => a[0] - b[0])
-                      .map(([sequence, items]) => ({ sequence, items }));
-                  })()
+                  const postLogs = chain.logs.filter(
+                    (l) =>
+                      l.jobType !== "Translation" &&
+                      l.sequence >= translationSeq
+                  );
+                  const colMap = new Map<number, ProcessingJobLogDetail[]>();
+                  for (const item of postLogs) {
+                    const col = colMap.get(item.sequence) || [];
+                    col.push(item);
+                    colMap.set(item.sequence, col);
+                  }
+                  return Array.from(colMap.entries())
+                    .sort((a, b) => a[0] - b[0])
+                    .map(([sequence, items]) => ({ sequence, items }));
+                })()
                 : [];
 
               const topRowLogs = hasMultiChunks
@@ -276,9 +281,9 @@ export function ProcessingDiagramCanvas({
                 Math.max(0, maxPreRows - 1) * ROW_GAP;
               const rightContentHeight = hasMultiChunks
                 ? rightRows * NODE_HEIGHT +
-                  Math.max(0, rightRows - 1) * effectiveRowGap +
-                  rightTopPad +
-                  rightBottomPad
+                Math.max(0, rightRows - 1) * effectiveRowGap +
+                rightTopPad +
+                rightBottomPad
                 : preContentHeight;
 
               const nodesStartX = 8 + TERMINAL_SIZE + TERMINAL_GAP;
@@ -342,24 +347,31 @@ export function ProcessingDiagramCanvas({
                   : undefined;
               const chunkGroupBox = firstTopPos
                 ? {
-                    x: firstTopPos.x - 12,
-                    y: firstTopPos.y - 26,
-                    width:
-                      topRowLogs.length * NODE_WIDTH +
-                      Math.max(0, topRowLogs.length - 1) * COL_GAP +
-                      24,
-                    height: NODE_HEIGHT + 26 + 12,
-                  }
+                  x: firstTopPos.x - 12,
+                  y: firstTopPos.y - 26,
+                  width:
+                    topRowLogs.length * NODE_WIDTH +
+                    Math.max(0, topRowLogs.length - 1) * COL_GAP +
+                    24,
+                  height: NODE_HEIGHT + 26 + 12,
+                }
                 : null;
 
               const chunkTotalDurationMs = hasMultiChunks
-                ? translationLogs.some((l) => getDurationMs(l.startAt, l.endAt) === null)
+                ? translationLogs.some(
+                  (l) => getDurationMs(l.startAt, l.endAt) === null
+                )
                   ? null
                   : translationLogs.reduce((acc, l) => {
-                      const d = getDurationMs(l.startAt, l.endAt);
-                      return d !== null ? acc + d : acc;
-                    }, 0)
+                    const d = getDurationMs(l.startAt, l.endAt);
+                    return d !== null ? acc + d : acc;
+                  }, 0)
                 : null;
+
+              const chainTotalTasksMs = chain.logs.reduce((acc, l) => {
+                const d = getDurationMs(l.startAt, l.endAt);
+                return d !== null ? acc + d : acc;
+              }, 0);
 
               const firstPreCol = preColumns[0];
               const lastPreCol = preColumns[preColumns.length - 1];
@@ -369,9 +381,9 @@ export function ProcessingDiagramCanvas({
 
               const endSourceItems = hasMultiChunks
                 ? [
-                    topRowLogs[topRowLogs.length - 1],
-                    ...(lastPostOtherCol ? lastPostOtherCol.items : []),
-                  ].filter(Boolean)
+                  topRowLogs[topRowLogs.length - 1],
+                  ...(lastPostOtherCol ? lastPostOtherCol.items : []),
+                ].filter(Boolean)
                 : lastNormalCol
                   ? lastNormalCol.items
                   : [];
@@ -382,7 +394,7 @@ export function ProcessingDiagramCanvas({
               const endState = endSourceStates.includes("running")
                 ? "running"
                 : endSourceStates.includes("failed") &&
-                    !endSourceStates.includes("success")
+                  !endSourceStates.includes("success")
                   ? "failed"
                   : "success";
 
@@ -406,10 +418,10 @@ export function ProcessingDiagramCanvas({
                 ? isChunksExpanded
                   ? chain.logs
                   : chain.logs.filter(
-                      (l) =>
-                        l.jobType !== "Translation" ||
-                        l.id === translationLogs[0]?.id
-                    )
+                    (l) =>
+                      l.jobType !== "Translation" ||
+                      l.id === translationLogs[0]?.id
+                  )
                 : chain.logs;
 
               return (
@@ -428,7 +440,10 @@ export function ProcessingDiagramCanvas({
                       </span>
                     </div>
                     <span className="text-[11px] font-mono text-slate-400">
-                      {chain.logs.length} bước
+                      {chain.logs.length} bước · Tổng tác vụ:{" "}
+                      <strong className="text-slate-700 dark:text-slate-200">
+                        {formatDuration(chainTotalTasksMs)}
+                      </strong>
                     </span>
                   </div>
 
@@ -447,9 +462,9 @@ export function ProcessingDiagramCanvas({
                       {(firstPreCol
                         ? firstPreCol.items
                         : [
-                            ...topRowLogs.slice(0, 1),
-                            ...(postOtherColumns[0]?.items ?? []),
-                          ]
+                          ...topRowLogs.slice(0, 1),
+                          ...(postOtherColumns[0]?.items ?? []),
+                        ]
                       ).map((dst) => {
                         const dstPos = nodeCoords.get(dst.id);
                         if (!dstPos) return null;
@@ -625,8 +640,8 @@ export function ProcessingDiagramCanvas({
 
                         const edgeState =
                           hasMultiChunks &&
-                          !isChunksExpanded &&
-                          src.id === translationLogs[0]?.id
+                            !isChunksExpanded &&
+                            src.id === translationLogs[0]?.id
                             ? chunkAggregateState
                             : getLogState(src);
 
@@ -664,24 +679,22 @@ export function ProcessingDiagramCanvas({
                         width: TERMINAL_SIZE,
                         height: TERMINAL_SIZE,
                       }}
-                      className={`absolute rounded-full border-2 flex items-center justify-center bg-white dark:bg-[#151f28] shadow-xs ${
-                        endState === "failed"
-                          ? "border-rose-500/80 ring-4 ring-rose-500/15"
-                          : endState === "running"
-                            ? "border-sky-400/80 ring-4 ring-sky-400/15"
-                            : "border-[#5B8267] dark:border-emerald-500 ring-4 ring-[#5B8267]/15 dark:ring-emerald-500/15"
-                      }`}
+                      className={`absolute rounded-full border-2 flex items-center justify-center bg-white dark:bg-[#151f28] shadow-xs ${endState === "failed"
+                        ? "border-rose-500/80 ring-4 ring-rose-500/15"
+                        : endState === "running"
+                          ? "border-sky-400/80 ring-4 ring-sky-400/15"
+                          : "border-[#5B8267] dark:border-emerald-500 ring-4 ring-[#5B8267]/15 dark:ring-emerald-500/15"
+                        }`}
                       title="Kết thúc"
                       aria-label="Kết thúc"
                     >
                       <span
-                        className={`w-3.5 h-3.5 rounded-full ${
-                          endState === "failed"
-                            ? "bg-rose-500"
-                            : endState === "running"
-                              ? "bg-sky-400 animate-pulse"
-                              : "bg-[#5B8267] dark:bg-emerald-500"
-                        }`}
+                        className={`w-3.5 h-3.5 rounded-full ${endState === "failed"
+                          ? "bg-rose-500"
+                          : endState === "running"
+                            ? "bg-sky-400 animate-pulse"
+                            : "bg-[#5B8267] dark:bg-emerald-500"
+                          }`}
                       />
                     </div>
 
@@ -798,23 +811,23 @@ export function ProcessingDiagramCanvas({
                                   ? "Bấm để xem chi tiết phân đoạn; bấm lần nữa hoặc bấm Gom lại để thu gọn"
                                   : undefined
                             }
-                            className={`absolute text-left rounded-xl border-2 px-3 py-2 flex flex-col justify-between transition-all cursor-pointer ${
-                              isSelected
-                                ? "border-amber-400 dark:border-amber-300 bg-amber-50/90 dark:bg-[#1e2a28] ring-4 ring-amber-400/30 shadow-[0_10px_28px_-6px_rgba(251,191,36,0.45)] scale-[1.04] z-20"
-                                : `${
-                                    state === "failed"
-                                      ? "border-rose-500/75"
-                                      : state === "success"
-                                      ? "border-[#5B8267]/80 dark:border-emerald-500/70"
-                                      : "border-sky-400/80"
-                                  } bg-white dark:bg-[#151f28] shadow-xs hover:shadow-md z-10 ${
-                                    selectedLogId ? "opacity-80 hover:opacity-100" : ""
-                                  }`
-                            }`}
+                            className={`absolute text-left rounded-xl border-2 px-3 py-2 flex flex-col justify-between transition-all cursor-pointer ${isSelected
+                              ? "border-amber-400 dark:border-amber-300 bg-amber-50/90 dark:bg-[#1e2a28] ring-4 ring-amber-400/30 shadow-[0_10px_28px_-6px_rgba(251,191,36,0.45)] scale-[1.04] z-20"
+                              : `${state === "failed"
+                                ? "border-rose-500/75"
+                                : state === "success"
+                                  ? "border-[#5B8267]/80 dark:border-emerald-500/70"
+                                  : "border-sky-400/80"
+                              } bg-white dark:bg-[#151f28] shadow-xs hover:shadow-md z-10 ${selectedLogId ? "opacity-80 hover:opacity-100" : ""
+                              }`
+                              }`}
                           >
                             <div className="min-w-0">
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
+                              <div className="flex items-start justify-between gap-1.5">
+                                <span
+                                  className="text-[11px] font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug"
+                                  title={JOB_TYPE_LABELS[log.jobType] || log.jobType}
+                                >
                                   {JOB_TYPE_LABELS[log.jobType] || log.jobType}
                                 </span>
                                 {isCollapsedChunkSummary ? (
@@ -825,11 +838,10 @@ export function ProcessingDiagramCanvas({
                                   </span>
                                 ) : (
                                   <span
-                                    className={`text-[10px] font-mono font-bold shrink-0 px-1.5 py-0.2 rounded ${
-                                      isSelected
-                                        ? "bg-amber-400 text-slate-950"
-                                        : "text-slate-400"
-                                    }`}
+                                    className={`text-[10px] font-mono font-bold shrink-0 px-1.5 py-0.2 rounded ${isSelected
+                                      ? "bg-amber-400 text-slate-950"
+                                      : "text-slate-400"
+                                      }`}
                                   >
                                     #{log.sequence}
                                   </span>
@@ -878,6 +890,10 @@ export function ProcessingDiagramCanvas({
                 1,
                 timelineRange.maxEnd - timelineRange.minStart
               );
+              const chainTotalTasksMs = chain.logs.reduce((acc, l) => {
+                const d = getDurationMs(l.startAt, l.endAt);
+                return d !== null ? acc + d : acc;
+              }, 0);
 
               return (
                 <div
@@ -894,7 +910,10 @@ export function ProcessingDiagramCanvas({
                       </span>
                     </div>
                     <span className="text-[11px] font-mono text-slate-400">
-                      {chain.logs.length} bước
+                      {chain.logs.length} bước · Tổng tác vụ:{" "}
+                      <strong className="text-slate-700 dark:text-slate-200">
+                        {formatDuration(chainTotalTasksMs)}
+                      </strong>
                     </span>
                   </div>
 
@@ -930,11 +949,10 @@ export function ProcessingDiagramCanvas({
                           }}
                           type="button"
                           onClick={() => onSelectLog(log)}
-                          className={`w-full text-left grid grid-cols-12 items-center gap-3 px-2.5 py-2 rounded-xl border-2 transition-all cursor-pointer ${
-                            isSelected
-                              ? "border-amber-400 dark:border-amber-300 bg-amber-50/85 dark:bg-amber-500/10 ring-2 ring-amber-400/25 shadow-sm"
-                              : "border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/50"
-                          }`}
+                          className={`w-full text-left grid grid-cols-12 items-center gap-3 px-2.5 py-2 rounded-xl border-2 transition-all cursor-pointer ${isSelected
+                            ? "border-amber-400 dark:border-amber-300 bg-amber-50/85 dark:bg-amber-500/10 ring-2 ring-amber-400/25 shadow-sm"
+                            : "border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/50"
+                            }`}
                         >
                           <div className="col-span-4 min-w-0">
                             <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
@@ -952,13 +970,12 @@ export function ProcessingDiagramCanvas({
                                 left: `${leftPct}%`,
                                 width: `${widthPct}%`,
                               }}
-                              className={`absolute top-1 bottom-1 rounded-sm ${
-                                state === "failed"
-                                  ? "bg-rose-500"
-                                  : state === "success"
+                              className={`absolute top-1 bottom-1 rounded-sm ${state === "failed"
+                                ? "bg-rose-500"
+                                : state === "success"
                                   ? "bg-[#5B8267] dark:bg-emerald-500"
                                   : "bg-sky-500 animate-pulse"
-                              }`}
+                                }`}
                             />
                           </div>
 
@@ -1019,15 +1036,14 @@ export function ProcessingDiagramCanvas({
                           type="button"
                           onClick={() => onSelectLog(log)}
                           title={`#${log.sequence} • ${TARGET_TYPE_LABELS[log.targetType] || log.targetType}`}
-                          className={`px-2 py-1.5 rounded-lg text-[10px] font-mono font-bold border-2 transition-all cursor-pointer ${
-                            isSelected
-                              ? "border-amber-400 dark:border-amber-300 bg-amber-100/90 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 ring-2 ring-amber-400/35 scale-105 shadow-md"
-                              : state === "failed"
+                          className={`px-2 py-1.5 rounded-lg text-[10px] font-mono font-bold border-2 transition-all cursor-pointer ${isSelected
+                            ? "border-amber-400 dark:border-amber-300 bg-amber-100/90 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 ring-2 ring-amber-400/35 scale-105 shadow-md"
+                            : state === "failed"
                               ? "bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300"
                               : state === "success"
-                              ? "bg-[#5B8267]/15 border-[#5B8267]/40 text-[#5B8267] dark:text-emerald-300"
-                              : "bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300"
-                          }`}
+                                ? "bg-[#5B8267]/15 border-[#5B8267]/40 text-[#5B8267] dark:text-emerald-300"
+                                : "bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300"
+                            }`}
                         >
                           #{log.sequence} · {log.serviceName || log.targetType}
                         </button>
@@ -1097,15 +1113,14 @@ export function ProcessingDiagramCanvas({
                   key={log.id}
                   type="button"
                   onClick={() => onSelectLog(log)}
-                  className={`w-3.5 h-2 rounded-xs transition-transform cursor-pointer ${
-                    isSelected
-                      ? "bg-amber-400 scale-125 ring-2 ring-white dark:ring-amber-200"
-                      : state === "failed"
+                  className={`w-3.5 h-2 rounded-xs transition-transform cursor-pointer ${isSelected
+                    ? "bg-amber-400 scale-125 ring-2 ring-white dark:ring-amber-200"
+                    : state === "failed"
                       ? "bg-rose-500"
                       : state === "success"
-                      ? "bg-[#5B8267] dark:bg-emerald-500"
-                      : "bg-sky-400"
-                  }`}
+                        ? "bg-[#5B8267] dark:bg-emerald-500"
+                        : "bg-sky-400"
+                    }`}
                   title={`#${log.sequence} ${log.jobType}`}
                 />
               );

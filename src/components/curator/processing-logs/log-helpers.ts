@@ -35,34 +35,34 @@ export const PROCESSING_JOB_GROUPS: Array<{
   label: string;
   jobTypes: ProcessingJobType[];
 }> = [
-  {
-    key: "video",
-    label: "Video",
-    jobTypes: [
-      "YoutubeImport",
-      "LanguageModeration",
-      "ContentModeration",
-      "Transcription",
-      "Nlp",
-      "Translation",
-      "LearningUnitMatching",
-    ],
-  },
-  {
-    key: "material",
-    label: "Material",
-    jobTypes: ["ShadowingAudioClip"],
-  },
-  {
-    key: "assessment",
-    label: "Assessment",
-    jobTypes: [
-      "ShadowingAudioNormalization",
-      "PronunciationAssessment",
-      "PitchAssessment",
-    ],
-  },
-];
+    {
+      key: "video",
+      label: "Video",
+      jobTypes: [
+        "YoutubeImport",
+        "LanguageModeration",
+        "ContentModeration",
+        "Transcription",
+        "Nlp",
+        "Translation",
+        "LearningUnitMatching",
+      ],
+    },
+    {
+      key: "material",
+      label: "Material",
+      jobTypes: ["ShadowingAudioClip"],
+    },
+    {
+      key: "assessment",
+      label: "Assessment",
+      jobTypes: [
+        "ShadowingAudioNormalization",
+        "PronunciationAssessment",
+        "PitchAssessment",
+      ],
+    },
+  ];
 
 export const JOB_TYPES_BY_TARGET_TYPE: Record<
   ProcessingJobTargetType,
@@ -89,14 +89,14 @@ export const JOB_TYPE_LABELS: Record<ProcessingJobType, string> = {
   YoutubeImport: "Nhập từ YouTube",
   LanguageModeration: "Kiểm duyệt ngôn ngữ",
   ContentModeration: "Kiểm duyệt nội dung",
-  Transcription: "Tạo phụ đề ASR",
+  Transcription: "Tạo phụ đề",
   Nlp: "Phân Tích Hình Thái Học",
   Translation: "Dịch nghĩa",
   LearningUnitMatching: "Khớp đơn vị học liệu",
-  ShadowingAudioClip: "Cắt âm thanh Shadowing",
+  ShadowingAudioClip: "Tách âm thanh",
   ShadowingAudioNormalization: "Chuẩn hóa âm lượng",
   PronunciationAssessment: "Chấm điểm phát âm",
-  PitchAssessment: "Đánh giá ngữ điệu Pitch",
+  PitchAssessment: "Đánh giá ngữ điệu",
 };
 
 export function formatJobDisplayLabel(
@@ -114,9 +114,9 @@ export function formatJobDisplayLabel(
 }
 
 export const TARGET_TYPE_LABELS: Record<ProcessingJobTargetType, string> = {
-  Video: "Video bài học",
-  ShadowingMaterial: "Học liệu Shadowing",
-  ShadowingAttemptDetail: "Lượt luyện nói Shadowing",
+  Video: "Video",
+  ShadowingMaterial: "Học liệu",
+  ShadowingAttemptDetail: "Đánh giá phát âm",
 };
 
 export function getLogState(log: ProcessingJobLogDetail): LogDerivedState {
@@ -152,12 +152,18 @@ export function getDurationMs(
 
 export function formatDuration(ms: number | null): string {
   if (ms === null) return "Đang chạy...";
-  if (ms < 1000) return `${ms}ms`;
+  if (ms < 1000) return `${Math.round(ms)}ms`;
   const sec = ms / 1000;
   if (sec < 60) return `${sec.toFixed(2)}s`;
-  const mins = Math.floor(sec / 60);
-  const remSec = (sec % 60).toFixed(1);
-  return `${mins}m ${remSec}s`;
+  if (sec < 3600) {
+    const mins = Math.floor(sec / 60);
+    const remSec = (sec % 60).toFixed(1);
+    return `${mins}m ${remSec}s`;
+  }
+  const hours = Math.floor(sec / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  const remSec = Math.floor(sec % 60);
+  return `${hours}h ${mins}m ${remSec}s`;
 }
 
 export function formatBytesApprox(charCount: number): string {
