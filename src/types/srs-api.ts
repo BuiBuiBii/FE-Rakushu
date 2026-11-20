@@ -375,6 +375,15 @@ export interface SrsItemDto {
   /** Thời điểm lưu từ vào sổ tay */
   savedAt?: string;
 
+  /** Cấp độ JLPT từ knowledge.proficiency_levels (N5..N1) */
+  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
+
+  /** Phân loại kiến thức (Word, Collocation, Grammar, Terminology, ProperNoun) */
+  knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string;
+
+  /** Trạng thái tính toán SM-2: Mastered, Learning, Due, Leech, New */
+  status?: "Mastered" | "Learning" | "Due" | "Leech" | "New" | string;
+
   /** Danh sách đa ngữ cảnh video thực tế nơi từ vựng xuất hiện (chỉ có trên GET /api/srs/saved-items/{id}) */
   videoContexts?: SrsVideoContextDto[];
 }

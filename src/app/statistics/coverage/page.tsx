@@ -14,11 +14,13 @@ import {
 import { srsApi } from "@/api/srs.api";
 import { SrsCoverageStatisticsDto, SrsItemDto } from "@/types/srs-api";
 import { CoverageMatrixHeatmap } from "@/components/analytics/coverage-matrix-heatmap";
+import { CoverageVocabularyTable } from "@/components/analytics/coverage-vocabulary-table";
 
 export default function KnowledgeCoveragePage() {
   const [coverageData, setCoverageData] = useState<SrsCoverageStatisticsDto | null>(null);
   const [items, setItems] = useState<SrsItemDto[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoadingItems, setIsLoadingItems] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   // Bộ lọc đồng bộ giữa Ma trận 5x5 và Bảng từ vựng
@@ -26,6 +28,10 @@ export default function KnowledgeCoveragePage() {
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [searchTerm, setSearchTerm] = useState<string>("");
+
+  // Phân trang
+  const [page, setPage] = useState<number>(1);
+  const pageSize = 10;
 
   // Nạp dữ liệu thống kê ma trận từ backend
   const fetchCoverage = useCallback(async () => {
@@ -42,9 +48,33 @@ export default function KnowledgeCoveragePage() {
     }
   }, []);
 
+  // Nạp danh sách từ vựng chi tiết từ backend theo bộ lọc
+  const fetchItems = useCallback(async () => {
+    setIsLoadingItems(true);
+    try {
+      const data = await srsApi.getSavedItems({
+        level: selectedLevel !== "ALL" ? selectedLevel : undefined,
+        knowledgeType: selectedType !== "ALL" ? selectedType : undefined,
+        status: selectedStatus !== "ALL" ? selectedStatus : undefined,
+        search: searchTerm.trim() !== "" ? searchTerm.trim() : undefined,
+        sortBy: "interval",
+        sortOrder: "desc",
+      });
+      setItems(data);
+    } catch (err: any) {
+      console.error("Lỗi tải danh sách từ vựng chi tiết:", err);
+    } finally {
+      setIsLoadingItems(false);
+    }
+  }, [selectedLevel, selectedType, selectedStatus, searchTerm]);
+
   useEffect(() => {
     fetchCoverage();
   }, [fetchCoverage]);
+
+  useEffect(() => {
+    fetchItems();
+  }, [fetchItems]);
 
   // Handler khi click vào 1 ô ma trận
   const handleSelectCell = (level: string, type: string) => {
@@ -165,11 +195,43 @@ export default function KnowledgeCoveragePage() {
         onSelectCell={handleSelectCell}
         onSelectLevelHeader={(lvl) => {
           setSelectedLevel((curr) => (curr === lvl ? "ALL" : lvl));
+          setPage(1);
         }}
         onSelectTypeHeader={(t) => {
           setSelectedType((curr) => (curr === t ? "ALL" : t));
+          setPage(1);
         }}
         onResetFilter={handleResetFilter}
+      />
+
+      {/* Bảng Danh sách từ vựng chi tiết & Drill-down */}
+      <CoverageVocabularyTable
+        items={items}
+        isLoading={isLoadingItems}
+        selectedLevel={selectedLevel}
+        selectedType={selectedType}
+        selectedStatus={selectedStatus}
+        searchTerm={searchTerm}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onLevelChange={(lvl) => {
+          setSelectedLevel(lvl);
+          setPage(1);
+        }}
+        onTypeChange={(t) => {
+          setSelectedType(t);
+          setPage(1);
+        }}
+        onStatusChange={(s) => {
+          setSelectedStatus(s);
+          setPage(1);
+        }}
+        onSearchChange={(q) => {
+          setSearchTerm(q);
+          setPage(1);
+        }}
+        onResetFilters={handleResetFilter}
       />
     </div>
   );
