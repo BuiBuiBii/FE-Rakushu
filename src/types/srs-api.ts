@@ -86,8 +86,16 @@ export interface GetSavedItemsParams {
   dueOnly?: boolean;
   /** Bộ lọc nhóm từ theo Backend: 'all' | 'due' | 'leech' | 'mastered' | 'learning' | 'paused' */
   filter?: "all" | "due" | "leech" | "mastered" | "learning" | "paused" | string;
-  /** Sắp xếp theo: 'saved' | 'due' | 'leech' | 'alphabetical' */
-  sortBy?: "saved" | "due" | "leech" | "alphabetical" | string;
+  /** Lọc theo cấp độ JLPT: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' */
+  level?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
+  /** Lọc theo loại kiến thức: 'Word' | 'Collocation' | 'Grammar' | 'Terminology' | 'ProperNoun' */
+  knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string;
+  /** Lọc theo trạng thái SRS: 'Mastered' | 'Learning' | 'Due' | 'Leech' | 'New' */
+  status?: "Mastered" | "Learning" | "Due" | "Leech" | "New" | string;
+  /** Từ khóa tìm kiếm (Kanji, Hiragana, Tiếng Việt) */
+  search?: string;
+  /** Sắp xếp theo: 'saved' | 'due' | 'leech' | 'alphabetical' | 'interval' */
+  sortBy?: "saved" | "due" | "leech" | "alphabetical" | "interval" | string;
   /** Hướng sắp xếp: 'asc' (tăng dần) | 'desc' (giảm dần) */
   sortOrder?: "asc" | "desc";
   /** Trang hiện tại (phân trang) */
@@ -110,6 +118,12 @@ export interface SavedItemSummaryDto {
   dueAt?: string | null;
   savedAt: string;
   isRevoked: boolean;
+  /** Cấp độ JLPT từ knowledge.proficiency_levels: N5 | N4 | N3 | N2 | N1 */
+  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string | null;
+  /** Loại kiến thức từ knowledge.knowledge_units: Word | Collocation | Grammar | Terminology | ProperNoun */
+  knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string | null;
+  /** Trạng thái tính toán SM-2: Mastered | Learning | Due | Leech | New */
+  status?: "Mastered" | "Learning" | "Due" | "Leech" | "New" | string | null;
   /** Số lần quên / trả lời sai (Lapses) */
   lapses?: number;
   /** Hệ số dễ dàng Easiness Factor (SM-2 EF, mặc định 2.5) */
@@ -118,6 +132,41 @@ export interface SavedItemSummaryDto {
   intervalDays?: number;
   /** Số lần ôn tập thành công liên tiếp (Repetitions) */
   repetitions?: number;
+}
+
+/**
+ * DTO từng ô trong Ma trận độ phủ 5x5: GET /api/srs/statistics/coverage
+ * Khớp 1-1 với truy vấn SQL: GROUP BY pl.code, ku.knowledge_type
+ */
+export interface CoverageMatrixCellDto {
+  jlptLevel: "N5" | "N4" | "N3" | "N2" | "N1";
+  knowledgeType: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun";
+  totalSaved: number;
+  masteredCount: number;
+  masteryPercentage: number;
+}
+
+/**
+ * DTO tổng hợp độ phủ kiến thức trả về từ GET /api/srs/statistics/coverage
+ */
+export interface SrsCoverageStatisticsDto {
+  totalSaved: number;
+  totalMastered: number;
+  overallMasteryRate: number;
+  matrix: CoverageMatrixCellDto[];
+  byLevel: Array<{
+    level: "N5" | "N4" | "N3" | "N2" | "N1";
+    totalSaved: number;
+    masteredCount: number;
+    masteryRate: number;
+  }>;
+  byType: Array<{
+    type: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun";
+    typeName: string;
+    totalSaved: number;
+    masteredCount: number;
+    masteryRate: number;
+  }>;
 }
 
 /**
