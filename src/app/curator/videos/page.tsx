@@ -30,6 +30,7 @@ import {
   Archive,
   Trash2,
   Lock,
+  Workflow,
 } from "lucide-react";
 import {
   IngestionRequest,
@@ -853,11 +854,11 @@ export default function CuratorVideosPage() {
               <table className="w-full min-w-[920px] table-fixed text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    <th className="py-3.5 pl-5 pr-3 w-[36%]">Tên tựa đề</th>
-                    <th className="py-3.5 px-3 w-[22%]">Người đăng</th>
-                    <th className="py-3.5 px-3 w-[22%]">Nội dung &amp; Thể loại</th>
+                    <th className="py-3.5 pl-5 pr-3 w-[33%]">Tên tựa đề</th>
+                    <th className="py-3.5 px-3 w-[20%]">Người đăng</th>
+                    <th className="py-3.5 px-3 w-[20%]">Nội dung &amp; Thể loại</th>
                     <th className="py-3.5 px-3 w-[10%] text-center">Trạng thái</th>
-                    <th className="py-3.5 pl-3 pr-5 w-[10%] text-center">Thao tác</th>
+                    <th className="py-3.5 pl-3 pr-5 w-[17%] text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1031,7 +1032,7 @@ export default function CuratorVideosPage() {
 
                         {/* Thao tác */}
                         <td className="py-3.5 pl-3 pr-5 text-center align-middle whitespace-nowrap">
-                          <div className="flex items-center justify-center">
+                          <div className="flex items-center justify-center gap-1.5">
                             {req.status === "completed" ? (
                               <div className="flex items-center justify-center gap-1.5">
                                 <Link
@@ -1181,6 +1182,14 @@ export default function CuratorVideosPage() {
                                 )}
                               </div>
                             )}
+                            <Link
+                              href={`/curator/processing-logs?targetId=${encodeURIComponent(req.id)}&targetType=Video`}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-400/50 hover:bg-emerald-500/10 transition-colors shrink-0"
+                              title="Xem chi tiết Processing Job Log của video này"
+                            >
+                              <Workflow className="w-3 h-3" />
+                              <span>Log</span>
+                            </Link>
                           </div>
                         </td>
                       </tr>
@@ -1311,7 +1320,7 @@ export default function CuratorVideosPage() {
                     </div>
 
                     {/* Bottom Action Footer */}
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center mt-3">
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-1.5 mt-3">
                       {req.status === "completed" ? (
                         <div className="flex items-center gap-1.5 w-full">
                           <Link
@@ -1462,6 +1471,14 @@ export default function CuratorVideosPage() {
                           )}
                         </div>
                       )}
+                      <Link
+                        href={`/curator/processing-logs?targetId=${encodeURIComponent(req.id)}&targetType=Video`}
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-400/50 hover:bg-emerald-500/10 transition-colors shrink-0"
+                        title="Xem chi tiết Processing Job Log của video này"
+                      >
+                        <Workflow className="w-3.5 h-3.5" />
+                        <span>Log</span>
+                      </Link>
                     </div>
                   </div>
                 );
