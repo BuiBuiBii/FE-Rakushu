@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useTransition } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Home,
@@ -20,6 +20,8 @@ import {
   Headphones,
   X,
   Copy,
+  Archive,
+  Lock,
 } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
@@ -38,7 +40,11 @@ import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 export default function CuratorQuestionDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const questionId = params.id as string;
+  const rawReturnTo = searchParams.get("returnTo");
+  const safeReturnTo =
+    rawReturnTo && rawReturnTo.startsWith("/curator/") ? rawReturnTo : null;
 
   const [question, setQuestion] = useState<BankQuestionDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -263,6 +269,13 @@ export default function CuratorQuestionDetailPage() {
   // Handler: Duyệt câu hỏi (Khi đang duyệt: Lưu toàn bộ nội dung mới chỉnh sửa và Duyệt câu hỏi)
   const handleApprove = async () => {
     if (!question) return;
+    if (
+      question.status !== "Draft" &&
+      String(question.status) !== "1" &&
+      question.isActive === false
+    ) {
+      return;
+    }
 
     const payload = validateAndBuildPayload();
     if (!payload) return;
@@ -302,6 +315,13 @@ export default function CuratorQuestionDetailPage() {
   const handleSave = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!question) return;
+    if (
+      question.status !== "Draft" &&
+      String(question.status) !== "1" &&
+      question.isActive === false
+    ) {
+      return;
+    }
 
     const payload = validateAndBuildPayload();
     if (!payload) return;
@@ -354,56 +374,78 @@ export default function CuratorQuestionDetailPage() {
           {errorMsg || "Dữ liệu câu hỏi không tồn tại hoặc đã bị xóa."}
         </p>
         <Link
-          href="/curator/question-bank"
+          href={safeReturnTo || "/curator/question-bank"}
           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Quay lại ngân hàng câu hỏi</span>
+          <span>
+            {safeReturnTo ? "Quay lại Báo cáo" : "Quay lại ngân hàng câu hỏi"}
+          </span>
         </Link>
       </div>
     );
   }
 
-  const isDraft = question.status === "Draft" || !question.isActive;
+  const isDraft =
+    question.status === "Draft" || String(question.status) === "1";
+  const isArchived = !isDraft && question.isActive === false;
 
   return (
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
       <Toaster position="top-right" />
 
       {/* ── 1. Top Breadcrumbs & Header Actions ───────────────────────────── */}
-      <div className="shrink-0 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <Link
-            href="/curator"
-            className="hover:text-[#5B8267] transition-colors flex items-center gap-1"
-          >
-            <Home className="w-3.5 h-3.5" />
-            <span>Giám tuyển</span>
-          </Link>
-          <span>/</span>
-          <Link
-            href="/curator/question-bank"
-            className="hover:text-[#5B8267] transition-colors"
-          >
-            Ngân hàng Câu hỏi SRS
-          </Link>
-          <span>/</span>
-          <span className="text-[#5B8267] dark:text-[#7ba989] font-medium">
-            Chi tiết &amp; Biên tập
-          </span>
-        </nav>
+      <div className="shrink-0 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-3 flex-wrap">
+          {safeReturnTo && (
+            <Link
+              href={safeReturnTo}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#5B8267]" />
+              <span>Quay lại Báo cáo</span>
+            </Link>
+          )}
+          <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <Link
+              href="/curator"
+              className="hover:text-[#5B8267] transition-colors flex items-center gap-1"
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Giám tuyển</span>
+            </Link>
+            <span>/</span>
+            <Link
+              href="/curator/question-bank"
+              className="hover:text-[#5B8267] transition-colors"
+            >
+              Ngân hàng Câu hỏi SRS
+            </Link>
+            <span>/</span>
+            <span className="text-[#5B8267] dark:text-[#7ba989] font-medium">
+              {isArchived ? "Bản lưu trữ (Chỉ đọc)" : "Chi tiết & Biên tập"}
+            </span>
+          </nav>
+        </div>
 
-        {/* Header Actions & Trạng thái duyệt */}
+        {/* Header Actions & Trạng thái 3-state (Draft | Published | Archived) */}
         <div className="flex items-center gap-2.5">
-          {/* Trạng thái duyệt */}
+          {/* Trạng thái */}
           <span
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-              isDraft
+              isArchived
+                ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+                : isDraft
                 ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
                 : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
             }`}
           >
-            {isDraft ? (
+            {isArchived ? (
+              <>
+                <Archive className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                <span>Đã gỡ / Ngừng sử dụng</span>
+              </>
+            ) : isDraft ? (
               <>
                 <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
                 <span>Bản nháp (Chờ duyệt)</span>
@@ -416,55 +458,64 @@ export default function CuratorQuestionDetailPage() {
             )}
           </span>
 
-          {/* Nút Xóa */}
-          <button
-            type="button"
-            onClick={() => setShowDeleteModal(true)}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Xóa</span>
-          </button>
-
-          {/* Nút Duyệt / Lưu */}
-          {isDraft ? (
-            <button
-              type="button"
-              disabled={isApproving || isPending}
-              onClick={handleApprove}
-              className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-            >
-              {isApproving ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Đang duyệt...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Duyệt câu hỏi này</span>
-                </>
-              )}
-            </button>
+          {isArchived ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold border border-slate-200 dark:border-slate-700">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Chỉ đọc</span>
+            </span>
           ) : (
-            <button
-              type="button"
-              disabled={isPending || isApproving}
-              onClick={() => handleSave()}
-              className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-            >
-              {isPending ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Đang lưu...</span>
-                </>
+            <>
+              {/* Nút Xóa */}
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Xóa</span>
+              </button>
+
+              {/* Nút Duyệt / Lưu */}
+              {isDraft ? (
+                <button
+                  type="button"
+                  disabled={isApproving || isPending}
+                  onClick={handleApprove}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+                >
+                  {isApproving ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang duyệt...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Duyệt câu hỏi này</span>
+                    </>
+                  )}
+                </button>
               ) : (
-                <>
-                  <Save className="w-3.5 h-3.5" />
-                  <span>Lưu thay đổi</span>
-                </>
+                <button
+                  type="button"
+                  disabled={isPending || isApproving}
+                  onClick={() => handleSave()}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+                >
+                  {isPending ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang lưu...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Lưu thay đổi</span>
+                    </>
+                  )}
+                </button>
               )}
-            </button>
+            </>
           )}
         </div>
       </div>
@@ -475,10 +526,25 @@ export default function CuratorQuestionDetailPage() {
             BÊN TRÁI (lg:col-span-7 xl:col-span-7): CÁC PHẦN ĐIỀN THÔNG TIN
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="lg:col-span-7 xl:col-span-7 h-full overflow-y-auto pr-2 pb-16 space-y-6">
+          {isArchived && (
+            <div className="p-4 rounded-2xl bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 flex items-start gap-3 text-xs text-rose-900 dark:text-rose-200">
+              <Archive className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 leading-relaxed">
+                <p className="font-bold">
+                  Câu hỏi này đã bị gỡ khỏi Ngân hàng đề (Xóa mềm — Lưu trữ chỉ đọc)
+                </p>
+                <p className="text-rose-800/90 dark:text-rose-300/90">
+                  Hệ thống giữ lại bản lưu trữ này nhằm bảo toàn lịch sử ôn tập SRS và đối chiếu báo cáo Curation. Câu hỏi sẽ không còn xuất hiện trong các đề thi mới và không thể chỉnh sửa hoặc kích hoạt lại.
+                </p>
+              </div>
+            </div>
+          )}
+
           <form
             id="edit-question-form"
             onSubmit={(e) => {
               e.preventDefault();
+              if (isArchived) return;
               if (isDraft) {
                 handleApprove();
               } else {
@@ -487,6 +553,14 @@ export default function CuratorQuestionDetailPage() {
             }}
             className="space-y-6"
           >
+            <fieldset
+              disabled={isArchived}
+              className={
+                isArchived
+                  ? "space-y-6 opacity-80 pointer-events-none select-text"
+                  : "space-y-6"
+              }
+            >
             {/* Header Form */}
             <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800/80 pb-3 flex items-center justify-between">
@@ -561,7 +635,7 @@ export default function CuratorQuestionDetailPage() {
             </div>
 
             {/* Ngữ cảnh Video bài học (Nếu là Video hoặc Audio) */}
-            {(isVideoCloze || isAudioDictation) && (
+            {!isArchived && (isVideoCloze || isAudioDictation) && (
               <MeaningMediaContextPanel
                 meaningId={targetMeaningId}
                 selectedSegmentId={
@@ -684,9 +758,11 @@ export default function CuratorQuestionDetailPage() {
                 placeholder="Giải thích tại sao đáp án này đúng, lưu ý cách dùng từ..."
                 minHeight="120px"
                 maxHeight="320px"
+                disabled={isArchived}
                 disableLinks
               />
             </div>
+            </fieldset>
           </form>
         </div>
 
@@ -713,22 +789,24 @@ export default function CuratorQuestionDetailPage() {
             mediaType={mediaType}
             mediaUrl={mediaUrl}
             mediaMetadata={mediaMetadata}
-            onClearMedia={handleClearMedia}
-            onUseClozeSentence={handleUseClozeSentence}
+            onClearMedia={isArchived ? undefined : handleClearMedia}
+            onUseClozeSentence={isArchived ? undefined : handleUseClozeSentence}
           />
         </div>
       </div>
 
       {/* Delete Confirmation Modal */}
-      <QuestionDeleteModal
-        question={question}
-        isOpen={showDeleteModal}
-        onClose={() => setShowDeleteModal(false)}
-        onDeleted={() => {
-          toast.success("✓ Đã xóa câu hỏi khỏi ngân hàng");
-          router.push("/curator/question-bank");
-        }}
-      />
+      {!isArchived && (
+        <QuestionDeleteModal
+          question={question}
+          isOpen={showDeleteModal}
+          onClose={() => setShowDeleteModal(false)}
+          onDeleted={() => {
+            toast.success("✓ Đã xóa / gỡ câu hỏi khỏi ngân hàng đề");
+            router.push(safeReturnTo || "/curator/question-bank");
+          }}
+        />
+      )}
     </div>
   );
 }

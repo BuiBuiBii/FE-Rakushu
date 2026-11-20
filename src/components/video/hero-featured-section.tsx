@@ -89,6 +89,7 @@ export function HeroFeaturedSection({
   const [isStopped, setIsStopped] = useState<boolean>(false);
   const [hasVideoLoaded, setHasVideoLoaded] = useState<boolean>(false);
   const [isHovered, setIsHovered] = useState<boolean>(false);
+  const [showAllRecommended, setShowAllRecommended] = useState<boolean>(false);
 
   // 2. Tải transcript thực tế và videoUrl của Hero Video
   useEffect(() => {
@@ -476,28 +477,47 @@ export function HeroFeaturedSection({
     );
   };
 
-  const renderRecommendedSection = () =>
-    !recommendedVideos || recommendedVideos.length === 0 ? null : (
+  const renderRecommendedSection = () => {
+    if (!recommendedVideos || recommendedVideos.length === 0) return null;
+
+    const canExpand = recommendedVideos.length > 3;
+    const visibleVideos = showAllRecommended ? recommendedVideos : recommendedVideos.slice(0, 3);
+
+    return (
       <div className="space-y-3 pt-1">
         <div className="flex items-center justify-between px-1">
           <h3 className="text-sm font-extrabold text-[#2d3436] dark:text-white tracking-tight">
             Video đề xuất dựa trên sở thích của bạn
           </h3>
-          <Link
-            href="/video_library"
+          <button
+            type="button"
+            onClick={() => {
+              if (canExpand) {
+                setShowAllRecommended((prev) => !prev);
+              } else {
+                document
+                  .getElementById("video-catalog-sections")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }
+            }}
             className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
           >
-            Xem tất cả
-          </Link>
+            {canExpand
+              ? showAllRecommended
+                ? "Thu gọn"
+                : `Xem tất cả (${recommendedVideos.length})`
+              : "Xem tất cả"}
+          </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {recommendedVideos.map((video) => (
+          {visibleVideos.map((video) => (
             <VideoCard key={video.id} video={video} />
           ))}
         </div>
       </div>
     );
+  };
 
   if (part === "hero") {
     return renderHeroCard();

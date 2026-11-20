@@ -27,6 +27,10 @@ export * from "./shadowing-session.api";
 export * from "./shadowing-invitation.api";
 export * from "./shadowing-member.api";
 export * from "./shadowing-attempt.api";
+export * from "./curation.api";
+export * from "./assistant.api";
+export * from "./system-configuration.api";
+export * from "./video-tracking.api";
 
 
 

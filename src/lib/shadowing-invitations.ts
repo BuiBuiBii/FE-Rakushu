@@ -260,6 +260,29 @@ export function removeStoredInvitation(
   return filtered;
 }
 
+export function updateStoredInvitation(
+  sessionId: string,
+  invitationId: string,
+  email: string,
+  learnerName?: string | null
+): PendingSessionInvitation[] {
+  const targetId = normalizeId(invitationId);
+  const trimmedEmail = email.trim();
+  const updated = getStoredPendingInvitations(sessionId).map((item) =>
+    normalizeId(item.id) === targetId
+      ? {
+          ...item,
+          email: trimmedEmail,
+          learnerName:
+            learnerName !== undefined ? learnerName : null,
+          learnerId: null,
+        }
+      : item
+  );
+  writeStoredPendingInvitations(sessionId, updated);
+  return updated;
+}
+
 function isAlreadyJoinedMember(
   invitation: PendingSessionInvitation,
   members: ShadowingSessionMemberDto[]
@@ -327,12 +350,17 @@ export function reconcilePendingInvitations({
   }
 
   const respondedIds = getRespondedInvitationIds(sessionId);
+  const nowMs = Date.now();
 
-  reconciled = reconciled.filter(
-    (inv) =>
-      !respondedIds.has(normalizeId(inv.id)) &&
-      !isAlreadyJoinedMember(inv, members)
-  );
+  reconciled = reconciled.filter((inv) => {
+    if (respondedIds.has(normalizeId(inv.id))) return false;
+    if (isAlreadyJoinedMember(inv, members)) return false;
+    if (inv.expiredAt) {
+      const expMs = new Date(inv.expiredAt).getTime();
+      if (!Number.isNaN(expMs) && expMs <= nowMs) return false;
+    }
+    return true;
+  });
 
   writeStoredPendingInvitations(sessionId, reconciled);
   return reconciled;

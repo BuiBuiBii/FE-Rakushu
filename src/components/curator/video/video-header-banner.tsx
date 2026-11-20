@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import {
+  ArrowLeft,
   ChevronRight,
   Home,
   Sparkles,
@@ -24,6 +25,7 @@ import { CuratorVideoStatusBadge } from "../curator-video-status-badge";
 
 interface VideoHeaderBannerProps {
   video: StudioVideo;
+  returnTo?: string | null;
   hasUnsavedChanges?: boolean;
   isAligningAi?: boolean;
   completionInfo?: {
@@ -47,6 +49,7 @@ interface VideoHeaderBannerProps {
 
 export function VideoHeaderBanner({
   video,
+  returnTo,
   hasUnsavedChanges,
   isAligningAi,
   completionInfo,
@@ -67,32 +70,43 @@ export function VideoHeaderBanner({
       {/* ── Breadcrumb & Master Video Top Header ── */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
         {/* Breadcrumb Navigation + Status Badge on the exact same line */}
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap py-1"
-        >
-          <Link
-            href="/curator/videos"
-            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0"
+        <div className="flex items-center gap-2.5 flex-wrap py-1">
+          {returnTo && (
+            <Link
+              href={returnTo}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#5B8267]" />
+              <span>Quay lại Báo cáo</span>
+            </Link>
+          )}
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap"
           >
-            <Home className="w-3.5 h-3.5 shrink-0" />
-            <span>Curator</span>
-          </Link>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <Link
-            href="/curator/videos"
-            className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0"
-          >
-            {video.videoType === "Curated" ? "Video Tuyển chọn" : "Video Học viên"}
-          </Link>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px] sm:max-w-none shrink-0">
-            {video.title}
-          </span>
+            <Link
+              href="/curator/videos"
+              className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0"
+            >
+              <Home className="w-3.5 h-3.5 shrink-0" />
+              <span>Curator</span>
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <Link
+              href="/curator/videos"
+              className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0"
+            >
+              {video.videoType === "Curated" ? "Video Tuyển chọn" : "Video Học viên"}
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px] sm:max-w-none shrink-0">
+              {video.title}
+            </span>
 
-          {/* Badge trạng thái chuẩn Figma dạng capsule đưa ngay trên cùng hàng breadcrumb */}
-          <CuratorVideoStatusBadge status={video.status} className="ml-1.5" size="sm" />
-        </nav>
+            {/* Badge trạng thái chuẩn Figma dạng capsule đưa ngay trên cùng hàng breadcrumb */}
+            <CuratorVideoStatusBadge status={video.status} className="ml-1.5" size="sm" />
+          </nav>
+        </div>
 
 
       </div>

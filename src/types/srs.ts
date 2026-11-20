@@ -90,6 +90,7 @@ export interface QuizItemFlashcard {
 
 export interface SrsQuizQuestion {
   id: string;
+  bankQuestionId?: string;
   title: string;
   question: string;
   questionType?: string;
@@ -245,4 +246,5 @@ export interface SavedSrsWord {
   status?: string; // Trạng thái thẻ từ vựng từ Backend: "Active" | "Suspended" | "Learning" | "Review"
   flashcardId?: string;
   quizQuestionId?: string;
+  recentEncounterCount?: number; // Số lần nghe thấy trong video 7 ngày qua (Case 2)
 }

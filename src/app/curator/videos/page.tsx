@@ -29,6 +29,7 @@ import {
   User,
   Archive,
   Trash2,
+  Lock,
 } from "lucide-react";
 import {
   IngestionRequest,
@@ -155,6 +156,11 @@ export default function CuratorVideosPage() {
     title: string,
     currentStatus: IngestionRequestStatus
   ) => {
+    if (currentStatus === "importing" || currentStatus === "moderating") {
+      showToast("⚠️ Video đang trong quá trình nhập hoặc kiểm duyệt nội dung, tạm thời không thể thao tác.");
+      return;
+    }
+
     // Nếu video đang ở trạng thái engine_processing: Cho phép Curator vào xem video và phụ đề (chế độ chỉ đọc)
     if (currentStatus === "engine_processing") {
       setActionLoadingId(id);
@@ -206,6 +212,12 @@ export default function CuratorVideosPage() {
     title: string,
     targetStatus: VideoStatusName = "Reviewing"
   ) => {
+    const existing = requests.find((r) => r.id === id);
+    if (existing && (existing.status === "importing" || existing.status === "moderating")) {
+      showToast("⚠️ Video đang trong quá trình nhập hoặc kiểm duyệt nội dung, tạm thời không thể thao tác.");
+      return;
+    }
+
     setActionLoadingId(id);
     try {
       // 1. Thử gửi tên trạng thái enum string (Draft, Pending, Rejected, Processing, Reviewing, Ready, Archived)
@@ -449,11 +461,10 @@ export default function CuratorVideosPage() {
       {/* Toast Feedback */}
       {toastMessage && !deleteConfirmTarget && !rejectConfirmTarget && (
         <div
-          className={`fixed bottom-6 right-6 z-60 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 ${
-            toastMessage.startsWith("⚠️")
-              ? "bg-rose-600 text-white shadow-rose-600/20"
-              : "bg-[#5B8267] text-white shadow-[#5B8267]/20"
-          }`}
+          className={`fixed bottom-6 right-6 z-60 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 ${toastMessage.startsWith("⚠️")
+            ? "bg-rose-600 text-white shadow-rose-600/20"
+            : "bg-[#5B8267] text-white shadow-[#5B8267]/20"
+            }`}
         >
           {toastMessage.startsWith("⚠️") ? (
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -768,6 +779,8 @@ export default function CuratorVideosPage() {
               >
                 <option value="all">Tất cả trạng thái</option>
                 <option value="draft">Bản nháp</option>
+                <option value="importing">Đang nhập video</option>
+                <option value="moderating">Đang kiểm duyệt nội dung</option>
                 <option value="pending_review">Chờ duyệt</option>
                 <option value="rejected">Bị từ chối</option>
                 <option value="engine_processing">Đang xử lý</option>
@@ -859,26 +872,42 @@ export default function CuratorVideosPage() {
                         (1024 * 1024)
                       ).toFixed(1)} MB`;
 
+                    const isPrePendingLocked =
+                      req.status === "importing" || req.status === "moderating";
+
                     return (
                       <tr
                         key={req.id}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                        className={`transition-colors ${
+                          isPrePendingLocked
+                            ? "opacity-80 bg-slate-50/40 dark:bg-slate-900/20"
+                            : "hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                        }`}
                       >
                         {/* Mã & Video nạp */}
                         <td className="py-3.5 pl-5 pr-3 align-middle">
                           <div className="flex items-center gap-3">
                             {/* Thumbnail preview button */}
                             <div
-                              onClick={() =>
-                                setPreviewVideo({
-                                  title: firstVideo?.title || req.title,
-                                  videoUrl: firstVideo?.videoUrl || "",
-                                  uploaderName: req.isCuratorUpload ? "" : req.learner.learnerName,
-                                  category: firstVideo?.category,
-                                })
+                              onClick={
+                                isPrePendingLocked
+                                  ? undefined
+                                  : () =>
+                                      setPreviewVideo({
+                                        title: firstVideo?.title || req.title,
+                                        videoUrl: firstVideo?.videoUrl || "",
+                                        uploaderName: req.isCuratorUpload ? "" : req.learner.learnerName,
+                                        category: firstVideo?.category,
+                                      })
                               }
-                              className="relative w-16 h-10 rounded-md overflow-hidden bg-slate-900 shrink-0 group border border-slate-200 dark:border-slate-700 cursor-pointer shadow-2xs"
-                              title="Bấm để phát video xem nhanh"
+                              className={`relative w-16 h-10 rounded-md overflow-hidden bg-slate-900 shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs ${
+                                isPrePendingLocked ? "cursor-not-allowed" : "group cursor-pointer"
+                              }`}
+                              title={
+                                isPrePendingLocked
+                                  ? "Video đang nhập hoặc kiểm duyệt nội dung, tạm thời không thể xem"
+                                  : "Bấm để phát video xem nhanh"
+                              }
                             >
                               <img
                                 src={
@@ -886,24 +915,41 @@ export default function CuratorVideosPage() {
                                   "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop"
                                 }
                                 alt={req.title}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                className={`w-full h-full object-cover transition-transform duration-300 ${
+                                  isPrePendingLocked ? "opacity-60" : "group-hover:scale-105"
+                                }`}
                               />
-                              <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                <Play className="w-3.5 h-3.5 text-white fill-white ml-0.5" />
-                              </div>
+                              {isPrePendingLocked ? (
+                                <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                                  <Lock className="w-3.5 h-3.5 text-white/90" />
+                                </div>
+                              ) : (
+                                <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <Play className="w-3.5 h-3.5 text-white fill-white ml-0.5" />
+                                </div>
+                              )}
                               <span className="absolute bottom-0.5 right-0.5 px-1 py-0.2 rounded text-[8px] font-mono font-bold bg-black/80 text-white backdrop-blur-2xs">
                                 {totalMinutes}m
                               </span>
                             </div>
 
                             <div className="min-w-0 space-y-0.5">
-                              <Link
-                                href={`/curator/videos/${req.id}`}
-                                className="font-bold text-xs text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors line-clamp-1 block"
-                                title={req.title}
-                              >
-                                {req.title}
-                              </Link>
+                              {isPrePendingLocked ? (
+                                <span
+                                  className="font-bold text-xs text-slate-400 dark:text-slate-500 cursor-not-allowed line-clamp-1 block"
+                                  title="Chỉ có thể nhấn khi video ở trạng thái Chờ kiểm định (Pending)"
+                                >
+                                  {req.title}
+                                </span>
+                              ) : (
+                                <Link
+                                  href={`/curator/videos/${req.id}`}
+                                  className="font-bold text-xs text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors line-clamp-1 block"
+                                  title={req.title}
+                                >
+                                  {req.title}
+                                </Link>
+                              )}
                               <span className="text-[10px] text-slate-400 block font-mono">
                                 {req.createdAt ? new Date(req.createdAt).toLocaleDateString("vi-VN") : "Gần đây"}
                               </span>
@@ -936,8 +982,8 @@ export default function CuratorVideosPage() {
                                 </span>
                                 <span
                                   className={`text-[9px] font-semibold px-1.5 py-0.2 rounded-full shrink-0 border ${req.isCuratorUpload
-                                      ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
-                                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                                    ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
+                                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                                     }`}
                                 >
                                   {req.isCuratorUpload ? "Curator" : req.learner.packageTier}
@@ -1064,6 +1110,22 @@ export default function CuratorVideosPage() {
                                 <span>Xem video</span>
                                 <ArrowRight className="w-3 h-3 ml-0.5" />
                               </button>
+                            ) : isPrePendingLocked ? (
+                              <button
+                                type="button"
+                                disabled
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700/80 cursor-not-allowed opacity-80"
+                                title={
+                                  req.status === "importing"
+                                    ? "Video đang nhập từ YouTube, chỉ có thể thao tác khi chuyển sang Chờ kiểm định"
+                                    : "Video đang kiểm duyệt nội dung, chỉ có thể thao tác khi chuyển sang Chờ kiểm định"
+                                }
+                              >
+                                <Lock className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {req.status === "importing" ? "Đang nhập" : "Đang kiểm duyệt"}
+                                </span>
+                              </button>
                             ) : req.status === "rejected" ? (
                               <span className="text-xs text-rose-500 font-medium">Bị từ chối</span>
                             ) : (
@@ -1091,11 +1153,10 @@ export default function CuratorVideosPage() {
                                     type="button"
                                     onClick={() => handleDeleteVideo(req.id, req.title)}
                                     disabled={actionLoadingId === req.id}
-                                    className={`p-1.5 rounded-lg transition-colors border cursor-pointer ${
-                                      deleteConfirmTarget?.id === req.id
-                                        ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-400/50"
-                                        : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border-transparent hover:border-rose-400/30"
-                                    }`}
+                                    className={`p-1.5 rounded-lg transition-colors border cursor-pointer ${deleteConfirmTarget?.id === req.id
+                                      ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-400/50"
+                                      : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border-transparent hover:border-rose-400/30"
+                                      }`}
                                     title="Xóa vĩnh viễn video bản nháp này"
                                   >
                                     {actionLoadingId === req.id ? (
@@ -1109,11 +1170,10 @@ export default function CuratorVideosPage() {
                                     type="button"
                                     onClick={() => setRejectConfirmTarget({ id: req.id, title: req.title })}
                                     disabled={actionLoadingId === req.id}
-                                    className={`p-1.5 rounded-lg transition-colors border cursor-pointer ${
-                                      rejectConfirmTarget?.id === req.id
-                                        ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-400/50"
-                                        : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border-transparent hover:border-rose-400/30"
-                                    }`}
+                                    className={`p-1.5 rounded-lg transition-colors border cursor-pointer ${rejectConfirmTarget?.id === req.id
+                                      ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-400/50"
+                                      : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border-transparent hover:border-rose-400/30"
+                                      }`}
                                     title="Từ chối video này (Chuyển sang Bị từ chối)"
                                   >
                                     <XCircle className="w-3.5 h-3.5" />
@@ -1137,24 +1197,40 @@ export default function CuratorVideosPage() {
                 const totalSeconds = req.videos.reduce((acc, v) => acc + (v.durationSeconds || 0), 0);
                 const totalMinutes = Math.ceil(totalSeconds / 60);
 
+                const isPrePendingLocked =
+                  req.status === "importing" || req.status === "moderating";
+
                 return (
                   <div
                     key={req.id}
-                    className="h-full flex flex-col justify-between bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs hover:border-[#5B8267]/50 hover:shadow-md transition-all"
+                    className={`h-full flex flex-col justify-between bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs transition-all ${
+                      isPrePendingLocked
+                        ? "opacity-85"
+                        : "hover:border-[#5B8267]/50 hover:shadow-md"
+                    }`}
                   >
                     <div className="space-y-3">
                       {/* Thumbnail with overlay badges */}
                       <div
-                        onClick={() =>
-                          setPreviewVideo({
-                            title: firstVideo?.title || req.title,
-                            videoUrl: firstVideo?.videoUrl || "",
-                            uploaderName: req.isCuratorUpload ? "" : req.learner.learnerName,
-                            category: firstVideo?.category,
-                          })
+                        onClick={
+                          isPrePendingLocked
+                            ? undefined
+                            : () =>
+                                setPreviewVideo({
+                                  title: firstVideo?.title || req.title,
+                                  videoUrl: firstVideo?.videoUrl || "",
+                                  uploaderName: req.isCuratorUpload ? "" : req.learner.learnerName,
+                                  category: firstVideo?.category,
+                                })
                         }
-                        className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-900 group border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0"
-                        title="Bấm để phát xem nhanh"
+                        className={`relative w-full aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-slate-700 shrink-0 ${
+                          isPrePendingLocked ? "cursor-not-allowed" : "group cursor-pointer"
+                        }`}
+                        title={
+                          isPrePendingLocked
+                            ? "Video đang nhập hoặc kiểm duyệt nội dung, tạm thời không thể xem"
+                            : "Bấm để phát xem nhanh"
+                        }
                       >
                         <img
                           src={
@@ -1162,13 +1238,23 @@ export default function CuratorVideosPage() {
                             "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop"
                           }
                           alt={req.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          className={`w-full h-full object-cover transition-transform duration-300 ${
+                            isPrePendingLocked ? "opacity-60" : "group-hover:scale-105"
+                          }`}
                         />
-                        <div className="absolute inset-0 bg-black/35 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          <div className="w-10 h-10 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-lg transform group-hover:scale-110 transition-transform">
-                            <Play className="w-4 h-4 fill-white ml-0.5" />
+                        {isPrePendingLocked ? (
+                          <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                            <div className="w-10 h-10 rounded-full bg-slate-900/80 text-white flex items-center justify-center border border-white/15 shadow-lg">
+                              <Lock className="w-4 h-4" />
+                            </div>
                           </div>
-                        </div>
+                        ) : (
+                          <div className="absolute inset-0 bg-black/35 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="w-10 h-10 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-lg transform group-hover:scale-110 transition-transform">
+                              <Play className="w-4 h-4 fill-white ml-0.5" />
+                            </div>
+                          </div>
+                        )}
 
                         {/* Top Left: Category */}
                         <div className="absolute top-2 left-2 flex items-center gap-1.5">
@@ -1185,13 +1271,22 @@ export default function CuratorVideosPage() {
 
                       {/* Header Title */}
                       <div>
-                        <Link
-                          href={`/curator/videos/${req.id}`}
-                          className="font-bold text-sm text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors line-clamp-2 block"
-                          title={req.title}
-                        >
-                          {req.title}
-                        </Link>
+                        {isPrePendingLocked ? (
+                          <span
+                            className="font-bold text-sm text-slate-400 dark:text-slate-500 cursor-not-allowed line-clamp-2 block"
+                            title="Chỉ có thể nhấn khi video ở trạng thái Chờ kiểm định (Pending)"
+                          >
+                            {req.title}
+                          </span>
+                        ) : (
+                          <Link
+                            href={`/curator/videos/${req.id}`}
+                            className="font-bold text-sm text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors line-clamp-2 block"
+                            title={req.title}
+                          >
+                            {req.title}
+                          </Link>
+                        )}
                       </div>
 
                       {/* Uploader & Status Info */}
@@ -1295,6 +1390,24 @@ export default function CuratorVideosPage() {
                           <span>Xem video (Đang xử lý AI)</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
+                      ) : isPrePendingLocked ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700/80 cursor-not-allowed opacity-80"
+                          title={
+                            req.status === "importing"
+                              ? "Video đang nhập từ YouTube, chỉ có thể thao tác khi chuyển sang Chờ kiểm định"
+                              : "Video đang kiểm duyệt nội dung, chỉ có thể thao tác khi chuyển sang Chờ kiểm định"
+                          }
+                        >
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {req.status === "importing"
+                              ? "Đang nhập video..."
+                              : "Đang kiểm duyệt nội dung..."}
+                          </span>
+                        </button>
                       ) : req.status === "rejected" ? (
                         <div className="w-full text-center py-1">
                           <span className="text-xs text-rose-500 font-medium">Video bị từ chối</span>
@@ -1338,11 +1451,10 @@ export default function CuratorVideosPage() {
                               type="button"
                               onClick={() => setRejectConfirmTarget({ id: req.id, title: req.title })}
                               disabled={actionLoadingId === req.id}
-                              className={`p-2 rounded-xl transition-colors border cursor-pointer ${
-                                rejectConfirmTarget?.id === req.id
-                                  ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-400/50"
-                                  : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border border-slate-200 dark:border-slate-700 hover:border-rose-400/40"
-                              }`}
+                              className={`p-2 rounded-xl transition-colors border cursor-pointer ${rejectConfirmTarget?.id === req.id
+                                ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-400/50"
+                                : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border border-slate-200 dark:border-slate-700 hover:border-rose-400/40"
+                                }`}
                               title="Từ chối video này"
                             >
                               <XCircle className="w-4 h-4" />

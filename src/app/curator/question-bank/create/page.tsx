@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useTransition, useMemo } from "react";
+import React, { useState, useEffect, useTransition, useMemo, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Home,
   Search,
@@ -35,8 +35,11 @@ import { QuestionLivePreview } from "@/components/curator/question-bank/question
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
-export default function CuratorCreateQuestionPage() {
+function CreateQuestionContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const paramUnitId = searchParams?.get("unitId");
+  const paramMeaningId = searchParams?.get("meaningId");
   const [isPending, startTransition] = useTransition();
 
   // Step 1: Vocabulary & Meaning Selection (Left Column)
@@ -89,6 +92,42 @@ export default function CuratorCreateQuestionPage() {
     selectedMeaning?.vietnameseMeaning ||
     selectedMeaning?.definition ||
     "";
+
+  // Tự động tải từ vựng & tầng ý nghĩa nếu có trên URL searchParams (?unitId=...&meaningId=...)
+  useEffect(() => {
+    if (!paramUnitId) return;
+
+    let isMounted = true;
+    const loadPrefilledUnit = async () => {
+      setLoadingMeanings(true);
+      try {
+        const unit = await knowledgeUnitApi.getKnowledgeUnitById(paramUnitId);
+        if (!isMounted || !unit) return;
+        setSelectedUnit(unit);
+
+        const ms = await knowledgeMeaningApi.getKnowledgeMeanings({
+          knowledgeUnitId: unit.id,
+        });
+        if (!isMounted) return;
+        const list = Array.isArray(ms) ? ms : [];
+        setMeanings(list);
+        if (paramMeaningId && list.some((m) => m.id === paramMeaningId)) {
+          setMeaningId(paramMeaningId);
+        } else if (list.length > 0) {
+          setMeaningId(list[0].id);
+        }
+      } catch (err) {
+        console.error("Lỗi khi tải từ vựng mục tiêu theo tham số URL:", err);
+      } finally {
+        if (isMounted) setLoadingMeanings(false);
+      }
+    };
+
+    loadPrefilledUnit();
+    return () => {
+      isMounted = false;
+    };
+  }, [paramUnitId, paramMeaningId]);
 
   // Handler: Tìm từ vựng
   const handleSearchUnits = async () => {
@@ -724,5 +763,19 @@ export default function CuratorCreateQuestionPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CuratorCreateQuestionPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <Loader2 className="w-8 h-8 animate-spin text-[#5B8267]" />
+        </div>
+      }
+    >
+      <CreateQuestionContent />
+    </Suspense>
   );
 }

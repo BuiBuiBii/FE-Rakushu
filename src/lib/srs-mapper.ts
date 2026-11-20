@@ -244,6 +244,10 @@ export function mapSrsCardToSavedWord(
     dueStatus,
     dueText,
     tags,
+    recentEncounterCount:
+      typeof (card as any).recentEncounterCount === "number"
+        ? (card as any).recentEncounterCount
+        : 0,
   };
 }
 

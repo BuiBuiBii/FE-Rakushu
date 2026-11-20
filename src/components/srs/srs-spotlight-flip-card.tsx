@@ -223,7 +223,21 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
               </span>
             </button>
 
-            {statusBadge}
+            <div className="flex items-center gap-1 shrink-0">
+              {typeof item.recentEncounterCount === "number" && item.recentEncounterCount > 0 && (
+                <span
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0"
+                  title={
+                    item.recentEncounterCount >= 3
+                      ? `Đã nghe ${item.recentEncounterCount} lần trong video 7 ngày qua — Hệ thống tự động củng cố/dời lịch ôn SRS`
+                      : `Đã nghe ${item.recentEncounterCount} lần trong video 7 ngày qua`
+                  }
+                >
+                  <span>🎧 {item.recentEncounterCount}x</span>
+                </span>
+              )}
+              {statusBadge}
+            </div>
           </div>
 
           {/* Thân Ngang: Kanji + Reading + Loa + Nghĩa + Video bài học (Trái) | Video Thumbnail 16:9 lớn (Phải) */}

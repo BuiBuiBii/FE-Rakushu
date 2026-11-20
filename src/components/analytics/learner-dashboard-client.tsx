@@ -202,23 +202,19 @@ export function LearnerDashboardClient() {
           {/* Row 4: SRS Workload & Rhythm (Toàn chiều rộng) */}
           <SrsWorkloadCard srsAnalytics={data.dashboard.srsAnalytics} />
 
-          {/* Row 5: Hiệu suất Quiz theo 7 dạng câu hỏi (6 col) + Tiến độ Shadowing (6 col) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <div className="lg:col-span-6">
-              <QuizDiagnosticsCard
-                quizSummary={data.dashboard.practicePerformance.quizSummary}
-                byQuestionType={data.dashboard.practicePerformance.byQuestionType}
-              />
-            </div>
-            <div className="lg:col-span-6">
-              <ShadowingProgressCard
-                shadowing={data.dashboard.shadowingProgress}
-                showMockToggle={USE_MOCK_DATA}
-                isEmptyPreview={emptyShadowingPreview}
-                onToggleEmptyPreview={setEmptyShadowingPreview}
-              />
-            </div>
-          </div>
+          {/* Row 5: Hiệu suất Quiz theo 7 dạng câu hỏi (Toàn chiều rộng: Trái Biểu đồ + Phải Dữ liệu chứng minh) */}
+          <QuizDiagnosticsCard
+            quizSummary={data.dashboard.practicePerformance.quizSummary}
+            byQuestionType={data.dashboard.practicePerformance.byQuestionType}
+          />
+
+          {/* Row 6: Tiến độ Shadowing (Toàn chiều rộng) */}
+          <ShadowingProgressCard
+            shadowing={data.dashboard.shadowingProgress}
+            showMockToggle={USE_MOCK_DATA}
+            isEmptyPreview={emptyShadowingPreview}
+            onToggleEmptyPreview={setEmptyShadowingPreview}
+          />
         </div>
       </div>
     </TooltipProvider>

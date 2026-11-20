@@ -132,6 +132,8 @@ export interface SavedItemSummaryDto {
   intervalDays?: number;
   /** Số lần ôn tập thành công liên tiếp (Repetitions) */
   repetitions?: number;
+  /** Số lần tiếp xúc hiệu lực trong video 7 ngày qua (Natural Immersion Exposure - Case 2) */
+  recentEncounterCount?: number;
 }
 
 /**
@@ -573,6 +575,9 @@ export interface QuizQuestionDto {
   /** ID của quiz item gắn với câu hỏi (khóa định danh trong Attempt Detail: quizItemId) */
   itemId: string;
 
+  /** (SRS 2.0) ID của câu hỏi gốc trong Ngân hàng đề (BankQuestionId - UUID) */
+  bankQuestionId?: string | null;
+
   /** (SRS 2.0) ID của từ vựng đã lưu trong sổ tay (SavedItemId - UUID) */
   savedItemId?: string | null;
 
@@ -670,6 +675,7 @@ export interface UpdateAttemptDetailRequest {
  */
 export interface QuizAnswerResultDto {
   itemId: string;
+  bankQuestionId?: string | null;
   savedItemId?: string | null;
   sequence: number;
   question?: string | null;

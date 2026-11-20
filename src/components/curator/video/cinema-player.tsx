@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useMemo, useId } from "react";
 import {
   Play,
   Pause,
@@ -10,11 +10,24 @@ import {
   Volume2,
   VolumeX,
   AlertTriangle,
+  RefreshCw,
+  Loader2,
 } from "lucide-react";
 import { StudioVideo, SubtitleCue, formatSecondsToTimestamp } from "./types";
+import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from "@/lib/youtube";
+
+export interface CinemaPlayerController {
+  play: () => void;
+  pause: () => void;
+  seekTo: (seconds: number) => void;
+  setVolume: (vol: number) => void;
+  setMuted: (muted: boolean) => void;
+  setPlaybackRate: (rate: number) => void;
+}
 
 interface CinemaPlayerProps {
   videoRef: React.RefObject<HTMLVideoElement>;
+  playerControllerRef?: React.MutableRefObject<CinemaPlayerController | null>;
   video: StudioVideo;
   isPlaying: boolean;
   currentTime: number;
@@ -37,10 +50,15 @@ interface CinemaPlayerProps {
   onVolumeChange: (vol: number) => void;
   onChangePlaybackRate: (rate: number) => void;
   onToggleSubtitleOverlay?: () => void;
+  onRefreshSource?: () => Promise<boolean>;
+  onExternalTimeUpdate?: (timeSeconds: number) => void;
+  onExternalDurationChange?: (durationSeconds: number) => void;
+  onExternalPlayStateChange?: (playing: boolean) => void;
 }
 
 export function CinemaPlayer({
   videoRef,
+  playerControllerRef,
   video,
   isPlaying,
   currentTime,
@@ -61,45 +79,487 @@ export function CinemaPlayer({
   onToggleMute,
   onVolumeChange,
   onChangePlaybackRate,
+  onRefreshSource,
+  onExternalTimeUpdate,
+  onExternalDurationChange,
+  onExternalPlayStateChange,
 }: CinemaPlayerProps) {
   const [hasError, setHasError] = useState(false);
+  const [isRecovering, setIsRecovering] = useState(false);
+  const [ytBuffering, setYtBuffering] = useState(false);
+  const [origin, setOrigin] = useState("");
+  const autoRetryCountRef = useRef(0);
+  const pendingResumeTimeRef = useRef<number | null>(null);
+  const wasPlayingBeforeErrorRef = useRef(false);
+
+  const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const ytWidgetId = useId();
+  const ytReadyRef = useRef(false);
+  const pendingYtPlayRef = useRef(false);
+  const pendingYtSeekRef = useRef<number | null>(null);
+  const ytTimeAnchorRef = useRef<{ baseTime: number; updatedAt: number }>({
+    baseTime: 0,
+    updatedAt: 0,
+  });
+
+  const callbacksRef = useRef({
+    onEnded,
+    onExternalTimeUpdate,
+    onExternalDurationChange,
+    onExternalPlayStateChange,
+  });
+  callbacksRef.current = {
+    onEnded,
+    onExternalTimeUpdate,
+    onExternalDurationChange,
+    onExternalPlayStateChange,
+  };
+
+  const audioConfigRef = useRef({ volume, isMuted, playbackRate });
+  audioConfigRef.current = { volume, isMuted, playbackRate };
+
+  const youtubeVideoId = useMemo(
+    () => extractYouTubeVideoId(video.src),
+    [video.src]
+  );
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setOrigin(window.location.origin);
+    }
+  }, []);
 
   useEffect(() => {
     setHasError(false);
+    setIsRecovering(false);
+    setYtBuffering(false);
+    ytReadyRef.current = false;
+    pendingYtPlayRef.current = false;
+    pendingYtSeekRef.current = null;
+    ytTimeAnchorRef.current = { baseTime: 0, updatedAt: 0 };
   }, [video.src]);
+
+  const sendYouTubeCommand = (func: string, args: unknown[] = []) => {
+    const win = ytIframeRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage(
+        JSON.stringify({
+          event: "command",
+          func,
+          args,
+          id: ytWidgetId,
+          channel: "widget",
+        }),
+        "*"
+      );
+    } catch {
+      // Bỏ qua lỗi cross-origin postMessage nếu iframe chưa sẵn sàng
+    }
+  };
+
+  const sendYouTubeListening = () => {
+    const win = ytIframeRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage(
+        JSON.stringify({
+          event: "listening",
+          id: ytWidgetId,
+          channel: "widget",
+        }),
+        "*"
+      );
+    } catch {
+      // Bỏ qua lỗi cross-origin postMessage
+    }
+  };
+
+  const disableYouTubeCaptions = () => {
+    sendYouTubeCommand("unloadModule", ["captions"]);
+    sendYouTubeCommand("unloadModule", ["cc"]);
+  };
+
+  // Expose unified controller cho HTML5 <video> hoặc YouTube iframe
+  useEffect(() => {
+    if (!playerControllerRef) return;
+
+    if (youtubeVideoId) {
+      playerControllerRef.current = {
+        play: () => {
+          sendYouTubeListening();
+          disableYouTubeCaptions();
+          if (!ytReadyRef.current) {
+            pendingYtPlayRef.current = true;
+          }
+          sendYouTubeCommand("playVideo");
+        },
+        pause: () => {
+          pendingYtPlayRef.current = false;
+          setYtBuffering(false);
+          sendYouTubeCommand("pauseVideo");
+        },
+        seekTo: (seconds: number) => {
+          ytTimeAnchorRef.current = {
+            baseTime: seconds,
+            updatedAt: performance.now(),
+          };
+          if (!ytReadyRef.current) {
+            pendingYtSeekRef.current = seconds;
+          }
+          sendYouTubeCommand("seekTo", [seconds, true]);
+        },
+        setVolume: (vol: number) => {
+          const pct = Math.max(0, Math.min(100, Math.round(vol * 100)));
+          sendYouTubeCommand("setVolume", [pct]);
+          if (vol === 0) {
+            sendYouTubeCommand("mute");
+          } else {
+            sendYouTubeCommand("unMute");
+          }
+        },
+        setMuted: (muted: boolean) => {
+          sendYouTubeCommand(muted ? "mute" : "unMute");
+        },
+        setPlaybackRate: (rate: number) => {
+          sendYouTubeCommand("setPlaybackRate", [rate]);
+        },
+      };
+    } else {
+      playerControllerRef.current = {
+        play: () => {
+          void videoRef.current?.play().catch(() => {});
+        },
+        pause: () => {
+          videoRef.current?.pause();
+        },
+        seekTo: (seconds: number) => {
+          if (videoRef.current) {
+            videoRef.current.currentTime = seconds;
+          }
+        },
+        setVolume: (vol: number) => {
+          if (videoRef.current) {
+            videoRef.current.volume = vol;
+            videoRef.current.muted = vol === 0;
+          }
+        },
+        setMuted: (muted: boolean) => {
+          if (videoRef.current) {
+            videoRef.current.muted = muted;
+          }
+        },
+        setPlaybackRate: (rate: number) => {
+          if (videoRef.current) {
+            videoRef.current.playbackRate = rate;
+          }
+        },
+      };
+    }
+
+    return () => {
+      if (playerControllerRef) {
+        playerControllerRef.current = null;
+      }
+    };
+  }, [youtubeVideoId, playerControllerRef, videoRef]);
+
+  // Handshake listening định kỳ với YouTube iframe cho đến khi sẵn sàng
+  useEffect(() => {
+    if (!youtubeVideoId) return;
+    const timer = window.setInterval(() => {
+      if (ytReadyRef.current) {
+        window.clearInterval(timer);
+        return;
+      }
+      sendYouTubeListening();
+    }, 300);
+
+    return () => window.clearInterval(timer);
+  }, [youtubeVideoId]);
+
+  // Lắng nghe trạng thái, thời gian, thời lượng từ YouTube iframe
+  useEffect(() => {
+    if (!youtubeVideoId) return;
+
+    const handleMessage = (event: MessageEvent) => {
+      if (typeof event.data !== "string") return;
+      if (
+        !String(event.origin || "").includes("youtube.com") &&
+        !String(event.origin || "").includes("youtube-nocookie.com")
+      ) {
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(event.data);
+        if (!parsed || typeof parsed !== "object") return;
+
+        if (
+          parsed.event === "onReady" ||
+          parsed.event === "initialDelivery" ||
+          parsed.event === "infoDelivery"
+        ) {
+          if (!ytReadyRef.current) {
+            ytReadyRef.current = true;
+            const cfg = audioConfigRef.current;
+            sendYouTubeCommand("setVolume", [Math.max(0, Math.min(100, Math.round(cfg.volume * 100)))]);
+            sendYouTubeCommand(cfg.isMuted || cfg.volume === 0 ? "mute" : "unMute");
+            sendYouTubeCommand("setPlaybackRate", [cfg.playbackRate]);
+            disableYouTubeCaptions();
+            if (pendingYtSeekRef.current !== null) {
+              const target = pendingYtSeekRef.current;
+              pendingYtSeekRef.current = null;
+              sendYouTubeCommand("seekTo", [target, true]);
+            }
+            if (pendingYtPlayRef.current) {
+              pendingYtPlayRef.current = false;
+              sendYouTubeCommand("playVideo");
+            }
+          }
+        }
+
+        if (parsed.event === "onReady" || parsed.event === "onApiChange") {
+          disableYouTubeCaptions();
+        }
+
+        const info = parsed.info;
+        if (!info || typeof info !== "object") return;
+
+        if (typeof info.duration === "number" && info.duration > 0) {
+          callbacksRef.current.onExternalDurationChange?.(info.duration);
+        }
+
+        if (typeof info.currentTime === "number") {
+          ytTimeAnchorRef.current = {
+            baseTime: info.currentTime,
+            updatedAt: performance.now(),
+          };
+          callbacksRef.current.onExternalTimeUpdate?.(info.currentTime);
+        }
+
+        if (typeof info.playerState === "number") {
+          if (info.playerState === 1) {
+            setYtBuffering(false);
+            callbacksRef.current.onExternalPlayStateChange?.(true);
+            disableYouTubeCaptions();
+          } else if (info.playerState === 3) {
+            setYtBuffering(true);
+          } else if (info.playerState === 2) {
+            setYtBuffering(false);
+            callbacksRef.current.onExternalPlayStateChange?.(false);
+          } else if (info.playerState === 0) {
+            setYtBuffering(false);
+            callbacksRef.current.onExternalPlayStateChange?.(false);
+            callbacksRef.current.onEnded();
+          }
+        }
+      } catch {
+        // Bỏ qua message không phải JSON
+      }
+    };
+
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [youtubeVideoId]);
+
+  // Nội suy mượt mốc currentTime giữa các gói infoDelivery (~250ms) của YouTube để highlight câu và replay từng câu chính xác
+  useEffect(() => {
+    if (!youtubeVideoId || !isPlaying || ytBuffering) return;
+    let rafId = 0;
+    const step = () => {
+      const anchor = ytTimeAnchorRef.current;
+      if (anchor.updatedAt > 0) {
+        const elapsed = ((performance.now() - anchor.updatedAt) / 1000) * playbackRate;
+        const estimated = anchor.baseTime + elapsed;
+        const clamped = duration > 0 ? Math.min(estimated, duration) : estimated;
+        callbacksRef.current.onExternalTimeUpdate?.(clamped);
+      }
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [youtubeVideoId, isPlaying, ytBuffering, playbackRate, duration]);
+
+  const ytEmbedUrl = useMemo(() => {
+    if (!youtubeVideoId) return "";
+    const params = new URLSearchParams({
+      enablejsapi: "1",
+      controls: "0",
+      rel: "0",
+      modestbranding: "1",
+      iv_load_policy: "3",
+      cc_load_policy: "0",
+      disablekb: "1",
+      fs: "0",
+      playsinline: "1",
+    });
+    if (origin) {
+      params.set("origin", origin);
+    }
+    return `https://www.youtube.com/embed/${youtubeVideoId}?${params.toString()}`;
+  }, [youtubeVideoId, origin]);
+
+  const triggerRefreshSource = async (resumeFromSec?: number, autoPlayAfter?: boolean) => {
+    if (!onRefreshSource) {
+      setIsRecovering(false);
+      setHasError(true);
+      return;
+    }
+
+    const prevSrc = video.src;
+    if (resumeFromSec !== undefined && resumeFromSec > 0) {
+      pendingResumeTimeRef.current = resumeFromSec;
+    }
+    if (autoPlayAfter !== undefined) {
+      wasPlayingBeforeErrorRef.current = autoPlayAfter;
+    }
+
+    setIsRecovering(true);
+    setHasError(false);
+    const ok = await onRefreshSource();
+    if (!ok) {
+      setIsRecovering(false);
+      setHasError(true);
+      return;
+    }
+
+    // If URL stayed identical (e.g., transient network error), force <video> to reload
+    if (videoRef.current && videoRef.current.currentSrc === prevSrc) {
+      videoRef.current.load();
+    }
+  };
 
   return (
     <div className="relative rounded-2xl overflow-hidden bg-black border border-neutral-800 shadow-2xl group flex items-center justify-center aspect-video">
-      {/* HTML5 Video Element (z-0) */}
-      <video
-        ref={videoRef}
-        src={video.src}
-        poster={video.thumbnailUrl}
-        onTimeUpdate={onTimeUpdate}
-        onLoadedMetadata={onLoadedMetadata}
-        onError={(e) => {
-          console.warn("[CinemaPlayer] Lỗi khi tải tệp video nguồn:", video.src, e);
-          setHasError(true);
-        }}
-        onPlay={onPlay}
-        onPause={onPause}
-        onEnded={onEnded}
-        className="w-full h-full object-contain bg-black cursor-pointer z-0"
-        onClick={onTogglePlay}
-      />
+      {youtubeVideoId ? (
+        <>
+          {/* YouTube Iframe Embed (ẩn UI gốc của YouTube, điều khiển qua Custom Cinema Controls Bar bên dưới) */}
+          <iframe
+            ref={ytIframeRef}
+            key={youtubeVideoId}
+            src={ytEmbedUrl}
+            title={video.title || "Trình phát video YouTube"}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            onLoad={() => {
+              sendYouTubeListening();
+              sendYouTubeCommand("addEventListener", ["onStateChange"]);
+              sendYouTubeCommand("addEventListener", ["onApiChange"]);
+              disableYouTubeCaptions();
+            }}
+            className="w-full h-full border-0 pointer-events-none z-0"
+          />
+
+          {/* Lớp click trong suốt phủ lên iframe để Play/Pause mà không bật UI gốc của YouTube */}
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            aria-label={isPlaying ? "Tạm dừng video" : "Phát video"}
+            className="absolute inset-0 z-10 w-full h-full cursor-pointer bg-transparent focus:outline-none"
+          />
+
+          {/* Lớp phủ khi chưa phát / tạm dừng / kết thúc: che khung More videos & nút liên kết gốc của YouTube */}
+          {!isPlaying && !ytBuffering && (
+            <div
+              onClick={onTogglePlay}
+              className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/75 cursor-pointer"
+            >
+              <img
+                src={video.thumbnailUrl || getYouTubeThumbnailUrl(youtubeVideoId)}
+                alt={video.title || "Video thumbnail"}
+                className="absolute inset-0 w-full h-full object-cover opacity-50"
+              />
+              <div className="relative z-10 w-16 h-16 rounded-full bg-white/95 hover:bg-white text-slate-900 shadow-2xl flex items-center justify-center transition-transform group-hover:scale-105">
+                <Play className="w-7 h-7 fill-slate-900 ml-0.5" />
+              </div>
+            </div>
+          )}
+
+          {ytBuffering && (
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/25">
+              <div className="w-12 h-12 rounded-full bg-black/60 text-white flex items-center justify-center">
+                <Loader2 className="w-6 h-6 animate-spin" />
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        /* HTML5 Video Element (z-0) */
+        <video
+          ref={videoRef}
+          src={video.src}
+          poster={video.thumbnailUrl}
+          onTimeUpdate={onTimeUpdate}
+          onLoadedMetadata={() => {
+            autoRetryCountRef.current = 0;
+            setHasError(false);
+            setIsRecovering(false);
+            if (pendingResumeTimeRef.current !== null && videoRef.current) {
+              const targetTime = pendingResumeTimeRef.current;
+              pendingResumeTimeRef.current = null;
+              videoRef.current.currentTime = targetTime;
+              if (wasPlayingBeforeErrorRef.current) {
+                videoRef.current.play().catch(() => {});
+              }
+            }
+            onLoadedMetadata();
+          }}
+          onError={(e) => {
+            console.warn("[CinemaPlayer] Lỗi khi tải tệp video nguồn:", video.src, e);
+            const resumeSec = e.currentTarget.currentTime || currentTime || 0;
+            const shouldResumePlay = isPlaying;
+
+            if (onRefreshSource && autoRetryCountRef.current < 2) {
+              autoRetryCountRef.current += 1;
+              void triggerRefreshSource(resumeSec, shouldResumePlay);
+            } else {
+              setIsRecovering(false);
+              setHasError(true);
+            }
+          }}
+          onPlay={onPlay}
+          onPause={onPause}
+          onEnded={onEnded}
+          className="w-full h-full object-contain bg-black cursor-pointer z-0"
+          onClick={onTogglePlay}
+        />
+      )}
+
+      {/* Đang tự động làm mới đường dẫn video hết hạn */}
+      {!youtubeVideoId && isRecovering && !hasError && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/75 backdrop-blur-xs p-6 text-center text-white select-none">
+          <Loader2 className="w-8 h-8 animate-spin text-[#7ba989] mb-2.5" />
+          <p className="text-xs font-semibold text-slate-200">
+            Đang làm mới đường dẫn video...
+          </p>
+        </div>
+      )}
 
       {/* Thông báo lỗi khi video nguồn không thể phát trực tiếp */}
-      {hasError && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/85 backdrop-blur-xs p-6 text-center text-white pointer-events-none select-none">
+      {!youtubeVideoId && hasError && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/85 backdrop-blur-xs p-6 text-center text-white select-none">
           <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-3">
             <AlertTriangle className="w-6 h-6 text-amber-400" />
           </div>
           <h4 className="text-sm font-bold text-slate-100 mb-1">
             Không thể tải video nguồn
           </h4>
-          <p className="text-xs text-slate-400 max-w-md">
-            Đường dẫn video nguồn đang được xử lý hoặc định dạng liên kết không hỗ trợ phát trực tiếp trong trình duyệt.
+          <p className="text-xs text-slate-400 max-w-md mb-4">
+            Đường dẫn phát video có thể đã hết hạn hoặc kết nối bị gián đoạn.
           </p>
+          {onRefreshSource && (
+            <button
+              type="button"
+              onClick={() => {
+                autoRetryCountRef.current = 0;
+                void triggerRefreshSource(currentTime || 0, true);
+              }}
+              className="pointer-events-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#476952] text-white shadow-sm transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Tải lại video</span>
+            </button>
+          )}
         </div>
       )}
 

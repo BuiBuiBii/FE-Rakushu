@@ -80,6 +80,19 @@ export const SrsWordSelectorCard: React.FC<SrsWordSelectorCardProps> = ({
               <span>Video Clip</span>
             </span>
           )}
+
+          {typeof word.recentEncounterCount === "number" && word.recentEncounterCount > 0 && (
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60"
+              title={
+                word.recentEncounterCount >= 3
+                  ? `Đã nghe ${word.recentEncounterCount} lần trong video 7 ngày qua — Hệ thống tự động củng cố/dời lịch ôn SRS`
+                  : `Đã nghe ${word.recentEncounterCount} lần trong video 7 ngày qua`
+              }
+            >
+              <span>🎧 Nghe {word.recentEncounterCount}x</span>
+            </span>
+          )}
         </div>
 
         {/* Due Status Pill */}

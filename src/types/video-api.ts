@@ -56,7 +56,10 @@ export interface LearnerVideoItem {
   sortOrder?: number;
   sourceType: string;
   sourceUrl?: string;
-  status: string; // "Draft" | "Pending" | "Approved" | "Rejected" | "Published" | "Processing"
+  status: string; // "Draft" | "Importing" | "Moderating" | "Pending" | "Approved" | "Rejected" | "Published" | "Processing"
+  rejectionReason?: string;
+  moderationReason?: string;
+  failureReason?: string;
   learner?: VideoLearner | null;
   mediaAssets?: VideoMediaAsset[];
   createdAt?: string;
@@ -129,6 +132,26 @@ export type VideoStatusName =
   | "Reviewing"
   | "Ready"
   | "Archived";
+
+export type LearnerVideoStatusName =
+  | VideoStatusName
+  | "Importing"
+  | "Moderating";
+
+export const DEFAULT_VIDEO_REJECTION_REASON =
+  "Video đã bị từ chối do vi phạm nội dung, ngôn ngữ không phù hợp hoặc chứa hình ảnh cấm không cho phép.";
+
+export function resolveVideoRejectionReason(item: unknown): string {
+  const rec = item as Record<string, unknown> | null | undefined;
+  const raw =
+    (typeof rec?.rejectionReason === "string" && rec.rejectionReason) ||
+    (typeof rec?.rejectReason === "string" && rec.rejectReason) ||
+    (typeof rec?.moderationReason === "string" && rec.moderationReason) ||
+    (typeof rec?.failureReason === "string" && rec.failureReason) ||
+    (typeof rec?.reason === "string" && rec.reason) ||
+    "";
+  return raw.trim() || DEFAULT_VIDEO_REJECTION_REASON;
+}
 
 export type VideoStatusType =
   | VideoStatusName

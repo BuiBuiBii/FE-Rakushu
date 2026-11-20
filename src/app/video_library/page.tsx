@@ -16,9 +16,10 @@ import {
   VideoSection as VideoSectionType,
   HeroVideoData,
 } from "@/types/discovery";
-import { profileApi, videoApi, contentCategoryApi, seriesApi } from "@/api";
+import { profileApi, videoApi, contentCategoryApi, seriesApi, videoTrackingApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
 import { LearnerVideoItem, GetLearnerVideosParams } from "@/types/video-api";
+import { KrashenVideoRecommendationDto } from "@/types/video-tracking";
 
 export default function VideoDiscoveryPage() {
   const router = useRouter();
@@ -51,6 +52,9 @@ export default function VideoDiscoveryPage() {
   const [curatedVideos, setCuratedVideos] = useState<VideoItem[]>([]);
   // Danh sách video do học viên tải lên đã được Curator duyệt thành công
   const [learnerVideos, setLearnerVideos] = useState<VideoItem[]>([]);
+  // Danh sách video đề xuất cá nhân hóa (Case 3: /api/learning/tracking/video-recommendations)
+  const [krashenRecommendations, setKrashenRecommendations] = useState<KrashenVideoRecommendationDto[]>([]);
+  const [isRecLoading, setIsRecLoading] = useState<boolean>(true);
   // Trạng thái tải dữ liệu
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isVideoLoading, setIsVideoLoading] = useState<boolean>(true);
@@ -209,6 +213,22 @@ export default function VideoDiscoveryPage() {
     };
 
     initializeUserAndCategories();
+
+    // Tải đề xuất video theo năng lực & sở thích (Case 3 API - tối đa 12 để hỗ trợ "Xem tất cả")
+    videoTrackingApi
+      .getVideoRecommendations({ limit: 12 })
+      .then((res) => {
+        if (isMounted) {
+          setKrashenRecommendations(Array.isArray(res) ? res : []);
+        }
+      })
+      .catch(() => {
+        if (isMounted) setKrashenRecommendations([]);
+      })
+      .finally(() => {
+        if (isMounted) setIsRecLoading(false);
+      });
+
     return () => {
       isMounted = false;
     };
@@ -580,47 +600,37 @@ export default function VideoDiscoveryPage() {
     return undefined as unknown as HeroVideoData;
   }, [activeTab, curatedVideos, learnerVideos, allAvailableVideos]);
 
-  // Video đề xuất bên dưới (hiển thị số từ đã gặp và số từ mới theo use case)
+  // Video đề xuất theo năng lực & sở thích từ Case 3 API (fallback sang thư viện thật nếu chưa đăng nhập)
   const dynamicRecommendedVideos: VideoItem[] = useMemo(() => {
-    return [
-      {
-        id: "52000000-0000-0000-0000-000000000006",
-        title: "Vlog dạo phố Tokyo: Khám phá ẩm thực và đời sống thường nhật",
-        thumbnail: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?q=80&w=800&auto=format&fit=crop",
-        duration: "12:40",
-        tag: "Văn hóa & Đời sống",
-        tagTheme: "green",
-        knownWordsCount: 24,
-        newWordsCount: 6,
-        isCurator: true,
-        description: "Khám phá phong tục đời sống và các món ăn đường phố Tokyo qua góc nhìn sinh động của người bản xứ. Bài học cung cấp các mẫu câu giao tiếp tự nhiên và từ vựng thông dụng.",
-      },
-      {
-        id: "52000000-0000-0000-0000-000000000003",
-        title: "Bản tin tài chính: Dự báo lạm phát và chính sách tiền tệ Nhật Bản",
-        thumbnail: "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?q=80&w=800&auto=format&fit=crop",
-        duration: "18:20",
-        tag: "Kinh tế & Thời sự",
-        tagTheme: "blue",
-        knownWordsCount: 10,
-        newWordsCount: 30,
-        isCurator: true,
-        description: "Bản tin tài chính chuyên sâu phân tích diễn biến kinh tế và chính sách tiền tệ của Ngân hàng Trung ương Nhật Bản (BOJ), phù hợp nâng cao vốn từ trình độ N2 - N1.",
-      },
-      {
-        id: "52000000-0000-0000-0000-000000000005",
-        title: "Hoạt hình gia đình: Buổi dã ngoại cuối tuần tại công viên",
-        thumbnail: "https://images.unsplash.com/photo-1534447677768-be436bb09401?q=80&w=800&auto=format&fit=crop",
-        duration: "06:30",
-        tag: "Hoạt hình & Thiếu nhi",
-        tagTheme: "amber",
-        knownWordsCount: 24,
-        newWordsCount: 1,
-        isCurator: true,
-        description: "Tập phim hoạt hình ngắn dễ thương xoay quanh sinh hoạt gia đình cuối tuần. Ngữ điệu rõ ràng, phát âm chuẩn, rất thích hợp cho người mới bắt đầu luyện nghe và phản xạ sơ cấp.",
-      },
-    ];
-  }, []);
+    if (krashenRecommendations.length > 0) {
+      return krashenRecommendations.map((rec) => {
+        const matched = allAvailableVideos.find((v) => v.id === rec.videoId);
+        return {
+          id: rec.videoId,
+          title: rec.title || matched?.title || "Video bài học",
+          thumbnail:
+            rec.thumbnailUrl ||
+            matched?.thumbnail ||
+            "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop",
+          duration: rec.durationFormatted || matched?.duration || "03:00",
+          tag: rec.categoryName || matched?.tag || "Video Tuyển Chọn",
+          tagTheme: "green",
+          seriesId: matched?.seriesId,
+          seriesSlug: matched?.seriesSlug,
+          seriesName: rec.seriesTitle || matched?.seriesName,
+          knownWordsCount: rec.knownVocabularyCount,
+          newWordsCount: rec.newVocabularyCount,
+          knownRatio: rec.knownRatio,
+          comprehensibilityScore: rec.comprehensibilityScore,
+          recommendationReason: rec.recommendationReason,
+          isCurator: true,
+          description: matched?.description || rec.recommendationReason,
+        };
+      });
+    }
+
+    return allAvailableVideos.slice(0, 12);
+  }, [krashenRecommendations, allAvailableVideos]);
 
   // Nhóm các phần hiển thị: Video Tuyển Chọn (theo từng Series) và Video của tôi
   const filteredSections = useMemo(() => {
@@ -735,7 +745,7 @@ export default function VideoDiscoveryPage() {
       {/* 3. Video đề xuất dựa trên sở thích của bạn */}
       <HeroFeaturedSection
         part="recommended"
-        isLoading={isLoading || isVideoLoading}
+        isLoading={isLoading || isVideoLoading || isRecLoading}
         recommendedVideos={dynamicRecommendedVideos}
       />
 
@@ -753,7 +763,7 @@ export default function VideoDiscoveryPage() {
       />
 
       {/* 7. Discovery Sections (Nhập môn, Ngữ pháp & Đọc, Nghe & Media, Playlist) */}
-      <div className="space-y-10 pt-2">
+      <div id="video-catalog-sections" className="space-y-10 pt-2">
         {isVideoLoading && filteredSections.length === 0 ? (
           <>
             <VideoSectionSkeleton />

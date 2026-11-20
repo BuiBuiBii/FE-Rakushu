@@ -11,9 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Film,
-  Flag,
 } from "lucide-react";
-import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 import {
   ImmersionFlashcard,
   ImmersionSentenceToken,
@@ -291,7 +289,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   const [playbackSpeed, setPlaybackSpeed] = useState<"0.75x" | "1.0x">("1.0x");
   const [isMuted, setIsMuted] = useState(false);
   const [isLoopEnabled, setIsLoopEnabled] = useState(false);
-  const [isReportOpen, setIsReportOpen] = useState(false);
   const [showGrammarTip, setShowGrammarTip] = useState(false);
   const [progressPercent, setProgressPercent] = useState(0);
   const [currentSec, setCurrentSec] = useState<number>(0);
@@ -738,17 +735,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row gap-3 lg:h-full overflow-visible lg:overflow-hidden">
       {/* Cột giữa: Thẻ từ vựng chính + Trình phát Video + Câu ngữ cảnh & Đánh giá SM-2 */}
       <div className="relative flex-1 min-w-0 lg:h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:px-4 sm:py-3 shadow-xs flex flex-col justify-between gap-2 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
-        {/* Nút Báo cáo ở góc trên bên phải thẻ Flashcard */}
-        <button
-          type="button"
-          onClick={() => setIsReportOpen(true)}
-          className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-10"
-          title="Báo cáo lỗi thẻ Flashcard này"
-          aria-label="Báo cáo lỗi thẻ Flashcard"
-        >
-          <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
-        </button>
-
         {/* 1. Word Header (Centered) - Cố định chiều cao shrink-0 */}
         <div className="text-center space-y-0.5 shrink-0">
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
@@ -1296,23 +1282,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </aside>
 
-      {/* Modal Báo cáo vấn đề Thẻ Flashcard đồng bộ hệ thống */}
-      <LearnerReportModal
-        isOpen={isReportOpen}
-        onClose={() => setIsReportOpen(false)}
-        targetType="flashcard"
-        videoId={activeClip.videoUrl}
-        videoTitle={activeClip.videoTitle || card.videoTitle}
-        timestampStr={activeClip.timestamp || card.timestamp}
-        flashcard={{
-          id: card.id,
-          word: card.word,
-          reading: card.reading,
-          meaning: card.meaning,
-          sentenceJp: activeClip.subtitleJp || card.subtitleJp,
-          sentenceVi: activeClip.sentenceVi || card.sentenceVi,
-        }}
-      />
     </div>
   );
 };
