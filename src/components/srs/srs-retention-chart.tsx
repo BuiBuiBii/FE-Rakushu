@@ -97,27 +97,27 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
     }
     gridValues = gridVals;
   } else {
-    // interval (Khoảng cách ôn tập - chia mốc đều đặn theo số nguyên, không làm tròn lệch)
-    minVal = 0;
-    const maxDay = Math.max(1, ...points.map((p) => p.score));
+    // interval (Khoảng cách ôn tập - bắt đầu từ mốc tối thiểu 1d, loại bỏ hoàn toàn mốc 0d)
+    minVal = 1;
+    const maxDay = Math.max(1, ...points.map((p) => Math.max(1, p.score)));
     let ceiling = 7;
     let step = 1;
 
     if (maxDay <= 7) {
       ceiling = 7;
-      step = 1; // 7, 6, 5, 4, 3, 2, 1, 0 (mỗi mốc cách nhau đúng 1 ngày)
+      step = 1; // 7, 6, 5, 4, 3, 2, 1 (mỗi mốc cách nhau đúng 1 ngày, dừng ở 1d)
     } else if (maxDay <= 14) {
       ceiling = 14;
-      step = 2; // 14, 12, 10, 8, 6, 4, 2, 0 (cách nhau 2 ngày)
+      step = 3; // 14, 10, 7, 4, 1
     } else if (maxDay <= 30) {
       ceiling = 30;
-      step = 5; // 30, 25, 20, 15, 10, 5, 0 (cách nhau 5 ngày)
+      step = 5; // 30, 25, 20, 15, 10, 5, 1
     } else if (maxDay <= 60) {
       ceiling = 60;
-      step = 10; // 60, 50, 40, 30, 20, 10, 0 (cách nhau 10 ngày)
+      step = 10; // 60, 50, 40, 30, 20, 10, 1
     } else if (maxDay <= 120) {
       ceiling = 120;
-      step = 20; // 120, 100, 80, 60, 40, 20, 0 (cách nhau 20 ngày)
+      step = 20; // 120, 100, 80, 60, 40, 20, 1
     } else {
       step = 50;
       ceiling = Math.ceil(maxDay / 50) * 50;
@@ -126,8 +126,15 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
     maxVal = ceiling;
     unitLabel = "d";
     const gridVals: number[] = [];
-    for (let v = ceiling; v >= 0; v -= step) {
-      gridVals.push(v);
+    if (maxDay > 7 && maxDay <= 14) {
+      gridVals.push(14, 10, 7, 4, 1);
+    } else {
+      for (let v = ceiling; v >= 1; v -= step) {
+        gridVals.push(v);
+      }
+      if (!gridVals.includes(1)) {
+        gridVals.push(1);
+      }
     }
     gridValues = gridVals;
   }
@@ -202,8 +209,10 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
           </linearGradient>
         </defs>
 
-        {/* Đường lưới ngang theo metric */}
-        {gridValues.map((val) => {
+        {/* Đường lưới ngang theo metric (Không hiển thị 0d khi metric là interval) */}
+        {gridValues
+          .filter((val) => !(metric === "interval" && val === 0))
+          .map((val) => {
           const ratio = (val - minVal) / valRange;
           const y = paddingTop + plotHeight - ratio * plotHeight;
           const isBenchmark =

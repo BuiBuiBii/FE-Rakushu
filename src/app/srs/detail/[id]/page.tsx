@@ -364,7 +364,7 @@ export default function SrsWordDetailPage() {
       let score = 0;
       let displayValue = "";
       if (chartMetric === "interval") {
-        score = ev.newIntervalDays;
+        score = Math.max(1, ev.newIntervalDays || 1);
         displayValue = `${score}d`;
       } else if (chartMetric === "repetition") {
         score = ev.repetitions ?? 0;
