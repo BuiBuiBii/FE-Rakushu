@@ -23,6 +23,7 @@ import {
   LogIn,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   Sparkles,
   Trophy,
@@ -33,6 +34,10 @@ import {
 import { cn } from "@/lib/utils";
 import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  getVideoMediaInfo,
+  resolveVideoIdFromLesson,
+} from "@/services/video-thumbnail-service";
 import type {
   FlashcardSessionDto,
   FlashcardSessionPaginatedList,
@@ -608,18 +613,117 @@ function formatHistoryMediaSeconds(seconds: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+/**
+ * Kiểm tra nhanh xem S3 Presigned URL có bị hết hạn hay không bằng cách parse X-Amz-Date và X-Amz-Expires
+ */
+function isS3PresignedUrlExpired(url?: string | null): boolean {
+  if (!url || typeof url !== "string") return false;
+  if (!url.includes("X-Amz-Expires") || !url.includes("X-Amz-Date")) return false;
+  const matchDate = url.match(/X-Amz-Date=(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/);
+  const matchExp = url.match(/X-Amz-Expires=(\d+)/);
+  if (matchDate && matchExp) {
+    const [, y, m, d, h, min, s] = matchDate;
+    const signedAt = Date.UTC(+y, +m - 1, +d, +h, +min, +s);
+    const expiresSeconds = parseInt(matchExp[1], 10);
+    const expiresAt = signedAt + expiresSeconds * 1000;
+    // Coi như hết hạn nếu thời gian hiện tại đã vượt quá hoặc còn dưới 30 giây
+    return Date.now() >= expiresAt - 30000;
+  }
+  return false;
+}
+
+/**
+ * Tự động làm mới Presigned URL từ Backend khi URL lưu trong DB từ quá khứ bị hết hạn
+ */
+async function resolveFreshMediaUrl(
+  mediaUrl: string,
+  savedItemId?: string | null,
+  targetWord?: string | null,
+  savedItems?: SrsItemDto[]
+): Promise<string | null> {
+  if (!mediaUrl) return null;
+
+  // 1. Thử phân giải videoId trực tiếp từ URL hoặc tiêu đề bài học (vd: 第6課 -> 52000000-0000-0000-0000-000000000006)
+  const vidFromLesson = resolveVideoIdFromLesson({ videoUrl: mediaUrl });
+  if (vidFromLesson) {
+    try {
+      const mediaInfo = await getVideoMediaInfo(vidFromLesson);
+      if (mediaInfo.videoUrl && !isS3PresignedUrlExpired(mediaInfo.videoUrl)) {
+        return mediaInfo.videoUrl;
+      }
+    } catch {}
+  }
+
+  // 2. Thử đối chiếu qua savedItemId trong userSavedItems đã nạp sẵn
+  if (savedItems && savedItems.length > 0) {
+    const matched =
+      (savedItemId ? savedItems.find((s) => s.id === savedItemId) : undefined) ??
+      (targetWord ? savedItems.find((s) => s.expression === targetWord) : undefined);
+
+    if (matched?.videoContexts && matched.videoContexts.length > 0) {
+      const firstCtx = matched.videoContexts[0];
+      if (firstCtx.videoUrl && !isS3PresignedUrlExpired(firstCtx.videoUrl)) {
+        return firstCtx.videoUrl;
+      }
+      const vid = firstCtx.videoId || resolveVideoIdFromLesson(firstCtx);
+      if (vid) {
+        try {
+          const mediaInfo = await getVideoMediaInfo(vid);
+          if (mediaInfo.videoUrl && !isS3PresignedUrlExpired(mediaInfo.videoUrl)) {
+            return mediaInfo.videoUrl;
+          }
+        } catch {}
+      }
+    }
+  }
+
+  // 3. Fallback: gọi trực tiếp GET /api/srs/saved-items/{savedItemId} từ Backend để lấy videoContexts mới nhất
+  if (savedItemId) {
+    try {
+      const freshItem = await srsApi.getSavedItemById(savedItemId);
+      if (freshItem?.videoContexts && freshItem.videoContexts.length > 0) {
+        const firstCtx = freshItem.videoContexts[0];
+        if (firstCtx.videoUrl && !isS3PresignedUrlExpired(firstCtx.videoUrl)) {
+          return firstCtx.videoUrl;
+        }
+        const vid = firstCtx.videoId || resolveVideoIdFromLesson(firstCtx);
+        if (vid) {
+          const mediaInfo = await getVideoMediaInfo(vid);
+          if (mediaInfo.videoUrl && !isS3PresignedUrlExpired(mediaInfo.videoUrl)) {
+            return mediaInfo.videoUrl;
+          }
+        }
+      }
+    } catch {}
+  }
+
+  return null;
+}
+
 function QuestionAudioPlayer({
   src,
   startTime,
   endTime,
   onPlay,
+  savedItemId,
+  targetWord,
+  savedItems,
 }: {
   src: string;
   startTime?: number | null;
   endTime?: number | null;
   onPlay?: (element: HTMLMediaElement) => void;
+  savedItemId?: string | null;
+  targetWord?: string | null;
+  savedItems?: SrsItemDto[];
 }) {
   const audioRef = useRef<HTMLVideoElement | null>(null);
+  const [activeSrc, setActiveSrc] = useState<string>(() =>
+    isS3PresignedUrlExpired(src) ? "" : src
+  );
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(() =>
+    isS3PresignedUrlExpired(src)
+  );
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
@@ -628,9 +732,35 @@ function QuestionAudioPlayer({
 
   const startSec = startTime ?? 0;
   const rawEndSec = endTime ?? (startTime != null ? startTime + 5 : null);
-  // Bổ sung đệm đuôi 0.45s để audio phát trọn vẹn ngữ âm cuối câu
   const AUDIO_TAIL_PADDING = 0.45;
-  const effectiveEnd = rawEndSec != null ? rawEndSec + AUDIO_TAIL_PADDING : null;
+  const effectiveEnd =
+    rawEndSec != null ? rawEndSec + AUDIO_TAIL_PADDING : null;
+
+  const refreshUrl = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const freshUrl = await resolveFreshMediaUrl(
+        src,
+        savedItemId,
+        targetWord,
+        savedItems
+      );
+      if (freshUrl) setActiveSrc(freshUrl);
+    } catch {
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [src, savedItemId, targetWord, savedItems]);
+
+  useEffect(() => {
+    if (isS3PresignedUrlExpired(src)) {
+      setActiveSrc("");
+      void refreshUrl();
+    } else {
+      setActiveSrc(src);
+      setIsRefreshing(false);
+    }
+  }, [src, refreshUrl]);
 
   useEffect(() => {
     return () => {
@@ -643,7 +773,10 @@ function QuestionAudioPlayer({
     if (!audioRef.current) return;
     const player = audioRef.current;
 
-    if (effectiveEnd != null && (player.currentTime >= effectiveEnd || player.ended)) {
+    if (
+      effectiveEnd != null &&
+      (player.currentTime >= effectiveEnd || player.ended)
+    ) {
       player.pause();
       setIsPlaying(false);
       setIsBuffering(false);
@@ -679,6 +812,7 @@ function QuestionAudioPlayer({
   };
 
   const handleTogglePlay = () => {
+    if (isRefreshing) return;
     if (!audioRef.current) return;
     const player = audioRef.current;
 
@@ -687,7 +821,7 @@ function QuestionAudioPlayer({
       resetTimerRef.current = null;
     }
 
-    if (isPlaying) {
+    if (isPlaying || !player.paused) {
       player.pause();
       setIsPlaying(false);
       setIsBuffering(false);
@@ -702,6 +836,7 @@ function QuestionAudioPlayer({
       setProgress(0);
     }
 
+    setIsBuffering(true);
     player.playbackRate = speed;
     player
       .play()
@@ -713,6 +848,9 @@ function QuestionAudioPlayer({
       .catch(() => {
         setIsPlaying(false);
         setIsBuffering(false);
+        if (isS3PresignedUrlExpired(activeSrc)) {
+          void refreshUrl();
+        }
       });
   };
 
@@ -727,6 +865,15 @@ function QuestionAudioPlayer({
     }
   };
 
+  const handleAudioError = () => {
+    if (!isRefreshing && activeSrc) {
+      void refreshUrl();
+    } else {
+      setIsBuffering(false);
+      setIsPlaying(false);
+    }
+  };
+
   return (
     <div
       className={cn(
@@ -737,23 +884,35 @@ function QuestionAudioPlayer({
       )}
     >
       {/* HTML5 video element ẩn dùng để phát trực tiếp cả MP4 video và file Audio mà không bị lỗi container */}
-      <video
-        ref={audioRef}
-        src={src}
-        preload="auto"
-        playsInline
-        className="hidden"
-        onLoadedMetadata={() => {
-          if (audioRef.current) {
-            audioRef.current.currentTime = startSec;
-          }
-        }}
-        onCanPlay={() => setIsBuffering(false)}
-        onWaiting={() => setIsBuffering(true)}
-        onPlaying={() => setIsBuffering(false)}
-        onTimeUpdate={handleTimeUpdate}
-        onEnded={handleEnded}
-      />
+      {activeSrc ? (
+        <video
+          key={activeSrc}
+          ref={audioRef}
+          src={activeSrc}
+          preload="metadata"
+          playsInline
+          className="hidden"
+          onLoadedMetadata={() => {
+            if (audioRef.current) {
+              audioRef.current.currentTime = startSec;
+              audioRef.current.playbackRate = speed;
+            }
+            setIsBuffering(false);
+          }}
+          onCanPlay={() => setIsBuffering(false)}
+          onSeeked={() => setIsBuffering(false)}
+          onWaiting={() => setIsBuffering(true)}
+          onPlaying={() => {
+            setIsBuffering(false);
+            setIsPlaying(true);
+          }}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onTimeUpdate={handleTimeUpdate}
+          onEnded={handleEnded}
+          onError={handleAudioError}
+        />
+      ) : null}
 
       {/* Controls row */}
       <div className="flex items-center gap-3">
@@ -761,16 +920,10 @@ function QuestionAudioPlayer({
         <button
           type="button"
           onClick={handleTogglePlay}
-          disabled={isBuffering}
-          className={cn(
-            "w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center transition-transform active:scale-95 shadow-md cursor-pointer shrink-0",
-            isPlaying
-              ? "bg-[#5B8267] text-white animate-pulse"
-              : "bg-[#5B8267] hover:bg-[#4a6b54] text-white"
-          )}
-          title={isPlaying ? "Tạm dừng" : "Phát phân đoạn"}
+          className="w-11 h-11 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] text-white flex items-center justify-center shrink-0 shadow-sm transition-transform active:scale-95 cursor-pointer"
+          title={isPlaying ? "Tạm dừng" : "Phát âm thanh"}
         >
-          {isBuffering ? (
+          {isRefreshing || isBuffering ? (
             <Loader2 className="w-5 h-5 animate-spin" />
           ) : isPlaying ? (
             <Pause className="w-5 h-5 fill-current" />
@@ -779,39 +932,34 @@ function QuestionAudioPlayer({
           )}
         </button>
 
-        {/* Thanh Tiến Trình (Progress Bar mượt mà, có thể click tua) */}
-        <div className="flex-1 flex flex-col justify-center min-w-0">
+        {/* Cụm thanh tiến trình & Thời gian */}
+        <div className="flex-1 space-y-1.5 min-w-0">
           <div
             onClick={handleSeek}
-            className="group/seek h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative border border-slate-200/80 dark:border-slate-700/80 cursor-pointer flex items-center p-0.5 select-none"
-            title="Click để tua đến đoạn cần nghe"
+            className="h-2 w-full bg-slate-200 dark:bg-slate-700 rounded-full cursor-pointer overflow-hidden relative"
+            title="Tua đến vị trí"
           >
             <div
               style={{ width: `${progress}%` }}
-              className="h-full rounded-full bg-[#5B8267] transition-all duration-75 ease-linear shadow-xs relative"
+              className="h-full bg-[#5B8267] rounded-full transition-all duration-100 ease-linear"
             />
           </div>
+          <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            <span>
+              {formatHistoryMediaSeconds(
+                audioRef.current ? Math.max(0, audioRef.current.currentTime - startSec) : 0
+              )}
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                Đoạn: {formatHistoryMediaSeconds(startSec)} - {formatHistoryMediaSeconds(rawEndSec ?? startSec + 5)}
+              </span>
+              <span>
+                {rawEndSec != null ? formatHistoryMediaSeconds(rawEndSec - startSec) : "--:--"}
+              </span>
+            </div>
+          </div>
         </div>
-
-        {/* Nút chỉnh tốc độ (1.0x / 0.75x) */}
-        <button
-          type="button"
-          onClick={() => {
-            const next = speed === 1.0 ? 0.75 : 1.0;
-            setSpeed(next);
-            if (audioRef.current) audioRef.current.playbackRate = next;
-          }}
-          className={cn(
-            "px-2.5 py-1 rounded-xl text-xs font-bold font-mono border transition-colors cursor-pointer flex items-center gap-1 shrink-0",
-            speed === 0.75
-              ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700"
-              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]"
-          )}
-          title="Đổi tốc độ nghe (1.0x / 0.75x)"
-        >
-          <Gauge className="w-3.5 h-3.5 text-[#5B8267]" />
-          <span>{speed}x</span>
-        </button>
       </div>
     </div>
   );
@@ -822,12 +970,25 @@ function QuestionVideoPlayer({
   startTime,
   endTime,
   onPlay,
+  savedItemId,
+  targetWord,
+  savedItems,
 }: {
   src: string;
   startTime?: number | null;
   endTime?: number | null;
   onPlay?: (element: HTMLMediaElement) => void;
+  savedItemId?: string | null;
+  targetWord?: string | null;
+  savedItems?: SrsItemDto[];
 }) {
+  const [activeSrc, setActiveSrc] = useState<string>(() =>
+    isS3PresignedUrlExpired(src) ? "" : src
+  );
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(() =>
+    isS3PresignedUrlExpired(src)
+  );
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
@@ -837,7 +998,43 @@ function QuestionVideoPlayer({
   const startSec = startTime ?? 0;
   const rawEndSec = endTime ?? (startTime != null ? startTime + 5 : null);
   const AUDIO_TAIL_PADDING = 0.45;
-  const effectiveEnd = rawEndSec != null ? rawEndSec + AUDIO_TAIL_PADDING : null;
+  const effectiveEnd =
+    rawEndSec != null ? rawEndSec + AUDIO_TAIL_PADDING : null;
+
+  // Tự động phát hiện và làm mới Presigned URL S3 bị hết hạn
+  const refreshUrl = useCallback(async () => {
+    setIsRefreshing(true);
+    setLoadError(null);
+    try {
+      const freshUrl = await resolveFreshMediaUrl(
+        src,
+        savedItemId,
+        targetWord,
+        savedItems
+      );
+      if (freshUrl) {
+        setActiveSrc(freshUrl);
+        setLoadError(null);
+      } else {
+        setLoadError("Không thể làm mới đường dẫn video.");
+      }
+    } catch {
+      setLoadError("Lỗi kết nối khi tải video.");
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [src, savedItemId, targetWord, savedItems]);
+
+  useEffect(() => {
+    if (isS3PresignedUrlExpired(src)) {
+      setActiveSrc("");
+      void refreshUrl();
+    } else {
+      setActiveSrc(src);
+      setLoadError(null);
+      setIsRefreshing(false);
+    }
+  }, [src, refreshUrl]);
 
   useEffect(() => {
     return () => {
@@ -850,7 +1047,10 @@ function QuestionVideoPlayer({
     if (!videoRef.current) return;
     const player = videoRef.current;
 
-    if (effectiveEnd != null && (player.currentTime >= effectiveEnd || player.ended)) {
+    if (
+      effectiveEnd != null &&
+      (player.currentTime >= effectiveEnd || player.ended)
+    ) {
       player.pause();
       setIsPlaying(false);
       setIsBuffering(false);
@@ -873,6 +1073,11 @@ function QuestionVideoPlayer({
   };
 
   const handleTogglePlay = () => {
+    if (isRefreshing) return;
+    if (loadError) {
+      void refreshUrl();
+      return;
+    }
     if (!videoRef.current) return;
     const player = videoRef.current;
 
@@ -881,7 +1086,7 @@ function QuestionVideoPlayer({
       resetTimerRef.current = null;
     }
 
-    if (isPlaying) {
+    if (isPlaying || !player.paused) {
       player.pause();
       setIsPlaying(false);
       setIsBuffering(false);
@@ -896,6 +1101,7 @@ function QuestionVideoPlayer({
       setProgress(0);
     }
 
+    setIsBuffering(true);
     player
       .play()
       .then(() => {
@@ -903,9 +1109,13 @@ function QuestionVideoPlayer({
         setIsBuffering(false);
         onPlay?.(player);
       })
-      .catch(() => {
+      .catch((err) => {
+        console.warn("Video play error:", err);
         setIsPlaying(false);
         setIsBuffering(false);
+        if (isS3PresignedUrlExpired(activeSrc)) {
+          void refreshUrl();
+        }
       });
   };
 
@@ -917,6 +1127,7 @@ function QuestionVideoPlayer({
     if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
     player.currentTime = startSec;
     setProgress(0);
+    setIsBuffering(true);
 
     player
       .play()
@@ -931,28 +1142,56 @@ function QuestionVideoPlayer({
       });
   };
 
+  const handleVideoError = () => {
+    if (!isRefreshing && activeSrc) {
+      void refreshUrl();
+    } else {
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setLoadError("Không thể tải video phân đoạn này.");
+    }
+  };
+
   return (
     <div className="relative w-full max-w-xl mx-auto rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-slate-800 aspect-video shadow-md flex items-center justify-center select-none group/vid">
-      <video
-        ref={videoRef}
-        preload="auto"
-        playsInline
-        src={src}
-        className="w-full h-full object-contain"
-        onLoadedMetadata={() => {
-          if (videoRef.current) {
-            videoRef.current.currentTime = startSec;
-          }
-        }}
-        onWaiting={() => setIsBuffering(true)}
-        onCanPlay={() => setIsBuffering(false)}
-        onPlaying={() => setIsBuffering(false)}
-        onTimeUpdate={handleTimeUpdate}
-        onEnded={() => {
-          setIsPlaying(false);
-          setIsBuffering(false);
-        }}
-      />
+      {activeSrc ? (
+        <video
+          key={activeSrc}
+          ref={videoRef}
+          preload="metadata"
+          playsInline
+          src={activeSrc}
+          className="w-full h-full object-contain"
+          onLoadedMetadata={() => {
+            if (videoRef.current && startSec > 0) {
+              videoRef.current.currentTime = startSec;
+            }
+            setIsBuffering(false);
+            setLoadError(null);
+          }}
+          onWaiting={() => setIsBuffering(true)}
+          onCanPlay={() => {
+            setIsBuffering(false);
+            setLoadError(null);
+          }}
+          onSeeked={() => {
+            setIsBuffering(false);
+          }}
+          onPlaying={() => {
+            setIsBuffering(false);
+            setIsPlaying(true);
+            setLoadError(null);
+          }}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onTimeUpdate={handleTimeUpdate}
+          onEnded={() => {
+            setIsPlaying(false);
+            setIsBuffering(false);
+          }}
+          onError={handleVideoError}
+        />
+      ) : null}
 
       {/* Overlay click to play/pause */}
       <div
@@ -962,10 +1201,18 @@ function QuestionVideoPlayer({
         <button
           type="button"
           className="w-12 h-12 rounded-full bg-[#5B8267]/90 hover:bg-[#5B8267] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 cursor-pointer"
-          title={isPlaying ? "Tạm dừng video" : "Phát phân đoạn video"}
+          title={
+            loadError
+              ? "Bấm để tải lại video"
+              : isPlaying
+              ? "Tạm dừng video"
+              : "Phát phân đoạn video"
+          }
         >
-          {isBuffering ? (
+          {isRefreshing || isBuffering ? (
             <Loader2 className="w-5 h-5 animate-spin" />
+          ) : loadError ? (
+            <RotateCcw className="w-5 h-5 text-amber-300" />
           ) : isPlaying ? (
             <Pause className="w-5 h-5 fill-current" />
           ) : (
@@ -977,10 +1224,18 @@ function QuestionVideoPlayer({
       {/* Top Header Badge */}
       {rawEndSec != null && (
         <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-2 bg-black/75 backdrop-blur-xs px-2.5 py-1 rounded-xl border border-white/10 text-white shadow-sm pointer-events-auto">
-          <span className="text-[10px] font-bold text-emerald-400">Phân đoạn video:</span>
-          <span className="text-[10px] font-mono text-slate-200">
-            {formatHistoryMediaSeconds(startSec)} - {formatHistoryMediaSeconds(rawEndSec)}
+          <span className="text-[10px] font-bold text-emerald-400">
+            Phân đoạn video:
           </span>
+          <span className="text-[10px] font-mono text-slate-200">
+            {formatHistoryMediaSeconds(startSec)} -{" "}
+            {formatHistoryMediaSeconds(rawEndSec)}
+          </span>
+          {loadError && (
+            <span className="text-[9.5px] text-amber-300 font-semibold flex items-center gap-1">
+              • Đang dùng nguồn dự phòng
+            </span>
+          )}
         </div>
       )}
 
@@ -1003,7 +1258,9 @@ function QuestionVideoPlayer({
             <RotateCcw className="w-2.5 h-2.5 text-emerald-300" />
             <span>Phát lại đoạn</span>
           </button>
-          <span>{rawEndSec != null ? formatHistoryMediaSeconds(rawEndSec) : ""}</span>
+          <span>
+            {rawEndSec != null ? formatHistoryMediaSeconds(rawEndSec) : ""}
+          </span>
         </div>
       </div>
     </div>
@@ -1014,7 +1271,10 @@ function renderQuestionMedia(
   mediaType?: string | null,
   mediaUrl?: string | null,
   onPlay?: (element: HTMLMediaElement) => void,
-  mediaMetadata?: QuestionMediaMetadataDto | null
+  mediaMetadata?: QuestionMediaMetadataDto | null,
+  savedItemId?: string | null,
+  targetWord?: string | null,
+  savedItems?: SrsItemDto[]
 ) {
   if (!mediaUrl) return null;
   const upperType = (mediaType || "").toUpperCase();
@@ -1040,6 +1300,9 @@ function renderQuestionMedia(
         startTime={startTime}
         endTime={endTime}
         onPlay={onPlay}
+        savedItemId={savedItemId}
+        targetWord={targetWord ?? mediaMetadata?.targetWord}
+        savedItems={savedItems}
       />
     );
   }
@@ -1054,6 +1317,9 @@ function renderQuestionMedia(
         startTime={startTime}
         endTime={endTime}
         onPlay={onPlay}
+        savedItemId={savedItemId}
+        targetWord={targetWord ?? mediaMetadata?.targetWord}
+        savedItems={savedItems}
       />
     );
   }
@@ -1074,6 +1340,7 @@ function renderQuestionMedia(
 
   return null;
 }
+
 
 function getRatingBadge(rating?: string | null) {
   switch (rating) {
@@ -2435,12 +2702,7 @@ function SrsHistoryPageContent() {
                           );
                           const hasChoices =
                             Array.isArray(ans.choices) && ans.choices.length > 0;
-                          const mediaNode = renderQuestionMedia(
-                            ans.mediaType,
-                            ans.mediaUrl,
-                            handleMediaPlay,
-                            ans.mediaMetadata
-                          );
+                          const mediaNode = renderQuestionMedia(ans.mediaType, ans.mediaUrl, handleMediaPlay, ans.mediaMetadata, ans.savedItemId, ans.mediaMetadata?.targetWord, userSavedItems);
 
                           const cardBorderClass = ans.isUnanswered
                             ? "border-slate-200/90 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40"
@@ -2728,12 +2990,7 @@ function SrsHistoryPageContent() {
                               </p>
                               {q.mediaUrl && (
                                 <div className="pt-1">
-                                  {renderQuestionMedia(
-                                    q.mediaType,
-                                    q.mediaUrl,
-                                    handleMediaPlay,
-                                    q.mediaMetadata
-                                  )}
+                                  {renderQuestionMedia(q.mediaType, q.mediaUrl, handleMediaPlay, q.mediaMetadata, q.savedItemId, q.mediaMetadata?.targetWord, userSavedItems)}
                                 </div>
                               )}
                               <div className="rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-3 py-2 text-xs">
