@@ -9,7 +9,6 @@ import {
   Clock,
   Flame,
   Play,
-  RotateCcw,
   TrendingUp,
   Video,
   Volume2,
@@ -82,8 +81,8 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
     }
   }, [item.id]);
 
-  const handleFlipToChart = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleFlipToChart = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
     setIsFlipped(true);
     onFlipChange?.(true);
     if (!hasFetchedSchedule && !isLoadingSchedule) {
@@ -91,8 +90,8 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
     }
   };
 
-  const handleFlipToFront = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleFlipToFront = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
     setIsFlipped(false);
     onFlipChange?.(false);
     setActivePointIndex(null);
@@ -294,17 +293,18 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
       >
         {/* ═══════════════ MẶT TRƯỚC: THẺ SPOTLIGHT 1 TỪ TRỌNG TÂM ═══════════════ */}
         <div
-          onClick={() => onToggleSelect(item.id)}
+          onClick={handleFlipToChart}
+          title="Bấm vào thẻ để lật xem biểu đồ"
           style={{ backfaceVisibility: "hidden" }}
           className={cn(
-            "relative w-full h-full min-w-0 rounded-2xl border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer shadow-2xs hover:shadow-md group overflow-hidden",
+            "relative w-full h-full min-w-0 rounded-2xl border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer shadow-2xs hover:shadow-md group overflow-hidden select-none",
             isSelected
               ? "!border-[#5B8267] dark:!border-emerald-500 bg-[#5B8267]/5 dark:bg-emerald-950/20 shadow-xs"
               : borderTheme,
             isFlipped ? "pointer-events-none" : "pointer-events-auto"
           )}
         >
-          {/* Hàng Đỉnh: Checkbox (trái) + Badge hạn ôn (phải) */}
+          {/* Hàng Đỉnh: Ô Checkbox chọn từ (trái) + Badge hạn ôn (phải) */}
           <div className="flex items-center justify-between gap-2 shrink-0">
             <button
               type="button"
@@ -312,20 +312,25 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                 e.stopPropagation();
                 onToggleSelect(item.id);
               }}
-              className="inline-flex items-center gap-2 cursor-pointer group/chk"
-              title={isSelected ? "Bỏ chọn từ này" : "Chọn từ này để ôn tập"}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border transition-all cursor-pointer group/chk",
+                isSelected
+                  ? "bg-[#5B8267]/15 border-[#5B8267]/60 text-[#5B8267] dark:text-emerald-400 font-bold shadow-2xs"
+                  : "bg-white/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-[#5B8267]"
+              )}
+              title={isSelected ? "Bỏ chọn từ này" : "Bấm vào ô này để chọn ôn từ vựng"}
             >
               <span
                 className={cn(
-                  "w-4 h-4 rounded flex items-center justify-center transition-colors shrink-0",
+                  "w-3.5 h-3.5 rounded flex items-center justify-center transition-colors shrink-0",
                   isSelected
-                    ? "bg-[#5B8267] text-white border border-[#5B8267]"
+                    ? "bg-[#5B8267] text-white"
                     : "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover/chk:border-[#5B8267]"
                 )}
               >
-                {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
               </span>
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] font-semibold">
                 {isSelected ? "Đã chọn ôn" : "Chọn để ôn"}
               </span>
             </button>
@@ -463,17 +468,18 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
 
         {/* ═══════════════ MẶT SAU: BIỂU ĐỒ TIẾN TRÌNH GHI NHỚ (COPY TỪ CHI TIẾT) ═══════════════ */}
         <div
-          onClick={(e) => e.stopPropagation()}
+          onClick={handleFlipToFront}
+          title="Bấm vào thẻ để lật lại mặt trước"
           style={{
             backfaceVisibility: "hidden",
             transform: "rotateY(180deg)",
           }}
           className={cn(
-            "absolute inset-0 w-full h-full min-w-0 rounded-2xl border-2 border-[#5B8267]/50 dark:border-emerald-700/80 bg-white dark:bg-slate-900 p-3 flex flex-col justify-between gap-2 overflow-hidden shadow-sm",
+            "absolute inset-0 w-full h-full min-w-0 rounded-2xl border-2 border-[#5B8267]/50 dark:border-emerald-700/80 bg-white dark:bg-slate-900 p-3 flex flex-col justify-between gap-2 overflow-hidden shadow-sm cursor-pointer select-none",
             isFlipped ? "pointer-events-auto" : "pointer-events-none"
           )}
         >
-          {/* Header mặt sau: Từ vựng + 3 tab metric + Nút lật lại */}
+          {/* Header mặt sau: Từ vựng + 3 tab metric + Nút Chi tiết */}
           <div className="flex items-center justify-between gap-1.5 shrink-0 flex-wrap">
             <div className="flex items-center gap-1.5 min-w-0">
               <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -488,7 +494,10 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <div className="inline-flex items-center gap-0.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 text-[9.5px] font-bold">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-0.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 text-[9.5px] font-bold"
+              >
                 <button
                   type="button"
                   onClick={() => setChartMetric("interval")}
@@ -542,16 +551,6 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                 <Activity className="w-3 h-3" />
                 <span>Chi tiết ➔</span>
               </Link>
-
-              <button
-                type="button"
-                onClick={handleFlipToFront}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold transition-colors cursor-pointer shrink-0"
-                title="Lật lại mặt trước"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Lật lại</span>
-              </button>
             </div>
           </div>
 
