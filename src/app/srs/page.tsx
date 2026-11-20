@@ -1828,8 +1828,22 @@ export default function SrsUnifiedHubPage() {
                             {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                           </button>
 
-                          {/* Badge trạng thái hạn ôn đưa lên góc trên bên phải */}
-                          {statusBadge}
+                          {/* Badge số lần nghe lặp lại (Case 2) + Badge trạng thái hạn ôn góc trên bên phải */}
+                          <div className="flex items-center gap-1 shrink-0">
+                            {typeof item.recentEncounterCount === "number" && item.recentEncounterCount > 0 && (
+                              <span
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0"
+                                title={
+                                  item.recentEncounterCount >= 3
+                                    ? `Đã nghe ${item.recentEncounterCount} lần trong video 7 ngày qua — Hệ thống tự động củng cố/dời lịch ôn SRS`
+                                    : `Đã nghe ${item.recentEncounterCount} lần trong video 7 ngày qua`
+                                }
+                              >
+                                <span>🎧 {item.recentEncounterCount}x</span>
+                              </span>
+                            )}
+                            {statusBadge}
+                          </div>
                         </div>
 
                         {/* Thân Ngang: Chữ Kanji To + Loa + Nghĩa (Trái) & Video 16:9 (Phải) */}

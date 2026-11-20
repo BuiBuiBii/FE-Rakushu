@@ -294,6 +294,10 @@ function normalizeSrsItem(raw: any): SrsItemDto {
         : typeof raw.easeFactor === "number"
         ? raw.easeFactor
         : 2.5,
+    recentEncounterCount:
+      typeof raw.recentEncounterCount === "number"
+        ? raw.recentEncounterCount
+        : 0,
     videoContexts: normalizedVideoContexts,
   };
 }

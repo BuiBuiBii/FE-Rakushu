@@ -20,8 +20,9 @@ import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-un
 import toast, { Toaster } from "react-hot-toast";
 import { BelowSubtitleRecommendations } from "@/components/watch/below-subtitle-recommendations";
 import { cn } from "@/lib/utils";
-import { videoApi, speakerApi, transcriptSpeakerApi } from "@/api";
+import { videoApi, speakerApi, transcriptSpeakerApi, videoTrackingApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
+import { KrashenVideoRecommendationDto } from "@/types/video-tracking";
 import {
   fetchLearnerTranscript,
   mapLearnerTranscriptToSubtitleItems,
@@ -54,9 +55,13 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
   // Danh sách các video trong cùng chuỗi bài học (Series)
   const [seriesVideos, setSeriesVideos] = useState<LearnerVideoItem[]>([]);
-  // Danh sách các video có cùng thể loại nội dung (Content Category)
+  // Danh sách các video có cùng thể loại nội dung (Content Category fallback)
   const [categoryVideos, setCategoryVideos] = useState<LearnerVideoItem[]>([]);
+  // Danh sách video đề xuất cá nhân hóa theo năng lực (Case 3 API)
+  const [krashenRecommendations, setKrashenRecommendations] = useState<KrashenVideoRecommendationDto[]>([]);
   const [isRecommendationDismissed, setIsRecommendationDismissed] = useState<boolean>(false);
+  const [resumePromptSecond, setResumePromptSecond] = useState<number | null>(null);
+  const [resumeCoveragePercent, setResumeCoveragePercent] = useState<number>(0);
 
   const searchParams = useSearchParams();
   const initialTimeParam = searchParams?.get("t");
@@ -78,6 +83,34 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       }
     }
   }, [initialTimeParam]);
+
+  // Fetch watch progress from Backend for Resume support (GET /api/learning/videos/{videoId}/watch-progress)
+  useEffect(() => {
+    let isMounted = true;
+    if (!params.videoId || initialTimeParam) return;
+
+    videoTrackingApi
+      .getVideoWatchProgress(params.videoId)
+      .then((res) => {
+        if (!isMounted || !res) return;
+        if (res.lastWatchedSecond >= 3 && !res.isCompleted) {
+          setResumePromptSecond(res.lastWatchedSecond);
+          setResumeCoveragePercent(Math.round((res.completionRate || 0) * 100));
+        }
+      })
+      .catch(() => {
+        // Fallback to localStorage watchHistoryService if offline
+        const localItem = watchHistoryService.getByVideoId(params.videoId);
+        if (isMounted && localItem && localItem.lastPosition >= 3 && localItem.watchCoveragePercent < 95) {
+          setResumePromptSecond(localItem.lastPosition);
+          setResumeCoveragePercent(localItem.watchCoveragePercent);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [params.videoId, initialTimeParam]);
 
   // Fetch real video from backend API if available
   useEffect(() => {
@@ -149,12 +182,28 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     };
   }, [realVideo?.series?.id, realVideo?.series?.isActive]);
 
-  // Reset trạng thái đóng gợi ý khi đổi video
+  // Reset trạng thái đóng gợi ý & tải đề xuất video theo năng lực (Case 3 API) khi đổi video
   useEffect(() => {
     setIsRecommendationDismissed(false);
+    let isMounted = true;
+
+    videoTrackingApi
+      .getVideoRecommendations({ excludeVideoId: params.videoId, limit: 4 })
+      .then((res) => {
+        if (isMounted) {
+          setKrashenRecommendations(Array.isArray(res) ? res : []);
+        }
+      })
+      .catch(() => {
+        if (isMounted) setKrashenRecommendations([]);
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, [params.videoId]);
 
-  // Tải danh sách video đề xuất đa dạng các thể loại (Tối đa 4 video)
+  // Tải danh sách video đa dạng thể loại fallback (Tối đa 4 video)
   useEffect(() => {
     let isMounted = true;
 
@@ -544,37 +593,83 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     ) {
       const start = playbackSegmentStartRef.current;
       const end = lastPlaybackTimeRef.current;
+      const deltaSeconds = end - start;
+      const playbackRate = videoRef.current?.playbackRate || 1.0;
 
-      const unitsList = activeSubtitles.flatMap((sub) =>
-        (sub.tokens || [])
-          .filter((tok) => tok.meaningId || tok.jlpt || tok.meaning)
-          .map((tok) => ({
-            id: tok.id || `${tok.kanji}-${sub.timeInSeconds}`,
-            expression: tok.kanji,
-            reading: tok.furigana,
-            meaningVi: tok.meaning || sub.vietnamese,
-            jlptLevel: tok.jlpt || "N3",
-            pos: tok.partOfSpeech,
-            startTime: sub.timeInSeconds,
-            endTime: sub.timeInSeconds + (sub.durationInSeconds || 4),
-            cueText: sub.japanese,
-          }))
-      );
+      // Dwell Guard (>= 1.5s continuous playback): discard rapid clicks/scrubs from vocabulary encounter scanning
+      if (deltaSeconds >= 1.5) {
+        const unitsList = activeSubtitles.flatMap((sub) =>
+          (sub.tokens || [])
+            .filter((tok) => tok.meaningId || tok.jlpt || tok.meaning)
+            .map((tok) => ({
+              id: tok.id || `${tok.kanji}-${sub.timeInSeconds}`,
+              expression: tok.kanji,
+              reading: tok.furigana,
+              meaningVi: tok.meaning || sub.vietnamese,
+              jlptLevel: tok.jlpt || "N3",
+              pos: tok.partOfSpeech,
+              startTime: sub.timeInSeconds,
+              endTime: sub.timeInSeconds + (sub.durationInSeconds || 4),
+              cueText: sub.japanese,
+            }))
+        );
 
-      watchHistoryService.recordPlayback({
-        videoId: params.videoId,
-        videoTitle: realVideo.title,
-        japaneseTitle: realVideo.series?.japaneseName,
-        thumbnail:
-          video.thumbnail ||
-          "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=800&auto=format&fit=crop",
-        duration: duration || totalDurationSeconds || 600,
-        seriesTitle: realVideo.series?.name,
-        categoryName: realVideo.contentCategory?.name,
-        start,
-        end,
-        allUnits: unitsList,
-      });
+        watchHistoryService.recordPlayback({
+          videoId: params.videoId,
+          videoTitle: realVideo.title,
+          japaneseTitle: realVideo.series?.japaneseName,
+          thumbnail:
+            video.thumbnail ||
+            "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=800&auto=format&fit=crop",
+          duration: duration || totalDurationSeconds || 600,
+          seriesTitle: realVideo.series?.name,
+          categoryName: realVideo.contentCategory?.name,
+          start,
+          end,
+          allUnits: unitsList,
+        });
+
+        videoTrackingApi
+          .recordWatchHeartbeat(params.videoId, {
+            currentPositionSeconds: Math.round(end * 100) / 100,
+            watchedRange: {
+              startSeconds: Math.round(start * 100) / 100,
+              endSeconds: Math.round(end * 100) / 100,
+            },
+            playbackRate,
+            videoDurationSeconds:
+              duration > 1 ? Math.round(duration * 100) / 100 : undefined,
+          })
+          .then((res) => {
+            if (res && res.srsAdjustedItemsCount > 0) {
+              const adjustedWords = (res.srsAdjustedItems || [])
+                .slice(0, 3)
+                .map((item) => item.expression)
+                .filter(Boolean)
+                .join(", ");
+              const extraCount =
+                res.srsAdjustedItemsCount > 3 ? ` (+${res.srsAdjustedItemsCount - 3} từ)` : "";
+              toast.success(
+                adjustedWords
+                  ? `🎧 Đã tự động củng cố & dời lịch ôn SRS cho ${adjustedWords}${extraCount} do bạn vừa nghe lặp lại trong video!`
+                  : `🎧 Đã tự động củng cố & dời lịch ôn SRS cho ${res.srsAdjustedItemsCount} từ vựng vừa nghe lặp lại trong video!`,
+                { duration: 5000 }
+              );
+            }
+          })
+          .catch(() => {
+            // Silent fallback to localStorage when offline/unauthenticated
+          });
+      } else if (deltaSeconds >= 0.1) {
+        // Under 1.5s dwell threshold: only update resume position on backend, no range scan
+        videoTrackingApi
+          .recordWatchHeartbeat(params.videoId, {
+            currentPositionSeconds: Math.round(end * 100) / 100,
+            watchedRange: null,
+            playbackRate,
+          })
+          .catch(() => {});
+      }
 
       playbackSegmentStartRef.current = end;
     }
@@ -934,6 +1029,48 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             )}
           >
             {/* 1. Video Information Card (Hiển thị tựa đề video, thể loại, series) */}
+            {!isCinematic && resumePromptSecond !== null && (
+              <div className="rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/30 px-3.5 py-2.5 mb-2.5 shrink-0 flex items-center justify-between gap-3 flex-wrap text-xs">
+                <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100 font-medium">
+                  <span className="inline-block w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />
+                  <span>
+                    Bạn đã xem video này tới mốc{" "}
+                    <strong className="font-mono text-[#5B8267] dark:text-[#7ba989]">
+                      {formatTime(resumePromptSecond)}
+                    </strong>
+                    {resumeCoveragePercent > 0 ? ` (${resumeCoveragePercent}% thời lượng)` : ""}.
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetSec = resumePromptSecond;
+                      setResumePromptSecond(null);
+                      setCurrentTime(targetSec);
+                      if (videoRef.current) {
+                        videoRef.current.currentTime = targetSec;
+                        videoRef.current
+                          .play()
+                          .then(() => setIsPlaying(true))
+                          .catch(() => {});
+                      }
+                    }}
+                    className="px-3 py-1 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white font-bold transition-colors cursor-pointer"
+                  >
+                    Tiếp tục xem ({formatTime(resumePromptSecond)})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResumePromptSecond(null)}
+                    className="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-800 hover:bg-white text-slate-600 dark:text-slate-300 font-semibold border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                  >
+                    Xem từ đầu
+                  </button>
+                </div>
+              </div>
+            )}
+
             {!isCinematic && (
               <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800/80 shadow-xs p-3 sm:p-3.5 mb-2.5 shrink-0">
                 <div className="flex items-center justify-between gap-2.5 flex-wrap text-xs sm:text-sm">
@@ -992,6 +1129,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 isPlaying={isPlaying}
                 onTogglePlay={handleTogglePlay}
                 onTimeUpdate={handleTimeUpdate}
+                onEnded={() => setIsPlaying(false)}
                 onSeek={(seconds) => {
                   setCurrentTime(seconds);
                   if (videoRef.current) {
@@ -1023,7 +1161,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               />
             </div>
 
-            {/* Đề xuất video cùng chuỗi bài học & cùng thể loại khi xem đến 90% */}
+            {/* Đề xuất video cùng chuỗi bài học & theo năng lực (Case 3) khi xem đến 90% */}
             <div ref={recommendationContainerRef} className="w-full">
               <BelowSubtitleRecommendations
                 seriesName={realVideo?.series?.name || realVideo?.series?.japaneseName}
@@ -1032,6 +1170,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 currentVideoId={params.videoId}
                 seriesVideos={seriesVideos}
                 categoryVideos={categoryVideos}
+                recommendedItems={krashenRecommendations}
                 isVisible={isAtNinetyPercent}
                 isDismissed={isRecommendationDismissed}
                 onDismiss={() => setIsRecommendationDismissed(true)}

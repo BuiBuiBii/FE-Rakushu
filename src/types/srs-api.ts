@@ -118,6 +118,8 @@ export interface SavedItemSummaryDto {
   intervalDays?: number;
   /** Số lần ôn tập thành công liên tiếp (Repetitions) */
   repetitions?: number;
+  /** Số lần tiếp xúc hiệu lực trong video 7 ngày qua (Natural Immersion Exposure - Case 2) */
+  recentEncounterCount?: number;
 }
 
 /**
