@@ -2085,7 +2085,7 @@ export default function SrsUnifiedHubPage() {
                     )}
                   </div>
 
-                  {/* Hàng dưới: Số lượng từ cần ôn tập lớn & nổi bật */}
+                  {/* Hàng giữa: Số lượng từ cần ôn tập lớn & nổi bật */}
                   <div className="flex items-baseline gap-1.5 flex-wrap my-auto pt-1">
                     <span className="text-2xl sm:text-[26px] font-black font-mono leading-none text-amber-900 dark:text-amber-200">
                       {animatedDueCount}
@@ -2107,6 +2107,15 @@ export default function SrsUnifiedHubPage() {
                       </span>
                     ) : null}
                   </div>
+
+                  {/* Phần mô tả dưới chân thẻ */}
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate shrink-0 leading-tight">
+                    {effectiveDueCount > 0
+                      ? effectiveOverdueCount > 0
+                        ? `Có ${effectiveOverdueCount} từ quá hạn, ${effectiveDueTodayCount} từ tới hạn`
+                        : `Có ${effectiveDueTodayCount} từ tới hạn hôm nay`
+                      : "Đã hoàn tất hôm nay"}
+                  </p>
                 </div>
               );
             })()}
