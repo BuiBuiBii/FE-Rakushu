@@ -38,6 +38,8 @@ const NODE_WIDTH = 216;
 const NODE_HEIGHT = 86;
 const COL_GAP = 56;
 const ROW_GAP = 22;
+const TERMINAL_SIZE = 28;
+const TERMINAL_GAP = 40;
 
 export function ProcessingDiagramCanvas({
   logs,
@@ -202,12 +204,18 @@ export function ProcessingDiagramCanvas({
                 1,
                 ...chain.columns.map((c) => c.items.length)
               );
-              const canvasWidth =
+              const nodesStartX = 8 + TERMINAL_SIZE + TERMINAL_GAP;
+              const nodesSpanWidth =
                 chain.columns.length * NODE_WIDTH +
-                Math.max(0, chain.columns.length - 1) * COL_GAP +
-                16;
+                Math.max(0, chain.columns.length - 1) * COL_GAP;
+              const canvasWidth =
+                nodesStartX + nodesSpanWidth + TERMINAL_GAP + TERMINAL_SIZE + 8;
               const canvasHeight =
                 maxRows * NODE_HEIGHT + Math.max(0, maxRows - 1) * ROW_GAP + 16;
+
+              const startCircleX = 8;
+              const endCircleX = nodesStartX + nodesSpanWidth + TERMINAL_GAP;
+              const terminalY = (canvasHeight - TERMINAL_SIZE) / 2;
 
               // Pre-calculate node positions for SVG Bezier edges
               const nodeCoords = new Map<
@@ -219,12 +227,24 @@ export function ProcessingDiagramCanvas({
                   col.items.length * NODE_HEIGHT +
                   Math.max(0, col.items.length - 1) * ROW_GAP;
                 const startY = Math.max(8, (canvasHeight - colTotalHeight) / 2);
-                const x = 8 + colIdx * (NODE_WIDTH + COL_GAP);
+                const x = nodesStartX + colIdx * (NODE_WIDTH + COL_GAP);
                 col.items.forEach((item, rowIdx) => {
                   const y = startY + rowIdx * (NODE_HEIGHT + ROW_GAP);
                   nodeCoords.set(item.id, { x, y, colIdx });
                 });
               });
+
+              const firstCol = chain.columns[0];
+              const lastCol = chain.columns[chain.columns.length - 1];
+              const lastColStates = lastCol
+                ? lastCol.items.map((item) => getLogState(item))
+                : [];
+              const endState = lastColStates.includes("running")
+                ? "running"
+                : lastColStates.includes("failed") &&
+                    !lastColStates.includes("success")
+                  ? "failed"
+                  : "success";
 
               return (
                 <div
@@ -257,6 +277,38 @@ export function ProcessingDiagramCanvas({
                       width={canvasWidth}
                       height={canvasHeight}
                     >
+                      {/* Start circle -> First column */}
+                      {firstCol?.items.map((dst) => {
+                        const dstPos = nodeCoords.get(dst.id);
+                        if (!dstPos) return null;
+
+                        const x1 = startCircleX + TERMINAL_SIZE;
+                        const y1 = canvasHeight / 2;
+                        const x2 = dstPos.x;
+                        const y2 = dstPos.y + NODE_HEIGHT / 2;
+                        const cx1 = x1 + TERMINAL_GAP * 0.5;
+                        const cx2 = x2 - TERMINAL_GAP * 0.5;
+
+                        const dstState = getLogState(dst);
+                        const stroke =
+                          dstState === "failed"
+                            ? "#f43f5e"
+                            : dstState === "success"
+                            ? "#5B8267"
+                            : "#38bdf8";
+
+                        return (
+                          <path
+                            key={`start->${dst.id}`}
+                            d={`M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`}
+                            fill="none"
+                            stroke={stroke}
+                            strokeOpacity={0.55}
+                            strokeWidth={2}
+                          />
+                        );
+                      })}
+
                       {chain.columns.slice(0, -1).map((col, colIdx) => {
                         const nextCol = chain.columns[colIdx + 1];
                         return col.items.flatMap((src) => {
@@ -294,7 +346,81 @@ export function ProcessingDiagramCanvas({
                           });
                         });
                       })}
+
+                      {/* Last column -> End circle */}
+                      {lastCol?.items.map((src) => {
+                        const srcPos = nodeCoords.get(src.id);
+                        if (!srcPos) return null;
+
+                        const x1 = srcPos.x + NODE_WIDTH;
+                        const y1 = srcPos.y + NODE_HEIGHT / 2;
+                        const x2 = endCircleX;
+                        const y2 = canvasHeight / 2;
+                        const cx1 = x1 + TERMINAL_GAP * 0.5;
+                        const cx2 = x2 - TERMINAL_GAP * 0.5;
+
+                        const srcState = getLogState(src);
+                        const stroke =
+                          srcState === "failed"
+                            ? "#f43f5e"
+                            : srcState === "success"
+                            ? "#5B8267"
+                            : "#38bdf8";
+
+                        return (
+                          <path
+                            key={`${src.id}->end`}
+                            d={`M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`}
+                            fill="none"
+                            stroke={stroke}
+                            strokeOpacity={0.55}
+                            strokeWidth={2}
+                          />
+                        );
+                      })}
                     </svg>
+
+                    {/* State Machine Start Circle (Solid filled dot) */}
+                    <div
+                      style={{
+                        left: startCircleX,
+                        top: terminalY,
+                        width: TERMINAL_SIZE,
+                        height: TERMINAL_SIZE,
+                      }}
+                      className="absolute rounded-full bg-[#5B8267] dark:bg-emerald-500 ring-4 ring-[#5B8267]/20 dark:ring-emerald-500/20 shadow-xs"
+                      title="Bắt đầu"
+                      aria-label="Bắt đầu"
+                    />
+
+                    {/* State Machine End Circle (Bullseye outer ring + inner filled dot) */}
+                    <div
+                      style={{
+                        left: endCircleX,
+                        top: terminalY,
+                        width: TERMINAL_SIZE,
+                        height: TERMINAL_SIZE,
+                      }}
+                      className={`absolute rounded-full border-2 flex items-center justify-center bg-white dark:bg-[#151f28] shadow-xs ${
+                        endState === "failed"
+                          ? "border-rose-500/80 ring-4 ring-rose-500/15"
+                          : endState === "running"
+                            ? "border-sky-400/80 ring-4 ring-sky-400/15"
+                            : "border-[#5B8267] dark:border-emerald-500 ring-4 ring-[#5B8267]/15 dark:ring-emerald-500/15"
+                      }`}
+                      title="Kết thúc"
+                      aria-label="Kết thúc"
+                    >
+                      <span
+                        className={`w-3.5 h-3.5 rounded-full ${
+                          endState === "failed"
+                            ? "bg-rose-500"
+                            : endState === "running"
+                              ? "bg-sky-400 animate-pulse"
+                              : "bg-[#5B8267] dark:bg-emerald-500"
+                        }`}
+                      />
+                    </div>
 
                     {/* Nodes */}
                     {chain.logs.map((log) => {
