@@ -1831,6 +1831,55 @@ export default function SrsUnifiedHubPage() {
     [selectedWordIds, filteredWords, activeWords, router]
   );
 
+  // Toast thông báo nhỏ gọn, đồng điệu Dark & Light mode khi chọn/bỏ lọc danh mục
+  const showFilterToast = useCallback(
+    (filter: SrsFilterMode, isActivating: boolean) => {
+      toast.custom(
+        (t) => {
+          let icon = <Layers className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />;
+          let text = `Đã hiển thị tất cả (${effectiveTotalActive} từ vựng)`;
+          let borderClass = "border-slate-200 dark:border-slate-700";
+
+          if (isActivating && filter === "due") {
+            icon = <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500/30 shrink-0" />;
+            text = `Đang chọn lọc: Cần ôn tập (${effectiveDueCount} từ)`;
+            borderClass = "border-amber-300 dark:border-amber-700/80";
+          } else if (isActivating && filter === "leech") {
+            icon = <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />;
+            text = `Đang chọn lọc: Từ hay quên (${effectiveLeechCount} từ)`;
+            borderClass = "border-rose-300 dark:border-rose-700/80";
+          } else if (isActivating && filter === "mastered") {
+            icon = <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />;
+            text = `Đang chọn lọc: Thành thạo (${stats.masteredCount} từ)`;
+            borderClass = "border-emerald-300 dark:border-emerald-700/80";
+          }
+
+          return (
+            <div
+              className={cn(
+                "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-bold shadow-md transition-all duration-200 pointer-events-auto",
+                "bg-white/95 text-slate-800 shadow-slate-900/10",
+                "dark:bg-[#1a242f]/95 dark:text-slate-100 dark:shadow-black/50",
+                borderClass,
+                "backdrop-blur-md",
+                t.visible ? "animate-in fade-in zoom-in-95" : "animate-out fade-out zoom-out-95"
+              )}
+            >
+              {icon}
+              <span>{text}</span>
+            </div>
+          );
+        },
+        {
+          id: "srs-filter-toast",
+          duration: 2000,
+          position: "top-center",
+        }
+      );
+    },
+    [effectiveTotalActive, effectiveDueCount, effectiveLeechCount, stats.masteredCount]
+  );
+
   return (
     <div
       className={cn(
@@ -1982,7 +2031,10 @@ export default function SrsUnifiedHubPage() {
               </Link>
               <span
                 onClick={() => {
-                  setActiveFilter("all");
+                  if (activeFilter !== "all") {
+                    setActiveFilter("all");
+                    showFilterToast("all", false);
+                  }
                   wordListRef.current?.scrollIntoView({ behavior: "smooth" });
                 }}
                 className={cn(
@@ -2005,7 +2057,9 @@ export default function SrsUnifiedHubPage() {
               return (
                 <div
                   onClick={() => {
-                    setActiveFilter((prev) => (prev === "due" ? "all" : "due"));
+                    const nextFilter = activeFilter === "due" ? "all" : "due";
+                    setActiveFilter(nextFilter);
+                    showFilterToast("due", nextFilter === "due");
                     wordListRef.current?.scrollIntoView({ behavior: "smooth" });
                   }}
                   className={cn(
@@ -2119,7 +2173,9 @@ export default function SrsUnifiedHubPage() {
               return (
                 <div
                   onClick={() => {
-                    setActiveFilter((prev) => (prev === "leech" ? "all" : "leech"));
+                    const nextFilter = activeFilter === "leech" ? "all" : "leech";
+                    setActiveFilter(nextFilter);
+                    showFilterToast("leech", nextFilter === "leech");
                     wordListRef.current?.scrollIntoView({ behavior: "smooth" });
                   }}
                   className={cn(
@@ -2199,7 +2255,9 @@ export default function SrsUnifiedHubPage() {
             {/* Ô 4: Mức độ thành thạo + Biểu đồ 2 cột lớn hạ sát đáy */}
             <div
               onClick={() => {
-                setActiveFilter((prev) => (prev === "mastered" ? "all" : "mastered"));
+                const nextFilter = activeFilter === "mastered" ? "all" : "mastered";
+                setActiveFilter(nextFilter);
+                showFilterToast("mastered", nextFilter === "mastered");
                 wordListRef.current?.scrollIntoView({ behavior: "smooth" });
               }}
               className={cn(
