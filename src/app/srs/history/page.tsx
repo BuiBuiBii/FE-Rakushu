@@ -38,6 +38,7 @@ import {
   getVideoMediaInfo,
   resolveVideoIdFromLesson,
 } from "@/services/video-thumbnail-service";
+import { SrsHistoryFlashcardChart } from "@/components/srs/history/srs-history-flashcard-chart";
 import type {
   FlashcardSessionDto,
   FlashcardSessionPaginatedList,
@@ -1561,6 +1562,19 @@ function HistoryErrorBox({
   );
 }
 
+function getPageNumbers(current: number, total: number): (number | "...")[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  if (current <= 4) {
+    return [1, 2, 3, 4, 5, "...", total];
+  }
+  if (current >= total - 3) {
+    return [1, "...", total - 4, total - 3, total - 2, total - 1, total];
+  }
+  return [1, "...", current - 1, current, current + 1, "...", total];
+}
+
 function SrsHistoryPageContent() {
   const router = useRouter();
   const pathname = usePathname();
@@ -2046,16 +2060,19 @@ function SrsHistoryPageContent() {
   const displayTotalCount = activePagination?.totalCount ?? 0;
 
   return (
-    <div className="space-y-5 pb-10 pt-1 w-full">
-      {/* Header + Điều khiển Tab + Bộ lọc Trạng thái + Hiển thị + Làm mới */}
-      <div className="w-full rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-4">
-          {/* Header gọn */}
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">
-                  Lịch sử ôn tập SRS
-                </h1>
+    <div className="min-h-[calc(100vh-2.5rem)] flex flex-col justify-between space-y-5 pb-3 pt-0.5 w-full">
+      <div className="space-y-4 flex-1 flex flex-col">
+        {/* Hàng trên: Tiêu đề & Điều khiển (trái 7-8 cột) + Thống kê phản xạ Flashcard lấy từ Trang thống kê (phải 4-5 cột) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          {/* Cột trái: Tiêu đề + Điều khiển Tab + Bộ lọc Trạng thái + Hiển thị + Làm mới */}
+          <div className="lg:col-span-7 xl:col-span-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3">
+            {/* Header gọn */}
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">
+                    Lịch sử ôn tập SRS
+                  </h1>
                   {activePagination && !isLoading && (
                     <span className="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300">
                       Tổng:{" "}
@@ -2074,7 +2091,7 @@ function SrsHistoryPageContent() {
 
             {/* Thanh điều khiển Tab + Dropdown lọc trạng thái + Hiển thị + Làm mới */}
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 flex-wrap">
                 {/* Tabs */}
                 <div className="inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 self-start">
                   <button
@@ -2157,6 +2174,15 @@ function SrsHistoryPageContent() {
               </div>
             </div>
           </div>
+
+          {/* Cột phải: Chart của lịch sử flash card lấy từ Trang thống kê */}
+          <div className="lg:col-span-5 xl:col-span-4">
+            <SrsHistoryFlashcardChart />
+          </div>
+        </div>
+
+        {/* Nội dung danh sách dạng lưới Bento 4 cột */}
+        <div className="flex-1 min-h-[340px]">
 
         {/* Nội dung danh sách dạng lưới Bento 4 cột nhỏ gọn giống thẻ từ vựng ở /srs */}
         {isLoading ? (
@@ -2445,44 +2471,77 @@ function SrsHistoryPageContent() {
             })}
           </div>
         )}
+        </div>
+      </div>
 
-        {/* Phân trang */}
-        {!isLoading &&
-          !errorMessage &&
-          activePagination &&
-          (displayTotalCount > 0 || activePagination.totalPages > 1) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {activePagination.totalPages > 1
-                  ? `Trang ${activePagination.pageNumber} / ${activePagination.totalPages} • Tổng ${displayTotalCount} phiên`
-                  : `Hiển thị ${visibleItemsCount} / ${displayTotalCount} phiên`}
-              </span>
-              {activePagination.totalPages > 1 && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!activePagination.hasPreviousPage}
-                    onClick={() =>
-                      syncUrlParams({ page: Math.max(1, pageNumber - 1) })
-                    }
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    Trước
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!activePagination.hasNextPage}
-                    onClick={() => syncUrlParams({ page: pageNumber + 1 })}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                  >
-                    Sau
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
+      {/* Phân trang neo cố định ở đáy trang */}
+      {!isLoading &&
+        !errorMessage &&
+        activePagination &&
+        (displayTotalCount > 0 || activePagination.totalPages > 1) && (
+          <div className="mt-auto pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              {activePagination.totalPages > 1
+                ? `Trang ${activePagination.pageNumber} / ${activePagination.totalPages} • Tổng ${displayTotalCount} phiên`
+                : `Hiển thị ${visibleItemsCount} / ${displayTotalCount} phiên`}
+            </span>
+            {activePagination.totalPages > 1 && (
+              <div className="flex items-center gap-1.5 pr-14 sm:pr-12">
+                <button
+                  type="button"
+                  disabled={!activePagination.hasPreviousPage}
+                  onClick={() =>
+                    syncUrlParams({ page: Math.max(1, pageNumber - 1) })
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shadow-2xs"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  Trước
+                </button>
+
+                {/* Các nút bấm nhảy trang trực tiếp */}
+                <div className="hidden sm:flex items-center gap-1">
+                  {getPageNumbers(
+                    activePagination.pageNumber,
+                    activePagination.totalPages
+                  ).map((p, idx) =>
+                    p === "..." ? (
+                      <span
+                        key={`ellipsis-${idx}`}
+                        className="px-1.5 text-xs text-slate-400 select-none"
+                      >
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={`page-${p}`}
+                        type="button"
+                        onClick={() => syncUrlParams({ page: p })}
+                        className={`w-8 h-8 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${
+                          p === activePagination.pageNumber
+                            ? "bg-[#5B8267] text-white shadow-xs"
+                            : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    )
+                  )}
                 </div>
-              )}
-            </div>
-          )}
+
+                <button
+                  type="button"
+                  disabled={!activePagination.hasNextPage}
+                  onClick={() => syncUrlParams({ page: pageNumber + 1 })}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shadow-2xs"
+                >
+                  Sau
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Modal chi tiết kết quả Quiz / Flashcard */}
       {detailKind && (
