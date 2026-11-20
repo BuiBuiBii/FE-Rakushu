@@ -157,70 +157,70 @@ function KnowledgeCoverageContent() {
         </div>
       )}
 
-      {/* KPI Cards Row (3 Thẻ chỉ số chuẩn DB) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* KPI Cards Row (3 Thẻ chỉ số chuẩn DB - thiết kế tinh gọn) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-3.5">
         {/* KPI 1: Tổng từ đã lưu */}
-        <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <BookOpen className="w-6 h-6" />
+        <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <BookOpen className="w-5 h-5" />
           </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
               Đơn vị kiến thức đã lưu
             </p>
-            <div className="text-2xl sm:text-3xl font-black text-[#2D3436] dark:text-white tabular-nums mt-0.5">
+            <div className="text-xl sm:text-2xl font-black text-[#2D3436] dark:text-white tabular-nums leading-tight mt-0.5">
               {isLoading ? (
-                <div className="h-8 w-16 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
+                <div className="h-6 w-14 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
               ) : (
                 coverageData?.totalSaved ?? 0
               )}
             </div>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Từ vựng, ngữ pháp & thuật ngữ trong sổ tay
+            <p className="text-[10.5px] text-slate-400 truncate mt-0.5">
+              Từ vựng, ngữ pháp & thuật ngữ
             </p>
           </div>
         </div>
 
         {/* KPI 2: Số từ đã thành thạo */}
-        <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-6 h-6" />
+        <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
           </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
               Đã thành thạo bền vững
             </p>
-            <div className="text-2xl sm:text-3xl font-black text-[#5B8267] dark:text-emerald-400 tabular-nums mt-0.5">
+            <div className="text-xl sm:text-2xl font-black text-[#5B8267] dark:text-emerald-400 tabular-nums leading-tight mt-0.5">
               {isLoading ? (
-                <div className="h-8 w-16 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
+                <div className="h-6 w-14 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
               ) : (
                 coverageData?.totalMastered ?? 0
               )}
             </div>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Chu kỳ ôn tập SM-2 đạt ≥ 21 ngày
+            <p className="text-[10.5px] text-slate-400 truncate mt-0.5">
+              Chu kỳ ôn tập SM-2 ≥ 21 ngày
             </p>
           </div>
         </div>
 
         {/* KPI 3: Tỉ lệ độ phủ thành thạo */}
-        <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-6 h-6" />
+        <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <TrendingUp className="w-5 h-5" />
           </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
               Tỷ lệ thành thạo toàn diện
             </p>
-            <div className="text-2xl sm:text-3xl font-black text-[#2D3436] dark:text-white tabular-nums mt-0.5">
+            <div className="text-xl sm:text-2xl font-black text-[#2D3436] dark:text-white tabular-nums leading-tight mt-0.5">
               {isLoading ? (
-                <div className="h-8 w-16 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
+                <div className="h-6 w-14 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
               ) : (
                 `${coverageData?.overallMasteryRate ?? 0}%`
               )}
             </div>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Tỷ trọng đơn vị thuộc trên tổng đã lưu
+            <p className="text-[10.5px] text-slate-400 truncate mt-0.5">
+              Tỷ trọng đơn vị thuộc trên tổng lưu
             </p>
           </div>
         </div>
@@ -281,11 +281,11 @@ function KnowledgeCoverageSkeleton() {
     <div className="w-full space-y-5 pb-12 pt-1 animate-pulse">
       <div className="h-4 w-44 rounded bg-slate-200/80 dark:bg-slate-800" />
       <div className="h-8 w-96 rounded-xl bg-slate-200/80 dark:bg-slate-800" />
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-3.5">
         {Array.from({ length: 3 }).map((_, i) => (
           <div
             key={i}
-            className="h-28 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5"
+            className="h-20 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3.5"
           />
         ))}
       </div>
