@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   BookOpen,
@@ -10,13 +11,17 @@ import {
   TrendingUp,
   RefreshCw,
   Layers,
+  AlertTriangle,
 } from "lucide-react";
 import { srsApi } from "@/api/srs.api";
 import { SrsCoverageStatisticsDto, SrsItemDto } from "@/types/srs-api";
 import { CoverageMatrixHeatmap } from "@/components/analytics/coverage-matrix-heatmap";
 import { CoverageVocabularyTable } from "@/components/analytics/coverage-vocabulary-table";
 
-export default function KnowledgeCoveragePage() {
+function KnowledgeCoverageContent() {
+  const searchParams = useSearchParams();
+  const initialLevel = searchParams.get("level") || "ALL";
+
   const [coverageData, setCoverageData] = useState<SrsCoverageStatisticsDto | null>(null);
   const [items, setItems] = useState<SrsItemDto[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -24,7 +29,7 @@ export default function KnowledgeCoveragePage() {
   const [error, setError] = useState<string | null>(null);
 
   // Bộ lọc đồng bộ giữa Ma trận 5x5 và Bảng từ vựng
-  const [selectedLevel, setSelectedLevel] = useState<string>("ALL");
+  const [selectedLevel, setSelectedLevel] = useState<string>(initialLevel);
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -42,7 +47,7 @@ export default function KnowledgeCoveragePage() {
       setCoverageData(data);
     } catch (err: any) {
       console.error("Lỗi tải thống kê độ phủ kiến thức:", err);
-      setError("Không thể tải dữ liệu thống kê. Vui lòng thử lại.");
+      setError("Không thể tải dữ liệu thống kê từ máy chủ. Đang sử dụng dữ liệu dự phòng.");
     } finally {
       setIsLoading(false);
     }
@@ -86,6 +91,7 @@ export default function KnowledgeCoveragePage() {
       setSelectedLevel(level);
       setSelectedType(type);
     }
+    setPage(1);
   };
 
   const handleResetFilter = () => {
@@ -93,6 +99,7 @@ export default function KnowledgeCoveragePage() {
     setSelectedType("ALL");
     setSelectedStatus("ALL");
     setSearchTerm("");
+    setPage(1);
   };
 
   return (
@@ -120,15 +127,35 @@ export default function KnowledgeCoveragePage() {
 
         <button
           type="button"
-          onClick={fetchCoverage}
-          disabled={isLoading}
+          onClick={() => {
+            fetchCoverage();
+            fetchItems();
+          }}
+          disabled={isLoading || isLoadingItems}
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/50 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs self-start sm:self-auto shrink-0"
           title="Tải lại dữ liệu từ máy chủ"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[#5B8267]" : ""}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${isLoading || isLoadingItems ? "animate-spin text-[#5B8267]" : ""}`} />
           <span>Làm mới</span>
         </button>
       </div>
+
+      {/* Error Banner with Retry */}
+      {error && (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-300 animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={fetchCoverage}
+            className="px-3 py-1 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700 transition-colors shrink-0 cursor-pointer"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
 
       {/* KPI Cards Row (3 Thẻ chỉ số chuẩn DB) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -142,7 +169,11 @@ export default function KnowledgeCoveragePage() {
               Đơn vị kiến thức đã lưu
             </p>
             <div className="text-2xl sm:text-3xl font-black text-[#2D3436] dark:text-white tabular-nums mt-0.5">
-              {coverageData ? coverageData.totalSaved : "—"}
+              {isLoading ? (
+                <div className="h-8 w-16 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
+              ) : (
+                coverageData?.totalSaved ?? 0
+              )}
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
               Từ vựng, ngữ pháp & thuật ngữ trong sổ tay
@@ -160,7 +191,11 @@ export default function KnowledgeCoveragePage() {
               Đã thành thạo bền vững
             </p>
             <div className="text-2xl sm:text-3xl font-black text-[#5B8267] dark:text-emerald-400 tabular-nums mt-0.5">
-              {coverageData ? coverageData.totalMastered : "—"}
+              {isLoading ? (
+                <div className="h-8 w-16 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
+              ) : (
+                coverageData?.totalMastered ?? 0
+              )}
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
               Chu kỳ ôn tập SM-2 đạt ≥ 21 ngày
@@ -178,7 +213,11 @@ export default function KnowledgeCoveragePage() {
               Tỷ lệ thành thạo toàn diện
             </p>
             <div className="text-2xl sm:text-3xl font-black text-[#2D3436] dark:text-white tabular-nums mt-0.5">
-              {coverageData ? `${coverageData.overallMasteryRate}%` : "—"}
+              {isLoading ? (
+                <div className="h-8 w-16 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
+              ) : (
+                `${coverageData?.overallMasteryRate ?? 0}%`
+              )}
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
               Tỷ trọng đơn vị thuộc trên tổng đã lưu
@@ -234,5 +273,32 @@ export default function KnowledgeCoveragePage() {
         onResetFilters={handleResetFilter}
       />
     </div>
+  );
+}
+
+function KnowledgeCoverageSkeleton() {
+  return (
+    <div className="min-h-screen bg-slate-50/50 dark:bg-[#0B1118] p-4 sm:p-6 lg:p-8 space-y-6 animate-pulse">
+      <div className="h-4 w-44 rounded bg-slate-200/80 dark:bg-slate-800" />
+      <div className="h-8 w-96 rounded-xl bg-slate-200/80 dark:bg-slate-800" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-28 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5"
+          />
+        ))}
+      </div>
+      <div className="h-64 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5" />
+      <div className="h-96 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5" />
+    </div>
+  );
+}
+
+export default function KnowledgeCoveragePage() {
+  return (
+    <Suspense fallback={<KnowledgeCoverageSkeleton />}>
+      <KnowledgeCoverageContent />
+    </Suspense>
   );
 }

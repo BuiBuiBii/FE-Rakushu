@@ -269,7 +269,39 @@ export function CoverageVocabularyTable({
           </thead>
 
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
-            {paginatedItems.length === 0 ? (
+            {isLoading ? (
+              Array.from({ length: 6 }).map((_, i) => (
+                <tr key={`skel-${i}`} className="animate-pulse">
+                  <td className="p-3 text-center">
+                    <div className="h-4 w-4 mx-auto rounded bg-slate-200/80 dark:bg-slate-800" />
+                  </td>
+                  <td className="p-3">
+                    <div className="space-y-1.5">
+                      <div className="h-5 w-24 rounded bg-slate-200/80 dark:bg-slate-800" />
+                      <div className="h-3 w-16 rounded bg-slate-200/60 dark:bg-slate-800/60" />
+                    </div>
+                  </td>
+                  <td className="p-3">
+                    <div className="h-4 w-48 rounded bg-slate-200/80 dark:bg-slate-800" />
+                  </td>
+                  <td className="p-3">
+                    <div className="flex gap-1.5">
+                      <div className="h-5 w-10 rounded bg-slate-200/80 dark:bg-slate-800" />
+                      <div className="h-5 w-16 rounded bg-slate-200/80 dark:bg-slate-800" />
+                    </div>
+                  </td>
+                  <td className="p-3 text-center">
+                    <div className="h-4 w-14 mx-auto rounded bg-slate-200/80 dark:bg-slate-800" />
+                  </td>
+                  <td className="p-3 text-center">
+                    <div className="h-5 w-20 mx-auto rounded-full bg-slate-200/80 dark:bg-slate-800" />
+                  </td>
+                  <td className="p-3 text-center">
+                    <div className="h-7 w-16 mx-auto rounded-xl bg-slate-200/80 dark:bg-slate-800" />
+                  </td>
+                </tr>
+              ))
+            ) : paginatedItems.length === 0 ? (
               <tr>
                 <td colSpan={7} className="p-8 text-center">
                   <div className="flex flex-col items-center justify-center space-y-2 text-slate-400">

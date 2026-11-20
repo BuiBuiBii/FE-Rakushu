@@ -134,7 +134,24 @@ export function CoverageMatrixHeatmap({
           </thead>
 
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-            {KNOWLEDGE_TYPES.map((typeObj) => {
+            {!coverageData ? (
+              KNOWLEDGE_TYPES.map((typeObj) => (
+                <tr key={`skel-matrix-${typeObj.key}`} className="animate-pulse">
+                  <td className="p-2.5">
+                    <div className="h-4 w-24 rounded bg-slate-200/80 dark:bg-slate-800" />
+                  </td>
+                  {JLPT_LEVELS.map((lvl) => (
+                    <td key={`skel-cell-${lvl}-${typeObj.key}`} className="p-1.5">
+                      <div className="w-full h-14 rounded-xl bg-slate-200/60 dark:bg-slate-800/60" />
+                    </td>
+                  ))}
+                  <td className="p-2 text-center">
+                    <div className="h-4 w-10 mx-auto rounded bg-slate-200/80 dark:bg-slate-800" />
+                  </td>
+                </tr>
+              ))
+            ) : (
+              KNOWLEDGE_TYPES.map((typeObj) => {
               const isRowActive = selectedType === typeObj.key;
               const rowStats = coverageData?.byType.find((t) => t.type === typeObj.key);
 
@@ -235,7 +252,7 @@ export function CoverageMatrixHeatmap({
                   </td>
                 </tr>
               );
-            })}
+            }))}
           </tbody>
         </table>
       </div>
