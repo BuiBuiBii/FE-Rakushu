@@ -275,6 +275,24 @@ export default function SrsUnifiedHubPage() {
   const [isCancellingActiveQuiz, setIsCancellingActiveQuiz] = useState<boolean>(false);
   const [isCancellingActiveFlashcard, setIsCancellingActiveFlashcard] = useState<boolean>(false);
 
+  // State quản lý Toast thông báo chọn lọc danh mục (Chống spam, tự động thu lại sau 3s)
+  interface FilterToastState {
+    id: number;
+    filter: SrsFilterMode;
+    isActivating: boolean;
+  }
+  const [activeFilterToast, setActiveFilterToast] = useState<FilterToastState | null>(null);
+  const filterToastTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const filterToastCounterRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (filterToastTimerRef.current) {
+        clearTimeout(filterToastTimerRef.current);
+      }
+    };
+  }, []);
+
   // Đóng dropdown danh mục khi click ra ngoài
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -1831,54 +1849,27 @@ export default function SrsUnifiedHubPage() {
     [selectedWordIds, filteredWords, activeWords, router]
   );
 
-  // Toast thông báo rõ ràng, vừa vặn, đồng điệu Dark & Light mode khi chọn/bỏ lọc danh mục
-  const showFilterToast = useCallback(
-    (filter: SrsFilterMode, isActivating: boolean) => {
-      toast.custom(
-        (t) => {
-          let icon = <Layers className="w-4.5 h-4.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />;
-          let text = `Đã hiển thị tất cả (${effectiveTotalActive} từ vựng)`;
-          let borderClass = "border-slate-300 dark:border-slate-700";
+  // Toast thông báo xuất hiện từ trên xuống, thu ngược từ dưới lên (3s), tự động thu lại khi bấm nút khác (chống spam)
+  const showFilterToast = useCallback((filter: SrsFilterMode, isActivating: boolean) => {
+    if (filterToastTimerRef.current) {
+      clearTimeout(filterToastTimerRef.current);
+      filterToastTimerRef.current = null;
+    }
 
-          if (isActivating && filter === "due") {
-            icon = <Flame className="w-4.5 h-4.5 text-amber-500 fill-amber-500/30 shrink-0" />;
-            text = `Đang chọn lọc: Cần ôn tập (${effectiveDueCount} từ)`;
-            borderClass = "border-amber-400 dark:border-amber-600 shadow-amber-500/10 dark:shadow-amber-950/40";
-          } else if (isActivating && filter === "leech") {
-            icon = <AlertTriangle className="w-4.5 h-4.5 text-rose-500 shrink-0" />;
-            text = `Đang chọn lọc: Từ hay quên (${effectiveLeechCount} từ)`;
-            borderClass = "border-rose-400 dark:border-rose-600 shadow-rose-500/10 dark:shadow-rose-950/40";
-          } else if (isActivating && filter === "mastered") {
-            icon = <CheckCircle2 className="w-4.5 h-4.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />;
-            text = `Đang chọn lọc: Thành thạo (${stats.masteredCount} từ)`;
-            borderClass = "border-[#5B8267] dark:border-emerald-600 shadow-emerald-500/10 dark:shadow-emerald-950/40";
-          }
+    filterToastCounterRef.current += 1;
+    const toastId = filterToastCounterRef.current;
 
-          return (
-            <div
-              className={cn(
-                "inline-flex items-center gap-2.5 px-5 py-2.5 rounded-2xl sm:rounded-full border text-sm font-bold shadow-xl transition-all duration-200 pointer-events-auto",
-                "bg-white/98 text-slate-800 shadow-slate-900/15",
-                "dark:bg-[#151f28]/98 dark:text-slate-100 dark:shadow-black/60",
-                borderClass,
-                "backdrop-blur-md ring-1 ring-black/5 dark:ring-white/5",
-                t.visible ? "animate-in fade-in zoom-in-95 duration-150" : "animate-out fade-out zoom-out-95 duration-150"
-              )}
-            >
-              {icon}
-              <span className="tracking-wide">{text}</span>
-            </div>
-          );
-        },
-        {
-          id: "srs-filter-toast",
-          duration: 2500,
-          position: "top-center",
-        }
-      );
-    },
-    [effectiveTotalActive, effectiveDueCount, effectiveLeechCount, stats.masteredCount]
-  );
+    setActiveFilterToast({
+      id: toastId,
+      filter,
+      isActivating,
+    });
+
+    filterToastTimerRef.current = setTimeout(() => {
+      setActiveFilterToast(null);
+      filterToastTimerRef.current = null;
+    }, 3000);
+  }, []);
 
   return (
     <div
@@ -3153,6 +3144,83 @@ export default function SrsUnifiedHubPage() {
           },
         }}
       />
+
+      {/* ── Toast Thông Báo Chọn Lọc Danh Mục (Framer Motion: Trượt từ trên xuống, thu lại lên trên, 3s, chống spam) ── */}
+      {isMounted &&
+        typeof window !== "undefined" &&
+        createPortal(
+          <div className="fixed top-5 sm:top-6 left-0 right-0 z-[999999] pointer-events-none flex justify-center px-4">
+            <AnimatePresence mode="wait">
+              {activeFilterToast && (
+                <motion.div
+                  key={`filter-toast-${activeFilterToast.id}`}
+                  initial={{ opacity: 0, y: -40, scale: 0.92 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    y: -40,
+                    scale: 0.92,
+                    transition: { duration: 0.16, ease: "easeInOut" },
+                  }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 420,
+                    damping: 26,
+                    mass: 0.8,
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full border text-sm font-bold shadow-2xl pointer-events-auto",
+                    "bg-white/98 text-slate-800 border-slate-200/90 shadow-slate-900/15",
+                    "dark:bg-[#151f28]/98 dark:text-slate-100 dark:border-slate-700/90 dark:shadow-black/70",
+                    "backdrop-blur-md ring-1 ring-black/5 dark:ring-white/5",
+                    activeFilterToast.isActivating &&
+                      activeFilterToast.filter === "due" &&
+                      "border-amber-400 dark:border-amber-500/80 shadow-amber-500/15 dark:shadow-amber-950/40",
+                    activeFilterToast.isActivating &&
+                      activeFilterToast.filter === "leech" &&
+                      "border-rose-400 dark:border-rose-500/80 shadow-rose-500/15 dark:shadow-rose-950/40",
+                    activeFilterToast.isActivating &&
+                      activeFilterToast.filter === "mastered" &&
+                      "border-[#5B8267] dark:border-emerald-500/80 shadow-emerald-500/15 dark:shadow-emerald-950/40"
+                  )}
+                >
+                  {/* Icon tương ứng */}
+                  {activeFilterToast.isActivating && activeFilterToast.filter === "due" ? (
+                    <Flame className="w-4.5 h-4.5 text-amber-500 fill-amber-500/30 shrink-0" />
+                  ) : activeFilterToast.isActivating && activeFilterToast.filter === "leech" ? (
+                    <AlertTriangle className="w-4.5 h-4.5 text-rose-500 shrink-0" />
+                  ) : activeFilterToast.isActivating && activeFilterToast.filter === "mastered" ? (
+                    <CheckCircle2 className="w-4.5 h-4.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                  ) : (
+                    <Layers className="w-4.5 h-4.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                  )}
+
+                  {/* Nội dung thông báo */}
+                  <span className="tracking-wide">
+                    {activeFilterToast.isActivating && activeFilterToast.filter === "due"
+                      ? `Đang chọn lọc: Cần ôn tập (${effectiveDueCount} từ)`
+                      : activeFilterToast.isActivating && activeFilterToast.filter === "leech"
+                      ? `Đang chọn lọc: Từ hay quên (${effectiveLeechCount} từ)`
+                      : activeFilterToast.isActivating && activeFilterToast.filter === "mastered"
+                      ? `Đang chọn lọc: Thành thạo (${stats.masteredCount} từ)`
+                      : `Đã hiển thị tất cả (${effectiveTotalActive} từ vựng)`}
+                  </span>
+
+                  {/* Nút X tắt nhanh */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveFilterToast(null)}
+                    className="ml-1 p-0.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    title="Đóng thông báo"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
