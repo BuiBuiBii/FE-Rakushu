@@ -6,13 +6,9 @@ import {
   Pause,
   SkipBack,
   SkipForward,
-  Lightbulb,
-  Maximize,
-  Minimize,
   Volume2,
   VolumeX,
   Volume1,
-  Languages,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { QuizOriginContext, VideoContextClip } from "@/types/srs";
@@ -69,10 +65,6 @@ export function EmbeddedVideoClip({
   const [isPlaying, setIsPlaying] = useState<boolean>(autoPlay);
   const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
-  const [playbackSpeed, setPlaybackSpeed] = useState<string>("1.0x");
-  const [isCinematic, setIsCinematic] = useState<boolean>(false);
-  const [showTranslation, setShowTranslation] = useState<boolean>(true);
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
   const [hasVideoError, setHasVideoError] = useState<boolean>(false);
@@ -83,17 +75,6 @@ export function EmbeddedVideoClip({
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const useRealVideo = Boolean(videoUrl && !hasVideoError);
-  const SPEEDS = ["0.75x", "1.0x", "1.25x", "1.5x", "2.0x"];
-
-  const handleCycleSpeed = () => {
-    const nextIndex = (SPEEDS.indexOf(playbackSpeed) + 1) % SPEEDS.length;
-    const newSpeedStr = SPEEDS[nextIndex];
-    setPlaybackSpeed(newSpeedStr);
-    const speedVal = parseFloat(newSpeedStr.replace("x", ""));
-    if (videoRef.current) {
-      videoRef.current.playbackRate = speedVal;
-    }
-  };
 
   // Đồng bộ âm lượng và tắt tiếng với thẻ <video>
   useEffect(() => {
@@ -102,26 +83,6 @@ export function EmbeddedVideoClip({
       videoRef.current.muted = isMuted;
     }
   }, [volume, isMuted]);
-
-  // Lắng nghe sự kiện Fullscreen
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    return () => {
-      document.removeEventListener("fullscreenchange", handleFullscreenChange);
-    };
-  }, []);
-
-  const toggleFullscreen = () => {
-    if (!containerRef.current) return;
-    if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen().catch(() => {});
-    } else {
-      document.exitFullscreen().catch(() => {});
-    }
-  };
 
   // 1. Quản lý trạng thái Real HTML5 Video
   useEffect(() => {
@@ -320,7 +281,7 @@ export function EmbeddedVideoClip({
           <p className="text-xs sm:text-sm md:text-[15px] font-bold text-slate-900 dark:text-white tracking-wide leading-snug">
             {text}
           </p>
-          {showTranslation && translatedSentence && (
+          {translatedSentence && (
             <p className="text-xs text-slate-500 dark:text-slate-400 font-normal leading-snug">
               {translatedSentence}
             </p>
@@ -338,7 +299,7 @@ export function EmbeddedVideoClip({
           </span>
           {after}
         </p>
-        {showTranslation && translatedSentence && (
+        {translatedSentence && (
           <p className="text-xs text-slate-500 dark:text-slate-400 font-normal leading-snug">
             {translatedSentence}
           </p>
@@ -359,9 +320,7 @@ export function EmbeddedVideoClip({
           minimalControls
             ? "max-h-[165px] sm:max-h-[175px]"
             : "max-h-[360px] sm:max-h-[400px] lg:max-h-[430px]",
-          isCinematic
-            ? "shadow-[0_20px_60px_rgba(0,0,0,0.85)] border-gray-800 ring-1 ring-white/10"
-            : "border-slate-200/90 dark:border-slate-800 shadow-sm"
+          "border-slate-200/90 dark:border-slate-800 shadow-sm"
         )}
       >
         {/* Real HTML5 Video Player */}
@@ -564,98 +523,9 @@ export function EmbeddedVideoClip({
                       title="Âm lượng"
                     />
                   </div>
-
-                  <div className="h-4 w-px bg-white/30 hidden sm:block" />
-
-                  {/* Timestamp */}
-                  <div className="text-[11px] font-mono text-white/90 select-none">
-                    {formatSeconds(currentPlaybackTime)} / {formatSeconds(endTime)}
-                  </div>
                 </>
               )}
             </div>
-
-            {/* Right Controls: Lights Out + Subtitle Toggle + Speed + Fullscreen (Chỉ hiển thị khi KHÔNG dùng minimalControls) */}
-            {!minimalControls && (
-              <div className="flex items-center space-x-1.5 sm:space-x-2.5">
-                {/* Cinematic Lights Out Toggle Button */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsCinematic((prev) => !prev);
-                  }}
-                  className={cn(
-                    "flex items-center space-x-1.5 px-2.5 py-1 rounded-lg border shadow-sm cursor-pointer backdrop-blur-sm transition-all select-none text-xs font-bold",
-                    isCinematic
-                      ? "bg-amber-500/20 text-amber-300 border-amber-400/60 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
-                      : "bg-white/10 hover:bg-white/20 text-white border-white/20"
-                  )}
-                  title={isCinematic ? "Bật đèn (Thoát Lights Out)" : "Chế độ Lights Out (Tập trung)"}
-                >
-                  <Lightbulb
-                    className={cn(
-                      "w-3.5 h-3.5",
-                      isCinematic ? "text-amber-300 fill-amber-300" : "text-amber-400"
-                    )}
-                  />
-                  <span className="text-[11px] tracking-wider hidden sm:inline">
-                    {isCinematic ? "Bật đèn" : "Lights Out"}
-                  </span>
-                </button>
-
-                {/* Subtitle Translation Toggle */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowTranslation((prev) => !prev);
-                  }}
-                  className={cn(
-                    "px-2 py-1 rounded-lg text-[10px] font-bold tracking-wider transition-colors flex items-center space-x-1 cursor-pointer border",
-                    showTranslation
-                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
-                      : "bg-white/10 text-white/70 border-white/20 hover:text-white"
-                  )}
-                  title="Bật/Tắt dịch nghĩa tiếng Việt"
-                >
-                  <Languages className="w-3 h-3" />
-                  <span className="hidden sm:inline">DỊCH</span>
-                </button>
-
-                <div className="h-4 w-px bg-white/30 hidden sm:block" />
-
-                {/* Playback Speed Controller */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleCycleSpeed();
-                  }}
-                  className="text-[11px] font-bold text-white/90 hover:text-white px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 transition-colors cursor-pointer select-none"
-                  title="Đổi tốc độ phát (0.75x, 1.0x, 1.25x, 1.5x, 2.0x)"
-                >
-                  {playbackSpeed}
-                </button>
-
-                {/* Fullscreen Button */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleFullscreen();
-                  }}
-                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white/90 hover:text-white transition-colors cursor-pointer"
-                  title={isFullscreen ? "Thu nhỏ màn hình" : "Toàn màn hình"}
-                >
-                  {isFullscreen ? (
-                    <Minimize className="w-4 h-4" />
-                  ) : (
-                    <Maximize className="w-4 h-4" />
-                  )}
-                </button>
-              </div>
-            )}
           </div>
         </div>
       </div>

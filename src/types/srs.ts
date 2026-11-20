@@ -90,6 +90,7 @@ export interface QuizItemFlashcard {
 
 export interface SrsQuizQuestion {
   id: string;
+  bankQuestionId?: string;
   title: string;
   question: string;
   questionType?: string;
@@ -230,6 +231,7 @@ export interface SavedSrsWord {
   videoTitle: string; // e.g. "Jujutsu Kaisen · Tập 2"
   timestamp: string; // e.g. "00:15"
   videoThumbnail: string;
+  videoUrl?: string;
   videoCount?: number; // Total video appearances in immersion library
   videoClips?: VideoContextClip[]; // Collection of video clips
   savedOrigin: "saved_phrase" | "ai_qa";
@@ -244,4 +246,5 @@ export interface SavedSrsWord {
   status?: string; // Trạng thái thẻ từ vựng từ Backend: "Active" | "Suspended" | "Learning" | "Review"
   flashcardId?: string;
   quizQuestionId?: string;
+  recentEncounterCount?: number; // Số lần nghe thấy trong video 7 ngày qua (Case 2)
 }

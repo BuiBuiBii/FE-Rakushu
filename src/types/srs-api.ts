@@ -86,8 +86,16 @@ export interface GetSavedItemsParams {
   dueOnly?: boolean;
   /** Bộ lọc nhóm từ theo Backend: 'all' | 'due' | 'leech' | 'mastered' | 'learning' | 'paused' */
   filter?: "all" | "due" | "leech" | "mastered" | "learning" | "paused" | string;
-  /** Sắp xếp theo: 'saved' | 'due' | 'leech' | 'alphabetical' */
-  sortBy?: "saved" | "due" | "leech" | "alphabetical" | string;
+  /** Lọc theo cấp độ JLPT: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' */
+  level?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
+  /** Lọc theo loại kiến thức: 'Word' | 'Collocation' | 'Grammar' | 'Terminology' | 'ProperNoun' */
+  knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string;
+  /** Lọc theo trạng thái: 'Mastered' (Thành thạo) | 'Saved' (Đã lưu) */
+  status?: "Mastered" | "Saved" | string;
+  /** Từ khóa tìm kiếm (Kanji, Hiragana, Tiếng Việt) */
+  search?: string;
+  /** Sắp xếp theo: 'saved' | 'due' | 'leech' | 'alphabetical' | 'interval' */
+  sortBy?: "saved" | "due" | "leech" | "alphabetical" | "interval" | string;
   /** Hướng sắp xếp: 'asc' (tăng dần) | 'desc' (giảm dần) */
   sortOrder?: "asc" | "desc";
   /** Trang hiện tại (phân trang) */
@@ -110,6 +118,12 @@ export interface SavedItemSummaryDto {
   dueAt?: string | null;
   savedAt: string;
   isRevoked: boolean;
+  /** Cấp độ JLPT từ knowledge.proficiency_levels: N5 | N4 | N3 | N2 | N1 */
+  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string | null;
+  /** Loại kiến thức từ knowledge.knowledge_units: Word | Collocation | Grammar | Terminology | ProperNoun */
+  knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string | null;
+  /** Trạng thái tính toán SM-2 theo độ phủ: Mastered (Thành thạo >= 21 ngày) | Saved (Đã lưu < 21 ngày) */
+  status?: "Mastered" | "Saved" | string | null;
   /** Số lần quên / trả lời sai (Lapses) */
   lapses?: number;
   /** Hệ số dễ dàng Easiness Factor (SM-2 EF, mặc định 2.5) */
@@ -118,6 +132,43 @@ export interface SavedItemSummaryDto {
   intervalDays?: number;
   /** Số lần ôn tập thành công liên tiếp (Repetitions) */
   repetitions?: number;
+  /** Số lần tiếp xúc hiệu lực trong video 7 ngày qua (Natural Immersion Exposure - Case 2) */
+  recentEncounterCount?: number;
+}
+
+/**
+ * DTO từng ô trong Ma trận độ phủ 5x5: GET /api/srs/statistics/coverage
+ * Khớp 1-1 với truy vấn SQL: GROUP BY pl.code, ku.knowledge_type
+ */
+export interface CoverageMatrixCellDto {
+  jlptLevel: "N5" | "N4" | "N3" | "N2" | "N1";
+  knowledgeType: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun";
+  totalSaved: number;
+  masteredCount: number;
+  masteryPercentage: number;
+}
+
+/**
+ * DTO tổng hợp độ phủ kiến thức trả về từ GET /api/srs/statistics/coverage
+ */
+export interface SrsCoverageStatisticsDto {
+  totalSaved: number;
+  totalMastered: number;
+  overallMasteryRate: number;
+  matrix: CoverageMatrixCellDto[];
+  byLevel: Array<{
+    level: "N5" | "N4" | "N3" | "N2" | "N1";
+    totalSaved: number;
+    masteredCount: number;
+    masteryRate: number;
+  }>;
+  byType: Array<{
+    type: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun";
+    typeName: string;
+    totalSaved: number;
+    masteredCount: number;
+    masteryRate: number;
+  }>;
 }
 
 /**
@@ -326,6 +377,15 @@ export interface SrsItemDto {
   /** Thời điểm lưu từ vào sổ tay */
   savedAt?: string;
 
+  /** Cấp độ JLPT từ knowledge.proficiency_levels (N5..N1) */
+  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
+
+  /** Phân loại kiến thức (Word, Collocation, Grammar, Terminology, ProperNoun) */
+  knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string;
+
+  /** Trạng thái tính toán SM-2: Mastered, Learning, Due, Leech, New */
+  status?: "Mastered" | "Learning" | "Due" | "Leech" | "New" | string;
+
   /** Danh sách đa ngữ cảnh video thực tế nơi từ vựng xuất hiện (chỉ có trên GET /api/srs/saved-items/{id}) */
   videoContexts?: SrsVideoContextDto[];
 }
@@ -515,6 +575,9 @@ export interface QuizQuestionDto {
   /** ID của quiz item gắn với câu hỏi (khóa định danh trong Attempt Detail: quizItemId) */
   itemId: string;
 
+  /** (SRS 2.0) ID của câu hỏi gốc trong Ngân hàng đề (BankQuestionId - UUID) */
+  bankQuestionId?: string | null;
+
   /** (SRS 2.0) ID của từ vựng đã lưu trong sổ tay (SavedItemId - UUID) */
   savedItemId?: string | null;
 
@@ -612,6 +675,7 @@ export interface UpdateAttemptDetailRequest {
  */
 export interface QuizAnswerResultDto {
   itemId: string;
+  bankQuestionId?: string | null;
   savedItemId?: string | null;
   sequence: number;
   question?: string | null;

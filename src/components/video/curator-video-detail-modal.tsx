@@ -106,11 +106,20 @@ export function CuratorVideoDetailModal({
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
 
+            {/* Fit score badge on top-left */}
+            {video.comprehensibilityScore !== undefined && (
+              <div className="absolute top-2.5 left-2.5 z-10">
+                <span className="px-2.5 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
+                  Phù hợp {video.comprehensibilityScore}%
+                </span>
+              </div>
+            )}
+
             {/* Vocabulary stats badge */}
             {video.knownWordsCount !== undefined && video.newWordsCount !== undefined && (
               <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10">
                 <span className="px-2 py-0.5 rounded-md bg-emerald-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
-                  {video.knownWordsCount} từ đã gặp
+                  {video.knownWordsCount} từ đã biết
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-sky-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
                   {video.newWordsCount} từ mới
@@ -143,6 +152,12 @@ export function CuratorVideoDetailModal({
               {video.title}
             </h2>
           </div>
+
+          {video.recommendationReason && (
+            <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-800 dark:text-emerald-300 font-medium">
+              {video.recommendationReason}
+            </div>
+          )}
 
           {/* Mô tả chi tiết do Curator biên soạn */}
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1.5">

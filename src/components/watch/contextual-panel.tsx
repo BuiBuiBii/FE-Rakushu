@@ -72,8 +72,12 @@ export function ContextualPanel({
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
   const [reportingUnit, setReportingUnit] = useState<{
     id?: string;
+    segmentId?: string;
     expression?: string;
+    reading?: string;
     meaning?: string;
+    sentenceJp?: string;
+    subtitleVn?: string;
     timestampStr?: string;
   } | null>(null);
 
@@ -656,7 +660,7 @@ export function ContextualPanel({
                     )}
                   </button>
 
-                  {/* Nút Báo cáo nội dung bài học */}
+                  {/* Nút Báo cáo từ vựng này */}
                   <div className="flex items-center justify-end pt-1">
                     <button
                       type="button"
@@ -668,16 +672,20 @@ export function ContextualPanel({
                         const tStr = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
                         setReportingUnit({
                           id: currentToken.id,
+                          segmentId: activeSub?.id,
                           expression: currentToken.kanji,
+                          reading: currentToken.furigana,
                           meaning: currentToken.meaning,
+                          sentenceJp: activeSub?.japanese,
+                          subtitleVn: activeSub?.vietnamese,
                           timestampStr: tStr,
                         });
                       }}
                       className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                      title="Báo cáo sai sót về đơn vị học tập này"
+                      title="Báo cáo sai sót về từ vựng này (gán sai từ, nghĩa sai...)"
                     >
                       <Flag className="w-3.5 h-3.5 text-rose-500" />
-                      <span>Báo cáo nội dung bài học</span>
+                      <span>Báo cáo từ vựng này</span>
                     </button>
                   </div>
                 </div>
@@ -749,32 +757,10 @@ export function ContextualPanel({
                           <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                             {lu.collection}
                           </span>
-                          <div className="flex items-center gap-2">
-                            <span
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const timeSec = activeSub?.timeInSeconds ?? 0;
-                                const hrs = Math.floor(timeSec / 3600);
-                                const mins = Math.floor((timeSec % 3600) / 60);
-                                const secs = Math.floor(timeSec % 60);
-                                const tStr = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-                                setReportingUnit({
-                                  id: lu.id,
-                                  expression: lu.expression,
-                                  meaning: lu.meaning,
-                                  timestampStr: tStr,
-                                });
-                              }}
-                              className="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-                              title="Báo cáo nội dung bài học"
-                            >
-                              <Flag className="w-3 h-3 text-rose-500" />
-                            </span>
-                            <span className="text-[9px] text-[#5B8267] font-semibold flex items-center gap-0.5 group-hover:underline">
-                              <span>Chi tiết</span>
-                              <span>→</span>
-                            </span>
-                          </div>
+                          <span className="text-[9px] text-[#5B8267] font-semibold flex items-center gap-0.5 group-hover:underline">
+                            <span>Chi tiết</span>
+                            <span>→</span>
+                          </span>
                         </div>
                       </button>
                     );
@@ -1214,6 +1200,34 @@ export function ContextualPanel({
                           >
                             <RotateCcw className={cn("w-3 h-3", isReplaying && "animate-spin")} />
                           </button>
+
+                          {/* Nút Báo cáo câu thoại / phụ đề này */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const timeSec = sub.timeInSeconds ?? 0;
+                              const hrs = Math.floor(timeSec / 3600);
+                              const mins = Math.floor((timeSec % 3600) / 60);
+                              const secs = Math.floor(timeSec % 60);
+                              const tStr = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+                              setReportingUnit({
+                                segmentId: sub.id,
+                                sentenceJp: sub.japanese,
+                                subtitleVn: sub.vietnamese,
+                                timestampStr: tStr,
+                              });
+                            }}
+                            className={cn(
+                              "p-1 rounded text-[10px] transition-all cursor-pointer",
+                              isUpcoming
+                                ? "text-slate-300 dark:text-slate-600 hover:text-rose-500 border border-slate-200 dark:border-slate-800"
+                                : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900"
+                            )}
+                            title="Báo cáo sai sót về câu thoại / phụ đề này"
+                          >
+                            <Flag className="w-3 h-3 text-rose-500" />
+                          </button>
                         </div>
                       </div>
 
@@ -1307,18 +1321,27 @@ export function ContextualPanel({
         )}
       </div>
 
-      {/* Pop-up Báo cáo nội dung bài học khi click vào Đơn vị học tập */}
+      {/* Pop-up Báo cáo nội dung bài học khi click vào Đơn vị học tập hoặc câu phụ đề */}
       {reportingUnit && (
         <LearnerReportModal
           isOpen={!!reportingUnit}
           onClose={() => setReportingUnit(null)}
-          targetType="learning_unit"
+          targetType={reportingUnit.id ? "learning_unit" : "video"}
           timestampStr={reportingUnit.timestampStr}
-          learningUnit={{
-            id: reportingUnit.id,
-            expression: reportingUnit.expression,
-            meaning: reportingUnit.meaning,
-          }}
+          segmentId={reportingUnit.segmentId}
+          sentenceJp={reportingUnit.sentenceJp}
+          subtitleVn={reportingUnit.subtitleVn}
+          learningUnit={
+            reportingUnit.id
+              ? {
+                  id: reportingUnit.id,
+                  segmentId: reportingUnit.segmentId,
+                  expression: reportingUnit.expression,
+                  reading: reportingUnit.reading,
+                  meaning: reportingUnit.meaning,
+                }
+              : undefined
+          }
         />
       )}
     </aside>

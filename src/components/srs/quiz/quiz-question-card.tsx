@@ -149,15 +149,17 @@ export function QuizQuestionCard({
   return (
     <div className="relative rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex-1 min-h-[460px] sm:min-h-[500px] lg:min-h-0 lg:h-full flex flex-col overflow-hidden">
       {/* Nút cờ Báo cáo sự cố câu hỏi Quiz (Góc trên bên phải thẻ) */}
-      <button
-        type="button"
-        onClick={() => setIsReportOpen(true)}
-        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-20"
-        title="Báo cáo sự cố câu hỏi Quiz này"
-        aria-label="Báo cáo sự cố câu hỏi Quiz này"
-      >
-        <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
-      </button>
+      {question.bankQuestionId && (
+        <button
+          type="button"
+          onClick={() => setIsReportOpen(true)}
+          className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-20"
+          title="Báo cáo sự cố câu hỏi Quiz này"
+          aria-label="Báo cáo sự cố câu hỏi Quiz này"
+        >
+          <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
+        </button>
+      )}
 
       {/* Header bar: Luôn cố định phía trên cùng của thẻ */}
       <div className="shrink-0 w-full p-3.5 sm:p-4 lg:px-6 pb-2.5 sm:pb-3 border-b border-slate-100 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs z-10">
@@ -387,24 +389,26 @@ export function QuizQuestionCard({
       </div>
 
       {/* Modal Báo cáo sự cố câu hỏi Quiz đồng bộ hệ thống */}
-      <LearnerReportModal
-        isOpen={isReportOpen}
-        onClose={() => setIsReportOpen(false)}
-        targetType="quiz"
-        videoId={question.originContext?.videoId || question.originContext?.videoSrc}
-        videoTitle={question.originContext?.videoTitle}
-        timestampStr={question.originContext?.timestamp}
-        quizQuestion={{
-          id: question.id,
-          title: question.title,
-          question: question.question,
-          correctAnswer:
-            question.options?.find((o) => o.id === question.correctOptionId)?.text ||
-            (isAnswered ? question.reading : undefined) ||
-            question.kanjiWord ||
-            undefined,
-        }}
-      />
+      {question.bankQuestionId && (
+        <LearnerReportModal
+          isOpen={isReportOpen}
+          onClose={() => setIsReportOpen(false)}
+          targetType="quiz"
+          videoId={question.originContext?.videoId || question.originContext?.videoSrc}
+          videoTitle={question.originContext?.videoTitle}
+          timestampStr={question.originContext?.timestamp}
+          quizQuestion={{
+            bankQuestionId: question.bankQuestionId,
+            title: question.title,
+            question: question.question,
+            correctAnswer:
+              question.options?.find((o) => o.id === question.correctOptionId)?.text ||
+              (isAnswered ? question.reading : undefined) ||
+              question.kanjiWord ||
+              undefined,
+          }}
+        />
+      )}
     </div>
   );
 }

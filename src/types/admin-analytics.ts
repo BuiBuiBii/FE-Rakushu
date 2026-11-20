@@ -85,3 +85,30 @@ export interface RecentSubscriptionOrder {
   createdAt: string; // e.g. "18/09/2026"
 }
 
+export interface AiResourceMetrics {
+  whisperHoursProcessed: number;
+  whisperAvgLatencyMs: number;
+  whisperSuccessRate: number;
+  ginzaCharactersParsed: number;
+  ginzaLookupSpeedMs: number;
+  llmPromptTokens: number;
+  llmCompletionTokens: number;
+  llmTotalCostUsd: number;
+  llmTotalCostVnd: number;
+  cacheHitRatePercent: number;
+  streamingBandwidthTb: number;
+  activeStreamingConnections: number;
+}
+
+export interface CustomerFunnelMetrics {
+  totalRegisteredLearners: number;
+  activeTrialLearners: number;
+  paidSubscribers: number;
+  freeToTrialRate: number; // %
+  trialToPaidRate: number; // %
+  monthlyChurnRate: number; // %
+  monthlyRenewalRate: number; // %
+  arpuVnd: number; // VND
+}
+
+

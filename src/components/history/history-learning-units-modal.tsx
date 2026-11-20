@@ -22,6 +22,7 @@ import {
   formatTimeSeconds,
   watchHistoryService,
 } from "@/services/watch-history-service";
+import { srsApi } from "@/api/srs.api";
 import { cn } from "@/lib/utils";
 
 interface HistoryLearningUnitsModalProps {
@@ -83,17 +84,78 @@ export function HistoryLearningUnitsModal({
   );
   const notEncounteredCount = localUnits.length - encounteredCount;
 
-  // Xử lý lưu / hủy lưu Flashcard
-  const handleToggleFlashcard = (unit: HistoryLearningUnit, e: React.MouseEvent) => {
+  // Xử lý lưu / hủy lưu SRS (Spaced Repetition System)
+  const handleToggleFlashcard = async (unit: HistoryLearningUnit, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!video) return;
 
-    const newSaved = watchHistoryService.toggleFlashcard(video.videoId, unit.id);
+    const nextSavedState = !unit.isSavedToFlashcard;
+    watchHistoryService.toggleFlashcard(video.videoId, unit.id);
+
+    // Cập nhật tức thì trên UI cho tất cả các câu thoại cùng từ vựng gốc (knowledgeMeaningId)
     setLocalUnits((prev) =>
-      prev.map((item) => (item.id === unit.id ? { ...item, isSavedToFlashcard: newSaved } : item))
+      prev.map((item) => {
+        const isSameMeaning =
+          unit.knowledgeMeaningId && item.knowledgeMeaningId
+            ? item.knowledgeMeaningId === unit.knowledgeMeaningId
+            : item.id === unit.id;
+        return isSameMeaning ? { ...item, isSavedToFlashcard: nextSavedState } : item;
+      })
     );
+
+    if (nextSavedState) {
+      if (unit.knowledgeMeaningId) {
+        try {
+          const createdId = await srsApi.saveSavedItem({ meaningId: unit.knowledgeMeaningId });
+          if (createdId) {
+            setLocalUnits((prev) =>
+              prev.map((item) =>
+                item.knowledgeMeaningId === unit.knowledgeMeaningId
+                  ? { ...item, isSavedToFlashcard: true, savedItemId: createdId }
+                  : item
+              )
+            );
+          }
+        } catch {
+          // Fallback silently if already saved or offline
+        }
+      }
+    } else {
+      // Hủy lưu: Xóa thật bản ghi SavedItem khỏi hệ thống SRS trên Backend
+      try {
+        let targetSavedItemId = unit.savedItemId;
+        if (!targetSavedItemId) {
+          const savedList = await srsApi.getSavedItems({ pageSize: 500 });
+          const matched = savedList.find(
+            (s) =>
+              (unit.knowledgeMeaningId &&
+                (s.meaningId === unit.knowledgeMeaningId ||
+                  s.knowledgeMeaningId === unit.knowledgeMeaningId)) ||
+              s.expression === unit.expression
+          );
+          targetSavedItemId = matched?.id;
+        }
+        if (targetSavedItemId) {
+          await srsApi.deleteSavedItem(targetSavedItemId);
+        }
+        setLocalUnits((prev) =>
+          prev.map((item) => {
+            const isSameMeaning =
+              unit.knowledgeMeaningId && item.knowledgeMeaningId
+                ? item.knowledgeMeaningId === unit.knowledgeMeaningId
+                : item.id === unit.id;
+            return isSameMeaning
+              ? { ...item, isSavedToFlashcard: false, savedItemId: undefined }
+              : item;
+          })
+        );
+      } catch {
+        // Fallback silently if offline
+      }
+    }
+
     if (onUpdateFlashcard) {
-      onUpdateFlashcard(unit.id, newSaved);
+      onUpdateFlashcard(unit.id, nextSavedState);
     }
   };
 
@@ -321,11 +383,6 @@ export function HistoryLearningUnitsModal({
                             ? `Đã chạm (${unit.encounterCount} lần)`
                             : "Đã chạm (1 lần)"}
                         </span>
-                        {(unit.encounterCount ?? 1) > 1 && (
-                          <span className="px-1.5 py-0.2 rounded text-[9.5px] font-black bg-emerald-600 text-white tracking-wide">
-                            Replay x{unit.encounterCount}
-                          </span>
-                        )}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
@@ -334,7 +391,7 @@ export function HistoryLearningUnitsModal({
                       </span>
                     )}
 
-                    {/* Flashcard Toggle Button */}
+                    {/* SRS Toggle Button */}
                     <button
                       type="button"
                       onClick={(e) => handleToggleFlashcard(unit, e)}
@@ -344,11 +401,11 @@ export function HistoryLearningUnitsModal({
                           ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
                           : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]"
                       )}
-                      title={unit.isSavedToFlashcard ? "Đã lưu vào Flashcard" : "Lưu vào Flashcard để ôn tập SRS"}
+                      title={unit.isSavedToFlashcard ? "Đã lưu vào SRS — Bấm để xóa khỏi SRS" : "Lưu vào SRS để ôn tập ngắt quãng"}
                     >
                       <Bookmark className={cn("w-3.5 h-3.5", unit.isSavedToFlashcard && "fill-current")} />
                       <span className="hidden sm:inline">
-                        {unit.isSavedToFlashcard ? "Đã lưu SRS" : "Lưu Flashcard"}
+                        {unit.isSavedToFlashcard ? "Đã lưu SRS" : "Lưu SRS"}
                       </span>
                     </button>
 

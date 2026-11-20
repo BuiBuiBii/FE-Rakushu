@@ -262,6 +262,7 @@ function mapQuizAttemptDtoToQuestions(
 
     return {
       id: q.itemId || `q-${idx}`,
+      bankQuestionId: q.bankQuestionId || undefined,
       title: `Câu hỏi ${seq}`,
       question: promptText,
       questionType: q.questionType || undefined,
@@ -452,6 +453,7 @@ function buildFallbackQuestionFromAnswerResult(r: any, idx: number): SrsQuizQues
 
   return {
     id: r.itemId || r.id || `q_${idx + 1}`,
+    bankQuestionId: r.bankQuestionId || undefined,
     title: `CÂU HỎI ${r.sequence || idx + 1}`,
     question: r.question || meta.questionText || "Câu hỏi trắc nghiệm",
     kanjiWord: meta.kanjiWord || meta.targetWord || "",
@@ -614,6 +616,7 @@ function mapResultToQuizSessionData(
     return {
       question: {
         ...q,
+        bankQuestionId: q.bankQuestionId || r.bankQuestionId || undefined,
         reading: resolvedReading,
         correctOptionId: targetCorrectRaw || q.correctOptionId,
         adaptiveFeedback: {
@@ -1083,7 +1086,11 @@ function SrsQuizContent() {
             const cachedAttempt = JSON.parse(rawSnapshot);
             const cachedId = cachedAttempt.id || cachedAttempt.attemptId;
             const isMatch = !idToResume || !cachedId || cachedId === idToResume;
-            if (cachedAttempt?.questions?.length > 0 && isMatch) {
+            const hasCanonicalBankIds =
+              Array.isArray(cachedAttempt?.questions) &&
+              cachedAttempt.questions.length > 0 &&
+              cachedAttempt.questions.every((q: any) => Boolean(q?.bankQuestionId));
+            if (hasCanonicalBankIds && isMatch) {
               const activeId = cachedId || idToResume;
               const mapped = mapQuizAttemptDtoToQuestions(cachedAttempt);
 

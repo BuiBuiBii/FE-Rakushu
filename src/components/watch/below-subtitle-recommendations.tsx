@@ -10,6 +10,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { LearnerVideoItem } from "@/types/video-api";
+import { KrashenVideoRecommendationDto } from "@/types/video-tracking";
 import { cn } from "@/lib/utils";
 
 interface BelowSubtitleRecommendationsProps {
@@ -19,6 +20,7 @@ interface BelowSubtitleRecommendationsProps {
   currentVideoId: string;
   seriesVideos: LearnerVideoItem[];
   categoryVideos: LearnerVideoItem[];
+  recommendedItems?: KrashenVideoRecommendationDto[];
   isVisible: boolean;
   isDismissed: boolean;
   onDismiss: () => void;
@@ -62,15 +64,18 @@ export function BelowSubtitleRecommendations({
   currentVideoId,
   seriesVideos,
   categoryVideos,
+  recommendedItems = [],
   isVisible,
   isDismissed,
   onDismiss,
   onReopen,
 }: BelowSubtitleRecommendationsProps) {
   const hasSeries = Boolean(seriesId && seriesVideos && seriesVideos.length > 1);
+  const displayedKrashen = (recommendedItems || []).slice(0, 4);
   // Giới hạn tối đa 4 video đề xuất
   const displayedRecommended = (categoryVideos || []).slice(0, 4);
-  const hasCategory = displayedRecommended.length > 0;
+  const hasKrashen = displayedKrashen.length > 0;
+  const hasCategory = hasKrashen || displayedRecommended.length > 0;
 
   const [activeTab, setActiveTab] = useState<"series" | "category">(
     hasSeries ? "series" : "category"
@@ -297,53 +302,112 @@ export function BelowSubtitleRecommendations({
           </div>
         )}
 
-        {/* ── TAB 2: Video đề xuất đa dạng thể loại (Tối đa 4 video) ── */}
+        {/* ── TAB 2: Video đề xuất theo năng lực hiện tại (Case 3 API) / Fallback đa thể loại ── */}
         {(activeTab === "category" || !hasSeries) && hasCategory && (
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-700 dark:text-slate-300">
-                Gợi ý bài học hấp dẫn dành cho bạn
+                {hasKrashen
+                  ? "Gợi ý video theo năng lực hiện tại của bạn"
+                  : "Gợi ý bài học hấp dẫn dành cho bạn"}
               </span>
               <span className="text-[11px] text-slate-400">
-                {displayedRecommended.length} video đề xuất
+                {hasKrashen ? displayedKrashen.length : displayedRecommended.length} video đề xuất
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-              {displayedRecommended.map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/watch/${item.id}`}
-                  className="group rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-2 hover:border-[#5B8267]/50 hover:shadow-xs transition-all flex flex-col justify-between"
-                >
-                  <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-slate-800 mb-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={getThumbnailUrl(item)}
-                      alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 font-mono text-[9.5px] text-white">
-                      {formatDuration(item.duration)}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <h5
-                      className="text-xs font-bold text-slate-800 dark:text-slate-200 line-clamp-2 group-hover:text-[#5B8267] transition-colors leading-snug"
-                      title={item.title}
+            {hasKrashen ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                {displayedKrashen.map((rec) => {
+                  const matchedFallback =
+                    seriesVideos.find((v) => v.id === rec.videoId) ||
+                    categoryVideos.find((v) => v.id === rec.videoId);
+                  const thumb =
+                    rec.thumbnailUrl ||
+                    (matchedFallback ? getThumbnailUrl(matchedFallback) : null) ||
+                    "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
+                  return (
+                    <Link
+                      key={rec.videoId}
+                      href={`/watch/${rec.videoId}`}
+                      title={rec.recommendationReason}
+                      className="group rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-2 hover:border-[#5B8267]/50 hover:shadow-xs transition-all flex flex-col justify-between"
                     >
-                      {item.title}
-                    </h5>
-                    <div className="pt-0.5">
-                      <span className="inline-block px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] truncate max-w-full">
-                        {item.contentCategory?.name || "Tuyển chọn"}
-                      </span>
+                      <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-slate-800 mb-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={thumb}
+                          alt={rec.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#5B8267]/95 text-white text-[9.5px] font-bold backdrop-blur-xs">
+                          Phù hợp {rec.comprehensibilityScore}%
+                        </div>
+                        <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 font-mono text-[9.5px] text-white">
+                          {rec.durationFormatted}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <h5
+                          className="text-xs font-bold text-slate-800 dark:text-slate-200 line-clamp-2 group-hover:text-[#5B8267] transition-colors leading-snug"
+                          title={rec.title}
+                        >
+                          {rec.title}
+                        </h5>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Đã biết {Math.round(rec.knownRatio * 100)}% ({rec.knownVocabularyCount}/{rec.totalVocabularyCount} từ)
+                        </div>
+                        <div className="pt-0.5 flex items-center gap-1 flex-wrap">
+                          <span className="inline-block px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] truncate max-w-full">
+                            {rec.categoryName || "Tuyển chọn"}
+                          </span>
+                          <span className="inline-block px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                            +{rec.newVocabularyCount} từ mới
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                {displayedRecommended.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/watch/${item.id}`}
+                    className="group rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-2 hover:border-[#5B8267]/50 hover:shadow-xs transition-all flex flex-col justify-between"
+                  >
+                    <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-slate-800 mb-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getThumbnailUrl(item)}
+                        alt={item.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 font-mono text-[9.5px] text-white">
+                        {formatDuration(item.duration)}
+                      </div>
                     </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
+
+                    <div className="space-y-1">
+                      <h5
+                        className="text-xs font-bold text-slate-800 dark:text-slate-200 line-clamp-2 group-hover:text-[#5B8267] transition-colors leading-snug"
+                        title={item.title}
+                      >
+                        {item.title}
+                      </h5>
+                      <div className="pt-0.5">
+                        <span className="inline-block px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] truncate max-w-full">
+                          {item.contentCategory?.name || "Tuyển chọn"}
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

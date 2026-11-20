@@ -14,6 +14,8 @@ export interface WatchInterval {
 
 export interface HistoryLearningUnit {
   id: string;
+  knowledgeMeaningId?: string;
+  savedItemId?: string;
   expression: string;
   reading?: string;
   meaningVi: string;
@@ -25,6 +27,7 @@ export interface HistoryLearningUnit {
   cueText: string;   // Câu thoại ngữ cảnh chứa từ
   isEncountered: boolean;
   encounterCount?: number; // Số lần đã tiếp xúc/nghe câu thoại này (Encounter Count)
+  rawPlaybackCount?: number; // Tổng số lần phát thô (Raw Playback Count)
   encounteredAtInterval?: WatchInterval;
   isSavedToFlashcard?: boolean;
 }

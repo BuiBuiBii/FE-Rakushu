@@ -18,6 +18,7 @@ import {
   LogOut,
   HelpCircle,
   Users2,
+  BarChart3,
   Workflow,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -108,7 +109,6 @@ export function CuratorSidebar() {
       icon: BookOpen,
       badge: "28",
       isActive:
-        pathname === "/curator" ||
         pathname.startsWith("/curator/knowledge") ||
         pathname.startsWith("/curator/oov-queue") ||
         pathname.startsWith("/curator/dictionary"),
@@ -144,6 +144,14 @@ export function CuratorSidebar() {
       href: "/curator/processing-logs",
       icon: Workflow,
       isActive: pathname.startsWith("/curator/processing-logs"),
+    },
+    {
+      id: "analytics",
+      label: "Thống kê số liệu",
+      shortLabel: "Thống kê",
+      href: "/curator",
+      icon: BarChart3,
+      isActive: pathname === "/curator",
     },
   ];
 
@@ -220,7 +228,7 @@ export function CuratorSidebar() {
             )}
           >
             <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase">
-              Kiểm định ngôn ngữ (Flow 4)
+              Kiểm định ngôn ngữ
             </span>
           </div>
 

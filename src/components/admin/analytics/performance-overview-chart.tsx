@@ -1,16 +1,28 @@
 "use client";
 
-import React, { useState } from "react";
-import { ChevronDown, TrendingUp } from "lucide-react";
+import React, { useState, useMemo } from "react";
+import {
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  ResponsiveContainer,
+} from "recharts";
+import { TrendingUp, Layers, BarChart3, LineChart as LineChartIcon } from "lucide-react";
 import {
   MOCK_PERFORMANCE_OVERVIEW_COLUMNS,
   PerformanceBarData,
 } from "@/services/admin-analytics-data";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 
 export interface PerformanceOverviewChartProps {
   monthlyData?: PerformanceBarData[];
   isLoading?: boolean;
 }
+
+type ViewMode = "both" | "revenue" | "sales";
 
 export function PerformanceOverviewChart({
   monthlyData,
@@ -20,197 +32,284 @@ export function PerformanceOverviewChart({
     ? monthlyData
     : MOCK_PERFORMANCE_OVERVIEW_COLUMNS;
 
-  // Find default selected month (highlighted or last item)
-  const defaultSelected =
-    data.find((d) => d.isHighlight)?.month || data[data.length - 1]?.month || "Aug";
+  const [viewMode, setViewMode] = useState<ViewMode>("both");
 
-  const [selectedMonth, setSelectedMonth] = useState<string>(defaultSelected);
-  const [timeRange, setTimeRange] = useState<string>("Theo tháng");
-  const [isRangeOpen, setIsRangeOpen] = useState<boolean>(false);
+  // Chart configuration for CSS variables and tooltips
+  const chartConfig = {
+    revenue: {
+      label: "Doanh thu (VND)",
+      color: "#5B8267", // Matcha green primary
+    },
+    sales: {
+      label: "Lượt đăng ký (đơn)",
+      color: "#2E90D9", // Sky blue accent
+    },
+  };
 
-  // Update selectedMonth if data changes and current selectedMonth is not in list
-  React.useEffect(() => {
-    if (!data.some((d) => d.month === selectedMonth)) {
-      const fallback =
-        data.find((d) => d.isHighlight)?.month || data[data.length - 1]?.month;
-      if (fallback) setSelectedMonth(fallback);
-    }
-  }, [data, selectedMonth]);
+  // Process data with numeric revenue for Recharts
+  const chartData = useMemo(() => {
+    return data.map((d) => {
+      const revenueVnd =
+        d.revenueVnd ?? (d.revenueValue ? d.revenueValue * 1000 : 0);
+      return {
+        month: d.month,
+        revenue: revenueVnd,
+        sales: d.salesVolume,
+        revenueText: d.revenueText,
+        isHighlight: d.isHighlight,
+      };
+    });
+  }, [data]);
 
-  const activeItem = data.find((d) => d.month === selectedMonth) || data[0];
+  // Aggregate insights
+  const insights = useMemo(() => {
+    if (chartData.length === 0) return { totalRevenue: 0, peakMonth: "—", totalSales: 0 };
+    const totalRevenue = chartData.reduce((acc, c) => acc + c.revenue, 0);
+    const totalSales = chartData.reduce((acc, c) => acc + c.sales, 0);
+    const sorted = [...chartData].sort((a, b) => b.revenue - a.revenue);
+    const peak = sorted[0];
 
-  // Dynamic max for clean relative scaling
-  const maxCapacity = Math.max(...data.map((d) => d.totalCapacity), 100);
-  const maxRevenue = Math.max(...data.map((d) => d.revenueValue), 100);
+    const formatVndShort = (val: number) => {
+      if (val >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(2)} tỷ ₫`;
+      if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M ₫`;
+      if (val >= 1_000) return `${(val / 1_000).toFixed(0)}k ₫`;
+      return `${val} ₫`;
+    };
 
-  const yLabels = ["100%", "75%", "50%", "25%", "10%", "0%"];
+    return {
+      totalRevenueText: formatVndShort(totalRevenue),
+      avgMonthlyRevenueText: formatVndShort(Math.round(totalRevenue / chartData.length)),
+      peakMonth: `${peak.month} (${formatVndShort(peak.revenue)})`,
+      totalSalesText: `${totalSales.toLocaleString("vi-VN")} đơn`,
+    };
+  }, [chartData]);
+
+  // Format Y-axis for revenue
+  const formatYAxisRevenue = (value: number) => {
+    if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(0)}M`;
+    if (value >= 1_000) return `${(value / 1_000).toFixed(0)}k`;
+    return `${value}`;
+  };
 
   return (
-    <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4 mb-6">
+    <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between h-full">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-            Hiệu suất tăng trưởng
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+              Hiệu suất tăng trưởng & Doanh thu
+            </h2>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
+              <TrendingUp className="w-3 h-3" />
+              <span>Realtime</span>
+            </span>
+          </div>
           <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-            So sánh lượt đăng ký và doanh thu qua các chu kỳ
+            Phân tích đa trục: Doanh thu (VND) và Số lượng đơn kích hoạt gói qua các tháng
           </p>
         </div>
 
-        <div className="relative">
+        {/* View Mode Toggle */}
+        <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-slate-800/60 p-1 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 self-start sm:self-auto">
           <button
             type="button"
-            onClick={() => setIsRangeOpen(!isRangeOpen)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-750 transition-colors"
+            onClick={() => setViewMode("both")}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all ${
+              viewMode === "both"
+                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
+                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
           >
-            <span>{timeRange}</span>
-            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isRangeOpen ? "rotate-180" : ""}`} />
+            <Layers className="w-3.5 h-3.5" />
+            <span>Kết hợp</span>
           </button>
-
-          {isRangeOpen && (
-            <div className="absolute right-0 mt-1 w-32 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg py-1 z-20">
-              {["Theo tuần", "Theo tháng", "Theo quý"].map((range) => (
-                <button
-                  key={range}
-                  type="button"
-                  onClick={() => {
-                    setTimeRange(range);
-                    setIsRangeOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                >
-                  {range}
-                </button>
-              ))}
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => setViewMode("revenue")}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all ${
+              viewMode === "revenue"
+                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
+                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Doanh thu</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("sales")}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all ${
+              viewMode === "sales"
+                ? "bg-white dark:bg-slate-900 text-[#2E90D9] shadow-xs"
+                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
+          >
+            <LineChartIcon className="w-3.5 h-3.5" />
+            <span>Số đơn</span>
+          </button>
         </div>
       </div>
 
-      {/* Chart Canvas Area */}
-      <div className="relative pt-6 pb-2">
-        {/* Horizontal grid lines */}
-        <div className="absolute inset-x-0 top-6 bottom-8 flex flex-col justify-between pointer-events-none pl-9">
-          {yLabels.map((lbl, idx) => (
-            <div key={idx} className="w-full border-b border-dashed border-slate-100 dark:border-slate-800/60" />
-          ))}
+      {/* Mini Insight Highlights */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/60">
+        <div>
+          <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold block">
+            Tổng chu kỳ
+          </span>
+          <span className="text-sm font-black text-slate-900 dark:text-white tabular-nums">
+            {insights.totalRevenueText}
+          </span>
         </div>
+        <div>
+          <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold block">
+            Trung bình / tháng
+          </span>
+          <span className="text-sm font-black text-[#5B8267] dark:text-emerald-400 tabular-nums">
+            {insights.avgMonthlyRevenueText}
+          </span>
+        </div>
+        <div>
+          <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold block">
+            Tháng cao điểm
+          </span>
+          <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
+            {insights.peakMonth}
+          </span>
+        </div>
+        <div>
+          <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold block">
+            Tổng đơn hàng
+          </span>
+          <span className="text-sm font-black text-[#2E90D9] tabular-nums">
+            {insights.totalSalesText}
+          </span>
+        </div>
+      </div>
 
-        {/* Main Chart Body: Y-Axis + Bars */}
-        <div className="relative flex items-end h-64 gap-2 sm:gap-3">
-          {/* Y-Axis Labels */}
-          <div className="flex flex-col justify-between h-full text-[11px] font-medium text-slate-400 dark:text-slate-500 pr-2 select-none w-8 text-right">
-            {yLabels.map((lbl, idx) => (
-              <span key={idx} className="leading-none">
-                {lbl}
-              </span>
-            ))}
-          </div>
-
-          {/* Bars Container */}
-          <div className="relative flex-1 grid grid-cols-8 gap-2 sm:gap-3 h-full items-end">
-            {data.map((item) => {
-              const isSelected = item.month === selectedMonth;
-              // Dynamic Proportion calculation
-              const outerHeightPercent = Math.min(
-                100,
-                Math.max(20, Math.round((item.totalCapacity / maxCapacity) * 80) + 15)
-              );
-              const innerHeightPercent = Math.min(
-                100,
-                Math.max(15, Math.round((item.revenueValue / maxRevenue) * 70) + 15)
-              );
-
-              return (
-                <div
-                  key={item.month}
-                  onClick={() => setSelectedMonth(item.month)}
-                  className="relative flex flex-col items-center h-full justify-end group cursor-pointer"
-                >
-                  {/* Floating Tooltip if selected */}
-                  {isSelected && (
-                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none animate-in fade-in zoom-in-95 duration-200">
-                      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-700/80 p-3 min-w-[150px]">
-                        <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                          Tháng {item.month} 2026
-                        </div>
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 py-0.5">
-                          <span className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600" />
-                            Đăng ký
-                          </span>
-                          <span className="font-bold text-slate-900 dark:text-white">
-                            {item.salesVolume}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 py-0.5">
-                          <span className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-[#5B8267]" />
-                            Doanh thu
-                          </span>
-                          <span className="font-bold text-[#5B8267] dark:text-emerald-400">
-                            {item.revenueText}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Outer Pillar (Soft background capsule) */}
-                  <div
-                    style={{ height: `${outerHeightPercent}%` }}
-                    className="w-full max-w-[46px] rounded-2xl bg-slate-100/90 dark:bg-slate-800/40 relative flex items-end justify-center overflow-hidden transition-all duration-300 group-hover:bg-slate-200/80 dark:group-hover:bg-slate-800/80"
-                  >
-                    {/* Inner Metric Bar */}
-                    <div
-                      style={{ height: `${innerHeightPercent}%` }}
-                      className={`w-full rounded-2xl transition-all duration-300 relative ${
-                        isSelected
-                          ? "bg-[#5B8267] shadow-md shadow-[#5B8267]/30"
-                          : "bg-slate-200/90 dark:bg-slate-700/60 group-hover:bg-[#5B8267]/40"
-                      }`}
-                    >
-                      {/* Diagonal stripe overlay if selected */}
-                      {isSelected && (
-                        <div
-                          className="absolute inset-0 rounded-2xl opacity-40 pointer-events-none"
-                          style={{
-                            backgroundImage: `repeating-linear-gradient(
-                              -45deg,
-                              rgba(255, 255, 255, 0.4),
-                              rgba(255, 255, 255, 0.4) 3px,
-                              transparent 3px,
-                              transparent 7px
-                            )`,
-                          }}
-                        />
-                      )}
-
-                      {/* Small Indicator dot on top when active */}
-                      {isSelected && (
-                        <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white border-2 border-[#5B8267] shadow" />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* X-Axis Month Label */}
-                  <span
-                    className={`mt-3 text-xs font-semibold select-none transition-colors ${
-                      isSelected
-                        ? "text-[#5B8267] dark:text-emerald-400 font-bold"
-                        : "text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300"
-                    }`}
-                  >
-                    {item.month}
-                  </span>
-                </div>
-              );
-            })}
+      {/* Recharts Canvas */}
+      {isLoading ? (
+        <div className="h-72 w-full flex items-center justify-center">
+          <div className="space-y-3 w-full animate-pulse">
+            <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-1/3" />
+            <div className="h-56 bg-slate-100 dark:bg-slate-800 rounded-2xl w-full" />
           </div>
         </div>
+      ) : chartData.length === 0 ? (
+        <div className="h-72 w-full flex flex-col items-center justify-center text-center p-6 border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-2xl">
+          <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+            Chưa có dữ liệu thống kê doanh số.
+          </p>
+          <p className="text-xs text-slate-400 mt-1">
+            Dữ liệu sẽ tự động xuất hiện khi có giao dịch thanh toán VNPay đầu tiên.
+          </p>
+        </div>
+      ) : (
+        <div className="w-full h-72">
+          <ChartContainer config={chartConfig} className="h-full w-full">
+            <ComposedChart
+              data={chartData}
+              margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke="#e2e8f0"
+                opacity={0.6}
+              />
+              <XAxis
+                dataKey="month"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                fontSize={12}
+                fontWeight={500}
+              />
+              {/* Left Y-Axis for Revenue */}
+              {(viewMode === "both" || viewMode === "revenue") && (
+                <YAxis
+                  yAxisId="revenue"
+                  orientation="left"
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={formatYAxisRevenue}
+                  fontSize={11}
+                  width={40}
+                />
+              )}
+              {/* Right Y-Axis for Subscriptions count */}
+              {(viewMode === "both" || viewMode === "sales") && (
+                <YAxis
+                  yAxisId="sales"
+                  orientation="right"
+                  tickLine={false}
+                  axisLine={false}
+                  fontSize={11}
+                  width={30}
+                />
+              )}
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    labelFormatter={(label) => `Tháng ${label}`}
+                    valueFormatter={(val, item) => {
+                      if (item.dataKey === "revenue") {
+                        return new Intl.NumberFormat("vi-VN").format(Number(val)) + " ₫";
+                      }
+                      return `${val} đơn`;
+                    }}
+                  />
+                }
+              />
+              {/* Bar for Revenue */}
+              {(viewMode === "both" || viewMode === "revenue") && (
+                <Bar
+                  yAxisId="revenue"
+                  dataKey="revenue"
+                  fill="var(--color-revenue)"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={42}
+                  animationDuration={700}
+                />
+              )}
+              {/* Line for Sales count */}
+              {(viewMode === "both" || viewMode === "sales") && (
+                <Line
+                  yAxisId="sales"
+                  type="monotone"
+                  dataKey="sales"
+                  stroke="var(--color-sales)"
+                  strokeWidth={2.5}
+                  dot={{ r: 4, fill: "var(--color-sales)", strokeWidth: 2, stroke: "#fff" }}
+                  activeDot={{ r: 6, fill: "var(--color-sales)", strokeWidth: 2, stroke: "#fff" }}
+                  animationDuration={800}
+                />
+              )}
+            </ComposedChart>
+          </ChartContainer>
+        </div>
+      )}
+
+      {/* Footer Legend */}
+      <div className="flex items-center justify-between pt-4 mt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-400">
+        <div className="flex items-center gap-4">
+          {(viewMode === "both" || viewMode === "revenue") && (
+            <span className="flex items-center gap-1.5 font-medium">
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#5B8267]" />
+              <span className="text-slate-600 dark:text-slate-300">Doanh thu (Cột xanh)</span>
+            </span>
+          )}
+          {(viewMode === "both" || viewMode === "sales") && (
+            <span className="flex items-center gap-1.5 font-medium">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#2E90D9]" />
+              <span className="text-slate-600 dark:text-slate-300">Lượt đăng ký (Đường xanh lam)</span>
+            </span>
+          )}
+        </div>
+        <span className="text-[11px] text-slate-400 hidden sm:inline">
+          Nguồn: Cổng thanh toán VNPay
+        </span>
       </div>
     </div>
   );
 }
-

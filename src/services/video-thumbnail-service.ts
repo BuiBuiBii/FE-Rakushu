@@ -42,6 +42,108 @@ export function extractThumbnailFromVideo(video: LearnerVideoItem): string {
 }
 
 /**
+ * Trích xuất URL video có thể phát được (MP4 / S3 / YouTube) từ LearnerVideoItem.
+ */
+export function extractPlayableVideoUrl(video?: LearnerVideoItem | null): string {
+  if (!video) return "";
+
+  // 1. Direct sourceUrl (YouTube hoặc link ngoài)
+  if (video.sourceUrl && video.sourceUrl.trim().length > 0) {
+    return video.sourceUrl.trim();
+  }
+
+  // 2. Video asset từ mediaAssets (S3 presigned URL)
+  const videoAsset = video.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "video" ||
+      a.contentType?.toLowerCase().startsWith("video/")
+  );
+  const rawVideoKey = videoAsset?.storageKey || "";
+  if (rawVideoKey) {
+    if (
+      rawVideoKey.startsWith("http://") ||
+      rawVideoKey.startsWith("https://") ||
+      rawVideoKey.startsWith("blob:")
+    ) {
+      return rawVideoKey;
+    }
+    const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+    return `${baseUrl}/${rawVideoKey.replace(/^\/+/, "")}`;
+  }
+
+  return "";
+}
+
+export interface VideoMediaInfo {
+  thumbnailUrl: string;
+  videoUrl: string;
+}
+
+const mediaInfoMemoryCache = new Map<
+  string,
+  { info: VideoMediaInfo; expiresAt: number }
+>();
+
+/**
+ * Lấy đồng thời cả Thumbnail URL và Playable Video URL từ Backend cho 1 videoId.
+ * Có cache 4 phút để tiết kiệm request và đảm bảo URL S3 còn hạn (S3 expire 5 phút).
+ */
+export async function getVideoMediaInfo(
+  videoId?: string | null
+): Promise<VideoMediaInfo> {
+  if (!videoId) return { thumbnailUrl: "", videoUrl: "" };
+
+  const now = Date.now();
+  const cached = mediaInfoMemoryCache.get(videoId);
+  if (cached && cached.expiresAt > now) {
+    return cached.info;
+  }
+
+  try {
+    const video = await videoApi.getVideoById(videoId);
+    const thumbnailUrl = extractThumbnailFromVideo(video);
+    const videoUrl = extractPlayableVideoUrl(video);
+    const info: VideoMediaInfo = { thumbnailUrl, videoUrl };
+
+    mediaInfoMemoryCache.set(videoId, {
+      info,
+      expiresAt: now + 4 * 60 * 1000,
+    });
+    if (thumbnailUrl) {
+      thumbnailMemoryCache.set(videoId, {
+        url: thumbnailUrl,
+        expiresAt: now + 4 * 60 * 1000,
+      });
+    }
+
+    return info;
+  } catch {
+    return { thumbnailUrl: "", videoUrl: "" };
+  }
+}
+
+/**
+ * Lấy hàng loạt cả Thumbnail và Video URL cho danh sách videoId.
+ */
+export async function batchGetVideoMedia(
+  videoIds: string[]
+): Promise<Record<string, VideoMediaInfo>> {
+  const uniqueIds = Array.from(new Set(videoIds.filter(Boolean)));
+  const results: Record<string, VideoMediaInfo> = {};
+
+  await Promise.all(
+    uniqueIds.map(async (vid) => {
+      const info = await getVideoMediaInfo(vid);
+      if (info.thumbnailUrl || info.videoUrl) {
+        results[vid] = info;
+      }
+    })
+  );
+
+  return results;
+}
+
+/**
  * Lấy Presigned URL Thumbnail thật từ Backend S3 cho một Video ID.
  * Có cache 4 phút và gộp request song song để tránh gọi API trùng lặp.
  */

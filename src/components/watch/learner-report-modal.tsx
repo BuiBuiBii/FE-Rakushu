@@ -5,38 +5,80 @@ import { createPortal } from "react-dom";
 import { Flag, X, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
-import { loadReportsFromStorage, saveReportsToStorage } from "@/services/curator-reports-mock-data";
-import { SubtitleReport } from "@/types/curator";
+import { curationApi } from "@/api/curation.api";
+import { TargetType } from "@/types/curation";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 export interface ReportReasonOption {
   id: string; // Category code gửi lên Backend
   label: string; // Tên lỗi hiển thị tiếng Việt
-  targetType: "KnowledgeMeaning" | "LearningUnit" | "BankQuestion" | "Video";
+  targetType: TargetType;
 }
 
 /**
- * 2. Lỗi thẻ Flashcard theo đúng đặc tả hệ thống
+ * 1. Lỗi cấp độ Câu thoại & Phụ đề (TranscriptSegment)
+ * Dành cho khi bấm báo cáo tại dòng phụ đề (không có từ vựng cụ thể)
  */
-export const FLASHCARD_REPORT_REASONS: ReportReasonOption[] = [
+export const SEGMENT_REPORT_REASONS: ReportReasonOption[] = [
   {
-    id: "UnclearMeaning",
-    label: "Nghĩa tiếng Việt hoặc phiên âm sai",
-    targetType: "KnowledgeMeaning",
+    id: "AudioVideoSync",
+    label: "Lệch âm thanh và phụ đề / video",
+    targetType: "TranscriptSegment",
   },
   {
     id: "CutoffContext",
-    label: "Clip minh họa bị cắt cụt câu",
-    targetType: "LearningUnit",
+    label: "Lệch mốc thời gian / bị cắt cụt câu",
+    targetType: "TranscriptSegment",
   },
   {
-    id: "Other",
-    label: "Vấn đề khác",
-    targetType: "KnowledgeMeaning",
+    id: "GrammarOrTranscriptError",
+    label: "Lỗi ngữ pháp / nghe nhầm lời thoại gốc",
+    targetType: "TranscriptSegment",
+  },
+  {
+    id: "SubtitleTranslationError",
+    label: "Bản dịch tiếng Việt sai nghĩa / phụ đề lỗi",
+    targetType: "TranscriptSegment",
   },
 ];
 
 /**
- * 3. Lỗi bài Quiz SRS theo đúng đặc tả hệ thống
+ * 2. Lỗi cấp độ Từ vựng / Đơn vị học tập (LearningUnit)
+ * Dành cho khi người học click vào 1 từ vựng cụ thể (ở phụ đề hoặc tab Ghi chú)
+ */
+export const LEARNING_UNIT_REPORT_REASONS: ReportReasonOption[] = [
+  {
+    id: "IncorrectMatching",
+    label: "Gán nhầm từ vựng / highlight sai",
+    targetType: "LearningUnit",
+  },
+  {
+    id: "SubtitleTranslationError",
+    label: "Bản dịch tiếng Việt sai nghĩa / phụ đề lỗi",
+    targetType: "TranscriptSegment",
+  },
+  {
+    id: "GrammarOrTranscriptError",
+    label: "Lỗi ngữ pháp / nghe nhầm lời thoại gốc",
+    targetType: "TranscriptSegment",
+  },
+  {
+    id: "AudioVideoSync",
+    label: "Lệch âm thanh và phụ đề / video",
+    targetType: "TranscriptSegment",
+  },
+  {
+    id: "CutoffContext",
+    label: "Lệch mốc thời gian / bị cắt cụt câu",
+    targetType: "TranscriptSegment",
+  },
+];
+
+// Giữ lại alias để tương thích ngược với các file import VIDEO_REPORT_REASONS
+export const VIDEO_REPORT_REASONS = SEGMENT_REPORT_REASONS;
+
+/**
+ * 3. Lỗi bài Quiz SRS (BankQuestion) theo đúng đặc tả hệ thống
  */
 export const QUIZ_REPORT_REASONS: ReportReasonOption[] = [
   {
@@ -45,8 +87,8 @@ export const QUIZ_REPORT_REASONS: ReportReasonOption[] = [
     targetType: "BankQuestion",
   },
   {
-    id: "TypingEvaluationError",
-    label: "Lỗi gõ từ (chấm sai quy tắc)",
+    id: "WrongExplanation",
+    label: "Giải thích đáp án sai",
     targetType: "BankQuestion",
   },
   {
@@ -56,75 +98,36 @@ export const QUIZ_REPORT_REASONS: ReportReasonOption[] = [
   },
   {
     id: "TypoOrFormatError",
-    label: "Sai chính tả câu hỏi/đáp án",
+    label: "Sai chính tả câu hỏi hoặc đáp án",
     targetType: "BankQuestion",
   },
   {
-    id: "ConfusingUsage",
-    label: "Giải thích đáp án sai",
+    id: "TypingEvaluationError",
+    label: "Lỗi chấm bài tự luận gõ chữ",
     targetType: "BankQuestion",
-  },
-  {
-    id: "Other",
-    label: "Vấn đề khác",
-    targetType: "BankQuestion",
-  },
-];
-
-/**
- * 1. Lỗi trình phát Video
- */
-export const VIDEO_REPORT_REASONS: ReportReasonOption[] = [
-  {
-    id: "IncorrectMatching",
-    label: "Gán nhầm từ vựng / matching sai",
-    targetType: "LearningUnit",
-  },
-  {
-    id: "OutOfVocabulary",
-    label: "Thiếu từ mới / thuật ngữ (OOV)",
-    targetType: "LearningUnit",
-  },
-  {
-    id: "CutoffContext",
-    label: "Lệch mốc thời gian / cắt lẹm câu",
-    targetType: "LearningUnit",
-  },
-  {
-    id: "TypoOrFormatError",
-    label: "Lời thoại Nhật hoặc phụ đề dịch sai",
-    targetType: "LearningUnit",
-  },
-  {
-    id: "Other",
-    label: "Vấn đề khác",
-    targetType: "LearningUnit",
   },
 ];
 
 export interface LearnerReportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  targetType: "video" | "learning_unit" | "flashcard" | "quiz";
+  targetType: "video" | "learning_unit" | "quiz";
   videoId?: string;
   videoTitle?: string;
+  segmentId?: string;
+  sentenceJp?: string;
+  subtitleVn?: string;
   currentTime?: number;
   timestampStr?: string;
   learningUnit?: {
     id?: string;
+    segmentId?: string;
     expression?: string;
-    meaning?: string;
-  };
-  flashcard?: {
-    id?: string;
-    word?: string;
     reading?: string;
     meaning?: string;
-    sentenceJp?: string;
-    sentenceVi?: string;
   };
   quizQuestion?: {
-    id?: string;
+    bankQuestionId?: string;
     title?: string;
     question?: string;
     correctAnswer?: string;
@@ -144,22 +147,24 @@ export function LearnerReportModal({
   targetType,
   videoId,
   videoTitle,
+  segmentId,
+  sentenceJp,
+  subtitleVn,
   currentTime,
   timestampStr,
   learningUnit,
-  flashcard,
   quizQuestion,
   onSubmitReport,
   onSubmitSuccess,
 }: LearnerReportModalProps) {
   const reasonList = useMemo(() => {
-    if (targetType === "flashcard") return FLASHCARD_REPORT_REASONS;
     if (targetType === "quiz") return QUIZ_REPORT_REASONS;
-    return VIDEO_REPORT_REASONS;
+    if (targetType === "learning_unit") return LEARNING_UNIT_REPORT_REASONS;
+    return SEGMENT_REPORT_REASONS;
   }, [targetType]);
 
   const [selectedReason, setSelectedReason] = useState<string>(
-    reasonList[0]?.id || "UnclearMeaning"
+    reasonList[0]?.id || "AudioVideoSync"
   );
   const [feedbackText, setFeedbackText] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -178,78 +183,55 @@ export function LearnerReportModal({
 
   if (!isOpen || !isMounted || typeof document === "undefined") return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
 
     const currentOption = reasonList.find((r) => r.id === selectedReason);
-    const chosenTargetType =
+    const chosenTargetType: TargetType =
       currentOption?.targetType ||
-      (targetType === "flashcard"
-        ? "KnowledgeMeaning"
-        : targetType === "quiz"
-        ? "BankQuestion"
-        : "LearningUnit");
+      (targetType === "quiz" ? "BankQuestion" : "TranscriptSegment");
 
     const reasonLabel = currentOption?.label || "Báo cáo nội dung";
 
-    // Lưu vào mock data / localStorage để Curator nhìn thấy ngay lập tức
-    try {
-      const displayExpression =
-        targetType === "flashcard"
-          ? flashcard?.word || "Từ Flashcard"
-          : targetType === "quiz"
-          ? quizQuestion?.question || "Câu hỏi Quiz"
-          : learningUnit?.expression || videoTitle || "Video";
-
-      const displayMeaning =
-        targetType === "flashcard"
-          ? flashcard?.meaning || ""
-          : targetType === "quiz"
-          ? quizQuestion?.correctAnswer || ""
-          : learningUnit?.meaning || "";
-
-      const newReport: SubtitleReport = {
-        id: `rep-${Date.now()}`,
-        ticketCode: `#REP-${Math.floor(1000 + Math.random() * 9000)}`,
-        targetSurface: chosenTargetType,
-        errorCategoryCode: selectedReason,
-        targetDetail: feedbackText.trim() || reasonLabel,
-        sourceEntityId: flashcard?.id || quizQuestion?.id || learningUnit?.id || videoId,
-        videoId: videoId || "52000000-0000-0000-0000-000000000001",
-        videoTitle: videoTitle || "Video bài học",
-        videoThumbnail:
-          "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=60",
-        videoDurationFormatted: "05:00",
-        videoTimestamp: currentTime || 85,
-        timestampFormatted: timestampStr || "00:00",
-        targetToken: displayExpression,
-        originalSubtitleJp: displayExpression,
-        originalSubtitleVn: displayMeaning,
-        suggestedCorrectionVn: feedbackText.trim() || reasonLabel,
-        reportedReason: feedbackText.trim() || reasonLabel,
-        reportCategory: selectedReason as any,
-        priority: "medium",
-        status: "pending",
-        reporterName: "Học viên",
-        reporterLevel: "Học viên",
-        reporterAvatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Learner",
-        upvotesCount: 1,
-        createdAt: new Date().toISOString(),
-      };
-
-      const existingReports = loadReportsFromStorage();
-      saveReportsToStorage([newReport, ...existingReports]);
-    } catch (saveErr) {
-      console.warn("Không thể lưu báo cáo vào bộ nhớ:", saveErr);
+    // Xác định targetId tương ứng với TargetType
+    let targetId = "";
+    if (chosenTargetType === "BankQuestion") {
+      targetId = quizQuestion?.bankQuestionId || "";
+    } else if (chosenTargetType === "TranscriptSegment") {
+      targetId = segmentId || learningUnit?.segmentId || "";
+    } else if (chosenTargetType === "LearningUnit") {
+      targetId = learningUnit?.id || "";
     }
 
-    setTimeout(() => {
+    if (!targetId) {
+      if (chosenTargetType === "BankQuestion") {
+        toast.error("Không tìm thấy mã câu hỏi gốc trong Ngân hàng câu hỏi để gửi báo cáo.");
+      } else if (chosenTargetType === "LearningUnit") {
+        toast.error("Vui lòng chọn một từ vựng / cụm từ cụ thể để báo cáo lỗi gán từ.");
+      } else if (chosenTargetType === "TranscriptSegment") {
+        toast.error("Không tìm thấy mã định danh câu thoại (Transcript Segment) tương ứng.");
+      } else {
+        toast.error("Không tìm thấy mã định danh của nội dung cần báo cáo.");
+      }
+      setIsSubmitting(false);
+      return;
+    }
+
+    try {
+      await curationApi.submitIssue({
+        targetType: chosenTargetType,
+        targetId,
+        category: selectedReason,
+        learnerFeedback: feedbackText.trim() || undefined,
+      });
+
       setIsSubmitting(false);
       setIsSubmitted(true);
       toast.success("Báo cáo của bạn đã được gửi thành công tới ban kiểm định!", {
         duration: 3500,
       });
+
       setTimeout(() => {
         setIsSubmitted(false);
         setFeedbackText("");
@@ -262,15 +244,28 @@ export function LearnerReportModal({
         });
         onSubmitSuccess?.();
       }, 1000);
-    }, 400);
+    } catch (err: unknown) {
+      setIsSubmitting(false);
+      const msg = getApiErrorMessage(err);
+      if (
+        msg &&
+        (msg.toLowerCase().includes("already reported") ||
+          msg.toLowerCase().includes("đã có") ||
+          msg.toLowerCase().includes("trùng"))
+      ) {
+        toast.error("Bạn đã có một báo cáo đang chờ xử lý cho nội dung này rồi!");
+      } else {
+        toast.error(msg || "Gửi báo cáo thất bại. Vui lòng thử lại sau.");
+      }
+    }
   };
 
   const modalTitle =
-    targetType === "flashcard"
-      ? "Báo cáo sự cố Thẻ Flashcard"
-      : targetType === "quiz"
+    targetType === "quiz"
       ? "Báo cáo sự cố Câu hỏi Quiz"
-      : "Báo cáo sự cố Video & Phụ đề";
+      : targetType === "learning_unit"
+      ? "Báo cáo sự cố Từ vựng"
+      : "Báo cáo sự cố Câu thoại & Phụ đề";
 
   return createPortal(
     <div
@@ -327,7 +322,13 @@ export function LearnerReportModal({
               {/* Target Context Summary Box */}
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  <span>NỘI DUNG PHẢN ÁNH</span>
+                  <span>
+                    {targetType === "quiz"
+                      ? "CÂU HỎI SRS MỤC TIÊU"
+                      : targetType === "learning_unit"
+                      ? "TỪ VỰNG MỤC TIÊU"
+                      : "CÂU THOẠI & PHỤ ĐỀ MỤC TIÊU"}
+                  </span>
                   {timestampStr && (
                     <span className="font-mono text-slate-600 dark:text-slate-300">
                       MỐC: {timestampStr}
@@ -335,25 +336,7 @@ export function LearnerReportModal({
                   )}
                 </div>
 
-                {targetType === "flashcard" && flashcard ? (
-                  <div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
-                        {flashcard.word}
-                      </span>
-                      {flashcard.reading && (
-                        <span className="text-xs text-[#5B8267] dark:text-emerald-400">
-                          ({flashcard.reading})
-                        </span>
-                      )}
-                    </div>
-                    {flashcard.meaning && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1 mt-0.5">
-                        {flashcard.meaning}
-                      </p>
-                    )}
-                  </div>
-                ) : targetType === "quiz" && quizQuestion ? (
+                {targetType === "quiz" && quizQuestion ? (
                   <div className="space-y-1">
                     <span className="font-japanese font-medium text-slate-900 dark:text-white line-clamp-2">
                       {quizQuestion.question || quizQuestion.title}
@@ -365,14 +348,42 @@ export function LearnerReportModal({
                     )}
                   </div>
                 ) : targetType === "learning_unit" && learningUnit ? (
-                  <div>
-                    <span className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
-                      {learningUnit.expression}
-                    </span>
-                    {learningUnit.meaning && (
-                      <span className="text-slate-500 dark:text-slate-400 ml-2">
-                        · {learningUnit.meaning}
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
+                      <span className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
+                        {learningUnit.expression}
                       </span>
+                      {learningUnit.reading && learningUnit.reading !== learningUnit.expression && (
+                        <span className="text-xs text-[#5B8267] font-medium">
+                          【{learningUnit.reading}】
+                        </span>
+                      )}
+                      {learningUnit.meaning && (
+                        <span className="text-xs text-slate-600 dark:text-slate-400">
+                          — {learningUnit.meaning}
+                        </span>
+                      )}
+                    </div>
+                    {sentenceJp && (
+                      <div className="pt-1.5 border-t border-slate-200/60 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 mr-1.5">
+                          Ngữ cảnh:
+                        </span>
+                        <span className="font-japanese text-slate-800 dark:text-slate-200 font-medium">
+                          {sentenceJp}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ) : sentenceJp ? (
+                  <div className="space-y-1">
+                    <div className="font-japanese text-xs font-semibold text-slate-900 dark:text-white leading-snug">
+                      {sentenceJp}
+                    </div>
+                    {subtitleVn && (
+                      <div className="text-[11.5px] text-[#2E90D9] dark:text-[#58a6ff] leading-normal font-medium">
+                        {subtitleVn}
+                      </div>
                     )}
                   </div>
                 ) : (

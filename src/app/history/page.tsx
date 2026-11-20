@@ -25,15 +25,95 @@ import {
 import {
   watchHistoryService,
   WatchedVideoHistoryItem,
+  HistoryLearningUnit,
   formatTimeSeconds,
 } from "@/services/watch-history-service";
+import { videoTrackingApi } from "@/api/video-tracking.api";
+import { srsApi } from "@/api/srs.api";
+import type {
+  WatchedVideoHistoryItemDto,
+  EncounteredVocabularySuggestionDto,
+  KrashenVideoRecommendationDto,
+  VocabularyCoverageOverviewDto,
+} from "@/types/video-tracking";
 import { HistoryStatsOverview } from "@/components/history/history-stats-overview";
 import { HistoryTimelineBar } from "@/components/history/history-timeline-bar";
 import { HistoryLearningUnitsModal } from "@/components/history/history-learning-units-modal";
 import { cn } from "@/lib/utils";
 
+function formatRelativeWatchedTime(isoDate: string): string {
+  try {
+    const dt = new Date(isoDate);
+    if (isNaN(dt.getTime())) return "Gần đây";
+    const diffMinutes = Math.max(1, Math.floor((Date.now() - dt.getTime()) / 60000));
+    if (diffMinutes < 60) return `${diffMinutes} phút trước`;
+    const diffHours = Math.floor(diffMinutes / 60);
+    if (diffHours < 24) return `${diffHours} giờ trước`;
+    const diffDays = Math.floor(diffHours / 24);
+    return `${diffDays} ngày trước`;
+  } catch {
+    return "Gần đây";
+  }
+}
+
+function mapDtoToHistoryItem(dto: WatchedVideoHistoryItemDto): WatchedVideoHistoryItem {
+  const validLevels = ["N5", "N4", "N3", "N2", "N1"] as const;
+  return {
+    videoId: dto.videoId,
+    slug: dto.slug ?? undefined,
+    title: dto.title,
+    japaneseTitle: dto.japaneseTitle ?? undefined,
+    thumbnail:
+      dto.thumbnail ||
+      "https://images.unsplash.com/photo-1542051841857-5f90071e7989?w=640&auto=format&fit=crop&q=80",
+    duration: dto.duration,
+    durationFormatted: dto.durationFormatted,
+    seriesId: dto.seriesId ?? undefined,
+    seriesTitle: dto.seriesTitle ?? undefined,
+    categoryName: dto.categoryName ?? undefined,
+    lastWatchedAt: dto.lastWatchedAt,
+    lastWatchedAtFormatted: formatRelativeWatchedTime(dto.lastWatchedAt),
+    lastPosition: dto.lastPosition,
+    watchedIntervals: (dto.watchedIntervals || []).map((pair) => ({
+      start: Number(pair[0] ?? 0),
+      end: Number(pair[1] ?? 0),
+    })),
+    effectiveWatchDuration: dto.effectiveWatchDuration,
+    watchCoveragePercent: dto.watchCoveragePercent,
+    totalLearningUnitsCount: dto.totalLearningUnitsCount,
+    encounteredUnitsCount: dto.encounteredUnitsCount,
+    absorptionRatePercent: dto.absorptionRatePercent,
+    learningUnits: (dto.learningUnits || []).map((u): HistoryLearningUnit => {
+      const normalizedJlpt = validLevels.includes(u.jlptLevel as any)
+        ? (u.jlptLevel as "N5" | "N4" | "N3" | "N2" | "N1")
+        : "N4";
+      return {
+        id: u.id,
+        knowledgeMeaningId: u.knowledgeMeaningId,
+        savedItemId: u.savedItemId ?? undefined,
+        expression: u.expression,
+        reading: u.reading ?? undefined,
+        meaningVi: u.meaningVi,
+        jlptLevel: normalizedJlpt,
+        pos: u.pos ?? undefined,
+        startTime: u.startTime,
+        endTime: u.endTime,
+        cueText: u.cueText,
+        isEncountered: u.isEncountered,
+        encounterCount: u.encounterCount,
+        rawPlaybackCount: u.rawPlaybackCount,
+        isSavedToFlashcard: u.isSavedToFlashcard,
+      };
+    }),
+  };
+}
+
 export default function WatchHistoryPage() {
   const [historyItems, setHistoryItems] = useState<WatchedVideoHistoryItem[]>([]);
+  const [suggestions, setSuggestions] = useState<EncounteredVocabularySuggestionDto[]>([]);
+  const [recommendations, setRecommendations] = useState<KrashenVideoRecommendationDto[]>([]);
+  const [coverageOverview, setCoverageOverview] = useState<VocabularyCoverageOverviewDto | null>(null);
+  const [savingMeaningIds, setSavingMeaningIds] = useState<Record<string, boolean>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"all" | "in_progress" | "high_progress" | "completed">("all");
@@ -52,16 +132,44 @@ export default function WatchHistoryPage() {
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  // 1. Tải danh sách lịch sử
-  const loadHistory = () => {
+  // 1. Tải danh sách lịch sử & dữ liệu Adaptive Immersion (Cases 1, 3, 4) từ Backend API
+  const loadHistory = async () => {
     setIsLoading(true);
-    const data = watchHistoryService.getAll();
-    setHistoryItems(data);
-    setIsLoading(false);
+    try {
+      const [historyRes, suggestionsRes, recommendationsRes, coverageRes] = await Promise.allSettled([
+        videoTrackingApi.getWatchHistory(),
+        videoTrackingApi.getVocabularySuggestions(8),
+        videoTrackingApi.getVideoRecommendations({ limit: 4 }),
+        videoTrackingApi.getVocabularyCoverage(),
+      ]);
+
+      if (historyRes.status === "fulfilled" && Array.isArray(historyRes.value) && historyRes.value.length > 0) {
+        setHistoryItems(historyRes.value.map(mapDtoToHistoryItem));
+      } else {
+        setHistoryItems(watchHistoryService.getAll());
+      }
+
+      if (suggestionsRes.status === "fulfilled") {
+        setSuggestions(suggestionsRes.value || []);
+      }
+
+      if (recommendationsRes.status === "fulfilled") {
+        setRecommendations(recommendationsRes.value || []);
+      }
+
+      if (coverageRes.status === "fulfilled") {
+        setCoverageOverview(coverageRes.value);
+      }
+    } catch {
+      const data = watchHistoryService.getAll();
+      setHistoryItems(data);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
-    loadHistory();
+    void loadHistory();
   }, []);
 
   // 2. Khôi phục dữ liệu mẫu (Reset to Mock)
@@ -72,10 +180,15 @@ export default function WatchHistoryPage() {
   };
 
   // 3. Xóa một video khỏi lịch sử
-  const handleDeleteItem = (videoId: string, title: string, e: React.MouseEvent) => {
+  const handleDeleteItem = async (videoId: string, title: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!confirm(`Bạn có chắc chắn muốn xóa "${title}" khỏi lịch sử xem không?`)) {
       return;
+    }
+    try {
+      await videoTrackingApi.deleteVideoWatchHistory(videoId);
+    } catch {
+      // Fallback local
     }
     watchHistoryService.deleteItem(videoId);
     setHistoryItems((prev) => prev.filter((item) => item.videoId !== videoId));
@@ -83,11 +196,32 @@ export default function WatchHistoryPage() {
   };
 
   // 4. Xóa toàn bộ lịch sử
-  const handleClearAllHistory = () => {
+  const handleClearAllHistory = async () => {
+    try {
+      await videoTrackingApi.clearAllWatchHistory();
+    } catch {
+      // Fallback local
+    }
     watchHistoryService.clearAll();
     setHistoryItems([]);
     setConfirmClearAll(false);
     showToast("Đã xóa sạch toàn bộ lịch sử xem video!");
+  };
+
+  // Lưu từ vựng gợi ý (Case 1) vào Flashcard SRS
+  const handleSaveSuggestedVocabulary = async (item: EncounteredVocabularySuggestionDto) => {
+    setSavingMeaningIds((prev) => ({ ...prev, [item.knowledgeMeaningId]: true }));
+    try {
+      await srsApi.saveSavedItem({ meaningId: item.knowledgeMeaningId });
+      setSuggestions((prev) =>
+        prev.filter((s) => s.knowledgeMeaningId !== item.knowledgeMeaningId)
+      );
+      showToast(`Đã thêm "${item.expression}" vào bộ thẻ SRS!`);
+    } catch {
+      showToast(`Không thể lưu "${item.expression}" (có thể đã có trong SRS).`);
+    } finally {
+      setSavingMeaningIds((prev) => ({ ...prev, [item.knowledgeMeaningId]: false }));
+    }
   };
 
   // 5. Mở modal kiểm tra danh sách từ vựng đã chạm
@@ -180,6 +314,229 @@ export default function WatchHistoryPage() {
 
       {/* ── 2. Top Stats Overview (4 Cards) ── */}
       <HistoryStatsOverview items={historyItems} />
+
+      {/* ── 2B. Adaptive Immersion Intelligence (Cases 4, 1, 3) ── */}
+      {(coverageOverview || suggestions.length > 0 || recommendations.length > 0) && (
+        <div className="space-y-4">
+          {/* Case 4: Real Immersion Vocabulary Coverage & Exposure Depth */}
+          {coverageOverview && (
+            <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121924] p-5 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#5B8267]" />
+                  <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                    Độ phủ từ vựng thực tế qua Immersion (JLPT N5–N1 &amp; Độ sâu tiếp xúc)
+                  </h2>
+                </div>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Tính trên kho từ vựng xuất hiện trong toàn bộ video đã biên tập
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                {/* JLPT N5-N1 Coverage Progress Bars */}
+                <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  {coverageOverview.levelCoverages.map((lvl) => (
+                    <div
+                      key={lvl.levelCode}
+                      className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0d141d] border border-slate-200/70 dark:border-slate-800 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                          {lvl.levelCode}
+                        </span>
+                        <span className="text-xs font-bold text-[#5B8267] dark:text-[#7ba989]">
+                          {lvl.coveragePercent}%
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full bg-[#5B8267] rounded-full transition-all"
+                          style={{ width: `${Math.min(100, lvl.coveragePercent)}%` }}
+                        />
+                      </div>
+                      <div className="text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                        <span>Chạm: {lvl.encounteredUnitsCount}/{lvl.totalUnitsCount}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* 4 Exposure Depth Buckets */}
+                <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-[#0d141d] border border-slate-200/70 dark:border-slate-800">
+                    <div className="text-[10.5px] text-slate-500">Nghe 1–2 lần</div>
+                    <div className="text-base font-extrabold text-slate-800 dark:text-white">
+                      {coverageOverview.exposureBuckets.justHeardOnceCount}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40">
+                    <div className="text-[10.5px] text-amber-700 dark:text-amber-300">Quen (&ge;3 lần, chưa lưu)</div>
+                    <div className="text-base font-extrabold text-amber-700 dark:text-amber-300">
+                      {coverageOverview.exposureBuckets.highFrequencyUnsavedCount}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/20 border border-sky-200/60 dark:border-sky-900/40">
+                    <div className="text-[10.5px] text-sky-700 dark:text-sky-300">Đang ôn SRS</div>
+                    <div className="text-base font-extrabold text-sky-700 dark:text-sky-300">
+                      {coverageOverview.exposureBuckets.activeInSrsCount}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/40">
+                    <div className="text-[10.5px] text-emerald-700 dark:text-emerald-300">Đã làm chủ</div>
+                    <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-300">
+                      {coverageOverview.exposureBuckets.masteredCount}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Case 1 & Case 3 Side-by-Side Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Case 1: Selective Encountered Vocabulary Suggestions */}
+            {suggestions.length > 0 && (
+              <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121924] p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <Bookmark className="w-4 h-4 text-[#5B8267]" />
+                      <span>Gợi ý từ vựng đáng lưu vào SRS</span>
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Từ vựng bạn đã nghe ở nhiều video nhưng chưa thêm vào SRS
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  {suggestions.map((sug) => {
+                    const firstSource = sug.encounterSources?.[0];
+                    const isSaving = !!savingMeaningIds[sug.knowledgeMeaningId];
+                    return (
+                      <div
+                        key={sug.knowledgeMeaningId}
+                        className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0d141d] border border-slate-200/70 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-sm text-slate-900 dark:text-white">
+                              {sug.expression}
+                            </span>
+                            {sug.reading && (
+                              <span className="text-xs text-slate-500">({sug.reading})</span>
+                            )}
+                            {sug.jlptLevel && (
+                              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]">
+                                {sug.jlptLevel}
+                              </span>
+                            )}
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                              Gặp {sug.totalEncounterCount} lần • {sug.distinctVideoCount} video
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">
+                            {sug.meaning}
+                          </p>
+                          {firstSource && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              Ngữ cảnh: &ldquo;{firstSource.sentence}&rdquo; ({firstSource.videoTitle})
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {firstSource && (
+                            <Link
+                              href={`/watch/${firstSource.videoId}?t=${Math.floor(firstSource.timestampSeconds || 0)}`}
+                              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#5B8267] transition-colors"
+                              title="Mở video tại đúng giây xuất hiện câu thoại này"
+                            >
+                              ▶ Nghe lại
+                            </Link>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => handleSaveSuggestedVocabulary(sug)}
+                            className="px-2.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] disabled:opacity-50 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                          >
+                            {isSaving ? "Đang lưu..." : "+ Lưu SRS"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Case 3: Krashen i+1 Recommended Next Videos */}
+            {recommendations.length > 0 && (
+              <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121924] p-5 shadow-xs space-y-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-emerald-500" />
+                    <span>Gợi ý video theo năng lực hiện tại</span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Độ hiểu tối ưu giúp bạn nghe hiểu tự nhiên mà không bị quá tải tra từ điển
+                  </p>
+                </div>
+
+                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  {recommendations.map((rec) => (
+                    <div
+                      key={rec.videoId}
+                      className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0d141d] border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={cn(
+                              "px-2 py-0.5 rounded-full text-[10px] font-bold",
+                              rec.difficultyLabel === "Ideal"
+                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                                : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                            )}
+                          >
+                            Đã biết {Math.round(rec.knownRatio * 100)}% từ vựng
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989]">
+                            Phù hợp: {rec.comprehensibilityScore}%
+                          </span>
+                          {rec.categoryName && (
+                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                              {rec.categoryName}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-slate-500">
+                            ({rec.knownVocabularyCount}/{rec.totalVocabularyCount} từ • +{rec.newVocabularyCount} từ mới)
+                          </span>
+                        </div>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {rec.title}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {rec.recommendationReason}
+                        </p>
+                      </div>
+
+                      <Link
+                        href={`/watch/${rec.videoId}`}
+                        className="px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[11px] font-bold shrink-0 transition-colors"
+                      >
+                        ▶ Xem ngay
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── 3. Filter Bar & Controls ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -453,8 +810,12 @@ export default function WatchHistoryPage() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onUpdateFlashcard={(unitId, isSaved) => {
-          showToast(isSaved ? "Đã lưu từ vựng vào Flashcard SRS!" : "Đã hủy lưu từ vựng khỏi Flashcard.");
-          loadHistory();
+          showToast(
+            isSaved
+              ? "Đã lưu từ vựng vào SRS để ôn tập ngắt quãng!"
+              : "Đã xóa từ vựng khỏi danh sách ôn tập SRS."
+          );
+          void loadHistory();
         }}
       />
 

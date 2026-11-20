@@ -27,6 +27,8 @@ export interface LearnerLearningUnitModalProps {
   videoId: string;
   segmentId: string;
   learningUnitId: string;
+  sentenceJp?: string;
+  subtitleVn?: string;
   timestampStr?: string;
   onSavedStateChange?: () => void;
 }
@@ -37,6 +39,8 @@ export function LearnerLearningUnitModal({
   videoId,
   segmentId,
   learningUnitId,
+  sentenceJp,
+  subtitleVn,
   timestampStr,
   onSavedStateChange,
 }: LearnerLearningUnitModalProps) {
@@ -515,10 +519,10 @@ export function LearnerLearningUnitModal({
             type="button"
             onClick={() => setIsReportOpen(true)}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-            title="Báo cáo sai sót về đơn vị học tập này"
+            title="Báo cáo sai sót về từ vựng này"
           >
             <Flag className="w-3.5 h-3.5 text-rose-500" />
-            <span>Báo cáo nội dung</span>
+            <span>Báo cáo từ vựng này</span>
           </button>
         </div>
       </div>
@@ -529,10 +533,15 @@ export function LearnerLearningUnitModal({
         onClose={() => setIsReportOpen(false)}
         targetType="learning_unit"
         videoId={videoId}
+        segmentId={segmentId}
+        sentenceJp={sentenceJp}
+        subtitleVn={subtitleVn}
         timestampStr={timestampStr}
         learningUnit={{
           id: learningUnitId,
+          segmentId,
           expression: expr,
+          reading: reading ?? undefined,
           meaning: meaningVi,
         }}
       />

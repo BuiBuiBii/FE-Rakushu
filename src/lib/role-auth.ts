@@ -113,7 +113,7 @@ export function getRoleDefaultRedirect(role: UserRole): string {
     case "admin":
       return "/admin";
     case "curator":
-      return "/curator/videos";
+      return "/curator";
     case "learner":
     default:
       return "/video_library";

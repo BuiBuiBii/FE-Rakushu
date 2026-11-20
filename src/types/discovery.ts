@@ -21,8 +21,11 @@ export interface VideoItem {
   watchVideoId?: string; // ID của video đầu tiên trong chuỗi
   listeners?: string; // Deprecated: không có trong database schema
   categoryId?: string;
-  knownWordsCount?: number; // Số từ đã gặp
+  knownWordsCount?: number; // Số từ đã biết
   newWordsCount?: number; // Số từ mới
+  knownRatio?: number; // Tỷ lệ từ đã biết (0 - 1)
+  comprehensibilityScore?: number; // Độ phù hợp năng lực hiện tại (%)
+  recommendationReason?: string; // Lý do đề xuất
 }
 
 export interface VideoSection {

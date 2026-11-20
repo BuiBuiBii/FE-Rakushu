@@ -11,6 +11,7 @@ import {
   AlertCircle,
   FolderKanban,
   Users2,
+  BarChart3,
 } from "lucide-react";
 import { NavItem } from "@/types/sidebar";
 import { cn } from "@/lib/utils";
@@ -76,6 +77,13 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     subtitle: "Quiz & Flashcard",
     href: "/srs/history",
     icon: History,
+  },
+  {
+    id: "statistics",
+    label: "Thống kê",
+    subtitle: "Tiến độ & SRS",
+    href: "/statistics",
+    icon: BarChart3,
   },
   {
     id: "issues",

@@ -6,6 +6,8 @@ import {
   ServerResourceMetrics,
   SystemErrorLog,
   RecentSubscriptionOrder,
+  AiResourceMetrics,
+  CustomerFunnelMetrics,
 } from "@/types/admin-analytics";
 
 export const MOCK_BUSINESS_METRICS: BusinessMetric[] = [
@@ -254,19 +256,20 @@ export interface PerformanceBarData {
   totalCapacity: number; // For the background soft pillar
   salesVolume: number; // e.g. 440
   revenueText: string; // e.g. "16.5M ₫"
-  revenueValue: number; // for proportional height
+  revenueValue: number; // for proportional height (thousands VND)
+  revenueVnd?: number; // exact VND value
   isHighlight?: boolean;
 }
 
 export const MOCK_PERFORMANCE_OVERVIEW_COLUMNS: PerformanceBarData[] = [
-  { month: "May", totalCapacity: 34000, salesVolume: 280, revenueText: "10.2M ₫", revenueValue: 10200, isHighlight: false },
-  { month: "Jun", totalCapacity: 38000, salesVolume: 320, revenueText: "12.0M ₫", revenueValue: 12000, isHighlight: false },
-  { month: "Jul", totalCapacity: 36000, salesVolume: 290, revenueText: "11.1M ₫", revenueValue: 11100, isHighlight: false },
-  { month: "Aug", totalCapacity: 40000, salesVolume: 440, revenueText: "16.5M ₫", revenueValue: 16500, isHighlight: true },
-  { month: "Sep", totalCapacity: 35000, salesVolume: 350, revenueText: "13.2M ₫", revenueValue: 13200, isHighlight: false },
-  { month: "Oct", totalCapacity: 39000, salesVolume: 380, revenueText: "14.1M ₫", revenueValue: 14100, isHighlight: false },
-  { month: "Nov", totalCapacity: 42000, salesVolume: 410, revenueText: "15.4M ₫", revenueValue: 15400, isHighlight: false },
-  { month: "Dec", totalCapacity: 44000, salesVolume: 430, revenueText: "16.2M ₫", revenueValue: 16200, isHighlight: false },
+  { month: "May", totalCapacity: 34000, salesVolume: 280, revenueText: "10.2M ₫", revenueValue: 10200, revenueVnd: 10200000, isHighlight: false },
+  { month: "Jun", totalCapacity: 38000, salesVolume: 320, revenueText: "12.0M ₫", revenueValue: 12000, revenueVnd: 12000000, isHighlight: false },
+  { month: "Jul", totalCapacity: 36000, salesVolume: 290, revenueText: "11.1M ₫", revenueValue: 11100, revenueVnd: 11100000, isHighlight: false },
+  { month: "Aug", totalCapacity: 40000, salesVolume: 440, revenueText: "16.5M ₫", revenueValue: 16500, revenueVnd: 16500000, isHighlight: true },
+  { month: "Sep", totalCapacity: 35000, salesVolume: 350, revenueText: "13.2M ₫", revenueValue: 13200, revenueVnd: 13200000, isHighlight: false },
+  { month: "Oct", totalCapacity: 39000, salesVolume: 380, revenueText: "14.1M ₫", revenueValue: 14100, revenueVnd: 14100000, isHighlight: false },
+  { month: "Nov", totalCapacity: 42000, salesVolume: 410, revenueText: "15.4M ₫", revenueValue: 15400, revenueVnd: 15400000, isHighlight: false },
+  { month: "Dec", totalCapacity: 44000, salesVolume: 430, revenueText: "16.2M ₫", revenueValue: 16200, revenueVnd: 16200000, isHighlight: false },
 ];
 
 export const MOCK_GROWTH_GAUGE = {
@@ -373,5 +376,32 @@ export const MOCK_RECENT_ORDERS: RecentSubscriptionOrder[] = [
     createdAt: "16/09/2026",
   },
 ];
+
+export const MOCK_AI_RESOURCE_METRICS: AiResourceMetrics = {
+  whisperHoursProcessed: 1280,
+  whisperAvgLatencyMs: 142,
+  whisperSuccessRate: 99.4,
+  ginzaCharactersParsed: 14820000,
+  ginzaLookupSpeedMs: 18,
+  llmPromptTokens: 42560000,
+  llmCompletionTokens: 12840000,
+  llmTotalCostUsd: 28.45,
+  llmTotalCostVnd: 711250,
+  cacheHitRatePercent: 94.2,
+  streamingBandwidthTb: 3.42,
+  activeStreamingConnections: 1420,
+};
+
+export const MOCK_CUSTOMER_FUNNEL_METRICS: CustomerFunnelMetrics = {
+  totalRegisteredLearners: 2840,
+  activeTrialLearners: 1120,
+  paidSubscribers: 418,
+  freeToTrialRate: 39.4,
+  trialToPaidRate: 5.4,
+  monthlyChurnRate: 2.1,
+  monthlyRenewalRate: 94.6,
+  arpuVnd: 355600,
+};
+
 
 

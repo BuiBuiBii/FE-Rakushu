@@ -45,6 +45,7 @@ interface VideoPlayerProps {
   isPlaying: boolean;
   onTogglePlay: () => void;
   onTimeUpdate?: (currentTime: number, duration: number) => void;
+  onEnded?: () => void;
   onSeek?: (seconds: number) => void;
   isCinematic: boolean;
   onToggleCinematic: () => void;
@@ -65,6 +66,7 @@ export function VideoPlayer({
   isPlaying,
   onTogglePlay,
   onTimeUpdate,
+  onEnded,
   onSeek,
   isCinematic,
   onToggleCinematic,
@@ -244,6 +246,7 @@ export function VideoPlayer({
           preload="metadata"
           onClick={handleVideoClick}
           onTimeUpdate={handleTimeUpdateInternal}
+          onEnded={onEnded}
           onLoadedMetadata={handleLoadedMetadata}
           onError={handleVideoError}
           className="w-full h-full object-contain bg-black cursor-pointer select-none"

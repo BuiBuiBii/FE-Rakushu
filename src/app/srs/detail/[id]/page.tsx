@@ -38,6 +38,7 @@ import {
   savePendingFlashcardLaunch,
   savePendingQuizLaunch,
 } from "@/lib/srs-launch";
+import { markSrsInternalNavigation } from "@/lib/srs-page-size-cache";
 import {
   buildWordVariationTimeline,
   buildTimelineFromBackendSchedule,
@@ -45,10 +46,13 @@ import {
 } from "@/lib/srs-word-history";
 import {
   formatVideoLessonTitle,
+  batchGetVideoMedia,
+  getVideoMediaInfo,
   batchGetVideoThumbnails,
 } from "@/services/video-thumbnail-service";
 import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
+import { SrsRetentionChart } from "@/components/srs/srs-retention-chart";
 
 function formatHistoryDate(dateStr: string): string {
   try {
@@ -138,20 +142,27 @@ export default function SrsWordDetailPage() {
           )
         );
         if (videoIds.length > 0) {
-          batchGetVideoThumbnails(videoIds).then((thumbMap) => {
+          batchGetVideoMedia(videoIds).then((mediaMap) => {
             if (isCancelled) return;
             setWord((prev) => {
               if (!prev) return prev;
               const updatedClips = prev.videoClips?.map((c) => ({
                 ...c,
                 videoThumbnail:
-                  (c.videoId && thumbMap[c.videoId]) ||
-                  thumbMap[prev.videoId] ||
+                  (c.videoId && mediaMap[c.videoId]?.thumbnailUrl) ||
+                  mediaMap[prev.videoId]?.thumbnailUrl ||
                   c.videoThumbnail,
+                videoUrl:
+                  (c.videoId && mediaMap[c.videoId]?.videoUrl) ||
+                  mediaMap[prev.videoId]?.videoUrl ||
+                  c.videoUrl,
               }));
               return {
                 ...prev,
-                videoThumbnail: thumbMap[prev.videoId] || prev.videoThumbnail,
+                videoThumbnail:
+                  mediaMap[prev.videoId]?.thumbnailUrl || prev.videoThumbnail,
+                videoUrl:
+                  mediaMap[prev.videoId]?.videoUrl || prev.videoUrl,
                 videoClips: updatedClips || prev.videoClips,
               };
             });
@@ -307,6 +318,41 @@ export default function SrsWordDetailPage() {
   const activeClip = availableClips[selectedClipIndex] || availableClips[0];
   const lessonInfo = formatVideoLessonTitle(activeClip?.videoTitle || word?.videoTitle);
 
+  // Tự động nạp hoặc làm mới videoUrl S3 cho clip bài học đang được chọn
+  useEffect(() => {
+    const vid = activeClip?.videoId;
+    if (!vid || vid === "default-video" || vid.startsWith("mock-")) return;
+    if (activeClip.videoUrl && activeClip.videoUrl.trim().length > 0) return;
+
+    let isSubscribed = true;
+    getVideoMediaInfo(vid).then((info) => {
+      if (!isSubscribed || !info.videoUrl) return;
+      setWord((prev) => {
+        if (!prev) return prev;
+        const updated = prev.videoClips?.map((c) =>
+          c.videoId === vid
+            ? {
+                ...c,
+                videoUrl: info.videoUrl || c.videoUrl,
+                videoThumbnail: info.thumbnailUrl || c.videoThumbnail,
+              }
+            : c
+        );
+        return {
+          ...prev,
+          videoUrl: prev.videoId === vid ? info.videoUrl : prev.videoUrl,
+          videoThumbnail:
+            prev.videoId === vid ? info.thumbnailUrl : prev.videoThumbnail,
+          videoClips: updated || prev.videoClips,
+        };
+      });
+    });
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [activeClip?.videoId, activeClip?.videoUrl]);
+
   // Chuẩn bị dữ liệu cho biểu đồ đường (sắp xếp từ quá khứ đến hiện tại)
   const graphPoints = useMemo(() => {
     if (!word) return [];
@@ -318,7 +364,7 @@ export default function SrsWordDetailPage() {
       let score = 0;
       let displayValue = "";
       if (chartMetric === "interval") {
-        score = ev.newIntervalDays;
+        score = Math.max(1, ev.newIntervalDays || 1);
         displayValue = `${score}d`;
       } else if (chartMetric === "repetition") {
         score = ev.repetitions ?? 0;
@@ -407,7 +453,7 @@ export default function SrsWordDetailPage() {
             <Loader2 className="w-7 h-7" />
           </div>
           <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
-            Đang tải dữ liệu từ vựng & phân tích SM-2...
+            Đang tải dữ liệu từ vựng & tiến trình ôn tập...
           </p>
         </div>
       </div>
@@ -431,6 +477,7 @@ export default function SrsWordDetailPage() {
           <div className="pt-2">
             <Link
               href="/srs"
+              onClick={() => markSrsInternalNavigation()}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-md active:scale-95"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -459,116 +506,15 @@ export default function SrsWordDetailPage() {
     lapses >= 2 ||
     word.dueStatus === "overdue";
 
-  // Tọa độ SVG cho biểu đồ đường (Kéo xuống vừa vặn màn hình, loại bỏ khoảng trắng thừa)
-  const svgWidth = 850;
-  const svgHeight = 270;
-  const paddingX = 45;
-  const paddingTop = 25;
-  const paddingBottom = 34;
-  const plotWidth = svgWidth - paddingX * 2;
-  const plotHeight = svgHeight - paddingTop - paddingBottom;
-
-  const pointsCount = Math.max(1, graphPoints.length);
-
-  // Dynamic Min & Max based on metric (tính toán trực tiếp, không dùng hook sau early-return)
-  let minVal = 0;
-  let maxVal = 5;
-  let unitLabel = "";
-  let gridValues: number[] = [5, 4, 3, 2, 1, 0];
-
-  if (chartMetric === "quality") {
-    minVal = 1;
-    maxVal = 5;
-    unitLabel = "";
-    gridValues = [5, 4, 3, 1];
-  } else if (chartMetric === "repetition") {
-    minVal = 0;
-    const maxRep = Math.max(1, ...graphPoints.map((p) => p.score));
-    const ceiling = Math.max(4, maxRep <= 4 ? 4 : Math.ceil(maxRep * 1.25));
-    maxVal = ceiling;
-    unitLabel = " lần";
-    const gridVals = [
-      ceiling,
-      Math.round(ceiling * 0.75),
-      Math.round(ceiling * 0.5),
-      Math.round(ceiling * 0.25),
-      0,
-    ];
-    gridValues = Array.from(new Set(gridVals)).sort((a, b) => b - a);
-  } else {
-    // interval
-    minVal = 0;
-    const maxDay = Math.max(1, ...graphPoints.map((p) => p.score));
-    const ceiling =
-      maxDay <= 6
-        ? 7
-        : maxDay <= 14
-        ? 16
-        : maxDay <= 25
-        ? 30
-        : Math.ceil(maxDay * 1.2);
-    const step = ceiling / 4;
-    const gridVals = [
-      Math.round(ceiling),
-      Math.round(step * 3),
-      Math.round(step * 2),
-      Math.round(step * 1),
-      0,
-    ];
-    maxVal = ceiling;
-    unitLabel = "d";
-    gridValues = Array.from(new Set(gridVals)).sort((a, b) => b - a);
-  }
-
-  const valRange = Math.max(0.001, maxVal - minVal);
-
-  const coords = graphPoints.map((pt, idx) => {
-    const x =
-      pointsCount === 1
-        ? svgWidth / 2
-        : paddingX + (idx / (pointsCount - 1)) * plotWidth;
-    const clampedScore = Math.max(minVal, Math.min(maxVal, pt.score));
-    const ratio = (clampedScore - minVal) / valRange;
-    const y = paddingTop + plotHeight - ratio * plotHeight;
-    return { ...pt, x, y };
-  });
-
-  const pathD =
-    coords.length === 0
-      ? ""
-      : coords.length === 1
-      ? `M ${paddingX} ${coords[0].y} L ${svgWidth - paddingX} ${coords[0].y}`
-      : coords.reduce((acc, pt, i) => {
-          if (i === 0) return `M ${pt.x} ${pt.y}`;
-          const prev = coords[i - 1];
-          const cx1 = prev.x + (pt.x - prev.x) / 2;
-          const cy1 = prev.y;
-          const cx2 = prev.x + (pt.x - prev.x) / 2;
-          const cy2 = pt.y;
-          return `${acc} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${pt.x} ${pt.y}`;
-        }, "");
-
-  const areaD =
-    coords.length === 0
-      ? ""
-      : coords.length === 1
-      ? `M ${paddingX} ${coords[0].y} L ${svgWidth - paddingX} ${coords[0].y} L ${
-          svgWidth - paddingX
-        } ${paddingTop + plotHeight} L ${paddingX} ${
-          paddingTop + plotHeight
-        } Z`
-      : `${pathD} L ${coords[coords.length - 1].x} ${
-          paddingTop + plotHeight
-        } L ${coords[0].x} ${paddingTop + plotHeight} Z`;
-
   return (
-    <div className="w-full space-y-2.5 pb-1 pt-0 animate-in fade-in duration-300 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-hidden">
-      <div className="w-full max-w-[1500px] mx-auto space-y-2.5">
+    <div className="w-full lg:h-[calc(100vh-2.25rem)] lg:min-h-[560px] flex flex-col animate-in fade-in duration-300">
+      <div className="w-full flex-1 flex flex-col min-h-0 space-y-2">
         {/* ── BREADCRUMB: ĐỒNG BỘ PHONG CÁCH CHUNG, BỎ PHẦN TIẾNG NHẬT TRÊN BREADCRUMB THEO YÊU CẦU ── */}
-        <nav aria-label="Breadcrumb" className="py-0">
+        <nav aria-label="Breadcrumb" className="py-0 shrink-0">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
             <Link
               href="/srs"
+              onClick={() => markSrsInternalNavigation()}
               className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors group font-semibold"
             >
               <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
@@ -589,16 +535,16 @@ export default function SrsWordDetailPage() {
             GRID CHÍNH: 8 CỘT BÊN TRÁI (TỪ VỰNG, VIDEO & BIỂU ĐỒ), 
             4 CỘT BÊN PHẢI (LỊCH SỬ CÁC PHIÊN ÔN TẬP KÉO DÀI THEO CHIỀU CAO)
             ══════════════════════════════════════════════════════════════════════ */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch flex-1 min-h-0">
           {/* ── CỘT TRÁI (8 CỘT): TỪ VỰNG, VIDEO BÀI HỌC VÀ BIỂU ĐỒ BIẾN THIÊN ── */}
-          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-3.5">
+          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-3.5 min-h-0 h-full">
             {/* Hàng 1 (Nửa trên): 2 Ô Từ vựng & Video bài học */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch shrink-0">
               {/* Ô 1: TỪ VỰNG & CÁC VIDEO NGỮ CẢNH BÀI HỌC */}
               <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col gap-2 h-[295px] max-h-[295px]">
-                {/* Phần Đầu: Kanji + Loa ngang hàng, Nghĩa, Badge trạng thái */}
-                <div className="space-y-1 shrink-0">
-                  {/* Hàng 1: Kanji giảm cỡ vừa vặn + Loa phát âm nằm ngay ngang hàng */}
+                {/* Phần Đầu: Kanji + Loa ở trên; Dưới là Nghĩa tiếng Việt (trái) và Badge trạng thái (phải) */}
+                <div className="space-y-2 shrink-0">
+                  {/* Hàng 1: Kanji + Loa phát âm */}
                   <div className="flex items-center gap-2 min-w-0">
                     <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
                       {word.word}
@@ -613,29 +559,30 @@ export default function SrsWordDetailPage() {
                     </button>
                   </div>
 
-                  {/* Hàng 2: Nghĩa tiếng Việt */}
-                  <p className="text-xs text-slate-600 dark:text-slate-300 font-medium line-clamp-1">
-                    {word.meaning}
-                  </p>
+                  {/* Hàng 2: Bên trái là Nghĩa tiếng Việt, bên phải góc dưới là Badge trạng thái */}
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 font-medium truncate flex-1 min-w-0">
+                      {word.meaning}
+                    </p>
 
-                  {/* Hàng 3: Badge trạng thái đưa xuống dưới, có whitespace-nowrap để KHÔNG BAO GIỜ bị xuống dòng */}
-                  <div className="pt-0.5">
-                    {word.status === "Suspended" ? (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                        <Ban className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                        <span>Tạm hoãn</span>
-                      </span>
-                    ) : isLeech ? (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap">
-                        <Flame className="w-2.5 h-2.5 fill-current shrink-0" />
-                        <span>Cần củng cố ({intervalDays} ngày)</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
-                        <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
-                        <span>{word.dueText || `Đang học (${reps} lần đúng • ${intervalDays} ngày)`}</span>
-                      </span>
-                    )}
+                    <div className="shrink-0">
+                      {word.status === "Suspended" ? (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                          <Ban className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                          <span>Tạm hoãn</span>
+                        </span>
+                      ) : isLeech ? (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap">
+                          <Flame className="w-2.5 h-2.5 fill-current shrink-0" />
+                          <span>Cần củng cố ({intervalDays} ngày)</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
+                          <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                          <span>{word.dueText || `Đang học (${reps} lần đúng • ${intervalDays} ngày)`}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -736,8 +683,8 @@ export default function SrsWordDetailPage() {
             </div>
 
             {/* Hàng 2 (Nửa dưới): BIỂU ĐỒ GRAPH BIẾN THIÊN CHỈ SỐ SM-2 */}
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-2 h-[295px] max-h-[295px]">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex-1 min-h-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <TrendingUp className="w-3.5 h-3.5" />
@@ -752,13 +699,13 @@ export default function SrsWordDetailPage() {
                   </div>
                 </div>
 
-                {/* Bộ chuyển đổi metric xem biến thiên (giao diện thân thiện cho người học) */}
-                <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
+                {/* Bộ chuyển đổi metric xem biến thiên (giao diện thân thiện cho người học, hỗ trợ cuộn ngang mượt mà trên mobile) */}
+                <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-[10px] font-bold overflow-x-auto scrollbar-none max-w-full">
                   <button
                     type="button"
                     onClick={() => setChartMetric("interval")}
                     className={cn(
-                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
+                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap",
                       chartMetric === "interval"
                         ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -771,7 +718,7 @@ export default function SrsWordDetailPage() {
                     type="button"
                     onClick={() => setChartMetric("quality")}
                     className={cn(
-                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
+                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap",
                       chartMetric === "quality"
                         ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -784,7 +731,7 @@ export default function SrsWordDetailPage() {
                     type="button"
                     onClick={() => setChartMetric("repetition")}
                     className={cn(
-                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
+                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap",
                       chartMetric === "repetition"
                         ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -796,210 +743,35 @@ export default function SrsWordDetailPage() {
                 </div>
               </div>
 
-              {/* Khung Biểu Đồ SVG Kéo Xuống Để Không Bị Thừa Trang */}
-              <div className="relative w-full h-[205px] sm:h-[215px] xl:h-[225px] bg-slate-50/70 dark:bg-slate-950/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2 overflow-hidden shadow-2xs">
-                {coords.length === 0 ? (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-center p-4 text-slate-400 space-y-2">
-                    <TrendingUp className="w-8 h-8 text-slate-300 dark:text-slate-600" />
-                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      Chưa có dữ liệu biến thiên
-                    </p>
-                    <p className="text-[10px] text-slate-400 max-w-xs">
-                      Hãy làm bài Quiz hoặc ôn Flashcard để hệ thống bắt đầu ghi nhận lịch sử kiểm toán SM-2.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <svg
-                      viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                      className="w-full h-full overflow-visible"
-                      preserveAspectRatio="none"
-                    >
-                  <defs>
-                    <linearGradient id="detail-retention-grad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#5B8267" stopOpacity="0.35" />
-                      <stop offset="100%" stopColor="#5B8267" stopOpacity="0.02" />
-                    </linearGradient>
-                  </defs>
-
-                  {/* Đường lưới ngang theo metric */}
-                  {gridValues.map((val) => {
-                    const ratio = (val - minVal) / valRange;
-                    const y = paddingTop + plotHeight - ratio * plotHeight;
-                    const isBenchmark =
-                      chartMetric === "interval"
-                        ? val >= 21
-                        : chartMetric === "quality"
-                        ? val >= 4
-                        : val >= 3;
-                    return (
-                      <g key={`grid-line-${val}`}>
-                        <line
-                          x1={paddingX}
-                          y1={y}
-                          x2={svgWidth - paddingX}
-                          y2={y}
-                          stroke={isBenchmark ? "#10b981" : "#e2e8f0"}
-                          strokeDasharray={isBenchmark ? "4 3" : "2 2"}
-                          strokeWidth={isBenchmark ? 1.5 : 0.75}
-                          className={
-                            isBenchmark
-                              ? "opacity-75"
-                              : "opacity-40 dark:opacity-15"
-                          }
-                        />
-                        <text
-                          x={paddingX - 8}
-                          y={y + 3.5}
-                          textAnchor="end"
-                          fontSize="9"
-                          fill={isBenchmark ? "#059669" : "#94a3b8"}
-                          fontWeight={isBenchmark ? "bold" : "normal"}
-                          fontFamily="sans-serif"
-                        >
-                          {chartMetric === "quality"
-                            ? val >= 5
-                              ? "Xuất sắc"
-                              : val === 4
-                              ? "Nhớ tốt"
-                              : val === 3
-                              ? "Do dự"
-                              : "Quên"
-                            : `${val}${unitLabel}`}
-                        </text>
-                      </g>
+              {/* Khung Biểu Đồ SVG Tự Co Giãn Phủ Đều Chiều Cao */}
+              <div className="relative w-full flex-1 min-h-[170px] bg-slate-50/70 dark:bg-slate-950/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2 overflow-hidden shadow-2xs">
+                <SrsRetentionChart
+                  points={graphPoints}
+                  metric={chartMetric}
+                  activePointIndex={activePointIndex}
+                  onActivePointChange={setActivePointIndex}
+                  onPointClick={(idx, pt) => {
+                    setActivePointIndex(idx);
+                    const targetKey = pt.rawEvent?.id || `ev-${idx}`;
+                    setExpandedHistoryId(targetKey);
+                    const el = document.getElementById(
+                      `history-event-${targetKey}`
                     );
-                  })}
-
-                  {/* Vùng Gradient bên dưới đường line */}
-                  <path d={areaD} fill="url(#detail-retention-grad)" />
-
-                  {/* Đường cong Line Chart chính */}
-                  <path
-                    d={pathD}
-                    fill="none"
-                    stroke="#5B8267"
-                    strokeWidth="2.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* Các điểm nút (Data Points) */}
-                  {coords.map((pt, idx) => {
-                    const isHovered = activePointIndex === idx;
-                    const pointColor =
-                      pt.source === "quiz"
-                        ? "#5B8267"
-                        : pt.source === "flashcard"
-                        ? "#0284c7"
-                        : "#6366f1";
-
-                    return (
-                      <g
-                        key={`point-${pt.id}-${idx}`}
-                        className="cursor-pointer group"
-                        onMouseEnter={() => setActivePointIndex(idx)}
-                        onMouseLeave={() => setActivePointIndex(null)}
-                        onClick={() => {
-                          setActivePointIndex(idx);
-                          const targetKey = pt.rawEvent?.id || `ev-${idx}`;
-                          setExpandedHistoryId(targetKey);
-                          const el = document.getElementById(`history-event-${targetKey}`);
-                          if (el) {
-                            el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-                          }
-                        }}
-                      >
-                        {isHovered && (
-                          <circle
-                            cx={pt.x}
-                            cy={pt.y}
-                            r="10"
-                            fill={pointColor}
-                            opacity="0.25"
-                            className="animate-ping"
-                          />
-                        )}
-
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={isHovered ? "6" : "4"}
-                          fill={pointColor}
-                          stroke="#ffffff"
-                          strokeWidth="2"
-                          className="transition-all"
-                        />
-
-                        {/* Nhãn giá trị ngay trên đầu */}
-                        <text
-                          x={pt.x}
-                          y={pt.y - 8}
-                          textAnchor="middle"
-                          fontSize="9.5"
-                          fontFamily="monospace"
-                          fontWeight="bold"
-                          fill={isHovered ? "#5B8267" : "#334155"}
-                          className="dark:fill-slate-200 select-none"
-                        >
-                          {pt.displayValue}
-                        </text>
-
-                        {/* Nhãn nguồn bên dưới trục X */}
-                        <text
-                          x={pt.x}
-                          y={svgHeight - 12}
-                          textAnchor="middle"
-                          fontSize="9"
-                          fontWeight="700"
-                          fill="#64748b"
-                          className="select-none"
-                        >
-                          {pt.label}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-
-                {/* Tooltip khi hover vào điểm trên biểu đồ */}
-                {activePointIndex !== null && coords[activePointIndex] && (
-                  <div
-                    className="absolute pointer-events-none z-20 px-2.5 py-1.5 rounded-xl bg-slate-900/95 text-white text-[11px] shadow-xl backdrop-blur-xs space-y-0.5 border border-slate-700 animate-in fade-in duration-150"
-                    style={{
-                      left: `${Math.min(
-                        85,
-                        Math.max(
-                          15,
-                          (coords[activePointIndex].x / svgWidth) * 100
-                        )
-                      )}%`,
-                      top: "10px",
-                      transform: "translateX(-50%)",
-                    }}
-                  >
-                    <div className="flex items-center gap-1.5 font-bold">
-                      <span>{coords[activePointIndex].label}</span>
-                      <span className="font-mono text-emerald-400">
-                        {coords[activePointIndex].displayValue}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-slate-300 line-clamp-1">
-                      {coords[activePointIndex].note}
-                    </p>
-                    <p className="text-[9px] text-slate-400 font-mono">
-                      {coords[activePointIndex].date}
-                    </p>
-                  </div>
-                )}
-                  </>
-                )}
-              </div>
+                    if (el) {
+                      el.scrollIntoView({
+                        behavior: "smooth",
+                        block: "nearest",
+                      });
+                    }
+                  }}
+                  chartId={`detail-${word.id}`}
+                />
+                            </div>
             </div>
           </div>
 
           {/* ── CỘT PHẢI (4 CỘT TRÊN LG/XL): BẢNG LỊCH SỬ CÁC PHIÊN ÔN TẬP KÉO CAO TOÀN TRANG ── */}
-          <div className="lg:col-span-5 xl:col-span-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-start gap-2 h-full lg:h-[604px] lg:max-h-[604px]">
+          <div className="lg:col-span-5 xl:col-span-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-start gap-2 h-full min-h-0">
             <div className="flex items-center justify-between shrink-0">
               <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -1075,9 +847,6 @@ export default function SrsWordDetailPage() {
                                     : isFlashcard
                                     ? "Ôn Flashcard"
                                     : "Khởi tạo từ Video")}
-                              </span>
-                              <span className="text-[10px] text-slate-400 font-mono">
-                                {formatHistoryDate(ev.timestamp)}
                               </span>
                             </div>
 
@@ -1175,9 +944,16 @@ export default function SrsWordDetailPage() {
                         </div>
                       </div>
 
-                      {/* PHẦN XỔ XUỐNG Ở TRONG THẺ: Hiển thị giải thích tự nhiên, dễ hiểu */}
-                      {isExpanded && (
-                        <div className="mt-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-700/60 space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
+                      {/* PHẦN XỔ XUỐNG Ở TRONG THẺ: Mở ra nhẹ nhàng với CSS Grid transition */}
+                      <div
+                        className={cn(
+                          "grid transition-all duration-300 ease-out",
+                          isExpanded
+                            ? "grid-rows-[1fr] opacity-100 mt-2.5 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/60"
+                            : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                        )}
+                      >
+                        <div className="overflow-hidden space-y-2">
                           {/* Câu giải thích ngữ cảnh tự nhiên */}
                           <p className="text-[11.5px] text-slate-800 dark:text-slate-100 leading-relaxed font-medium">
                             {isQuiz ? (
@@ -1197,7 +973,7 @@ export default function SrsWordDetailPage() {
                                 </>
                               ) : (ev.quality ?? 3) === 3 ? (
                                 <>
-                                  Bạn đánh giá từ này <b className="text-amber-600 dark:text-amber-400">khá khó nhớ</b>. Khoảng cách ôn tập được điều chỉnh nhẹ lên <b>{ev.newIntervalDays} ngày</b> để bạn sớm ôn lại.
+                                  Bạn đánh giá từ này <b className="text-amber-600 dark:text-amber-400">khá khó nhớ</b>. Hệ thống ghi nhận bạn vẫn nhớ được từ nên chuyển sang mốc ôn tiếp theo (<b>{ev.newIntervalDays} ngày</b>), đồng thời hạ hệ số giãn cách để các lần sau bạn được ôn lại gần hơn.
                                 </>
                               ) : (
                                 <>
@@ -1219,7 +995,7 @@ export default function SrsWordDetailPage() {
                                   : (ev.quality ?? 3) === 4
                                   ? "Nhớ tốt"
                                   : (ev.quality ?? 3) === 3
-                                  ? "Do dự"
+                                  ? "Do dự / Khó"
                                   : "Quên"}
                               </span>
                             </div>
@@ -1236,47 +1012,48 @@ export default function SrsWordDetailPage() {
                               </span>
                             </div>
                           </div>
-                          <div className="flex items-center gap-3 text-[10px] text-slate-400 flex-wrap pt-0.5">
-                            <span>
-                              Nguồn:{" "}
-                              <b className="text-slate-600 dark:text-slate-300">
-                                {isQuiz
-                                  ? "Bài kiểm tra Quiz"
-                                  : isFlashcard
-                                  ? "Flashcard ngữ cảnh"
-                                  : "Lưu từ video bài học"}
-                              </b>
-                            </span>
-                            <span>
-                              Thời điểm:{" "}
-                              <b className="text-slate-600 dark:text-slate-300 font-mono">
-                                {formatHistoryDate(ev.timestamp)}
-                              </b>
-                            </span>
+
+                          <div className="flex items-center justify-between text-[10px] text-slate-400 flex-wrap gap-2 pt-1">
+                            <div className="flex items-center gap-3">
+                              <span>
+                                Nguồn:{" "}
+                                <b className="text-slate-600 dark:text-slate-300">
+                                  {isQuiz
+                                    ? "Bài kiểm tra Quiz"
+                                    : isFlashcard
+                                    ? "Flashcard ngữ cảnh"
+                                    : "Lưu từ video bài học"}
+                                </b>
+                              </span>
+                              <span>
+                                Thời điểm:{" "}
+                                <b className="text-slate-600 dark:text-slate-300 font-mono">
+                                  {formatHistoryDate(ev.timestamp)}
+                                </b>
+                              </span>
+                            </div>
+
+                            {(isQuiz || isFlashcard) && ev.sessionId && (
+                              <Link
+                                href={
+                                  isQuiz
+                                    ? `/srs/history?tab=quiz&attemptId=${encodeURIComponent(
+                                        ev.sessionId
+                                      )}`
+                                    : `/srs/history?tab=flashcard&sessionId=${encodeURIComponent(
+                                        ev.sessionId
+                                      )}`
+                                }
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-white dark:bg-slate-900 border border-[#5B8267]/35 text-[#5B8267] dark:text-emerald-400 hover:bg-[#5B8267] hover:text-white transition-colors ml-auto"
+                              >
+                                {isQuiz ? "Xem bài Quiz" : "Xem phiên Flashcard"}
+                                <ChevronRight className="w-3 h-3" />
+                              </Link>
+                            )}
                           </div>
                         </div>
-                      )}
-
-                      {(isQuiz || isFlashcard) && ev.sessionId && (
-                        <div className="mt-2 pl-10 sm:pl-[42px]">
-                          <Link
-                            href={
-                              isQuiz
-                                ? `/srs/history?tab=quiz&attemptId=${encodeURIComponent(
-                                    ev.sessionId
-                                  )}`
-                                : `/srs/history?tab=flashcard&sessionId=${encodeURIComponent(
-                                    ev.sessionId
-                                  )}`
-                            }
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-[#5B8267]/35 text-[#5B8267] dark:text-emerald-400 hover:bg-[#5B8267] hover:text-white transition-colors"
-                          >
-                            {isQuiz ? "Xem bài Quiz" : "Xem phiên Flashcard"}
-                            <ChevronRight className="w-3 h-3" />
-                          </Link>
-                        </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}

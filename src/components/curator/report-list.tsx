@@ -1,73 +1,68 @@
 "use client";
 
-import React, { useState } from "react";
-import { Eye, ChevronLeft, ChevronRight, FileText } from "lucide-react";
-import { SubtitleReport } from "@/types/curator";
+import React from "react";
+import { Eye, ChevronLeft, ChevronRight, HelpCircle, Video } from "lucide-react";
+import { CuratorReportSummaryDto, TargetType } from "@/types/curation";
 import { CuratorReportStatusBadge } from "./curator-report-status-badge";
 
 interface ReportListProps {
-  reports: SubtitleReport[];
-  onInspectReport: (report: SubtitleReport) => void;
+  reports: CuratorReportSummaryDto[];
+  onInspectReport: (report: CuratorReportSummaryDto) => void;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
   onResetFilter?: () => void;
+  pagination?: {
+    currentPage: number;
+    totalPages: number;
+    totalCount: number;
+    hasPreviousPage: boolean;
+    hasNextPage: boolean;
+    onPageChange: (page: number) => void;
+  };
 }
 
 function formatDate(dateString: string): string {
   try {
     const d = new Date(dateString);
-    if (isNaN(d.getTime())) return "01/11/2026";
+    if (isNaN(d.getTime())) return "";
     const day = String(d.getDate()).padStart(2, "0");
     const month = String(d.getMonth() + 1).padStart(2, "0");
     const year = d.getFullYear();
     return `${day}/${month}/${year}`;
   } catch {
-    return "01/11/2026";
+    return "";
   }
 }
 
-function formatSurfaceVietnamese(surface?: string): string {
-  switch (surface) {
+function formatTargetType(targetType: TargetType): { label: string; icon: React.ElementType } {
+  switch (targetType) {
     case "BankQuestion":
-      return "Ngân hàng câu hỏi";
+      return { label: "Ngân hàng câu hỏi", icon: HelpCircle };
+    case "TranscriptSegment":
+      return { label: "Câu thoại & Phụ đề", icon: Video };
     case "LearningUnit":
-      return "Đơn vị học";
-    case "Meaning":
-      return "Từ vựng & Ý nghĩa";
-    case "Video":
-      return "Video bài học";
+      return { label: "Từ vựng trong video", icon: Video };
     default:
-      return surface || "Nội dung học";
+      return { label: targetType, icon: HelpCircle };
   }
 }
 
-function formatCategoryVietnamese(report: SubtitleReport): string {
-  const code = report.errorCategoryCode || report.reportCategory;
-  switch (code) {
-    case "WrongAnswerKey":
-      return "Đáp án sai";
-    case "IncorrectMatching":
-      return "Gán nhầm từ";
-    case "UnclearMeaning":
-    case "mistranslation":
-      return "Nghĩa chưa rõ";
-    case "CutoffContext":
-    case "timing_mismatch":
-      return "Lệch mốc thời gian";
-    case "TypoOrFormatError":
-    case "wrong_spelling":
-      return "Lỗi chính tả";
-    case "GrammarError":
-    case "grammar_error":
-      return "Lỗi ngữ pháp";
-    case "inappropriate_context":
-      return "Không hợp ngữ cảnh";
-    case "other":
-      return "Góp ý khác";
-    default:
-      return report.errorCategoryCode || "Đáp án sai";
-  }
+function formatCategoryVietnamese(category: string): string {
+  const map: Record<string, string> = {
+    AudioVideoSync: "Lệch âm thanh & phụ đề",
+    CutoffContext: "Lệch mốc thời gian / cắt cụt",
+    GrammarOrTranscriptError: "Lỗi ngữ pháp / lời thoại gốc",
+    IncorrectMatching: "Gán nhầm từ vựng / highlight",
+    SubtitleTranslationError: "Bản dịch phụ đề sai nghĩa",
+    GrammarError: "Lỗi ngữ pháp",
+    WrongAnswerKey: "Đáp án sai",
+    WrongExplanation: "Giải thích sai",
+    DuplicateOptions: "Lựa chọn trùng lặp",
+    TypingEvaluationError: "Lỗi chấm bài gõ",
+    TypoOrFormatError: "Sai chính tả / định dạng",
+  };
+  return map[category] || category;
 }
 
 export function ReportList({
@@ -77,15 +72,13 @@ export function ReportList({
   error,
   onRetry,
   onResetFilter,
+  pagination,
 }: ReportListProps) {
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const pageSize = 10;
-
   if (isLoading) {
     return (
       <div className="w-full py-16 flex flex-col items-center justify-center gap-3">
         <div className="w-6 h-6 border-2 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs text-slate-500">Đang tải danh sách báo cáo...</span>
+        <span className="text-xs text-slate-500">Đang tải danh sách báo cáo giám tuyển...</span>
       </div>
     );
   }
@@ -98,7 +91,7 @@ export function ReportList({
           <button
             type="button"
             onClick={onRetry}
-            className="text-xs text-[#5B8267] hover:underline font-semibold"
+            className="text-xs text-[#5B8267] hover:underline font-semibold cursor-pointer"
           >
             Thử lại
           </button>
@@ -114,7 +107,7 @@ export function ReportList({
           Không tìm thấy báo cáo nào phù hợp
         </p>
         <p className="text-xs text-slate-400 mt-1 max-w-sm">
-          Vui lòng thử chọn lại đối tượng, loại lỗi hoặc trạng thái cần tìm.
+          Vui lòng thử chọn lại mục tiêu, loại lỗi hoặc trạng thái cần tìm.
         </p>
         {onResetFilter && (
           <button
@@ -129,21 +122,14 @@ export function ReportList({
     );
   }
 
-  // Phân trang
-  const totalTickets = reports.length;
-  const totalPages = Math.ceil(totalTickets / pageSize) || 1;
-  const startIndex = (currentPage - 1) * pageSize;
-  const paginatedReports = reports.slice(startIndex, startIndex + pageSize);
-
   return (
     <div className="w-full space-y-3">
-      {/* Bảng dạng các khung hàng độc lập (Card Row Table) */}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-separate border-spacing-y-2.5 text-xs sm:text-sm min-w-[840px]">
           <thead>
             <tr className="text-slate-500 dark:text-slate-400 font-bold text-xs">
               <th className="py-2 px-4 whitespace-nowrap min-w-[120px]">Mã báo cáo</th>
-              <th className="py-2 px-4 min-w-[320px]">Nội dung lỗi cụ thể</th>
+              <th className="py-2 px-4 min-w-[320px]">Ngữ cảnh mục tiêu</th>
               <th className="py-2 px-4 whitespace-nowrap min-w-[150px]">Phân loại lỗi</th>
               <th className="py-2 px-4 whitespace-nowrap min-w-[120px]">Lượt báo cáo</th>
               <th className="py-2 px-4 whitespace-nowrap min-w-[110px]">Ngày tạo</th>
@@ -152,83 +138,84 @@ export function ReportList({
             </tr>
           </thead>
           <tbody>
-            {paginatedReports.map((report) => {
-              const ticketId = report.ticketCode || (report.id.startsWith("#") ? report.id : `#${report.id}`);
-              const categoryLabel = formatCategoryVietnamese(report);
-              const surfaceLabel = formatSurfaceVietnamese(report.targetSurface);
+            {reports.filter(Boolean).map((report, idx) => {
+              const rawId = report.id || report.reportId || "";
+              const ticketId = rawId ? `#REP-${rawId.substring(0, 8).toUpperCase()}` : `#REP-UNK-${idx + 1}`;
+              const targetInfo = formatTargetType(report.targetType);
+              const TargetIcon = targetInfo.icon;
+              const categoryLabel = formatCategoryVietnamese(report.category);
 
               return (
                 <tr
-                  key={report.id}
+                  key={rawId || `report-row-${idx}`}
                   onClick={() => onInspectReport(report)}
-                  className="bg-white dark:bg-[#151f28] hover:bg-slate-50/90 dark:hover:bg-[#1a2632] hover:shadow-md hover:border-[#5B8267]/50 transition-all cursor-pointer group"
+                  className="bg-white dark:bg-[#151f28] hover:bg-slate-50/90 dark:hover:bg-[#1a2632] hover:shadow-xs hover:border-[#5B8267]/50 transition-all cursor-pointer group"
                 >
-                  {/* Cột 1: Mã báo cáo (ID Ticket) - Khung bo tròn góc trái */}
+                  {/* Cột 1: Mã báo cáo */}
                   <td className="py-3.5 px-4 rounded-l-xl border-y border-l border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
                     <span className="font-mono font-bold text-[#5B8267] dark:text-[#7ba989] transition-colors">
                       {ticketId}
                     </span>
                   </td>
 
-                  {/* Cột 2: Nội dung lỗi cụ thể - Viền trên & dưới */}
+                  {/* Cột 2: Ngữ cảnh mục tiêu */}
                   <td className="py-3.5 px-4 border-y border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
                     <div className="space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
-                          {surfaceLabel}
-                        </span>
-                        <span className="font-bold text-slate-900 dark:text-slate-100">
-                          {report.targetToken}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+                          <TargetIcon className="w-3 h-3" />
+                          <span>{targetInfo.label}</span>
                         </span>
                       </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
-                        {report.targetDetail || report.originalSubtitleVn || report.reportedReason}
+                      <div className="font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
+                        {report.targetTitle || `Mục tiêu ID: ${report.targetId || rawId}`}
                       </div>
                     </div>
                   </td>
 
-                  {/* Cột 3: Phân loại lỗi - Viền trên & dưới */}
+                  {/* Cột 3: Phân loại lỗi */}
                   <td className="py-3.5 px-4 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200 border-y border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
-                    <span className="px-2 py-1 rounded-md bg-slate-100/80 dark:bg-slate-800/80 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <span className="px-2 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-900 text-xs font-semibold">
                       {categoryLabel}
                     </span>
                   </td>
 
-                  {/* Cột 4: Lượt báo cáo - Viền trên & dưới (Không có emoji) */}
+                  {/* Cột 4: Lượt báo cáo */}
                   <td className="py-3.5 px-4 whitespace-nowrap border-y border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
                     <span className="inline-flex items-center gap-1 font-semibold text-slate-900 dark:text-slate-100">
                       <span className="text-sm font-bold text-[#5B8267] dark:text-[#84b291]">
-                        {report.upvotesCount}
+                        {report.reportCount ?? 0}
                       </span>
-                      <span className="text-xs text-slate-500 dark:text-slate-400 font-normal">
-                        người
-                      </span>
+                      <span className="text-xs text-slate-500">lượt</span>
                     </span>
                   </td>
 
-                  {/* Cột 5: Ngày tạo - Viền trên & dưới */}
-                  <td className="py-3.5 px-4 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-xs border-y border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
+                  {/* Cột 5: Ngày tạo */}
+                  <td className="py-3.5 px-4 whitespace-nowrap text-slate-500 dark:text-slate-400 text-xs border-y border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
                     {formatDate(report.createdAt)}
                   </td>
 
-                  {/* Cột 6: Trạng thái - Viền trên & dưới */}
+                  {/* Cột 6: Trạng thái */}
                   <td className="py-3.5 px-4 whitespace-nowrap border-y border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
-                    <CuratorReportStatusBadge status={report.status} size="sm" />
+                    <CuratorReportStatusBadge status={report.status} />
                   </td>
 
-                  {/* Cột 7: Thao tác - Khung bo tròn góc phải */}
-                  <td className="py-3.5 px-4 whitespace-nowrap text-center rounded-r-xl border-y border-r border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
+                  {/* Cột 7: Thao tác */}
+                  <td className="py-3.5 px-4 text-center rounded-r-xl border-y border-r border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onInspectReport(report);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#5B8267] hover:text-white dark:hover:bg-[#5B8267] dark:hover:text-white text-xs font-semibold transition-all cursor-pointer shadow-xs"
-                      title="Xem chi tiết báo cáo"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors cursor-pointer border border-[#5B8267]/20"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>Xem</span>
+                      <span>
+                        {report.status === "Resolved" || report.status === "Dismissed"
+                          ? "Xem chi tiết"
+                          : "Thẩm định"}
+                      </span>
                     </button>
                   </td>
                 </tr>
@@ -238,50 +225,34 @@ export function ReportList({
         </table>
       </div>
 
-      {/* Khung phân trang chân bảng */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-xl text-xs text-slate-600 dark:text-slate-400">
-        <div className="flex items-center gap-1.5 font-medium">
-          <span>Trang:</span>
-          <button
-            type="button"
-            disabled={currentPage <= 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            title="Trang trước"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+      {/* Phân trang server-side */}
+      {pagination && pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+          <span className="text-xs text-slate-500">
+            Trang {pagination.currentPage} / {pagination.totalPages} (Tổng {pagination.totalCount} báo cáo)
+          </span>
+          <div className="flex items-center gap-2">
             <button
-              key={page}
               type="button"
-              onClick={() => setCurrentPage(page)}
-              className={`min-w-[28px] h-7 px-2 rounded-lg font-bold text-xs transition-colors cursor-pointer ${
-                currentPage === page
-                  ? "bg-[#5B8267] text-white shadow-xs"
-                  : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
-              }`}
+              onClick={() => pagination.onPageChange(Math.max(1, pagination.currentPage - 1))}
+              disabled={!pagination.hasPreviousPage}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
             >
-              [{page}]
+              <ChevronLeft className="w-4 h-4" />
+              <span>Trước</span>
             </button>
-          ))}
-
-          <button
-            type="button"
-            disabled={currentPage >= totalPages}
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-            className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            title="Trang kế tiếp"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+            <button
+              type="button"
+              onClick={() => pagination.onPageChange(pagination.currentPage + 1)}
+              disabled={!pagination.hasNextPage}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+            >
+              <span>Sau</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
-
-        <div className="text-xs text-slate-500 dark:text-slate-400">
-          Hiển thị <strong className="text-slate-700 dark:text-slate-200">{paginatedReports.length}</strong> / <strong className="text-slate-700 dark:text-slate-200">{totalTickets}</strong> báo cáo
-        </div>
-      </div>
+      )}
     </div>
   );
 }
