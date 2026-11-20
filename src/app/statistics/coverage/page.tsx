@@ -12,22 +12,12 @@ import {
   RefreshCw,
   Layers,
   AlertTriangle,
-  LayoutGrid,
   BarChart3,
-  ListFilter,
-  Compass,
-  Grid,
 } from "lucide-react";
 import { srsApi } from "@/api/srs.api";
 import { SrsCoverageStatisticsDto, SrsItemDto } from "@/types/srs-api";
-import { CoverageMatrixHeatmap } from "@/components/analytics/coverage-matrix-heatmap";
-import { CoverageLevelCards } from "@/components/analytics/coverage-level-cards";
 import { CoverageStackedChart } from "@/components/analytics/coverage-stacked-chart";
-import { CoverageAccordionView } from "@/components/analytics/coverage-accordion-view";
-import { CoverageRoadmapView } from "@/components/analytics/coverage-roadmap-view";
 import { CoverageVocabularyTable } from "@/components/analytics/coverage-vocabulary-table";
-
-type CoverageViewMode = "cards" | "chart" | "accordion" | "roadmap" | "matrix";
 
 function KnowledgeCoverageContent() {
   const searchParams = useSearchParams();
@@ -39,14 +29,11 @@ function KnowledgeCoverageContent() {
   const [isLoadingItems, setIsLoadingItems] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Bộ lọc đồng bộ giữa Ma trận 5x5 và Bảng từ vựng
+  // Bộ lọc đồng bộ giữa Biểu đồ cột và Bảng từ vựng
   const [selectedLevel, setSelectedLevel] = useState<string>(initialLevel);
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [searchTerm, setSearchTerm] = useState<string>("");
-
-  // Chế độ hiển thị trực quan độ phủ: "cards" | "chart" | "accordion" | "roadmap" | "matrix"
-  const [viewMode, setViewMode] = useState<CoverageViewMode>("cards");
 
   // Phân trang
   const [page, setPage] = useState<number>(1);
@@ -240,176 +227,22 @@ function KnowledgeCoverageContent() {
         </div>
       </div>
 
-      {/* Thanh chuyển đổi phương thức hiển thị độ phủ (4 Phương án mới + Ma trận gốc) */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-xs">
-        <div>
-          <span className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-[#5B8267] dark:text-emerald-400" />
-            <span>Phương thức hiển thị độ phủ kiến thức:</span>
-          </span>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            Chọn cách nhìn phù hợp nhất: Thẻ cấp độ, Biểu đồ cột, Danh mục gập mở, Lộ trình hoặc Ma trận 5×5
-          </p>
-        </div>
-
-        <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 self-start md:self-auto overflow-x-auto max-w-full gap-1">
-          <button
-            type="button"
-            onClick={() => setViewMode("cards")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              viewMode === "cards"
-                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-            <span>1. Thẻ Cấp độ</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode("chart")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              viewMode === "chart"
-                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>2. Biểu đồ Cột</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode("accordion")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              viewMode === "accordion"
-                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <ListFilter className="w-3.5 h-3.5" />
-            <span>3. Danh mục Gập</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode("roadmap")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              viewMode === "roadmap"
-                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span>4. Lộ trình Mở khóa</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode("matrix")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              viewMode === "matrix"
-                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Grid className="w-3.5 h-3.5" />
-            <span>5. Ma trận 5×5</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Hiển thị phân hệ tương ứng theo tab đang chọn */}
-      {viewMode === "cards" && (
-        <CoverageLevelCards
-          coverageData={coverageData}
-          selectedLevel={selectedLevel}
-          selectedType={selectedType}
-          onSelectCell={handleSelectCell}
-          onSelectLevelHeader={(lvl) => {
-            setSelectedLevel((curr) => (curr === lvl ? "ALL" : lvl));
-            setPage(1);
-          }}
-          onSelectTypeHeader={(t) => {
-            setSelectedType((curr) => (curr === t ? "ALL" : t));
-            setPage(1);
-          }}
-          onResetFilter={handleResetFilter}
-        />
-      )}
-
-      {viewMode === "chart" && (
-        <CoverageStackedChart
-          coverageData={coverageData}
-          selectedLevel={selectedLevel}
-          selectedType={selectedType}
-          onSelectCell={handleSelectCell}
-          onSelectLevelHeader={(lvl) => {
-            setSelectedLevel((curr) => (curr === lvl ? "ALL" : lvl));
-            setPage(1);
-          }}
-          onSelectTypeHeader={(t) => {
-            setSelectedType((curr) => (curr === t ? "ALL" : t));
-            setPage(1);
-          }}
-          onResetFilter={handleResetFilter}
-        />
-      )}
-
-      {viewMode === "accordion" && (
-        <CoverageAccordionView
-          coverageData={coverageData}
-          selectedLevel={selectedLevel}
-          selectedType={selectedType}
-          onSelectCell={handleSelectCell}
-          onSelectLevelHeader={(lvl) => {
-            setSelectedLevel((curr) => (curr === lvl ? "ALL" : lvl));
-            setPage(1);
-          }}
-          onSelectTypeHeader={(t) => {
-            setSelectedType((curr) => (curr === t ? "ALL" : t));
-            setPage(1);
-          }}
-          onResetFilter={handleResetFilter}
-        />
-      )}
-
-      {viewMode === "roadmap" && (
-        <CoverageRoadmapView
-          coverageData={coverageData}
-          selectedLevel={selectedLevel}
-          selectedType={selectedType}
-          onSelectCell={handleSelectCell}
-          onSelectLevelHeader={(lvl) => {
-            setSelectedLevel((curr) => (curr === lvl ? "ALL" : lvl));
-            setPage(1);
-          }}
-          onSelectTypeHeader={(t) => {
-            setSelectedType((curr) => (curr === t ? "ALL" : t));
-            setPage(1);
-          }}
-          onResetFilter={handleResetFilter}
-        />
-      )}
-
-      {viewMode === "matrix" && (
-        <CoverageMatrixHeatmap
-          coverageData={coverageData}
-          selectedLevel={selectedLevel}
-          selectedType={selectedType}
-          onSelectCell={handleSelectCell}
-          onSelectLevelHeader={(lvl) => {
-            setSelectedLevel((curr) => (curr === lvl ? "ALL" : lvl));
-            setPage(1);
-          }}
-          onSelectTypeHeader={(t) => {
-            setSelectedType((curr) => (curr === t ? "ALL" : t));
-            setPage(1);
-          }}
-          onResetFilter={handleResetFilter}
-        />
-      )}
+      {/* Biểu đồ Cột Phân Tầng Độ Phủ Kiến Thức (Lựa chọn chính thức) */}
+      <CoverageStackedChart
+        coverageData={coverageData}
+        selectedLevel={selectedLevel}
+        selectedType={selectedType}
+        onSelectCell={handleSelectCell}
+        onSelectLevelHeader={(lvl) => {
+          setSelectedLevel((curr) => (curr === lvl ? "ALL" : lvl));
+          setPage(1);
+        }}
+        onSelectTypeHeader={(t) => {
+          setSelectedType((curr) => (curr === t ? "ALL" : t));
+          setPage(1);
+        }}
+        onResetFilter={handleResetFilter}
+      />
 
       {/* Bảng Danh sách từ vựng chi tiết & Drill-down */}
       <CoverageVocabularyTable
