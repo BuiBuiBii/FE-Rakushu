@@ -20,6 +20,7 @@ import { srsApi } from "@/api/srs.api";
 import { evaluateWordDueStatus } from "@/lib/srs-mapper";
 import { buildTimelineFromBackendSchedule } from "@/lib/srs-word-history";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
+import { markSrsInternalNavigation } from "@/lib/srs-page-size-cache";
 import { cn } from "@/lib/utils";
 
 type ChartMetric = "interval" | "quality" | "repetition";
@@ -446,7 +447,10 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
 
               <Link
                 href={`/srs/detail/${item.id}`}
-                onClick={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  markSrsInternalNavigation();
+                }}
                 className="inline-flex items-center justify-center gap-1 px-3 py-1 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[10.5px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
                 title="Mở trang chi tiết: Biểu đồ biến thiên & Video bài học"
               >
@@ -525,6 +529,19 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                   Liên tiếp
                 </button>
               </div>
+
+              <Link
+                href={`/srs/detail/${item.id}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  markSrsInternalNavigation();
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[10px] font-bold transition-all shadow-2xs active:scale-95 shrink-0 cursor-pointer"
+                title="Mở toàn bộ trang chi tiết từ vựng và video"
+              >
+                <Activity className="w-3 h-3" />
+                <span>Chi tiết ➔</span>
+              </Link>
 
               <button
                 type="button"
@@ -640,7 +657,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                     strokeLinejoin="round"
                   />
 
-                  {/* Đường gióng dọc đứt nét khi hover vào điểm */}
+                  {/* Đường gióng dọc khi rê chuột vào mốc */}
                   {activePointIndex !== null && coords[activePointIndex] && (
                     <line
                       x1={coords[activePointIndex].x}
@@ -649,8 +666,8 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                       y2={paddingTop + plotHeight}
                       stroke="#5B8267"
                       strokeDasharray="3 3"
-                      strokeWidth="1.3"
-                      className="opacity-70 dark:opacity-90 pointer-events-none transition-all duration-150"
+                      strokeWidth="1.2"
+                      className="opacity-75 dark:opacity-85 pointer-events-none"
                     />
                   )}
 
@@ -665,25 +682,17 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                         : "#64748b";
 
                     return (
-                      <g key={`pt-${pt.id}-${idx}`} className="pointer-events-none">
-                        {isHovered && (
-                          <circle
-                            cx={pt.x}
-                            cy={pt.y}
-                            r="9"
-                            fill={pointColor}
-                            opacity="0.25"
-                            className="transition-all duration-150"
-                          />
-                        )}
-
+                      <g
+                        key={`pt-${pt.id}-${idx}`}
+                        className="pointer-events-none"
+                      >
                         <circle
                           cx={pt.x}
                           cy={pt.y}
                           r={isHovered ? "5.5" : "3.8"}
                           fill={pointColor}
                           stroke="#ffffff"
-                          strokeWidth="1.8"
+                          strokeWidth={isHovered ? "2.2" : "1.8"}
                           className="transition-all duration-150"
                         />
 
@@ -719,9 +728,9 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                     );
                   })}
 
-                  {/* Vùng cảm ứng theo cột rộng rãi để rê chuột siêu mượt mà không bị giật hay nhấp nháy */}
+                  {/* Vùng cảm ứng theo cột rộng rãi để rê chuột lướt êm ái */}
                   {coords.map((pt, idx) => {
-                    const pointsCount = Math.max(1, coords.length);
+                    const pointsCount = coords.length;
                     const bandWidth =
                       pointsCount > 1 ? plotWidth / (pointsCount - 1) : plotWidth;
                     const bandX =
@@ -747,7 +756,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                         width={actualWidth}
                         height={svgHeight}
                         fill="transparent"
-                        className="cursor-pointer"
+                        className="cursor-crosshair"
                         onMouseEnter={() => setActivePointIndex(idx)}
                       />
                     );
@@ -755,32 +764,29 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                 </svg>
 
                 {/* Tooltip khi hover vào điểm trên biểu đồ */}
-                {activePointIndex !== null && coords[activePointIndex] && (() => {
-                  const activePt = coords[activePointIndex];
-                  return (
-                    <div
-                      className="absolute pointer-events-none z-20 px-2.5 py-1 rounded-lg bg-slate-900/95 dark:bg-slate-900/95 text-white text-[10px] shadow-lg border border-slate-700/80 backdrop-blur-xs whitespace-nowrap transition-all duration-150"
-                      style={{
-                        left: `${Math.min(
-                          82,
-                          Math.max(18, (activePt.x / svgWidth) * 100)
-                        )}%`,
-                        top: "6px",
-                        transform: "translateX(-50%)",
-                      }}
-                    >
-                      <span className="font-bold text-emerald-300">
-                        {activePt.label}
-                      </span>
-                      <span className="mx-1.5 opacity-40">•</span>
-                      <span className="font-mono font-bold">
-                        {activePt.displayValue}
-                      </span>
-                      <span className="mx-1.5 opacity-40">•</span>
-                      <span className="text-slate-300">{activePt.date}</span>
-                    </div>
-                  );
-                })()}
+                {activePointIndex !== null && coords[activePointIndex] && (
+                  <div
+                    className="absolute pointer-events-none z-20 px-2.5 py-1 rounded-lg bg-slate-900/95 dark:bg-slate-900/95 text-white text-[10px] shadow-lg border border-slate-700/80 backdrop-blur-xs whitespace-nowrap transition-all duration-150"
+                    style={{
+                      left: `${Math.min(
+                        82,
+                        Math.max(18, (coords[activePointIndex].x / svgWidth) * 100)
+                      )}%`,
+                      top: "6px",
+                      transform: "translateX(-50%)",
+                    }}
+                  >
+                    <span className="font-bold text-emerald-300">
+                      {coords[activePointIndex].label}
+                    </span>
+                    <span className="mx-1.5 opacity-40">•</span>
+                    <span className="font-mono font-bold">
+                      {coords[activePointIndex].displayValue}
+                    </span>
+                    <span className="mx-1.5 opacity-40">•</span>
+                    <span className="text-slate-300">{coords[activePointIndex].date}</span>
+                  </div>
+                )}
               </>
             )}
           </div>

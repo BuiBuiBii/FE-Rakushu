@@ -1379,15 +1379,13 @@ export default function SrsUnifiedHubPage() {
     return list;
   }, [dueWords, overdueWords, dueTodayWords]);
 
-  // Tự động chuyển thẻ Trọng tâm sau 5 giây nếu người dùng không tương tác (hover, lật xem biểu đồ hoặc đang mở video).
-  // Khi đã chuyển đến từ cuối cùng (ví dụ từ số 13/13), dừng lại ở số 13 và KHÔNG tự động quay vòng lại từ đầu.
+  // Tự động chuyển thẻ Trọng tâm sau 5 giây nếu người dùng không tương tác (hover, lật xem biểu đồ hoặc đang mở video)
   useEffect(() => {
     if (
       spotlightWords.length <= 1 ||
       isSpotlightFlipped ||
       isSpotlightHovered ||
-      Boolean(previewWord) ||
-      spotlightIndex >= spotlightWords.length - 1
+      Boolean(previewWord)
     ) {
       return;
     }
@@ -1395,7 +1393,7 @@ export default function SrsUnifiedHubPage() {
     const timer = setTimeout(() => {
       setSpotlightDirection(1);
       setSpotlightIndex((prev) => {
-        const next = Math.min(spotlightWords.length - 1, prev + 1);
+        const next = (prev + 1) % spotlightWords.length;
         setCachedSpotlightIndex(next);
         return next;
       });
@@ -1890,15 +1888,15 @@ export default function SrsUnifiedHubPage() {
     >
       {/* ── Khu vực Phía Trên: Tỉ lệ 5/12 Trái (Trọng tâm ôn tập) | 7/12 Phải (Tổng quan chỉ số) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-4">
-        {/* BƯỚC 4 — CỘT TRÁI: Hero Section 1 Thẻ Spotlight + Tự động chuyển 5s & Nút chuyển tiến/lùi (Dừng ở từ cuối) */}
+        {/* BƯỚC 4 — CỘT TRÁI: Hero Section 1 Thẻ Spotlight + Tự động chuyển 5s & Nút chuyển qua lại (Vòng lặp tuần hoàn) */}
         {(() => {
           const safeSpotlightIndex =
             spotlightWords.length > 0
-              ? Math.min(spotlightWords.length - 1, Math.max(0, spotlightIndex))
+              ? ((spotlightIndex % spotlightWords.length) + spotlightWords.length) % spotlightWords.length
               : 0;
           const activeSpotlightWord = spotlightWords[safeSpotlightIndex] || null;
-          const canPrevSpotlight = safeSpotlightIndex > 0;
-          const canNextSpotlight = safeSpotlightIndex < spotlightWords.length - 1;
+          const canPrevSpotlight = spotlightWords.length > 1;
+          const canNextSpotlight = spotlightWords.length > 1;
 
           return (
             <div
@@ -1923,7 +1921,7 @@ export default function SrsUnifiedHubPage() {
                         setIsSpotlightFlipped(false);
                         setSpotlightDirection(-1);
                         setSpotlightIndex((prev) => {
-                          const next = Math.max(0, prev - 1);
+                          const next = (prev - 1 + spotlightWords.length) % spotlightWords.length;
                           setCachedSpotlightIndex(next);
                           return next;
                         });
@@ -1944,7 +1942,7 @@ export default function SrsUnifiedHubPage() {
                         setIsSpotlightFlipped(false);
                         setSpotlightDirection(1);
                         setSpotlightIndex((prev) => {
-                          const next = Math.min(spotlightWords.length - 1, prev + 1);
+                          const next = (prev + 1) % spotlightWords.length;
                           setCachedSpotlightIndex(next);
                           return next;
                         });

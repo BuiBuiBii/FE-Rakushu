@@ -38,6 +38,7 @@ import {
   savePendingFlashcardLaunch,
   savePendingQuizLaunch,
 } from "@/lib/srs-launch";
+import { markSrsInternalNavigation } from "@/lib/srs-page-size-cache";
 import {
   buildWordVariationTimeline,
   buildTimelineFromBackendSchedule,
@@ -475,6 +476,7 @@ export default function SrsWordDetailPage() {
           <div className="pt-2">
             <Link
               href="/srs"
+              onClick={() => markSrsInternalNavigation()}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-md active:scale-95"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -635,6 +637,7 @@ export default function SrsWordDetailPage() {
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
             <Link
               href="/srs"
+              onClick={() => markSrsInternalNavigation()}
               className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors group font-semibold"
             >
               <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />

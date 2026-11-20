@@ -1,12 +1,11 @@
 /**
  * srs-page-size-cache.ts
  * Quản lý bộ nhớ đệm (in-memory cache) cho số lượng thẻ từ vựng hiển thị mỗi trang trên sổ tay SRS (8, 16, 32, 52)
- * và chỉ số từ vựng đang chọn trong thẻ Trọng tâm ôn tập (spotlightIndex).
+ * và vị trí chỉ số từ vựng đang xem trên thẻ Trọng tâm ôn tập (spotlightIndex).
  *
  * Quy tắc hoạt động:
- * 1. Duy trì giá trị đã chọn (16, 32, 52 hoặc spotlightIndex hiện tại) khi điều hướng nội bộ trong SRS
- *    (ví dụ: mở chi tiết từ vựng /srs/detail/[id] rồi bấm quay lại).
- * 2. Tự động reset về mặc định 8 thẻ (và spotlightIndex = 0) khi:
+ * 1. Duy trì giá trị đã chọn (16, 32, 52 và spotlightIndex hiện tại) khi điều hướng nội bộ trong SRS (ví dụ: mở chi tiết từ vựng /srs/detail/[id] rồi bấm quay lại).
+ * 2. Tự động reset về mặc định 8 thẻ và spotlightIndex = 0 khi:
  *    - F5 hoặc tải lại / reset trên trình duyệt (in-memory JS bundle tự động khởi tạo lại).
  *    - Người dùng chuyển sang tab trình duyệt khác rồi quay lại (lắng nghe document.visibilityState === "hidden").
  *    - Người dùng chuyển sang module / trang khác bên ngoài SRS trong ứng dụng (ví dụ: sang Dashboard, Video bài học...).
@@ -45,14 +44,14 @@ export function setCachedSrsPageSize(size: number): void {
 }
 
 /**
- * Lấy chỉ số từ trọng tâm hiện tại từ bộ nhớ đệm
+ * Lấy chỉ số từ vựng trọng tâm hiện tại từ bộ nhớ đệm
  */
 export function getCachedSpotlightIndex(): number {
   return cachedSpotlightIndex;
 }
 
 /**
- * Cập nhật chỉ số từ trọng tâm hiện tại
+ * Cập nhật chỉ số từ vựng trọng tâm đang xem
  */
 export function setCachedSpotlightIndex(index: number): void {
   cachedSpotlightIndex = Math.max(0, index);
@@ -60,14 +59,14 @@ export function setCachedSpotlightIndex(index: number): void {
 
 /**
  * Đánh dấu đang điều hướng nội bộ trong SRS (xem chi tiết từ vựng, bắt đầu quiz, flashcards)
- * để tránh bị reset kích thước trang khi component unmount.
+ * để tránh bị reset kích thước trang và vị trí thẻ trọng tâm khi component unmount.
  */
 export function markSrsInternalNavigation(): void {
   isInternalSrsTransition = true;
 }
 
 /**
- * Reset kích thước trang về mặc định (8) và spotlightIndex về 0
+ * Reset kích thước trang về mặc định (8) và vị trí thẻ trọng tâm về 0
  */
 export function resetSrsPageSizeCache(): void {
   cachedPageSize = DEFAULT_SRS_PAGE_SIZE;
@@ -77,7 +76,7 @@ export function resetSrsPageSizeCache(): void {
 
 /**
  * Dọn dẹp khi unmount trang /srs:
- * Nếu không phải điều hướng nội bộ trong SRS (người dùng bấm sang Dashboard, Video, v.v.), reset về 8 và 0.
+ * Nếu không phải điều hướng nội bộ trong SRS (người dùng bấm sang Dashboard, Video, v.v.), reset về mặc định.
  */
 export function handleSrsPageUnmount(): void {
   if (!isInternalSrsTransition) {
