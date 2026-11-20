@@ -1404,6 +1404,11 @@ export function ProcessingLogsWorkspace({
               onSelectLog={handleSelectLogFromList}
               activeSubTab={rightSubTab}
               onChangeSubTab={setRightSubTab}
+              selectedVideoId={
+                pinnedTargetId ||
+                materials.find((m) => m.id === selectedLog?.targetId)?.videoId ||
+                null
+              }
             />
           </div>
         )}

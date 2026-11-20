@@ -30,6 +30,7 @@ import {
   TARGET_TYPE_LABELS,
 } from "./log-helpers";
 import { StructuredPayloadViewer } from "./structured-payload-viewer";
+import { ShadowingSpeakerLinesInput } from "./shadowing-speaker-lines-input";
 
 interface ProcessingLogPanelProps {
   logs: ProcessingJobLogDetail[];
@@ -37,6 +38,7 @@ interface ProcessingLogPanelProps {
   onSelectLog: (log: ProcessingJobLogDetail) => void;
   activeSubTab: "list" | "detail";
   onChangeSubTab: (tab: "list" | "detail") => void;
+  selectedVideoId?: string | null;
 }
 
 const LINE_HEIGHT_PX = 18;
@@ -129,6 +131,7 @@ export function ProcessingLogPanel({
   onSelectLog,
   activeSubTab,
   onChangeSubTab,
+  selectedVideoId,
 }: ProcessingLogPanelProps) {
   const [localSearch, setLocalSearch] = useState("");
   const [stateFilter, setStateFilter] = useState<"all" | "success" | "failed" | "running">("all");
@@ -653,14 +656,27 @@ export function ProcessingLogPanel({
                       )}
                     </div>
                     {payloadViewMode === "data" ? (
-                      <StructuredPayloadViewer
-                        raw={selectedLog.input}
-                        emptyLabel="(Không có dữ liệu Input)"
-                        segmentStartIndex={(() => {
-                          const m = selectedLog.jobLabel?.match(/segment\s+(\d+)/i);
-                          return m ? parseInt(m[1], 10) || 1 : 1;
-                        })()}
-                      />
+                      <div className="space-y-2.5">
+                        {selectedLog.targetType === "ShadowingMaterial" && (
+                          <ShadowingSpeakerLinesInput
+                            materialId={selectedLog.targetId}
+                            videoId={selectedVideoId}
+                            rawInput={selectedLog.input}
+                            jobLabel={selectedLog.jobLabel}
+                          />
+                        )}
+                        {(selectedLog.targetType !== "ShadowingMaterial" ||
+                          Boolean(selectedLog.input?.trim())) && (
+                          <StructuredPayloadViewer
+                            raw={selectedLog.input}
+                            emptyLabel="(Không có dữ liệu Input)"
+                            segmentStartIndex={(() => {
+                              const m = selectedLog.jobLabel?.match(/segment\s+(\d+)/i);
+                              return m ? parseInt(m[1], 10) || 1 : 1;
+                            })()}
+                          />
+                        )}
+                      </div>
                     ) : (
                       <VirtualPayloadViewer
                         text={formattedInput}
