@@ -28,6 +28,63 @@ export const PROCESSING_JOB_TYPES: ProcessingJobType[] = [
   "PitchAssessment",
 ];
 
+export type ProcessingJobGroupKey = "video" | "material" | "assessment";
+
+export const PROCESSING_JOB_GROUPS: Array<{
+  key: ProcessingJobGroupKey;
+  label: string;
+  jobTypes: ProcessingJobType[];
+}> = [
+  {
+    key: "video",
+    label: "Video",
+    jobTypes: [
+      "YoutubeImport",
+      "LanguageModeration",
+      "ContentModeration",
+      "Transcription",
+      "Nlp",
+      "Translation",
+      "LearningUnitMatching",
+    ],
+  },
+  {
+    key: "material",
+    label: "Material",
+    jobTypes: ["ShadowingAudioClip"],
+  },
+  {
+    key: "assessment",
+    label: "Assessment",
+    jobTypes: [
+      "ShadowingAudioNormalization",
+      "PronunciationAssessment",
+      "PitchAssessment",
+    ],
+  },
+];
+
+export const JOB_TYPES_BY_TARGET_TYPE: Record<
+  ProcessingJobTargetType,
+  ProcessingJobType[]
+> = {
+  Video: [
+    "YoutubeImport",
+    "LanguageModeration",
+    "ContentModeration",
+    "Transcription",
+    "Nlp",
+    "Translation",
+    "LearningUnitMatching",
+  ],
+  ShadowingMaterial: ["ShadowingAudioClip"],
+  ShadowingAttemptDetail: [
+    "ShadowingAudioNormalization",
+    "PronunciationAssessment",
+    "PitchAssessment",
+  ],
+};
+
 export const JOB_TYPE_LABELS: Record<ProcessingJobType, string> = {
   YoutubeImport: "Nhập từ YouTube",
   LanguageModeration: "Kiểm duyệt ngôn ngữ",

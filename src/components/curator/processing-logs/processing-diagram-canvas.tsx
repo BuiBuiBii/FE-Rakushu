@@ -31,6 +31,7 @@ interface ProcessingDiagramCanvasProps {
   selectedLogId: string | null;
   onSelectLog: (log: ProcessingJobLogDetail) => void;
   isLoading: boolean;
+  requiresFilterSelection?: boolean;
 }
 
 const NODE_WIDTH = 216;
@@ -43,6 +44,7 @@ export function ProcessingDiagramCanvas({
   selectedLogId,
   onSelectLog,
   isLoading,
+  requiresFilterSelection = false,
 }: ProcessingDiagramCanvasProps) {
   const [viewMode, setViewMode] = useState<DiagramViewMode>("dag");
   const [zoom, setZoom] = useState<number>(1);
@@ -176,10 +178,14 @@ export function ProcessingDiagramCanvas({
               <Activity className="w-6 h-6" />
             </div>
             <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
-              Chưa có dữ liệu luồng xử lý
+              {requiresFilterSelection
+                ? "Vui lòng chọn đối tượng và tiến trình"
+                : "Chưa có dữ liệu luồng xử lý"}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
-              Hãy chọn bộ lọc hoặc nhập Target ID để xem sơ đồ các bước xử lý từ máy chủ.
+              {requiresFilterSelection
+                ? "Hãy chọn cả loại đối tượng và loại tiến trình (hoặc tìm theo tên video / mã đối tượng) ở thanh bộ lọc phía trên để hiển thị dữ liệu."
+                : "Không tìm thấy bước xử lý phù hợp với bộ lọc hiện tại."}
             </p>
           </div>
         ) : viewMode === "dag" ? (

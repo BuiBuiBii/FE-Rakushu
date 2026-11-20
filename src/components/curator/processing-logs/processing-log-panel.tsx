@@ -165,11 +165,10 @@ export function ProcessingLogPanel({
           <button
             type="button"
             onClick={() => onChangeSubTab("list")}
-            className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
-              activeSubTab === "list"
-                ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
+            className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${activeSubTab === "list"
+              ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
           >
             <ListChecks className="w-3.5 h-3.5" />
             <span>Danh sách Jobs ({filteredLogs.length})</span>
@@ -178,11 +177,10 @@ export function ProcessingLogPanel({
           <button
             type="button"
             onClick={() => onChangeSubTab("detail")}
-            className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
-              activeSubTab === "detail"
-                ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
+            className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${activeSubTab === "detail"
+              ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
           >
             <FileCode2 className="w-3.5 h-3.5" />
             <span>
@@ -262,18 +260,16 @@ export function ProcessingLogPanel({
                         onClick={() => {
                           onSelectLog(log);
                         }}
-                        className={`transition-colors cursor-pointer ${
-                          isSelected
-                            ? "bg-amber-50/85 dark:bg-amber-500/10 shadow-[inset_4px_0_0_0_#fbbf24]"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                        }`}
+                        className={`transition-colors cursor-pointer ${isSelected
+                          ? "bg-amber-50/85 dark:bg-amber-500/10 shadow-[inset_4px_0_0_0_#fbbf24]"
+                          : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                          }`}
                       >
                         <td
-                          className={`py-2.5 pl-4 pr-2 font-mono font-bold align-middle ${
-                            isSelected
-                              ? "text-amber-600 dark:text-amber-300"
-                              : "text-slate-500 dark:text-slate-400"
-                          }`}
+                          className={`py-2.5 pl-4 pr-2 font-mono font-bold align-middle ${isSelected
+                            ? "text-amber-600 dark:text-amber-300"
+                            : "text-slate-500 dark:text-slate-400"
+                            }`}
                         >
                           #{log.sequence}
                         </td>
@@ -441,11 +437,10 @@ export function ProcessingLogPanel({
                       Output
                     </span>
                     <pre
-                      className={`rounded-xl border p-3 text-[11px] font-mono overflow-auto max-h-56 whitespace-pre-wrap break-all ${
-                        state === "failed"
-                          ? "border-rose-300/70 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
-                          : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200"
-                      }`}
+                      className={`rounded-xl border p-3 text-[11px] font-mono overflow-auto max-h-56 whitespace-pre-wrap break-all ${state === "failed"
+                        ? "border-rose-300/70 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
+                        : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200"
+                        }`}
                     >
                       {formattedOutput || "(Không có dữ liệu Output)"}
                     </pre>

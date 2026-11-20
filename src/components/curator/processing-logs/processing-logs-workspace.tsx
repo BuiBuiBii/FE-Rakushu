@@ -6,24 +6,26 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
-  Filter,
   GripVertical,
   Home,
   RotateCcw,
+  Search,
   X,
 } from "lucide-react";
-import { processingJobLogApi } from "@/api";
+import { processingJobLogApi, videoApi } from "@/api";
 import {
   GetProcessingJobLogsParams,
   ProcessingJobLogDetail,
   ProcessingJobTargetType,
   ProcessingJobType,
 } from "@/types/processing-job-log";
+import { LearnerVideoItem } from "@/types/video-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { ProcessingDiagramCanvas } from "@/components/curator/processing-logs/processing-diagram-canvas";
 import { ProcessingLogPanel } from "@/components/curator/processing-logs/processing-log-panel";
 import {
   JOB_TYPE_LABELS,
+  JOB_TYPES_BY_TARGET_TYPE,
   PROCESSING_JOB_TYPES,
   PROCESSING_TARGET_TYPES,
   TARGET_TYPE_LABELS,
@@ -31,6 +33,40 @@ import {
 
 const MIN_LEFT_PCT = 28;
 const MAX_LEFT_PCT = 78;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type VideoOwnerFilter = "all" | "learner" | "curator";
+
+function isCuratorVideo(item: LearnerVideoItem): boolean {
+  return (
+    item.sourceType?.toLowerCase() === "curated" ||
+    Boolean(item.slug && item.slug.toLowerCase().startsWith("curator/")) ||
+    (!item.learner?.id &&
+      item.sourceType?.toLowerCase() !== "uploadedbylearner") ||
+    Boolean(
+      item.learner?.fullName &&
+        /curator|biên tập|tuyển chọn|admin/i.test(item.learner.fullName)
+    )
+  );
+}
+
+function extractVideosFromListResponse(res: unknown): LearnerVideoItem[] {
+  const data = res as {
+    items?: LearnerVideoItem[];
+    data?: { items?: LearnerVideoItem[] };
+  };
+  if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(data?.data?.items)) return data.data.items;
+  return [];
+}
+
+function extractVideoItem(res: unknown): LearnerVideoItem | null {
+  const rec = res as { id?: string; data?: LearnerVideoItem };
+  if (rec && typeof rec.id === "string") return rec as LearnerVideoItem;
+  if (rec?.data && typeof rec.data.id === "string") return rec.data;
+  return null;
+}
 
 interface ProcessingLogsWorkspaceProps {
   portalHref: string;
@@ -42,15 +78,28 @@ export function ProcessingLogsWorkspace({
   portalLabel,
 }: ProcessingLogsWorkspaceProps) {
   const [logs, setLogs] = useState<ProcessingJobLogDetail[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
   // API Filter Parameters (GET /api/processing-job-logs)
-  const [targetIdInput, setTargetIdInput] = useState<string>("");
+  const [videoSearchQuery, setVideoSearchQuery] = useState<string>("");
+  const [debouncedVideoSearch, setDebouncedVideoSearch] = useState<string>("");
+  const [pinnedTargetId, setPinnedTargetId] = useState<string | null>(null);
+  const [pinnedVideoTitle, setPinnedVideoTitle] = useState<string | null>(null);
+  const [videoOwnerFilter, setVideoOwnerFilter] =
+    useState<VideoOwnerFilter>("all");
+  const [videosById, setVideosById] = useState<
+    Record<string, LearnerVideoItem>
+  >({});
+  const checkedVideoIdsRef = useRef<Set<string>>(new Set());
+  const hasLoadedInitialVideosRef = useRef<boolean>(false);
+
   const [targetTypeFilter, setTargetTypeFilter] = useState<
     ProcessingJobTargetType | ""
   >("");
-  const [jobTypeFilter, setJobTypeFilter] = useState<ProcessingJobType | "">("");
+  const [jobTypeFilter, setJobTypeFilter] = useState<ProcessingJobType | "">(
+    ""
+  );
   const [statusFilter, setStatusFilter] = useState<
     "all" | "success" | "failed"
   >("all");
@@ -58,6 +107,8 @@ export function ProcessingLogsWorkspace({
   // Selection & Right Drawer State
   const [selectedLogId, setSelectedLogId] = useState<string | null>(null);
   const [rightSubTab, setRightSubTab] = useState<"list" | "detail">("list");
+  const [isQueryInitialized, setIsQueryInitialized] = useState<boolean>(false);
+  const preferFailedSelectionRef = useRef<boolean>(false);
 
   // Resizable Split Pane State ("nút kéo thủ công")
   const [leftWidthPct, setLeftWidthPct] = useState<number>(56);
@@ -65,26 +116,106 @@ export function ProcessingLogsWorkspace({
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
 
+  const hasRequiredFilters =
+    Boolean(pinnedTargetId) ||
+    Boolean(debouncedVideoSearch.trim()) ||
+    (Boolean(targetTypeFilter) && Boolean(jobTypeFilter));
+
   const fetchLogs = useCallback(async () => {
+    if (!hasRequiredFilters) {
+      setLogs([]);
+      setApiError(null);
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setApiError(null);
 
     try {
-      const params: GetProcessingJobLogsParams = {};
-      if (targetIdInput.trim()) params.targetId = targetIdInput.trim();
-      if (targetTypeFilter) params.targetType = targetTypeFilter;
-      if (jobTypeFilter) params.jobType = jobTypeFilter;
-      if (statusFilter === "success") params.isSuccess = true;
-      if (statusFilter === "failed") params.isFailed = true;
+      const baseParams: GetProcessingJobLogsParams = {};
+      if (targetTypeFilter) baseParams.targetType = targetTypeFilter;
+      if (jobTypeFilter) baseParams.jobType = jobTypeFilter;
+      if (statusFilter === "success") baseParams.isSuccess = true;
+      if (statusFilter === "failed") baseParams.isFailed = true;
 
-      const data = await processingJobLogApi.getProcessingJobLogs(params);
-      const sorted = [...data].sort((a, b) => a.sequence - b.sequence);
-      setLogs(sorted);
-      setSelectedLogId((prev) =>
-        prev && sorted.some((l) => l.id === prev)
-          ? prev
-          : sorted[0]?.id ?? null
-      );
+      if (pinnedTargetId) {
+        const data = await processingJobLogApi.getProcessingJobLogs({
+          ...baseParams,
+          targetId: pinnedTargetId,
+        });
+        setLogs([...data].sort((a, b) => a.sequence - b.sequence));
+        return;
+      }
+
+      const trimmedSearch = debouncedVideoSearch.trim();
+      if (trimmedSearch) {
+        if (UUID_REGEX.test(trimmedSearch)) {
+          const data = await processingJobLogApi.getProcessingJobLogs({
+            ...baseParams,
+            targetId: trimmedSearch,
+          });
+          setLogs([...data].sort((a, b) => a.sequence - b.sequence));
+          return;
+        }
+
+        const videoRes = await videoApi.getAllVideos({
+          pageNumber: 1,
+          pageSize: 25,
+          searchKey: trimmedSearch,
+        });
+        const matchedVideos = extractVideosFromListResponse(videoRes);
+
+        if (matchedVideos.length > 0) {
+          setVideosById((prev) => {
+            const next = { ...prev };
+            for (const v of matchedVideos) {
+              next[v.id] = v;
+              checkedVideoIdsRef.current.add(v.id);
+            }
+            return next;
+          });
+        }
+
+        const ownerScopedVideos = matchedVideos.filter((v) => {
+          if (videoOwnerFilter === "all") return true;
+          const isCurator = isCuratorVideo(v);
+          return videoOwnerFilter === "curator" ? isCurator : !isCurator;
+        });
+
+        if (ownerScopedVideos.length === 0) {
+          setLogs([]);
+          return;
+        }
+
+        if (ownerScopedVideos.length > 8 && jobTypeFilter) {
+          const allowedIds = new Set(ownerScopedVideos.map((v) => v.id));
+          const allJobLogs = await processingJobLogApi.getProcessingJobLogs({
+            ...baseParams,
+            targetType: targetTypeFilter || "Video",
+          });
+          const filtered = allJobLogs.filter((l) => allowedIds.has(l.targetId));
+          setLogs([...filtered].sort((a, b) => a.sequence - b.sequence));
+          return;
+        }
+
+        const targetsToFetch = ownerScopedVideos.slice(0, 8);
+        const batches = await Promise.all(
+          targetsToFetch.map((v) =>
+            processingJobLogApi.getProcessingJobLogs({
+              ...baseParams,
+              targetType: targetTypeFilter || "Video",
+              targetId: v.id,
+            })
+          )
+        );
+        const merged = batches.flat();
+        setLogs(merged.sort((a, b) => a.sequence - b.sequence));
+        return;
+      }
+
+      const data = await processingJobLogApi.getProcessingJobLogs(baseParams);
+      setLogs([...data].sort((a, b) => a.sequence - b.sequence));
     } catch (err) {
       setApiError(
         getApiErrorMessage(
@@ -96,11 +227,166 @@ export function ProcessingLogsWorkspace({
     } finally {
       setIsLoading(false);
     }
-  }, [targetIdInput, targetTypeFilter, jobTypeFilter, statusFilter]);
+  }, [
+    hasRequiredFilters,
+    pinnedTargetId,
+    debouncedVideoSearch,
+    videoOwnerFilter,
+    targetTypeFilter,
+    jobTypeFilter,
+    statusFilter,
+  ]);
 
   useEffect(() => {
+    let isCancelled = false;
+    const searchParams = new URLSearchParams(window.location.search);
+    const targetIdParam = searchParams.get("targetId")?.trim() ?? "";
+    const targetTypeParam = searchParams.get("targetType")?.trim() ?? "";
+    const jobTypeParam = searchParams.get("jobType")?.trim() ?? "";
+
+    if (targetIdParam) {
+      setPinnedTargetId(targetIdParam);
+      setVideoSearchQuery(targetIdParam);
+      setDebouncedVideoSearch(targetIdParam);
+      setRightSubTab("detail");
+      preferFailedSelectionRef.current = true;
+
+      if (!targetTypeParam || targetTypeParam === "Video") {
+        videoApi
+          .getVideoById(targetIdParam)
+          .then((res) => {
+            if (isCancelled) return;
+            const item = extractVideoItem(res);
+            if (item) {
+              setVideosById((prev) => ({ ...prev, [item.id]: item }));
+              checkedVideoIdsRef.current.add(item.id);
+              if (item.title) {
+                setPinnedVideoTitle(item.title);
+                setVideoSearchQuery(item.title);
+                setDebouncedVideoSearch(item.title);
+              }
+            }
+          })
+          .catch(() => {
+            // Keep UUID in search input as fallback
+          });
+      }
+    }
+
+    if (
+      targetTypeParam === "Video" ||
+      targetTypeParam === "ShadowingMaterial" ||
+      targetTypeParam === "ShadowingAttemptDetail"
+    ) {
+      setTargetTypeFilter(targetTypeParam);
+    }
+
+    if (
+      PROCESSING_JOB_TYPES.includes(jobTypeParam as ProcessingJobType)
+    ) {
+      setJobTypeFilter(jobTypeParam as ProcessingJobType);
+    }
+
+    setIsQueryInitialized(true);
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  // Debounce video search text input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedVideoSearch(videoSearchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [videoSearchQuery]);
+
+  useEffect(() => {
+    if (!isQueryInitialized) return;
+    if (!hasRequiredFilters) {
+      setLogs([]);
+      setApiError(null);
+      setIsLoading(false);
+      return;
+    }
     fetchLogs();
-  }, [fetchLogs]);
+  }, [isQueryInitialized, hasRequiredFilters, fetchLogs]);
+
+  // Preload video metadata to support Learner vs Curator filtering
+  useEffect(() => {
+    if (videoOwnerFilter === "all" && targetTypeFilter !== "Video") return;
+    if (!hasLoadedInitialVideosRef.current) {
+      hasLoadedInitialVideosRef.current = true;
+      videoApi
+        .getAllVideos({ pageNumber: 1, pageSize: 100 })
+        .then((res) => {
+          const items = extractVideosFromListResponse(res);
+          if (items.length === 0) return;
+          setVideosById((prev) => {
+            const next = { ...prev };
+            for (const v of items) {
+              next[v.id] = v;
+              checkedVideoIdsRef.current.add(v.id);
+            }
+            return next;
+          });
+        })
+        .catch(() => {
+          // Non-blocking preload
+        });
+    }
+  }, [videoOwnerFilter, targetTypeFilter]);
+
+  // Resolve missing video metadata for logs when filtering by Learner / Curator
+  useEffect(() => {
+    if (videoOwnerFilter === "all" || logs.length === 0) return;
+
+    const missingIds = Array.from(
+      new Set(
+        logs
+          .filter(
+            (l) =>
+              l.targetType === "Video" &&
+              !checkedVideoIdsRef.current.has(l.targetId)
+          )
+          .map((l) => l.targetId)
+      )
+    );
+
+    if (missingIds.length === 0) return;
+
+    for (const id of missingIds) {
+      checkedVideoIdsRef.current.add(id);
+    }
+
+    let isCancelled = false;
+    Promise.allSettled(
+      missingIds.slice(0, 25).map((id) => videoApi.getVideoById(id))
+    ).then((results) => {
+      if (isCancelled) return;
+      const resolved: LearnerVideoItem[] = [];
+      for (const r of results) {
+        if (r.status === "fulfilled") {
+          const item = extractVideoItem(r.value);
+          if (item) resolved.push(item);
+        }
+      }
+      if (resolved.length > 0) {
+        setVideosById((prev) => {
+          const next = { ...prev };
+          for (const v of resolved) {
+            next[v.id] = v;
+          }
+          return next;
+        });
+      }
+    });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [logs, videoOwnerFilter]);
 
   // Pointer drag handler for manual resizing between left diagram & right list
   useEffect(() => {
@@ -130,9 +416,43 @@ export function ProcessingLogsWorkspace({
     };
   }, [isDraggingSplit, isRightCollapsed]);
 
+  const visibleLogs = useMemo(() => {
+    if (!hasRequiredFilters) return [];
+    return logs.filter((log) => {
+      if (jobTypeFilter && log.jobType !== jobTypeFilter) return false;
+      if (videoOwnerFilter !== "all" && log.targetType === "Video") {
+        const video = videosById[log.targetId];
+        if (!video) return false;
+        const isCurator = isCuratorVideo(video);
+        if (videoOwnerFilter === "curator" && !isCurator) return false;
+        if (videoOwnerFilter === "learner" && isCurator) return false;
+      }
+      return true;
+    });
+  }, [logs, hasRequiredFilters, jobTypeFilter, videoOwnerFilter, videosById]);
+
+  useEffect(() => {
+    setSelectedLogId((prev) => {
+      if (prev && visibleLogs.some((l) => l.id === prev)) {
+        return prev;
+      }
+
+      if (visibleLogs.length === 0) {
+        return null;
+      }
+
+      if (preferFailedSelectionRef.current) {
+        preferFailedSelectionRef.current = false;
+        return visibleLogs.find((l) => l.isFailed)?.id ?? visibleLogs[0]?.id ?? null;
+      }
+
+      return visibleLogs[0]?.id ?? null;
+    });
+  }, [visibleLogs]);
+
   const selectedLog = useMemo(
-    () => logs.find((l) => l.id === selectedLogId) || null,
-    [logs, selectedLogId]
+    () => visibleLogs.find((l) => l.id === selectedLogId) || null,
+    [visibleLogs, selectedLogId]
   );
 
   const handleSelectLogFromDiagram = useCallback(
@@ -151,17 +471,68 @@ export function ProcessingLogsWorkspace({
   }, []);
 
   const hasActiveFilters =
-    Boolean(targetIdInput.trim()) ||
+    Boolean(pinnedTargetId) ||
+    Boolean(videoSearchQuery.trim()) ||
+    videoOwnerFilter !== "all" ||
     Boolean(targetTypeFilter) ||
     Boolean(jobTypeFilter) ||
     statusFilter !== "all";
 
+  const availableJobTypes = useMemo(
+    () =>
+      targetTypeFilter
+        ? JOB_TYPES_BY_TARGET_TYPE[targetTypeFilter]
+        : PROCESSING_JOB_TYPES,
+    [targetTypeFilter]
+  );
+
+  const handleTargetTypeChange = (
+    nextTargetType: ProcessingJobTargetType | ""
+  ) => {
+    setTargetTypeFilter(nextTargetType);
+    if (
+      nextTargetType &&
+      nextTargetType !== "Video" &&
+      videoOwnerFilter !== "all"
+    ) {
+      setVideoOwnerFilter("all");
+    }
+    if (
+      nextTargetType &&
+      jobTypeFilter &&
+      !JOB_TYPES_BY_TARGET_TYPE[nextTargetType].includes(jobTypeFilter)
+    ) {
+      setJobTypeFilter("");
+    }
+  };
+
+  const handleVideoOwnerChange = (nextOwner: VideoOwnerFilter) => {
+    setVideoOwnerFilter(nextOwner);
+    if (nextOwner !== "all" && targetTypeFilter !== "Video") {
+      handleTargetTypeChange("Video");
+    }
+  };
+
+  const handleClearSearch = () => {
+    setVideoSearchQuery("");
+    setDebouncedVideoSearch("");
+    setPinnedTargetId(null);
+    setPinnedVideoTitle(null);
+  };
+
   const resetFilters = () => {
-    setTargetIdInput("");
+    setVideoSearchQuery("");
+    setDebouncedVideoSearch("");
+    setPinnedTargetId(null);
+    setPinnedVideoTitle(null);
+    setVideoOwnerFilter("all");
     setTargetTypeFilter("");
     setJobTypeFilter("");
     setStatusFilter("all");
   };
+
+  const isVideoOwnerDisabled =
+    Boolean(targetTypeFilter) && targetTypeFilter !== "Video";
 
   return (
     <div className="w-full space-y-4 pb-6">
@@ -186,37 +557,78 @@ export function ProcessingLogsWorkspace({
       {/* API Query Filter Bar */}
       <div className="bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
-          {/* targetId UUID */}
-          <div className="lg:col-span-4 relative">
-            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          {/* Video Title / targetId Search Input (no dropdown) */}
+          <div className="lg:col-span-3 relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              value={targetIdInput}
-              onChange={(e) => setTargetIdInput(e.target.value)}
-              placeholder="Lọc theo mã đối tượng..."
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] pl-8 pr-7 py-2 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267]"
+              value={videoSearchQuery}
+              onChange={(e) => {
+                const val = e.target.value;
+                setVideoSearchQuery(val);
+
+                const trimmed = val.trim();
+                if (!trimmed) {
+                  setPinnedTargetId(null);
+                  setPinnedVideoTitle(null);
+                } else if (UUID_REGEX.test(trimmed)) {
+                  setPinnedTargetId(trimmed);
+                  setPinnedVideoTitle(null);
+                } else if (pinnedVideoTitle && val !== pinnedVideoTitle) {
+                  setPinnedTargetId(null);
+                  setPinnedVideoTitle(null);
+                } else if (pinnedTargetId && val !== pinnedTargetId) {
+                  setPinnedTargetId(null);
+                }
+              }}
+              placeholder="Lọc theo tên video hoặc mã đối tượng..."
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] pl-8 pr-7 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267]"
             />
-            {targetIdInput && (
+            {(videoSearchQuery || pinnedTargetId) && (
               <button
                 type="button"
-                onClick={() => setTargetIdInput("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                onClick={handleClearSearch}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                title="Xóa tìm kiếm"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
+          {/* Video Owner Filter: All / Learner / Curator */}
+          <div className="lg:col-span-2">
+            <select
+              value={videoOwnerFilter}
+              disabled={isVideoOwnerDisabled}
+              onChange={(e) =>
+                handleVideoOwnerChange(e.target.value as VideoOwnerFilter)
+              }
+              title="Lọc theo nguồn video của Learner hoặc Curator"
+              className={`w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 ${
+                isVideoOwnerDisabled
+                  ? "opacity-50 cursor-not-allowed"
+                  : "cursor-pointer"
+              }`}
+            >
+              <option value="all">Tất cả nguồn video</option>
+              <option value="learner">Video của Learner</option>
+              <option value="curator">Video của Curator</option>
+            </select>
+          </div>
+
           {/* targetType */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-2">
             <select
               value={targetTypeFilter}
               onChange={(e) =>
-                setTargetTypeFilter(e.target.value as ProcessingJobTargetType | "")
+                handleTargetTypeChange(
+                  e.target.value as ProcessingJobTargetType | ""
+                )
               }
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 cursor-pointer"
             >
-              <option value="">Tất cả loại đối tượng</option>
+              <option value="">Chọn loại đối tượng</option>
               {PROCESSING_TARGET_TYPES.map((t) => (
                 <option key={t} value={t}>
                   {TARGET_TYPE_LABELS[t]}
@@ -225,7 +637,7 @@ export function ProcessingLogsWorkspace({
             </select>
           </div>
 
-          {/* jobType */}
+          {/* jobType (Scoped by targetType when selected) */}
           <div className="lg:col-span-3">
             <select
               value={jobTypeFilter}
@@ -234,10 +646,10 @@ export function ProcessingLogsWorkspace({
               }
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 cursor-pointer"
             >
-              <option value="">Tất cả loại tiến trình</option>
-              {PROCESSING_JOB_TYPES.map((jt) => (
-                <option key={jt} value={jt}>
-                  {JOB_TYPE_LABELS[jt]}
+              <option value="">Chọn loại tiến trình</option>
+              {availableJobTypes.map((jobType) => (
+                <option key={jobType} value={jobType}>
+                  {JOB_TYPE_LABELS[jobType]}
                 </option>
               ))}
             </select>
@@ -291,32 +703,30 @@ export function ProcessingLogsWorkspace({
       {/* Split Workspace: Left Diagram Canvas + Manual Resizer Handle + Right Task List / Details */}
       <div
         ref={splitContainerRef}
-        className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col lg:flex-row lg:h-[calc(100vh-12rem)] lg:min-h-[580px] ${
-          isDraggingSplit ? "select-none cursor-col-resize" : ""
-        }`}
+        className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col lg:flex-row lg:h-[calc(100vh-12rem)] lg:min-h-[580px] ${isDraggingSplit ? "select-none cursor-col-resize" : ""
+          }`}
       >
         {/* LEFT PANE: Interactive Diagrams (DAG / Timeline / Matrix) */}
         <div
           style={
             !isRightCollapsed
               ? ({
-                  ["--left-pane-width"]: `${leftWidthPct}%`,
-                } as React.CSSProperties)
+                ["--left-pane-width"]: `${leftWidthPct}%`,
+              } as React.CSSProperties)
               : undefined
           }
-          className={`min-h-[420px] lg:min-h-0 lg:h-full shrink-0 ${
-            isDraggingSplit ? "" : "transition-[width] duration-75"
-          } ${
-            isRightCollapsed
+          className={`min-h-[420px] lg:min-h-0 lg:h-full shrink-0 ${isDraggingSplit ? "" : "transition-[width] duration-75"
+            } ${isRightCollapsed
               ? "w-full flex-1"
               : "w-full lg:w-[var(--left-pane-width)]"
-          }`}
+            }`}
         >
           <ProcessingDiagramCanvas
-            logs={logs}
+            logs={visibleLogs}
             selectedLogId={selectedLogId}
             onSelectLog={handleSelectLogFromDiagram}
             isLoading={isLoading}
+            requiresFilterSelection={!hasRequiredFilters}
           />
         </div>
 
@@ -330,13 +740,12 @@ export function ProcessingLogsWorkspace({
             e.preventDefault();
             setIsDraggingSplit(true);
           }}
-          className={`hidden lg:flex relative w-3 shrink-0 items-center justify-center border-x border-slate-200 dark:border-slate-800 transition-colors z-20 ${
-            isRightCollapsed
-              ? "bg-slate-100 dark:bg-[#0e161e] cursor-default"
-              : isDraggingSplit
+          className={`hidden lg:flex relative w-3 shrink-0 items-center justify-center border-x border-slate-200 dark:border-slate-800 transition-colors z-20 ${isRightCollapsed
+            ? "bg-slate-100 dark:bg-[#0e161e] cursor-default"
+            : isDraggingSplit
               ? "bg-[#5B8267]/25 cursor-col-resize"
               : "bg-slate-100/90 dark:bg-[#0e161e] hover:bg-[#5B8267]/15 cursor-col-resize"
-          }`}
+            }`}
           title={
             isRightCollapsed
               ? "Bấm nút mũi tên để mở danh sách"
@@ -370,7 +779,7 @@ export function ProcessingLogsWorkspace({
         {!isRightCollapsed && (
           <div className="flex-1 min-w-0 min-h-[380px] lg:min-h-0 lg:h-full border-t lg:border-t-0 border-slate-200 dark:border-slate-800">
             <ProcessingLogPanel
-              logs={logs}
+              logs={visibleLogs}
               selectedLog={selectedLog}
               onSelectLog={handleSelectLogFromList}
               activeSubTab={rightSubTab}
