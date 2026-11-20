@@ -2080,6 +2080,48 @@ function SrsHistoryPageContent() {
     activeTab === "quiz" ? quizItems.length : flashcardItems.length;
   const displayTotalCount = activePagination?.totalCount ?? 0;
 
+  const renderPagination = () => {
+    if (
+      !activePagination ||
+      (displayTotalCount === 0 && activePagination.totalPages <= 1)
+    ) {
+      return null;
+    }
+    return (
+      <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          {activePagination.totalPages > 1
+            ? `Trang ${activePagination.pageNumber} / ${activePagination.totalPages} • Tổng ${displayTotalCount} phiên`
+            : `Hiển thị ${visibleItemsCount} / ${displayTotalCount} phiên`}
+        </span>
+        {activePagination.totalPages > 1 && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!activePagination.hasPreviousPage}
+              onClick={() =>
+                syncUrlParams({ page: Math.max(1, pageNumber - 1) })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              Trước
+            </button>
+            <button
+              type="button"
+              disabled={!activePagination.hasNextPage}
+              onClick={() => syncUrlParams({ page: pageNumber + 1 })}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              Sau
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-5 pb-10 pt-1 w-full">
       {/* Hàng trên: Tiêu đề & Điều khiển (trái 7-8 cột) + Thống kê phản xạ Flashcard lấy từ Trang thống kê (phải 4-5 cột) */}
@@ -2201,29 +2243,31 @@ function SrsHistoryPageContent() {
           </div>
         </div>
 
-        {/* Nội dung danh sách dạng lưới Bento 4 cột nhỏ gọn giống thẻ từ vựng ở /srs */}
+        {/* Nội dung danh sách dạng lưới Bento 4 cột bọc trong thẻ bự và có phân trang bên trong giống như Danh mục từ vựng ở /srs */}
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-            {Array.from({ length: Math.min(pageSize, 8) }).map((_, idx) => (
-              <div
-                key={idx}
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 h-[178px] animate-pulse flex flex-col justify-between gap-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="h-4 w-20 rounded-full bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-5 w-10 rounded bg-slate-200 dark:bg-slate-800" />
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+              {Array.from({ length: Math.min(pageSize, 8) }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 p-3.5 h-[178px] animate-pulse flex flex-col justify-between gap-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-4 w-20 rounded-full bg-slate-200 dark:bg-slate-700" />
+                    <div className="h-5 w-10 rounded bg-slate-200 dark:bg-slate-700" />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-slate-700" />
+                    <div className="h-1.5 w-full rounded-full bg-slate-200/60 dark:bg-slate-700" />
+                    <div className="h-3 w-2/3 rounded bg-slate-200/60 dark:bg-slate-700/70" />
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <div className="h-4 w-16 rounded-md bg-slate-200 dark:bg-slate-700" />
+                    <div className="h-6 w-20 rounded-lg bg-slate-200 dark:bg-slate-700" />
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800" />
-                  <div className="h-3 w-2/3 rounded bg-slate-100 dark:bg-slate-800/70" />
-                </div>
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                  <div className="h-4 w-16 rounded-md bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-6 w-20 rounded-lg bg-slate-200 dark:bg-slate-800" />
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         ) : errorMessage ? (
           <HistoryErrorBox error={errorMessage} onRetry={fetchHistory} />
@@ -2231,27 +2275,172 @@ function SrsHistoryPageContent() {
           quizItems.length === 0 ? (
             <EmptyHistoryState tab="quiz" statusFilter={statusFilter} />
           ) : (
+            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                {quizItems.map((item) => {
+                  const badge = getStatusBadge(item.status);
+                  const modeBadge = getQuizModeBadge(item.mode);
+                  const isCompleted = item.status === "Completed";
+                  const isExpired = item.status === "Expired";
+                  const isInProgress = item.status === "InProgress";
+                  const progressPct =
+                    item.totalItems > 0
+                      ? Math.round((item.answeredItems / item.totalItems) * 100)
+                      : 0;
+                  const canOpenDetail =
+                    isCompleted || isExpired || item.status === "Canceled" || isInProgress;
+
+                  const handleCardClick = () => {
+                    if (isInProgress) {
+                      router.push(`/srs/quiz?attemptId=${item.id}`);
+                    } else if (isCompleted || isExpired) {
+                      openQuizResultModal(item.id);
+                    } else if (item.status === "Canceled") {
+                      openQuizSessionDetailModal(item);
+                    }
+                  };
+
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={canOpenDetail ? handleCardClick : undefined}
+                      className={`rounded-2xl border p-3.5 shadow-2xs transition-all flex flex-col justify-between gap-2.5 h-[178px] ${
+                        badge.cardClassName
+                      } ${canOpenDetail ? "cursor-pointer hover:shadow-md" : ""}`}
+                    >
+                      {/* Hàng trên: Chế độ + Điểm số */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1 min-w-0">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border truncate ${modeBadge.className}`}
+                          >
+                            {modeBadge.shortLabel}
+                          </span>
+                          {isCompleted && !isExpired && !item.isEvaluated && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
+                              <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                              AI chấm
+                            </span>
+                          )}
+                        </div>
+
+                        <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
+                          {item.score != null ? Math.round(item.score) : progressPct}%
+                        </span>
+                      </div>
+
+                      {/* Phần giữa: Thống kê ngắn + Thanh tiến độ + Thời gian */}
+                      <div className="space-y-1.5 min-w-0">
+                        <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                          {item.correctItems ?? 0} câu đúng ·{" "}
+                          {item.answeredItems}/{item.totalItems} câu
+                        </p>
+
+                        <div className="w-full h-1 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              isCompleted ? "bg-[#5B8267]" : "bg-slate-400"
+                            }`}
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.max(
+                                  0,
+                                  item.score != null ? item.score : progressPct
+                                )
+                              )}%`,
+                            }}
+                          />
+                        </div>
+
+                        <div className="space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="truncate">
+                            Bắt đầu: {formatDateTime(item.createdAt)}
+                          </p>
+                          <p className="truncate">
+                            {item.completedAt
+                              ? `Hoàn thành: ${formatDateTime(item.completedAt)}`
+                              : `Hết hạn: ${formatDateTime(item.expiresAt)}`}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Hàng đáy: Status badge trái + Nút thao tác phải */}
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1.5 shrink-0 h-[34px]">
+                        <span
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap leading-none ${badge.className}`}
+                        >
+                          {badge.icon}
+                          <span>{badge.label}</span>
+                        </span>
+
+                        {isInProgress ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              router.push(`/srs/quiz?attemptId=${item.id}`);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer shrink-0"
+                            title="Tiếp tục làm bài thi này"
+                          >
+                            <span>Làm tiếp</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </button>
+                        ) : canOpenDetail && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCardClick();
+                            }}
+                            className={
+                              isCompleted
+                                ? "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white transition-colors cursor-pointer shrink-0"
+                                : "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B8267]/50 hover:text-[#5B8267] dark:hover:text-emerald-400 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+                            }
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Chi tiết</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {renderPagination()}
+            </div>
+          )
+        ) : flashcardItems.length === 0 ? (
+          <EmptyHistoryState tab="flashcard" statusFilter={statusFilter} />
+        ) : (
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-              {quizItems.map((item) => {
+              {flashcardItems.map((item) => {
                 const badge = getStatusBadge(item.status);
-                const modeBadge = getQuizModeBadge(item.mode);
                 const isCompleted = item.status === "Completed";
-                const isExpired = item.status === "Expired";
                 const isInProgress = item.status === "InProgress";
+                const canOpenDetail =
+                  isCompleted ||
+                  item.status === "Expired" ||
+                  item.status === "Canceled" ||
+                  isInProgress;
                 const progressPct =
                   item.totalItems > 0
-                    ? Math.round((item.answeredItems / item.totalItems) * 100)
+                    ? Math.round((item.completedItems / item.totalItems) * 100)
                     : 0;
-                const canOpenDetail =
-                  isCompleted || isExpired || item.status === "Canceled" || isInProgress;
 
                 const handleCardClick = () => {
                   if (isInProgress) {
-                    router.push(`/srs/quiz?attemptId=${item.id}`);
-                  } else if (isCompleted || isExpired) {
-                    openQuizResultModal(item.id);
-                  } else if (item.status === "Canceled") {
-                    openQuizSessionDetailModal(item);
+                    router.push(`/srs/flashcards?sessionId=${item.id}`);
+                  } else if (isCompleted) {
+                    openFlashcardResultModal(item.id);
+                  } else if (
+                    item.status === "Expired" ||
+                    item.status === "Canceled"
+                  ) {
+                    openFlashcardSessionDetailModal(item);
                   }
                 };
 
@@ -2263,32 +2452,23 @@ function SrsHistoryPageContent() {
                       badge.cardClassName
                     } ${canOpenDetail ? "cursor-pointer hover:shadow-md" : ""}`}
                   >
-                    {/* Hàng trên: Chế độ + Điểm số */}
+                    {/* Hàng trên: Nhãn Flashcard + Tỷ lệ hoàn thành */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1 min-w-0">
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border truncate ${modeBadge.className}`}
-                        >
-                          {modeBadge.shortLabel}
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 truncate">
+                          Flashcard
                         </span>
-                        {isCompleted && !isExpired && !item.isEvaluated && (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
-                            <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                            AI chấm
-                          </span>
-                        )}
                       </div>
 
                       <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
-                        {item.score != null ? Math.round(item.score) : progressPct}%
+                        {progressPct}%
                       </span>
                     </div>
 
-                    {/* Phần giữa: Thống kê ngắn + Thanh tiến độ + Thời gian */}
+                    {/* Phần giữa: Số thẻ đã ôn + Thanh tiến độ + Thời gian */}
                     <div className="space-y-1.5 min-w-0">
                       <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                        {item.correctItems ?? 0} câu đúng ·{" "}
-                        {item.answeredItems}/{item.totalItems} câu
+                        Đã ôn {item.completedItems}/{item.totalItems} thẻ từ vựng
                       </p>
 
                       <div className="w-full h-1 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
@@ -2297,13 +2477,7 @@ function SrsHistoryPageContent() {
                             isCompleted ? "bg-[#5B8267]" : "bg-slate-400"
                           }`}
                           style={{
-                            width: `${Math.min(
-                              100,
-                              Math.max(
-                                0,
-                                item.score != null ? item.score : progressPct
-                              )
-                            )}%`,
+                            width: `${Math.min(100, Math.max(0, progressPct))}%`,
                           }}
                         />
                       </div>
@@ -2334,10 +2508,10 @@ function SrsHistoryPageContent() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            router.push(`/srs/quiz?attemptId=${item.id}`);
+                            router.push(`/srs/flashcards?sessionId=${item.id}`);
                           }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer shrink-0"
-                          title="Tiếp tục làm bài thi này"
+                          title="Tiếp tục phiên ôn tập này"
                         >
                           <span>Làm tiếp</span>
                           <ArrowRight className="w-3 h-3" />
@@ -2364,169 +2538,7 @@ function SrsHistoryPageContent() {
                 );
               })}
             </div>
-          )
-        ) : flashcardItems.length === 0 ? (
-          <EmptyHistoryState tab="flashcard" statusFilter={statusFilter} />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-            {flashcardItems.map((item) => {
-              const badge = getStatusBadge(item.status);
-              const isCompleted = item.status === "Completed";
-              const isInProgress = item.status === "InProgress";
-              const canOpenDetail =
-                isCompleted ||
-                item.status === "Expired" ||
-                item.status === "Canceled" ||
-                isInProgress;
-              const progressPct =
-                item.totalItems > 0
-                  ? Math.round((item.completedItems / item.totalItems) * 100)
-                  : 0;
-
-              const handleCardClick = () => {
-                if (isInProgress) {
-                  router.push(`/srs/flashcards?sessionId=${item.id}`);
-                } else if (isCompleted) {
-                  openFlashcardResultModal(item.id);
-                } else if (
-                  item.status === "Expired" ||
-                  item.status === "Canceled"
-                ) {
-                  openFlashcardSessionDetailModal(item);
-                }
-              };
-
-              return (
-                <div
-                  key={item.id}
-                  onClick={canOpenDetail ? handleCardClick : undefined}
-                  className={`rounded-2xl border p-3.5 shadow-2xs transition-all flex flex-col justify-between gap-2.5 h-[178px] ${
-                    badge.cardClassName
-                  } ${canOpenDetail ? "cursor-pointer hover:shadow-md" : ""}`}
-                >
-                  {/* Hàng trên: Nhãn Flashcard + Tỷ lệ hoàn thành */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1 min-w-0">
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 truncate">
-                        Flashcard
-                      </span>
-                    </div>
-
-                    <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
-                      {progressPct}%
-                    </span>
-                  </div>
-
-                  {/* Phần giữa: Số thẻ đã ôn + Thanh tiến độ + Thời gian */}
-                  <div className="space-y-1.5 min-w-0">
-                    <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                      Đã ôn {item.completedItems}/{item.totalItems} thẻ từ vựng
-                    </p>
-
-                    <div className="w-full h-1 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all ${
-                          isCompleted ? "bg-[#5B8267]" : "bg-slate-400"
-                        }`}
-                        style={{
-                          width: `${Math.min(100, Math.max(0, progressPct))}%`,
-                        }}
-                      />
-                    </div>
-
-                    <div className="space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      <p className="truncate">
-                        Bắt đầu: {formatDateTime(item.createdAt)}
-                      </p>
-                      <p className="truncate">
-                        {item.completedAt
-                          ? `Hoàn thành: ${formatDateTime(item.completedAt)}`
-                          : `Hết hạn: ${formatDateTime(item.expiresAt)}`}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Hàng đáy: Status badge trái + Nút thao tác phải */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1.5 shrink-0 h-[34px]">
-                    <span
-                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap leading-none ${badge.className}`}
-                    >
-                      {badge.icon}
-                      <span>{badge.label}</span>
-                    </span>
-
-                    {isInProgress ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          router.push(`/srs/flashcards?sessionId=${item.id}`);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer shrink-0"
-                        title="Tiếp tục phiên ôn tập này"
-                      >
-                        <span>Làm tiếp</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </button>
-                    ) : canOpenDetail && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleCardClick();
-                        }}
-                        className={
-                          isCompleted
-                            ? "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white transition-colors cursor-pointer shrink-0"
-                            : "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B8267]/50 hover:text-[#5B8267] dark:hover:text-emerald-400 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
-                        }
-                      >
-                        <Eye className="w-3 h-3" />
-                        <span>Chi tiết</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-      {/* Phân trang */}
-      {!isLoading &&
-        !errorMessage &&
-        activePagination &&
-        (displayTotalCount > 0 || activePagination.totalPages > 1) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {activePagination.totalPages > 1
-                ? `Trang ${activePagination.pageNumber} / ${activePagination.totalPages} • Tổng ${displayTotalCount} phiên`
-                : `Hiển thị ${visibleItemsCount} / ${displayTotalCount} phiên`}
-            </span>
-            {activePagination.totalPages > 1 && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={!activePagination.hasPreviousPage}
-                  onClick={() =>
-                    syncUrlParams({ page: Math.max(1, pageNumber - 1) })
-                  }
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  Trước
-                </button>
-                <button
-                  type="button"
-                  disabled={!activePagination.hasNextPage}
-                  onClick={() => syncUrlParams({ page: pageNumber + 1 })}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                >
-                  Sau
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
+            {renderPagination()}
           </div>
         )}
 
@@ -3324,13 +3336,6 @@ function EmptyHistoryState({
 }) {
   return (
     <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-10 text-center space-y-4">
-      <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/12 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center mx-auto">
-        {tab === "quiz" ? (
-          <Sparkles className="w-6 h-6" />
-        ) : (
-          <Layers className="w-6 h-6" />
-        )}
-      </div>
       <div className="space-y-1">
         <h3 className="text-base font-black text-slate-900 dark:text-slate-100">
           Chưa có {tab === "quiz" ? "lượt làm Quiz" : "phiên ôn Flashcard"} nào
