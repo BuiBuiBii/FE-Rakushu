@@ -20,6 +20,7 @@ import { evaluateWordDueStatus } from "@/lib/srs-mapper";
 import { buildTimelineFromBackendSchedule } from "@/lib/srs-word-history";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 import { markSrsInternalNavigation } from "@/lib/srs-page-size-cache";
+import { SrsRetentionChart } from "./srs-retention-chart";
 import { cn } from "@/lib/utils";
 
 type ChartMetric = "interval" | "quality" | "repetition";
@@ -65,7 +66,6 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
   const [hasFetchedSchedule, setHasFetchedSchedule] = useState(false);
   const [isLoadingSchedule, setIsLoadingSchedule] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
-  const [activePointIndex, setActivePointIndex] = useState<number | null>(null);
 
   const loadSchedule = useCallback(async () => {
     setIsLoadingSchedule(true);
@@ -94,7 +94,6 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
     e?.stopPropagation();
     setIsFlipped(false);
     onFlipChange?.(false);
-    setActivePointIndex(null);
   };
 
   const dueEval = evaluateWordDueStatus(item);
@@ -169,117 +168,6 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
     });
   }, [item, scheduleData, chartMetric]);
 
-  // Tọa độ SVG cho biểu đồ mặt sau (tận dụng trọn chiều cao thẻ đơn ~185px)
-  const svgWidth = 440;
-  const svgHeight = 168;
-  const paddingX = 44;
-  const paddingTop = 22;
-  const paddingBottom = 26;
-  const plotWidth = svgWidth - paddingX * 2;
-  const plotHeight = svgHeight - paddingTop - paddingBottom;
-
-  const { coords, pathD, areaD, minVal, valRange, unitLabel, gridValues } = useMemo(() => {
-    const pointsCount = Math.max(1, graphPoints.length);
-    let minV = 0;
-    let maxV = 5;
-    let unit = "";
-    let grids: number[] = [5, 4, 3, 1];
-
-    if (chartMetric === "quality") {
-      minV = 1;
-      maxV = 5;
-      unit = "";
-      grids = [5, 4, 3, 1];
-    } else if (chartMetric === "repetition") {
-      minV = 0;
-      const maxRep = Math.max(1, ...graphPoints.map((p) => p.score));
-      const ceiling = Math.max(4, maxRep <= 4 ? 4 : Math.ceil(maxRep * 1.25));
-      maxV = ceiling;
-      unit = " lần";
-      grids = Array.from(
-        new Set([
-          ceiling,
-          Math.round(ceiling * 0.75),
-          Math.round(ceiling * 0.5),
-          Math.round(ceiling * 0.25),
-          0,
-        ])
-      ).sort((a, b) => b - a);
-    } else {
-      minV = 0;
-      const maxDay = Math.max(1, ...graphPoints.map((p) => p.score));
-      const ceiling =
-        maxDay <= 6
-          ? 7
-          : maxDay <= 14
-          ? 16
-          : maxDay <= 25
-          ? 30
-          : Math.ceil(maxDay * 1.2);
-      const step = ceiling / 4;
-      maxV = ceiling;
-      unit = "d";
-      grids = Array.from(
-        new Set([
-          Math.round(ceiling),
-          Math.round(step * 3),
-          Math.round(step * 2),
-          Math.round(step * 1),
-          0,
-        ])
-      ).sort((a, b) => b - a);
-    }
-
-    const range = Math.max(0.001, maxV - minV);
-    const pts = graphPoints.map((pt, idx) => {
-      const x =
-        pointsCount === 1
-          ? svgWidth / 2
-          : paddingX + (idx / (pointsCount - 1)) * plotWidth;
-      const clampedScore = Math.max(minV, Math.min(maxV, pt.score));
-      const ratio = (clampedScore - minV) / range;
-      const y = paddingTop + plotHeight - ratio * plotHeight;
-      return { ...pt, x, y };
-    });
-
-    const pD =
-      pts.length === 0
-        ? ""
-        : pts.length === 1
-        ? `M ${paddingX} ${pts[0].y} L ${svgWidth - paddingX} ${pts[0].y}`
-        : pts.reduce((acc, pt, i) => {
-            if (i === 0) return `M ${pt.x} ${pt.y}`;
-            const prev = pts[i - 1];
-            const cx1 = prev.x + (pt.x - prev.x) / 2;
-            const cy1 = prev.y;
-            const cx2 = prev.x + (pt.x - prev.x) / 2;
-            const cy2 = pt.y;
-            return `${acc} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${pt.x} ${pt.y}`;
-          }, "");
-
-    const aD =
-      pts.length === 0
-        ? ""
-        : pts.length === 1
-        ? `M ${paddingX} ${pts[0].y} L ${svgWidth - paddingX} ${pts[0].y} L ${
-            svgWidth - paddingX
-          } ${paddingTop + plotHeight} L ${paddingX} ${paddingTop + plotHeight} Z`
-        : `${pD} L ${pts[pts.length - 1].x} ${paddingTop + plotHeight} L ${pts[0].x} ${
-            paddingTop + plotHeight
-          } Z`;
-
-    return {
-      coords: pts,
-      pathD: pD,
-      areaD: aD,
-      minVal: minV,
-      valRange: range,
-      unitLabel: unit,
-      gridValues: grids,
-    };
-  }, [graphPoints, chartMetric, plotWidth, plotHeight]);
-
-  const gradId = `spotlight-chart-grad-${item.id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const showReading = Boolean(item.reading && item.reading !== item.word);
 
   return (
@@ -574,219 +462,13 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                   Thử lại
                 </button>
               </div>
-            ) : coords.length === 0 ? (
-              <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-center px-4 text-slate-400">
-                <TrendingUp className="w-6 h-6 text-slate-300 dark:text-slate-600" />
-                <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                  Chưa có dữ liệu biến thiên
-                </p>
-                <p className="text-[10.5px] text-slate-400 max-w-xs">
-                  Hãy làm bài Quiz hoặc ôn Flashcard để hệ thống bắt đầu ghi nhận lịch sử SM-2.
-                </p>
-              </div>
             ) : (
-              <>
-                <svg
-                  viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                  className="w-full h-full overflow-visible"
-                  preserveAspectRatio="none"
-                  onMouseLeave={() => setActivePointIndex(null)}
-                >
-                  <defs>
-                    <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#5B8267" stopOpacity="0.35" />
-                      <stop offset="100%" stopColor="#5B8267" stopOpacity="0.02" />
-                    </linearGradient>
-                  </defs>
-
-                  {/* Đường lưới ngang */}
-                  {gridValues.map((val) => {
-                    const ratio = (val - minVal) / valRange;
-                    const y = paddingTop + plotHeight - ratio * plotHeight;
-                    const isBenchmark =
-                      chartMetric === "interval"
-                        ? val >= 21
-                        : chartMetric === "quality"
-                        ? val >= 4
-                        : val >= 3;
-                    return (
-                      <g key={`grid-${val}`}>
-                        <line
-                          x1={paddingX}
-                          y1={y}
-                          x2={svgWidth - paddingX}
-                          y2={y}
-                          stroke={isBenchmark ? "#10b981" : "#cbd5e1"}
-                          strokeDasharray={isBenchmark ? "4 3" : "2 2"}
-                          strokeWidth={isBenchmark ? 1.3 : 0.75}
-                          className={isBenchmark ? "opacity-75" : "opacity-45 dark:opacity-20"}
-                        />
-                        <text
-                          x={paddingX - 6}
-                          y={y + 3}
-                          textAnchor="end"
-                          fontSize="8.5"
-                          fill={isBenchmark ? "#059669" : "#94a3b8"}
-                          fontWeight={isBenchmark ? "bold" : "normal"}
-                        >
-                          {chartMetric === "quality"
-                            ? val >= 5
-                              ? "Xuất sắc"
-                              : val === 4
-                              ? "Nhớ tốt"
-                              : val === 3
-                              ? "Do dự"
-                              : "Quên"
-                            : `${val}${unitLabel}`}
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                  {/* Vùng Gradient bên dưới đường line */}
-                  <path d={areaD} fill={`url(#${gradId})`} />
-
-                  {/* Đường cong Line Chart chính */}
-                  <path
-                    d={pathD}
-                    fill="none"
-                    stroke="#5B8267"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* Đường gióng dọc khi rê chuột vào mốc */}
-                  {activePointIndex !== null && coords[activePointIndex] && (
-                    <line
-                      x1={coords[activePointIndex].x}
-                      y1={paddingTop}
-                      x2={coords[activePointIndex].x}
-                      y2={paddingTop + plotHeight}
-                      stroke="#5B8267"
-                      strokeDasharray="3 3"
-                      strokeWidth="1.2"
-                      className="opacity-75 dark:opacity-85 pointer-events-none"
-                    />
-                  )}
-
-                  {/* Các điểm dữ liệu */}
-                  {coords.map((pt, idx) => {
-                    const isHovered = activePointIndex === idx;
-                    const pointColor =
-                      pt.source === "quiz"
-                        ? "#5B8267"
-                        : pt.source === "flashcard"
-                        ? "#2E90D9"
-                        : "#64748b";
-
-                    return (
-                      <g
-                        key={`pt-${pt.id}-${idx}`}
-                        className="pointer-events-none"
-                      >
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={isHovered ? "5.5" : "3.8"}
-                          fill={pointColor}
-                          stroke="#ffffff"
-                          strokeWidth={isHovered ? "2.2" : "1.8"}
-                          className="transition-all duration-150"
-                        />
-
-                        {(coords.length <= 8 || isHovered || idx === coords.length - 1) && (
-                          <text
-                            x={pt.x}
-                            y={Math.max(11, pt.y - 7)}
-                            textAnchor="middle"
-                            fontSize="9"
-                            fontFamily="monospace"
-                            fontWeight="bold"
-                            fill={isHovered ? "#5B8267" : "#334155"}
-                            className="dark:fill-slate-200 select-none transition-colors duration-150"
-                          >
-                            {pt.displayValue}
-                          </text>
-                        )}
-
-                        {(coords.length <= 7 || idx === 0 || idx === coords.length - 1 || isHovered) && (
-                          <text
-                            x={pt.x}
-                            y={svgHeight - 8}
-                            textAnchor="middle"
-                            fontSize="8.5"
-                            fontWeight="700"
-                            fill={isHovered ? "#0f172a" : "#64748b"}
-                            className="dark:fill-slate-300 select-none transition-colors duration-150"
-                          >
-                            {pt.label}
-                          </text>
-                        )}
-                      </g>
-                    );
-                  })}
-
-                  {/* Vùng cảm ứng theo cột rộng rãi để rê chuột lướt êm ái */}
-                  {coords.map((pt, idx) => {
-                    const pointsCount = coords.length;
-                    const bandWidth =
-                      pointsCount > 1 ? plotWidth / (pointsCount - 1) : plotWidth;
-                    const bandX =
-                      pointsCount > 1
-                        ? idx === 0
-                          ? 0
-                          : pt.x - bandWidth / 2
-                        : 0;
-                    const actualWidth =
-                      pointsCount > 1
-                        ? idx === 0
-                          ? paddingX + bandWidth / 2
-                          : idx === pointsCount - 1
-                          ? svgWidth - (pt.x - bandWidth / 2)
-                          : bandWidth
-                        : svgWidth;
-
-                    return (
-                      <rect
-                        key={`hit-band-${idx}`}
-                        x={bandX}
-                        y={0}
-                        width={actualWidth}
-                        height={svgHeight}
-                        fill="transparent"
-                        className="cursor-crosshair"
-                        onMouseEnter={() => setActivePointIndex(idx)}
-                      />
-                    );
-                  })}
-                </svg>
-
-                {/* Tooltip khi hover vào điểm trên biểu đồ */}
-                {activePointIndex !== null && coords[activePointIndex] && (
-                  <div
-                    className="absolute pointer-events-none z-20 px-2.5 py-1 rounded-lg bg-slate-900/95 dark:bg-slate-900/95 text-white text-[10px] shadow-lg border border-slate-700/80 backdrop-blur-xs whitespace-nowrap transition-all duration-150"
-                    style={{
-                      left: `${Math.min(
-                        82,
-                        Math.max(18, (coords[activePointIndex].x / svgWidth) * 100)
-                      )}%`,
-                      top: "6px",
-                      transform: "translateX(-50%)",
-                    }}
-                  >
-                    <span className="font-bold text-emerald-300">
-                      {coords[activePointIndex].label}
-                    </span>
-                    <span className="mx-1.5 opacity-40">•</span>
-                    <span className="font-mono font-bold">
-                      {coords[activePointIndex].displayValue}
-                    </span>
-                    <span className="mx-1.5 opacity-40">•</span>
-                    <span className="text-slate-300">{coords[activePointIndex].date}</span>
-                  </div>
-                )}
-              </>
+              <SrsRetentionChart
+                points={graphPoints}
+                metric={chartMetric}
+                compact
+                chartId={`spotlight-${item.id}`}
+              />
             )}
           </div>
         </div>

@@ -52,6 +52,7 @@ import {
 } from "@/services/video-thumbnail-service";
 import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
+import { SrsRetentionChart } from "@/components/srs/srs-retention-chart";
 
 function formatHistoryDate(dateStr: string): string {
   try {
@@ -505,130 +506,6 @@ export default function SrsWordDetailPage() {
     lapses >= 2 ||
     word.dueStatus === "overdue";
 
-  // Tọa độ SVG cho biểu đồ đường (Kéo xuống vừa vặn màn hình, loại bỏ khoảng trắng thừa)
-  const svgWidth = 850;
-  const svgHeight = 270;
-  const paddingX = 48;
-  const paddingTop = 25;
-  const paddingBottom = 34;
-  const plotWidth = svgWidth - paddingX * 2;
-  const plotHeight = svgHeight - paddingTop - paddingBottom;
-
-  const pointsCount = Math.max(1, graphPoints.length);
-
-  // Dynamic Min & Max based on metric với các bước nhảy số nguyên đều đặn (Nice Numbers)
-  let minVal = 0;
-  let maxVal = 5;
-  let unitLabel = "";
-  let gridValues: number[] = [5, 4, 3, 2, 1];
-
-  if (chartMetric === "quality") {
-    minVal = 1;
-    maxVal = 5;
-    unitLabel = "";
-    gridValues = [5, 4, 3, 2, 1];
-  } else if (chartMetric === "repetition") {
-    minVal = 0;
-    const maxRep = Math.max(1, ...graphPoints.map((p) => p.score));
-    let ceiling = 4;
-    let step = 1;
-    if (maxRep <= 4) {
-      ceiling = 4;
-      step = 1;
-    } else if (maxRep <= 8) {
-      ceiling = 8;
-      step = 2;
-    } else if (maxRep <= 15) {
-      ceiling = 15;
-      step = 3;
-    } else {
-      step = 5;
-      ceiling = Math.ceil(maxRep / 5) * 5;
-    }
-    maxVal = ceiling;
-    unitLabel = " lần";
-    const gridVals: number[] = [];
-    for (let v = ceiling; v >= 0; v -= step) {
-      gridVals.push(v);
-    }
-    gridValues = gridVals;
-  } else {
-    // interval (Khoảng cách ôn tập - chia mốc đều đặn theo số nguyên, không làm tròn lệch)
-    minVal = 0;
-    const maxDay = Math.max(1, ...graphPoints.map((p) => p.score));
-    let ceiling = 7;
-    let step = 1;
-
-    if (maxDay <= 7) {
-      ceiling = 7;
-      step = 1; // 7, 6, 5, 4, 3, 2, 1, 0 (mỗi mốc cách nhau đúng 1 ngày)
-    } else if (maxDay <= 14) {
-      ceiling = 14;
-      step = 2; // 14, 12, 10, 8, 6, 4, 2, 0 (cách nhau 2 ngày)
-    } else if (maxDay <= 30) {
-      ceiling = 30;
-      step = 5; // 30, 25, 20, 15, 10, 5, 0 (cách nhau 5 ngày)
-    } else if (maxDay <= 60) {
-      ceiling = 60;
-      step = 10; // 60, 50, 40, 30, 20, 10, 0 (cách nhau 10 ngày)
-    } else if (maxDay <= 120) {
-      ceiling = 120;
-      step = 20; // 120, 100, 80, 60, 40, 20, 0 (cách nhau 20 ngày)
-    } else {
-      step = 50;
-      ceiling = Math.ceil(maxDay / 50) * 50;
-    }
-
-    maxVal = ceiling;
-    unitLabel = "d";
-    const gridVals: number[] = [];
-    for (let v = ceiling; v >= 0; v -= step) {
-      gridVals.push(v);
-    }
-    gridValues = gridVals;
-  }
-
-  const valRange = Math.max(0.001, maxVal - minVal);
-
-  const coords = graphPoints.map((pt, idx) => {
-    const x =
-      pointsCount === 1
-        ? svgWidth / 2
-        : paddingX + (idx / (pointsCount - 1)) * plotWidth;
-    const clampedScore = Math.max(minVal, Math.min(maxVal, pt.score));
-    const ratio = (clampedScore - minVal) / valRange;
-    const y = paddingTop + plotHeight - ratio * plotHeight;
-    return { ...pt, x, y };
-  });
-
-  const pathD =
-    coords.length === 0
-      ? ""
-      : coords.length === 1
-      ? `M ${paddingX} ${coords[0].y} L ${svgWidth - paddingX} ${coords[0].y}`
-      : coords.reduce((acc, pt, i) => {
-          if (i === 0) return `M ${pt.x} ${pt.y}`;
-          const prev = coords[i - 1];
-          const cx1 = prev.x + (pt.x - prev.x) / 2;
-          const cy1 = prev.y;
-          const cx2 = prev.x + (pt.x - prev.x) / 2;
-          const cy2 = pt.y;
-          return `${acc} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${pt.x} ${pt.y}`;
-        }, "");
-
-  const areaD =
-    coords.length === 0
-      ? ""
-      : coords.length === 1
-      ? `M ${paddingX} ${coords[0].y} L ${svgWidth - paddingX} ${coords[0].y} L ${
-          svgWidth - paddingX
-        } ${paddingTop + plotHeight} L ${paddingX} ${
-          paddingTop + plotHeight
-        } Z`
-      : `${pathD} L ${coords[coords.length - 1].x} ${
-          paddingTop + plotHeight
-        } L ${coords[0].x} ${paddingTop + plotHeight} Z`;
-
   return (
     <div className="w-full lg:h-[calc(100vh-2.25rem)] lg:min-h-[560px] flex flex-col animate-in fade-in duration-300">
       <div className="w-full flex-1 flex flex-col min-h-0 space-y-2">
@@ -868,269 +745,28 @@ export default function SrsWordDetailPage() {
 
               {/* Khung Biểu Đồ SVG Tự Co Giãn Phủ Đều Chiều Cao */}
               <div className="relative w-full flex-1 min-h-[170px] bg-slate-50/70 dark:bg-slate-950/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2 overflow-hidden shadow-2xs">
-                {coords.length === 0 ? (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-center p-4 text-slate-400 space-y-2">
-                    <TrendingUp className="w-8 h-8 text-slate-300 dark:text-slate-600" />
-                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      Chưa có dữ liệu biến thiên
-                    </p>
-                    <p className="text-[10px] text-slate-400 max-w-xs">
-                      Hãy làm bài Quiz hoặc ôn Flashcard để hệ thống bắt đầu ghi nhận lịch sử kiểm toán SM-2.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <svg
-                      viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                      className="w-full h-full overflow-visible"
-                      preserveAspectRatio="none"
-                      onMouseLeave={() => setActivePointIndex(null)}
-                    >
-                  <defs>
-                    <linearGradient id="detail-retention-grad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#5B8267" stopOpacity="0.35" />
-                      <stop offset="100%" stopColor="#5B8267" stopOpacity="0.02" />
-                    </linearGradient>
-                  </defs>
-
-                  {/* Đường lưới ngang theo metric */}
-                  {gridValues.map((val) => {
-                    const ratio = (val - minVal) / valRange;
-                    const y = paddingTop + plotHeight - ratio * plotHeight;
-                    const isBenchmark =
-                      chartMetric === "interval"
-                        ? val >= 21 || (maxVal <= 7 && val === 7)
-                        : chartMetric === "quality"
-                        ? val >= 4
-                        : val >= 3;
-                    return (
-                      <g key={`grid-line-${val}`}>
-                        <line
-                          x1={paddingX}
-                          y1={y}
-                          x2={svgWidth - paddingX}
-                          y2={y}
-                          stroke={isBenchmark ? "#10b981" : "#e2e8f0"}
-                          strokeDasharray={isBenchmark ? "4 3" : "2 2"}
-                          strokeWidth={isBenchmark ? 1.5 : 0.75}
-                          className={
-                            isBenchmark
-                              ? "opacity-75"
-                              : "opacity-40 dark:opacity-15"
-                          }
-                        />
-                        <text
-                          x={paddingX - 8}
-                          y={y + 3.5}
-                          textAnchor="end"
-                          fontSize="9"
-                          fill={isBenchmark ? "#059669" : "#94a3b8"}
-                          fontWeight={isBenchmark ? "bold" : "normal"}
-                          fontFamily="sans-serif"
-                        >
-                          {chartMetric === "quality"
-                            ? val === 5
-                              ? "Xuất sắc"
-                              : val === 4
-                              ? "Nhớ tốt"
-                              : val === 3
-                              ? "Do dự"
-                              : val === 2
-                              ? "Khó"
-                              : "Quên"
-                            : `${val}${unitLabel}`}
-                        </text>
-                      </g>
+                <SrsRetentionChart
+                  points={graphPoints}
+                  metric={chartMetric}
+                  activePointIndex={activePointIndex}
+                  onActivePointChange={setActivePointIndex}
+                  onPointClick={(idx, pt) => {
+                    setActivePointIndex(idx);
+                    const targetKey = pt.rawEvent?.id || `ev-${idx}`;
+                    setExpandedHistoryId(targetKey);
+                    const el = document.getElementById(
+                      `history-event-${targetKey}`
                     );
-                  })}
-
-                  {/* Vùng Gradient bên dưới đường line */}
-                  <path d={areaD} fill="url(#detail-retention-grad)" />
-
-                  {/* Đường cong Line Chart chính */}
-                  <path
-                    d={pathD}
-                    fill="none"
-                    stroke="#5B8267"
-                    strokeWidth="2.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* Đường gióng dọc đứt nét khi hover vào điểm */}
-                  {activePointIndex !== null && coords[activePointIndex] && (
-                    <line
-                      x1={coords[activePointIndex].x}
-                      y1={paddingTop}
-                      x2={coords[activePointIndex].x}
-                      y2={paddingTop + plotHeight}
-                      stroke="#5B8267"
-                      strokeDasharray="3 3"
-                      strokeWidth="1.5"
-                      className="opacity-70 dark:opacity-90"
-                    />
-                  )}
-
-                  {/* Các điểm nút (Data Points) */}
-                  {coords.map((pt, idx) => {
-                    const isHovered = activePointIndex === idx;
-                    const pointColor =
-                      pt.source === "quiz"
-                        ? "#5B8267"
-                        : pt.source === "flashcard"
-                        ? "#0284c7"
-                        : "#6366f1";
-
-                    return (
-                      <g key={`point-${pt.id}-${idx}`}>
-                        {isHovered && (
-                          <circle
-                            cx={pt.x}
-                            cy={pt.y}
-                            r="11"
-                            fill={pointColor}
-                            opacity="0.25"
-                            className="transition-all duration-150"
-                          />
-                        )}
-
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={isHovered ? "6" : "4"}
-                          fill={pointColor}
-                          stroke="#ffffff"
-                          strokeWidth="2"
-                          className="transition-all duration-150"
-                        />
-
-                        {/* Nhãn giá trị ngay trên đầu */}
-                        <text
-                          x={pt.x}
-                          y={pt.y - 8}
-                          textAnchor="middle"
-                          fontSize="9.5"
-                          fontFamily="monospace"
-                          fontWeight="bold"
-                          fill={isHovered ? "#5B8267" : "#334155"}
-                          className="dark:fill-slate-200 select-none transition-colors duration-150"
-                        >
-                          {pt.displayValue}
-                        </text>
-
-                        {/* Nhãn nguồn bên dưới trục X */}
-                        <text
-                          x={pt.x}
-                          y={svgHeight - 12}
-                          textAnchor="middle"
-                          fontSize="9"
-                          fontWeight="700"
-                          fill={isHovered ? "#0f172a" : "#64748b"}
-                          className="dark:fill-slate-300 select-none transition-colors duration-150"
-                        >
-                          {pt.label}
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                  {/* Vùng cảm ứng theo cột rộng rãi để rê chuột mượt mà không bị giật hay lệch */}
-                  {coords.map((pt, idx) => {
-                    const bandWidth =
-                      pointsCount > 1 ? plotWidth / (pointsCount - 1) : plotWidth;
-                    const bandX =
-                      pointsCount > 1
-                        ? idx === 0
-                          ? 0
-                          : pt.x - bandWidth / 2
-                        : 0;
-                    const actualWidth =
-                      pointsCount > 1
-                        ? idx === 0
-                          ? paddingX + bandWidth / 2
-                          : idx === pointsCount - 1
-                          ? svgWidth - (pt.x - bandWidth / 2)
-                          : bandWidth
-                        : svgWidth;
-
-                    return (
-                      <rect
-                        key={`hit-band-${idx}`}
-                        x={bandX}
-                        y={0}
-                        width={actualWidth}
-                        height={svgHeight}
-                        fill="transparent"
-                        className="cursor-pointer"
-                        onMouseEnter={() => setActivePointIndex(idx)}
-                        onClick={() => {
-                          setActivePointIndex(idx);
-                          const targetKey = pt.rawEvent?.id || `ev-${idx}`;
-                          setExpandedHistoryId(targetKey);
-                          const el = document.getElementById(
-                            `history-event-${targetKey}`
-                          );
-                          if (el) {
-                            el.scrollIntoView({
-                              behavior: "smooth",
-                              block: "nearest",
-                            });
-                          }
-                        }}
-                      />
-                    );
-                  })}
-                </svg>
-
-                {/* Tooltip khi hover vào điểm trên biểu đồ: gắn bám theo tọa độ điểm mượt mà */}
-                {activePointIndex !== null && coords[activePointIndex] && (() => {
-                  const activePt = coords[activePointIndex];
-                  const xPercent = (activePt.x / svgWidth) * 100;
-                  const yPercent = (activePt.y / svgHeight) * 100;
-                  const isNearTop = activePt.y < 90;
-
-                  let transformStyle = "translate(-50%, calc(-100% - 14px))";
-                  if (isNearTop) {
-                    transformStyle = "translate(-50%, 14px)";
-                  }
-                  if (xPercent < 22) {
-                    transformStyle = isNearTop
-                      ? "translate(-15%, 14px)"
-                      : "translate(-15%, calc(-100% - 14px))";
-                  } else if (xPercent > 78) {
-                    transformStyle = isNearTop
-                      ? "translate(-85%, 14px)"
-                      : "translate(-85%, calc(-100% - 14px))";
-                  }
-
-                  return (
-                    <div
-                      className="absolute pointer-events-none z-30 px-2.5 py-1.5 rounded-xl bg-slate-900/95 dark:bg-slate-800/95 text-white text-[11px] shadow-xl backdrop-blur-xs border border-slate-700/80 transition-all duration-150 ease-out whitespace-nowrap space-y-0.5"
-                      style={{
-                        left: `${xPercent}%`,
-                        top: `${yPercent}%`,
-                        transform: transformStyle,
-                      }}
-                    >
-                      <div className="flex items-center gap-1.5 font-bold">
-                        <span>{activePt.label}</span>
-                        <span className="text-[9.5px] text-slate-400 font-mono font-normal">
-                          • {activePt.date}
-                        </span>
-                      </div>
-                      <div className="text-[11px] font-mono font-bold text-emerald-400">
-                        {chartMetric === "interval"
-                          ? `Giãn cách: ${activePt.displayValue}`
-                          : chartMetric === "quality"
-                          ? `Đánh giá: ${activePt.displayValue}`
-                          : `Chuỗi đúng: ${activePt.displayValue}`}
-                      </div>
-                    </div>
-                  );
-                })()}
-                  </>
-                )}
-              </div>
+                    if (el) {
+                      el.scrollIntoView({
+                        behavior: "smooth",
+                        block: "nearest",
+                      });
+                    }
+                  }}
+                  chartId={`detail-${word.id}`}
+                />
+                            </div>
             </div>
           </div>
 
