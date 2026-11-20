@@ -19,6 +19,7 @@ import {
   HelpCircle,
   Users2,
   BarChart3,
+  Workflow,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
@@ -135,6 +136,14 @@ export function CuratorSidebar() {
       href: "/curator/linguistics",
       icon: Languages,
       isActive: pathname.startsWith("/curator/linguistics"),
+    },
+    {
+      id: "processing-logs",
+      label: "Nhật ký xử lý Job",
+      shortLabel: "Job Logs",
+      href: "/curator/processing-logs",
+      icon: Workflow,
+      isActive: pathname.startsWith("/curator/processing-logs"),
     },
     {
       id: "analytics",

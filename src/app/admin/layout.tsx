@@ -1,5 +1,6 @@
 import React from "react";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { AdminMainShell } from "@/components/admin/admin-main-shell";
 
 export const metadata = {
   title: "Quản trị hệ thống - Rakushu",
@@ -18,9 +19,7 @@ export default function AdminLayout({
 
       {/* Main Admin Content View */}
       <main className="flex-1 min-w-0 h-screen overflow-y-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          {children}
-        </div>
+        <AdminMainShell>{children}</AdminMainShell>
       </main>
     </div>
   );

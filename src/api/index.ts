@@ -31,6 +31,7 @@ export * from "./curation.api";
 export * from "./assistant.api";
 export * from "./system-configuration.api";
 export * from "./video-tracking.api";
+export * from "./processing-job-log.api";
 
 
 

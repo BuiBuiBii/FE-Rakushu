@@ -1,0 +1,461 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  FileCode2,
+  ListChecks,
+  Loader2,
+  Search,
+  Server,
+  X,
+  XCircle,
+} from "lucide-react";
+import { ProcessingJobLogDetail } from "@/types/processing-job-log";
+import {
+  formatDuration,
+  formatLogTimestamp,
+  formatMaybeJson,
+  getDurationMs,
+  getLogState,
+  JOB_TYPE_LABELS,
+  TARGET_TYPE_LABELS,
+} from "./log-helpers";
+
+interface ProcessingLogPanelProps {
+  logs: ProcessingJobLogDetail[];
+  selectedLog: ProcessingJobLogDetail | null;
+  onSelectLog: (log: ProcessingJobLogDetail) => void;
+  activeSubTab: "list" | "detail";
+  onChangeSubTab: (tab: "list" | "detail") => void;
+}
+
+export function ProcessingLogPanel({
+  logs,
+  selectedLog,
+  onSelectLog,
+  activeSubTab,
+  onChangeSubTab,
+}: ProcessingLogPanelProps) {
+  const [localSearch, setLocalSearch] = useState("");
+  const [stateFilter, setStateFilter] = useState<"all" | "success" | "failed" | "running">("all");
+  const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
+
+  useEffect(() => {
+    if (activeSubTab !== "list" || !selectedLog?.id) return;
+    const rowEl = rowRefs.current[selectedLog.id];
+    if (rowEl) {
+      rowEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [selectedLog?.id, activeSubTab]);
+
+  const stats = useMemo(() => {
+    let success = 0;
+    let failed = 0;
+    let running = 0;
+    let earliestStart: number | null = null;
+    let latestEnd: number | null = null;
+
+    for (const log of logs) {
+      const st = getLogState(log);
+      if (st === "success") success += 1;
+      else if (st === "failed") failed += 1;
+      else running += 1;
+
+      const s = new Date(log.startAt).getTime();
+      if (!Number.isNaN(s) && (earliestStart === null || s < earliestStart)) {
+        earliestStart = s;
+      }
+      if (log.endAt) {
+        const e = new Date(log.endAt).getTime();
+        if (!Number.isNaN(e) && (latestEnd === null || e > latestEnd)) {
+          latestEnd = e;
+        }
+      }
+    }
+
+    return {
+      total: logs.length,
+      success,
+      failed,
+      running,
+      startIso: earliestStart ? new Date(earliestStart).toISOString() : null,
+      endIso: latestEnd ? new Date(latestEnd).toISOString() : null,
+      spanMs:
+        earliestStart !== null && latestEnd !== null && latestEnd >= earliestStart
+          ? latestEnd - earliestStart
+          : null,
+    };
+  }, [logs]);
+
+  const filteredLogs = useMemo(() => {
+    const q = localSearch.trim().toLowerCase();
+    return logs.filter((log) => {
+      const st = getLogState(log);
+      if (stateFilter !== "all" && st !== stateFilter) return false;
+      if (!q) return true;
+      return (
+        (log.jobLabel || "").toLowerCase().includes(q) ||
+        log.jobType.toLowerCase().includes(q) ||
+        (log.serviceName || "").toLowerCase().includes(q) ||
+        log.targetId.toLowerCase().includes(q) ||
+        String(log.sequence).includes(q)
+      );
+    });
+  }, [logs, localSearch, stateFilter]);
+
+  return (
+    <div className="h-full flex flex-col bg-white dark:bg-[#151f28] overflow-hidden">
+      {/* Top Run Summary Header (mirrors Airflow Right Drawer header) */}
+      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e]/60 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+              Nhật ký thực thi
+            </span>
+            {stats.failed > 0 ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                <XCircle className="w-3 h-3" />
+                {stats.failed} Thất bại
+              </span>
+            ) : stats.running > 0 ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                {stats.running} Đang chạy
+              </span>
+            ) : stats.total > 0 ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30">
+                <CheckCircle2 className="w-3 h-3" />
+                Hoàn tất
+              </span>
+            ) : null}
+          </div>
+
+          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            Tổng: <strong>{stats.total}</strong> jobs
+          </span>
+        </div>
+
+        {/* Metrics Strip */}
+        <div className="grid grid-cols-3 gap-2 text-[11px]">
+          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
+            <span className="text-slate-400 block text-[10px]">Bắt đầu sớm nhất</span>
+            <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 truncate block">
+              {formatLogTimestamp(stats.startIso)}
+            </span>
+          </div>
+          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
+            <span className="text-slate-400 block text-[10px]">Kết thúc muộn nhất</span>
+            <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 truncate block">
+              {formatLogTimestamp(stats.endIso)}
+            </span>
+          </div>
+          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
+            <span className="text-slate-400 block text-[10px]">Tổng thời lượng</span>
+            <span className="font-mono font-semibold text-[#5B8267] dark:text-emerald-400">
+              {stats.spanMs !== null ? formatDuration(stats.spanMs) : "—"}
+            </span>
+          </div>
+        </div>
+
+        {/* Sub-tabs: Danh sách | Chi tiết */}
+        <div className="flex items-center gap-4 pt-1 border-t border-slate-200/70 dark:border-slate-800/80">
+          <button
+            type="button"
+            onClick={() => onChangeSubTab("list")}
+            className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+              activeSubTab === "list"
+                ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
+          >
+            <ListChecks className="w-3.5 h-3.5" />
+            <span>Danh sách Jobs ({filteredLogs.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChangeSubTab("detail")}
+            className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+              activeSubTab === "detail"
+                ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
+          >
+            <FileCode2 className="w-3.5 h-3.5" />
+            <span>
+              Chi tiết Log {selectedLog ? `(#${selectedLog.sequence})` : ""}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Sub-tab Content */}
+      {activeSubTab === "list" ? (
+        <div className="flex-1 flex flex-col min-h-0">
+          {/* Quick Search & State Filter inside right panel */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={localSearch}
+                onChange={(e) => setLocalSearch(e.target.value)}
+                placeholder="Tìm nhanh job, service..."
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-[#0e161e] pl-8 pr-7 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267]"
+              />
+              {localSearch && (
+                <button
+                  type="button"
+                  onClick={() => setLocalSearch("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            <select
+              value={stateFilter}
+              onChange={(e) => setStateFilter(e.target.value as any)}
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-[#0e161e] px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 cursor-pointer"
+            >
+              <option value="all">Tất cả trạng thái</option>
+              <option value="success">Thành công</option>
+              <option value="failed">Thất bại</option>
+              <option value="running">Đang chạy</option>
+            </select>
+          </div>
+
+          {/* Task Instances Table */}
+          <div className="flex-1 overflow-auto">
+            {filteredLogs.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                Không có bản ghi job nào khớp bộ lọc hiện tại.
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-[#0e161e] border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <tr>
+                    <th className="py-2.5 pl-4 pr-2 w-12">Seq</th>
+                    <th className="py-2.5 px-2">Job / Service</th>
+                    <th className="py-2.5 px-2">Trạng thái</th>
+                    <th className="py-2.5 px-2 hidden sm:table-cell">Bắt đầu</th>
+                    <th className="py-2.5 px-2 text-right">Thời lượng</th>
+                    <th className="py-2.5 pl-1 pr-3 w-8" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {filteredLogs.map((log) => {
+                    const state = getLogState(log);
+                    const isSelected = selectedLog?.id === log.id;
+                    const durationMs = getDurationMs(log.startAt, log.endAt);
+
+                    return (
+                      <tr
+                        key={log.id}
+                        ref={(el) => {
+                          rowRefs.current[log.id] = el;
+                        }}
+                        onClick={() => {
+                          onSelectLog(log);
+                        }}
+                        className={`transition-colors cursor-pointer ${
+                          isSelected
+                            ? "bg-amber-50/85 dark:bg-amber-500/10 shadow-[inset_4px_0_0_0_#fbbf24]"
+                            : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                        }`}
+                      >
+                        <td
+                          className={`py-2.5 pl-4 pr-2 font-mono font-bold align-middle ${
+                            isSelected
+                              ? "text-amber-600 dark:text-amber-300"
+                              : "text-slate-500 dark:text-slate-400"
+                          }`}
+                        >
+                          #{log.sequence}
+                        </td>
+                        <td className="py-2.5 px-2 align-middle min-w-0 max-w-[180px]">
+                          <div className="font-bold text-slate-900 dark:text-white truncate">
+                            {log.jobLabel || JOB_TYPE_LABELS[log.jobType] || log.jobType}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-400 truncate">
+                            {log.serviceName || log.jobType}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-2 align-middle whitespace-nowrap">
+                          {state === "success" ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Thành công
+                            </span>
+                          ) : state === "failed" ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400">
+                              <XCircle className="w-3 h-3" />
+                              Thất bại
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-400">
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                              Đang chạy
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-2 font-mono text-[10px] text-slate-500 dark:text-slate-400 hidden sm:table-cell whitespace-nowrap">
+                          {formatLogTimestamp(log.startAt)}
+                        </td>
+                        <td className="py-2.5 px-2 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200 text-right whitespace-nowrap">
+                          {formatDuration(durationMs)}
+                        </td>
+                        <td className="py-2.5 pl-1 pr-3 text-right align-middle">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectLog(log);
+                              onChangeSubTab("detail");
+                            }}
+                            className="p-1 rounded-md text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors cursor-pointer"
+                            title="Xem chi tiết Input / Output"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Detail Inspector Tab */
+        <div className="flex-1 overflow-auto p-4 space-y-4">
+          {!selectedLog ? (
+            <div className="h-full flex flex-col items-center justify-center text-center text-xs text-slate-500 dark:text-slate-400 p-6">
+              <FileCode2 className="w-8 h-8 text-slate-400 mb-2" />
+              <p className="font-semibold text-slate-700 dark:text-slate-200">
+                Chưa chọn node nào
+              </p>
+              <p className="mt-1">
+                Hãy bấm vào một node trên sơ đồ bên trái hoặc một dòng trong danh sách để xem Input / Output.
+              </p>
+            </div>
+          ) : (
+            (() => {
+              const state = getLogState(selectedLog);
+              const durationMs = getDurationMs(
+                selectedLog.startAt,
+                selectedLog.endAt
+              );
+              const formattedInput = formatMaybeJson(selectedLog.input);
+              const formattedOutput = formatMaybeJson(selectedLog.output);
+
+              return (
+                <>
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e] p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          #{selectedLog.sequence} ·{" "}
+                          {selectedLog.jobLabel ||
+                            JOB_TYPE_LABELS[selectedLog.jobType] ||
+                            selectedLog.jobType}
+                        </h3>
+                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                          {selectedLog.jobType}
+                        </p>
+                      </div>
+
+                      {state === "success" ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Thành công
+                        </span>
+                      ) : state === "failed" ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400">
+                          <XCircle className="w-3.5 h-3.5" />
+                          Thất bại
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-400">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          Đang chạy
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                        <Server className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                        <span className="text-slate-400">Service:</span>
+                        <span className="font-mono font-semibold truncate">
+                          {selectedLog.serviceName || "—"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                        <Clock className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                        <span className="text-slate-400">Thời lượng:</span>
+                        <span className="font-mono font-semibold">
+                          {formatDuration(durationMs)}
+                        </span>
+                      </div>
+                      <div className="sm:col-span-2 text-slate-600 dark:text-slate-300">
+                        <span className="text-slate-400">Đối tượng: </span>
+                        <span className="font-semibold">
+                          {TARGET_TYPE_LABELS[selectedLog.targetType] ||
+                            selectedLog.targetType}
+                        </span>
+                      </div>
+                      <div className="text-slate-600 dark:text-slate-300">
+                        <span className="text-slate-400">Bắt đầu: </span>
+                        <span className="font-mono">
+                          {formatLogTimestamp(selectedLog.startAt)}
+                        </span>
+                      </div>
+                      <div className="text-slate-600 dark:text-slate-300">
+                        <span className="text-slate-400">Kết thúc: </span>
+                        <span className="font-mono">
+                          {formatLogTimestamp(selectedLog.endAt)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Input Payload */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Input
+                    </span>
+                    <pre className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] p-3 text-[11px] font-mono text-slate-700 dark:text-slate-200 overflow-auto max-h-48 whitespace-pre-wrap break-all">
+                      {formattedInput || "(Không có dữ liệu Input)"}
+                    </pre>
+                  </div>
+
+                  {/* Output / Error Payload */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Output
+                    </span>
+                    <pre
+                      className={`rounded-xl border p-3 text-[11px] font-mono overflow-auto max-h-56 whitespace-pre-wrap break-all ${
+                        state === "failed"
+                          ? "border-rose-300/70 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
+                          : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200"
+                      }`}
+                    >
+                      {formattedOutput || "(Không có dữ liệu Output)"}
+                    </pre>
+                  </div>
+                </>
+              );
+            })()
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
