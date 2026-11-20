@@ -206,6 +206,32 @@ function useAnimatedNumber(
   return current;
 }
 
+// Helper format khoảng thời gian clip video (ví dụ: 00:07 - 00:13 theo API trả về)
+function formatClipTimeRange(clip?: VideoContextClip | null): string {
+  if (!clip) return "00:00";
+  // 1. Ưu tiên tính từ startTimeSeconds và endTimeSeconds (dữ liệu số chính xác nhất từ backend)
+  if (typeof clip.startTimeSeconds === "number" && typeof clip.endTimeSeconds === "number") {
+    const fmt = (sec: number) => {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    };
+    return `${fmt(clip.startTimeSeconds)} - ${fmt(clip.endTimeSeconds)}`;
+  }
+  // 2. Nếu có clipInterval dạng "Clip 00:07 - 00:13" hoặc "00:07 - 00:13"
+  if (clip.clipInterval) {
+    const clean = clip.clipInterval.replace(/^Clip\s*/i, "").trim();
+    if (clean.includes("-")) return clean;
+  }
+  // 3. Nếu có loopStart và loopEnd
+  if (clip.loopStart && clip.loopEnd) {
+    const s = clip.loopStart.split(".")[0];
+    const e = clip.loopEnd.split(".")[0];
+    return `${s} - ${e}`;
+  }
+  return clip.timestamp || "00:00";
+}
+
 export default function SrsUnifiedHubPage() {
   const router = useRouter();
   const [words, setWords] = useState<SavedSrsWord[]>([]);
@@ -2781,7 +2807,7 @@ export default function SrsUnifiedHubPage() {
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                     {currentClip.videoTitle} • Mốc thời gian:{" "}
-                    <strong className="text-amber-500">{currentClip.timestamp}</strong>
+                    <strong className="text-amber-500">{formatClipTimeRange(currentClip)}</strong>
                   </p>
                 </div>
               </div>
@@ -2931,7 +2957,7 @@ export default function SrsUnifiedHubPage() {
 
                             {/* Timestamp badge */}
                             <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-black/80 text-white backdrop-blur-xs">
-                              {clip.timestamp}
+                              {formatClipTimeRange(clip)}
                             </span>
                           </div>
 
@@ -2950,7 +2976,7 @@ export default function SrsUnifiedHubPage() {
                             {/* Hàng dưới cùng: Thời lượng Clip bên trái + Nhãn "Đang chọn" ở góc dưới phải */}
                             <div className="flex items-center justify-between gap-2 pt-1">
                               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate font-mono">
-                                {clip.clipInterval || `Clip ${clip.timestamp}`}
+                                {clip.clipInterval || `Clip ${formatClipTimeRange(clip)}`}
                               </p>
 
                               {isSelected && (
