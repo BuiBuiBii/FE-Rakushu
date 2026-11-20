@@ -2088,12 +2088,22 @@ function SrsHistoryPageContent() {
       return null;
     }
     return (
-      <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          {activePagination.totalPages > 1
-            ? `Trang ${activePagination.pageNumber} / ${activePagination.totalPages} • Tổng ${displayTotalCount} phiên`
-            : `Hiển thị ${visibleItemsCount} / ${displayTotalCount} phiên`}
+      <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500 dark:text-slate-400">
+        <span>
+          Đang hiển thị{" "}
+          <strong className="text-slate-800 dark:text-slate-200">
+            {displayTotalCount > 0
+              ? (activePagination.pageNumber - 1) * pageSize + 1
+              : 0}{" "}
+            –{" "}
+            {Math.min(
+              activePagination.pageNumber * pageSize,
+              displayTotalCount
+            )}
+          </strong>{" "}
+          / {displayTotalCount} phiên
         </span>
+
         {activePagination.totalPages > 1 && (
           <div className="flex items-center gap-2">
             <button
@@ -2102,19 +2112,24 @@ function SrsHistoryPageContent() {
               onClick={() =>
                 syncUrlParams({ page: Math.max(1, pageNumber - 1) })
               }
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              Trước
+              <ChevronLeft className="w-4 h-4" />
+              <span>Trang trước</span>
             </button>
+
+            <span className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono font-bold text-slate-800 dark:text-slate-200">
+              {activePagination.pageNumber} / {activePagination.totalPages}
+            </span>
+
             <button
               type="button"
               disabled={!activePagination.hasNextPage}
               onClick={() => syncUrlParams({ page: pageNumber + 1 })}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
             >
-              Sau
-              <ChevronRight className="w-3.5 h-3.5" />
+              <span>Trang sau</span>
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         )}
