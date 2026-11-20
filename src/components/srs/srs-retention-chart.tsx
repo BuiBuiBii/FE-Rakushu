@@ -181,7 +181,7 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
           Chưa có dữ liệu biến thiên
         </p>
         <p className="text-[10.5px] text-slate-400 max-w-xs">
-          Hãy làm bài Quiz hoặc ôn Flashcard để hệ thống bắt đầu ghi nhận lịch sử SM-2.
+          Hãy làm bài Quiz hoặc ôn Flashcard để hệ thống bắt đầu ghi nhận lịch sử biến thiên.
         </p>
       </div>
     );

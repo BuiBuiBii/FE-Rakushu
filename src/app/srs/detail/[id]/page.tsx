@@ -453,7 +453,7 @@ export default function SrsWordDetailPage() {
             <Loader2 className="w-7 h-7" />
           </div>
           <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
-            Đang tải dữ liệu từ vựng & phân tích SM-2...
+            Đang tải dữ liệu từ vựng & tiến trình ôn tập...
           </p>
         </div>
       </div>
@@ -973,7 +973,7 @@ export default function SrsWordDetailPage() {
                                 </>
                               ) : (ev.quality ?? 3) === 3 ? (
                                 <>
-                                  Bạn đánh giá từ này <b className="text-amber-600 dark:text-amber-400">khá khó nhớ</b>. Thuật toán SM-2 ghi nhận bạn vẫn nhớ được từ nên chuyển sang mốc ôn tiếp theo (<b>{ev.newIntervalDays} ngày</b>), đồng thời hạ hệ số giãn cách để các lần sau bạn được ôn lại gần hơn.
+                                  Bạn đánh giá từ này <b className="text-amber-600 dark:text-amber-400">khá khó nhớ</b>. Hệ thống ghi nhận bạn vẫn nhớ được từ nên chuyển sang mốc ôn tiếp theo (<b>{ev.newIntervalDays} ngày</b>), đồng thời hạ hệ số giãn cách để các lần sau bạn được ôn lại gần hơn.
                                 </>
                               ) : (
                                 <>
