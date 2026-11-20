@@ -1831,48 +1831,48 @@ export default function SrsUnifiedHubPage() {
     [selectedWordIds, filteredWords, activeWords, router]
   );
 
-  // Toast thông báo nhỏ gọn, đồng điệu Dark & Light mode khi chọn/bỏ lọc danh mục
+  // Toast thông báo rõ ràng, vừa vặn, đồng điệu Dark & Light mode khi chọn/bỏ lọc danh mục
   const showFilterToast = useCallback(
     (filter: SrsFilterMode, isActivating: boolean) => {
       toast.custom(
         (t) => {
-          let icon = <Layers className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />;
+          let icon = <Layers className="w-4.5 h-4.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />;
           let text = `Đã hiển thị tất cả (${effectiveTotalActive} từ vựng)`;
-          let borderClass = "border-slate-200 dark:border-slate-700";
+          let borderClass = "border-slate-300 dark:border-slate-700";
 
           if (isActivating && filter === "due") {
-            icon = <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500/30 shrink-0" />;
+            icon = <Flame className="w-4.5 h-4.5 text-amber-500 fill-amber-500/30 shrink-0" />;
             text = `Đang chọn lọc: Cần ôn tập (${effectiveDueCount} từ)`;
-            borderClass = "border-amber-300 dark:border-amber-700/80";
+            borderClass = "border-amber-400 dark:border-amber-600 shadow-amber-500/10 dark:shadow-amber-950/40";
           } else if (isActivating && filter === "leech") {
-            icon = <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />;
+            icon = <AlertTriangle className="w-4.5 h-4.5 text-rose-500 shrink-0" />;
             text = `Đang chọn lọc: Từ hay quên (${effectiveLeechCount} từ)`;
-            borderClass = "border-rose-300 dark:border-rose-700/80";
+            borderClass = "border-rose-400 dark:border-rose-600 shadow-rose-500/10 dark:shadow-rose-950/40";
           } else if (isActivating && filter === "mastered") {
-            icon = <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />;
+            icon = <CheckCircle2 className="w-4.5 h-4.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />;
             text = `Đang chọn lọc: Thành thạo (${stats.masteredCount} từ)`;
-            borderClass = "border-emerald-300 dark:border-emerald-700/80";
+            borderClass = "border-[#5B8267] dark:border-emerald-600 shadow-emerald-500/10 dark:shadow-emerald-950/40";
           }
 
           return (
             <div
               className={cn(
-                "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-bold shadow-md transition-all duration-200 pointer-events-auto",
-                "bg-white/95 text-slate-800 shadow-slate-900/10",
-                "dark:bg-[#1a242f]/95 dark:text-slate-100 dark:shadow-black/50",
+                "inline-flex items-center gap-2.5 px-5 py-2.5 rounded-2xl sm:rounded-full border text-sm font-bold shadow-xl transition-all duration-200 pointer-events-auto",
+                "bg-white/98 text-slate-800 shadow-slate-900/15",
+                "dark:bg-[#151f28]/98 dark:text-slate-100 dark:shadow-black/60",
                 borderClass,
-                "backdrop-blur-md",
-                t.visible ? "animate-in fade-in zoom-in-95" : "animate-out fade-out zoom-out-95"
+                "backdrop-blur-md ring-1 ring-black/5 dark:ring-white/5",
+                t.visible ? "animate-in fade-in zoom-in-95 duration-150" : "animate-out fade-out zoom-out-95 duration-150"
               )}
             >
               {icon}
-              <span>{text}</span>
+              <span className="tracking-wide">{text}</span>
             </div>
           );
         },
         {
           id: "srs-filter-toast",
-          duration: 2000,
+          duration: 2500,
           position: "top-center",
         }
       );
