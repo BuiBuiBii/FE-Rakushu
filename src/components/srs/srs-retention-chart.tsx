@@ -52,11 +52,21 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
   // Kích thước và căn lề SVG theo chế độ hiển thị (compact cho thẻ flip card, full cho trang chi tiết)
   const svgWidth = compact ? 560 : 850;
   const svgHeight = compact ? 190 : 270;
-  const paddingX = compact ? 44 : 48;
+
+  // Tách biệt lề trái riêng biệt cho cột chú thích trục Y (1d, 2d... hoặc Xuất sắc, Nhớ tốt...)
+  const gridX1 = compact ? 58 : 70;
+  const gridX2 = svgWidth - (compact ? 24 : 32);
+  const yAxisLabelX = gridX1 - (compact ? 10 : 12);
+
   const paddingTop = compact ? 22 : 25;
   const paddingBottom = compact ? 28 : 34;
-  const plotWidth = svgWidth - paddingX * 2;
   const plotHeight = svgHeight - paddingTop - paddingBottom;
+
+  // Điểm đầu tiên (Point 0) bắt đầu lùi vào trong một khoảng đệm thông thoáng ("ở giữa một chút")
+  // để các chấm tròn, nhãn giá trị (1d, 2d...) và nhãn X (Quiz #1) không bao giờ bị đè hay che mất chú thích trục Y
+  const plotLeft = gridX1 + (compact ? 28 : 36);
+  const plotRight = gridX2 - (compact ? 22 : 28);
+  const plotWidth = plotRight - plotLeft;
 
   const pointsCount = Math.max(1, points.length);
 
@@ -144,8 +154,8 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
   const coords = points.map((pt, idx) => {
     const x =
       pointsCount === 1
-        ? paddingX + plotWidth / 2
-        : paddingX + (idx / (pointsCount - 1)) * plotWidth;
+        ? (plotLeft + plotRight) / 2
+        : plotLeft + (idx / (pointsCount - 1)) * plotWidth;
     const clampedScore = Math.max(minVal, Math.min(maxVal, pt.score));
     const ratio = (clampedScore - minVal) / valRange;
     const y = paddingTop + plotHeight - ratio * plotHeight;
@@ -156,7 +166,7 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
     coords.length === 0
       ? ""
       : coords.length === 1
-      ? `M ${paddingX} ${coords[0].y} L ${svgWidth - paddingX} ${coords[0].y}`
+      ? `M ${gridX1} ${coords[0].y} L ${gridX2} ${coords[0].y}`
       : coords.reduce((acc, pt, i) => {
           if (i === 0) return `M ${pt.x} ${pt.y}`;
           const prev = coords[i - 1];
@@ -171,9 +181,9 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
     coords.length === 0
       ? ""
       : coords.length === 1
-      ? `M ${paddingX} ${coords[0].y} L ${svgWidth - paddingX} ${coords[0].y} L ${
-          svgWidth - paddingX
-        } ${paddingTop + plotHeight} L ${paddingX} ${paddingTop + plotHeight} Z`
+      ? `M ${gridX1} ${coords[0].y} L ${gridX2} ${coords[0].y} L ${
+          gridX2
+        } ${paddingTop + plotHeight} L ${gridX1} ${paddingTop + plotHeight} Z`
       : `${pathD} L ${coords[coords.length - 1].x} ${paddingTop + plotHeight} L ${
           coords[0].x
         } ${paddingTop + plotHeight} Z`;
@@ -224,9 +234,9 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
           return (
             <g key={`grid-line-${val}`}>
               <line
-                x1={paddingX}
+                x1={gridX1}
                 y1={y}
-                x2={svgWidth - paddingX}
+                x2={gridX2}
                 y2={y}
                 stroke={isBenchmark ? "#10b981" : "#cbd5e1"}
                 strokeDasharray={isBenchmark ? "4 3" : "2 2"}
@@ -234,7 +244,7 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
                 className={isBenchmark ? "opacity-75" : "opacity-45 dark:opacity-20"}
               />
               <text
-                x={paddingX - 7}
+                x={yAxisLabelX}
                 y={y + 3.5}
                 textAnchor="end"
                 fontSize={compact ? "8.5" : "9"}
@@ -353,22 +363,16 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
 
         {/* Vùng cảm ứng theo cột rộng rãi để rê chuột mượt mà (Con trỏ pointer tiêu chuẩn, không dùng crosshair) */}
         {coords.map((pt, idx) => {
-          const bandWidth =
-            pointsCount > 1 ? plotWidth / (pointsCount - 1) : plotWidth;
-          const bandX =
-            pointsCount > 1
-              ? idx === 0
-                ? 0
-                : pt.x - bandWidth / 2
-              : 0;
-          const actualWidth =
-            pointsCount > 1
-              ? idx === 0
-                ? paddingX + bandWidth / 2
-                : idx === pointsCount - 1
-                ? svgWidth - (pt.x - bandWidth / 2)
-                : bandWidth
-              : svgWidth;
+          const prevX =
+            idx === 0
+              ? gridX1
+              : (coords[idx - 1].x + pt.x) / 2;
+          const nextX =
+            idx === pointsCount - 1
+              ? gridX2
+              : (pt.x + coords[idx + 1].x) / 2;
+          const bandX = prevX;
+          const actualWidth = Math.max(1, nextX - prevX);
 
           return (
             <rect
