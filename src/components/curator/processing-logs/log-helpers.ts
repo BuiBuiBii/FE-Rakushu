@@ -146,6 +146,13 @@ export function formatDuration(ms: number | null): string {
   return `${mins}m ${remSec}s`;
 }
 
+export function formatBytesApprox(charCount: number): string {
+  if (charCount < 1024) return `${charCount} B`;
+  const kb = charCount / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
+
 export function formatMaybeJson(raw?: string | null): string {
   if (!raw || !raw.trim()) return "";
   const trimmed = raw.trim();

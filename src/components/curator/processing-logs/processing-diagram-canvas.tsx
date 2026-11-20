@@ -4,8 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   CheckCircle2,
+  ChevronRight,
   Clock,
   GitBranch,
+  Layers,
   LayoutGrid,
   Loader2,
   Maximize2,
@@ -50,7 +52,17 @@ export function ProcessingDiagramCanvas({
 }: ProcessingDiagramCanvasProps) {
   const [viewMode, setViewMode] = useState<DiagramViewMode>("dag");
   const [zoom, setZoom] = useState<number>(1);
+  const [expandedChunkChains, setExpandedChunkChains] = useState<
+    Record<string, boolean>
+  >({});
   const nodeRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const toggleChunkChain = (chainKey: string) => {
+    setExpandedChunkChains((prev) => ({
+      ...prev,
+      [chainKey]: !prev[chainKey],
+    }));
+  };
 
   useEffect(() => {
     if (!selectedLogId) return;
@@ -200,18 +212,82 @@ export function ProcessingDiagramCanvas({
             }}
           >
             {chains.map((chain, chainIdx) => {
-              const maxRows = Math.max(
-                1,
-                ...chain.columns.map((c) => c.items.length)
+              const translationLogs = chain.logs.filter(
+                (l) => l.jobType === "Translation"
               );
+              const hasMultiChunks = translationLogs.length > 1;
+              const isChunksExpanded = Boolean(expandedChunkChains[chain.key]);
+
+              const translationSeq = hasMultiChunks
+                ? Math.min(...translationLogs.map((l) => l.sequence))
+                : Infinity;
+              const preColumns = hasMultiChunks
+                ? chain.columns.filter((c) => c.sequence < translationSeq)
+                : chain.columns;
+
+              const postOtherColumns = hasMultiChunks
+                ? (() => {
+                    const postLogs = chain.logs.filter(
+                      (l) =>
+                        l.jobType !== "Translation" &&
+                        l.sequence >= translationSeq
+                    );
+                    const colMap = new Map<number, ProcessingJobLogDetail[]>();
+                    for (const item of postLogs) {
+                      const col = colMap.get(item.sequence) || [];
+                      col.push(item);
+                      colMap.set(item.sequence, col);
+                    }
+                    return Array.from(colMap.entries())
+                      .sort((a, b) => a[0] - b[0])
+                      .map(([sequence, items]) => ({ sequence, items }));
+                  })()
+                : [];
+
+              const topRowLogs = hasMultiChunks
+                ? isChunksExpanded
+                  ? translationLogs
+                  : [translationLogs[0]]
+                : [];
+
+              const preColsCount = preColumns.length;
+              const topColsCount = topRowLogs.length;
+              const bottomColsCount = postOtherColumns.length;
+              const totalCols = hasMultiChunks
+                ? preColsCount + Math.max(topColsCount, bottomColsCount)
+                : chain.columns.length;
+
+              const maxPreRows = Math.max(
+                1,
+                ...preColumns.map((c) => c.items.length)
+              );
+              const bottomMaxRows = hasMultiChunks
+                ? Math.max(0, ...postOtherColumns.map((c) => c.items.length))
+                : 0;
+              const rightRows = hasMultiChunks ? 1 + bottomMaxRows : 1;
+              const effectiveRowGap =
+                hasMultiChunks && isChunksExpanded ? 26 : ROW_GAP;
+              const rightTopPad = hasMultiChunks && isChunksExpanded ? 26 : 0;
+              const rightBottomPad =
+                hasMultiChunks && isChunksExpanded ? 12 : 0;
+
+              const preContentHeight =
+                maxPreRows * NODE_HEIGHT +
+                Math.max(0, maxPreRows - 1) * ROW_GAP;
+              const rightContentHeight = hasMultiChunks
+                ? rightRows * NODE_HEIGHT +
+                  Math.max(0, rightRows - 1) * effectiveRowGap +
+                  rightTopPad +
+                  rightBottomPad
+                : preContentHeight;
+
               const nodesStartX = 8 + TERMINAL_SIZE + TERMINAL_GAP;
               const nodesSpanWidth =
-                chain.columns.length * NODE_WIDTH +
-                Math.max(0, chain.columns.length - 1) * COL_GAP;
+                totalCols * NODE_WIDTH + Math.max(0, totalCols - 1) * COL_GAP;
               const canvasWidth =
                 nodesStartX + nodesSpanWidth + TERMINAL_GAP + TERMINAL_SIZE + 8;
               const canvasHeight =
-                maxRows * NODE_HEIGHT + Math.max(0, maxRows - 1) * ROW_GAP + 16;
+                Math.max(preContentHeight, rightContentHeight) + 16;
 
               const startCircleX = 8;
               const endCircleX = nodesStartX + nodesSpanWidth + TERMINAL_GAP;
@@ -222,7 +298,8 @@ export function ProcessingDiagramCanvas({
                 string,
                 { x: number; y: number; colIdx: number }
               >();
-              chain.columns.forEach((col, colIdx) => {
+
+              preColumns.forEach((col, colIdx) => {
                 const colTotalHeight =
                   col.items.length * NODE_HEIGHT +
                   Math.max(0, col.items.length - 1) * ROW_GAP;
@@ -234,17 +311,106 @@ export function ProcessingDiagramCanvas({
                 });
               });
 
-              const firstCol = chain.columns[0];
-              const lastCol = chain.columns[chain.columns.length - 1];
-              const lastColStates = lastCol
-                ? lastCol.items.map((item) => getLogState(item))
-                : [];
-              const endState = lastColStates.includes("running")
+              if (hasMultiChunks) {
+                const rightStartY = Math.max(
+                  8 + rightTopPad,
+                  (canvasHeight - rightContentHeight) / 2 + rightTopPad
+                );
+
+                // Top row: Translation chunks aligned straight horizontally at top
+                topRowLogs.forEach((item, idx) => {
+                  const colIdx = preColsCount + idx;
+                  const x = nodesStartX + colIdx * (NODE_WIDTH + COL_GAP);
+                  nodeCoords.set(item.id, { x, y: rightStartY, colIdx });
+                });
+
+                // Bottom row: NLP -> LearningUnitMatching below Translation row
+                postOtherColumns.forEach((col, cIdx) => {
+                  const colIdx = preColsCount + cIdx;
+                  const x = nodesStartX + colIdx * (NODE_WIDTH + COL_GAP);
+                  col.items.forEach((item, rIdx) => {
+                    const y =
+                      rightStartY + (1 + rIdx) * (NODE_HEIGHT + effectiveRowGap);
+                    nodeCoords.set(item.id, { x, y, colIdx });
+                  });
+                });
+              }
+
+              const firstTopPos =
+                hasMultiChunks && isChunksExpanded && topRowLogs[0]
+                  ? nodeCoords.get(topRowLogs[0].id)
+                  : undefined;
+              const chunkGroupBox = firstTopPos
+                ? {
+                    x: firstTopPos.x - 12,
+                    y: firstTopPos.y - 26,
+                    width:
+                      topRowLogs.length * NODE_WIDTH +
+                      Math.max(0, topRowLogs.length - 1) * COL_GAP +
+                      24,
+                    height: NODE_HEIGHT + 26 + 12,
+                  }
+                : null;
+
+              const chunkTotalDurationMs = hasMultiChunks
+                ? translationLogs.some((l) => getDurationMs(l.startAt, l.endAt) === null)
+                  ? null
+                  : translationLogs.reduce((acc, l) => {
+                      const d = getDurationMs(l.startAt, l.endAt);
+                      return d !== null ? acc + d : acc;
+                    }, 0)
+                : null;
+
+              const firstPreCol = preColumns[0];
+              const lastPreCol = preColumns[preColumns.length - 1];
+              const lastPostOtherCol =
+                postOtherColumns[postOtherColumns.length - 1];
+              const lastNormalCol = chain.columns[chain.columns.length - 1];
+
+              const endSourceItems = hasMultiChunks
+                ? [
+                    topRowLogs[topRowLogs.length - 1],
+                    ...(lastPostOtherCol ? lastPostOtherCol.items : []),
+                  ].filter(Boolean)
+                : lastNormalCol
+                  ? lastNormalCol.items
+                  : [];
+
+              const endSourceStates = endSourceItems.map((item) =>
+                getLogState(item)
+              );
+              const endState = endSourceStates.includes("running")
                 ? "running"
-                : lastColStates.includes("failed") &&
-                    !lastColStates.includes("success")
+                : endSourceStates.includes("failed") &&
+                    !endSourceStates.includes("success")
                   ? "failed"
                   : "success";
+
+              const stateColor = (st: "success" | "failed" | "running") =>
+                st === "failed"
+                  ? "#f43f5e"
+                  : st === "success"
+                    ? "#5B8267"
+                    : "#38bdf8";
+
+              const chunkAggregateState: "success" | "failed" | "running" =
+                hasMultiChunks
+                  ? translationLogs.some((l) => getLogState(l) === "failed")
+                    ? "failed"
+                    : translationLogs.some((l) => getLogState(l) === "running")
+                      ? "running"
+                      : "success"
+                  : "success";
+
+              const visibleChainLogs = hasMultiChunks
+                ? isChunksExpanded
+                  ? chain.logs
+                  : chain.logs.filter(
+                      (l) =>
+                        l.jobType !== "Translation" ||
+                        l.id === translationLogs[0]?.id
+                    )
+                : chain.logs;
 
               return (
                 <div
@@ -271,14 +437,20 @@ export function ProcessingDiagramCanvas({
                     className="relative"
                     style={{ width: canvasWidth, height: canvasHeight }}
                   >
-                    {/* SVG Bezier Connectors between consecutive sequences */}
+                    {/* SVG Bezier Connectors */}
                     <svg
                       className="absolute inset-0 pointer-events-none"
                       width={canvasWidth}
                       height={canvasHeight}
                     >
-                      {/* Start circle -> First column */}
-                      {firstCol?.items.map((dst) => {
+                      {/* Start circle -> First items */}
+                      {(firstPreCol
+                        ? firstPreCol.items
+                        : [
+                            ...topRowLogs.slice(0, 1),
+                            ...(postOtherColumns[0]?.items ?? []),
+                          ]
+                      ).map((dst) => {
                         const dstPos = nodeCoords.get(dst.id);
                         if (!dstPos) return null;
 
@@ -289,28 +461,21 @@ export function ProcessingDiagramCanvas({
                         const cx1 = x1 + TERMINAL_GAP * 0.5;
                         const cx2 = x2 - TERMINAL_GAP * 0.5;
 
-                        const dstState = getLogState(dst);
-                        const stroke =
-                          dstState === "failed"
-                            ? "#f43f5e"
-                            : dstState === "success"
-                            ? "#5B8267"
-                            : "#38bdf8";
-
                         return (
                           <path
                             key={`start->${dst.id}`}
                             d={`M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`}
                             fill="none"
-                            stroke={stroke}
+                            stroke={stateColor(getLogState(dst))}
                             strokeOpacity={0.55}
                             strokeWidth={2}
                           />
                         );
                       })}
 
-                      {chain.columns.slice(0, -1).map((col, colIdx) => {
-                        const nextCol = chain.columns[colIdx + 1];
+                      {/* Pre-columns (or normal columns when no multi-chunk split) */}
+                      {preColumns.slice(0, -1).map((col, colIdx) => {
+                        const nextCol = preColumns[colIdx + 1];
                         return col.items.flatMap((src) => {
                           const srcPos = nodeCoords.get(src.id);
                           if (!srcPos) return [];
@@ -325,20 +490,12 @@ export function ProcessingDiagramCanvas({
                             const cx1 = x1 + COL_GAP * 0.5;
                             const cx2 = x2 - COL_GAP * 0.5;
 
-                            const dstState = getLogState(dst);
-                            const stroke =
-                              dstState === "failed"
-                                ? "#f43f5e"
-                                : dstState === "success"
-                                ? "#5B8267"
-                                : "#38bdf8";
-
                             return (
                               <path
                                 key={`${src.id}->${dst.id}`}
                                 d={`M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`}
                                 fill="none"
-                                stroke={stroke}
+                                stroke={stateColor(getLogState(dst))}
                                 strokeOpacity={0.55}
                                 strokeWidth={2}
                               />
@@ -347,8 +504,102 @@ export function ProcessingDiagramCanvas({
                         });
                       })}
 
-                      {/* Last column -> End circle */}
-                      {lastCol?.items.map((src) => {
+                      {/* Multi-chunk split edges */}
+                      {hasMultiChunks && (
+                        <>
+                          {/* Last pre-column -> First Translation chunk & First bottom-row node */}
+                          {lastPreCol?.items.flatMap((src) => {
+                            const srcPos = nodeCoords.get(src.id);
+                            if (!srcPos) return [];
+                            const splitTargets = [
+                              ...(topRowLogs[0] ? [topRowLogs[0]] : []),
+                              ...(postOtherColumns[0]?.items ?? []),
+                            ];
+                            return splitTargets.map((dst) => {
+                              const dstPos = nodeCoords.get(dst.id);
+                              if (!dstPos) return null;
+
+                              const x1 = srcPos.x + NODE_WIDTH;
+                              const y1 = srcPos.y + NODE_HEIGHT / 2;
+                              const x2 = dstPos.x;
+                              const y2 = dstPos.y + NODE_HEIGHT / 2;
+                              const cx1 = x1 + COL_GAP * 0.5;
+                              const cx2 = x2 - COL_GAP * 0.5;
+
+                              return (
+                                <path
+                                  key={`${src.id}->${dst.id}`}
+                                  d={`M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`}
+                                  fill="none"
+                                  stroke={stateColor(getLogState(dst))}
+                                  strokeOpacity={0.55}
+                                  strokeWidth={2}
+                                />
+                              );
+                            });
+                          })}
+
+                          {/* Horizontal chain between Translation chunks: chunk 1 -> chunk 2 -> chunk 3 */}
+                          {topRowLogs.slice(0, -1).map((src, idx) => {
+                            const dst = topRowLogs[idx + 1];
+                            const srcPos = nodeCoords.get(src.id);
+                            const dstPos = nodeCoords.get(dst.id);
+                            if (!srcPos || !dstPos) return null;
+
+                            const x1 = srcPos.x + NODE_WIDTH;
+                            const y1 = srcPos.y + NODE_HEIGHT / 2;
+                            const x2 = dstPos.x;
+                            const y2 = dstPos.y + NODE_HEIGHT / 2;
+                            const cx1 = x1 + COL_GAP * 0.5;
+                            const cx2 = x2 - COL_GAP * 0.5;
+
+                            return (
+                              <path
+                                key={`chunk-${src.id}->${dst.id}`}
+                                d={`M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`}
+                                fill="none"
+                                stroke={stateColor(getLogState(dst))}
+                                strokeOpacity={0.55}
+                                strokeWidth={2}
+                              />
+                            );
+                          })}
+
+                          {/* Bottom row edges: NLP -> LearningUnitMatching */}
+                          {postOtherColumns.slice(0, -1).map((col, colIdx) => {
+                            const nextCol = postOtherColumns[colIdx + 1];
+                            return col.items.flatMap((src) => {
+                              const srcPos = nodeCoords.get(src.id);
+                              if (!srcPos) return [];
+                              return nextCol.items.map((dst) => {
+                                const dstPos = nodeCoords.get(dst.id);
+                                if (!dstPos) return null;
+
+                                const x1 = srcPos.x + NODE_WIDTH;
+                                const y1 = srcPos.y + NODE_HEIGHT / 2;
+                                const x2 = dstPos.x;
+                                const y2 = dstPos.y + NODE_HEIGHT / 2;
+                                const cx1 = x1 + COL_GAP * 0.5;
+                                const cx2 = x2 - COL_GAP * 0.5;
+
+                                return (
+                                  <path
+                                    key={`post-${src.id}->${dst.id}`}
+                                    d={`M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`}
+                                    fill="none"
+                                    stroke={stateColor(getLogState(dst))}
+                                    strokeOpacity={0.55}
+                                    strokeWidth={2}
+                                  />
+                                );
+                              });
+                            });
+                          })}
+                        </>
+                      )}
+
+                      {/* Terminal edges -> End circle (straight orthogonal alignment) */}
+                      {endSourceItems.map((src) => {
                         const srcPos = nodeCoords.get(src.id);
                         if (!srcPos) return null;
 
@@ -356,23 +607,35 @@ export function ProcessingDiagramCanvas({
                         const y1 = srcPos.y + NODE_HEIGHT / 2;
                         const x2 = endCircleX;
                         const y2 = canvasHeight / 2;
-                        const cx1 = x1 + TERMINAL_GAP * 0.5;
-                        const cx2 = x2 - TERMINAL_GAP * 0.5;
+                        const joinX = x2 - TERMINAL_GAP * 0.45;
 
-                        const srcState = getLogState(src);
-                        const stroke =
-                          srcState === "failed"
-                            ? "#f43f5e"
-                            : srcState === "success"
-                            ? "#5B8267"
-                            : "#38bdf8";
+                        let pathD: string;
+                        if (Math.abs(y2 - y1) < 1) {
+                          pathD = `M ${x1} ${y1} L ${x2} ${y2}`;
+                        } else {
+                          const sign = y2 > y1 ? 1 : -1;
+                          const r = Math.min(
+                            6,
+                            Math.abs(y2 - y1) / 2,
+                            Math.max(0, (joinX - x1) / 2),
+                            Math.max(0, (x2 - joinX) / 2)
+                          );
+                          pathD = `M ${x1} ${y1} L ${joinX - r} ${y1} Q ${joinX} ${y1} ${joinX} ${y1 + sign * r} L ${joinX} ${y2 - sign * r} Q ${joinX} ${y2} ${joinX + r} ${y2} L ${x2} ${y2}`;
+                        }
+
+                        const edgeState =
+                          hasMultiChunks &&
+                          !isChunksExpanded &&
+                          src.id === translationLogs[0]?.id
+                            ? chunkAggregateState
+                            : getLogState(src);
 
                         return (
                           <path
                             key={`${src.id}->end`}
-                            d={`M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`}
+                            d={pathD}
                             fill="none"
-                            stroke={stroke}
+                            stroke={stateColor(edgeState)}
                             strokeOpacity={0.55}
                             strokeWidth={2}
                           />
@@ -422,84 +685,188 @@ export function ProcessingDiagramCanvas({
                       />
                     </div>
 
+                    {/* Dashed Group Container when Translation sub-chunks are expanded */}
+                    {chunkGroupBox && (
+                      <div
+                        style={{
+                          left: chunkGroupBox.x,
+                          top: chunkGroupBox.y,
+                          width: chunkGroupBox.width,
+                          height: chunkGroupBox.height,
+                        }}
+                        className="absolute rounded-2xl border-2 border-dashed border-[#5B8267]/55 dark:border-emerald-500/45 bg-[#5B8267]/[0.04] dark:bg-emerald-500/[0.04] pointer-events-none z-0"
+                      >
+                        <div className="flex items-center justify-between px-3 pt-1">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#5B8267] dark:text-emerald-400">
+                            <Layers className="w-3 h-3" />
+                            <span>
+                              Nhóm Dịch nghĩa ({translationLogs.length} sub-jobs)
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleChunkChain(chain.key)}
+                            className="pointer-events-auto text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/90 dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#5B8267] hover:text-[#5B8267] transition-colors cursor-pointer shadow-2xs"
+                            title="Gom các sub-job thành 1 nhóm"
+                          >
+                            Gom lại
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Nodes */}
-                    {chain.logs.map((log) => {
+                    {visibleChainLogs.map((log) => {
                       const pos = nodeCoords.get(log.id);
                       if (!pos) return null;
-                      const state = getLogState(log);
+                      const isTranslationChunk =
+                        hasMultiChunks && log.jobType === "Translation";
+                      const isCollapsedChunkSummary =
+                        isTranslationChunk && !isChunksExpanded;
+                      const isExpandedChunkNode =
+                        isTranslationChunk && isChunksExpanded;
+                      const state = isCollapsedChunkSummary
+                        ? chunkAggregateState
+                        : getLogState(log);
                       const isSelected = selectedLogId === log.id;
-                      const durationMs = getDurationMs(log.startAt, log.endAt);
+                      const durationMs = isCollapsedChunkSummary
+                        ? chunkTotalDurationMs
+                        : getDurationMs(log.startAt, log.endAt);
+
+                      const stackBorderClass =
+                        state === "failed"
+                          ? "border-rose-500/45"
+                          : state === "success"
+                            ? "border-[#5B8267]/50 dark:border-emerald-500/40"
+                            : "border-sky-400/50";
 
                       return (
-                        <button
-                          key={log.id}
-                          ref={(el) => {
-                            nodeRefs.current[log.id] = el;
-                          }}
-                          type="button"
-                          onClick={() => onSelectLog(log)}
-                          style={{
-                            left: pos.x,
-                            top: pos.y,
-                            width: NODE_WIDTH,
-                            height: NODE_HEIGHT,
-                          }}
-                          className={`absolute text-left rounded-xl border-2 px-3 py-2 flex flex-col justify-between transition-all cursor-pointer ${
-                            isSelected
-                              ? "border-amber-400 dark:border-amber-300 bg-amber-50/90 dark:bg-[#1e2a28] ring-4 ring-amber-400/30 shadow-[0_10px_28px_-6px_rgba(251,191,36,0.45)] scale-[1.04] z-20"
-                              : `${
-                                  state === "failed"
-                                    ? "border-rose-500/75"
-                                    : state === "success"
-                                    ? "border-[#5B8267]/80 dark:border-emerald-500/70"
-                                    : "border-sky-400/80"
-                                } bg-white dark:bg-[#151f28] shadow-xs hover:shadow-md ${
-                                  selectedLogId ? "opacity-80 hover:opacity-100" : ""
-                                }`
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
-                                {log.jobLabel || JOB_TYPE_LABELS[log.jobType] || log.jobType}
-                              </span>
-                              <span
-                                className={`text-[10px] font-mono font-bold shrink-0 px-1.5 py-0.2 rounded ${
-                                  isSelected
-                                    ? "bg-amber-400 text-slate-950"
-                                    : "text-slate-400"
-                                }`}
-                              >
-                                #{log.sequence}
+                        <React.Fragment key={log.id}>
+                          {/* Visual stacked-card layers behind collapsed multi-chunk node */}
+                          {isCollapsedChunkSummary && (
+                            <>
+                              <div
+                                style={{
+                                  left: pos.x + 8,
+                                  top: pos.y + 8,
+                                  width: NODE_WIDTH,
+                                  height: NODE_HEIGHT,
+                                }}
+                                aria-hidden="true"
+                                className={`absolute rounded-xl border-2 border-dashed ${stackBorderClass} bg-slate-100/90 dark:bg-[#0e161e] pointer-events-none z-[1]`}
+                              />
+                              <div
+                                style={{
+                                  left: pos.x + 4,
+                                  top: pos.y + 4,
+                                  width: NODE_WIDTH,
+                                  height: NODE_HEIGHT,
+                                }}
+                                aria-hidden="true"
+                                className={`absolute rounded-xl border-2 ${stackBorderClass} bg-slate-50 dark:bg-[#121b24] pointer-events-none z-[2]`}
+                              />
+                            </>
+                          )}
+
+                          <button
+                            ref={(el) => {
+                              nodeRefs.current[log.id] = el;
+                            }}
+                            type="button"
+                            onClick={() => {
+                              if (isCollapsedChunkSummary) {
+                                toggleChunkChain(chain.key);
+                                onSelectLog(log);
+                                return;
+                              }
+                              if (isExpandedChunkNode && isSelected) {
+                                toggleChunkChain(chain.key);
+                                return;
+                              }
+                              onSelectLog(log);
+                            }}
+                            style={{
+                              left: pos.x,
+                              top: pos.y,
+                              width: NODE_WIDTH,
+                              height: NODE_HEIGHT,
+                            }}
+                            title={
+                              isCollapsedChunkSummary
+                                ? `Nhóm gồm ${translationLogs.length} sub-jobs Dịch nghĩa — Bấm để mở rộng`
+                                : isExpandedChunkNode
+                                  ? "Bấm để xem chi tiết chunk; bấm lần nữa hoặc bấm Gom lại để thu gọn"
+                                  : undefined
+                            }
+                            className={`absolute text-left rounded-xl border-2 px-3 py-2 flex flex-col justify-between transition-all cursor-pointer ${
+                              isSelected
+                                ? "border-amber-400 dark:border-amber-300 bg-amber-50/90 dark:bg-[#1e2a28] ring-4 ring-amber-400/30 shadow-[0_10px_28px_-6px_rgba(251,191,36,0.45)] scale-[1.04] z-20"
+                                : `${
+                                    state === "failed"
+                                      ? "border-rose-500/75"
+                                      : state === "success"
+                                      ? "border-[#5B8267]/80 dark:border-emerald-500/70"
+                                      : "border-sky-400/80"
+                                  } bg-white dark:bg-[#151f28] shadow-xs hover:shadow-md z-10 ${
+                                    selectedLogId ? "opacity-80 hover:opacity-100" : ""
+                                  }`
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
+                                  {isCollapsedChunkSummary
+                                    ? JOB_TYPE_LABELS[log.jobType] || log.jobType
+                                    : log.jobLabel ||
+                                      JOB_TYPE_LABELS[log.jobType] ||
+                                      log.jobType}
+                                </span>
+                                {isCollapsedChunkSummary ? (
+                                  <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 shrink-0">
+                                    <Layers className="w-2.5 h-2.5" />
+                                    <span>{translationLogs.length} sub</span>
+                                    <ChevronRight className="w-2.5 h-2.5" />
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={`text-[10px] font-mono font-bold shrink-0 px-1.5 py-0.2 rounded ${
+                                      isSelected
+                                        ? "bg-amber-400 text-slate-950"
+                                        : "text-slate-400"
+                                    }`}
+                                  >
+                                    #{log.sequence}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                @{log.serviceName || log.jobType}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-1.5 pt-1">
+                              {state === "success" ? (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                                  <CheckCircle2 className="w-2.5 h-2.5" />
+                                  Thành công
+                                </span>
+                              ) : state === "failed" ? (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400">
+                                  <XCircle className="w-2.5 h-2.5" />
+                                  Thất bại
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-400">
+                                  <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                                  Đang chạy
+                                </span>
+                              )}
+                              <span className="text-[10px] font-mono text-slate-400">
+                                {formatDuration(durationMs)}
                               </span>
                             </div>
-                            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                              @{log.serviceName || log.jobType}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-1.5 pt-1">
-                            {state === "success" ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
-                                <CheckCircle2 className="w-2.5 h-2.5" />
-                                Thành công
-                              </span>
-                            ) : state === "failed" ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400">
-                                <XCircle className="w-2.5 h-2.5" />
-                                Thất bại
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-400">
-                                <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                                Đang chạy
-                              </span>
-                            )}
-                            <span className="text-[10px] font-mono text-slate-400">
-                              {formatDuration(durationMs)}
-                            </span>
-                          </div>
-                        </button>
+                          </button>
+                        </React.Fragment>
                       );
                     })}
                   </div>
