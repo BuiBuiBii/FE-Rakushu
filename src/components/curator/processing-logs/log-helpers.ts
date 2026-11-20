@@ -90,7 +90,7 @@ export const JOB_TYPE_LABELS: Record<ProcessingJobType, string> = {
   LanguageModeration: "Kiểm duyệt ngôn ngữ",
   ContentModeration: "Kiểm duyệt nội dung",
   Transcription: "Tạo phụ đề ASR",
-  Nlp: "Phân tích ngữ pháp NLP",
+  Nlp: "Phân Tích Hình Thái Học",
   Translation: "Dịch nghĩa",
   LearningUnitMatching: "Khớp đơn vị học liệu",
   ShadowingAudioClip: "Cắt âm thanh Shadowing",
@@ -98,6 +98,20 @@ export const JOB_TYPE_LABELS: Record<ProcessingJobType, string> = {
   PronunciationAssessment: "Chấm điểm phát âm",
   PitchAssessment: "Đánh giá ngữ điệu Pitch",
 };
+
+export function formatJobDisplayLabel(
+  log: Pick<ProcessingJobLogDetail, "jobType" | "jobLabel">
+): string {
+  const raw = log.jobLabel?.trim();
+  if (!raw) {
+    return JOB_TYPE_LABELS[log.jobType] || log.jobType;
+  }
+
+  return raw
+    .replace(/Phân tích ngữ pháp NLP/gi, "Phân Tích Hình Thái Học")
+    .replace(/\bchunks?\b/gi, "Phân đoạn")
+    .replace(/\bsegments?\b/gi, "hội thoại");
+}
 
 export const TARGET_TYPE_LABELS: Record<ProcessingJobTargetType, string> = {
   Video: "Video bài học",

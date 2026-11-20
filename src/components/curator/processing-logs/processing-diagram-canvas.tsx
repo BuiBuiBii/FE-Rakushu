@@ -700,7 +700,7 @@ export function ProcessingDiagramCanvas({
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#5B8267] dark:text-emerald-400">
                             <Layers className="w-3 h-3" />
                             <span>
-                              Nhóm Dịch nghĩa ({translationLogs.length} sub-jobs)
+                              Nhóm Dịch nghĩa ({translationLogs.length} phân đoạn)
                             </span>
                           </span>
                           <button
@@ -793,9 +793,9 @@ export function ProcessingDiagramCanvas({
                             }}
                             title={
                               isCollapsedChunkSummary
-                                ? `Nhóm gồm ${translationLogs.length} sub-jobs Dịch nghĩa — Bấm để mở rộng`
+                                ? `Nhóm gồm ${translationLogs.length} phân đoạn Dịch nghĩa — Bấm để mở rộng`
                                 : isExpandedChunkNode
-                                  ? "Bấm để xem chi tiết chunk; bấm lần nữa hoặc bấm Gom lại để thu gọn"
+                                  ? "Bấm để xem chi tiết phân đoạn; bấm lần nữa hoặc bấm Gom lại để thu gọn"
                                   : undefined
                             }
                             className={`absolute text-left rounded-xl border-2 px-3 py-2 flex flex-col justify-between transition-all cursor-pointer ${
@@ -815,16 +815,12 @@ export function ProcessingDiagramCanvas({
                             <div className="min-w-0">
                               <div className="flex items-center justify-between gap-1.5">
                                 <span className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
-                                  {isCollapsedChunkSummary
-                                    ? JOB_TYPE_LABELS[log.jobType] || log.jobType
-                                    : log.jobLabel ||
-                                      JOB_TYPE_LABELS[log.jobType] ||
-                                      log.jobType}
+                                  {JOB_TYPE_LABELS[log.jobType] || log.jobType}
                                 </span>
                                 {isCollapsedChunkSummary ? (
                                   <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 shrink-0">
                                     <Layers className="w-2.5 h-2.5" />
-                                    <span>{translationLogs.length} sub</span>
+                                    <span>{translationLogs.length} phân đoạn</span>
                                     <ChevronRight className="w-2.5 h-2.5" />
                                   </span>
                                 ) : (
@@ -943,7 +939,7 @@ export function ProcessingDiagramCanvas({
                           <div className="col-span-4 min-w-0">
                             <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                               #{log.sequence}{" "}
-                              {log.jobLabel || JOB_TYPE_LABELS[log.jobType] || log.jobType}
+                              {JOB_TYPE_LABELS[log.jobType] || log.jobType}
                             </div>
                             <div className="text-[10px] font-mono text-slate-400 truncate">
                               {log.serviceName || log.jobType}

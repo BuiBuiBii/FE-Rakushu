@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Database,
   Download,
   FileCode2,
   ListChecks,
@@ -20,6 +21,7 @@ import { ProcessingJobLogDetail } from "@/types/processing-job-log";
 import {
   formatBytesApprox,
   formatDuration,
+  formatJobDisplayLabel,
   formatLogTimestamp,
   formatMaybeJson,
   getDurationMs,
@@ -27,6 +29,7 @@ import {
   JOB_TYPE_LABELS,
   TARGET_TYPE_LABELS,
 } from "./log-helpers";
+import { StructuredPayloadViewer } from "./structured-payload-viewer";
 
 interface ProcessingLogPanelProps {
   logs: ProcessingJobLogDetail[];
@@ -129,6 +132,7 @@ export function ProcessingLogPanel({
 }: ProcessingLogPanelProps) {
   const [localSearch, setLocalSearch] = useState("");
   const [stateFilter, setStateFilter] = useState<"all" | "success" | "failed" | "running">("all");
+  const [payloadViewMode, setPayloadViewMode] = useState<"data" | "raw">("data");
   const [copiedField, setCopiedField] = useState<"input" | "output" | null>(null);
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
 
@@ -137,13 +141,15 @@ export function ProcessingLogPanel({
   }, [selectedLog?.id]);
 
   const formattedInput = useMemo(
-    () => formatMaybeJson(selectedLog?.input),
-    [selectedLog?.input]
+    () =>
+      payloadViewMode === "raw" ? formatMaybeJson(selectedLog?.input) : "",
+    [selectedLog?.input, payloadViewMode]
   );
 
   const formattedOutput = useMemo(
-    () => formatMaybeJson(selectedLog?.output),
-    [selectedLog?.output]
+    () =>
+      payloadViewMode === "raw" ? formatMaybeJson(selectedLog?.output) : "",
+    [selectedLog?.output, payloadViewMode]
   );
 
   const handleCopyPayload = (field: "input" | "output", raw?: string | null) => {
@@ -405,7 +411,7 @@ export function ProcessingLogPanel({
                         </td>
                         <td className="py-2.5 px-2 align-middle min-w-0 max-w-[180px]">
                           <div className="font-bold text-slate-900 dark:text-white truncate">
-                            {log.jobLabel || JOB_TYPE_LABELS[log.jobType] || log.jobType}
+                            {JOB_TYPE_LABELS[log.jobType] || log.jobType}
                           </div>
                           <div className="text-[10px] font-mono text-slate-400 truncate">
                             {log.serviceName || log.jobType}
@@ -485,8 +491,7 @@ export function ProcessingLogPanel({
                       <div>
                         <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                           #{selectedLog.sequence} ·{" "}
-                          {selectedLog.jobLabel ||
-                            JOB_TYPE_LABELS[selectedLog.jobType] ||
+                          {JOB_TYPE_LABELS[selectedLog.jobType] ||
                             selectedLog.jobType}
                         </h3>
                         <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
@@ -528,6 +533,14 @@ export function ProcessingLogPanel({
                         </span>
                       </div>
                       <div className="sm:col-span-2 text-slate-600 dark:text-slate-300">
+                        <span className="text-slate-400">Job Label: </span>
+                        <span className="font-mono font-semibold break-all">
+                          {selectedLog.jobLabel
+                            ? formatJobDisplayLabel(selectedLog)
+                            : "—"}
+                        </span>
+                      </div>
+                      <div className="sm:col-span-2 text-slate-600 dark:text-slate-300">
                         <span className="text-slate-400">Đối tượng: </span>
                         <span className="font-semibold">
                           {TARGET_TYPE_LABELS[selectedLog.targetType] ||
@@ -546,6 +559,39 @@ export function ProcessingLogPanel({
                           {formatLogTimestamp(selectedLog.endAt)}
                         </span>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Payload View Mode Switcher: Dữ liệu | Raw JSON */}
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      Nội dung Input / Output
+                    </span>
+                    <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setPayloadViewMode("data")}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          payloadViewMode === "data"
+                            ? "bg-[#5B8267] text-white shadow-2xs"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        <Database className="w-3 h-3" />
+                        <span>Dữ liệu</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayloadViewMode("raw")}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          payloadViewMode === "raw"
+                            ? "bg-[#5B8267] text-white shadow-2xs"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        <FileCode2 className="w-3 h-3" />
+                        <span>Raw JSON</span>
+                      </button>
                     </div>
                   </div>
 
@@ -568,7 +614,10 @@ export function ProcessingLogPanel({
                           <button
                             type="button"
                             onClick={() =>
-                              handleCopyPayload("input", formattedInput || selectedLog.input)
+                              handleCopyPayload(
+                                "input",
+                                formattedInput || formatMaybeJson(selectedLog.input)
+                              )
                             }
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267]/50 transition-colors cursor-pointer"
                             title="Sao chép toàn bộ Input"
@@ -590,7 +639,7 @@ export function ProcessingLogPanel({
                             onClick={() =>
                               handleDownloadPayload(
                                 "input",
-                                formattedInput || selectedLog.input,
+                                formattedInput || formatMaybeJson(selectedLog.input),
                                 selectedLog
                               )
                             }
@@ -603,11 +652,22 @@ export function ProcessingLogPanel({
                         </div>
                       )}
                     </div>
-                    <VirtualPayloadViewer
-                      text={formattedInput}
-                      emptyLabel="(Không có dữ liệu Input)"
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-mono text-slate-700 dark:text-slate-200 overflow-auto max-h-56"
-                    />
+                    {payloadViewMode === "data" ? (
+                      <StructuredPayloadViewer
+                        raw={selectedLog.input}
+                        emptyLabel="(Không có dữ liệu Input)"
+                        segmentStartIndex={(() => {
+                          const m = selectedLog.jobLabel?.match(/segment\s+(\d+)/i);
+                          return m ? parseInt(m[1], 10) || 1 : 1;
+                        })()}
+                      />
+                    ) : (
+                      <VirtualPayloadViewer
+                        text={formattedInput}
+                        emptyLabel="(Không có dữ liệu Input)"
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-mono text-slate-700 dark:text-slate-200 overflow-auto max-h-56"
+                      />
+                    )}
                   </div>
 
                   {/* Output / Error Payload */}
@@ -629,7 +689,10 @@ export function ProcessingLogPanel({
                           <button
                             type="button"
                             onClick={() =>
-                              handleCopyPayload("output", formattedOutput || selectedLog.output)
+                              handleCopyPayload(
+                                "output",
+                                formattedOutput || formatMaybeJson(selectedLog.output)
+                              )
                             }
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267]/50 transition-colors cursor-pointer"
                             title="Sao chép toàn bộ Output"
@@ -651,7 +714,7 @@ export function ProcessingLogPanel({
                             onClick={() =>
                               handleDownloadPayload(
                                 "output",
-                                formattedOutput || selectedLog.output,
+                                formattedOutput || formatMaybeJson(selectedLog.output),
                                 selectedLog
                               )
                             }
@@ -664,15 +727,27 @@ export function ProcessingLogPanel({
                         </div>
                       )}
                     </div>
-                    <VirtualPayloadViewer
-                      text={formattedOutput}
-                      emptyLabel="(Không có dữ liệu Output)"
-                      className={`rounded-xl border text-[11px] font-mono overflow-auto max-h-56 ${
-                        state === "failed"
-                          ? "border-rose-300/70 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
-                          : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200"
-                      }`}
-                    />
+                    {payloadViewMode === "data" ? (
+                      <StructuredPayloadViewer
+                        raw={selectedLog.output}
+                        emptyLabel="(Không có dữ liệu Output)"
+                        isFailed={state === "failed"}
+                        segmentStartIndex={(() => {
+                          const m = selectedLog.jobLabel?.match(/segment\s+(\d+)/i);
+                          return m ? parseInt(m[1], 10) || 1 : 1;
+                        })()}
+                      />
+                    ) : (
+                      <VirtualPayloadViewer
+                        text={formattedOutput}
+                        emptyLabel="(Không có dữ liệu Output)"
+                        className={`rounded-xl border text-[11px] font-mono overflow-auto max-h-56 ${
+                          state === "failed"
+                            ? "border-rose-300/70 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
+                            : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200"
+                        }`}
+                      />
+                    )}
                   </div>
                 </>
               );

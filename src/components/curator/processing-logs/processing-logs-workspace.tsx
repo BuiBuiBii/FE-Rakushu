@@ -3,35 +3,51 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   AlertTriangle,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Cpu,
   Film,
   GripVertical,
   Home,
+  Layers,
   RotateCcw,
   Search,
+  Users,
   X,
 } from "lucide-react";
-import { processingJobLogApi, videoApi } from "@/api";
+import {
+  processingJobLogApi,
+  shadowingApi,
+  shadowingAttemptApi,
+  shadowingSessionApi,
+  videoApi,
+} from "@/api";
 import {
   GetProcessingJobLogsParams,
   ProcessingJobLogDetail,
   ProcessingJobTargetType,
   ProcessingJobType,
 } from "@/types/processing-job-log";
+import { ShadowingMaterialDto } from "@/types/shadowing";
+import { ShadowingSessionDto } from "@/types/shadowing-session";
+import { AttemptDetailDto, AttemptSummaryDto } from "@/types/shadowing-attempt";
 import { LearnerVideoItem } from "@/types/video-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { ProcessingDiagramCanvas } from "@/components/curator/processing-logs/processing-diagram-canvas";
 import { ProcessingLogPanel } from "@/components/curator/processing-logs/processing-log-panel";
 import { ProcessingVideoDirectory } from "@/components/curator/processing-logs/processing-video-directory";
 import {
+  CustomFilterOption,
+  CustomFilterSelect,
+} from "@/components/curator/processing-logs/custom-filter-select";
+import {
   JOB_TYPE_LABELS,
   JOB_TYPES_BY_TARGET_TYPE,
   PROCESSING_JOB_TYPES,
-  PROCESSING_TARGET_TYPES,
   TARGET_TYPE_LABELS,
 } from "@/components/curator/processing-logs/log-helpers";
 
@@ -90,6 +106,7 @@ export function ProcessingLogsWorkspace({
   const [debouncedVideoSearch, setDebouncedVideoSearch] = useState<string>("");
   const [pinnedTargetId, setPinnedTargetId] = useState<string | null>(null);
   const [pinnedVideoTitle, setPinnedVideoTitle] = useState<string | null>(null);
+  const [manualTargetId, setManualTargetId] = useState<string | null>(null);
   const [videoOwnerFilter, setVideoOwnerFilter] =
     useState<VideoOwnerFilter>("all");
   const [videosById, setVideosById] = useState<
@@ -107,6 +124,32 @@ export function ProcessingLogsWorkspace({
   const [statusFilter, setStatusFilter] = useState<
     "all" | "success" | "failed"
   >("all");
+
+  // Level Drill-down State: Material & Assessment (ShadowingAttemptDetail)
+  const [materials, setMaterials] = useState<ShadowingMaterialDto[]>([]);
+  const [isLoadingMaterials, setIsLoadingMaterials] = useState<boolean>(false);
+  const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(
+    null
+  );
+
+  const [sessions, setSessions] = useState<ShadowingSessionDto[]>([]);
+  const [isLoadingSessions, setIsLoadingSessions] = useState<boolean>(false);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
+    null
+  );
+
+  const [attempts, setAttempts] = useState<AttemptSummaryDto[]>([]);
+  const [isLoadingAttempts, setIsLoadingAttempts] = useState<boolean>(false);
+  const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(
+    null
+  );
+
+  const [attemptDetails, setAttemptDetails] = useState<AttemptDetailDto[]>([]);
+  const [isLoadingAttemptDetails, setIsLoadingAttemptDetails] =
+    useState<boolean>(false);
+  const [selectedAttemptDetailId, setSelectedAttemptDetailId] = useState<
+    string | null
+  >(null);
 
   // Selection & Right Drawer State
   const [selectedLogId, setSelectedLogId] = useState<string | null>(null);
@@ -126,8 +169,25 @@ export function ProcessingLogsWorkspace({
   const showVideoSidebar =
     targetTypeFilter === "" || targetTypeFilter === "Video";
 
+  const effectiveTargetId = useMemo(() => {
+    if (manualTargetId) return manualTargetId;
+    if (targetTypeFilter === "ShadowingMaterial") {
+      return selectedMaterialId;
+    }
+    if (targetTypeFilter === "ShadowingAttemptDetail") {
+      return selectedAttemptDetailId;
+    }
+    return pinnedTargetId;
+  }, [
+    manualTargetId,
+    targetTypeFilter,
+    selectedMaterialId,
+    selectedAttemptDetailId,
+    pinnedTargetId,
+  ]);
+
   const hasRequiredFilters =
-    Boolean(pinnedTargetId) ||
+    Boolean(effectiveTargetId) ||
     (Boolean(targetTypeFilter) && Boolean(jobTypeFilter));
 
   const fetchLogs = useCallback(async () => {
@@ -148,17 +208,31 @@ export function ProcessingLogsWorkspace({
       if (statusFilter === "success") baseParams.isSuccess = true;
       if (statusFilter === "failed") baseParams.isFailed = true;
 
-      if (pinnedTargetId) {
+      if (effectiveTargetId) {
         const data = await processingJobLogApi.getProcessingJobLogs({
           ...baseParams,
-          targetId: pinnedTargetId,
+          targetId: effectiveTargetId,
         });
         setLogs([...data].sort((a, b) => a.sequence - b.sequence));
         return;
       }
 
+      // Khi đã chọn một Video cụ thể nhưng chuyển sang cấp Material / Assessment
+      // mà video đó chưa có Material hoặc AttemptDetail nào -> không được fallback sang lấy log toàn cục của video khác
+      if (
+        pinnedTargetId &&
+        (targetTypeFilter === "ShadowingMaterial" ||
+          targetTypeFilter === "ShadowingAttemptDetail")
+      ) {
+        setLogs([]);
+        return;
+      }
+
       const trimmedSearch = debouncedVideoSearch.trim();
-      if (trimmedSearch) {
+      if (
+        trimmedSearch &&
+        (targetTypeFilter === "" || targetTypeFilter === "Video")
+      ) {
         if (UUID_REGEX.test(trimmedSearch)) {
           const data = await processingJobLogApi.getProcessingJobLogs({
             ...baseParams,
@@ -238,6 +312,7 @@ export function ProcessingLogsWorkspace({
     }
   }, [
     hasRequiredFilters,
+    effectiveTargetId,
     pinnedTargetId,
     debouncedVideoSearch,
     videoOwnerFilter,
@@ -254,14 +329,25 @@ export function ProcessingLogsWorkspace({
     const jobTypeParam = searchParams.get("jobType")?.trim() ?? "";
 
     if (targetIdParam) {
-      setPinnedTargetId(targetIdParam);
-      setVideoSearchQuery(targetIdParam);
-      setDebouncedVideoSearch(targetIdParam);
       setIsVideoListCollapsed(true);
       setRightSubTab("detail");
       preferFailedSelectionRef.current = true;
 
-      if (!targetTypeParam || targetTypeParam === "Video") {
+      if (targetTypeParam === "ShadowingMaterial") {
+        setSelectedMaterialId(targetIdParam);
+        setManualTargetId(targetIdParam);
+        setVideoSearchQuery(targetIdParam);
+        setDebouncedVideoSearch(targetIdParam);
+      } else if (targetTypeParam === "ShadowingAttemptDetail") {
+        setSelectedAttemptDetailId(targetIdParam);
+        setManualTargetId(targetIdParam);
+        setVideoSearchQuery(targetIdParam);
+        setDebouncedVideoSearch(targetIdParam);
+      } else {
+        setPinnedTargetId(targetIdParam);
+        setVideoSearchQuery(targetIdParam);
+        setDebouncedVideoSearch(targetIdParam);
+
         videoApi
           .getVideoById(targetIdParam)
           .then((res) => {
@@ -303,6 +389,160 @@ export function ProcessingLogsWorkspace({
       isCancelled = true;
     };
   }, []);
+
+  // Load Shadowing Materials for the pinned Video when Material or Assessment level is active
+  useEffect(() => {
+    if (
+      targetTypeFilter !== "ShadowingMaterial" &&
+      targetTypeFilter !== "ShadowingAttemptDetail"
+    ) {
+      return;
+    }
+
+    if (!pinnedTargetId) {
+      setMaterials([]);
+      return;
+    }
+
+    let isCancelled = false;
+    setIsLoadingMaterials(true);
+    shadowingApi
+      .getShadowingMaterials(pinnedTargetId, { pageNumber: 1, pageSize: 50 })
+      .then((res) => {
+        if (isCancelled) return;
+        const items = Array.isArray(res?.items) ? res.items : [];
+        setMaterials(items);
+        setSelectedMaterialId((prev) => {
+          if (prev && items.some((m) => m.id === prev)) return prev;
+          return items[0]?.id ?? null;
+        });
+      })
+      .catch(() => {
+        if (isCancelled) return;
+        setMaterials([]);
+      })
+      .finally(() => {
+        if (!isCancelled) setIsLoadingMaterials(false);
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [targetTypeFilter, pinnedTargetId]);
+
+  // Load Shadowing Sessions when Assessment level is active
+  useEffect(() => {
+    if (targetTypeFilter !== "ShadowingAttemptDetail") return;
+
+    let isCancelled = false;
+    setIsLoadingSessions(true);
+    shadowingSessionApi
+      .getAllShadowingSessions({ pageNumber: 1, pageSize: 50 })
+      .then((res) => {
+        if (isCancelled) return;
+        const allItems = Array.isArray(res?.items) ? res.items : [];
+        const scoped = pinnedTargetId
+          ? allItems.filter((s) => s.material?.video?.id === pinnedTargetId)
+          : allItems;
+        setSessions(scoped);
+        setSelectedSessionId((prev) => {
+          if (prev && scoped.some((s) => s.id === prev)) return prev;
+          return scoped[0]?.id ?? null;
+        });
+      })
+      .catch(() => {
+        if (isCancelled) return;
+        setSessions([]);
+      })
+      .finally(() => {
+        if (!isCancelled) setIsLoadingSessions(false);
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [targetTypeFilter, pinnedTargetId]);
+
+  // Load Attempts for the selected Shadowing Session
+  useEffect(() => {
+    if (targetTypeFilter !== "ShadowingAttemptDetail" || !selectedSessionId) {
+      setAttempts([]);
+      setSelectedAttemptId(null);
+      return;
+    }
+
+    let isCancelled = false;
+    setIsLoadingAttempts(true);
+    shadowingAttemptApi
+      .getShadowingAttempts(selectedSessionId)
+      .then((res) => {
+        if (isCancelled) return;
+        const list = Array.isArray(res?.attempts) ? res.attempts : [];
+        setAttempts(list);
+        setSelectedAttemptId((prev) => {
+          if (prev && list.some((a) => a.id === prev)) return prev;
+          return (
+            list.find((a) => a.status !== "Cancelled")?.id ??
+            list[0]?.id ??
+            null
+          );
+        });
+      })
+      .catch(() => {
+        if (isCancelled) return;
+        setAttempts([]);
+        setSelectedAttemptId(null);
+      })
+      .finally(() => {
+        if (!isCancelled) setIsLoadingAttempts(false);
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [targetTypeFilter, selectedSessionId]);
+
+  // Load Attempt Details (ShadowingAttemptDetail targetIds) for the selected Attempt
+  useEffect(() => {
+    if (
+      targetTypeFilter !== "ShadowingAttemptDetail" ||
+      !selectedSessionId ||
+      !selectedAttemptId
+    ) {
+      setAttemptDetails([]);
+      return;
+    }
+
+    let isCancelled = false;
+    setIsLoadingAttemptDetails(true);
+    shadowingAttemptApi
+      .getShadowingAttempt(selectedSessionId, selectedAttemptId, {
+        pageNumber: 1,
+        pageSize: 50,
+      })
+      .then((res) => {
+        if (isCancelled) return;
+        const list = Array.isArray(res?.details?.items)
+          ? res.details.items
+          : [];
+        setAttemptDetails(list);
+        setSelectedAttemptDetailId((prev) => {
+          if (prev && list.some((d) => d.id === prev)) return prev;
+          return list.find((d) => !d.isSkipped)?.id ?? list[0]?.id ?? null;
+        });
+      })
+      .catch(() => {
+        if (isCancelled) return;
+        setAttemptDetails([]);
+      })
+      .finally(() => {
+        if (!isCancelled) setIsLoadingAttemptDetails(false);
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [targetTypeFilter, selectedSessionId, selectedAttemptId]);
 
   // Debounce video search text input
   useEffect(() => {
@@ -482,6 +722,9 @@ export function ProcessingLogsWorkspace({
 
   const hasActiveFilters =
     Boolean(pinnedTargetId) ||
+    Boolean(manualTargetId) ||
+    Boolean(selectedMaterialId) ||
+    Boolean(selectedAttemptDetailId) ||
     Boolean(videoSearchQuery.trim()) ||
     videoOwnerFilter !== "all" ||
     Boolean(targetTypeFilter) ||
@@ -500,6 +743,7 @@ export function ProcessingLogsWorkspace({
     nextTargetType: ProcessingJobTargetType | ""
   ) => {
     setTargetTypeFilter(nextTargetType);
+    setManualTargetId(null);
     if (
       nextTargetType &&
       nextTargetType !== "Video" &&
@@ -514,6 +758,9 @@ export function ProcessingLogsWorkspace({
     ) {
       setJobTypeFilter("");
     }
+    if (nextTargetType && nextTargetType !== "Video") {
+      setIsVideoListCollapsed(true);
+    }
   };
 
   const handleVideoOwnerChange = (nextOwner: VideoOwnerFilter) => {
@@ -527,9 +774,18 @@ export function ProcessingLogsWorkspace({
     (videoId: string, videoTitle: string) => {
       setPinnedTargetId(videoId);
       setPinnedVideoTitle(videoTitle);
+      setManualTargetId(null);
+      setSelectedMaterialId(null);
+      setSelectedSessionId(null);
+      setSelectedAttemptId(null);
+      setSelectedAttemptDetailId(null);
       setVideoSearchQuery(videoTitle);
       setDebouncedVideoSearch(videoTitle);
-      setTargetTypeFilter("Video");
+      setTargetTypeFilter((prev) =>
+        prev === "ShadowingMaterial" || prev === "ShadowingAttemptDetail"
+          ? prev
+          : "Video"
+      );
       setIsVideoListCollapsed(true);
       setRightSubTab("detail");
       preferFailedSelectionRef.current = true;
@@ -553,6 +809,11 @@ export function ProcessingLogsWorkspace({
     setDebouncedVideoSearch("");
     setPinnedTargetId(null);
     setPinnedVideoTitle(null);
+    setManualTargetId(null);
+    setSelectedMaterialId(null);
+    setSelectedSessionId(null);
+    setSelectedAttemptId(null);
+    setSelectedAttemptDetailId(null);
   };
 
   const resetFilters = () => {
@@ -560,6 +821,11 @@ export function ProcessingLogsWorkspace({
     setDebouncedVideoSearch("");
     setPinnedTargetId(null);
     setPinnedVideoTitle(null);
+    setManualTargetId(null);
+    setSelectedMaterialId(null);
+    setSelectedSessionId(null);
+    setSelectedAttemptId(null);
+    setSelectedAttemptDetailId(null);
     setVideoOwnerFilter("all");
     setTargetTypeFilter("");
     setJobTypeFilter("");
@@ -569,6 +835,149 @@ export function ProcessingLogsWorkspace({
 
   const isVideoOwnerDisabled =
     Boolean(targetTypeFilter) && targetTypeFilter !== "Video";
+
+  const videoOwnerOptions = useMemo<CustomFilterOption[]>(
+    () => [
+      { value: "all", label: "Tất cả nguồn video" },
+      {
+        value: "learner",
+        label: "Video của Learner",
+        description: "Video do học viên tải lên",
+      },
+      {
+        value: "curator",
+        label: "Video của Curator",
+        description: "Video bài học do Curator quản lý",
+      },
+    ],
+    []
+  );
+
+  const targetTypeOptions = useMemo<CustomFilterOption[]>(
+    () => [
+      { value: "", label: "Chọn đối tượng" },
+      {
+        value: "Video",
+        label: TARGET_TYPE_LABELS.Video,
+        badge: "Video",
+        description: "Pipeline xử lý video gốc",
+      },
+      {
+        value: "ShadowingMaterial",
+        label: TARGET_TYPE_LABELS.ShadowingMaterial,
+        badge: "Material",
+        description: "Cắt âm thanh & chuẩn hóa học liệu",
+      },
+      {
+        value: "ShadowingAttemptDetail",
+        label: TARGET_TYPE_LABELS.ShadowingAttemptDetail,
+        badge: "Assessment",
+        description: "Chấm điểm phát âm & ngữ điệu Pitch",
+      },
+    ],
+    []
+  );
+
+  const jobTypeOptions = useMemo<CustomFilterOption[]>(
+    () => [
+      { value: "", label: "Tất cả loại tiến trình" },
+      ...availableJobTypes.map((jobType) => ({
+        value: jobType,
+        label: JOB_TYPE_LABELS[jobType],
+      })),
+    ],
+    [availableJobTypes]
+  );
+
+  const statusOptions = useMemo<CustomFilterOption[]>(
+    () => [
+      { value: "all", label: "Mọi kết quả" },
+      {
+        value: "success",
+        label: "Thành công",
+        dotClassName: "bg-emerald-500",
+      },
+      {
+        value: "failed",
+        label: "Thất bại",
+        dotClassName: "bg-rose-500",
+      },
+    ],
+    []
+  );
+
+  const materialOptions = useMemo<CustomFilterOption[]>(
+    () =>
+      materials.map((m, idx) => ({
+        value: m.id,
+        label: m.name?.trim() || `Material #${idx + 1}`,
+        badge: `v${m.version} · ${m.status || "—"}`,
+        description: `ID: ${m.id.slice(0, 8)}...`,
+        dotClassName:
+          m.status === "Ready"
+            ? "bg-emerald-500"
+            : m.status === "Failed"
+              ? "bg-rose-500"
+              : "bg-sky-500",
+      })),
+    [materials]
+  );
+
+  const sessionOptions = useMemo<CustomFilterOption[]>(
+    () =>
+      sessions.map((s, idx) => ({
+        value: s.id,
+        label:
+          s.title?.trim() ||
+          s.material?.name?.trim() ||
+          `Phiên #${idx + 1}`,
+        badge: s.status,
+        description: `${s.host?.fullName || s.host?.email || "Host"} · ${
+          s.material?.video?.title || "Video"
+        }`,
+      })),
+    [sessions]
+  );
+
+  const attemptOptions = useMemo<CustomFilterOption[]>(
+    () =>
+      attempts.map((a, idx) => ({
+        value: a.id,
+        label: `Lượt luyện #${idx + 1}`,
+        badge: a.status,
+        description: new Date(a.startedAt).toLocaleString("vi-VN"),
+        dotClassName:
+          a.status === "Assessed" || a.status === "Completed"
+            ? "bg-emerald-500"
+            : a.status === "Cancelled"
+              ? "bg-rose-500"
+              : "bg-sky-500",
+      })),
+    [attempts]
+  );
+
+  const attemptDetailOptions = useMemo<CustomFilterOption[]>(
+    () =>
+      attemptDetails.map((d, idx) => ({
+        value: d.id,
+        label: `Câu #${idx + 1}${d.isSkipped ? " (Đã bỏ qua)" : ""}`,
+        badge: d.durationMs ? `${(d.durationMs / 1000).toFixed(1)}s` : "—",
+        description: `ID: ${d.id.slice(0, 8)}...`,
+        dotClassName: d.isSkipped ? "bg-slate-400" : "bg-[#5B8267]",
+      })),
+    [attemptDetails]
+  );
+
+  const searchPlaceholder =
+    targetTypeFilter === "ShadowingMaterial"
+      ? "Tìm tên video hoặc dán mã Material (UUID)..."
+      : targetTypeFilter === "ShadowingAttemptDetail"
+        ? "Tìm tên video hoặc dán mã Attempt Detail (UUID)..."
+        : "Tìm theo tên video hoặc dán mã đối tượng (UUID)...";
+
+  const showLevelDrilldownBar =
+    targetTypeFilter === "ShadowingMaterial" ||
+    targetTypeFilter === "ShadowingAttemptDetail";
 
   return (
     <div className="w-full space-y-4 pb-6">
@@ -590,11 +999,11 @@ export function ProcessingLogsWorkspace({
         </span>
       </nav>
 
-      {/* API Query Filter Bar + Top Collapsible Video Directory */}
-      <div className="bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs">
+      {/* API Query Filter Bar + Level Drill-down + Top Collapsible Video Directory */}
+      <div className="bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs space-y-2.5">
         <div className="flex flex-col lg:flex-row lg:items-center gap-2">
-          {/* Video Title / targetId Search Input with inline Danh sách Video trigger */}
-          <div className="flex-1 min-w-[260px] flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] pl-3 pr-1.5 py-1 focus-within:ring-2 focus-within:ring-[#5B8267]/30 focus-within:border-[#5B8267]">
+          {/* Custom Search Input with inline Danh sách Video trigger */}
+          <div className="flex-1 min-w-[260px] flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-[#0e161e] pl-3 pr-1.5 py-1 transition-all focus-within:ring-2 focus-within:ring-[#5B8267]/25 focus-within:border-[#5B8267] focus-within:bg-white dark:focus-within:bg-[#0e161e]">
             <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-2 pointer-events-none" />
             <input
               type="text"
@@ -607,25 +1016,37 @@ export function ProcessingLogsWorkspace({
                 if (!trimmed) {
                   setPinnedTargetId(null);
                   setPinnedVideoTitle(null);
+                  setManualTargetId(null);
                 } else if (UUID_REGEX.test(trimmed)) {
-                  setPinnedTargetId(trimmed);
-                  setPinnedVideoTitle(null);
+                  if (
+                    targetTypeFilter === "ShadowingMaterial" ||
+                    targetTypeFilter === "ShadowingAttemptDetail"
+                  ) {
+                    setManualTargetId(trimmed);
+                  } else {
+                    setPinnedTargetId(trimmed);
+                    setPinnedVideoTitle(null);
+                    setManualTargetId(null);
+                  }
                   setIsVideoListCollapsed(true);
-                } else if (pinnedVideoTitle && val !== pinnedVideoTitle) {
-                  setPinnedTargetId(null);
-                  setPinnedVideoTitle(null);
-                  if (showVideoSidebar) setIsVideoListCollapsed(false);
-                } else if (pinnedTargetId && val !== pinnedTargetId) {
-                  setPinnedTargetId(null);
-                  if (showVideoSidebar) setIsVideoListCollapsed(false);
-                } else if (showVideoSidebar && !jobTypeFilter) {
-                  setIsVideoListCollapsed(false);
+                } else {
+                  setManualTargetId(null);
+                  if (pinnedVideoTitle && val !== pinnedVideoTitle) {
+                    setPinnedTargetId(null);
+                    setPinnedVideoTitle(null);
+                    if (showVideoSidebar) setIsVideoListCollapsed(false);
+                  } else if (pinnedTargetId && val !== pinnedTargetId) {
+                    setPinnedTargetId(null);
+                    if (showVideoSidebar) setIsVideoListCollapsed(false);
+                  } else if (showVideoSidebar && !jobTypeFilter) {
+                    setIsVideoListCollapsed(false);
+                  }
                 }
               }}
-              placeholder="Lọc theo tên video hoặc mã đối tượng..."
-              className="flex-1 min-w-0 bg-transparent py-1 text-xs text-slate-800 dark:text-slate-100 focus:outline-none"
+              placeholder={searchPlaceholder}
+              className="flex-1 min-w-0 bg-transparent py-1 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
             />
-            {(videoSearchQuery || pinnedTargetId) && (
+            {(videoSearchQuery || pinnedTargetId || manualTargetId) && (
               <button
                 type="button"
                 onClick={handleClearSearch}
@@ -636,122 +1057,104 @@ export function ProcessingLogsWorkspace({
               </button>
             )}
 
-            {showVideoSidebar && (
-              <>
-                <span className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1.5 shrink-0" />
-                <button
-                  type="button"
-                  onClick={() => setIsVideoListCollapsed((prev) => !prev)}
-                  className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                    !isVideoListCollapsed
-                      ? "bg-[#5B8267] text-white shadow-2xs"
-                      : "bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/60 hover:text-[#5B8267]"
-                  }`}
-                  title={
-                    isVideoListCollapsed
-                      ? "Mở danh sách video"
-                      : "Thu gọn danh sách video"
-                  }
-                >
-                  <Film className="w-3 h-3 shrink-0" />
-                  <span>Danh sách Video</span>
-                  {videoTotalCount !== null && (
-                    <span
-                      className={`text-[10px] font-mono px-1 rounded ${
-                        !isVideoListCollapsed
-                          ? "bg-white/20 text-white"
-                          : "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
-                      }`}
-                    >
-                      {videoTotalCount}
-                    </span>
-                  )}
-                  {isVideoListCollapsed ? (
-                    <ChevronDown className="w-3 h-3 opacity-80" />
-                  ) : (
-                    <ChevronUp className="w-3 h-3 opacity-80" />
-                  )}
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Video Owner Filter: All / Learner / Curator */}
-          <div className="w-full lg:w-[155px] shrink-0">
-            <select
-              value={videoOwnerFilter}
-              disabled={isVideoOwnerDisabled}
-              onChange={(e) =>
-                handleVideoOwnerChange(e.target.value as VideoOwnerFilter)
-              }
-              title="Lọc theo nguồn video của Learner hoặc Curator"
-              className={`w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 ${
-                isVideoOwnerDisabled
-                  ? "opacity-50 cursor-not-allowed"
-                  : "cursor-pointer"
-              }`}
-            >
-              <option value="all">Tất cả nguồn video</option>
-              <option value="learner">Video của Learner</option>
-              <option value="curator">Video của Curator</option>
-            </select>
-          </div>
-
-          {/* targetType */}
-          <div className="w-full lg:w-[165px] shrink-0">
-            <select
-              value={targetTypeFilter}
-              onChange={(e) =>
-                handleTargetTypeChange(
-                  e.target.value as ProcessingJobTargetType | ""
-                )
-              }
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 cursor-pointer"
-            >
-              <option value="">Chọn loại đối tượng</option>
-              {PROCESSING_TARGET_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {TARGET_TYPE_LABELS[t]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* jobType (Scoped by targetType when selected) */}
-          <div className="w-full lg:w-[185px] shrink-0">
-            <select
-              value={jobTypeFilter}
-              onChange={(e) => {
-                const nextJobType = e.target.value as ProcessingJobType | "";
-                setJobTypeFilter(nextJobType);
-                if (nextJobType) {
-                  setIsVideoListCollapsed(true);
+            <span className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1.5 shrink-0" />
+            <button
+              type="button"
+              onClick={() => {
+                if (!showVideoSidebar) {
+                  handleTargetTypeChange("Video");
+                  setIsVideoListCollapsed(false);
+                } else {
+                  setIsVideoListCollapsed((prev) => !prev);
                 }
               }}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 cursor-pointer"
+              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                showVideoSidebar && !isVideoListCollapsed
+                  ? "bg-[#5B8267] text-white shadow-2xs"
+                  : "bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/60 hover:text-[#5B8267]"
+              }`}
+              title={
+                showVideoSidebar && !isVideoListCollapsed
+                  ? "Thu gọn danh sách video"
+                  : "Mở danh sách video"
+              }
             >
-              <option value="">Chọn loại tiến trình</option>
-              {availableJobTypes.map((jobType) => (
-                <option key={jobType} value={jobType}>
-                  {JOB_TYPE_LABELS[jobType]}
-                </option>
-              ))}
-            </select>
+              <Film className="w-3 h-3 shrink-0" />
+              <span>Danh sách Video</span>
+              {videoTotalCount !== null && (
+                <span
+                  className={`text-[10px] font-mono px-1 rounded ${
+                    showVideoSidebar && !isVideoListCollapsed
+                      ? "bg-white/20 text-white"
+                      : "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
+                  }`}
+                >
+                  {videoTotalCount}
+                </span>
+              )}
+              {showVideoSidebar && !isVideoListCollapsed ? (
+                <ChevronUp className="w-3 h-3 opacity-80" />
+              ) : (
+                <ChevronDown className="w-3 h-3 opacity-80" />
+              )}
+            </button>
           </div>
 
-          {/* isSuccess / isFailed + Reset */}
-          <div className="w-full lg:w-[140px] shrink-0 flex items-center gap-2">
-            <select
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as "all" | "success" | "failed")
+          {/* Custom Video Owner Filter */}
+          <CustomFilterSelect
+            value={videoOwnerFilter}
+            options={videoOwnerOptions}
+            onChange={(val) => handleVideoOwnerChange(val as VideoOwnerFilter)}
+            disabled={isVideoOwnerDisabled}
+            icon={<Users className="w-3.5 h-3.5" />}
+            title="Lọc theo nguồn video của Learner hoặc Curator"
+            className="w-full lg:w-[172px] shrink-0"
+          />
+
+          {/* Custom Target Level Filter */}
+          <CustomFilterSelect
+            value={targetTypeFilter}
+            options={targetTypeOptions}
+            onChange={(val) =>
+              handleTargetTypeChange(val as ProcessingJobTargetType | "")
+            }
+            placeholder="Chọn đối tượng"
+            icon={<Layers className="w-3.5 h-3.5" />}
+            title="Chọn đối tượng: Video, Material hoặc Assessment"
+            className="w-full lg:w-[188px] shrink-0"
+          />
+
+          {/* Custom Job Type Filter */}
+          <CustomFilterSelect
+            value={jobTypeFilter}
+            options={jobTypeOptions}
+            onChange={(val) => {
+              const nextJobType = val as ProcessingJobType | "";
+              setJobTypeFilter(nextJobType);
+              if (nextJobType) {
+                setIsVideoListCollapsed(true);
               }
-              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e161e] px-2.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 cursor-pointer"
-            >
-              <option value="all">Mọi kết quả</option>
-              <option value="success">Thành công</option>
-              <option value="failed">Thất bại</option>
-            </select>
+            }}
+            placeholder="Chọn loại tiến trình"
+            icon={<Cpu className="w-3.5 h-3.5" />}
+            searchable
+            searchPlaceholder="Tìm tiến trình..."
+            className="w-full lg:w-[205px] shrink-0"
+          />
+
+          {/* Custom Status Filter + Reset */}
+          <div className="w-full lg:w-[162px] shrink-0 flex items-center gap-2">
+            <CustomFilterSelect
+              value={statusFilter}
+              options={statusOptions}
+              onChange={(val) =>
+                setStatusFilter(val as "all" | "success" | "failed")
+              }
+              icon={<Activity className="w-3.5 h-3.5" />}
+              menuAlign="right"
+              className="flex-1 min-w-0"
+              menuClassName="w-48"
+            />
 
             {hasActiveFilters && (
               <button
@@ -765,6 +1168,120 @@ export function ProcessingLogsWorkspace({
             )}
           </div>
         </div>
+
+        {/* Context Drill-down Bar for Material or Assessment */}
+        {showLevelDrilldownBar && (
+          <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2.5">
+            {/* Drill-down Pickers for Material or Assessment */}
+            {targetTypeFilter === "ShadowingMaterial" && (
+              <div className="flex flex-wrap items-center gap-2 flex-1 xl:justify-end">
+                {!pinnedTargetId && !manualTargetId ? (
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Chọn một Video hoặc dán mã Material (UUID) để xem log Học
+                    liệu Shadowing.
+                  </span>
+                ) : isLoadingMaterials ? (
+                  <span className="text-[11px] text-slate-400">
+                    Đang tải danh sách Material...
+                  </span>
+                ) : materials.length === 0 ? (
+                  <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                    Video này chưa có Material Shadowing nào.
+                  </span>
+                ) : (
+                  <CustomFilterSelect
+                    value={selectedMaterialId || ""}
+                    options={materialOptions}
+                    onChange={(val) => {
+                      setManualTargetId(null);
+                      setSelectedMaterialId(val);
+                    }}
+                    placeholder="Chọn Material..."
+                    icon={<Layers className="w-3.5 h-3.5" />}
+                    searchable
+                    searchPlaceholder="Tìm Material..."
+                    menuAlign="right"
+                    className="w-full sm:w-72"
+                    menuClassName="w-80"
+                  />
+                )}
+              </div>
+            )}
+
+            {targetTypeFilter === "ShadowingAttemptDetail" && (
+              <div className="flex flex-wrap items-center gap-2 flex-1 xl:justify-end">
+                {isLoadingSessions ? (
+                  <span className="text-[11px] text-slate-400">
+                    Đang tải phiên Shadowing...
+                  </span>
+                ) : sessions.length === 0 && !manualTargetId ? (
+                  <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                    {pinnedTargetId
+                      ? "Video này chưa có phiên Shadowing nào."
+                      : "Chưa có phiên Shadowing nào."}
+                  </span>
+                ) : (
+                  <>
+                    <CustomFilterSelect
+                      value={selectedSessionId || ""}
+                      options={sessionOptions}
+                      onChange={(val) => {
+                        setManualTargetId(null);
+                        setSelectedSessionId(val);
+                      }}
+                      placeholder="Chọn Phiên..."
+                      searchable
+                      searchPlaceholder="Tìm phiên..."
+                      className="w-full sm:w-52"
+                      menuClassName="w-72"
+                    />
+                    <CustomFilterSelect
+                      value={selectedAttemptId || ""}
+                      options={attemptOptions}
+                      onChange={(val) => {
+                        setManualTargetId(null);
+                        setSelectedAttemptId(val);
+                      }}
+                      disabled={isLoadingAttempts || attempts.length === 0}
+                      placeholder={
+                        isLoadingAttempts
+                          ? "Đang tải lượt..."
+                          : attempts.length === 0
+                            ? "Chưa có lượt luyện"
+                            : "Chọn Lượt..."
+                      }
+                      className="w-full sm:w-44"
+                      menuClassName="w-60"
+                    />
+                    <CustomFilterSelect
+                      value={selectedAttemptDetailId || ""}
+                      options={attemptDetailOptions}
+                      onChange={(val) => {
+                        setManualTargetId(null);
+                        setSelectedAttemptDetailId(val);
+                      }}
+                      disabled={
+                        isLoadingAttemptDetails || attemptDetails.length === 0
+                      }
+                      placeholder={
+                        isLoadingAttemptDetails
+                          ? "Đang tải câu..."
+                          : attemptDetails.length === 0
+                            ? "Chưa có câu luyện"
+                            : "Chọn Câu đánh giá..."
+                      }
+                      searchable
+                      searchPlaceholder="Tìm câu..."
+                      menuAlign="right"
+                      className="w-full sm:w-48"
+                      menuClassName="w-64"
+                    />
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Collapsible Video List (thu gọn từ dưới lên ngay tại thanh search) */}
         {showVideoSidebar && (
