@@ -572,8 +572,9 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
               <>
                 <svg
                   viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                  className="w-full h-full"
+                  className="w-full h-full overflow-visible"
                   preserveAspectRatio="none"
+                  onMouseLeave={() => setActivePointIndex(null)}
                 >
                   <defs>
                     <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -639,6 +640,20 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                     strokeLinejoin="round"
                   />
 
+                  {/* Đường gióng dọc đứt nét khi hover vào điểm */}
+                  {activePointIndex !== null && coords[activePointIndex] && (
+                    <line
+                      x1={coords[activePointIndex].x}
+                      y1={paddingTop}
+                      x2={coords[activePointIndex].x}
+                      y2={paddingTop + plotHeight}
+                      stroke="#5B8267"
+                      strokeDasharray="3 3"
+                      strokeWidth="1.3"
+                      className="opacity-70 dark:opacity-90 pointer-events-none transition-all duration-150"
+                    />
+                  )}
+
                   {/* Các điểm dữ liệu */}
                   {coords.map((pt, idx) => {
                     const isHovered = activePointIndex === idx;
@@ -650,12 +665,18 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                         : "#64748b";
 
                     return (
-                      <g
-                        key={`pt-${pt.id}-${idx}`}
-                        className="cursor-pointer"
-                        onMouseEnter={() => setActivePointIndex(idx)}
-                        onMouseLeave={() => setActivePointIndex(null)}
-                      >
+                      <g key={`pt-${pt.id}-${idx}`} className="pointer-events-none">
+                        {isHovered && (
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r="9"
+                            fill={pointColor}
+                            opacity="0.25"
+                            className="transition-all duration-150"
+                          />
+                        )}
+
                         <circle
                           cx={pt.x}
                           cy={pt.y}
@@ -663,6 +684,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                           fill={pointColor}
                           stroke="#ffffff"
                           strokeWidth="1.8"
+                          className="transition-all duration-150"
                         />
 
                         {(coords.length <= 8 || isHovered || idx === coords.length - 1) && (
@@ -674,7 +696,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                             fontFamily="monospace"
                             fontWeight="bold"
                             fill={isHovered ? "#5B8267" : "#334155"}
-                            className="dark:fill-slate-200 select-none"
+                            className="dark:fill-slate-200 select-none transition-colors duration-150"
                           >
                             {pt.displayValue}
                           </text>
@@ -687,8 +709,8 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                             textAnchor="middle"
                             fontSize="8.5"
                             fontWeight="700"
-                            fill="#64748b"
-                            className="select-none"
+                            fill={isHovered ? "#0f172a" : "#64748b"}
+                            className="dark:fill-slate-300 select-none transition-colors duration-150"
                           >
                             {pt.label}
                           </text>
@@ -696,32 +718,69 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                       </g>
                     );
                   })}
+
+                  {/* Vùng cảm ứng theo cột rộng rãi để rê chuột siêu mượt mà không bị giật hay nhấp nháy */}
+                  {coords.map((pt, idx) => {
+                    const pointsCount = Math.max(1, coords.length);
+                    const bandWidth =
+                      pointsCount > 1 ? plotWidth / (pointsCount - 1) : plotWidth;
+                    const bandX =
+                      pointsCount > 1
+                        ? idx === 0
+                          ? 0
+                          : pt.x - bandWidth / 2
+                        : 0;
+                    const actualWidth =
+                      pointsCount > 1
+                        ? idx === 0
+                          ? paddingX + bandWidth / 2
+                          : idx === pointsCount - 1
+                          ? svgWidth - (pt.x - bandWidth / 2)
+                          : bandWidth
+                        : svgWidth;
+
+                    return (
+                      <rect
+                        key={`hit-band-${idx}`}
+                        x={bandX}
+                        y={0}
+                        width={actualWidth}
+                        height={svgHeight}
+                        fill="transparent"
+                        className="cursor-pointer"
+                        onMouseEnter={() => setActivePointIndex(idx)}
+                      />
+                    );
+                  })}
                 </svg>
 
                 {/* Tooltip khi hover vào điểm trên biểu đồ */}
-                {activePointIndex !== null && coords[activePointIndex] && (
-                  <div
-                    className="absolute pointer-events-none z-20 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[10px] shadow-lg border border-slate-700 whitespace-nowrap"
-                    style={{
-                      left: `${Math.min(
-                        82,
-                        Math.max(18, (coords[activePointIndex].x / svgWidth) * 100)
-                      )}%`,
-                      top: "6px",
-                      transform: "translateX(-50%)",
-                    }}
-                  >
-                    <span className="font-bold text-emerald-300">
-                      {coords[activePointIndex].label}
-                    </span>
-                    <span className="mx-1.5 opacity-50">•</span>
-                    <span className="font-mono font-bold">
-                      {coords[activePointIndex].displayValue}
-                    </span>
-                    <span className="mx-1.5 opacity-50">•</span>
-                    <span className="text-slate-300">{coords[activePointIndex].date}</span>
-                  </div>
-                )}
+                {activePointIndex !== null && coords[activePointIndex] && (() => {
+                  const activePt = coords[activePointIndex];
+                  return (
+                    <div
+                      className="absolute pointer-events-none z-20 px-2.5 py-1 rounded-lg bg-slate-900/95 dark:bg-slate-900/95 text-white text-[10px] shadow-lg border border-slate-700/80 backdrop-blur-xs whitespace-nowrap transition-all duration-150"
+                      style={{
+                        left: `${Math.min(
+                          82,
+                          Math.max(18, (activePt.x / svgWidth) * 100)
+                        )}%`,
+                        top: "6px",
+                        transform: "translateX(-50%)",
+                      }}
+                    >
+                      <span className="font-bold text-emerald-300">
+                        {activePt.label}
+                      </span>
+                      <span className="mx-1.5 opacity-40">•</span>
+                      <span className="font-mono font-bold">
+                        {activePt.displayValue}
+                      </span>
+                      <span className="mx-1.5 opacity-40">•</span>
+                      <span className="text-slate-300">{activePt.date}</span>
+                    </div>
+                  );
+                })()}
               </>
             )}
           </div>

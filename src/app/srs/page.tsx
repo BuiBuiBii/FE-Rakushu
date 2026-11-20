@@ -69,6 +69,8 @@ import {
   DEFAULT_SRS_PAGE_SIZE,
   getCachedSrsPageSize,
   setCachedSrsPageSize,
+  getCachedSpotlightIndex,
+  setCachedSpotlightIndex,
   resetSrsPageSizeCache,
   markSrsInternalNavigation,
   handleSrsPageUnmount,
@@ -222,7 +224,7 @@ export default function SrsUnifiedHubPage() {
   const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
   const isDueOnlyTab = activeFilter === "due";
   const [searchQuery, setSearchQuery] = useState("");
-  const [spotlightIndex, setSpotlightIndex] = useState<number>(0);
+  const [spotlightIndex, setSpotlightIndex] = useState<number>(() => getCachedSpotlightIndex());
   const [spotlightDirection, setSpotlightDirection] = useState<1 | -1>(1);
   const [isSpotlightFlipped, setIsSpotlightFlipped] = useState<boolean>(false);
   const [isSpotlightHovered, setIsSpotlightHovered] = useState<boolean>(false);
@@ -1377,20 +1379,26 @@ export default function SrsUnifiedHubPage() {
     return list;
   }, [dueWords, overdueWords, dueTodayWords]);
 
-  // Tự động chuyển thẻ Trọng tâm sau 5 giây nếu người dùng không tương tác (hover, lật xem biểu đồ hoặc đang mở video)
+  // Tự động chuyển thẻ Trọng tâm sau 5 giây nếu người dùng không tương tác (hover, lật xem biểu đồ hoặc đang mở video).
+  // Khi đã chuyển đến từ cuối cùng (ví dụ từ số 13/13), dừng lại ở số 13 và KHÔNG tự động quay vòng lại từ đầu.
   useEffect(() => {
     if (
       spotlightWords.length <= 1 ||
       isSpotlightFlipped ||
       isSpotlightHovered ||
-      Boolean(previewWord)
+      Boolean(previewWord) ||
+      spotlightIndex >= spotlightWords.length - 1
     ) {
       return;
     }
 
     const timer = setTimeout(() => {
       setSpotlightDirection(1);
-      setSpotlightIndex((prev) => (prev + 1) % spotlightWords.length);
+      setSpotlightIndex((prev) => {
+        const next = Math.min(spotlightWords.length - 1, prev + 1);
+        setCachedSpotlightIndex(next);
+        return next;
+      });
     }, 5000);
 
     return () => clearTimeout(timer);
@@ -1402,10 +1410,12 @@ export default function SrsUnifiedHubPage() {
     previewWord,
   ]);
 
-  // Đảm bảo spotlightIndex tự đồng bộ về 0 khi danh sách từ trọng tâm thay đổi độ dài
+  // Đảm bảo spotlightIndex không vượt quá độ dài danh sách từ trọng tâm khi dữ liệu thay đổi
   useEffect(() => {
     if (spotlightWords.length > 0 && spotlightIndex >= spotlightWords.length) {
-      setSpotlightIndex(0);
+      const clamped = Math.max(0, spotlightWords.length - 1);
+      setSpotlightIndex(clamped);
+      setCachedSpotlightIndex(clamped);
     }
   }, [spotlightWords.length, spotlightIndex]);
 
@@ -1880,15 +1890,15 @@ export default function SrsUnifiedHubPage() {
     >
       {/* ── Khu vực Phía Trên: Tỉ lệ 5/12 Trái (Trọng tâm ôn tập) | 7/12 Phải (Tổng quan chỉ số) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-4">
-        {/* BƯỚC 4 — CỘT TRÁI: Hero Section 1 Thẻ Spotlight + Tự động chuyển 5s & Nút chuyển qua lại (Vòng lặp tuần hoàn) */}
+        {/* BƯỚC 4 — CỘT TRÁI: Hero Section 1 Thẻ Spotlight + Tự động chuyển 5s & Nút chuyển tiến/lùi (Dừng ở từ cuối) */}
         {(() => {
           const safeSpotlightIndex =
             spotlightWords.length > 0
-              ? ((spotlightIndex % spotlightWords.length) + spotlightWords.length) % spotlightWords.length
+              ? Math.min(spotlightWords.length - 1, Math.max(0, spotlightIndex))
               : 0;
           const activeSpotlightWord = spotlightWords[safeSpotlightIndex] || null;
-          const canPrevSpotlight = spotlightWords.length > 1;
-          const canNextSpotlight = spotlightWords.length > 1;
+          const canPrevSpotlight = safeSpotlightIndex > 0;
+          const canNextSpotlight = safeSpotlightIndex < spotlightWords.length - 1;
 
           return (
             <div
@@ -1912,9 +1922,11 @@ export default function SrsUnifiedHubPage() {
                       onClick={() => {
                         setIsSpotlightFlipped(false);
                         setSpotlightDirection(-1);
-                        setSpotlightIndex((prev) =>
-                          (prev - 1 + spotlightWords.length) % spotlightWords.length
-                        );
+                        setSpotlightIndex((prev) => {
+                          const next = Math.max(0, prev - 1);
+                          setCachedSpotlightIndex(next);
+                          return next;
+                        });
                       }}
                       className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-[#5B8267] text-slate-600 dark:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
                       title="Từ ưu tiên trước"
@@ -1931,7 +1943,11 @@ export default function SrsUnifiedHubPage() {
                       onClick={() => {
                         setIsSpotlightFlipped(false);
                         setSpotlightDirection(1);
-                        setSpotlightIndex((prev) => (prev + 1) % spotlightWords.length);
+                        setSpotlightIndex((prev) => {
+                          const next = Math.min(spotlightWords.length - 1, prev + 1);
+                          setCachedSpotlightIndex(next);
+                          return next;
+                        });
                       }}
                       className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-[#5B8267] text-slate-600 dark:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
                       title="Từ ưu tiên tiếp theo"
