@@ -37,6 +37,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import {
   getVideoMediaInfo,
   resolveVideoIdFromLesson,
+  REAL_BACKEND_WORD_VIDEO_MAP,
 } from "@/services/video-thumbnail-service";
 import { SrsHistoryFlashcardChart } from "@/components/srs/history/srs-history-flashcard-chart";
 import type {
@@ -644,7 +645,20 @@ async function resolveFreshMediaUrl(
 ): Promise<string | null> {
   if (!mediaUrl) return null;
 
-  // 1. Thử phân giải videoId trực tiếp từ URL hoặc tiêu đề bài học (vd: 第6課 -> 52000000-0000-0000-0000-000000000006)
+  // 1. Thử đối chiếu targetWord trực tiếp trong bảng từ vựng - video cốt lõi của Rakushu
+  if (targetWord && REAL_BACKEND_WORD_VIDEO_MAP[targetWord]) {
+    const ref = REAL_BACKEND_WORD_VIDEO_MAP[targetWord];
+    if (ref.videoId) {
+      try {
+        const mediaInfo = await getVideoMediaInfo(ref.videoId);
+        if (mediaInfo.videoUrl && !isS3PresignedUrlExpired(mediaInfo.videoUrl)) {
+          return mediaInfo.videoUrl;
+        }
+      } catch {}
+    }
+  }
+
+  // 2. Thử phân giải videoId trực tiếp từ URL hoặc tiêu đề bài học (vd: 第6課 -> 52000000-0000-0000-0000-000000000006)
   const vidFromLesson = resolveVideoIdFromLesson({ videoUrl: mediaUrl });
   if (vidFromLesson) {
     try {
@@ -655,7 +669,7 @@ async function resolveFreshMediaUrl(
     } catch {}
   }
 
-  // 2. Thử đối chiếu qua savedItemId trong userSavedItems đã nạp sẵn
+  // 3. Thử đối chiếu qua savedItemId trong userSavedItems đã nạp sẵn
   if (savedItems && savedItems.length > 0) {
     const matched =
       (savedItemId ? savedItems.find((s) => s.id === savedItemId) : undefined) ??
@@ -678,14 +692,14 @@ async function resolveFreshMediaUrl(
     }
   }
 
-  // 3. Fallback: gọi trực tiếp GET /api/srs/saved-items/{savedItemId} từ Backend để lấy videoContexts mới nhất
+  // 4. Fallback: gọi trực tiếp GET /api/srs/saved-items/{savedItemId} từ Backend để lấy videoContexts mới nhất
   if (savedItemId) {
     try {
       const freshItem = await srsApi.getSavedItemById(savedItemId);
       if (freshItem?.videoContexts && freshItem.videoContexts.length > 0) {
         const firstCtx = freshItem.videoContexts[0];
         if (firstCtx.videoUrl && !isS3PresignedUrlExpired(firstCtx.videoUrl)) {
-          return firstCtx.videoUrl;
+          return freshItem.videoContexts[0].videoUrl;
         }
         const vid = firstCtx.videoId || resolveVideoIdFromLesson(firstCtx);
         if (vid) {
@@ -1079,7 +1093,10 @@ function QuestionVideoPlayer({
       void refreshUrl();
       return;
     }
-    if (!videoRef.current) return;
+    if (!videoRef.current) {
+      void refreshUrl();
+      return;
+    }
     const player = videoRef.current;
 
     if (resetTimerRef.current) {
@@ -1114,9 +1131,7 @@ function QuestionVideoPlayer({
         console.warn("Video play error:", err);
         setIsPlaying(false);
         setIsBuffering(false);
-        if (isS3PresignedUrlExpired(activeSrc)) {
-          void refreshUrl();
-        }
+        void refreshUrl();
       });
   };
 
@@ -1275,11 +1290,17 @@ function renderQuestionMedia(
   mediaMetadata?: QuestionMediaMetadataDto | null,
   savedItemId?: string | null,
   targetWord?: string | null,
-  savedItems?: SrsItemDto[]
+  savedItems?: SrsItemDto[],
+  questionText?: string | null
 ) {
   if (!mediaUrl) return null;
   const upperType = (mediaType || "").toUpperCase();
   const lowerUrl = mediaUrl.toLowerCase();
+
+  // Trích xuất targetWord nếu câu hỏi chứa 「...」 mà chưa có targetWord rõ ràng
+  const bracketMatch = (questionText || "").match(/「([^」]+)」/);
+  const effectiveWord =
+    targetWord ?? mediaMetadata?.targetWord ?? bracketMatch?.[1] ?? null;
 
   const rawStart = parseHistoryMediaSeconds(mediaMetadata?.startTime);
   const rawEnd = parseHistoryMediaSeconds(mediaMetadata?.endTime);
@@ -1302,7 +1323,7 @@ function renderQuestionMedia(
         endTime={endTime}
         onPlay={onPlay}
         savedItemId={savedItemId}
-        targetWord={targetWord ?? mediaMetadata?.targetWord}
+        targetWord={effectiveWord}
         savedItems={savedItems}
       />
     );
@@ -1319,7 +1340,7 @@ function renderQuestionMedia(
         endTime={endTime}
         onPlay={onPlay}
         savedItemId={savedItemId}
-        targetWord={targetWord ?? mediaMetadata?.targetWord}
+        targetWord={effectiveWord}
         savedItems={savedItems}
       />
     );
@@ -2060,10 +2081,9 @@ function SrsHistoryPageContent() {
   const displayTotalCount = activePagination?.totalCount ?? 0;
 
   return (
-    <div className="min-h-[calc(100vh-2.5rem)] flex flex-col justify-between space-y-5 pb-3 pt-0.5 w-full">
-      <div className="space-y-4 flex-1 flex flex-col">
-        {/* Hàng trên: Tiêu đề & Điều khiển (trái 7-8 cột) + Thống kê phản xạ Flashcard lấy từ Trang thống kê (phải 4-5 cột) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+    <div className="space-y-5 pb-10 pt-1 w-full">
+      {/* Hàng trên: Tiêu đề & Điều khiển (trái 7-8 cột) + Thống kê phản xạ Flashcard lấy từ Trang thống kê (phải 4-5 cột) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* Cột trái: Tiêu đề + Điều khiển Tab + Bộ lọc Trạng thái + Hiển thị + Làm mới */}
           <div className="lg:col-span-7 xl:col-span-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3">
             {/* Header gọn */}
@@ -2180,9 +2200,6 @@ function SrsHistoryPageContent() {
             <SrsHistoryFlashcardChart />
           </div>
         </div>
-
-        {/* Nội dung danh sách dạng lưới Bento 4 cột */}
-        <div className="flex-1 min-h-[340px]">
 
         {/* Nội dung danh sách dạng lưới Bento 4 cột nhỏ gọn giống thẻ từ vựng ở /srs */}
         {isLoading ? (
@@ -2471,69 +2488,36 @@ function SrsHistoryPageContent() {
             })}
           </div>
         )}
-        </div>
-      </div>
 
-      {/* Phân trang neo cố định ở đáy trang */}
+      {/* Phân trang */}
       {!isLoading &&
         !errorMessage &&
         activePagination &&
         (displayTotalCount > 0 || activePagination.totalPages > 1) && (
-          <div className="mt-auto pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {activePagination.totalPages > 1
                 ? `Trang ${activePagination.pageNumber} / ${activePagination.totalPages} • Tổng ${displayTotalCount} phiên`
                 : `Hiển thị ${visibleItemsCount} / ${displayTotalCount} phiên`}
             </span>
             {activePagination.totalPages > 1 && (
-              <div className="flex items-center gap-1.5 pr-14 sm:pr-12">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={!activePagination.hasPreviousPage}
                   onClick={() =>
                     syncUrlParams({ page: Math.max(1, pageNumber - 1) })
                   }
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   Trước
                 </button>
-
-                {/* Các nút bấm nhảy trang trực tiếp */}
-                <div className="hidden sm:flex items-center gap-1">
-                  {getPageNumbers(
-                    activePagination.pageNumber,
-                    activePagination.totalPages
-                  ).map((p, idx) =>
-                    p === "..." ? (
-                      <span
-                        key={`ellipsis-${idx}`}
-                        className="px-1.5 text-xs text-slate-400 select-none"
-                      >
-                        …
-                      </span>
-                    ) : (
-                      <button
-                        key={`page-${p}`}
-                        type="button"
-                        onClick={() => syncUrlParams({ page: p })}
-                        className={`w-8 h-8 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${
-                          p === activePagination.pageNumber
-                            ? "bg-[#5B8267] text-white shadow-xs"
-                            : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                        }`}
-                      >
-                        {p}
-                      </button>
-                    )
-                  )}
-                </div>
-
                 <button
                   type="button"
                   disabled={!activePagination.hasNextPage}
                   onClick={() => syncUrlParams({ page: pageNumber + 1 })}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
                   Sau
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -2761,7 +2745,16 @@ function SrsHistoryPageContent() {
                           );
                           const hasChoices =
                             Array.isArray(ans.choices) && ans.choices.length > 0;
-                          const mediaNode = renderQuestionMedia(ans.mediaType, ans.mediaUrl, handleMediaPlay, ans.mediaMetadata, ans.savedItemId, ans.mediaMetadata?.targetWord, userSavedItems);
+                          const mediaNode = renderQuestionMedia(
+                            ans.mediaType,
+                            ans.mediaUrl,
+                            handleMediaPlay,
+                            ans.mediaMetadata,
+                            ans.savedItemId,
+                            ans.mediaMetadata?.targetWord,
+                            userSavedItems,
+                            ans.question
+                          );
 
                           const cardBorderClass = ans.isUnanswered
                             ? "border-slate-200/90 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40"
@@ -3049,7 +3042,16 @@ function SrsHistoryPageContent() {
                               </p>
                               {q.mediaUrl && (
                                 <div className="pt-1">
-                                  {renderQuestionMedia(q.mediaType, q.mediaUrl, handleMediaPlay, q.mediaMetadata, q.savedItemId, q.mediaMetadata?.targetWord, userSavedItems)}
+                                  {renderQuestionMedia(
+                                    q.mediaType,
+                                    q.mediaUrl,
+                                    handleMediaPlay,
+                                    q.mediaMetadata,
+                                    q.savedItemId,
+                                    q.mediaMetadata?.targetWord,
+                                    userSavedItems,
+                                    q.question
+                                  )}
                                 </div>
                               )}
                               <div className="rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-3 py-2 text-xs">
