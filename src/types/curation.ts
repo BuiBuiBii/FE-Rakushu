@@ -172,6 +172,14 @@ export interface LearnerIssueHistoryDto {
   reportedSnapshot?: CurationTargetSnapshotDto | null;
 }
 
+export interface LearnerIssueSummaryDto {
+  totalCount: number;
+  pendingCount: number;
+  investigatingCount: number;
+  resolvedCount: number;
+  dismissedCount: number;
+}
+
 export interface SubmitIssuePayload {
   targetType: TargetType;
   targetId: string;

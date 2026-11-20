@@ -6,6 +6,7 @@ import {
   CuratorReportSummaryDto,
   CuratorReportDetailDto,
   LearnerIssueHistoryDto,
+  LearnerIssueSummaryDto,
   SubmitIssuePayload,
   SubmitIssueResponse,
   BankQuestionContextDto,
@@ -85,12 +86,22 @@ export const curationApi = {
    */
   getMyIssueHistory: async (
     page = 1,
-    pageSize = 10
+    pageSize = 10,
+    status?: string,
+    targetType?: TargetType
   ): Promise<PaginatedList<LearnerIssueHistoryDto>> => {
+    const params: Record<string, string | number> = { page, pageSize };
+    if (status && status !== "all") {
+      params.status = status;
+    }
+    if (targetType) {
+      params.targetType = targetType;
+    }
+
     const response = await axiosClient.get<any>(
       "/api/curation/issues/my-history",
       {
-        params: { page, pageSize },
+        params,
       }
     );
     const raw = response.data;
@@ -160,6 +171,16 @@ export const curationApi = {
       hasPreviousPage: raw?.hasPreviousPage ?? false,
       hasNextPage: raw?.hasNextPage ?? false,
     };
+  },
+
+  /**
+   * Lấy thống kê số lượng phản hồi theo từng trạng thái của học viên
+   */
+  getMyIssueSummary: async (): Promise<LearnerIssueSummaryDto> => {
+    const response = await axiosClient.get<LearnerIssueSummaryDto>(
+      "/api/curation/issues/my-summary"
+    );
+    return response.data;
   },
 
   /**
