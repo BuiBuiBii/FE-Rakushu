@@ -1398,18 +1398,37 @@ export function ProcessingLogsWorkspace({
         {/* RIGHT LOG PANE: Task List & Log Details */}
         {!isRightCollapsed && (
           <div className="flex-1 min-w-0 min-h-[380px] lg:min-h-0 lg:h-full border-t lg:border-t-0 border-slate-200 dark:border-slate-800">
-            <ProcessingLogPanel
-              logs={visibleLogs}
-              selectedLog={selectedLog}
-              onSelectLog={handleSelectLogFromList}
-              activeSubTab={rightSubTab}
-              onChangeSubTab={setRightSubTab}
-              selectedVideoId={
+            {(() => {
+              const activeSession =
+                sessions.find((s) => s.id === selectedSessionId) || null;
+              const activeAttemptDetail =
+                selectedLog?.targetType === "ShadowingAttemptDetail"
+                  ? attemptDetails.find((d) => d.id === selectedLog.targetId) ||
+                    null
+                  : null;
+              const resolvedVideoId =
                 pinnedTargetId ||
                 materials.find((m) => m.id === selectedLog?.targetId)?.videoId ||
-                null
-              }
-            />
+                activeSession?.material?.video?.id ||
+                null;
+              const resolvedMaterialId =
+                selectedLog?.targetType === "ShadowingMaterial"
+                  ? selectedLog.targetId
+                  : activeSession?.material?.id || selectedMaterialId || null;
+
+              return (
+                <ProcessingLogPanel
+                  logs={visibleLogs}
+                  selectedLog={selectedLog}
+                  onSelectLog={handleSelectLogFromList}
+                  activeSubTab={rightSubTab}
+                  onChangeSubTab={setRightSubTab}
+                  selectedVideoId={resolvedVideoId}
+                  selectedMaterialId={resolvedMaterialId}
+                  selectedAttemptDetail={activeAttemptDetail}
+                />
+              );
+            })()}
           </div>
         )}
       </div>

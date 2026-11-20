@@ -29,13 +29,22 @@ function isPlainObject(val: unknown): val is Record<string, unknown> {
   return typeof val === "object" && val !== null && !Array.isArray(val);
 }
 
+function unwrapStructuredValue(val: unknown): unknown {
+  if (typeof val === "string") {
+    const parsed = tryParseJson(val);
+    if (parsed.isJson) return parsed.value;
+  }
+  return val;
+}
+
 function isPrimitive(val: unknown): boolean {
+  const unwrapped = unwrapStructuredValue(val);
   return (
-    val === null ||
-    val === undefined ||
-    typeof val === "string" ||
-    typeof val === "number" ||
-    typeof val === "boolean"
+    unwrapped === null ||
+    unwrapped === undefined ||
+    typeof unwrapped === "string" ||
+    typeof unwrapped === "number" ||
+    typeof unwrapped === "boolean"
   );
 }
 
@@ -45,10 +54,23 @@ function formatPrimitiveValue(val: unknown): string {
   return String(val);
 }
 
+function isNlpTokenLike(val: unknown): boolean {
+  if (!isPlainObject(val)) return false;
+  return (
+    "lemma" in val ||
+    "tag" in val ||
+    "dep" in val ||
+    "start_token" in val ||
+    "bunsetsu" in val
+  );
+}
+
 function getItemHeadline(item: Record<string, unknown>): {
   seq?: string;
   timeRange?: string;
   primaryText?: string;
+  badgeText?: string;
+  badgeTone?: "success" | "warn" | "danger" | "neutral";
   usedKeys: Set<string>;
 } {
   const usedKeys = new Set<string>();
@@ -77,22 +99,55 @@ function getItemHeadline(item: Record<string, unknown>): {
     "translatedText",
     "translation",
     "japaneseText",
+    "Word",
+    "word",
+    "Syllable",
+    "syllable",
+    "Phoneme",
+    "phoneme",
+    "Display",
+    "Lexical",
     "title",
     "message",
     "error",
     "label",
     "name",
+    "Name",
+    "Type",
   ];
   let primaryText: string | undefined;
   for (const key of textCandidates) {
-    if (typeof item[key] === "string" && item[key].trim()) {
+    if (typeof item[key] === "string" && (item[key] as string).trim()) {
       primaryText = item[key] as string;
       usedKeys.add(key);
       break;
     }
   }
 
-  return { seq, timeRange, primaryText, usedKeys };
+  let badgeText: string | undefined;
+  let badgeTone: "success" | "warn" | "danger" | "neutral" | undefined;
+  const scoreVal = item.AccuracyScore ?? item.accuracyScore ?? item.PronScore;
+  const errorType = item.ErrorType ?? item.errorType;
+
+  if (typeof scoreVal === "number") {
+    badgeText = `Accuracy: ${scoreVal}`;
+    badgeTone =
+      scoreVal >= 80 ? "success" : scoreVal >= 50 ? "warn" : "danger";
+    usedKeys.add("AccuracyScore");
+    usedKeys.add("accuracyScore");
+    usedKeys.add("PronScore");
+  }
+
+  if (typeof errorType === "string" && errorType.trim()) {
+    badgeText = badgeText ? `${badgeText} · ${errorType}` : errorType;
+    if (errorType !== "None" && (!badgeTone || badgeTone === "success")) {
+      badgeTone = "warn";
+    }
+    usedKeys.add("ErrorType");
+    usedKeys.add("errorType");
+  }
+
+  return { seq, timeRange, primaryText, badgeText, badgeTone, usedKeys };
 }
 
 function NestedTokensOrArray({
@@ -103,6 +158,11 @@ function NestedTokensOrArray({
   items: unknown[];
 }) {
   const [expanded, setExpanded] = useState(false);
+
+  const isNlpArray = useMemo(
+    () => items.length > 0 && items.every((it) => isNlpTokenLike(it)),
+    [items]
+  );
 
   return (
     <div className="pt-1">
@@ -121,49 +181,86 @@ function NestedTokensOrArray({
         </span>
       </button>
 
-      {expanded && (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {items.slice(0, 120).map((sub, i) => {
-            if (isPlainObject(sub)) {
-              const subText =
-                (typeof sub.text === "string" && sub.text) ||
-                (typeof sub.lemma === "string" && sub.lemma) ||
-                (typeof sub.name === "string" && sub.name) ||
-                JSON.stringify(sub);
-              const meta =
-                (typeof sub.tag === "string" && sub.tag.split("-")[0]) ||
-                (typeof sub.dep === "string" && sub.dep) ||
-                (typeof sub.reading === "string" && sub.reading) ||
-                "";
+      {expanded &&
+        (isNlpArray ? (
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {items.slice(0, 120).map((sub, i) => {
+              if (isPlainObject(sub)) {
+                const subText =
+                  (typeof sub.text === "string" && sub.text) ||
+                  (typeof sub.lemma === "string" && sub.lemma) ||
+                  (typeof sub.name === "string" && sub.name) ||
+                  `#${i + 1}`;
+                const meta =
+                  (typeof sub.tag === "string" && sub.tag.split("-")[0]) ||
+                  (typeof sub.dep === "string" && sub.dep) ||
+                  (typeof sub.reading === "string" && sub.reading) ||
+                  "";
+                return (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-[10px] text-slate-700 dark:text-slate-200"
+                  >
+                    <span className="font-semibold">{subText}</span>
+                    {meta && (
+                      <span className="text-[9px] font-mono text-slate-400">
+                        {meta}
+                      </span>
+                    )}
+                  </span>
+                );
+              }
               return (
                 <span
                   key={i}
-                  title={JSON.stringify(sub)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-[10px] text-slate-700 dark:text-slate-200"
+                  className="px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-[10px] font-mono text-slate-700 dark:text-slate-200"
                 >
-                  <span className="font-semibold">{subText}</span>
-                  {meta && (
-                    <span className="text-[9px] font-mono text-slate-400">
-                      {meta}
-                    </span>
-                  )}
+                  {formatPrimitiveValue(sub)}
                 </span>
               );
-            }
-            return (
-              <span
-                key={i}
-                className="px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-[10px] font-mono text-slate-700 dark:text-slate-200"
-              >
-                {formatPrimitiveValue(sub)}
+            })}
+            {items.length > 120 && (
+              <span className="text-[10px] text-slate-400 self-center">
+                ... +{items.length - 120} mục (xem đầy đủ ở Raw JSON)
               </span>
-            );
-          })}
-          {items.length > 120 && (
-            <span className="text-[10px] text-slate-400 self-center">
-              ... +{items.length - 120} mục (xem đầy đủ ở Raw JSON)
-            </span>
-          )}
+            )}
+          </div>
+        ) : (
+          <div className="mt-1.5 pl-2.5 border-l-2 border-[#5B8267]/25 dark:border-emerald-500/25">
+            <DataArraySection items={items} />
+          </div>
+        ))}
+    </div>
+  );
+}
+
+function NestedObjectCollapsible({
+  label,
+  data,
+}: {
+  label: string;
+  data: Record<string, unknown>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <div className="pt-1">
+      <button
+        type="button"
+        onClick={() => setExpanded((prev) => !prev)}
+        className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer"
+      >
+        {expanded ? (
+          <ChevronDown className="w-3 h-3" />
+        ) : (
+          <ChevronRight className="w-3 h-3" />
+        )}
+        <span>{label}</span>
+      </button>
+
+      {expanded && (
+        <div className="mt-1.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e] p-2">
+          <ObjectDataView data={data} />
         </div>
       )}
     </div>
@@ -248,7 +345,20 @@ function DataArraySection({
         </div>
       ) : (
         <div className="space-y-1.5">
-          {displayedItems.map((item, idx) => {
+          {displayedItems.map((rawItem, idx) => {
+            const item = unwrapStructuredValue(rawItem);
+
+            if (Array.isArray(item)) {
+              return (
+                <div
+                  key={idx}
+                  className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] p-2.5"
+                >
+                  <DataArraySection label={`#${idx + 1}`} items={item} />
+                </div>
+              );
+            }
+
             if (!isPlainObject(item)) {
               return (
                 <div
@@ -263,30 +373,54 @@ function DataArraySection({
               );
             }
 
-            const { seq, timeRange, primaryText, usedKeys } =
-              getItemHeadline(item);
-            const entries = Object.entries(item).filter(
-              ([k]) => !usedKeys.has(k)
-            );
+            const {
+              seq,
+              timeRange,
+              primaryText,
+              badgeText,
+              badgeTone,
+              usedKeys,
+            } = getItemHeadline(item);
+            const entries = Object.entries(item)
+              .filter(([k]) => !usedKeys.has(k))
+              .map(([k, v]) => [k, unwrapStructuredValue(v)] as const);
             const primitiveEntries = entries.filter(([, v]) => isPrimitive(v));
             const complexEntries = entries.filter(([, v]) => !isPrimitive(v));
+
+            const badgeClass =
+              badgeTone === "success"
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                : badgeTone === "warn"
+                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  : badgeTone === "danger"
+                    ? "bg-rose-500/15 text-rose-700 dark:text-rose-400"
+                    : "bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
 
             return (
               <div
                 key={idx}
                 className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] p-2.5 space-y-1.5"
               >
-                {(seq || timeRange || primaryText) && (
+                {(seq || timeRange || primaryText || badgeText) && (
                   <div className="space-y-1">
-                    {(seq || timeRange) && (
-                      <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono">
-                        {seq && (
-                          <span className="px-1.5 py-0.2 rounded bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 font-bold">
-                            {seq}
+                    {(seq || timeRange || badgeText) && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {seq && (
+                            <span className="px-1.5 py-0.2 rounded bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 font-bold">
+                              {seq}
+                            </span>
+                          )}
+                          {timeRange && (
+                            <span className="text-slate-400">{timeRange}</span>
+                          )}
+                        </div>
+                        {badgeText && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded font-semibold ${badgeClass}`}
+                          >
+                            {badgeText}
                           </span>
-                        )}
-                        {timeRange && (
-                          <span className="text-slate-400">{timeRange}</span>
                         )}
                       </div>
                     )}
@@ -306,7 +440,10 @@ function DataArraySection({
                         className="inline-flex items-baseline gap-1 min-w-0 max-w-full"
                       >
                         <span className="text-slate-400 shrink-0">{k}:</span>
-                        <span className="font-mono text-slate-700 dark:text-slate-300 truncate max-w-[240px]" title={formatPrimitiveValue(v)}>
+                        <span
+                          className="font-mono text-slate-700 dark:text-slate-300 truncate max-w-[240px]"
+                          title={formatPrimitiveValue(v)}
+                        >
                           {formatPrimitiveValue(v)}
                         </span>
                       </div>
@@ -320,15 +457,12 @@ function DataArraySection({
                       <NestedTokensOrArray key={k} label={k} items={v} />
                     );
                   }
-                  return (
-                    <div
-                      key={k}
-                      className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-words"
-                    >
-                      <span className="text-slate-400">{k}: </span>
-                      <span>{JSON.stringify(v)}</span>
-                    </div>
-                  );
+                  if (isPlainObject(v)) {
+                    return (
+                      <NestedObjectCollapsible key={k} label={k} data={v} />
+                    );
+                  }
+                  return null;
                 })}
               </div>
             );
@@ -364,7 +498,9 @@ function DataArraySection({
 }
 
 function ObjectDataView({ data }: { data: Record<string, unknown> }) {
-  const entries = Object.entries(data);
+  const entries = Object.entries(data).map(
+    ([k, v]) => [k, unwrapStructuredValue(v)] as const
+  );
   const primitiveEntries = entries.filter(([, v]) => isPrimitive(v));
   const complexEntries = entries.filter(([, v]) => !isPrimitive(v));
 

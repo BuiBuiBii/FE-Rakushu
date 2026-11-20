@@ -18,6 +18,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { ProcessingJobLogDetail } from "@/types/processing-job-log";
+import { AttemptDetailDto } from "@/types/shadowing-attempt";
 import {
   formatBytesApprox,
   formatDuration,
@@ -31,6 +32,7 @@ import {
 } from "./log-helpers";
 import { StructuredPayloadViewer } from "./structured-payload-viewer";
 import { ShadowingSpeakerLinesInput } from "./shadowing-speaker-lines-input";
+import { AssessmentAudioComparison } from "./assessment-audio-comparison";
 
 interface ProcessingLogPanelProps {
   logs: ProcessingJobLogDetail[];
@@ -39,6 +41,8 @@ interface ProcessingLogPanelProps {
   activeSubTab: "list" | "detail";
   onChangeSubTab: (tab: "list" | "detail") => void;
   selectedVideoId?: string | null;
+  selectedMaterialId?: string | null;
+  selectedAttemptDetail?: AttemptDetailDto | null;
 }
 
 const LINE_HEIGHT_PX = 18;
@@ -132,6 +136,8 @@ export function ProcessingLogPanel({
   activeSubTab,
   onChangeSubTab,
   selectedVideoId,
+  selectedMaterialId,
+  selectedAttemptDetail,
 }: ProcessingLogPanelProps) {
   const [localSearch, setLocalSearch] = useState("");
   const [stateFilter, setStateFilter] = useState<"all" | "success" | "failed" | "running">("all");
@@ -665,6 +671,17 @@ export function ProcessingLogPanel({
                             jobLabel={selectedLog.jobLabel}
                           />
                         )}
+                        {selectedLog.targetType ===
+                          "ShadowingAttemptDetail" &&
+                          (selectedLog.jobType === "PronunciationAssessment" ||
+                            selectedLog.jobType === "PitchAssessment") && (
+                            <AssessmentAudioComparison
+                              rawInput={selectedLog.input}
+                              attemptDetail={selectedAttemptDetail}
+                              videoId={selectedVideoId}
+                              materialId={selectedMaterialId}
+                            />
+                          )}
                         {(selectedLog.targetType !== "ShadowingMaterial" ||
                           Boolean(selectedLog.input?.trim())) && (
                           <StructuredPayloadViewer
