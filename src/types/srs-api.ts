@@ -1060,3 +1060,29 @@ export interface BankQuestionStatsDto {
   media: number;
 }
 
+/**
+ * (SRS 2.0) Thống kê phân bổ đánh giá thẻ Flashcard (GET /api/srs/history/summary)
+ */
+export interface FlashcardHistorySummaryDto {
+  easy: number;
+  hard: number;
+  forgot: number;
+}
+
+/**
+ * (SRS 2.0) Thống kê phân bổ kết quả Quiz (GET /api/srs/history/summary)
+ */
+export interface QuizHistorySummaryDto {
+  correct: number;
+  incorrect: number;
+  unanswered: number;
+}
+
+/**
+ * (SRS 2.0) Tổng hợp thống kê lịch sử ôn tập SRS: GET /api/srs/history/summary
+ */
+export interface SrsHistorySummaryDto {
+  flashcard: FlashcardHistorySummaryDto;
+  quiz: QuizHistorySummaryDto;
+}
+

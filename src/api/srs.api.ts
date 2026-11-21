@@ -52,6 +52,7 @@ import {
   SrsQuestionTypeDto,
   SrsCoverageStatisticsDto,
   CoverageMatrixCellDto,
+  SrsHistorySummaryDto,
 } from "@/types/srs-api";
 import { REAL_LEARNER_SAVED_ITEMS } from "@/mocks/saved-knowledge-items.data";
 import { resolveVideoIdFromLesson } from "@/services/video-thumbnail-service";
@@ -483,6 +484,29 @@ export const srsApi = {
       "/api/srs/schedules/metrics"
     );
     return response.data;
+  },
+
+  /**
+   * 0.1b (SRS 2.0) Lấy tổng hợp thống kê lịch sử ôn tập Flashcard & Quiz
+   * Endpoint: GET /api/srs/history/summary
+   */
+  getHistorySummary: async (): Promise<SrsHistorySummaryDto> => {
+    const response = await axiosClient.get<SrsHistorySummaryDto>(
+      "/api/srs/history/summary"
+    );
+    const data = response.data;
+    return {
+      flashcard: {
+        easy: Math.max(0, Number(data?.flashcard?.easy ?? 0)),
+        hard: Math.max(0, Number(data?.flashcard?.hard ?? 0)),
+        forgot: Math.max(0, Number(data?.flashcard?.forgot ?? 0)),
+      },
+      quiz: {
+        correct: Math.max(0, Number(data?.quiz?.correct ?? 0)),
+        incorrect: Math.max(0, Number(data?.quiz?.incorrect ?? 0)),
+        unanswered: Math.max(0, Number(data?.quiz?.unanswered ?? 0)),
+      },
+    };
   },
 
   /**
