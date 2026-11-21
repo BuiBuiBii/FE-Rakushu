@@ -27,6 +27,7 @@ export interface GetProcessingJobLogsParams {
 export interface ProcessingJobLogDetail {
   id: string;
   sequence: number;
+  parentJobLogId?: string | null;
   jobType: ProcessingJobType;
   targetType: ProcessingJobTargetType;
   targetId: string;

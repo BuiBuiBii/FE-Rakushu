@@ -2,9 +2,13 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Check,
   CheckCircle2,
   ChevronRight,
   Clock,
+  Copy,
+  Database,
+  Download,
   FileCode2,
   ListChecks,
   Loader2,
@@ -14,8 +18,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { ProcessingJobLogDetail } from "@/types/processing-job-log";
+import { AttemptDetailDto } from "@/types/shadowing-attempt";
 import {
+  formatBytesApprox,
   formatDuration,
+  formatJobDisplayLabel,
   formatLogTimestamp,
   formatMaybeJson,
   getDurationMs,
@@ -23,6 +30,9 @@ import {
   JOB_TYPE_LABELS,
   TARGET_TYPE_LABELS,
 } from "./log-helpers";
+import { StructuredPayloadViewer } from "./structured-payload-viewer";
+import { ShadowingSpeakerLinesInput } from "./shadowing-speaker-lines-input";
+import { AssessmentAudioComparison } from "./assessment-audio-comparison";
 
 interface ProcessingLogPanelProps {
   logs: ProcessingJobLogDetail[];
@@ -30,6 +40,93 @@ interface ProcessingLogPanelProps {
   onSelectLog: (log: ProcessingJobLogDetail) => void;
   activeSubTab: "list" | "detail";
   onChangeSubTab: (tab: "list" | "detail") => void;
+  selectedVideoId?: string | null;
+  selectedMaterialId?: string | null;
+  selectedAttemptDetail?: AttemptDetailDto | null;
+}
+
+const LINE_HEIGHT_PX = 18;
+const VIEWPORT_HEIGHT_PX = 224;
+const OVERSCAN_LINES = 10;
+
+function VirtualPayloadViewer({
+  text,
+  emptyLabel,
+  className,
+}: {
+  text: string;
+  emptyLabel: string;
+  className: string;
+}) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+
+  const lines = useMemo(() => (text ? text.split("\n") : []), [text]);
+
+  useEffect(() => {
+    setScrollTop(0);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+  }, [text]);
+
+  if (!text) {
+    return (
+      <pre className={`${className} p-3 whitespace-pre-wrap break-words`}>
+        {emptyLabel}
+      </pre>
+    );
+  }
+
+  // Short payloads render directly without virtualization
+  if (lines.length <= 200 && text.length <= 15_000) {
+    return (
+      <pre className={`${className} p-3 whitespace-pre-wrap break-words`}>
+        {text}
+      </pre>
+    );
+  }
+
+  const totalHeight = lines.length * LINE_HEIGHT_PX;
+  const startLine = Math.max(
+    0,
+    Math.floor(scrollTop / LINE_HEIGHT_PX) - OVERSCAN_LINES
+  );
+  const visibleCount =
+    Math.ceil(VIEWPORT_HEIGHT_PX / LINE_HEIGHT_PX) + OVERSCAN_LINES * 2;
+  const endLine = Math.min(lines.length, startLine + visibleCount);
+  const visibleLines = lines.slice(startLine, endLine);
+
+  return (
+    <div
+      ref={scrollRef}
+      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+      className={`${className} p-3`}
+    >
+      <div
+        style={{ height: totalHeight, position: "relative", minWidth: "max-content" }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: startLine * LINE_HEIGHT_PX,
+            left: 0,
+            right: 0,
+          }}
+        >
+          {visibleLines.map((line, idx) => (
+            <div
+              key={startLine + idx}
+              style={{ height: LINE_HEIGHT_PX, lineHeight: `${LINE_HEIGHT_PX}px` }}
+              className="whitespace-pre"
+            >
+              {line || " "}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function ProcessingLogPanel({
@@ -38,10 +135,58 @@ export function ProcessingLogPanel({
   onSelectLog,
   activeSubTab,
   onChangeSubTab,
+  selectedVideoId,
+  selectedMaterialId,
+  selectedAttemptDetail,
 }: ProcessingLogPanelProps) {
   const [localSearch, setLocalSearch] = useState("");
   const [stateFilter, setStateFilter] = useState<"all" | "success" | "failed" | "running">("all");
+  const [payloadViewMode, setPayloadViewMode] = useState<"data" | "raw">("data");
+  const [copiedField, setCopiedField] = useState<"input" | "output" | null>(null);
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
+
+  useEffect(() => {
+    setCopiedField(null);
+  }, [selectedLog?.id]);
+
+  const formattedInput = useMemo(
+    () =>
+      payloadViewMode === "raw" ? formatMaybeJson(selectedLog?.input) : "",
+    [selectedLog?.input, payloadViewMode]
+  );
+
+  const formattedOutput = useMemo(
+    () =>
+      payloadViewMode === "raw" ? formatMaybeJson(selectedLog?.output) : "",
+    [selectedLog?.output, payloadViewMode]
+  );
+
+  const handleCopyPayload = (field: "input" | "output", raw?: string | null) => {
+    if (!raw || typeof navigator === "undefined" || !navigator.clipboard) return;
+    navigator.clipboard.writeText(raw).then(() => {
+      setCopiedField(field);
+      setTimeout(() => {
+        setCopiedField((prev) => (prev === field ? null : prev));
+      }, 2000);
+    }).catch(() => {});
+  };
+
+  const handleDownloadPayload = (
+    field: "input" | "output",
+    raw?: string | null,
+    log?: ProcessingJobLogDetail
+  ) => {
+    if (!raw || !log) return;
+    const blob = new Blob([raw], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `job-${log.sequence}-${log.jobType}-${field}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     if (activeSubTab !== "list" || !selectedLog?.id) return;
@@ -57,6 +202,8 @@ export function ProcessingLogPanel({
     let running = 0;
     let earliestStart: number | null = null;
     let latestEnd: number | null = null;
+    let totalTasksDurationMs = 0;
+    let hasMeasuredTaskDuration = false;
 
     for (const log of logs) {
       const st = getLogState(log);
@@ -74,6 +221,12 @@ export function ProcessingLogPanel({
           latestEnd = e;
         }
       }
+
+      const d = getDurationMs(log.startAt, log.endAt);
+      if (d !== null) {
+        totalTasksDurationMs += d;
+        hasMeasuredTaskDuration = true;
+      }
     }
 
     return {
@@ -87,6 +240,7 @@ export function ProcessingLogPanel({
         earliestStart !== null && latestEnd !== null && latestEnd >= earliestStart
           ? latestEnd - earliestStart
           : null,
+      totalTasksDurationMs: hasMeasuredTaskDuration ? totalTasksDurationMs : null,
     };
   }, [logs]);
 
@@ -139,7 +293,7 @@ export function ProcessingLogPanel({
         </div>
 
         {/* Metrics Strip */}
-        <div className="grid grid-cols-3 gap-2 text-[11px]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
           <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
             <span className="text-slate-400 block text-[10px]">Bắt đầu sớm nhất</span>
             <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 truncate block">
@@ -153,9 +307,20 @@ export function ProcessingLogPanel({
             </span>
           </div>
           <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
-            <span className="text-slate-400 block text-[10px]">Tổng thời lượng</span>
+            <span className="text-slate-400 block text-[10px]">Thời lượng luồng</span>
             <span className="font-mono font-semibold text-[#5B8267] dark:text-emerald-400">
               {stats.spanMs !== null ? formatDuration(stats.spanMs) : "—"}
+            </span>
+          </div>
+          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
+            <span className="text-slate-400 block text-[10px]">Tổng tất cả tác vụ</span>
+            <span
+              className="font-mono font-semibold text-[#5B8267] dark:text-emerald-400"
+              title={`Cộng thời gian của ${stats.total} tác vụ`}
+            >
+              {stats.totalTasksDurationMs !== null
+                ? formatDuration(stats.totalTasksDurationMs)
+                : "—"}
             </span>
           </div>
         </div>
@@ -165,11 +330,10 @@ export function ProcessingLogPanel({
           <button
             type="button"
             onClick={() => onChangeSubTab("list")}
-            className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
-              activeSubTab === "list"
-                ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
+            className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${activeSubTab === "list"
+              ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
           >
             <ListChecks className="w-3.5 h-3.5" />
             <span>Danh sách Jobs ({filteredLogs.length})</span>
@@ -178,11 +342,10 @@ export function ProcessingLogPanel({
           <button
             type="button"
             onClick={() => onChangeSubTab("detail")}
-            className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
-              activeSubTab === "detail"
-                ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
+            className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${activeSubTab === "detail"
+              ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
           >
             <FileCode2 className="w-3.5 h-3.5" />
             <span>
@@ -262,24 +425,22 @@ export function ProcessingLogPanel({
                         onClick={() => {
                           onSelectLog(log);
                         }}
-                        className={`transition-colors cursor-pointer ${
-                          isSelected
-                            ? "bg-amber-50/85 dark:bg-amber-500/10 shadow-[inset_4px_0_0_0_#fbbf24]"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                        }`}
+                        className={`transition-colors cursor-pointer ${isSelected
+                          ? "bg-amber-50/85 dark:bg-amber-500/10 shadow-[inset_4px_0_0_0_#fbbf24]"
+                          : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                          }`}
                       >
                         <td
-                          className={`py-2.5 pl-4 pr-2 font-mono font-bold align-middle ${
-                            isSelected
-                              ? "text-amber-600 dark:text-amber-300"
-                              : "text-slate-500 dark:text-slate-400"
-                          }`}
+                          className={`py-2.5 pl-4 pr-2 font-mono font-bold align-middle ${isSelected
+                            ? "text-amber-600 dark:text-amber-300"
+                            : "text-slate-500 dark:text-slate-400"
+                            }`}
                         >
                           #{log.sequence}
                         </td>
                         <td className="py-2.5 px-2 align-middle min-w-0 max-w-[180px]">
                           <div className="font-bold text-slate-900 dark:text-white truncate">
-                            {log.jobLabel || JOB_TYPE_LABELS[log.jobType] || log.jobType}
+                            {JOB_TYPE_LABELS[log.jobType] || log.jobType}
                           </div>
                           <div className="text-[10px] font-mono text-slate-400 truncate">
                             {log.serviceName || log.jobType}
@@ -306,7 +467,13 @@ export function ProcessingLogPanel({
                         <td className="py-2.5 px-2 font-mono text-[10px] text-slate-500 dark:text-slate-400 hidden sm:table-cell whitespace-nowrap">
                           {formatLogTimestamp(log.startAt)}
                         </td>
-                        <td className="py-2.5 px-2 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200 text-right whitespace-nowrap">
+                        <td
+                          className={`py-2.5 px-2 font-mono text-[11px] font-semibold text-right whitespace-nowrap ${
+                            state === "running"
+                              ? "text-sky-600 dark:text-sky-400"
+                              : "text-slate-700 dark:text-slate-200"
+                          }`}
+                        >
                           {formatDuration(durationMs)}
                         </td>
                         <td className="py-2.5 pl-1 pr-3 text-right align-middle">
@@ -351,8 +518,6 @@ export function ProcessingLogPanel({
                 selectedLog.startAt,
                 selectedLog.endAt
               );
-              const formattedInput = formatMaybeJson(selectedLog.input);
-              const formattedOutput = formatMaybeJson(selectedLog.output);
 
               return (
                 <>
@@ -361,8 +526,7 @@ export function ProcessingLogPanel({
                       <div>
                         <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                           #{selectedLog.sequence} ·{" "}
-                          {selectedLog.jobLabel ||
-                            JOB_TYPE_LABELS[selectedLog.jobType] ||
+                          {JOB_TYPE_LABELS[selectedLog.jobType] ||
                             selectedLog.jobType}
                         </h3>
                         <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
@@ -404,6 +568,14 @@ export function ProcessingLogPanel({
                         </span>
                       </div>
                       <div className="sm:col-span-2 text-slate-600 dark:text-slate-300">
+                        <span className="text-slate-400">Job Label: </span>
+                        <span className="font-mono font-semibold break-all">
+                          {selectedLog.jobLabel
+                            ? formatJobDisplayLabel(selectedLog)
+                            : "—"}
+                        </span>
+                      </div>
+                      <div className="sm:col-span-2 text-slate-600 dark:text-slate-300">
                         <span className="text-slate-400">Đối tượng: </span>
                         <span className="font-semibold">
                           {TARGET_TYPE_LABELS[selectedLog.targetType] ||
@@ -425,30 +597,216 @@ export function ProcessingLogPanel({
                     </div>
                   </div>
 
+                  {/* Payload View Mode Switcher: Dữ liệu | Raw JSON */}
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      Nội dung Input / Output
+                    </span>
+                    <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setPayloadViewMode("data")}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          payloadViewMode === "data"
+                            ? "bg-[#5B8267] text-white shadow-2xs"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        <Database className="w-3 h-3" />
+                        <span>Dữ liệu</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayloadViewMode("raw")}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          payloadViewMode === "raw"
+                            ? "bg-[#5B8267] text-white shadow-2xs"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        <FileCode2 className="w-3 h-3" />
+                        <span>Raw JSON</span>
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Input Payload */}
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Input
-                    </span>
-                    <pre className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] p-3 text-[11px] font-mono text-slate-700 dark:text-slate-200 overflow-auto max-h-48 whitespace-pre-wrap break-all">
-                      {formattedInput || "(Không có dữ liệu Input)"}
-                    </pre>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Input
+                        </span>
+                        {selectedLog.input && (
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                            {formatBytesApprox(selectedLog.input.length)}
+                          </span>
+                        )}
+                      </div>
+
+                      {selectedLog.input && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyPayload(
+                                "input",
+                                formattedInput || formatMaybeJson(selectedLog.input)
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267]/50 transition-colors cursor-pointer"
+                            title="Sao chép toàn bộ Input"
+                          >
+                            {copiedField === "input" ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-500" />
+                                <span>Đã chép</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>Sao chép</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDownloadPayload(
+                                "input",
+                                formattedInput || formatMaybeJson(selectedLog.input),
+                                selectedLog
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267]/50 transition-colors cursor-pointer"
+                            title="Tải xuống toàn bộ Input (.json)"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Tải JSON</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {payloadViewMode === "data" ? (
+                      <div className="space-y-2.5">
+                        {selectedLog.targetType === "ShadowingMaterial" && (
+                          <ShadowingSpeakerLinesInput
+                            materialId={selectedLog.targetId}
+                            videoId={selectedVideoId}
+                            rawInput={selectedLog.input}
+                            jobLabel={selectedLog.jobLabel}
+                          />
+                        )}
+                        {selectedLog.targetType ===
+                          "ShadowingAttemptDetail" &&
+                          (selectedLog.jobType === "PronunciationAssessment" ||
+                            selectedLog.jobType === "PitchAssessment") && (
+                            <AssessmentAudioComparison
+                              rawInput={selectedLog.input}
+                              attemptDetail={selectedAttemptDetail}
+                              videoId={selectedVideoId}
+                              materialId={selectedMaterialId}
+                            />
+                          )}
+                        {(selectedLog.targetType !== "ShadowingMaterial" ||
+                          Boolean(selectedLog.input?.trim())) && (
+                          <StructuredPayloadViewer
+                            raw={selectedLog.input}
+                            emptyLabel="(Không có dữ liệu Input)"
+                            segmentStartIndex={(() => {
+                              const m = selectedLog.jobLabel?.match(/segment\s+(\d+)/i);
+                              return m ? parseInt(m[1], 10) || 1 : 1;
+                            })()}
+                          />
+                        )}
+                      </div>
+                    ) : (
+                      <VirtualPayloadViewer
+                        text={formattedInput}
+                        emptyLabel="(Không có dữ liệu Input)"
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-mono text-slate-700 dark:text-slate-200 overflow-auto max-h-56"
+                      />
+                    )}
                   </div>
 
                   {/* Output / Error Payload */}
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Output
-                    </span>
-                    <pre
-                      className={`rounded-xl border p-3 text-[11px] font-mono overflow-auto max-h-56 whitespace-pre-wrap break-all ${
-                        state === "failed"
-                          ? "border-rose-300/70 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
-                          : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200"
-                      }`}
-                    >
-                      {formattedOutput || "(Không có dữ liệu Output)"}
-                    </pre>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Output
+                        </span>
+                        {selectedLog.output && (
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                            {formatBytesApprox(selectedLog.output.length)}
+                          </span>
+                        )}
+                      </div>
+
+                      {selectedLog.output && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyPayload(
+                                "output",
+                                formattedOutput || formatMaybeJson(selectedLog.output)
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267]/50 transition-colors cursor-pointer"
+                            title="Sao chép toàn bộ Output"
+                          >
+                            {copiedField === "output" ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-500" />
+                                <span>Đã chép</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>Sao chép</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDownloadPayload(
+                                "output",
+                                formattedOutput || formatMaybeJson(selectedLog.output),
+                                selectedLog
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267]/50 transition-colors cursor-pointer"
+                            title="Tải xuống toàn bộ Output (.json)"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Tải JSON</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {payloadViewMode === "data" ? (
+                      <StructuredPayloadViewer
+                        raw={selectedLog.output}
+                        emptyLabel="(Không có dữ liệu Output)"
+                        isFailed={state === "failed"}
+                        segmentStartIndex={(() => {
+                          const m = selectedLog.jobLabel?.match(/segment\s+(\d+)/i);
+                          return m ? parseInt(m[1], 10) || 1 : 1;
+                        })()}
+                      />
+                    ) : (
+                      <VirtualPayloadViewer
+                        text={formattedOutput}
+                        emptyLabel="(Không có dữ liệu Output)"
+                        className={`rounded-xl border text-[11px] font-mono overflow-auto max-h-56 ${
+                          state === "failed"
+                            ? "border-rose-300/70 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
+                            : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200"
+                        }`}
+                      />
+                    )}
                   </div>
                 </>
               );

@@ -31,15 +31,15 @@ const GROUP_TAB_META: Record<string, GroupTabMeta> = {
     subtitle: "Các dịch vụ AWS đang vận hành trên hệ thống",
   },
   AzureSettings: {
-    label: "Azure Speech",
+    label: "Speech Recognition & Scoring",
     subtitle: "Nhận diện & chấm điểm phát âm tiếng Nhật",
   },
   JwtSettings: {
-    label: "JWT & Phiên đăng nhập",
+    label: "Authentication & Sessions",
     subtitle: "Thời hạn token & mã xác thực email",
   },
   VnPaySettings: {
-    label: "VNPay Payment",
+    label: "Payment Gateway",
     subtitle: "Cổng thanh toán & thời gian giao dịch",
   },
 };
@@ -87,8 +87,8 @@ export function buildServiceTabsFromGroups(
         tabs.push({
           id: "aws-bedrock",
           sourceGroupName: rawGroupName,
-          label: "AWS Bedrock",
-          shortLabel: "AWS Bedrock",
+          label: "AI Assistant & Models",
+          shortLabel: "AI Assistant & Models",
           subtitle:
             "Dịch vụ AI Assistant Prompt, Bedrock Models (Converse/Embedding) & Guardrail",
           serviceType: "bedrock",
@@ -103,8 +103,8 @@ export function buildServiceTabsFromGroups(
         tabs.push({
           id: "aws-s3",
           sourceGroupName: rawGroupName,
-          label: "AWS S3",
-          shortLabel: "AWS S3",
+          label: "Cloud File Storage",
+          shortLabel: "Cloud File Storage",
           subtitle: "Dịch vụ lưu trữ tệp video, ảnh bìa & thời hạn Presigned URL",
           serviceType: "s3",
           configurations: s3Configs,
@@ -118,8 +118,8 @@ export function buildServiceTabsFromGroups(
         tabs.push({
           id: "aws-ses",
           sourceGroupName: rawGroupName,
-          label: "AWS SES",
-          shortLabel: "AWS SES",
+          label: "Email & Notifications",
+          shortLabel: "Email & Notifications",
           subtitle: "Dịch vụ gửi email xác thực & thông báo hệ thống",
           serviceType: "ses",
           configurations: sesConfigs,
