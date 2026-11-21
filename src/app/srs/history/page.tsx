@@ -60,7 +60,7 @@ type HistoryTab = "quiz" | "flashcard";
 type StatusFilter = "ALL" | "InProgress" | "Completed" | "Expired" | "Canceled";
 
 const DEFAULT_PAGE_SIZE = 8;
-const PAGE_SIZE_OPTIONS = [8, 16, 32, 50] as const;
+const PAGE_SIZE_OPTIONS = [8, 12, 16, 24, 32, 50] as const;
 
 const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
   { id: "ALL", label: "Tất cả" },
@@ -2094,7 +2094,7 @@ function SrsHistoryPageContent() {
       return null;
     }
     return (
-      <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500 dark:text-slate-400">
+      <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500 dark:text-slate-400 mt-auto">
         <span>
           Đang hiển thị{" "}
           <strong className="text-slate-800 dark:text-slate-200">
@@ -2144,9 +2144,9 @@ function SrsHistoryPageContent() {
   };
 
   return (
-    <div className="space-y-5 pb-10 pt-1 w-full">
+    <div className="space-y-5 pb-6 pt-1 w-full flex-1 flex flex-col">
       {/* Hàng trên: Tiêu đề & Điều khiển (trái 7-8 cột) + Thống kê phản xạ Flashcard lấy từ Trang thống kê (phải 4-5 cột) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch shrink-0">
           {/* Cột trái: Tiêu đề + Điều khiển Tab + Bộ lọc Trạng thái + Hiển thị + Làm mới */}
           <div className="lg:col-span-7 xl:col-span-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3">
             {/* Header gọn */}
@@ -2300,7 +2300,7 @@ function SrsHistoryPageContent() {
           quizItems.length === 0 ? (
             <EmptyHistoryState tab="quiz" statusFilter={statusFilter} />
           ) : (
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex-1 flex flex-col justify-between gap-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
                 {quizItems.map((item) => {
                   const badge = getStatusBadge(item.status);
@@ -2440,7 +2440,7 @@ function SrsHistoryPageContent() {
         ) : flashcardItems.length === 0 ? (
           <EmptyHistoryState tab="flashcard" statusFilter={statusFilter} />
         ) : (
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex-1 flex flex-col justify-between gap-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
               {flashcardItems.map((item) => {
                 const badge = getStatusBadge(item.status);
@@ -2570,7 +2570,7 @@ function SrsHistoryPageContent() {
       {/* Modal chi tiết kết quả Quiz / Flashcard */}
       {detailKind && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4"
           onClick={closeDetailModal}
         >
           <div
@@ -2584,11 +2584,11 @@ function SrsHistoryPageContent() {
                 handleMediaPlay(target);
               }
             }}
-            className="w-full max-w-3xl max-h-[88vh] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-w-3xl max-h-[92vh] sm:max-h-[88vh] rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center">
                   {detailKind === "quiz" ? (
@@ -2644,7 +2644,7 @@ function SrsHistoryPageContent() {
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-3.5 sm:space-y-5">
               {detailLoading ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-500">
                   <Loader2 className="w-7 h-7 animate-spin text-[#5B8267]" />
@@ -2712,33 +2712,33 @@ function SrsHistoryPageContent() {
                       </div>
 
                       {/* Tổng quan Quiz */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-2.5 sm:p-3">
+                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             Điểm số
                           </p>
-                          <p className="text-xl font-black text-[#5B8267] dark:text-emerald-400">
+                          <p className="text-lg sm:text-xl font-black text-[#5B8267] dark:text-emerald-400">
                             {Math.round(quizDetail.score)}%
                           </p>
                         </div>
-                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-2.5 sm:p-3">
+                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             Số câu đúng
                           </p>
-                          <p className="text-xl font-black text-slate-900 dark:text-slate-100">
+                          <p className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-100">
                             {quizDetail.correctItems}/{quizDetail.totalItems}
                           </p>
                         </div>
-                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-2.5 sm:p-3">
+                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             Đã trả lời
                           </p>
-                          <p className="text-xl font-black text-slate-900 dark:text-slate-100">
+                          <p className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-100">
                             {quizDetail.answeredItems}/{quizDetail.totalItems}
                           </p>
                         </div>
-                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-2.5 sm:p-3">
+                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             Chấm điểm AI
                           </p>
                           <p className="text-xs font-black mt-1">
@@ -3168,25 +3168,25 @@ function SrsHistoryPageContent() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-2.5 sm:p-3">
+                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             Trạng thái phiên
                           </p>
                           <p className="text-sm font-black text-slate-900 dark:text-slate-100 mt-1">
                             {badge.label}
                           </p>
                         </div>
-                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-2.5 sm:p-3">
+                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             Đã đánh giá trong phiên
                           </p>
-                          <p className="text-xl font-black text-slate-900 dark:text-slate-100">
+                          <p className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-100">
                             {completedItems}/{totalItems}
                           </p>
                         </div>
-                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-2.5 sm:p-3">
+                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             {isCompleted ? "Thời gian hoàn thành" : "Thời hạn phiên"}
                           </p>
                           <p className="text-xs font-bold text-slate-700 dark:text-slate-200 mt-1.5">
@@ -3198,28 +3198,28 @@ function SrsHistoryPageContent() {
                       {/* Phân bố đánh giá nếu có thẻ đã đánh giá */}
                       {completedItems > 0 && (
                         <>
-                          <div className="grid grid-cols-3 gap-3">
-                            <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 p-3">
-                              <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                            <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 p-2 sm:p-3">
+                              <p className="text-[10px] sm:text-[11px] font-bold text-emerald-700 dark:text-emerald-300 truncate">
                                 Nhớ dễ (Easy)
                               </p>
-                              <p className="text-xl font-black text-emerald-700 dark:text-emerald-300">
+                              <p className="text-lg sm:text-xl font-black text-emerald-700 dark:text-emerald-300">
                                 {easyCount}
                               </p>
                             </div>
-                            <div className="rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-3">
-                              <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                            <div className="rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-2 sm:p-3">
+                              <p className="text-[10px] sm:text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate">
                                 Hơi khó (Hard)
                               </p>
-                              <p className="text-xl font-black text-amber-700 dark:text-amber-300">
+                              <p className="text-lg sm:text-xl font-black text-amber-700 dark:text-amber-300">
                                 {hardCount}
                               </p>
                             </div>
-                            <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 p-3">
-                              <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                            <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 p-2 sm:p-3">
+                              <p className="text-[10px] sm:text-[11px] font-bold text-rose-700 dark:text-rose-300 truncate">
                                 Quên (Forgot)
                               </p>
-                              <p className="text-xl font-black text-rose-700 dark:text-rose-300">
+                              <p className="text-lg sm:text-xl font-black text-rose-700 dark:text-rose-300">
                                 {forgotCount}
                               </p>
                             </div>

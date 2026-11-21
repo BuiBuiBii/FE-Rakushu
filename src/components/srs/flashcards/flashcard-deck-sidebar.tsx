@@ -23,6 +23,7 @@ interface FlashcardDeckSidebarProps {
   shortcutsEnabled?: boolean;
   onToggleShortcuts?: () => void;
   completedCount: number;
+  className?: string;
 }
 
 export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
@@ -32,9 +33,10 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
   searchQuery,
   onSearchChange,
   completedCount,
+  className,
 }) => {
   return (
-    <aside className="w-full lg:w-[290px] xl:w-[330px] 2xl:w-[360px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col shrink-0 overflow-hidden max-lg:h-[360px] lg:h-full">
+    <aside className={`w-full lg:w-[290px] xl:w-[330px] 2xl:w-[360px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col shrink-0 overflow-hidden max-lg:h-[360px] lg:h-full ${className || ""}`}>
       {/* 1. Header */}
       <div className="p-3.5 sm:p-4 border-b border-slate-100 dark:border-slate-800 space-y-2.5">
         <div className="flex items-center justify-between gap-2">

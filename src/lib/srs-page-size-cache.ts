@@ -12,7 +12,7 @@
  */
 
 export const DEFAULT_SRS_PAGE_SIZE = 8;
-export const SRS_PAGE_SIZE_OPTIONS = [8, 16, 32, 52] as const;
+export const SRS_PAGE_SIZE_OPTIONS = [8, 12, 16, 24, 32, 52] as const;
 
 let cachedPageSize: number = DEFAULT_SRS_PAGE_SIZE;
 let cachedSpotlightIndex: number = 0;

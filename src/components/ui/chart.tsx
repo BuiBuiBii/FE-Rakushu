@@ -54,7 +54,7 @@ export const ChartContainer = React.forwardRef<
         ref={ref}
         style={{ ...cssVars, ...style } as React.CSSProperties}
         className={cn(
-          "flex w-full justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-slate-500 dark:[&_.recharts-cartesian-axis-tick_text]:fill-slate-400 [&_.recharts-cartesian-grid_line]:stroke-slate-200/70 dark:[&_.recharts-cartesian-grid_line]:stroke-slate-800/80 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-slate-300 [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-slate-100/70 dark:[&_.recharts-rectangle.recharts-tooltip-cursor]:fill-slate-800/50 [&_.recharts-surface]:outline-none",
+          "flex w-full justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-slate-500 dark:[&_.recharts-cartesian-axis-tick_text]:fill-slate-400 [&_.recharts-cartesian-grid_line]:stroke-slate-300 dark:[&_.recharts-cartesian-grid_line]:stroke-slate-700 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-slate-400 dark:[&_.recharts-curve.recharts-tooltip-cursor]:stroke-slate-600 [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-slate-100/70 dark:[&_.recharts-rectangle.recharts-tooltip-cursor]:fill-slate-800/50 [&_.recharts-surface]:outline-none",
           className
         )}
         {...props}

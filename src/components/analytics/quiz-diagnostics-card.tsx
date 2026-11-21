@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useRef } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   HelpCircle,
@@ -15,6 +16,7 @@ import {
   Clock,
   BarChart3,
   ShieldCheck,
+  ArrowRight,
 } from "lucide-react";
 import {
   Bar,
@@ -71,15 +73,36 @@ const QUESTION_TYPE_METADATA: Record<QuizQuestionTypeCode, QuestionTypeMetadata>
         word: "微妙",
         reading: "びみょう",
         meaning: "tinh tế, khó nói",
-        statsTag: "Sai 2/3 lần",
-        issueNote: "Dễ nhầm lẫn với nghĩa 'kỳ lạ' trong ngữ cảnh giao tiếp xã giao.",
+        statsTag: "Sai 3 lần",
+        issueNote: "Dễ nhầm lẫn với nghĩa 'kỳ lạ / phức tạp' trong ngữ cảnh giao tiếp xã giao.",
       },
       {
         word: "遠慮",
         reading: "えんりょ",
         meaning: "khách khí, ngại ngần",
-        statsTag: "Sai 1 lần",
+        statsTag: "Sai 2 lần",
         issueNote: "Dễ nhầm với 'từ chối' hoặc 'cách ly' khi đứng một mình.",
+      },
+      {
+        word: "油断",
+        reading: "ゆだん",
+        meaning: "lơ là, bất cẩn",
+        statsTag: "Sai 2 lần",
+        issueNote: "Dễ nhầm sang nghĩa 'tiết kiệm / bền bỉ' do suy diễn từ mặt chữ Hán.",
+      },
+      {
+        word: "適当",
+        reading: "てきとう",
+        meaning: "thích hợp / qua loa",
+        statsTag: "Sai 2 lần",
+        issueNote: "Dễ nhầm giữa 2 nghĩa: vừa là 'thích hợp', vừa là 'qua loa / đối phó'.",
+      },
+      {
+        word: "曖昧",
+        reading: "あいまい",
+        meaning: "mơ hồ, mập mờ",
+        statsTag: "Sai 1 lần",
+        issueNote: "Dễ nhầm với nghĩa 'bối rối / khó hiểu' thay vì nghĩa chuẩn là 'không rõ ràng'.",
       },
     ],
   },
@@ -95,15 +118,36 @@ const QUESTION_TYPE_METADATA: Record<QuizQuestionTypeCode, QuestionTypeMetadata>
         word: "丁寧",
         reading: "ていねい",
         meaning: "lịch sự, cẩn thận",
-        statsTag: "Sai 2/3 lần",
+        statsTag: "Sai 3 lần",
         issueNote: "Hay chọn nhầm âm đọc 'ていれい' thay vì âm chuẩn 'ていねい'.",
       },
       {
         word: "市場",
         reading: "いちば",
         meaning: "chợ truyền thống",
+        statsTag: "Sai 2 lần",
+        issueNote: "Nhầm giữa âm Kun (いちば - chợ dân sinh) và âm On (しじょう - thị trường).",
+      },
+      {
+        word: "重複",
+        reading: "ちょうふく",
+        meaning: "trùng lặp, lặp lại",
+        statsTag: "Sai 2 lần",
+        issueNote: "Nhầm âm đọc chuẩn 'ちょうふく' với cách đọc quen miệng 'じゅうふく'.",
+      },
+      {
+        word: "雨傘",
+        reading: "あまがさ",
+        meaning: "chiếc ô đi mưa",
         statsTag: "Sai 1 lần",
-        issueNote: "Dễ nhầm giữa âm Kun (いちば - chợ dân sinh) và âm On (しじょう - thị trường).",
+        issueNote: "Nhầm biến âm Rendaku giữa 'あまがさ' và 'あめかさ'.",
+      },
+      {
+        word: "素顔",
+        reading: "すがお",
+        meaning: "mặt mộc, con người thật",
+        statsTag: "Sai 1 lần",
+        issueNote: "Nhầm âm On 'そがん' thay vì cách đọc Kun đặc biệt 'すがお'.",
       },
     ],
   },
@@ -119,15 +163,36 @@ const QUESTION_TYPE_METADATA: Record<QuizQuestionTypeCode, QuestionTypeMetadata>
         word: "考証",
         reading: "こうしょう",
         meaning: "khảo chứng, kiểm chứng",
-        statsTag: "Sai 2 lần",
+        statsTag: "Sai 3 lần",
         issueNote: "Chọn nhầm chữ Hán đồng âm rất phổ biến '交渉' (giao thiệp, đàm phán).",
       },
       {
         word: "機関",
         reading: "きかん",
         meaning: "cơ quan, tổ chức",
-        statsTag: "Sai 1 lần",
+        statsTag: "Sai 2 lần",
         issueNote: "Dễ nhầm với các chữ Hán đồng âm '期間' (kỳ hạn) hoặc '器官' (khí quan).",
+      },
+      {
+        word: "対象",
+        reading: "たいしょう",
+        meaning: "đối tượng",
+        statsTag: "Sai 2 lần",
+        issueNote: "Chọn nhầm chữ Hán đồng âm '対照' (đối chiếu) hoặc '対称' (đối xứng).",
+      },
+      {
+        word: "移動",
+        reading: "いどう",
+        meaning: "di chuyển, chuyển động",
+        statsTag: "Sai 2 lần",
+        issueNote: "Chọn nhầm chữ Hán đồng âm '異動' (thay đổi nhân sự).",
+      },
+      {
+        word: "関心",
+        reading: "かんしん",
+        meaning: "quan tâm, để ý",
+        statsTag: "Sai 1 lần",
+        issueNote: "Dễ chọn nhầm chữ Hán đồng âm '感心' (khâm phục, ngưỡng mộ).",
       },
     ],
   },
@@ -143,17 +208,36 @@ const QUESTION_TYPE_METADATA: Record<QuizQuestionTypeCode, QuestionTypeMetadata>
         word: "宿題",
         reading: "しゅくだい",
         meaning: "bài tập về nhà",
-        statsTag: "Mất 24.2s (Chậm)",
-        isSlow: true,
-        issueNote: "Phản xạ gõ Romaji âm ghép (syu/shu) còn ngập ngừng trên bàn phím.",
+        statsTag: "Sai 3 lần",
+        issueNote: "Gõ sai âm ghép Romaji (syukudai thay vì shukudai) hoặc thiếu trường âm.",
       },
       {
         word: "切手",
         reading: "きって",
         meaning: "tem thư",
-        statsTag: "Mất 19.5s (Chậm)",
-        isSlow: true,
-        issueNote: "Ngập ngừng khi thao tác gõ phụ âm kép thể hiện âm ngắt (kitte).",
+        statsTag: "Sai 2 lần",
+        issueNote: "Gõ thiếu phụ âm kép của âm ngắt (nhập 'kite' thay vì 'kitte').",
+      },
+      {
+        word: "旅行",
+        reading: "りょこう",
+        meaning: "du lịch, chuyến đi",
+        statsTag: "Sai 2 lần",
+        issueNote: "Quên gõ trường âm 'う' ở cuối từ (nhập 'ryoko' thay vì 'ryokou').",
+      },
+      {
+        word: "案内",
+        reading: "あんない",
+        meaning: "hướng dẫn, chỉ dẫn",
+        statsTag: "Sai 2 lần",
+        issueNote: "Gõ thiếu chữ 'n' kép cho âm 'ん' trước nguyên âm (annai).",
+      },
+      {
+        word: "東京",
+        reading: "とうきょう",
+        meaning: "Tokyo",
+        statsTag: "Sai 1 lần",
+        issueNote: "Gõ thiếu trường âm 'う' ở cả 2 âm tiết (nhập 'tokyo' thay vì 'toukyou').",
       },
     ],
   },
@@ -169,15 +253,36 @@ const QUESTION_TYPE_METADATA: Record<QuizQuestionTypeCode, QuestionTypeMetadata>
         word: "〜に対して",
         reading: "〜にたいして",
         meaning: "đối với / trái lại",
-        statsTag: "Sai 2 lần",
+        statsTag: "Sai 3 lần",
         issueNote: "Nhầm lẫn với cấu trúc '〜にとって' (đứng trên góc độ/lập trường của ai đó).",
       },
       {
         word: "〜わけにはいかない",
         reading: "〜わけにはいかない",
         meaning: "không thể (về mặt đạo lý)",
-        statsTag: "Sai 1 lần",
+        statsTag: "Sai 2 lần",
         issueNote: "Dễ nhầm sang '〜はずがない' (chắc chắn không thể) trong câu tình huống.",
+      },
+      {
+        word: "〜に伴って",
+        reading: "〜にともなって",
+        meaning: "cùng với, đi kèm",
+        statsTag: "Sai 2 lần",
+        issueNote: "Nhầm với cấu trúc '〜に従って' (biến đổi kéo theo tỉ lệ thuận).",
+      },
+      {
+        word: "〜にかけては",
+        reading: "〜にかけては",
+        meaning: "riêng về mặt / nếu nói về",
+        statsTag: "Sai 1 lần",
+        issueNote: "Dễ nhầm sang cấu trúc chỉ phạm vi '〜から〜にかけて'.",
+      },
+      {
+        word: "〜をはじめ",
+        reading: "〜をはじめ",
+        meaning: "trước tiên phải kể đến",
+        statsTag: "Sai 1 lần",
+        issueNote: "Dễ nhầm sang cấu trúc bắt đầu '〜を契機に / 〜を皮切りに'.",
       },
     ],
   },
@@ -193,15 +298,36 @@ const QUESTION_TYPE_METADATA: Record<QuizQuestionTypeCode, QuestionTypeMetadata>
         word: "なるほど",
         reading: "なるほど",
         meaning: "hóa ra là vậy",
-        statsTag: "Sai 2 lần",
+        statsTag: "Sai 3 lần",
         issueNote: "Diễn viên nói lướt nhanh trong phân đoạn hội thoại, dẫn đến bắt sót âm đầu.",
       },
       {
         word: "やっぱり",
         reading: "やっぱり",
         meaning: "quả nhiên là",
-        statsTag: "Sai 1 lần",
+        statsTag: "Sai 2 lần",
         issueNote: "Nuốt âm ngắt 'っ' khi nhân vật nói với ngữ điệu suồng sã trong Anime.",
+      },
+      {
+        word: "とりあえず",
+        reading: "とりあえず",
+        meaning: "trước mắt, tạm thời",
+        statsTag: "Sai 2 lần",
+        issueNote: "Nhầm lẫn với 'とりあえずは' do ngữ điệu hạ giọng cuối câu của nhân vật.",
+      },
+      {
+        word: "さすがに",
+        reading: "さすがに",
+        meaning: "quả thực là / đúng là",
+        statsTag: "Sai 1 lần",
+        issueNote: "Nhân vật nói lướt nhanh âm 'す' trong cảnh phim kịch tính.",
+      },
+      {
+        word: "まさか",
+        reading: "まさか",
+        meaning: "chẳng lẽ nào / không đời nào",
+        statsTag: "Sai 1 lần",
+        issueNote: "Nhân vật thốt lên với ngữ điệu bất ngờ, nuốt âm cuối 'か'.",
       },
     ],
   },
@@ -214,18 +340,39 @@ const QUESTION_TYPE_METADATA: Record<QuizQuestionTypeCode, QuestionTypeMetadata>
     recommendation: "Tập trung lắng nghe điểm nhấn trọng âm và bật phụ đề sau khi nghe để đối chiếu.",
     weakWords: [
       {
-        word: "雨 (あめ)",
-        reading: "あめ (Cao → Thấp)",
+        word: "雨",
+        reading: "あめ",
         meaning: "cơn mưa",
-        statsTag: "Sai 2 lần",
-        issueNote: "Nhầm cao độ Pitch Accent với từ '飴' (Kẹo - Thấp → Cao).",
+        statsTag: "Sai 3 lần",
+        issueNote: "Nhầm cao độ Pitch Accent (Cao → Thấp) với từ '飴' (Kẹo - Thấp → Cao).",
       },
       {
-        word: "箸 (はし)",
-        reading: "はし (Cao → Thấp)",
+        word: "箸",
+        reading: "はし",
         meaning: "đôi đũa",
-        statsTag: "Sai 1 lần",
+        statsTag: "Sai 2 lần",
         issueNote: "Nhầm lẫn ngữ điệu thanh điệu với từ '橋' (Cây cầu) và '端' (Rìa mép).",
+      },
+      {
+        word: "今",
+        reading: "いま",
+        meaning: "bây giờ, hiện tại",
+        statsTag: "Sai 2 lần",
+        issueNote: "Dễ nghe nhầm sang '居間' (phòng khách) trong ngữ cảnh câu dài có tiếng ồn.",
+      },
+      {
+        word: "橋",
+        reading: "はし",
+        meaning: "cây cầu",
+        statsTag: "Sai 1 lần",
+        issueNote: "Nhầm cao độ Pitch Accent (Thấp → Cao) với từ '箸' (Đôi đũa).",
+      },
+      {
+        word: "牡蠣",
+        reading: "かき",
+        meaning: "con hàu",
+        statsTag: "Sai 1 lần",
+        issueNote: "Nhầm trọng âm Pitch Accent với '柿' (quả hồng) và '夏期' (kỳ nghỉ hè).",
       },
     ],
   },
@@ -238,7 +385,7 @@ const diagnosticsChartConfig: ChartConfig = {
   },
   avgTimeSpentSeconds: {
     label: "TB thực tế (giây)",
-    color: "#2E90D9",
+    color: "#6366F1",
   },
   expectedDurationSeconds: {
     label: "Thời gian chuẩn (giây)",
@@ -293,7 +440,7 @@ function QuizDiagnosticTooltip({
             className={
               row.isOverTime
                 ? "font-bold text-rose-600 dark:text-rose-400"
-                : "font-bold text-[#2E90D9] dark:text-sky-400"
+                : "font-bold text-[#6366F1] dark:text-indigo-400"
             }
           >
             {row.avgTimeSpentSeconds.toFixed(1)}s
@@ -355,12 +502,26 @@ export function QuizDiagnosticsCard({
     return flaggedItems[0]?.questionTypeCode || chartData[0]?.questionTypeCode || "WORD_TO_MEANING";
   }, [flaggedItems, chartData]);
 
-  const [selectedTypeCode, setSelectedTypeCode] = useState<QuizQuestionTypeCode>(defaultSelectedCode);
+  const [selectedTypeCode, setSelectedTypeCode] = useState<QuizQuestionTypeCode | null>(null);
+  const lastClickTimeRef = useRef<{ code: string; time: number }>({ code: "", time: 0 });
 
-  // Thẻ 2 bên phải CHỈ thay đổi khi người dùng CLICK chọn dạng câu hỏi (không đổi khi hover)
+  // Xử lý toggle chọn dạng câu hỏi (chống double-trigger do event bubbling giữa Bar & Chart container trong cùng 350ms)
+  const handleToggleType = (code: QuizQuestionTypeCode) => {
+    const now = Date.now();
+    if (lastClickTimeRef.current.code === code && now - lastClickTimeRef.current.time < 350) {
+      return;
+    }
+    lastClickTimeRef.current = { code, time: now };
+    setSelectedTypeCode((prev) => (prev === code ? null : code));
+  };
+
+  // Thẻ 2 bên phải CHỈ thay đổi khi người dùng CLICK chọn dạng câu hỏi (không đổi khi hover, bấm lại để hủy chọn)
   const activeItem = useMemo(() => {
-    return chartData.find((d) => d.questionTypeCode === selectedTypeCode) || chartData[0];
-  }, [chartData, selectedTypeCode]);
+    if (selectedTypeCode) {
+      return chartData.find((d) => d.questionTypeCode === selectedTypeCode) || chartData[0];
+    }
+    return chartData.find((d) => d.questionTypeCode === defaultSelectedCode) || chartData[0];
+  }, [chartData, selectedTypeCode, defaultSelectedCode]);
 
   const activeMeta = QUESTION_TYPE_METADATA[activeItem.questionTypeCode];
   const ActiveIcon = activeMeta.icon;
@@ -372,13 +533,35 @@ export function QuizDiagnosticsCard({
   const timeDelta = activeItem.avgTimeSpentSeconds - activeItem.expectedDurationSeconds;
   const isFasterThanStandard = timeDelta <= 0;
 
+  // Xếp hạng 7 dạng câu hỏi theo độ chính xác
+  const rankedItems = useMemo(
+    () => [...chartData].sort((a, b) => b.accuracyRate - a.accuracyRate),
+    [chartData]
+  );
+  const bestSkill = rankedItems[0];
+  const weakestSkill = rankedItems[rankedItems.length - 1];
+
+  const overallAccuracyRate = useMemo(() => {
+    const totalAns = chartData.reduce((acc, curr) => acc + curr.answeredCount, 0);
+    if (!totalAns) return quizSummary.averageScore;
+    const weighted = chartData.reduce((acc, curr) => acc + curr.accuracyRate * curr.answeredCount, 0);
+    return Number((weighted / totalAns).toFixed(1));
+  }, [chartData, quizSummary.averageScore]);
+
+  const getAccuracyColor = (rate: number) => {
+    if (rate >= 90) return "#10B981"; // Rất tốt (Xanh lục Emerald)
+    if (rate >= 80) return "#0284C7"; // Khá (Xanh dương Sky)
+    if (rate >= 70) return "#E8A33D"; // Trung bình (Vàng cam Amber)
+    return "#E11D48";                 // Yếu (Đỏ Rose)
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
       {/* THẺ 1: CỘT TRÁI (7 phần) - Biểu đồ trực quan 7 dạng câu hỏi */}
-      <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
-        <div className="space-y-4">
+      <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
+        <div className="space-y-3">
           {/* Header Thẻ 1: Tên thẻ và mô tả chức năng rõ ràng */}
-          <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-start justify-between gap-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <div>
               <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100 flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-[#5B8267]" />
@@ -388,148 +571,177 @@ export function QuizDiagnosticsCard({
                 So sánh tỷ lệ đúng (%) và thời gian phản hồi thực tế với chuẩn đề bài
               </p>
             </div>
-            <div className="text-right tabular-nums">
-              <span className="text-xs text-slate-400 block">Điểm TB toàn bộ</span>
-              <span className="text-xl font-extrabold text-[#5B8267] dark:text-emerald-400 leading-tight">
-                {quizSummary.averageScore.toFixed(1)}
+          </div>
+
+          {/* Thanh 3 chỉ số Tóm tắt (Mini Stat Strip) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-2.5 text-xs tabular-nums">
+            {/* 1. Tỷ lệ đúng của Quiz */}
+            <div className="sm:pr-3.5 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center gap-1">
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
+                    Tỷ lệ đúng của Quiz
+                  </span>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button type="button" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 shrink-0">
+                        <HelpCircle className="w-3 h-3" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p className="font-semibold">Tỷ lệ đúng của Quiz</p>
+                      <p className="text-[11px] text-slate-300 mt-0.5">
+                        Tổng hợp từ tất cả các bài quiz ở phần làm kiểm tra, bài ôn tập và các phiên quiz đã nộp bài.
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="font-extrabold text-base text-[#5B8267] dark:text-emerald-400">
+                    {overallAccuracyRate}%
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    ({quizSummary.totalCompletedAttempts} câu)
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10px] text-slate-400 block mt-0.5 truncate">
+                Gồm kiểm tra & ôn tập đã nộp
+              </span>
+            </div>
+
+            {/* 2. Kỹ năng mạnh nhất (Best Skill) */}
+            <div
+              onClick={() => bestSkill && handleToggleType(bestSkill.questionTypeCode)}
+              className={cn(
+                "pt-2 sm:pt-0 sm:px-3.5 cursor-pointer group transition-colors flex flex-col justify-between rounded-lg sm:rounded-none",
+                selectedTypeCode === bestSkill?.questionTypeCode && "bg-[#5B8267]/10 dark:bg-emerald-950/30"
+              )}
+              title="Bấm để xem chi tiết kỹ năng này"
+            >
+              <div>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate group-hover:text-slate-700 dark:group-hover:text-slate-200">
+                  Kỹ năng mạnh nhất ⭐
+                </span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="font-extrabold text-xs text-[#2D3436] dark:text-white truncate">
+                    {bestSkill?.questionTypeName || "—"}
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10.5px] text-[#5B8267] dark:text-emerald-400 font-semibold block mt-0.5">
+                Đúng {bestSkill ? `${bestSkill.accuracyRate.toFixed(1)}%` : "—"} · Phản xạ {bestSkill ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"}
+              </span>
+            </div>
+
+            {/* 3. Kỹ năng cần cải thiện (Weakest Skill) */}
+            <div
+              onClick={() => weakestSkill && handleToggleType(weakestSkill.questionTypeCode)}
+              className={cn(
+                "pt-2.5 sm:pt-0 sm:pl-4 cursor-pointer group transition-colors flex flex-col justify-between rounded-lg sm:rounded-none",
+                selectedTypeCode === weakestSkill?.questionTypeCode && "bg-rose-50 dark:bg-rose-950/30"
+              )}
+              title="Bấm để xem chi tiết kỹ năng này"
+            >
+              <div>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate group-hover:text-slate-700 dark:group-hover:text-slate-200">
+                  Cần cải thiện ⚠️
+                </span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="font-extrabold text-xs text-rose-600 dark:text-rose-400 truncate">
+                    {weakestSkill?.questionTypeName || "—"}
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10.5px] text-rose-600 dark:text-rose-400 font-semibold block mt-0.5">
+                Đúng {weakestSkill ? `${weakestSkill.accuracyRate.toFixed(1)}%` : "—"} · Phản xạ {weakestSkill ? `${weakestSkill.avgTimeSpentSeconds.toFixed(1)}s / ${weakestSkill.expectedDurationSeconds}s` : "—"}
               </span>
             </div>
           </div>
 
-          {/* 3 Mode Summary Chips */}
-          <div className="grid grid-cols-3 gap-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3 text-xs tabular-nums">
-            <div>
-              <div className="flex items-center gap-1">
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
-                  Tổng câu làm bài
-                </span>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button type="button" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
-                      <HelpCircle className="w-3 h-3" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="font-semibold">Tổng số câu hỏi đã làm</p>
-                    <p className="text-[11px] text-slate-300 mt-0.5">
-                      Đếm tất cả các câu đã trả lời (bao gồm câu trong bài nộp sớm và câu đã làm trước khi hết giờ; không tính bài đã hủy).
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="font-extrabold text-base text-[#2D3436] dark:text-white">
-                  {quizSummary.totalCompletedAttempts}
-                </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">câu</span>
-              </div>
-              <span className="text-[10px] text-slate-400 block mt-0.5">
-                Đã hoàn tất
-              </span>
-            </div>
-
-            <div className="border-l border-slate-200/80 dark:border-slate-800 pl-3">
-              <div className="flex items-center gap-1">
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
-                  Kiểm tra
-                </span>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button type="button" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
-                      <HelpCircle className="w-3 h-3" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="font-semibold">Chế độ Kiểm tra (SrsReview)</p>
-                    <p className="text-[11px] text-slate-300 mt-0.5">
-                      Kiểm tra các từ đến hạn ôn. Kết quả làm bài sẽ tính điểm và cập nhật chu kỳ giãn cách nhớ (thuật toán SM-2).
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="font-extrabold text-base text-[#5B8267] dark:text-emerald-400">
-                  {srsMode ? `${srsMode.averageScore.toFixed(1)}đ` : "—"}
-                </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">điểm TB</span>
-              </div>
-              <span className="text-[10px] text-slate-400 block mt-0.5">
-                Từ {srsMode?.completedCount ?? 0} câu đã làm
-              </span>
-            </div>
-
-            <div className="border-l border-slate-200/80 dark:border-slate-800 pl-3">
-              <div className="flex items-center gap-1">
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
-                  Ôn tập
-                </span>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button type="button" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
-                      <HelpCircle className="w-3 h-3" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="font-semibold">Chế độ Ôn tập tự do (PracticeAll / Cramming)</p>
-                    <p className="text-[11px] text-slate-300 mt-0.5">
-                      Luyện tập củng cố từ vựng tự do, không làm thay đổi lịch hẹn ôn tập định kỳ của thuật toán SM-2.
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="font-extrabold text-base text-[#2E90D9] dark:text-sky-400">
-                  {practiceMode ? `${practiceMode.averageScore.toFixed(1)}đ` : "—"}
-                </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">điểm TB</span>
-              </div>
-              <span className="text-[10px] text-slate-400 block mt-0.5">
-                Từ {practiceMode?.completedCount ?? 0} câu đã làm
-              </span>
-            </div>
-          </div>
-
-          {/* Legend biểu đồ */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pt-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#5B8267]" />
-                Đúng ≥ 70%
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#E11D48]" />
-                Cảnh báo (&lt;70% / chậm)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-0.5 bg-[#2E90D9] rounded-full" />
-                Thời gian TB (s)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-0 border-t-2 border-dashed border-slate-400" />
-                Chuẩn đề bài (s)
-              </span>
-            </div>
-            <span className="text-[10px] text-slate-400 hidden sm:inline-block">
-              Bấm vào cột để chọn dạng
+          {/* Legend biểu đồ 4 màu chuẩn đồng bộ với Bảng chi tiết */}
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 text-[10.5px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 pt-1">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#10B981]" />
+              Rất tốt (≥ 90%)
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#0284C7]" />
+              Khá (80 - 89%)
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#E8A33D]" />
+              TB (70 - 79%)
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#E11D48]" />
+              Yếu (&lt; 70%)
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-3.5 h-0.5 bg-[#6366F1] rounded-full" />
+              Thời gian TB (s)
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-3.5 h-0 border-t-2 border-dashed border-slate-400" />
+              Chuẩn đề bài (s)
             </span>
           </div>
 
           {/* Composed Bar + Line Chart */}
-          <ChartContainer config={diagnosticsChartConfig} className="h-[270px] w-full">
+          <ChartContainer config={diagnosticsChartConfig} className="h-[260px] sm:h-[270px] w-full">
             <ComposedChart
               data={chartData}
-              margin={{ top: 12, right: 6, left: -16, bottom: 20 }}
+              margin={{ top: 8, right: 6, left: -16, bottom: 14 }}
+              onClick={(state) => {
+                const payload = state?.activePayload?.[0]?.payload as QuestionTypeDiagnosticDto | undefined;
+                if (payload?.questionTypeCode) {
+                  handleToggleType(payload.questionTypeCode);
+                }
+              }}
             >
-              <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.4} />
+              <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-slate-300 dark:stroke-slate-700" />
               <XAxis
                 dataKey="shortLabel"
                 tickLine={false}
                 axisLine={false}
                 interval={0}
-                angle={-18}
-                textAnchor="end"
-                height={48}
-                tick={{ fontSize: 11 }}
+                height={42}
+                tick={(props: any) => {
+                  const { x, y, payload } = props;
+                  const item = chartData.find((d) => d.shortLabel === payload?.value);
+                  const isSelected = item && selectedTypeCode === item.questionTypeCode;
+                  const isDefaultActive = !selectedTypeCode && item?.questionTypeCode === defaultSelectedCode;
+                  return (
+                    <g
+                      transform={`translate(${x},${y})`}
+                      className="cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (item) {
+                          handleToggleType(item.questionTypeCode);
+                        }
+                      }}
+                    >
+                      <text
+                        x={0}
+                        y={0}
+                        dy={11}
+                        textAnchor="end"
+                        transform="rotate(-18)"
+                        className={cn(
+                          "text-[11px] select-none transition-colors",
+                          isSelected
+                            ? "fill-[#5B8267] dark:fill-emerald-400 font-bold"
+                            : isDefaultActive
+                            ? "fill-slate-800 dark:fill-slate-200 font-semibold"
+                            : "fill-slate-500 dark:fill-slate-400 hover:fill-slate-800 dark:hover:fill-slate-200"
+                        )}
+                      >
+                        {payload?.value}
+                      </text>
+                    </g>
+                  );
+                }}
               />
               <YAxis
                 yAxisId="accuracy"
@@ -559,20 +771,26 @@ export function QuizDiagnosticsCard({
                 onClick={(data) => {
                   const payload = (data as any)?.payload || data;
                   if (payload?.questionTypeCode) {
-                    setSelectedTypeCode(payload.questionTypeCode);
+                    handleToggleType(payload.questionTypeCode);
                   }
                 }}
                 className="cursor-pointer"
               >
                 {chartData.map((entry) => {
                   const isSelected = entry.questionTypeCode === selectedTypeCode;
+                  const isDimmed = selectedTypeCode !== null && !isSelected;
+                  const barColor = getAccuracyColor(entry.accuracyRate);
                   return (
                     <Cell
                       key={entry.questionTypeCode}
-                      fill={entry.hasWarning ? "#E11D48" : "#5B8267"}
-                      opacity={isSelected ? 1 : 0.6}
-                      stroke={isSelected ? (entry.hasWarning ? "#BE123C" : "#3D5A45") : "transparent"}
+                      fill={barColor}
+                      opacity={isDimmed ? 0.35 : 1}
+                      stroke={isSelected ? "#1E293B" : "transparent"}
                       strokeWidth={isSelected ? 2.5 : 0}
+                      className={cn(
+                        "transition-all duration-200 cursor-pointer",
+                        isSelected && "stroke-slate-900 dark:stroke-white"
+                      )}
                     />
                   );
                 })}
@@ -593,7 +811,7 @@ export function QuizDiagnosticsCard({
                 yAxisId="time"
                 type="monotone"
                 dataKey="avgTimeSpentSeconds"
-                stroke="#2E90D9"
+                stroke="#6366F1"
                 strokeWidth={2.25}
                 dot={(props) => {
                   const { cx, cy, payload } = props as {
@@ -610,7 +828,7 @@ export function QuizDiagnosticsCard({
                       cx={cx}
                       cy={cy}
                       r={isSelected ? 5.5 : isOver ? 4 : 3}
-                      fill={isOver ? "#E11D48" : "#2E90D9"}
+                      fill={isOver ? "#E11D48" : "#6366F1"}
                       stroke="#FFFFFF"
                       strokeWidth={isSelected ? 2 : 1.5}
                     />
@@ -624,33 +842,41 @@ export function QuizDiagnosticsCard({
 
         {/* Actionable Diagnostic Callout dưới chân Thẻ 1 */}
         {flaggedItems.length > 0 && (
-          <div className="rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/60 px-3.5 py-2.5 flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-rose-800 dark:text-rose-200 leading-relaxed">
-              <span className="font-bold">Cần cải thiện: </span>
-              {flaggedItems.map((item, idx) => (
-                <button
-                  key={item.questionTypeCode}
-                  type="button"
-                  onClick={() => setSelectedTypeCode(item.questionTypeCode)}
-                  className="cursor-pointer hover:underline text-left inline"
-                >
-                  <strong className="font-semibold underline decoration-dotted">{item.questionTypeName}</strong> (
-                  {item.accuracyRate.toFixed(0)}% · {item.avgTimeSpentSeconds.toFixed(1)}s/
-                  {item.expectedDurationSeconds}s)
-                  {idx < flaggedItems.length - 1 ? ", " : ""}
-                </button>
-              ))}
+          <div className="rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/60 px-3 py-2 flex items-center gap-2 text-xs text-rose-800 dark:text-rose-200 leading-relaxed flex-wrap">
+            <span className="inline-flex items-center gap-1.5 font-bold shrink-0">
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+              <span>Cần cải thiện:</span>
+            </span>
+            <div className="inline-flex flex-wrap items-center gap-1.5">
+              {flaggedItems.map((item) => {
+                const isCurrent = selectedTypeCode === item.questionTypeCode;
+                return (
+                  <button
+                    key={item.questionTypeCode}
+                    type="button"
+                    onClick={() => handleToggleType(item.questionTypeCode)}
+                    className={cn(
+                      "px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1",
+                      isCurrent
+                        ? "bg-rose-600 text-white shadow-xs"
+                        : "bg-rose-100 hover:bg-rose-200/80 dark:bg-rose-900/50 dark:hover:bg-rose-800/60 text-rose-800 dark:text-rose-200 border border-rose-300/70 dark:border-rose-800"
+                    )}
+                  >
+                    <span>{item.questionTypeName}</span>
+                    <span className="text-[10px] opacity-80">({item.accuracyRate.toFixed(0)}%)</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
       </section>
 
       {/* THẺ 2: CỘT PHẢI (5 phần) - Dữ liệu chứng minh & Phân tích chuyên sâu */}
-      <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col gap-5">
-        <div className="space-y-5">
+      <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
+        <div className="space-y-3 sm:space-y-3.5">
           {/* Header Thẻ 2: Tên dạng bài đang chọn + Mô tả chuẩn + Huy hiệu trạng thái */}
-          <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <ActiveIcon className="w-5 h-5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
@@ -658,14 +884,14 @@ export function QuizDiagnosticsCard({
                   {activeItem.questionTypeName}
                 </h3>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
                 {activeMeta.formatDesc} · Chuẩn {activeItem.expectedDurationSeconds}s/câu
               </p>
             </div>
 
             <span
               className={cn(
-                "px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0",
+                "px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0",
                 activeItem.hasWarning
                   ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
                   : "bg-emerald-50 dark:bg-emerald-950/60 text-[#476852] dark:text-emerald-300 border border-[#5B8267]/25"
@@ -676,13 +902,13 @@ export function QuizDiagnosticsCard({
           </div>
 
           {/* 2 Khối Dữ Liệu Chứng Minh Thực Tế: Thu nhỏ nằm ngang nhau */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {/* Thẻ 1: Tỷ lệ đúng thực tế */}
-            <div className="p-3.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 flex flex-col justify-between gap-2.5">
+            <div className="p-2 sm:p-2.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 flex flex-col justify-between gap-1">
               <div>
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
                     <span>Tỷ lệ đúng thực tế</span>
                   </span>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
@@ -690,13 +916,17 @@ export function QuizDiagnosticsCard({
                   </span>
                 </div>
 
-                <div className="flex items-baseline gap-1 mt-1.5">
+                <div className="flex items-baseline gap-1 mt-0.5">
                   <span
                     className={cn(
-                      "text-2xl sm:text-3xl font-black tabular-nums tracking-tight",
-                      activeItem.isLowAccuracy
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-[#5B8267] dark:text-emerald-400"
+                      "text-lg sm:text-xl font-bold tabular-nums tracking-tight",
+                      activeItem.accuracyRate >= 90
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : activeItem.accuracyRate >= 80
+                        ? "text-sky-600 dark:text-sky-400"
+                        : activeItem.accuracyRate >= 70
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-rose-600 dark:text-rose-400"
                     )}
                   >
                     {activeItem.accuracyRate.toFixed(1)}%
@@ -704,32 +934,40 @@ export function QuizDiagnosticsCard({
                 </div>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
                   <div
                     className={cn(
                       "h-full rounded-full transition-all duration-300",
-                      activeItem.isLowAccuracy ? "bg-rose-500" : "bg-[#5B8267]"
+                      activeItem.accuracyRate >= 90
+                        ? "bg-[#10B981]"
+                        : activeItem.accuracyRate >= 80
+                        ? "bg-[#0284C7]"
+                        : activeItem.accuracyRate >= 70
+                        ? "bg-[#E8A33D]"
+                        : "bg-[#E11D48]"
                     )}
                     style={{ width: `${Math.min(100, activeItem.accuracyRate)}%` }}
                   />
                 </div>
                 <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                  {activeItem.accuracyRate >= 85
-                    ? "Rất xuất sắc (≥ 85%)"
+                  {activeItem.accuracyRate >= 90
+                    ? "Rất tốt (≥ 90%)"
+                    : activeItem.accuracyRate >= 80
+                    ? "Khá (80 - 89.9%)"
                     : activeItem.accuracyRate >= 70
-                    ? "Ổn định (Đạt chuẩn ≥ 70%)"
-                    : "Dưới ngưỡng chuẩn 70%"}
+                    ? "Trung bình (70 - 79.9%)"
+                    : "Yếu (< 70% / Cần rèn luyện)"}
                 </p>
               </div>
             </div>
 
             {/* Thẻ 2: Tốc độ phản xạ vs Chuẩn đề thi */}
-            <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex flex-col justify-between gap-2.5">
+            <div className="p-2 sm:p-2.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/40 flex flex-col justify-between gap-1">
               <div>
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <span className="flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-[#2E90D9] dark:text-sky-400" />
+                    <Clock className="w-3.5 h-3.5 text-[#6366F1] dark:text-indigo-400" />
                     <span>Tốc độ phản xạ TB</span>
                   </span>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
@@ -737,25 +975,25 @@ export function QuizDiagnosticsCard({
                   </span>
                 </div>
 
-                <div className="flex items-baseline gap-1.5 mt-1.5">
+                <div className="flex items-baseline gap-1 mt-0.5">
                   <span
                     className={cn(
-                      "text-2xl sm:text-3xl font-black tabular-nums tracking-tight",
+                      "text-lg sm:text-xl font-bold tabular-nums tracking-tight",
                       activeItem.isOverTime
                         ? "text-rose-600 dark:text-rose-400"
-                        : "text-[#2E90D9] dark:text-sky-400"
+                        : "text-[#6366F1] dark:text-indigo-400"
                     )}
                   >
                     {activeItem.avgTimeSpentSeconds.toFixed(1)}s
                   </span>
-                  <span className="text-xs text-slate-400">thực tế</span>
+                  <span className="text-[11px] text-slate-400">thực tế</span>
                 </div>
               </div>
 
               <div className="flex items-center justify-between text-[10px]">
                 <span
                   className={cn(
-                    "font-bold px-1.5 py-0.5 rounded-sm",
+                    "font-bold px-1.5 py-0.5 rounded-xs",
                     isFasterThanStandard
                       ? "bg-emerald-100 dark:bg-emerald-950/60 text-[#476852] dark:text-emerald-300"
                       : "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
@@ -772,59 +1010,73 @@ export function QuizDiagnosticsCard({
             </div>
           </div>
 
-          {/* Khối Hướng 1: Top từ vựng hay gặp lỗi cần củng cố */}
-          <div className="space-y-2.5 pt-1">
+          {/* Khối Top 5 từ hay làm sai */}
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
               <span className="flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <span>Từ vựng hay gặp lỗi cần củng cố</span>
-              </span>
-              <span className="text-[10px] font-normal text-slate-400">
-                Chứng minh từ {activeItem.answeredCount} câu đã làm
+                <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                <span>Top 5 từ hay làm sai</span>
               </span>
             </div>
 
-            <div className="space-y-2">
-              {activeMeta.weakWords.map((item, idx) => (
+            <div className="space-y-1">
+              {activeMeta.weakWords.slice(0, 5).map((item, idx) => (
                 <div
                   key={`${activeItem.questionTypeCode}-${idx}`}
-                  className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-1 hover:border-[#5B8267]/40 transition-colors"
+                  className="py-1.5 px-2.5 rounded-lg bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-baseline gap-1.5 min-w-0">
-                      <span className="font-bold text-sm text-slate-900 dark:text-white font-japanese">
-                        {item.word}
-                      </span>
-                      {item.reading && (
-                        <span className="text-xs text-slate-400 font-japanese">
-                          ({item.reading})
-                        </span>
-                      )}
-                      <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                        · {item.meaning}
-                      </span>
-                    </div>
-
+                  {/* Số thứ tự & Từ vựng */}
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={cn(
-                        "px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tabular-nums",
-                        item.isSlow
-                          ? "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-900/50"
-                          : "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900/50"
+                        "w-4 h-4 rounded-full flex items-center justify-center text-[9.5px] font-extrabold shrink-0",
+                        idx === 0
+                          ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
+                          : idx === 1
+                          ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                          : idx === 2
+                          ? "bg-orange-500/15 text-orange-700 dark:text-orange-300"
+                          : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
                       )}
                     >
-                      {item.statsTag}
+                      {idx + 1}
                     </span>
+
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-1.5 flex-wrap">
+                        <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white font-japanese leading-tight">
+                          {item.word}
+                        </span>
+                        {item.reading && (
+                          <span className="text-[11px] text-slate-400 font-japanese leading-tight">
+                            ({item.reading})
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                        {item.meaning}
+                      </p>
+                    </div>
                   </div>
 
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {item.issueNote}
-                  </p>
+                  {/* Badge số lần sai */}
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tabular-nums bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900/50">
+                    {item.statsTag}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
         </div>
+
+        {/* Nút xem chi tiết hiệu suất Quiz */}
+        <Link
+          href="/statistics/quiz"
+          className="w-full py-2 px-3.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-1.5 group shadow-xs shrink-0 mt-auto cursor-pointer"
+        >
+          <span>Chi tiết Hiệu suất Quiz theo 7 dạng câu hỏi</span>
+          <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform" />
+        </Link>
       </section>
     </div>
   );

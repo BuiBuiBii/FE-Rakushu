@@ -663,18 +663,18 @@ export const srsApi = {
     const levels: Array<"N5" | "N4" | "N3" | "N2" | "N1"> = ["N5", "N4", "N3", "N2", "N1"];
     const types: Array<"Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun"> = [
       "Word",
-      "Collocation",
       "Grammar",
+      "Collocation",
       "Terminology",
       "ProperNoun",
     ];
 
     const typeLabels: Record<string, string> = {
       Word: "Từ vựng",
-      Collocation: "Cụm từ cố định",
       Grammar: "Ngữ pháp",
+      Collocation: "Cụm từ",
       Terminology: "Thuật ngữ",
-      ProperNoun: "Danh từ riêng",
+      ProperNoun: "Tên riêng",
     };
 
     const matrix: CoverageMatrixCellDto[] = [];

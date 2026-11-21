@@ -312,8 +312,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // 6c. Trang Shadowing: Cần Khung tràn viền p-0 để Header dính sát mép trên không bị lộ nội dung cuộn
-  if (pathname.startsWith("/shadowing")) {
+  // 6c. Trang Shadowing: Cần Khung tràn viền p-0 để Header dính sát mép trên không bị lộ nội dung cuộn (ngoại trừ trang lịch sử chi tiết shadowing-sessions)
+  if (pathname.startsWith("/shadowing") && !pathname.startsWith("/shadowing-sessions")) {
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {renderIncompleteProfileBanner()}
@@ -334,8 +334,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {renderIncompleteProfileBanner()}
       <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
         <Sidebar />
-        <main className="flex-1 min-w-0 w-full h-full px-4 sm:px-6 lg:px-8 xl:px-10 py-3 overflow-y-auto scroll-smooth bg-[#f8fafc] dark:bg-slate-950">
-          <div className="w-full">
+        <main className="flex-1 min-w-0 w-full h-full px-4 sm:px-6 lg:px-8 xl:px-10 py-3 overflow-y-auto scroll-smooth bg-[#f8fafc] dark:bg-slate-950 flex flex-col">
+          <div className="w-full flex-1 flex flex-col min-h-0">
             {children}
           </div>
         </main>

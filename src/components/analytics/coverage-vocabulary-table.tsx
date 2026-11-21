@@ -149,7 +149,7 @@ export function CoverageVocabularyTable({
               </span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Nhấp vào bất kỳ từ nào để xem chi tiết ngữ cảnh video, câu ví dụ và lịch sử ôn tập SM-2
+              Nhấp vào bất kỳ từ nào để xem chi tiết ngữ cảnh video, câu ví dụ và lịch sử ôn tập
             </p>
           </div>
 
@@ -211,11 +211,11 @@ export function CoverageVocabularyTable({
             className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#5B8267] transition-all cursor-pointer font-medium"
           >
             <option value="ALL">Tất cả loại kiến thức</option>
-            <option value="Word">Từ vựng (Word)</option>
-            <option value="Collocation">Cụm từ cố định (Collocation)</option>
-            <option value="Grammar">Ngữ pháp (Grammar)</option>
-            <option value="Terminology">Thuật ngữ (Terminology)</option>
-            <option value="ProperNoun">Danh từ riêng (ProperNoun)</option>
+            <option value="Word">Từ vựng</option>
+            <option value="Collocation">Cụm từ</option>
+            <option value="Grammar">Ngữ pháp</option>
+            <option value="Terminology">Thuật ngữ</option>
+            <option value="ProperNoun">Danh từ riêng</option>
           </select>
 
           {/* Chọn Trạng thái (Đồng bộ chuẩn DB & Thống kê: Chỉ có Đã lưu hoặc Thành thạo) */}
@@ -237,16 +237,16 @@ export function CoverageVocabularyTable({
 
       {/* Bảng dữ liệu Data Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
-        <table className="w-full border-collapse text-left min-w-[760px]">
+        <table className="w-full border-collapse text-left table-fixed min-w-[800px]">
           <thead>
             <tr className="bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              <th className="p-3 w-12 text-center">#</th>
-              <th className="p-3 w-56">Từ vựng / Cách đọc</th>
-              <th className="p-3">Nghĩa tiếng Việt</th>
-              <th className="p-3 w-36">Phân loại</th>
-              <th className="p-3 w-32 text-center">Tiến độ SM-2</th>
-              <th className="p-3 w-32 text-center">Trạng thái</th>
-              <th className="p-3 w-28 text-center">Chi tiết</th>
+              <th className="p-3 w-[5%] min-w-[44px] text-center">#</th>
+              <th className="p-3 w-[22%] min-w-[160px]">Từ vựng / Cách đọc</th>
+              <th className="p-3 w-[25%] min-w-[180px]">Nghĩa tiếng Việt</th>
+              <th className="p-3 w-[16%] min-w-[130px] text-center">Phân loại</th>
+              <th className="p-3 w-[13%] min-w-[110px] text-center">Chu kỳ ôn tập</th>
+              <th className="p-3 w-[11%] min-w-[100px] text-center">Trạng thái</th>
+              <th className="p-3 w-[8%] min-w-[80px] text-center">Chi tiết</th>
             </tr>
           </thead>
 
@@ -266,8 +266,8 @@ export function CoverageVocabularyTable({
                   <td className="p-3">
                     <div className="h-4 w-48 rounded bg-slate-200/80 dark:bg-slate-800" />
                   </td>
-                  <td className="p-3">
-                    <div className="flex gap-1.5">
+                  <td className="p-3 text-center">
+                    <div className="flex items-center justify-center gap-1.5">
                       <div className="h-5 w-10 rounded bg-slate-200/80 dark:bg-slate-800" />
                       <div className="h-5 w-16 rounded bg-slate-200/80 dark:bg-slate-800" />
                     </div>
@@ -316,14 +316,14 @@ export function CoverageVocabularyTable({
                       {globalIndex}
                     </td>
 
-                    {/* Từ & Cách đọc (áp dụng chuẩn Furigana line-height >= 2.0 theo DESIGN.md) */}
+                    {/* Từ & Cách đọc */}
                     <td className="p-3 font-japanese">
-                      <div className="flex flex-col" style={{ lineHeight: "2.0" }}>
-                        <span className="font-extrabold text-sm sm:text-base text-[#2D3436] dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="font-extrabold text-sm sm:text-base text-[#2D3436] dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors leading-tight">
                           {item.expression}
                         </span>
                         {item.reading && item.reading !== item.expression && (
-                          <span className="text-[11.5px] text-slate-400 font-sans -mt-2">
+                          <span className="text-xs text-slate-400 dark:text-slate-500 font-sans leading-tight">
                             「{item.reading}」
                           </span>
                         )}
@@ -338,8 +338,8 @@ export function CoverageVocabularyTable({
                     </td>
 
                     {/* Badges Phân loại */}
-                    <td className="p-3">
-                      <div className="flex items-center gap-1.5 flex-wrap">
+                    <td className="p-3 text-center">
+                      <div className="flex items-center justify-center gap-1.5 flex-wrap">
                         <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">
                           {item.jlptLevel || "N3"}
                         </span>
@@ -349,31 +349,37 @@ export function CoverageVocabularyTable({
                       </div>
                     </td>
 
-                    {/* Tiến độ SM-2 */}
+                    {/* Chu kỳ ôn tập */}
                     <td className="p-3 text-center tabular-nums">
-                      <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                        {item.intervalDays || 1} ngày
-                      </div>
-                      <div className="text-[10.5px] text-slate-400">
-                        {item.repetitions || 0} lần ôn
+                      <div className="flex flex-col items-center justify-center">
+                        <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">
+                          {item.intervalDays || 1} ngày
+                        </div>
+                        <div className="text-[10.5px] text-slate-400">
+                          {item.repetitions || 0} lần ôn
+                        </div>
                       </div>
                     </td>
 
                     {/* Trạng thái */}
                     <td className="p-3 text-center">
-                      {renderStatusBadge(item.status, item.intervalDays)}
+                      <div className="flex items-center justify-center">
+                        {renderStatusBadge(item.status, item.intervalDays)}
+                      </div>
                     </td>
 
                     {/* Hành động -> Link tới /srs/detail/[id] */}
                     <td className="p-3 text-center">
-                      <Link
-                        href={`/srs/detail/${item.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold text-[11px] bg-slate-100 hover:bg-[#5B8267] text-slate-700 hover:text-white dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-2xs group/btn"
-                        title={`Xem chi tiết từ vựng ${item.expression}`}
-                      >
-                        <span>Chi tiết</span>
-                        <ArrowRight className="w-3 h-3 group-hover/btn:translate-x-0.5 transition-transform" />
-                      </Link>
+                      <div className="flex items-center justify-center">
+                        <Link
+                          href={`/srs/detail/${item.id}`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold text-[11px] bg-slate-100 hover:bg-[#5B8267] text-slate-700 hover:text-white dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-2xs group/btn"
+                          title={`Xem chi tiết từ vựng ${item.expression}`}
+                        >
+                          <span>Chi tiết</span>
+                          <ArrowRight className="w-3 h-3 group-hover/btn:translate-x-0.5 transition-transform" />
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 );
