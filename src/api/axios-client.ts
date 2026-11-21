@@ -29,6 +29,9 @@ export const clearAuthTokens = (): void => {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem("rakushu_user_role");
+  localStorage.removeItem("rakushu_custom_avatar");
+  localStorage.removeItem("rakushu_avatar_key");
+  localStorage.removeItem("rakushu_user_profile");
 };
 
 export const API_BASE_URL: string = (
