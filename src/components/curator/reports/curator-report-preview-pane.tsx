@@ -565,22 +565,36 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
       </div>
 
       {isOov && (oovText || (oovStartIdx != null && oovEndIdx != null)) && (
-        <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
-          <div className="flex items-center gap-2 flex-wrap">
-            <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
-            <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
-              Từ mới (OOV) khoanh vùng:
-            </span>
-            {oovText && (
-              <span className="font-japanese text-sm font-bold text-[#2D3436] dark:text-white px-2.5 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
-                「{oovText}」
+        <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 space-y-2 text-xs">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+              <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+                {liveV?.meaning || liveV?.expression
+                  ? "Từ mới (OOV) đã bổ sung:"
+                  : "Từ mới (OOV) khoanh vùng:"}
+              </span>
+              {(liveV?.expression || oovText) && (
+                <span className="font-japanese text-sm font-bold text-[#2D3436] dark:text-white px-2.5 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
+                  「{liveV?.expression || oovText}」
+                </span>
+              )}
+              {liveV?.reading && (
+                <span className="font-japanese text-slate-600 dark:text-slate-300">
+                  ({liveV.reading})
+                </span>
+              )}
+            </div>
+            {oovStartIdx != null && oovEndIdx != null && (
+              <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+                Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
               </span>
             )}
           </div>
-          {oovStartIdx != null && oovEndIdx != null && (
-            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
-              Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
-            </span>
+          {liveV?.meaning && (
+            <p className="text-slate-700 dark:text-slate-200 font-medium pl-6">
+              Nghĩa: <strong className="text-[#2D3436] dark:text-white">{liveV.meaning}</strong>
+            </p>
           )}
         </div>
       )}

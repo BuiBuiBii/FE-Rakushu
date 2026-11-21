@@ -92,6 +92,20 @@ export function ReportVideoContext({
 
   const unitChanged = tokenRangeChanged || unitMeaningChanged;
 
+  const liveOovExpr = (liveV?.expression || "").trim();
+  const liveOovReading = (liveV?.reading || "").trim();
+  const liveOovMeaning = (liveV?.meaning || "").trim();
+  const snapOovExpr = (snapV?.expression || "").trim();
+  const snapOovReading = (snapV?.reading || "").trim();
+  const snapOovMeaning = (snapV?.meaning || "").trim();
+  const oovVocabChanged =
+    hasLiveV &&
+    hasSnapV &&
+    report.category === "Oov" &&
+    (liveOovExpr !== snapOovExpr ||
+      liveOovReading !== snapOovReading ||
+      liveOovMeaning !== snapOovMeaning);
+
   const effectiveVideoMode: DetailViewMode =
     !hasLiveV && hasSnapV
       ? "snapshot"
@@ -556,22 +570,86 @@ export function ReportVideoContext({
           )}
 
           {isOov && (oovText || (oovStartIdx != null && oovEndIdx != null)) && (
-            <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
-              <div className="flex items-center gap-2 flex-wrap">
-                <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
-                <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
-                  Từ mới (OOV) khoanh vùng:
-                </span>
-                {oovText && (
-                  <span className="font-japanese text-sm font-bold text-[#2D3436] dark:text-white px-2.5 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
-                    「{oovText}」
-                  </span>
-                )}
-              </div>
-              {oovStartIdx != null && oovEndIdx != null && (
-                <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
-                  Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
-                </span>
+            <div className="space-y-1.5">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                Từ mới (OOV) &amp; Bổ sung từ vựng{" "}
+                {oovVocabChanged ? "(Đã bổ sung)" : "(Chưa gắn từ vựng)"}:
+              </span>
+              {oovVocabChanged ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                  <div className="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-900/60 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                        Trước (Lúc báo cáo)
+                      </span>
+                      {oovStartIdx != null && oovEndIdx != null && (
+                        <span className="font-mono text-[10.5px] font-bold text-rose-700 dark:text-rose-300">
+                          Index {oovStartIdx}–{oovEndIdx}
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-japanese text-sm font-bold text-rose-950 dark:text-rose-100">
+                      「{oovText || snapOovExpr || "—"}」
+                      {snapOovReading && (
+                        <span className="ml-1.5 text-xs font-normal text-rose-800 dark:text-rose-200">
+                          ({snapOovReading})
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-rose-900/90 dark:text-rose-200 italic">
+                      {snapOovMeaning
+                        ? `Nghĩa: ${snapOovMeaning}`
+                        : "Chưa có trong từ điển / chưa gắn từ vựng vào câu thoại (OOV)."}
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                        Sau (Hiện tại)
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">
+                        Đã bổ sung vào câu thoại
+                      </span>
+                    </div>
+                    <div className="font-japanese text-sm font-bold text-emerald-950 dark:text-emerald-100">
+                      {liveOovExpr || oovText || "—"}
+                      {liveOovReading && (
+                        <span className="ml-1.5 text-xs font-normal text-emerald-800 dark:text-emerald-200">
+                          ({liveOovReading})
+                        </span>
+                      )}
+                    </div>
+                    {liveOovMeaning ? (
+                      <p className="text-emerald-900/90 dark:text-emerald-200 font-medium">
+                        Nghĩa: <strong className="text-emerald-950 dark:text-white">{liveOovMeaning}</strong>
+                      </p>
+                    ) : (
+                      <p className="text-emerald-900/80 dark:text-emerald-200 italic">
+                        Chưa gắn từ vựng.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+                    <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+                      Từ mới (OOV) khoanh vùng:
+                    </span>
+                    {oovText && (
+                      <span className="font-japanese text-sm font-bold text-[#2D3436] dark:text-white px-2.5 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
+                        「{oovText}」
+                      </span>
+                    )}
+                  </div>
+                  {oovStartIdx != null && oovEndIdx != null && (
+                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+                      Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -615,28 +693,55 @@ export function ReportVideoContext({
               )}
             </div>
 
-            {isOov && (oovText || (oovStartIdx != null && oovEndIdx != null)) && (
-              <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
-                    <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
-                      Từ mới (OOV) khoanh vùng:
-                    </span>
-                    {oovText && (
-                      <span className="font-japanese text-sm font-bold text-[#2D3436] dark:text-white px-2.5 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
-                        「{oovText}」
+            {isOov && (oovText || (oovStartIdx != null && oovEndIdx != null)) && (() => {
+              const modeExpr = effectiveVideoMode === "snapshot" ? snapOovExpr : liveOovExpr;
+              const modeReading = effectiveVideoMode === "snapshot" ? snapOovReading : liveOovReading;
+              const modeMeaning = effectiveVideoMode === "snapshot" ? snapOovMeaning : liveOovMeaning;
+              const hasMappedVocab = Boolean(modeExpr || modeMeaning);
+
+              return (
+                <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+                      <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+                        {hasMappedVocab
+                          ? "Từ mới (OOV) đã bổ sung"
+                          : "Từ mới (OOV) khoanh vùng"}
+                        {effectiveVideoMode === "snapshot" ? " (Lúc báo cáo)" : ""}:
+                      </span>
+                      {(modeExpr || oovText) && (
+                        <span className="font-japanese text-sm font-bold text-[#2D3436] dark:text-white px-2.5 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
+                          「{modeExpr || oovText}」
+                        </span>
+                      )}
+                      {modeReading && (
+                        <span className="font-japanese text-slate-600 dark:text-slate-300">
+                          ({modeReading})
+                        </span>
+                      )}
+                    </div>
+                    {oovStartIdx != null && oovEndIdx != null && (
+                      <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+                        Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
                       </span>
                     )}
                   </div>
-                  {oovStartIdx != null && oovEndIdx != null && (
-                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
-                      Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
-                    </span>
+                  {modeMeaning ? (
+                    <p className="text-slate-700 dark:text-slate-200 font-medium pl-6">
+                      Nghĩa:{" "}
+                      <strong className="text-[#2D3436] dark:text-white">
+                        {modeMeaning}
+                      </strong>
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 italic pl-6">
+                      Chưa có từ vựng trong từ điển / chưa gắn vào câu thoại.
+                    </p>
                   )}
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {!isOov && showTargetUnitHighlight && activeExpr && (
               <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 space-y-1.5 text-xs">

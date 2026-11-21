@@ -243,6 +243,14 @@ export default function ReportDetailPage() {
         (snap?.expression || snap?.targetToken || "").trim() ||
         (liveV?.meaning || "").trim() !== (snap?.meaning || "").trim());
 
+    const oovVocabChanged =
+      Boolean(liveV) &&
+      hasVideoSnap &&
+      report.category === "Oov" &&
+      ((liveV?.expression || "").trim() !== (snap?.expression || "").trim() ||
+        (liveV?.reading || "").trim() !== (snap?.reading || "").trim() ||
+        (liveV?.meaning || "").trim() !== (snap?.meaning || "").trim());
+
     const hasVideoDiff =
       (report.targetType === "LearningUnit" ||
         report.targetType === "TranscriptSegment") &&
@@ -250,7 +258,8 @@ export default function ReportDetailPage() {
         jpChanged ||
         vnChanged ||
         tokenRangeChanged ||
-        unitMeaningChanged);
+        unitMeaningChanged ||
+        oovVocabChanged);
 
     let studioHref: string | null = null;
     let studioLabel = "Mở trình chỉnh sửa";
