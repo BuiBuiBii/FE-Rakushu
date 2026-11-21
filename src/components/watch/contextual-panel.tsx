@@ -34,6 +34,7 @@ interface LearnerCharacterSpeaker {
 
 interface ContextualPanelProps {
   videoId?: string;
+  isCurated?: boolean;
   subtitles: SubtitleItem[];
   activeSubtitleId: string;
   currentTime?: number;
@@ -56,6 +57,7 @@ interface ContextualPanelProps {
 
 export function ContextualPanel({
   videoId,
+  isCurated,
   subtitles,
   activeSubtitleId,
   currentTime,
@@ -1327,6 +1329,8 @@ export function ContextualPanel({
           isOpen={!!reportingUnit}
           onClose={() => setReportingUnit(null)}
           targetType={reportingUnit.id ? "learning_unit" : "video"}
+          videoId={videoId}
+          isCurated={isCurated}
           timestampStr={reportingUnit.timestampStr}
           segmentId={reportingUnit.segmentId}
           sentenceJp={reportingUnit.sentenceJp}

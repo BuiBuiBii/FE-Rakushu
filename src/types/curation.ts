@@ -24,6 +24,10 @@ export interface CuratorReportSummaryDto {
   reportCount: number;
   createdAt: string;
   resolvedAt: string | null;
+  startCharIndex?: number | null;
+  endCharIndex?: number | null;
+  selectedOovText?: string | null;
+  videoSourceType?: string | null;
 }
 
 export interface LearnerReportFeedbackDto {
@@ -75,6 +79,10 @@ export interface CurationTargetSnapshotDto {
   expression?: string | null;
   reading?: string | null;
   meaning?: string | null;
+  startCharIndex?: number | null;
+  endCharIndex?: number | null;
+  selectedOovText?: string | null;
+  videoSourceType?: string | null;
 }
 
 export interface VideoLearningUnitContextDto {
@@ -99,6 +107,7 @@ export interface VideoLearningUnitContextDto {
   expression: string | null;
   reading?: string | null;
   meaning: string | null;
+  videoSourceType?: string | null;
 }
 
 export interface MeaningContextDto {
@@ -130,6 +139,10 @@ export interface CuratorReportDetailDto {
   videoContext: VideoLearningUnitContextDto | null;
   meaningContext: MeaningContextDto | null;
   reportedSnapshot?: CurationTargetSnapshotDto | null;
+  startCharIndex?: number | null;
+  endCharIndex?: number | null;
+  selectedOovText?: string | null;
+  videoSourceType?: string | null;
 }
 
 export interface LearnerTargetContextDto {
@@ -154,6 +167,10 @@ export interface LearnerTargetContextDto {
   reading?: string | null;
   meaning?: string | null;
   isActive?: boolean | null;
+  startCharIndex?: number | null;
+  endCharIndex?: number | null;
+  selectedOovText?: string | null;
+  videoSourceType?: string | null;
 }
 
 export interface LearnerIssueHistoryDto {
@@ -171,6 +188,9 @@ export interface LearnerIssueHistoryDto {
   reportStatus?: string;
   targetContext?: LearnerTargetContextDto | null;
   reportedSnapshot?: CurationTargetSnapshotDto | null;
+  startCharIndex?: number | null;
+  endCharIndex?: number | null;
+  selectedOovText?: string | null;
 }
 
 export interface LearnerIssueSummaryDto {
@@ -186,8 +206,47 @@ export interface SubmitIssuePayload {
   targetId: string;
   category: string;
   learnerFeedback?: string;
+  startCharIndex?: number;
+  endCharIndex?: number;
 }
 
 export interface SubmitIssueResponse {
   id: string;
+}
+
+export type CuratorOovStatStatus =
+  | "Open"
+  | "Collecting"
+  | "Pending"
+  | "InReview"
+  | "Resolved"
+  | "Dismissed"
+  | "All";
+
+export interface CuratorOovStatDto {
+  videoId: string;
+  videoTitle: string;
+  segmentId: string;
+  startTimeSeconds: number;
+  timestampFormatted: string;
+  sentenceJp: string;
+  subtitleVn: string | null;
+  startCharIndex: number;
+  endCharIndex: number;
+  oovText: string;
+  reportCount: number;
+  uniqueLearnerCount: number;
+  activeReportId: string | null;
+  reportStatus: "Collecting" | "Pending" | "InReview" | "Resolved" | "Dismissed" | string;
+  firstReportedAt: string;
+  lastReportedAt: string;
+  sampleFeedbacks: string[];
+}
+
+export interface GetCuratorOovStatsParams {
+  videoId?: string;
+  status?: CuratorOovStatStatus;
+  search?: string;
+  page?: number;
+  pageSize?: number;
 }

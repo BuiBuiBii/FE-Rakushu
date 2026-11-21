@@ -2,12 +2,16 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Flag, X, CheckCircle2 } from "lucide-react";
+import { Flag, X, CheckCircle2, Info } from "lucide-react";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { curationApi } from "@/api/curation.api";
 import { TargetType } from "@/types/curation";
 import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  CharRangeValue,
+  OovCharRangeSelector,
+} from "./oov-char-range-selector";
 
 export interface ReportReasonOption {
   id: string; // Category code gửi lên Backend
@@ -20,6 +24,11 @@ export interface ReportReasonOption {
  * Dành cho khi bấm báo cáo tại dòng phụ đề (không có từ vựng cụ thể)
  */
 export const SEGMENT_REPORT_REASONS: ReportReasonOption[] = [
+  {
+    id: "Oov",
+    label: "Thiếu từ vựng / Từ mới (OOV)",
+    targetType: "TranscriptSegment",
+  },
   {
     id: "AudioVideoSync",
     label: "Lệch âm thanh và phụ đề / video",
@@ -51,6 +60,11 @@ export const LEARNING_UNIT_REPORT_REASONS: ReportReasonOption[] = [
     id: "IncorrectMatching",
     label: "Gán nhầm từ vựng / highlight sai",
     targetType: "LearningUnit",
+  },
+  {
+    id: "Oov",
+    label: "Thiếu từ vựng / Từ mới (OOV)",
+    targetType: "TranscriptSegment",
   },
   {
     id: "SubtitleTranslationError",
@@ -114,6 +128,7 @@ export interface LearnerReportModalProps {
   targetType: "video" | "learning_unit" | "quiz";
   videoId?: string;
   videoTitle?: string;
+  isCurated?: boolean;
   segmentId?: string;
   sentenceJp?: string;
   subtitleVn?: string;
@@ -137,6 +152,8 @@ export interface LearnerReportModalProps {
     targetType: string;
     feedbackText: string;
     reasonLabel: string;
+    startCharIndex?: number;
+    endCharIndex?: number;
   }) => void;
   onSubmitSuccess?: () => void;
 }
@@ -147,6 +164,7 @@ export function LearnerReportModal({
   targetType,
   videoId,
   videoTitle,
+  isCurated,
   segmentId,
   sentenceJp,
   subtitleVn,
@@ -157,15 +175,23 @@ export function LearnerReportModal({
   onSubmitReport,
   onSubmitSuccess,
 }: LearnerReportModalProps) {
+  const canReportOov = Boolean(
+    sentenceJp && sentenceJp.trim().length > 0 && (segmentId || learningUnit?.segmentId)
+  );
+
   const reasonList = useMemo(() => {
     if (targetType === "quiz") return QUIZ_REPORT_REASONS;
-    if (targetType === "learning_unit") return LEARNING_UNIT_REPORT_REASONS;
-    return SEGMENT_REPORT_REASONS;
-  }, [targetType]);
+    const baseList =
+      targetType === "learning_unit"
+        ? LEARNING_UNIT_REPORT_REASONS
+        : SEGMENT_REPORT_REASONS;
+    return canReportOov ? baseList : baseList.filter((r) => r.id !== "Oov");
+  }, [targetType, canReportOov]);
 
   const [selectedReason, setSelectedReason] = useState<string>(
     reasonList[0]?.id || "AudioVideoSync"
   );
+  const [oovRange, setOovRange] = useState<CharRangeValue | null>(null);
   const [feedbackText, setFeedbackText] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
@@ -179,9 +205,24 @@ export function LearnerReportModal({
     if (reasonList.length > 0) {
       setSelectedReason(reasonList[0].id);
     }
+    setOovRange(null);
   }, [targetType, reasonList]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setOovRange(null);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (selectedReason !== "Oov") {
+      setOovRange(null);
+    }
+  }, [selectedReason]);
+
   if (!isOpen || !isMounted || typeof document === "undefined") return null;
+
+  const isOovSelected = selectedReason === "Oov";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -218,12 +259,33 @@ export function LearnerReportModal({
       return;
     }
 
+    if (isOovSelected) {
+      const rawSentence = sentenceJp || "";
+      if (
+        !oovRange ||
+        oovRange.startCharIndex < 0 ||
+        oovRange.endCharIndex <= oovRange.startCharIndex ||
+        oovRange.endCharIndex > rawSentence.length ||
+        rawSentence
+          .slice(oovRange.startCharIndex, oovRange.endCharIndex)
+          .trim().length === 0
+      ) {
+        toast.error(
+          "Vui lòng kéo chọn khoảng ký tự chứa từ mới (OOV) trong câu tiếng Nhật trước khi gửi."
+        );
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
     try {
       await curationApi.submitIssue({
         targetType: chosenTargetType,
         targetId,
         category: selectedReason,
         learnerFeedback: feedbackText.trim() || undefined,
+        startCharIndex: isOovSelected ? oovRange?.startCharIndex : undefined,
+        endCharIndex: isOovSelected ? oovRange?.endCharIndex : undefined,
       });
 
       setIsSubmitting(false);
@@ -232,15 +294,20 @@ export function LearnerReportModal({
         duration: 3500,
       });
 
+      const submittedRange = isOovSelected ? oovRange : null;
+
       setTimeout(() => {
         setIsSubmitted(false);
         setFeedbackText("");
+        setOovRange(null);
         onClose();
         onSubmitReport?.({
           category: selectedReason,
           targetType: chosenTargetType,
           feedbackText,
           reasonLabel,
+          startCharIndex: submittedRange?.startCharIndex,
+          endCharIndex: submittedRange?.endCharIndex,
         });
         onSubmitSuccess?.();
       }, 1000);
@@ -421,16 +488,41 @@ export function LearnerReportModal({
                 </div>
               </div>
 
+              {/* Interactive Character-Index Selector when reporting OOV */}
+              {isOovSelected && (
+                <div className="space-y-2">
+                  <OovCharRangeSelector
+                    sentenceJp={sentenceJp || ""}
+                    value={oovRange}
+                    onChange={setOovRange}
+                  />
+                  {isCurated === false && (
+                    <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      <Info className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#84b291] shrink-0 mt-0.5" />
+                      <span>
+                        Đây là <strong>video cá nhân</strong>: báo cáo OOV sẽ gửi trực tiếp cho ban biên tập xử lý (không tính vào bảng thống kê ưu tiên OOV chung của video tuyển chọn).
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Description / Suggested Correction */}
               <div className="space-y-1">
                 <label className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
-                  Chi tiết phản ánh / Đề xuất sửa đổi (tùy chọn):
+                  {isOovSelected
+                    ? "Gợi ý cách đọc / nghĩa của từ mới (tùy chọn):"
+                    : "Chi tiết phản ánh / Đề xuất sửa đổi (tùy chọn):"}
                 </label>
                 <textarea
                   rows={2}
                   value={feedbackText}
                   onChange={(e) => setFeedbackText(e.target.value)}
-                  placeholder="Mô tả cụ thể vấn đề hoặc gợi ý bản dịch / cách giải thích đúng hơn..."
+                  placeholder={
+                    isOovSelected
+                      ? "Gợi ý cách đọc (hiragana), nghĩa tiếng Việt hoặc ngữ cảnh dùng của từ mới này..."
+                      : "Mô tả cụ thể vấn đề hoặc gợi ý bản dịch / cách giải thích đúng hơn..."
+                  }
                   className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 resize-none leading-relaxed"
                   maxLength={500}
                 />

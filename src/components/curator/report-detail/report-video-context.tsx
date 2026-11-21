@@ -14,6 +14,7 @@ import {
   DetailViewMode,
   formatSecondsMmSs,
   formatSecondsPrecise,
+  formatVideoSourceBadge,
   renderHighlightedSentence,
 } from "./report-detail-helpers";
 
@@ -128,15 +129,49 @@ export function ReportVideoContext({
   const activeVideoTitle =
     liveV?.videoTitle || snapV?.videoTitle || "Video bài học";
 
+  const isOov = report.category === "Oov";
+  const oovStartIdx =
+    effectiveVideoMode === "snapshot"
+      ? snapV?.startCharIndex ?? report.startCharIndex ?? snapStartIdx
+      : report.startCharIndex ?? snapV?.startCharIndex ?? liveStartIdx;
+  const oovEndIdx =
+    effectiveVideoMode === "snapshot"
+      ? snapV?.endCharIndex ?? report.endCharIndex ?? snapEndIdx
+      : report.endCharIndex ?? snapV?.endCharIndex ?? liveEndIdx;
+  const oovText =
+    report.selectedOovText ||
+    snapV?.selectedOovText ||
+    (activeJp &&
+    typeof oovStartIdx === "number" &&
+    typeof oovEndIdx === "number" &&
+    oovStartIdx >= 0 &&
+    oovEndIdx > oovStartIdx &&
+    oovEndIdx <= activeJp.length
+      ? activeJp.slice(oovStartIdx, oovEndIdx)
+      : "");
+
+  const effectiveStartIdx = isOov ? oovStartIdx : activeStartIdx;
+  const effectiveEndIdx = isOov ? oovEndIdx : activeEndIdx;
+  const effectiveWord = isOov
+    ? oovText
+    : effectiveVideoMode === "snapshot"
+    ? snapV?.targetToken || activeExpr
+    : liveV?.targetToken || activeExpr;
+
   const hasHighlightBounds =
-    typeof activeStartIdx === "number" &&
-    typeof activeEndIdx === "number" &&
-    activeEndIdx > activeStartIdx;
+    typeof effectiveStartIdx === "number" &&
+    typeof effectiveEndIdx === "number" &&
+    effectiveEndIdx > effectiveStartIdx;
 
   const showTargetUnitHighlight =
-    (Boolean(activeExpr) || hasHighlightBounds) &&
+    (Boolean(effectiveWord) || hasHighlightBounds) &&
     (report.targetType === "LearningUnit" ||
-      report.category === "IncorrectMatching");
+      report.category === "IncorrectMatching" ||
+      isOov);
+
+  const sourceBadge = formatVideoSourceBadge(
+    report.videoSourceType || liveV?.videoSourceType || snapV?.videoSourceType
+  );
 
   const totalVideoSeconds = liveV?.videoDurationSeconds ?? 0;
   const segmentLeftPct =
@@ -173,11 +208,11 @@ export function ReportVideoContext({
         originalSentence: activeJp,
         translatedSentence: activeVn || undefined,
         startTokenIndex:
-          showTargetUnitHighlight && hasHighlightBounds ? activeStartIdx : undefined,
+          showTargetUnitHighlight && hasHighlightBounds ? effectiveStartIdx : undefined,
         endTokenIndex:
-          showTargetUnitHighlight && hasHighlightBounds ? activeEndIdx : undefined,
+          showTargetUnitHighlight && hasHighlightBounds ? effectiveEndIdx : undefined,
       }}
-      targetWord={activeExpr || undefined}
+      targetWord={effectiveWord || undefined}
       autoPlay={false}
       minimalControls={false}
       hideCaption
@@ -244,9 +279,18 @@ export function ReportVideoContext({
             <Video className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989]" />
             <span>Ngữ cảnh Video bài học &amp; Phụ đề</span>
           </h2>
-          <p className="text-sm font-bold text-[#2D3436] dark:text-slate-100">
-            {activeVideoTitle}
-          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="text-sm font-bold text-[#2D3436] dark:text-slate-100">
+              {activeVideoTitle}
+            </p>
+            {sourceBadge && (
+              <span
+                className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${sourceBadge.className}`}
+              >
+                {sourceBadge.label}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -361,9 +405,13 @@ export function ReportVideoContext({
                       ? showTargetUnitHighlight
                         ? renderHighlightedSentence(
                             snapJp,
-                            snapV?.targetToken || snapExpr,
-                            snapStartIdx,
-                            snapEndIdx
+                            isOov ? oovText : snapV?.targetToken || snapExpr,
+                            isOov
+                              ? snapV?.startCharIndex ?? report.startCharIndex ?? snapStartIdx
+                              : snapStartIdx,
+                            isOov
+                              ? snapV?.endCharIndex ?? report.endCharIndex ?? snapEndIdx
+                              : snapEndIdx
                           )
                         : snapJp
                       : "—"}
@@ -378,9 +426,9 @@ export function ReportVideoContext({
                       ? showTargetUnitHighlight
                         ? renderHighlightedSentence(
                             liveJp,
-                            liveV?.targetToken || liveExpr,
-                            liveStartIdx,
-                            liveEndIdx
+                            isOov ? oovText : liveV?.targetToken || liveExpr,
+                            isOov ? undefined : liveStartIdx,
+                            isOov ? undefined : liveEndIdx
                           )
                         : liveJp
                       : "—"}
@@ -393,9 +441,9 @@ export function ReportVideoContext({
                   {showTargetUnitHighlight
                     ? renderHighlightedSentence(
                         liveJp,
-                        liveV?.targetToken || liveExpr,
-                        liveStartIdx,
-                        liveEndIdx
+                        effectiveWord,
+                        effectiveStartIdx,
+                        effectiveEndIdx
                       )
                     : liveJp}
                 </p>
@@ -506,6 +554,27 @@ export function ReportVideoContext({
               )}
             </div>
           )}
+
+          {isOov && (oovText || (oovStartIdx != null && oovEndIdx != null)) && (
+            <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
+              <div className="flex items-center gap-2 flex-wrap">
+                <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+                <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+                  Từ mới (OOV) khoanh vùng:
+                </span>
+                {oovText && (
+                  <span className="font-japanese text-sm font-bold text-[#2D3436] dark:text-white px-2.5 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
+                    「{oovText}」
+                  </span>
+                )}
+              </div>
+              {oovStartIdx != null && oovEndIdx != null && (
+                <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+                  Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
+                </span>
+              )}
+            </div>
+          )}
           </div>
         </div>
       ) : (
@@ -524,11 +593,9 @@ export function ReportVideoContext({
                   {showTargetUnitHighlight
                     ? renderHighlightedSentence(
                         activeJp,
-                        effectiveVideoMode === "snapshot"
-                          ? snapV?.targetToken || activeExpr
-                          : liveV?.targetToken || activeExpr,
-                        activeStartIdx,
-                        activeEndIdx
+                        effectiveWord,
+                        effectiveStartIdx,
+                        effectiveEndIdx
                       )
                     : activeJp}
                 </p>
@@ -548,7 +615,30 @@ export function ReportVideoContext({
               )}
             </div>
 
-            {showTargetUnitHighlight && activeExpr && (
+            {isOov && (oovText || (oovStartIdx != null && oovEndIdx != null)) && (
+              <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+                    <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+                      Từ mới (OOV) khoanh vùng:
+                    </span>
+                    {oovText && (
+                      <span className="font-japanese text-sm font-bold text-[#2D3436] dark:text-white px-2.5 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
+                        「{oovText}」
+                      </span>
+                    )}
+                  </div>
+                  {oovStartIdx != null && oovEndIdx != null && (
+                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+                      Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {!isOov && showTargetUnitHighlight && activeExpr && (
               <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 space-y-1.5 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
                   <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />

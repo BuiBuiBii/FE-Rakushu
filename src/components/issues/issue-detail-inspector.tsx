@@ -542,13 +542,40 @@ function TargetContentBlock({
       ? snap?.endTokenIndex
       : ctx?.endTokenIndex ?? snap?.endTokenIndex;
 
+  const isOovIssue = issue.category === "Oov";
+  const oovStartIdx =
+    effectiveMode === "snapshot"
+      ? snap?.startCharIndex ?? issue.startCharIndex
+      : issue.startCharIndex ?? ctx?.startCharIndex ?? snap?.startCharIndex;
+  const oovEndIdx =
+    effectiveMode === "snapshot"
+      ? snap?.endCharIndex ?? issue.endCharIndex
+      : issue.endCharIndex ?? ctx?.endCharIndex ?? snap?.endCharIndex;
+  const displayOovText =
+    issue.selectedOovText ||
+    snap?.selectedOovText ||
+    ctx?.selectedOovText ||
+    (displayJp &&
+    typeof oovStartIdx === "number" &&
+    typeof oovEndIdx === "number" &&
+    oovStartIdx >= 0 &&
+    oovEndIdx > oovStartIdx &&
+    oovEndIdx <= displayJp.length
+      ? displayJp.slice(oovStartIdx, oovEndIdx)
+      : "");
+
+  const effectiveHighlightWord = isOovIssue ? displayOovText : displayHighlight;
+  const effectiveHighlightStart = isOovIssue ? oovStartIdx : displayStartIdx;
+  const effectiveHighlightEnd = isOovIssue ? oovEndIdx : displayEndIdx;
+
   if (!displayJp && !displayVn && !displayVideoTitle) {
     return null;
   }
 
   const showTargetUnitHighlight =
     issue.targetType === "LearningUnit" ||
-    issue.category === "IncorrectMatching";
+    issue.category === "IncorrectMatching" ||
+    isOovIssue;
 
   return (
     <div className="space-y-3">
@@ -588,9 +615,9 @@ function TargetContentBlock({
               {showTargetUnitHighlight
                 ? renderHighlightedSentence(
                     displayJp,
-                    displayHighlight,
-                    displayStartIdx,
-                    displayEndIdx
+                    effectiveHighlightWord,
+                    effectiveHighlightStart,
+                    effectiveHighlightEnd
                   )
                 : displayJp}
             </p>
@@ -609,7 +636,28 @@ function TargetContentBlock({
         )}
       </div>
 
-      {showTargetUnitHighlight && (displayExpr || displayMeaning) && (
+      {isOovIssue && (displayOovText || (oovStartIdx != null && oovEndIdx != null)) && (
+        <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+            <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+              Từ mới (OOV) đã khoanh vùng:
+            </span>
+            {displayOovText && (
+              <span className="font-japanese text-sm font-bold text-[#2D3436] dark:text-white px-2.5 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
+                「{displayOovText}」
+              </span>
+            )}
+          </div>
+          {oovStartIdx != null && oovEndIdx != null && (
+            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+              Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
+            </span>
+          )}
+        </div>
+      )}
+
+      {!isOovIssue && showTargetUnitHighlight && (displayExpr || displayMeaning) && (
         <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
           <div className="flex items-center gap-2 flex-wrap">
             <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />

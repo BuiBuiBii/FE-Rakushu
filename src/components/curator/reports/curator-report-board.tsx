@@ -18,6 +18,7 @@ import {
   formatCategoryVietnamese,
   formatDateTimeVi,
   formatTargetType,
+  formatVideoSourceBadge,
 } from "@/lib/curation-helpers";
 
 export type CuratorBoardViewMode = "grid" | "table";
@@ -174,6 +175,8 @@ export function CuratorReportBoard({
             const isDrawerOpen = Boolean(rawId && rawId === activeDrawerId);
             const isClosed =
               report.status === "Resolved" || report.status === "Dismissed";
+            const sourceBadge = formatVideoSourceBadge(report.videoSourceType);
+            const isOov = report.category === "Oov";
 
             return (
               <article
@@ -196,7 +199,7 @@ export function CuratorReportBoard({
                     <CuratorReportStatusBadge status={report.status} size="sm" />
                   </div>
 
-                  {/* Tags: Đối tượng + Loại lỗi */}
+                  {/* Tags: Đối tượng + Loại lỗi + Nguồn video + OOV */}
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
                       <TargetIcon className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
@@ -205,6 +208,21 @@ export function CuratorReportBoard({
                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900">
                       {categoryLabel}
                     </span>
+                    {sourceBadge && (
+                      <span
+                        className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-md ${sourceBadge.className}`}
+                      >
+                        {sourceBadge.label}
+                      </span>
+                    )}
+                    {isOov && report.selectedOovText && (
+                      <span className="font-japanese text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#3f5e48] dark:text-[#98c6a6] border border-[#5B8267]/25">
+                        「{report.selectedOovText}」
+                        {report.startCharIndex != null && report.endCharIndex != null
+                          ? ` [${report.startCharIndex}–${report.endCharIndex}]`
+                          : ""}
+                      </span>
+                    )}
                   </div>
 
                   {/* Nội dung mục tiêu đầy đủ */}
@@ -273,6 +291,8 @@ export function CuratorReportBoard({
                   const categoryLabel = formatCategoryVietnamese(report.category);
                   const isClosed =
                     report.status === "Resolved" || report.status === "Dismissed";
+                  const sourceBadge = formatVideoSourceBadge(report.videoSourceType);
+                  const isOov = report.category === "Oov";
 
                   return (
                     <tr
@@ -289,10 +309,24 @@ export function CuratorReportBoard({
                       </td>
 
                       <td className="py-3.5 px-4 align-top space-y-1 max-w-[380px]">
-                        <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                          <TargetIcon className="w-3 h-3 shrink-0" />
-                          <span>{targetInfo.label}</span>
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            <TargetIcon className="w-3 h-3 shrink-0" />
+                            <span>{targetInfo.label}</span>
+                          </span>
+                          {sourceBadge && (
+                            <span
+                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${sourceBadge.className}`}
+                            >
+                              {sourceBadge.label}
+                            </span>
+                          )}
+                          {isOov && report.selectedOovText && (
+                            <span className="font-japanese text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#3f5e48] dark:text-[#98c6a6] border border-[#5B8267]/25">
+                              「{report.selectedOovText}」
+                            </span>
+                          )}
+                        </div>
                         <p className="font-bold text-[#2D3436] dark:text-slate-100 leading-snug break-words">
                           {report.targetTitle || `Mục tiêu: ${report.targetId || rawId}`}
                         </p>

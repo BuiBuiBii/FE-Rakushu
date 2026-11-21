@@ -10,7 +10,14 @@ import React, {
 } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronRight, Home, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  ChevronRight,
+  Flame,
+  Home,
+  Inbox,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 import { curationApi } from "@/api/curation.api";
 import {
@@ -28,7 +35,10 @@ import {
   CuratorReportBoard,
 } from "@/components/curator/reports/curator-report-board";
 import { CuratorQuickDrawer } from "@/components/curator/reports/curator-quick-drawer";
+import { CuratorOovStatsPanel } from "@/components/curator/reports/curator-oov-stats-panel";
 import { getApiErrorMessage } from "@/lib/api-error";
+
+type CuratorWorkspaceTab = "tickets" | "oov-stats";
 
 const DEFAULT_FILTER_STATE: CuratorFilterState = {
   searchQuery: "",
@@ -42,6 +52,12 @@ function CuratorReportsContent() {
   const acceptedParam = searchParams?.get("accepted") || null;
   const rejectedParam = searchParams?.get("rejected") || null;
   const reportIdParam = searchParams?.get("reportId") || null;
+  const tabParam = searchParams?.get("tab") || null;
+
+  const [workspaceTab, setWorkspaceTab] = useState<CuratorWorkspaceTab>(
+    tabParam === "oov-stats" ? "oov-stats" : "tickets"
+  );
+  const [oovRefreshTrigger, setOovRefreshTrigger] = useState(0);
 
   const [reportsData, setReportsData] =
     useState<PaginatedList<CuratorReportSummaryDto> | null>(null);
@@ -193,9 +209,33 @@ function CuratorReportsContent() {
     });
   }, [reportsData, filterState.searchQuery]);
 
+  useEffect(() => {
+    if (tabParam === "oov-stats") {
+      setWorkspaceTab("oov-stats");
+    } else if (tabParam === "tickets") {
+      setWorkspaceTab("tickets");
+    }
+  }, [tabParam]);
+
+  const handleWorkspaceTabChange = (nextTab: CuratorWorkspaceTab) => {
+    setWorkspaceTab(nextTab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (nextTab === "oov-stats") {
+        url.searchParams.set("tab", "oov-stats");
+      } else {
+        url.searchParams.delete("tab");
+      }
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  };
+
   const handleRefresh = () => {
     fetchReports(currentPage, filterState);
     fetchStatusCounts();
+    if (workspaceTab === "oov-stats") {
+      setOovRefreshTrigger((n) => n + 1);
+    }
     if (drawerOpen && drawerReportId) {
       fetchDrawerDetail(drawerReportId);
     }
@@ -232,6 +272,7 @@ function CuratorReportsContent() {
         fetchReports(currentPage, filterState),
         fetchStatusCounts(),
       ]);
+      setOovRefreshTrigger((n) => n + 1);
     } catch (err: unknown) {
       toast.error(
         getApiErrorMessage(err) || "Không thể tiếp nhận báo cáo lúc này."
@@ -303,37 +344,77 @@ function CuratorReportsContent() {
             </button>
           </div>
         </div>
+
+        {/* Workspace Mode Switcher: Hàng đợi vé vs Ưu tiên OOV (Curated) */}
+        <div className="pt-1 flex items-center justify-between gap-3 flex-wrap">
+          <div className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-[#18232e] p-1 border border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => handleWorkspaceTabChange("tickets")}
+              aria-pressed={workspaceTab === "tickets"}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                workspaceTab === "tickets"
+                  ? "bg-white dark:bg-[#151f28] text-[#5B8267] dark:text-[#84b291] shadow-2xs font-bold"
+                  : "text-slate-600 dark:text-slate-300 hover:text-[#2D3436] dark:hover:text-white"
+              }`}
+            >
+              <Inbox className="w-3.5 h-3.5" />
+              <span>Hàng đợi vé</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleWorkspaceTabChange("oov-stats")}
+              aria-pressed={workspaceTab === "oov-stats"}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                workspaceTab === "oov-stats"
+                  ? "bg-white dark:bg-[#151f28] text-[#5B8267] dark:text-[#84b291] shadow-2xs font-bold"
+                  : "text-slate-600 dark:text-slate-300 hover:text-[#2D3436] dark:hover:text-white"
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5 text-amber-500" />
+              <span>Ưu tiên OOV (Curated)</span>
+            </button>
+          </div>
+        </div>
       </header>
 
-      {/* Bố cục bất đối xứng 3/12 Trái (Rail thống kê & lọc) + 9/12 Phải (Bảng lưới thẻ / Table) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <CuratorTriageRail
-          filterState={filterState}
-          statusCounts={statusCounts}
-          onFilterChange={handleFilterChange}
-          onResetFilters={handleResetFilters}
-        />
-
-        <CuratorReportBoard
-          reports={displayedReports}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          activeDrawerId={drawerOpen ? drawerReportId : null}
+      {workspaceTab === "oov-stats" ? (
+        <CuratorOovStatsPanel
           onQuickInspect={handleOpenQuickDrawer}
-          isLoading={isLoading}
-          error={error}
-          onRetry={handleRefresh}
-          hasActiveFilter={hasActiveFilter}
-          onResetFilters={handleResetFilters}
-          searchQuery={filterState.searchQuery}
-          page={reportsData?.pageNumber ?? reportsData?.page ?? currentPage}
-          totalPages={reportsData?.totalPages ?? 1}
-          totalCount={reportsData?.totalCount ?? displayedReports.length}
-          hasPreviousPage={reportsData?.hasPreviousPage ?? false}
-          hasNextPage={reportsData?.hasNextPage ?? false}
-          onPageChange={setCurrentPage}
+          activeDrawerId={drawerOpen ? drawerReportId : null}
+          refreshTrigger={oovRefreshTrigger}
         />
-      </div>
+      ) : (
+        /* Bố cục bất đối xứng 3/12 Trái (Rail thống kê & lọc) + 9/12 Phải (Bảng lưới thẻ / Table) */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <CuratorTriageRail
+            filterState={filterState}
+            statusCounts={statusCounts}
+            onFilterChange={handleFilterChange}
+            onResetFilters={handleResetFilters}
+          />
+
+          <CuratorReportBoard
+            reports={displayedReports}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            activeDrawerId={drawerOpen ? drawerReportId : null}
+            onQuickInspect={handleOpenQuickDrawer}
+            isLoading={isLoading}
+            error={error}
+            onRetry={handleRefresh}
+            hasActiveFilter={hasActiveFilter}
+            onResetFilters={handleResetFilters}
+            searchQuery={filterState.searchQuery}
+            page={reportsData?.pageNumber ?? reportsData?.page ?? currentPage}
+            totalPages={reportsData?.totalPages ?? 1}
+            totalCount={reportsData?.totalCount ?? displayedReports.length}
+            hasPreviousPage={reportsData?.hasPreviousPage ?? false}
+            hasNextPage={reportsData?.hasNextPage ?? false}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      )}
 
       {/* Ngăn kéo trượt phải xem nhanh & tiếp nhận thẩm định */}
       <CuratorQuickDrawer

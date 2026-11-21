@@ -5,6 +5,8 @@ import {
   PaginatedList,
   CuratorReportSummaryDto,
   CuratorReportDetailDto,
+  CuratorOovStatDto,
+  GetCuratorOovStatsParams,
   LearnerIssueHistoryDto,
   LearnerIssueSummaryDto,
   SubmitIssuePayload,
@@ -56,6 +58,10 @@ function normalizeSnapshot(raw: any): CurationTargetSnapshotDto | null {
     expression: raw.expression ?? null,
     reading: raw.reading ?? null,
     meaning: raw.meaning ?? null,
+    startCharIndex: raw.startCharIndex ?? null,
+    endCharIndex: raw.endCharIndex ?? null,
+    selectedOovText: raw.selectedOovText ?? null,
+    videoSourceType: raw.videoSourceType ?? null,
   };
 }
 
@@ -141,6 +147,10 @@ export const curationApi = {
           startTokenIndex: targetContext.startTokenIndex ?? null,
           endTokenIndex: targetContext.endTokenIndex ?? null,
           targetToken: targetContext.targetToken || targetContext.expression || null,
+          startCharIndex: targetContext.startCharIndex ?? null,
+          endCharIndex: targetContext.endCharIndex ?? null,
+          selectedOovText: targetContext.selectedOovText ?? null,
+          videoSourceType: targetContext.videoSourceType ?? null,
           isActive:
             typeof targetContext.isActive === "boolean"
               ? targetContext.isActive
@@ -156,6 +166,9 @@ export const curationApi = {
         targetTitle: item.targetTitle || null,
         curatorNotes: item.curatorNotes || null,
         resolvedAt: item.resolvedAt || null,
+        startCharIndex: item.startCharIndex ?? null,
+        endCharIndex: item.endCharIndex ?? null,
+        selectedOovText: item.selectedOovText ?? null,
         targetContext,
         reportedSnapshot: normalizeSnapshot(item.reportedSnapshot),
       };
@@ -219,6 +232,10 @@ export const curationApi = {
         id: canonicalId,
         reportId: item.reportId || canonicalId,
         targetTitle: item.targetTitle || null,
+        startCharIndex: item.startCharIndex ?? null,
+        endCharIndex: item.endCharIndex ?? null,
+        selectedOovText: item.selectedOovText ?? null,
+        videoSourceType: item.videoSourceType ?? null,
       };
     });
 
@@ -228,6 +245,55 @@ export const curationApi = {
       page: raw?.pageNumber ?? raw?.page ?? (params?.page ?? 1),
       pageNumber: raw?.pageNumber ?? raw?.page ?? (params?.page ?? 1),
       pageSize: raw?.pageSize ?? (params?.pageSize ?? 10),
+      totalPages: raw?.totalPages ?? 1,
+      hasPreviousPage: raw?.hasPreviousPage ?? false,
+      hasNextPage: raw?.hasNextPage ?? false,
+    };
+  },
+
+  /**
+   * Thống kê ưu tiên OOV từ các video Tuyển chọn (Curated) gom theo (SegmentId, StartCharIndex, EndCharIndex)
+   */
+  getOovStats: async (
+    params?: GetCuratorOovStatsParams
+  ): Promise<PaginatedList<CuratorOovStatDto>> => {
+    const response = await axiosClient.get<any>("/api/curation/reports/oov-stats", {
+      params: {
+        videoId: params?.videoId || undefined,
+        status: params?.status || "Open",
+        search: params?.search?.trim() || undefined,
+        page: params?.page ?? 1,
+        pageSize: params?.pageSize ?? 20,
+      },
+    });
+    const raw = response.data;
+    const rawItems = Array.isArray(raw?.items) ? raw.items : Array.isArray(raw) ? raw : [];
+    const items: CuratorOovStatDto[] = rawItems.map((item: any) => ({
+      videoId: item.videoId || "",
+      videoTitle: item.videoTitle || "Video bài học",
+      segmentId: item.segmentId || "",
+      startTimeSeconds: Number(item.startTimeSeconds ?? 0),
+      timestampFormatted: item.timestampFormatted || "00:00",
+      sentenceJp: item.sentenceJp || "",
+      subtitleVn: item.subtitleVn ?? null,
+      startCharIndex: Number(item.startCharIndex ?? 0),
+      endCharIndex: Number(item.endCharIndex ?? 0),
+      oovText: item.oovText || "",
+      reportCount: Number(item.reportCount ?? 0),
+      uniqueLearnerCount: Number(item.uniqueLearnerCount ?? 0),
+      activeReportId: item.activeReportId || null,
+      reportStatus: item.reportStatus || "Collecting",
+      firstReportedAt: item.firstReportedAt || "",
+      lastReportedAt: item.lastReportedAt || "",
+      sampleFeedbacks: Array.isArray(item.sampleFeedbacks) ? item.sampleFeedbacks : [],
+    }));
+
+    return {
+      items,
+      totalCount: raw?.totalCount ?? items.length,
+      page: raw?.pageNumber ?? raw?.page ?? (params?.page ?? 1),
+      pageNumber: raw?.pageNumber ?? raw?.page ?? (params?.page ?? 1),
+      pageSize: raw?.pageSize ?? (params?.pageSize ?? 20),
       totalPages: raw?.totalPages ?? 1,
       hasPreviousPage: raw?.hasPreviousPage ?? false,
       hasNextPage: raw?.hasNextPage ?? false,
@@ -305,6 +371,7 @@ export const curationApi = {
         expression: rawVideo.expression || null,
         reading: rawVideo.reading || null,
         meaning: rawVideo.meaning || null,
+        videoSourceType: rawVideo.videoSourceType ?? null,
       };
     }
 
@@ -340,6 +407,10 @@ export const curationApi = {
       videoContext,
       meaningContext,
       reportedSnapshot: normalizeSnapshot(raw.reportedSnapshot),
+      startCharIndex: raw.startCharIndex ?? null,
+      endCharIndex: raw.endCharIndex ?? null,
+      selectedOovText: raw.selectedOovText ?? null,
+      videoSourceType: raw.videoSourceType ?? rawVideo?.videoSourceType ?? null,
     };
   },
 

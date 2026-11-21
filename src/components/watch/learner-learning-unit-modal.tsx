@@ -25,6 +25,7 @@ export interface LearnerLearningUnitModalProps {
   isOpen: boolean;
   onClose: () => void;
   videoId: string;
+  isCurated?: boolean;
   segmentId: string;
   learningUnitId: string;
   sentenceJp?: string;
@@ -37,6 +38,7 @@ export function LearnerLearningUnitModal({
   isOpen,
   onClose,
   videoId,
+  isCurated,
   segmentId,
   learningUnitId,
   sentenceJp,
@@ -533,6 +535,7 @@ export function LearnerLearningUnitModal({
         onClose={() => setIsReportOpen(false)}
         targetType="learning_unit"
         videoId={videoId}
+        isCurated={isCurated}
         segmentId={segmentId}
         sentenceJp={sentenceJp}
         subtitleVn={subtitleVn}

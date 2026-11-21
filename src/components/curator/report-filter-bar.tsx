@@ -25,6 +25,7 @@ const TARGET_OPTIONS: { value: "all" | TargetType; label: string }[] = [
 
 const CATEGORY_OPTIONS = [
   { value: "all", label: "Tất cả danh mục" },
+  { value: "Oov", label: "Thiếu từ vựng / Từ mới (OOV)" },
   { value: "AudioVideoSync", label: "Lệch âm thanh & phụ đề" },
   { value: "CutoffContext", label: "Lệch mốc thời gian / cắt cụt" },
   { value: "GrammarOrTranscriptError", label: "Lỗi ngữ pháp / lời thoại gốc" },

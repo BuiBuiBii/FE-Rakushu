@@ -26,6 +26,7 @@ import {
   formatCategoryVietnamese,
   formatDateTimeVi,
   formatTargetType,
+  formatVideoSourceBadge,
   parseCuratorAnswerOptions,
 } from "@/components/curator/report-detail/report-detail-helpers";
 import { ReportQuestionContext } from "@/components/curator/report-detail/report-question-context";
@@ -401,6 +402,22 @@ export default function ReportDetailPage() {
             <span className="px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-900 text-xs font-semibold">
               {categoryLabel}
             </span>
+
+            {(() => {
+              const sourceBadge = formatVideoSourceBadge(
+                report.videoSourceType ||
+                  report.videoContext?.videoSourceType ||
+                  report.reportedSnapshot?.videoSourceType
+              );
+              if (!sourceBadge) return null;
+              return (
+                <span
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold ${sourceBadge.className}`}
+                >
+                  {sourceBadge.label}
+                </span>
+              );
+            })()}
 
             {hasQuestionDiff && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800 text-xs font-semibold">

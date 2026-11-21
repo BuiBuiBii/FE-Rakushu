@@ -144,6 +144,7 @@ export function formatCategoryVietnamese(category: string): string {
     GrammarOrTranscriptError: "Lỗi ngữ pháp / lời thoại gốc",
     IncorrectMatching: "Gán nhầm từ vựng / highlight",
     SubtitleTranslationError: "Bản dịch phụ đề sai nghĩa",
+    Oov: "Thiếu từ vựng / Từ mới (OOV)",
     GrammarError: "Lỗi ngữ pháp",
     WrongAnswerKey: "Đáp án sai",
     WrongExplanation: "Giải thích sai",
@@ -152,4 +153,27 @@ export function formatCategoryVietnamese(category: string): string {
     TypoOrFormatError: "Sai chính tả / định dạng",
   };
   return map[category] || category;
+}
+
+export function formatVideoSourceBadge(sourceType?: string | null): {
+  label: string;
+  isCurated: boolean;
+  className: string;
+} | null {
+  if (!sourceType) return null;
+  const normalized = sourceType.trim().toLowerCase();
+  if (normalized === "curated") {
+    return {
+      label: "Video Tuyển chọn",
+      isCurated: true,
+      className:
+        "bg-[#5B8267]/12 dark:bg-[#5B8267]/20 text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25",
+    };
+  }
+  return {
+    label: "Video cá nhân",
+    isCurated: false,
+    className:
+      "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700",
+  };
 }

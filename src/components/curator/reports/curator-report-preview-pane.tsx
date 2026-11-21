@@ -25,6 +25,7 @@ import {
   formatDateTimeVi,
   formatSecondsPrecise,
   formatTargetType,
+  formatVideoSourceBadge,
   parseCuratorAnswerOptions,
   renderHighlightedSentence,
 } from "@/lib/curation-helpers";
@@ -193,6 +194,22 @@ export function CuratorReportPreviewPane({
             <span className="px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-900 text-xs font-semibold whitespace-nowrap shrink-0">
               {categoryLabel}
             </span>
+
+            {(() => {
+              const sourceBadge = formatVideoSourceBadge(
+                detail.videoSourceType ||
+                  detail.videoContext?.videoSourceType ||
+                  detail.reportedSnapshot?.videoSourceType
+              );
+              if (!sourceBadge) return null;
+              return (
+                <span
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 ${sourceBadge.className}`}
+                >
+                  {sourceBadge.label}
+                </span>
+              );
+            })()}
 
             {hasQuestionDiff && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800 text-xs font-semibold whitespace-nowrap shrink-0">
@@ -477,9 +494,29 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
   const startIdx = liveV ? liveV.startTokenIndex : snap?.startTokenIndex;
   const endIdx = liveV ? liveV.endTokenIndex : snap?.endTokenIndex;
 
+  const isOov = detail.category === "Oov";
+  const oovStartIdx = detail.startCharIndex ?? snap?.startCharIndex ?? startIdx;
+  const oovEndIdx = detail.endCharIndex ?? snap?.endCharIndex ?? endIdx;
+  const oovText =
+    detail.selectedOovText ||
+    snap?.selectedOovText ||
+    (jp &&
+    typeof oovStartIdx === "number" &&
+    typeof oovEndIdx === "number" &&
+    oovStartIdx >= 0 &&
+    oovEndIdx > oovStartIdx &&
+    oovEndIdx <= jp.length
+      ? jp.slice(oovStartIdx, oovEndIdx)
+      : targetToken);
+
   const showHighlight =
     detail.targetType === "LearningUnit" ||
-    detail.category === "IncorrectMatching";
+    detail.category === "IncorrectMatching" ||
+    isOov;
+
+  const effectiveToken = isOov ? oovText : targetToken;
+  const effectiveStartIdx = isOov ? oovStartIdx : startIdx;
+  const effectiveEndIdx = isOov ? oovEndIdx : endIdx;
 
   return (
     <div className="space-y-3">
@@ -504,7 +541,12 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
             </span>
             <p className="font-japanese text-sm sm:text-base font-bold text-[#2D3436] dark:text-slate-100 leading-relaxed">
               {showHighlight
-                ? renderHighlightedSentence(jp, targetToken, startIdx, endIdx)
+                ? renderHighlightedSentence(
+                    jp,
+                    effectiveToken,
+                    effectiveStartIdx,
+                    effectiveEndIdx
+                  )
                 : jp}
             </p>
           </div>
@@ -522,7 +564,28 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
         )}
       </div>
 
-      {showHighlight && (expr || meaning) && (
+      {isOov && (oovText || (oovStartIdx != null && oovEndIdx != null)) && (
+        <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+            <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+              Từ mới (OOV) khoanh vùng:
+            </span>
+            {oovText && (
+              <span className="font-japanese text-sm font-bold text-[#2D3436] dark:text-white px-2.5 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
+                「{oovText}」
+              </span>
+            )}
+          </div>
+          {oovStartIdx != null && oovEndIdx != null && (
+            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+              Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
+            </span>
+          )}
+        </div>
+      )}
+
+      {!isOov && showHighlight && (expr || meaning) && (
         <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
           <div className="flex items-center gap-2 flex-wrap">
             <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
