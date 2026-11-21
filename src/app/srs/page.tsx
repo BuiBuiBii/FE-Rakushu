@@ -313,10 +313,21 @@ export default function SrsUnifiedHubPage() {
   const filterToastTimerRef = useRef<NodeJS.Timeout | null>(null);
   const filterToastCounterRef = useRef<number>(0);
 
+  // State quản lý Toast hoàn thành Quiz (Framer Motion trượt trên xuống, nền tối cao cấp đồng bộ 4 thẻ SRS)
+  interface QuizCompletedToastState {
+    id: number;
+    message: string;
+  }
+  const [quizCompletedToast, setQuizCompletedToast] = useState<QuizCompletedToastState | null>(null);
+  const quizCompletedToastTimerRef = useRef<NodeJS.Timeout | null>(null);
+
   useEffect(() => {
     return () => {
       if (filterToastTimerRef.current) {
         clearTimeout(filterToastTimerRef.current);
+      }
+      if (quizCompletedToastTimerRef.current) {
+        clearTimeout(quizCompletedToastTimerRef.current);
       }
     };
   }, []);
@@ -593,15 +604,21 @@ export default function SrsUnifiedHubPage() {
       setTodayReviewedCount(dailyReviewed);
       setTodayDueReviewedCount(dailyDueReviewed);
 
-      // Chỉ hiển thị đúng 1 toast thông báo kết quả (không hiển thị 2 toast chồng lên nhau):
-      // - Với Flashcard: Trang flashcard đã bắn toast chi tiết (Dễ, Khó, Quên) trước khi chuyển hướng, nên tại đây không bắn thêm toast trùng lặp.
-      // - Với Quiz: Chỉ bắn 1 toast duy nhất dạng chi tiết (Số từ: Đúng, Sai) đồng bộ chuẩn như Flashcard.
+      // Hiển thị toast thông báo kết quả Quiz theo chuẩn trượt Framer Motion của SRS (nền tối #151f28, viền matcha #5B8267, trượt lên xuống)
       if (isFromQuiz) {
         const wrongCount = Math.max(0, quizData.reviewed - quizData.correct);
-        toast.success(
-          `Hoàn tất bài Quiz (${quizData.reviewed} câu: ${quizData.correct} Đúng, ${wrongCount} Sai)! Lịch ôn tập đã được cập nhật.`,
-          { id: "quiz-sync-toast", duration: 4500, icon: "🎉" }
-        );
+        const msg = `Hoàn tất bài Quiz (${quizData.reviewed} câu: ${quizData.correct} Đúng, ${wrongCount} Sai)! Lịch ôn tập đã được cập nhật.`;
+        if (quizCompletedToastTimerRef.current) {
+          clearTimeout(quizCompletedToastTimerRef.current);
+        }
+        setQuizCompletedToast({
+          id: Date.now(),
+          message: msg,
+        });
+        quizCompletedToastTimerRef.current = setTimeout(() => {
+          setQuizCompletedToast(null);
+          quizCompletedToastTimerRef.current = null;
+        }, 5000);
       }
 
       const timer = setTimeout(() => {
@@ -3154,53 +3171,34 @@ export default function SrsUnifiedHubPage() {
         }}
         toastOptions={{
           duration: 4500,
-          style: {
-            borderRadius: "16px",
-            background: "#1e293b",
-            color: "#ffffff",
-            fontSize: "13px",
-            fontWeight: "600",
-            padding: "12px 18px",
-            boxShadow:
-              "0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2)",
-            maxWidth: "520px",
-          },
-          error: {
-            style: {
-              background: "#ffffff",
-              color: "#0f172a",
-              border: "2px solid #f43f5e",
-              boxShadow:
-                "0 20px 25px -5px rgba(244, 63, 94, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.15)",
-            },
+          className:
+            "!inline-flex !items-center !gap-2 !px-5 !py-2.5 !rounded-full !text-sm !font-bold !font-sans !shadow-2xl !backdrop-blur-md !border !bg-white/98 !text-slate-800 !border-slate-200/90 dark:!bg-[#151f28]/98 dark:!text-slate-100 dark:!border-slate-700/90 dark:!shadow-black/70",
+          success: {
+            className:
+              "!border-2 !border-[#5B8267] dark:!border-emerald-500/80 !shadow-emerald-500/15 dark:!shadow-emerald-950/40",
             iconTheme: {
-              primary: "#f43f5e",
+              primary: "#5B8267",
               secondary: "#ffffff",
             },
           },
-          success: {
-            style: {
-              background: "#ffffff",
-              color: "#0f172a",
-              border: "2px solid #5B8267",
-              boxShadow:
-                "0 20px 25px -5px rgba(91, 130, 103, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.15)",
-            },
+          error: {
+            className:
+              "!border-2 !border-rose-400 dark:!border-rose-500/80 !shadow-rose-500/15 dark:!shadow-rose-950/40",
             iconTheme: {
-              primary: "#5B8267",
+              primary: "#f43f5e",
               secondary: "#ffffff",
             },
           },
         }}
       />
 
-      {/* ── Toast Thông Báo Chọn Lọc Danh Mục (Framer Motion: Trượt từ trên xuống, thu lại lên trên, 3s, chống spam) ── */}
+      {/* ── Toast Thông Báo Chọn Lọc Danh Mục & Hoàn Tất Quiz (Framer Motion: Trượt từ trên xuống, thu lại lên trên, nền tối) ── */}
       {isMounted &&
         typeof window !== "undefined" &&
         createPortal(
           <div className="fixed top-5 sm:top-6 left-0 right-0 z-[999999] pointer-events-none flex justify-center px-4">
             <AnimatePresence mode="wait">
-              {activeFilterToast && (
+              {activeFilterToast ? (
                 <motion.div
                   key={`filter-toast-${activeFilterToast.id}`}
                   initial={{ opacity: 0, y: -40, scale: 0.92 }}
@@ -3219,9 +3217,8 @@ export default function SrsUnifiedHubPage() {
                   }}
                   className={cn(
                     "inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full border text-sm font-bold shadow-2xl pointer-events-auto",
-                    "bg-white/98 text-slate-800 border-slate-200/90 shadow-slate-900/15",
-                    "dark:bg-[#151f28]/98 dark:text-slate-100 dark:border-slate-700/90 dark:shadow-black/70",
-                    "backdrop-blur-md ring-1 ring-black/5 dark:ring-white/5",
+                    "bg-[#151f28]/98 text-slate-100 border-slate-700/90 shadow-black/70",
+                    "backdrop-blur-md ring-1 ring-white/5",
                     activeFilterToast.isActivating &&
                       activeFilterToast.filter === "due" &&
                       "border-amber-400 dark:border-amber-500/80 shadow-amber-500/15 dark:shadow-amber-950/40",
@@ -3259,13 +3256,49 @@ export default function SrsUnifiedHubPage() {
                   <button
                     type="button"
                     onClick={() => setActiveFilterToast(null)}
-                    className="ml-1 p-0.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    className="ml-1 p-0.5 rounded-full text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer"
                     title="Đóng thông báo"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </motion.div>
-              )}
+              ) : quizCompletedToast ? (
+                <motion.div
+                  key={`quiz-completed-toast-${quizCompletedToast.id}`}
+                  initial={{ opacity: 0, y: -40, scale: 0.92 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    y: -40,
+                    scale: 0.92,
+                    transition: { duration: 0.16, ease: "easeInOut" },
+                  }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 420,
+                    damping: 26,
+                    mass: 0.8,
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full border-2 text-sm font-bold shadow-2xl pointer-events-auto",
+                    "bg-[#151f28]/98 text-slate-100 border-[#5B8267] dark:border-emerald-500/80 shadow-emerald-500/20 dark:shadow-emerald-950/60",
+                    "backdrop-blur-md ring-1 ring-white/10"
+                  )}
+                >
+                  <span className="text-base select-none shrink-0">🎉</span>
+                  <span className="tracking-wide text-slate-100">
+                    {quizCompletedToast.message}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuizCompletedToast(null)}
+                    className="ml-1 p-0.5 rounded-full text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                    title="Đóng thông báo"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </motion.div>
+              ) : null}
             </AnimatePresence>
           </div>,
           document.body

@@ -3482,12 +3482,32 @@ function SrsQuizContent() {
       {/* Render modal kiểm tra nếu có */}
       {renderResumePromptModal()}
 
-      {/* Toaster thông báo toàn cục cho màn hình Quiz */}
+      {/* Toaster thông báo toàn cục cho màn hình Quiz (đồng bộ chuẩn SRS) */}
       <Toaster
         position="top-center"
+        containerStyle={{
+          zIndex: 999999,
+        }}
         toastOptions={{
-          className: "bg-[#151f28] text-white border border-[#5B8267]/30 shadow-lg text-sm rounded-xl font-sans",
-          duration: 6000,
+          duration: 4500,
+          className:
+            "!inline-flex !items-center !gap-2 !px-5 !py-2.5 !rounded-full !text-sm !font-bold !font-sans !shadow-2xl !backdrop-blur-md !border !bg-white/98 !text-slate-800 !border-slate-200/90 dark:!bg-[#151f28]/98 dark:!text-slate-100 dark:!border-slate-700/90 dark:!shadow-black/70",
+          success: {
+            className:
+              "!border-2 !border-[#5B8267] dark:!border-emerald-500/80 !shadow-emerald-500/15 dark:!shadow-emerald-950/40",
+            iconTheme: {
+              primary: "#5B8267",
+              secondary: "#ffffff",
+            },
+          },
+          error: {
+            className:
+              "!border-2 !border-rose-400 dark:!border-rose-500/80 !shadow-rose-500/15 dark:!shadow-rose-950/40",
+            iconTheme: {
+              primary: "#f43f5e",
+              secondary: "#ffffff",
+            },
+          },
         }}
       />
     </div>

@@ -341,7 +341,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <ThemeToggle />
-      <Toaster position="top-right" />
+      {!pathname.startsWith("/srs") && <Toaster position="top-right" />}
     </div>
   );
 }

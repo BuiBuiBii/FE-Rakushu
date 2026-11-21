@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, Suspense } from "react";
+import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   BookOpen,
@@ -13,11 +15,22 @@ import {
   Layers,
   AlertTriangle,
   BarChart3,
+  X,
+  Filter,
 } from "lucide-react";
 import { srsApi } from "@/api/srs.api";
 import { SrsCoverageStatisticsDto, SrsItemDto } from "@/types/srs-api";
 import { CoverageStackedChart } from "@/components/analytics/coverage-stacked-chart";
 import { CoverageVocabularyTable } from "@/components/analytics/coverage-vocabulary-table";
+import { cn } from "@/lib/utils";
+
+const KNOWLEDGE_TYPE_LABELS: Record<string, string> = {
+  Word: "Từ vựng",
+  Collocation: "Cụm từ",
+  Grammar: "Ngữ pháp",
+  Terminology: "Thuật ngữ",
+  ProperNoun: "Tên riêng",
+};
 
 function KnowledgeCoverageContent() {
   const searchParams = useSearchParams();
@@ -82,15 +95,86 @@ function KnowledgeCoverageContent() {
     fetchItems();
   }, [fetchItems]);
 
+  // State quản lý Toast Popup nổi thông báo chọn lọc danh mục (giống SRS: Framer Motion trượt từ trên xuống, 3s, chống spam)
+  interface FilterToastState {
+    id: number;
+    message: string;
+    isReset?: boolean;
+    level?: string;
+  }
+  const [activeFilterToast, setActiveFilterToast] = useState<FilterToastState | null>(null);
+  const filterToastTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const filterToastCounterRef = useRef<number>(0);
+  const [isMounted, setIsMounted] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+    return () => {
+      if (filterToastTimerRef.current) {
+        clearTimeout(filterToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showFilterToast = useCallback((message: string, isReset = false, level?: string) => {
+    if (filterToastTimerRef.current) {
+      clearTimeout(filterToastTimerRef.current);
+      filterToastTimerRef.current = null;
+    }
+
+    filterToastCounterRef.current += 1;
+    const toastId = filterToastCounterRef.current;
+
+    setActiveFilterToast({
+      id: toastId,
+      message,
+      isReset,
+      level,
+    });
+
+    filterToastTimerRef.current = setTimeout(() => {
+      setActiveFilterToast(null);
+      filterToastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
   // Handler khi click vào 1 ô ma trận
   const handleSelectCell = (level: string, type: string) => {
+    const typeLabel = KNOWLEDGE_TYPE_LABELS[type] || type;
     if (selectedLevel === level && selectedType === type) {
       // Bấm lại đúng ô đang chọn -> đặt lại về Tất cả
       setSelectedLevel("ALL");
       setSelectedType("ALL");
+      showFilterToast("Đã xóa bộ lọc, hiển thị tất cả từ vựng", true);
     } else {
       setSelectedLevel(level);
       setSelectedType(type);
+      showFilterToast(`Đang lọc danh sách: Cấp độ ${level} • Phân loại: ${typeLabel}`, false, level);
+    }
+    setPage(1);
+  };
+
+  const handleSelectLevelHeader = (lvl: string) => {
+    if (selectedLevel === lvl && selectedType === "ALL") {
+      setSelectedLevel("ALL");
+      showFilterToast("Đã xóa bộ lọc, hiển thị tất cả cấp độ", true);
+    } else {
+      setSelectedLevel(lvl);
+      setSelectedType("ALL");
+      showFilterToast(`Đang lọc danh sách: Cấp độ ${lvl}`, false, lvl);
+    }
+    setPage(1);
+  };
+
+  const handleSelectTypeHeader = (t: string) => {
+    const typeLabel = KNOWLEDGE_TYPE_LABELS[t] || t;
+    if (selectedType === t && selectedLevel === "ALL") {
+      setSelectedType("ALL");
+      showFilterToast("Đã xóa bộ lọc, hiển thị tất cả phân loại", true);
+    } else {
+      setSelectedType(t);
+      setSelectedLevel("ALL");
+      showFilterToast(`Đang lọc danh sách: Phân loại: ${typeLabel}`, false);
     }
     setPage(1);
   };
@@ -101,6 +185,7 @@ function KnowledgeCoverageContent() {
     setSelectedStatus("ALL");
     setSearchTerm("");
     setPage(1);
+    showFilterToast("Đã xóa toàn bộ bộ lọc danh sách", true);
   };
 
   return (
@@ -233,14 +318,8 @@ function KnowledgeCoverageContent() {
         selectedLevel={selectedLevel}
         selectedType={selectedType}
         onSelectCell={handleSelectCell}
-        onSelectLevelHeader={(lvl) => {
-          setSelectedLevel((curr) => (curr === lvl ? "ALL" : lvl));
-          setPage(1);
-        }}
-        onSelectTypeHeader={(t) => {
-          setSelectedType((curr) => (curr === t ? "ALL" : t));
-          setPage(1);
-        }}
+        onSelectLevelHeader={handleSelectLevelHeader}
+        onSelectTypeHeader={handleSelectTypeHeader}
         onResetFilter={handleResetFilter}
       />
 
@@ -258,14 +337,32 @@ function KnowledgeCoverageContent() {
         onLevelChange={(lvl) => {
           setSelectedLevel(lvl);
           setPage(1);
+          if (lvl !== "ALL") {
+            showFilterToast(`Đang lọc danh sách: Cấp độ ${lvl}`, false, lvl);
+          } else {
+            showFilterToast("Đã hiển thị tất cả cấp độ", true);
+          }
         }}
         onTypeChange={(t) => {
           setSelectedType(t);
           setPage(1);
+          if (t !== "ALL") {
+            const typeLabel = KNOWLEDGE_TYPE_LABELS[t] || t;
+            showFilterToast(`Đang lọc danh sách: Phân loại: ${typeLabel}`, false);
+          } else {
+            showFilterToast("Đã hiển thị tất cả phân loại", true);
+          }
         }}
         onStatusChange={(s) => {
           setSelectedStatus(s);
           setPage(1);
+          if (s === "Mastered") {
+            showFilterToast("Đang lọc danh sách: Thành thạo (≥ 21 ngày)", false);
+          } else if (s === "Saved") {
+            showFilterToast("Đang lọc danh sách: Đã lưu (Chưa đạt thành thạo)", false);
+          } else {
+            showFilterToast("Đang lọc danh sách: Tất cả trạng thái", true);
+          }
         }}
         onSearchChange={(q) => {
           setSearchTerm(q);
@@ -273,6 +370,69 @@ function KnowledgeCoverageContent() {
         }}
         onResetFilters={handleResetFilter}
       />
+
+      {/* ── Popup Thông Báo Chọn Lọc Danh Mục Nổi (Giống bên SRS: Framer Motion trượt từ trên xuống, thu lại lên trên, 3s, chống spam) ── */}
+      {isMounted &&
+        typeof window !== "undefined" &&
+        createPortal(
+          <div className="fixed top-5 sm:top-6 left-0 right-0 z-[999999] pointer-events-none flex justify-center px-4">
+            <AnimatePresence mode="wait">
+              {activeFilterToast && (
+                <motion.div
+                  key={`coverage-filter-toast-${activeFilterToast.id}`}
+                  initial={{ opacity: 0, y: -40, scale: 0.92 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    y: -40,
+                    scale: 0.92,
+                    transition: { duration: 0.16, ease: "easeInOut" },
+                  }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 420,
+                    damping: 26,
+                    mass: 0.8,
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full border text-sm font-bold shadow-2xl pointer-events-auto select-none",
+                    "bg-white/98 text-slate-800 border-slate-200/90 shadow-slate-900/15",
+                    "dark:bg-[#151f28]/98 dark:text-slate-100 dark:border-slate-700/90 dark:shadow-black/70",
+                    "backdrop-blur-md ring-1 ring-black/5 dark:ring-white/5",
+                    activeFilterToast.isReset
+                      ? "border-slate-300 dark:border-slate-700 shadow-slate-500/10"
+                      : "border-[#5B8267] dark:border-emerald-500/80 shadow-emerald-500/15 dark:shadow-emerald-950/40"
+                  )}
+                >
+                  {/* Icon */}
+                  {activeFilterToast.isReset ? (
+                    <Layers className="w-4.5 h-4.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                  ) : activeFilterToast.level ? (
+                    <span className="w-5 h-5 rounded-full bg-[#5B8267] text-white flex items-center justify-center text-[10px] font-black shrink-0">
+                      {activeFilterToast.level}
+                    </span>
+                  ) : (
+                    <CheckCircle2 className="w-4.5 h-4.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                  )}
+
+                  {/* Nội dung thông báo */}
+                  <span className="tracking-wide">{activeFilterToast.message}</span>
+
+                  {/* Nút X tắt nhanh */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveFilterToast(null)}
+                    className="ml-1 p-0.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    title="Đóng thông báo"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -9,7 +9,6 @@ import {
   BarChart3,
   CheckCircle2,
   Clock,
-  Filter,
   Sparkles,
   Info,
 } from "lucide-react";
@@ -82,43 +81,8 @@ export function CoverageStackedChart({
     return levelData.find((d) => d.level === target) || levelData[0];
   }, [hoveredLevel, selectedLevel, levelData]);
 
-  const hasFilter = selectedLevel !== "ALL" || selectedType !== "ALL";
-
   return (
-    <div className="space-y-4">
-      {/* Thông tin filter */}
-      {hasFilter && (
-        <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 text-xs">
-          <div className="flex items-center gap-2 text-[#2D3436] dark:text-slate-200">
-            <Filter className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>
-              Đang lọc danh sách: Cấp độ{" "}
-              <strong className="text-[#5B8267] dark:text-emerald-400">
-                {selectedLevel === "ALL" ? "Tất cả" : selectedLevel}
-              </strong>
-              {selectedType !== "ALL" && (
-                <>
-                  {" "}
-                  • Phân loại:{" "}
-                  <strong className="text-[#5B8267] dark:text-emerald-400">{selectedType}</strong>
-                </>
-              )}
-            </span>
-          </div>
-          {onResetFilter && (
-            <button
-              type="button"
-              onClick={onResetFilter}
-              className="text-[11px] font-bold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer"
-            >
-              Xóa bộ lọc
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Khung Biểu Đồ Cột */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Cột Trái (8 phần): Biểu đồ cột phân tầng */}
         <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -289,9 +253,9 @@ export function CoverageStackedChart({
         {/* Cột Phải (4 phần): Thẻ chi tiết cấp độ đang xem / hover */}
         <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center font-black text-sm">
+            <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center font-black text-sm shrink-0">
                   {activeLevelInfo.level}
                 </span>
                 <div>
@@ -308,14 +272,6 @@ export function CoverageStackedChart({
                   </p>
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => onSelectLevelHeader(activeLevelInfo.level)}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] transition-colors cursor-pointer"
-              >
-                {selectedLevel === activeLevelInfo.level ? "Đang lọc" : "Lọc cấp này"}
-              </button>
             </div>
 
             {/* Các chỉ số chính */}
@@ -379,6 +335,5 @@ export function CoverageStackedChart({
           </div>
         </div>
       </div>
-    </div>
   );
 }
