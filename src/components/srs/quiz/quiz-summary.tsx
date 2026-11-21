@@ -553,13 +553,13 @@ export function QuizSummary({
           {/* THANH HÀNH ĐỘNG TRÊN CÙNG CỦA CỘT PHẢI */}
           <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 sm:p-3 shadow-xs flex flex-wrap items-center justify-between gap-2.5 shrink-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20 shrink-0 whitespace-nowrap">
                 {correctCount} / {totalQuestions} câu đúng
                 {result.totalAttemptQuestions && result.totalAttemptQuestions > totalQuestions
                   ? ` (làm ${totalQuestions}/${result.totalAttemptQuestions} câu)`
                   : ""}
               </span>
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">
                 {accuracyRate >= 80 ? "Xuất sắc! 🎉" : accuracyRate >= 50 ? "Khá tốt! 👏" : "Cần ôn tập thêm 💪"}
               </span>
               {!result.isExpired &&
@@ -571,19 +571,19 @@ export function QuizSummary({
                     type="button"
                     disabled={isRefreshingAi}
                     onClick={onRefreshEvaluation}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition-colors cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition-colors cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
                   >
                     {isRefreshingAi ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
+                      <Loader2 className="w-3 h-3 animate-spin shrink-0" />
                     ) : (
-                      <RotateCcw className="w-3 h-3" />
+                      <RotateCcw className="w-3 h-3 shrink-0" />
                     )}
                     <span>{isRefreshingAi ? "Đang kiểm tra..." : "Tải phản hồi AI"}</span>
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    <span>AI đang chấm phản hồi...</span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0 whitespace-nowrap">
+                    <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                    <span>AI đang chấm...</span>
                   </span>
                 )
               )}

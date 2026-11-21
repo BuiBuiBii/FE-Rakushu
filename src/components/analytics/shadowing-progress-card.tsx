@@ -569,61 +569,60 @@ export function ShadowingProgressCard({
       {activeItem && (
         <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
           <div className="space-y-4">
-            {/* Header Thẻ 2 */}
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div>
-                <h3 className="text-base font-bold text-[#2D3436] dark:text-slate-100 flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-[#5B8267]" />
-                  <span>Dữ liệu chứng minh & Thẩm định</span>
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Chi tiết thông số & phân tích cao độ phiên luyện nói đang chọn
-                </p>
-              </div>
-
-              {/* Assessment Type & Preview Badges */}
-              <div className="flex items-center gap-1.5 shrink-0">
-                {hoveredAttemptId && hoveredAttemptId !== selectedAttemptId && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#2E90D9]/15 text-[#2E90D9] dark:text-sky-300">
-                    Xem trước
-                  </span>
-                )}
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0",
-                    isCurator
-                      ? "bg-sky-50 dark:bg-sky-950/60 text-[#2E90D9] dark:text-sky-300 border-sky-200/70 dark:border-sky-800/60"
-                      : "bg-emerald-50 dark:bg-emerald-950/60 text-[#476852] dark:text-emerald-300 border-[#5B8267]/25"
-                  )}
-                >
-                  {isCurator ? (
-                    <>
-                      <UserCheck className="w-3 h-3" />
-                      Curator thẩm định
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-3 h-3" />
-                      AI Automated
-                    </>
-                  )}
-                </span>
-              </div>
+            {/* Header Thẻ 2: Tiêu đề và mô tả toàn bộ chiều ngang, không bị chèn ép gây xuống dòng */}
+            <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-bold text-[#2D3436] dark:text-slate-100 flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-[#5B8267]" />
+                <span>Dữ liệu chứng minh & Thẩm định</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                Chi tiết thông số & phân tích cao độ phiên luyện nói đang chọn
+              </p>
             </div>
 
-            {/* Sub-header phiên luyện nói */}
-            <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800/80">
-              <div className="w-8 h-8 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <Volume2 className="w-4 h-4" />
+            {/* Sub-header phiên luyện nói: Chứa badge thẩm định gọn gàng bên phải */}
+            <div className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800/80">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Volume2 className="w-4 h-4" />
+                </div>
+                <div className="truncate">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-white font-japanese truncate">
+                      {activeItem.materialName}
+                    </h4>
+                    {hoveredAttemptId && hoveredAttemptId !== selectedAttemptId && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#2E90D9]/15 text-[#2E90D9] dark:text-sky-300 shrink-0">
+                        Xem trước
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-400 tabular-nums">
+                    {formatFullTimestamp(activeItem.completedAt)}
+                  </p>
+                </div>
               </div>
-              <div className="truncate">
-                <h4 className="text-xs font-bold text-slate-900 dark:text-white font-japanese truncate">
-                  {activeItem.materialName}
-                </h4>
-                <p className="text-[10px] text-slate-400 tabular-nums">
-                  {formatFullTimestamp(activeItem.completedAt)}
-                </p>
-              </div>
+
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0",
+                  isCurator
+                    ? "bg-sky-50 dark:bg-sky-950/60 text-[#2E90D9] dark:text-sky-300 border-sky-200/70 dark:border-sky-800/60"
+                    : "bg-emerald-50 dark:bg-emerald-950/60 text-[#476852] dark:text-emerald-300 border-[#5B8267]/25"
+                )}
+              >
+                {isCurator ? (
+                  <>
+                    <UserCheck className="w-3 h-3" />
+                    Curator thẩm định
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3 h-3" />
+                    AI Automated
+                  </>
+                )}
+              </span>
             </div>
 
             {/* 2 Khối Dữ Liệu Chứng Minh Thực Tế */}

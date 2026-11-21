@@ -461,15 +461,6 @@ export function QuizMediaViewer({
           setIsBufferingVideo(false);
           setVideoProgress(100);
           setCurrentVideoTime(effectiveEnd);
-
-          if (videoResetTimerRef.current) clearTimeout(videoResetTimerRef.current);
-          videoResetTimerRef.current = setTimeout(() => {
-            if (videoRef.current && parsedStart != null) {
-              videoRef.current.currentTime = parsedStart;
-            }
-            setVideoProgress(0);
-            setCurrentVideoTime(parsedStart);
-          }, 700);
           return;
         }
       }
@@ -483,7 +474,6 @@ export function QuizMediaViewer({
   const handleVideoTimeUpdate = () => {
     if (!videoRef.current) return;
     const player = videoRef.current;
-    setCurrentVideoTime(player.currentTime);
 
     if (player.currentTime >= effectiveEnd || player.ended) {
       player.pause();
@@ -491,17 +481,10 @@ export function QuizMediaViewer({
       setIsBufferingVideo(false);
       setVideoProgress(100);
       setCurrentVideoTime(effectiveEnd);
-      if (videoResetTimerRef.current) clearTimeout(videoResetTimerRef.current);
-      videoResetTimerRef.current = setTimeout(() => {
-        if (videoRef.current && parsedStart != null) {
-          videoRef.current.currentTime = parsedStart;
-        }
-        setVideoProgress(0);
-        setCurrentVideoTime(parsedStart);
-      }, 700);
       return;
     }
 
+    setCurrentVideoTime(player.currentTime);
     const total = effectiveEnd - parsedStart;
     const current = Math.max(0, player.currentTime - parsedStart);
     if (total > 0) {
@@ -518,7 +501,8 @@ export function QuizMediaViewer({
     const clickX = e.clientX - rect.left;
     const ratio = Math.max(0, Math.min(1, clickX / rect.width));
     const total = effectiveEnd - parsedStart;
-    const targetTime = parsedStart + ratio * total;
+    // Đảm bảo không tua vượt quá mép cuối phân đoạn
+    const targetTime = Math.min(effectiveEnd - 0.05, parsedStart + ratio * total);
     player.currentTime = targetTime;
     setCurrentVideoTime(targetTime);
     setVideoProgress(ratio * 100);
@@ -529,14 +513,6 @@ export function QuizMediaViewer({
     setIsBufferingVideo(false);
     setVideoProgress(100);
     setCurrentVideoTime(effectiveEnd);
-    if (videoResetTimerRef.current) clearTimeout(videoResetTimerRef.current);
-    videoResetTimerRef.current = setTimeout(() => {
-      if (videoRef.current && parsedStart != null) {
-        videoRef.current.currentTime = parsedStart;
-      }
-      setVideoProgress(0);
-      setCurrentVideoTime(parsedStart);
-    }, 700);
   };
 
   const handleToggleVideoPlay = () => {
@@ -559,10 +535,11 @@ export function QuizMediaViewer({
       return;
     }
 
-    // Nếu đang ở cuối đoạn hoặc trước startTime, tua lại từ đầu phân đoạn
+    // Nếu đang ở cuối đoạn hoặc đã xem hết 100% hoặc trước startTime, tua lại từ đầu phân đoạn
     if (
       player.currentTime >= effectiveEnd - 0.1 ||
-      player.currentTime < parsedStart
+      player.currentTime < parsedStart ||
+      videoProgress >= 100
     ) {
       player.currentTime = parsedStart;
       setCurrentVideoTime(parsedStart);
@@ -871,6 +848,8 @@ export function QuizMediaViewer({
                   ? "Đang đệm video..."
                   : isPlayingVideo
                   ? "Tạm dừng video"
+                  : videoProgress >= 100
+                  ? "Phát lại phân đoạn"
                   : "Phát đoạn video ngữ cảnh"
               }
             >
@@ -878,6 +857,8 @@ export function QuizMediaViewer({
                 <Loader2 className="w-6 h-6 animate-spin" />
               ) : isPlayingVideo ? (
                 <Pause className="w-6 h-6 fill-current" />
+              ) : videoProgress >= 100 ? (
+                <RotateCcw className="w-6 h-6 text-white" />
               ) : (
                 <Play className="w-6 h-6 fill-current ml-0.5" />
               )}
@@ -909,7 +890,7 @@ export function QuizMediaViewer({
                 <RotateCcw className="w-2.5 h-2.5 text-emerald-300" />
                 <span>Phát lại đoạn</span>
               </button>
-              <span>{formatSecondsMmSsMs(parsedEnd)}</span>
+              <span>{formatSecondsMmSsMs(effectiveEnd)}</span>
             </div>
           </div>
         </div>

@@ -40,6 +40,7 @@ import {
   REAL_BACKEND_WORD_VIDEO_MAP,
 } from "@/services/video-thumbnail-service";
 import { SrsHistoryFlashcardChart } from "@/components/srs/history/srs-history-flashcard-chart";
+import { SrsHistoryQuizChart } from "@/components/srs/history/srs-history-quiz-chart";
 import type {
   FlashcardSessionDto,
   FlashcardSessionPaginatedList,
@@ -2257,9 +2258,13 @@ function SrsHistoryPageContent() {
             </div>
           </div>
 
-          {/* Cột phải: Chart của lịch sử flash card lấy từ Trang thống kê */}
+          {/* Cột phải: Chart của lịch sử quiz hoặc flash card */}
           <div className="lg:col-span-5 xl:col-span-4">
-            <SrsHistoryFlashcardChart />
+            {activeTab === "quiz" ? (
+              <SrsHistoryQuizChart />
+            ) : (
+              <SrsHistoryFlashcardChart />
+            )}
           </div>
         </div>
 

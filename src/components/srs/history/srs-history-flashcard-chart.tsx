@@ -6,8 +6,6 @@ import { Cell, Pie, PieChart } from "recharts";
 import {
   ChartConfig,
   ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
 } from "@/components/ui/chart";
 import { FlashcardSummaryDto } from "@/types/learner-analytics";
 import { learnerAnalyticsService } from "@/services/learner-analytics.service";
@@ -114,16 +112,8 @@ export function SrsHistoryFlashcardChart() {
       <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 pt-0.5">
         {/* Donut Chart with center count */}
         <div className="sm:col-span-5 relative h-[100px] flex items-center justify-center">
-          <ChartContainer config={ratingChartConfig} className="h-full w-full">
+          <ChartContainer config={ratingChartConfig} className="h-full w-full pointer-events-none">
             <PieChart>
-              <ChartTooltip
-                content={
-                  <ChartTooltipContent
-                    hideLabel
-                    valueFormatter={(val) => `${val} thẻ`}
-                  />
-                }
-              />
               <Pie
                 data={donutData}
                 dataKey="value"
