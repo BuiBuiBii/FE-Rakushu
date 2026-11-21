@@ -46,10 +46,10 @@ export function CuratorReportsCard({ analytics }: CuratorReportsCardProps) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100">
-              Báo cáo Phụ đề từ Học viên
+              Báo cáo Nội dung từ Học viên
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Phân tích phản hồi sai lệch phụ đề do học viên gắn cờ từ trình phát video & câu hỏi
+              Phân tích phản hồi sai lệch nội dung video, từ vựng và câu hỏi do học viên gắn cờ
             </p>
           </div>
           <Link

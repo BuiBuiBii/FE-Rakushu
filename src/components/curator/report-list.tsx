@@ -152,14 +152,14 @@ export function ReportList({
                   className="bg-white dark:bg-[#151f28] hover:bg-slate-50/90 dark:hover:bg-[#1a2632] hover:shadow-xs hover:border-[#5B8267]/50 transition-all cursor-pointer group"
                 >
                   {/* Cột 1: Mã báo cáo */}
-                  <td className="py-3.5 px-4 rounded-l-xl border-y border-l border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
+                  <td className="py-3.5 px-4 whitespace-nowrap rounded-l-xl border-y border-l border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
                     <span className="font-mono font-bold text-[#5B8267] dark:text-[#7ba989] transition-colors">
                       {ticketId}
                     </span>
                   </td>
 
                   {/* Cột 2: Ngữ cảnh mục tiêu */}
-                  <td className="py-3.5 px-4 border-y border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
+                  <td className="py-3.5 px-4 border-y border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors max-w-[440px]">
                     <div className="space-y-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
@@ -167,7 +167,7 @@ export function ReportList({
                           <span>{targetInfo.label}</span>
                         </span>
                       </div>
-                      <div className="font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
+                      <div className="font-bold text-slate-900 dark:text-slate-100 leading-snug break-words">
                         {report.targetTitle || `Mục tiêu ID: ${report.targetId || rawId}`}
                       </div>
                     </div>

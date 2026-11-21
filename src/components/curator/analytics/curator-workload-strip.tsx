@@ -62,12 +62,12 @@ export function CuratorWorkloadStrip({ workload }: CuratorWorkloadStripProps) {
         </Link>
       </div>
 
-      {/* Card 2: Báo cáo phụ đề từ học viên */}
+      {/* Card 2: Báo cáo từ học viên */}
       <div className="xl:col-span-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-5 flex flex-col justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Báo cáo phụ đề học viên
+              Báo cáo từ học viên
             </span>
             <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-[#E8A33D] flex items-center justify-center shrink-0">
               <MessageSquareQuote className="w-4 h-4" />

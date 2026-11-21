@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -24,6 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
 import { authApi, clearAuthTokens } from "@/api";
+import { curationApi } from "@/api/curation.api";
 import { clearStoredUserRole } from "@/lib/role-auth";
 
 export function CuratorSidebar() {
@@ -34,7 +35,44 @@ export function CuratorSidebar() {
     }
     return false;
   });
+  const [pendingReportsCount, setPendingReportsCount] = useState<number | null>(
+    null
+  );
   const pathname = usePathname();
+
+  const fetchPendingReportsCount = useCallback(async () => {
+    try {
+      const res = await curationApi.getCuratorReports({
+        status: "Pending",
+        page: 1,
+        pageSize: 1,
+      });
+      setPendingReportsCount(res.totalCount ?? 0);
+    } catch {
+      // Bỏ qua nếu chưa tải được số vé chờ xử lý
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPendingReportsCount();
+  }, [fetchPendingReportsCount, pathname]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleReportsUpdated = () => {
+      fetchPendingReportsCount();
+    };
+    window.addEventListener(
+      "rakushu:curator-reports-updated",
+      handleReportsUpdated
+    );
+    return () => {
+      window.removeEventListener(
+        "rakushu:curator-reports-updated",
+        handleReportsUpdated
+      );
+    };
+  }, [fetchPendingReportsCount]);
 
   const togglePin = () => {
     setIsPinned((prev) => {
@@ -86,11 +124,16 @@ export function CuratorSidebar() {
     },
     {
       id: "reports",
-      label: "Báo cáo phụ đề",
+      label: "Báo cáo từ học viên",
       shortLabel: "Báo cáo",
       href: "/curator/reports",
       icon: MessageSquareQuote,
-      badge: "4",
+      badge:
+        pendingReportsCount !== null && pendingReportsCount > 0
+          ? pendingReportsCount > 99
+            ? "99+"
+            : String(pendingReportsCount)
+          : undefined,
       isActive: pathname.startsWith("/curator/reports"),
     },
     {

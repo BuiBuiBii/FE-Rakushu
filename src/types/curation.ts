@@ -97,6 +97,7 @@ export interface VideoLearningUnitContextDto {
   originalSubtitleVn: string | null;
   targetToken: string | null;
   expression: string | null;
+  reading?: string | null;
   meaning: string | null;
 }
 

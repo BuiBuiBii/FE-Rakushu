@@ -303,6 +303,7 @@ export const curationApi = {
         originalSubtitleVn: rawVideo.subtitleVn || rawVideo.originalSubtitleVn || null,
         targetToken: rawVideo.targetToken || null,
         expression: rawVideo.expression || null,
+        reading: rawVideo.reading || null,
         meaning: rawVideo.meaning || null,
       };
     }
