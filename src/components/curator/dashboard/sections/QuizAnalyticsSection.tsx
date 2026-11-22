@@ -340,11 +340,6 @@ export function QuizAnalyticsSection({
                 </div>
               </div>
             </div>
-
-            {/* 3. Chú thích quy trình kiểm định */}
-            <div className="p-2.5 rounded-xl bg-slate-50/60 dark:bg-slate-900/40 border border-slate-200/50 dark:border-slate-800/50 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-              Các câu hỏi do mô hình AI trích xuất tự động từ video cần Curator xác nhận tính chính xác của đáp án, ngữ cảnh và giải nghĩa trước khi học viên làm bài ôn tập SRS.
-            </div>
           </div>
         </section>
 
