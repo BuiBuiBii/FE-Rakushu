@@ -23,9 +23,54 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
-import { authApi, clearAuthTokens } from "@/api";
-import { curationApi } from "@/api/curation.api";
-import { clearStoredUserRole } from "@/lib/role-auth";
+import { authApi, clearAuthTokens, getAccessToken, profileApi } from "@/api";
+import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
+import { clearStoredUserRole, decodeJwtPayload } from "@/lib/role-auth";
+
+interface CuratorUserSummary {
+  displayName: string;
+  email: string;
+  roleLabel: string;
+  initials: string;
+}
+
+function buildInitials(nameOrEmail: string): string {
+  const cleaned = nameOrEmail.trim();
+  if (!cleaned) return "CU";
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+function resolveUserFromToken(): CuratorUserSummary {
+  const token = getAccessToken();
+  const payload = token ? decodeJwtPayload(token) : null;
+  const email =
+    (payload?.email as string) ||
+    (payload?.["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"] as string) ||
+    "";
+  const rawName =
+    (payload?.fullName as string) ||
+    (payload?.name as string) ||
+    (payload?.["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"] as string) ||
+    (email ? email.split("@")[0] : "Curator");
+  const rawRole =
+    (payload?.role as string) ||
+    (payload?.["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] as string) ||
+    "";
+  const roleLabel = rawRole.toLowerCase().includes("admin")
+    ? "System Administrator"
+    : "Linguistic Curator";
+
+  return {
+    displayName: rawName,
+    email,
+    roleLabel,
+    initials: buildInitials(rawName || email),
+  };
+}
 
 export function CuratorSidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
@@ -38,19 +83,56 @@ export function CuratorSidebar() {
   const [pendingReportsCount, setPendingReportsCount] = useState<number | null>(
     null
   );
+  const [currentUser, setCurrentUser] = useState<CuratorUserSummary>(() =>
+    typeof window !== "undefined"
+      ? resolveUserFromToken()
+      : {
+          displayName: "Curator",
+          email: "",
+          roleLabel: "Linguistic Curator",
+          initials: "CU",
+        }
+  );
   const pathname = usePathname();
 
   const fetchPendingReportsCount = useCallback(async () => {
     try {
-      const res = await curationApi.getCuratorReports({
-        status: "Pending",
-        page: 1,
-        pageSize: 1,
-      });
-      setPendingReportsCount(res.totalCount ?? 0);
+      const summary = await curatorAnalyticsApi.getSummary();
+      setPendingReportsCount(summary.reports.pendingCount ?? 0);
     } catch {
       // Bỏ qua nếu chưa tải được số vé chờ xử lý
     }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    profileApi
+      .getProfile<{ fullName?: string; name?: string; email?: string; role?: string }>()
+      .then((profile) => {
+        if (!mounted || !profile) return;
+        const fallback = resolveUserFromToken();
+        const email = profile.email || fallback.email;
+        const displayName =
+          profile.fullName || profile.name || (email ? email.split("@")[0] : fallback.displayName);
+        const roleLabel =
+          profile.role && profile.role.toLowerCase().includes("admin")
+            ? "System Administrator"
+            : fallback.roleLabel;
+        setCurrentUser({
+          displayName,
+          email,
+          roleLabel,
+          initials: buildInitials(displayName || email),
+        });
+      })
+      .catch(() => {
+        if (mounted) {
+          setCurrentUser(resolveUserFromToken());
+        }
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -397,9 +479,13 @@ export function CuratorSidebar() {
           >
             <div
               className="w-10 h-10 rounded-full bg-[#5B8267]/15 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#7da78c] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-slate-200 dark:ring-slate-800/80 mx-0.5"
-              title="Trần Thị Bích (bich.tran@example.com)"
+              title={
+                currentUser.email
+                  ? `${currentUser.displayName} (${currentUser.email})`
+                  : currentUser.displayName
+              }
             >
-              TB
+              {currentUser.initials}
             </div>
 
             <div
@@ -411,10 +497,10 @@ export function CuratorSidebar() {
               )}
             >
               <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
-                Trần Thị Bích
+                {currentUser.displayName}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                JLPT N1 Specialist
+                {currentUser.email || currentUser.roleLabel}
               </p>
             </div>
           </div>

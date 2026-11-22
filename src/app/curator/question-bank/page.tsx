@@ -11,7 +11,7 @@ import {
 import { BankQuestionStatsDto } from "@/types/srs-api";
 import { KnowledgeCollectionDto } from "@/types/knowledge-collection";
 import { KnowledgeUnitDto } from "@/types/knowledge-unit";
-import { srsApi } from "@/api/srs.api";
+import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
 
 // Sub-components
 import { QuestionBankKpiCards } from "@/components/curator/question-bank/question-bank-kpi-cards";
@@ -33,12 +33,17 @@ function QuestionBankContent() {
   });
   const [isStatsLoading, setIsStatsLoading] = useState<boolean>(true);
 
-  // Load database-wide stats
-  const loadStats = useCallback(async (forceRefresh = false) => {
+  // Load database-wide stats via single lightweight summary API
+  const loadStats = useCallback(async (_forceRefresh = false) => {
     setIsStatsLoading(true);
     try {
-      const res = await srsApi.getAllQuestions(forceRefresh);
-      setBankStats(res.stats);
+      const summary = await curatorAnalyticsApi.getSummary();
+      setBankStats({
+        total: summary.questionBank.totalQuestions,
+        draft: summary.questionBank.draftCount,
+        published: summary.questionBank.publishedCount,
+        media: summary.questionBank.mediaCount,
+      });
     } catch (err: any) {
       console.error("Lỗi khi tải số liệu thống kê ngân hàng câu hỏi:", err);
     } finally {

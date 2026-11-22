@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 import { curationApi } from "@/api/curation.api";
+import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
 import {
   CuratorReportDetailDto,
   CuratorReportSummaryDto,
@@ -86,36 +87,13 @@ function CuratorReportsContent() {
 
   const fetchStatusCounts = useCallback(async () => {
     try {
-      const [allRes, pendingRes, inReviewRes, resolvedRes, dismissedRes] =
-        await Promise.all([
-          curationApi.getCuratorReports({ page: 1, pageSize: 1 }),
-          curationApi.getCuratorReports({
-            status: "Pending",
-            page: 1,
-            pageSize: 1,
-          }),
-          curationApi.getCuratorReports({
-            status: "InReview",
-            page: 1,
-            pageSize: 1,
-          }),
-          curationApi.getCuratorReports({
-            status: "Resolved",
-            page: 1,
-            pageSize: 1,
-          }),
-          curationApi.getCuratorReports({
-            status: "Dismissed",
-            page: 1,
-            pageSize: 1,
-          }),
-        ]);
+      const summary = await curatorAnalyticsApi.getSummary();
       setStatusCounts({
-        all: allRes.totalCount ?? 0,
-        Pending: pendingRes.totalCount ?? 0,
-        InReview: inReviewRes.totalCount ?? 0,
-        Resolved: resolvedRes.totalCount ?? 0,
-        Dismissed: dismissedRes.totalCount ?? 0,
+        all: summary.reports.totalReports,
+        Pending: summary.reports.pendingCount,
+        InReview: summary.reports.inReviewCount,
+        Resolved: summary.reports.resolvedCount,
+        Dismissed: summary.reports.dismissedCount,
       });
     } catch {
       // Giữ bộ đếm hiện tại nếu tải summary thất bại
