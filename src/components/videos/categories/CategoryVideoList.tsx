@@ -4,7 +4,6 @@ import React from "react";
 import {
   Search,
   X,
-  Clapperboard,
   ChevronLeft,
   ChevronRight,
   AlertCircle,
@@ -15,6 +14,7 @@ import {
   ContentCategoryDto,
   VideoDetailDto,
   getCategoryVietnameseName,
+  getCategoryLucideIcon,
 } from "@/types/category-videos";
 import { VideoCardItem } from "./VideoCardItem";
 import { cn } from "@/lib/utils";
@@ -58,6 +58,8 @@ export function CategoryVideoList({
     ? getCategoryVietnameseName(category.name, category.slug)
     : "Danh sách Video bài giảng";
 
+  const CategoryIcon = getCategoryLucideIcon(category?.name, category?.slug);
+
   return (
     <section
       className={cn(
@@ -73,8 +75,9 @@ export function CategoryVideoList({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/20 text-[#6366F1] border border-[#6366F1]/20 flex items-center justify-center shrink-0">
-                <Clapperboard className="w-4 h-4 text-[#6366F1]" />
+              {/* Biểu tượng thể loại đồng bộ 100% màu sắc và phong cách với thẻ bên trái */}
+              <span className="w-8 h-8 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20 flex items-center justify-center shrink-0">
+                <CategoryIcon className="w-4 h-4" />
               </span>
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-[#F8FAFC]">
                 {categoryTitle}
@@ -94,12 +97,7 @@ export function CategoryVideoList({
           </div>
 
           {/* Badge Tổng số video */}
-          <div className="shrink-0 flex items-center gap-2">
-            {isSampleData && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25">
-                <span>Video mẫu xem trước</span>
-              </span>
-            )}
+          <div className="shrink-0">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 tabular-nums">
               <Film className="w-3.5 h-3.5" />
               <span>{totalCount} video bài giảng</span>

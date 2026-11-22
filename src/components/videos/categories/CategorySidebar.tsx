@@ -5,8 +5,7 @@ import { FolderTree, ChevronRight } from "lucide-react";
 import {
   ContentCategoryDto,
   getCategoryVietnameseName,
-  getCategoryIcon,
-  isCategoryPopular,
+  getCategoryLucideIcon,
 } from "@/types/category-videos";
 import { cn } from "@/lib/utils";
 
@@ -25,18 +24,10 @@ export function CategorySidebar({
   isLoading = false,
   className,
 }: CategorySidebarProps) {
-  // Phân tách thành 2 nhóm: Chủ đề chính và Chủ đề khác (ít video hơn)
-  const popularCategories = categories.filter((c) =>
-    isCategoryPopular(c.name, c.slug)
-  );
-  const otherCategories = categories.filter(
-    (c) => !isCategoryPopular(c.name, c.slug)
-  );
-
   const renderCategoryItem = (cat: ContentCategoryDto) => {
     const isSelected = cat.id === selectedCategoryId;
     const vietnameseName = getCategoryVietnameseName(cat.name, cat.slug);
-    const icon = getCategoryIcon(cat.name, cat.slug);
+    const CategoryIcon = getCategoryLucideIcon(cat.name, cat.slug);
 
     return (
       <button
@@ -52,8 +43,17 @@ export function CategorySidebar({
         )}
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          {/* Biểu tượng thể loại */}
-          <span className="text-base shrink-0 select-none">{icon}</span>
+          {/* Biểu tượng thể loại chuẩn hóa (Đồng bộ với thẻ bên phải) */}
+          <span
+            className={cn(
+              "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+              isSelected
+                ? "bg-[#5B8267] text-white shadow-xs"
+                : "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 group-hover:bg-[#5B8267]/20"
+            )}
+          >
+            <CategoryIcon className="w-4 h-4" />
+          </span>
 
           <div className="min-w-0 flex-1">
             {/* Tên tiếng Việt */}
@@ -108,11 +108,11 @@ export function CategorySidebar({
         </div>
       </div>
 
-      {/* Danh sách các Thể loại - Cuộn độc lập bên trong thẻ */}
-      <div className="py-2.5 space-y-3 flex-1 min-h-0 overflow-y-auto pr-1 scrollbar-thin">
+      {/* Danh sách các Thể loại - Cuộn độc lập bên trong thẻ (Không chia nhóm lẻ) */}
+      <div className="py-2.5 space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-1 scrollbar-thin">
         {isLoading ? (
           // Skeleton Loading
-          Array.from({ length: 5 }).map((_, idx) => (
+          Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
               className="p-3 rounded-xl border border-slate-200/60 dark:border-slate-800/60 bg-slate-50/60 dark:bg-slate-900/40 animate-pulse space-y-2"
@@ -126,34 +126,7 @@ export function CategorySidebar({
             Chưa có thể loại nào được tạo.
           </div>
         ) : (
-          <>
-            {/* 1. Nhóm Chủ đề chính */}
-            {popularCategories.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="px-1.5 pb-0.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267]" />
-                  <span>Chủ đề chính</span>
-                </div>
-                {popularCategories.map(renderCategoryItem)}
-              </div>
-            )}
-
-            {/* 2. Nhóm Chủ đề khác (Ít video hơn) */}
-            {otherCategories.length > 0 && (
-              <div className="space-y-1.5 pt-2">
-                <div className="px-1.5 pt-2 pb-0.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center justify-between border-t border-slate-200/60 dark:border-slate-800/60">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
-                    <span>Chủ đề khác</span>
-                  </div>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 font-normal">
-                    Ít video hơn
-                  </span>
-                </div>
-                {otherCategories.map(renderCategoryItem)}
-              </div>
-            )}
-          </>
+          categories.map((cat) => renderCategoryItem(cat))
         )}
       </div>
     </aside>

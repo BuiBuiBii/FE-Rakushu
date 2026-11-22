@@ -6,9 +6,7 @@ import {
   Tv,
   BookOpen,
   Clapperboard,
-  Flame,
   ArrowRight,
-  TrendingUp,
   Clock,
   CheckCircle2,
   Loader2,
@@ -385,10 +383,9 @@ export function F1VideoActivityCard({
               Từ mới đã lưu (7 ngày qua)
             </span>
             <span
-              className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 tabular-nums"
+              className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 tabular-nums"
               title={`Tăng ${data.weeklyGrowthCount ?? 4} từ so với 7 ngày trước`}
             >
-              <TrendingUp className="w-3 h-3" />
               ↑ {data.weeklyGrowthCount ?? 4} từ
             </span>
           </div>
@@ -401,7 +398,6 @@ export function F1VideoActivityCard({
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                 từ mới
               </span>
-              <Flame className="w-4 h-4 text-amber-500 fill-amber-500 inline ml-0.5" />
             </div>
 
             <span className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
@@ -501,10 +497,10 @@ export function F1VideoTopicsCard({
   return (
     <section
       className={cn(
-        "rounded-2xl p-4 sm:p-4.5",
+        "rounded-2xl p-4 sm:p-5",
         "bg-white dark:bg-[#111923]",
         "border border-slate-200/80 dark:border-slate-800",
-        "shadow-sm flex flex-col justify-between gap-3 h-full",
+        "shadow-sm flex flex-col justify-between gap-3.5 h-full",
         "transition-colors",
         className
       )}
@@ -520,14 +516,14 @@ export function F1VideoTopicsCard({
           </h2>
         </div>
 
-        {/* 1. Tổng từ vựng theo chủ đề (Thu gọn nhỏ gọn) */}
-        <div className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 space-y-1">
+        {/* 1. Tổng từ vựng theo chủ đề */}
+        <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
           <div className="flex items-center justify-between">
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 Tổng vốn từ:
               </span>
-              <span className="text-xl sm:text-2xl font-black text-[#10B981] tabular-nums tracking-tight">
+              <span className="text-2xl sm:text-3xl font-black text-[#10B981] tabular-nums tracking-tight">
                 {data.totalSavedWords}
               </span>
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
@@ -535,7 +531,7 @@ export function F1VideoTopicsCard({
               </span>
             </div>
 
-            <span className="text-[10px] font-bold text-[#10B981] bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200/70 dark:border-emerald-800/60">
+            <span className="text-[11px] font-bold text-[#10B981] bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200/70 dark:border-emerald-800/60">
               {data.totalTopicsCount ?? 6} chủ đề
             </span>
           </div>
@@ -652,10 +648,10 @@ export function F1TopHarvestVideosCard({
     <TooltipProvider delayDuration={100}>
       <section
         className={cn(
-          "rounded-2xl p-4 sm:p-4.5",
+          "rounded-2xl p-4 sm:p-5",
           "bg-white dark:bg-[#111923]",
           "border border-slate-200/80 dark:border-slate-800",
-          "shadow-sm flex flex-col justify-between gap-3 h-full",
+          "shadow-sm flex flex-col justify-between gap-3.5 h-full",
           "transition-colors",
           className
         )}
@@ -672,45 +668,45 @@ export function F1TopHarvestVideosCard({
           </div>
 
           {/* Top 4 Video Cards */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {topVideos.slice(0, 4).map((video) => {
               return (
                 <div
                   key={video.id}
                   className={cn(
-                    "group p-2 rounded-lg border",
+                    "group p-2.5 sm:p-3 rounded-xl border",
                     "bg-slate-50/80 dark:bg-slate-900/50",
                     "border-slate-200/70 dark:border-slate-800",
                     "hover:border-indigo-300 dark:hover:border-indigo-600/50",
                     "hover:bg-indigo-50/30 dark:hover:bg-slate-800/60",
-                    "transition-all duration-150 space-y-1"
+                    "transition-all duration-150 space-y-1.5"
                   )}
                 >
                   {/* Top Line: Title & Badge */}
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="text-xs font-bold text-slate-800 dark:text-[#F8FAFC] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate min-w-0"
+                      className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-[#F8FAFC] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate min-w-0"
                       title={video.title}
                     >
                       {video.title}
                     </span>
 
                     {/* Badge +X từ */}
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 shrink-0 tabular-nums">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 shrink-0 tabular-nums">
                       +{video.savedWordsCount} từ
                     </span>
                   </div>
 
                   {/* Bottom Line: Word chips with Tooltip + Action Button */}
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/50 dark:border-slate-800/60">
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/50 dark:border-slate-800/60">
                     {/* Word chips with Hover Tooltip Popover */}
-                    <div className="flex flex-wrap items-center gap-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       {video.sampleWords.map((word, wIdx) => (
                         <Tooltip key={wIdx}>
                           <TooltipTrigger asChild>
                             <span
                               className={cn(
-                                "inline-flex items-center px-1.5 py-0.5 rounded text-[10px]",
+                                "inline-flex items-center px-2 py-0.5 rounded-md text-[11px]",
                                 "bg-white dark:bg-slate-800",
                                 "border border-slate-200/80 dark:border-slate-700/80",
                                 "hover:border-indigo-400 dark:hover:border-indigo-500",
@@ -741,16 +737,16 @@ export function F1TopHarvestVideosCard({
                       type="button"
                       onClick={(e) => handleOpenVideo(video.id, e)}
                       className={cn(
-                        "min-h-[24px] px-2 py-0.5 rounded-md shrink-0",
+                        "min-h-[26px] sm:min-h-[28px] px-2.5 py-1 rounded-lg shrink-0",
                         "bg-indigo-50 hover:bg-[#6366F1] text-[#6366F1] hover:text-white",
                         "dark:bg-indigo-950/70 dark:hover:bg-[#6366F1] dark:text-indigo-300 dark:hover:text-white",
                         "border border-indigo-200/80 dark:border-indigo-800/80 hover:border-[#6366F1] dark:hover:border-[#6366F1]",
-                        "text-[10px] font-bold inline-flex items-center gap-1",
+                        "text-[11px] font-bold inline-flex items-center gap-1.5",
                         "transition-all duration-150 shadow-2xs hover:shadow-xs active:scale-95 ml-auto cursor-pointer"
                       )}
                       title={`Xem video ${video.title}`}
                     >
-                      <Play className="w-2.5 h-2.5 fill-current shrink-0" />
+                      <Play className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-current shrink-0" />
                       <span>Xem video</span>
                     </button>
                   </div>

@@ -4,7 +4,11 @@ import React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Clock, Play, BookOpen, Layers } from "lucide-react";
-import { VideoDetailDto, getCategoryVietnameseName } from "@/types/category-videos";
+import {
+  VideoDetailDto,
+  getCategoryVietnameseName,
+  getCategoryLucideIcon,
+} from "@/types/category-videos";
 import { cn } from "@/lib/utils";
 
 interface VideoCardItemProps {
@@ -125,14 +129,25 @@ export function VideoCardItem({ video, className }: VideoCardItemProps) {
       <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
         <div className="space-y-1.5">
           {/* Tag thể loại */}
-          {video.contentCategory?.name && (
-            <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-2 py-0.5 rounded-md">
-                <BookOpen className="w-3 h-3" />
-                <span>{getCategoryVietnameseName(video.contentCategory.name, video.contentCategory.slug)}</span>
-              </span>
-            </div>
-          )}
+          {video.contentCategory?.name && (() => {
+            const CategoryIcon = getCategoryLucideIcon(
+              video.contentCategory.name,
+              video.contentCategory.slug
+            );
+            return (
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-2 py-0.5 rounded-md">
+                  <CategoryIcon className="w-3 h-3" />
+                  <span>
+                    {getCategoryVietnameseName(
+                      video.contentCategory.name,
+                      video.contentCategory.slug
+                    )}
+                  </span>
+                </span>
+              </div>
+            );
+          })()}
 
           {/* Tiêu đề bài giảng */}
           <h3

@@ -1,3 +1,15 @@
+import {
+  GraduationCap,
+  Briefcase,
+  Film,
+  Landmark,
+  HeartPulse,
+  Sparkles,
+  Compass,
+  Folder,
+  type LucideIcon,
+} from "lucide-react";
+
 /**
  * TypeScript Interfaces for Category Videos Browser
  * Matches Backend C# DTO contracts from GET /api/content-categories and GET /api/videos/curated
@@ -270,4 +282,35 @@ export function isCategoryPopular(name?: string | null, fallbackKey?: string | n
     }
   }
   return true;
+}
+
+/**
+ * Trả về Icon Lucide chuẩn hóa cho thể loại nội dung (Đồng bộ tuyệt đối giữa thẻ danh mục bên trái và tiêu đề/thẻ video bên phải)
+ */
+export function getCategoryLucideIcon(name?: string | null, fallbackKey?: string | null): LucideIcon {
+  const key = `${name || ""} ${fallbackKey || ""}`.trim().toLowerCase();
+  
+  if (key.includes("learning") || key.includes("học tập") || key.includes("phát triển") || key.includes("開発") || key.includes("学習")) {
+    return GraduationCap;
+  }
+  if (key.includes("business") || key.includes("finance") || key.includes("kinh doanh") || key.includes("tài chính") || key.includes("ビジネス") || key.includes("ファイナンス")) {
+    return Briefcase;
+  }
+  if (key.includes("entertainment") || key.includes("media") || key.includes("giải trí") || key.includes("truyền thông") || key.includes("エンターテインメント") || key.includes("メディア")) {
+    return Film;
+  }
+  if (key.includes("culture") || key.includes("society") || key.includes("văn hóa") || key.includes("xã hội") || key.includes("文化") || key.includes("社会")) {
+    return Landmark;
+  }
+  if (key.includes("health") || key.includes("wellness") || key.includes("sức khỏe") || key.includes("đời sống") || key.includes("健康") || key.includes("ウェルネス")) {
+    return HeartPulse;
+  }
+  if (key.includes("science") || key.includes("nature") || key.includes("khoa học") || key.includes("tự nhiên") || key.includes("科学") || key.includes("自然")) {
+    return Sparkles;
+  }
+  if (key.includes("travel") || key.includes("tourism") || key.includes("du lịch") || key.includes("khám phá") || key.includes("旅行") || key.includes("観光")) {
+    return Compass;
+  }
+
+  return Folder;
 }
