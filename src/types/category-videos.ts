@@ -12,6 +12,8 @@ export interface ContentCategoryDto {
   slug: string;
   themeColor?: string;
   badgeColor?: string;
+  icon?: string;
+  isMinor?: boolean;
 }
 
 export interface MediaAssetDto {

@@ -328,6 +328,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // 6d. Trang Khám phá video theo Thể loại: Cố định 1 màn hình không cuộn trang (chỉ cuộn riêng các thẻ con)
+  if (pathname.startsWith("/videos/categories")) {
+    return (
+      <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        {renderIncompleteProfileBanner()}
+        <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
+          <Sidebar />
+          <main className="flex-1 min-w-0 w-full h-full px-4 sm:px-6 lg:px-8 xl:px-10 py-3 overflow-hidden bg-[#f8fafc] dark:bg-slate-950 flex flex-col">
+            <div className="w-full flex-1 flex flex-col min-h-0 overflow-hidden">
+              {children}
+            </div>
+          </main>
+        </div>
+        <ThemeToggle />
+        <Toaster position="top-right" />
+      </div>
+    );
+  }
+
   // 7. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại: Mở rộng tràn toàn màn hình, không bị thừa khoảng trắng 2 bên
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">

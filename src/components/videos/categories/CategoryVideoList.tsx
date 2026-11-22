@@ -51,33 +51,33 @@ export function CategoryVideoList({
   return (
     <section
       className={cn(
-        "rounded-2xl p-4 sm:p-6 border flex flex-col justify-between h-full space-y-5",
+        "rounded-2xl p-4 sm:p-5 border flex flex-col justify-between h-full max-h-full overflow-hidden",
         "bg-white dark:bg-[#1E293B]",
         "border-slate-200/80 dark:border-slate-800",
         "shadow-xs",
         className
       )}
     >
-      <div className="space-y-4">
-        {/* Header Cột Phải */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-slate-800">
-          <div>
+      {/* 1. Header & Search Cố định ở trên (shrink-0) */}
+      <div className="shrink-0 space-y-3.5 pb-3.5 border-b border-slate-200/80 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="w-8 h-8 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/20 text-[#6366F1] border border-[#6366F1]/20 flex items-center justify-center shrink-0">
                 <Clapperboard className="w-4 h-4 text-[#6366F1]" />
               </span>
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-[#F8FAFC]">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-[#F8FAFC] truncate">
                 {category?.name || "Danh sách Video bài giảng"}
               </h1>
               {category?.japaneseName && (
-                <span className="text-xs font-japanese text-slate-500 dark:text-slate-400 opacity-80 hidden sm:inline">
+                <span className="text-xs font-japanese text-slate-500 dark:text-slate-400 opacity-80 hidden sm:inline truncate">
                   ({category.japaneseName})
                 </span>
               )}
             </div>
 
             {category?.description && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1 max-w-2xl">
                 {category.description}
               </p>
             )}
@@ -121,7 +121,7 @@ export function CategoryVideoList({
 
         {/* Trạng thái Lỗi */}
         {error && (
-          <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-center justify-between text-xs text-rose-700 dark:text-rose-300">
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-center justify-between text-xs text-rose-700 dark:text-rose-300">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
               <span>{error}</span>
@@ -138,29 +138,31 @@ export function CategoryVideoList({
             )}
           </div>
         )}
+      </div>
 
-        {/* Danh sách Thẻ Video (Lưới 2 cột) */}
+      {/* 2. Danh sách Thẻ Video: CHỈ CUỘN RIÊNG KHỐI NÀY (flex-1 min-h-0 overflow-y-auto) */}
+      <div className="flex-1 min-h-0 overflow-y-auto pr-1.5 py-2 scrollbar-thin">
         {isLoading ? (
-          // Skeleton Loading Grid
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+          // Skeleton Loading Grid (Không làm phình to trang)
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {Array.from({ length: 4 }).map((_, idx) => (
               <div
                 key={idx}
-                className="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#1E293B] animate-pulse space-y-3"
+                className="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#1E293B] animate-pulse space-y-2.5"
               >
                 <div className="aspect-video w-full bg-slate-200 dark:bg-slate-700/60" />
-                <div className="p-4 space-y-2">
+                <div className="p-3.5 space-y-2">
                   <div className="h-4 w-1/3 bg-slate-200 dark:bg-slate-700/60 rounded" />
-                  <div className="h-5 w-4/5 bg-slate-200 dark:bg-slate-700/60 rounded" />
+                  <div className="h-4 w-4/5 bg-slate-200 dark:bg-slate-700/60 rounded" />
                   <div className="h-3 w-full bg-slate-100 dark:bg-slate-800 rounded" />
-                  <div className="h-8 w-full bg-slate-200 dark:bg-slate-700/60 rounded-xl mt-3" />
+                  <div className="h-8 w-full bg-slate-200 dark:bg-slate-700/60 rounded-xl mt-2" />
                 </div>
               </div>
             ))}
           </div>
         ) : videos.length === 0 ? (
           // Empty State
-          <div className="py-16 text-center text-xs text-slate-400 flex flex-col items-center justify-center gap-3">
+          <div className="h-full flex flex-col items-center justify-center py-12 text-center text-xs text-slate-400 gap-3">
             <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
               <Film className="w-6 h-6" />
             </div>
@@ -170,7 +172,7 @@ export function CategoryVideoList({
                   ? `Không tìm thấy video nào khớp với từ khóa "${searchKey}"`
                   : "Chưa có video bài giảng nào trong thể loại này."}
               </p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-400 max-w-sm">
                 {searchKey
                   ? "Hãy thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc."
                   : "Curator đang kiểm duyệt và bổ sung thêm video mới cho thể loại này."}
@@ -180,14 +182,14 @@ export function CategoryVideoList({
               <button
                 type="button"
                 onClick={() => onSearchChange("")}
-                className="mt-2 px-3 py-1.5 rounded-xl font-bold text-xs bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] dark:text-emerald-400 hover:text-white transition-all cursor-pointer"
+                className="mt-1 px-3 py-1.5 rounded-xl font-bold text-xs bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] dark:text-emerald-400 hover:text-white transition-all cursor-pointer"
               >
                 Xóa tìm kiếm
               </button>
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {videos.map((video) => (
               <VideoCardItem key={video.id} video={video} />
             ))}
@@ -195,9 +197,9 @@ export function CategoryVideoList({
         )}
       </div>
 
-      {/* Thanh Phân trang Pagination Bar */}
+      {/* 3. Thanh Phân trang Cố định ở dưới (shrink-0) */}
       {totalPages > 1 && (
-        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
+        <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 text-xs shrink-0">
           <button
             type="button"
             disabled={!hasPreviousPage || isLoading}
