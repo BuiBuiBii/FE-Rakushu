@@ -87,13 +87,13 @@ export function QuizAnalyticsSection({
 
     return [
       {
-        name: "Đã xuất bản (SRS)",
+        name: "Đã duyệt (Ôn tập)",
         value: published,
         percent: Math.round((published / total) * 100),
         color: "#10B981", // Xanh ngọc emerald
       },
       {
-        name: "Chờ thẩm định (Draft)",
+        name: "Chờ biên soạn (Draft)",
         value: draft,
         percent: Math.round((draft / total) * 100),
         color: "#F59E0B", // Vàng hổ phách
@@ -169,27 +169,27 @@ export function QuizAnalyticsSection({
             {/* 1. Ba chỉ số KPI trực quan gọn gàng */}
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã xuất bản</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã duyệt</span>
                 <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400 block my-0.5">
                   {analytics.publishedCount}
                 </span>
-                <span className="text-[11px] text-slate-400">sẵn sàng SRS</span>
+                <span className="text-[11px] text-slate-400">sẵn sàng để ôn tập</span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ thẩm định</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ biên soạn</span>
                 <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
                   {analytics.draftCount}
                 </span>
-                <span className="text-[11px] text-slate-400">AI sinh cần duyệt</span>
+                <span className="text-[11px] text-slate-400">cần giám tuyển duyệt câu hỏi</span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Tỷ lệ phát hành</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Tỷ lệ đã duyệt</span>
                 <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 block my-0.5">
                   {analytics.publishedPercentage}%
                 </span>
-                <span className="text-[11px] text-slate-400">độ hoàn thiện</span>
+                <span className="text-[11px] text-slate-400">sẵn sàng ôn tập</span>
               </div>
             </div>
 
@@ -199,7 +199,7 @@ export function QuizAnalyticsSection({
                 <div className="flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    Tỷ lệ thẩm định &amp; phân bổ dạng câu hỏi
+                    Tỷ lệ kiểm định &amp; phân bổ dạng câu hỏi
                   </span>
                 </div>
                 {/* Chú giải màu */}
@@ -210,7 +210,7 @@ export function QuizAnalyticsSection({
                   </span>
                   <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
                     <span className="w-2 h-2 rounded-full bg-amber-500" />
-                    <span>Chờ duyệt</span>
+                    <span>Chờ biên soạn</span>
                   </span>
                 </div>
               </div>
@@ -368,7 +368,7 @@ export function QuizAnalyticsSection({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400 border border-amber-200/70 shrink-0">
-                          Nháp
+                          Chờ biên soạn
                         </span>
                         <span className="font-bold text-slate-800 dark:text-slate-200 text-xs truncate">
                           {q.question || q.expression || "Câu hỏi không có tiêu đề"}
