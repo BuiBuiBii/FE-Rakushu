@@ -4,7 +4,6 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   MessageSquareQuote,
-  Search,
   ArrowRight,
   Inbox,
   BarChart3,
@@ -51,7 +50,6 @@ export function ReportAnalyticsSection({
   analytics,
   reports = [],
 }: ReportAnalyticsSectionProps) {
-  const [searchQuery, setSearchQuery] = useState<string>("");
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -64,26 +62,15 @@ export function ReportAnalyticsSection({
 
   // Top các khiếu nại trong ngày (ưu tiên Chờ duyệt / Đang xem và lượt khiếu nại nhiều nhất)
   const topReports = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    let list = safeReports;
-    if (q) {
-      list = list.filter((r) => {
-        const idMatch = r.id?.toLowerCase().includes(q) || (r as any).reportId?.toLowerCase().includes(q);
-        const catMatch = r.category?.toLowerCase().includes(q) || (CATEGORY_LABELS[r.category] || "").toLowerCase().includes(q);
-        const titleMatch = r.targetTitle?.toLowerCase().includes(q);
-        const statusMatch = r.status?.toLowerCase().includes(q) || (STATUS_LABELS[r.status] || "").toLowerCase().includes(q);
-        return idMatch || catMatch || titleMatch || statusMatch;
-      });
-    }
     const statusPriority: Record<string, number> = { Pending: 3, InReview: 2, Resolved: 1, Dismissed: 0 };
-    return [...list]
+    return [...safeReports]
       .sort((a, b) => {
         const pDiff = (statusPriority[b.status] ?? 0) - (statusPriority[a.status] ?? 0);
         if (pDiff !== 0) return pDiff;
         return (b.reportCount ?? 1) - (a.reportCount ?? 1);
       })
       .slice(0, 5);
-  }, [safeReports, searchQuery]);
+  }, [safeReports]);
 
   // Tính toán dữ liệu xu hướng theo 7 ngày gần nhất từ các bản ghi thực tế
   const dailyTrendData = useMemo(() => {
@@ -364,18 +351,6 @@ export function ReportAnalyticsSection({
               </span>
             </div>
 
-            {/* Ô tìm kiếm */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm theo mã vé, loại lỗi, nội dung..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] transition-colors"
-              />
-            </div>
-
             {/* Danh sách top khiếu nại dạng thẻ con compact */}
             {topReports.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center text-center p-3">
@@ -386,9 +361,7 @@ export function ReportAnalyticsSection({
                   Chưa có báo cáo nào trong hệ thống
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  {searchQuery
-                    ? `Không tìm thấy báo cáo nào khớp với "${searchQuery}".`
-                    : "Hòm thư báo cáo hiện đang trống, chưa có khiếu nại phát sinh."}
+                  Hòm thư báo cáo hiện đang trống, chưa có khiếu nại phát sinh.
                 </p>
               </div>
             ) : (
