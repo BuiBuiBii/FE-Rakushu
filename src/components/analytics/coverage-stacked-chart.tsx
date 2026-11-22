@@ -11,6 +11,8 @@ import {
   Clock,
   Sparkles,
   Info,
+  BookOpen,
+  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -76,10 +78,45 @@ export function CoverageStackedChart({
     return Math.ceil(maxVal / 5) * 5; // Làm tròn lên bội số của 5
   }, [levelData]);
 
-  const activeLevelInfo = useMemo(() => {
-    const target = hoveredLevel || (selectedLevel !== "ALL" ? selectedLevel : null) || "N5";
-    return levelData.find((d) => d.level === target) || levelData[0];
-  }, [hoveredLevel, selectedLevel, levelData]);
+  const isAllLevels = selectedLevel === "ALL";
+
+  // Số liệu tổng toàn bộ (khi chưa chọn cấp độ nào)
+  const overallStats = useMemo(() => {
+    const totalSaved = coverageData?.totalSaved ?? levelData.reduce((s, l) => s + l.totalSaved, 0);
+    const masteredCount = coverageData?.totalMastered ?? levelData.reduce((s, l) => s + l.masteredCount, 0);
+    const masteryRate = totalSaved > 0 ? Math.round((masteredCount / totalSaved) * 100) : 0;
+
+    // 5 loại kiến thức tổng hợp toàn bộ cấp độ
+    const cells = KNOWLEDGE_TYPES.map((kt) => {
+      const byTypeItem = coverageData?.byType?.find((t) => t.type === kt.key);
+      const cellsOfType = coverageData?.matrix?.filter((c) => c.knowledgeType === kt.key) || [];
+      const saved = byTypeItem?.totalSaved ?? cellsOfType.reduce((s, c) => s + c.totalSaved, 0);
+      const mastered = byTypeItem?.masteredCount ?? cellsOfType.reduce((s, c) => s + c.masteredCount, 0);
+      const percentage = saved > 0 ? Math.round((mastered / saved) * 100) : 0;
+      return {
+        knowledgeType: kt.key,
+        totalSaved: saved,
+        masteredCount: mastered,
+        masteryPercentage: percentage,
+      };
+    });
+
+    return {
+      level: "Tất cả",
+      totalSaved,
+      masteredCount,
+      masteryRate,
+      cells,
+    };
+  }, [coverageData, levelData]);
+
+  // Cấp độ hiển thị: nếu là ALL thì hiển thị overallStats, nếu chọn 1 cấp độ cụ thể thì hiển thị cấp độ đó
+  const displayInfo = useMemo(() => {
+    if (isAllLevels) {
+      return overallStats;
+    }
+    return levelData.find((d) => d.level === selectedLevel) || overallStats;
+  }, [isAllLevels, selectedLevel, levelData, overallStats]);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -250,81 +287,126 @@ export function CoverageStackedChart({
           </div>
         </div>
 
-        {/* Cột Phải (4 phần): Thẻ chi tiết cấp độ đang xem / hover */}
+        {/* Cột Phải (4 phần): Thẻ chi tiết cấp độ hoặc tổng quan */}
         <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs flex flex-col justify-between">
           <div>
             <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center font-black text-sm shrink-0">
-                  {activeLevelInfo.level}
+                <span
+                  className={cn(
+                    "w-8 h-8 rounded-xl flex items-center justify-center font-black text-sm shrink-0",
+                    isAllLevels
+                      ? "bg-[#2E90D9]/15 text-[#2E90D9] dark:text-sky-400"
+                      : "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400"
+                  )}
+                >
+                  {isAllLevels ? <Layers className="w-4 h-4" /> : displayInfo.level}
                 </span>
-                <div>
-                  <h5 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span>Chi tiết cấp độ {activeLevelInfo.level}</span>
-                    {hoveredLevel && hoveredLevel === activeLevelInfo.level && selectedLevel !== activeLevelInfo.level && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#2E90D9]/15 text-[#2E90D9] dark:text-sky-300">
-                        Xem trước
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                    <h5 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 truncate">
+                      <span>{isAllLevels ? "Tổng quan toàn bộ cấp độ" : `Chi tiết cấp độ ${displayInfo.level}`}</span>
+                    </h5>
+                    {!isAllLevels && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
+                        Đang chọn
                       </span>
                     )}
-                  </h5>
-                  <p className="text-[11px] text-slate-400">
-                    {activeLevelInfo.masteryRate}% đã thành thạo
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {displayInfo.masteryRate}% đã thành thạo ({displayInfo.masteredCount}/{displayInfo.totalSaved} mục)
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Các chỉ số chính */}
+            {/* Các chỉ số chính (Tích hợp thông tin chi tiết đầy đủ) */}
             <div className="grid grid-cols-2 gap-2.5 my-3.5">
-              <div className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40">
-                <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase">Đã lưu</p>
-                <p className="text-lg font-black text-slate-900 dark:text-white tabular-nums">
-                  {activeLevelInfo.totalSaved}
+              {/* Thẻ 1: Đã lưu */}
+              <div className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex flex-col justify-between gap-1">
+                <div className="flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <p className="text-[10px] sm:text-[10.5px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide truncate">
+                    {isAllLevels ? "Đơn vị đã lưu" : `Đã lưu (${displayInfo.level})`}
+                  </p>
+                </div>
+                <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums leading-none my-0.5">
+                  {displayInfo.totalSaved}
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1 leading-tight">
+                  Từ vựng, ngữ pháp & thuật ngữ
                 </p>
               </div>
-              <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20">
-                <p className="text-[10px] font-bold text-[#5B8267] dark:text-emerald-400 uppercase">
-                  Thành thạo (≥ 21 ngày)
-                </p>
-                <p className="text-lg font-black text-[#5B8267] dark:text-emerald-400 tabular-nums">
-                  {activeLevelInfo.masteredCount}
+
+              {/* Thẻ 2: Thành thạo (≥ 21 ngày) */}
+              <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 flex flex-col justify-between gap-1">
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                  <p className="text-[10px] sm:text-[10.5px] font-bold text-[#5B8267] dark:text-emerald-400 uppercase tracking-wide truncate">
+                    Đã thành thạo
+                  </p>
+                </div>
+                <div className="text-xl sm:text-2xl font-black text-[#5B8267] dark:text-emerald-400 tabular-nums leading-none my-0.5">
+                  {displayInfo.masteredCount}
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1 leading-tight">
+                  Chu kỳ ôn tập ≥ 21 ngày
                 </p>
               </div>
             </div>
 
-            {/* Danh sách phân rã 5 loại kiến thức của cấp này */}
+            {/* Danh sách phân rã 5 loại kiến thức của cấp này hoặc toàn bộ */}
             <div className="space-y-2">
-              <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                Phân loại chi tiết {activeLevelInfo.level}:
-              </p>
+              <div>
+                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {isAllLevels ? "Phân loại toàn bộ (N5–N1):" : `Phân loại chi tiết ${displayInfo.level}:`}
+                </p>
+              </div>
               {KNOWLEDGE_TYPES.map((kt) => {
-                const cell = activeLevelInfo.cells.find((c) => c.knowledgeType === kt.key) || {
+                const cell = displayInfo.cells.find((c) => (c as any).knowledgeType === kt.key) || {
                   totalSaved: 0,
                   masteredCount: 0,
                   masteryPercentage: 0,
                 };
                 const isCellActive =
-                  selectedLevel === activeLevelInfo.level && selectedType === kt.key;
+                  (isAllLevels || selectedLevel === displayInfo.level) && selectedType === kt.key;
 
                 return (
                   <button
                     key={kt.key}
                     type="button"
-                    onClick={() => onSelectCell(activeLevelInfo.level, kt.key)}
+                    onClick={() => {
+                      if (isAllLevels) {
+                        onSelectTypeHeader(kt.key);
+                      } else {
+                        onSelectCell(displayInfo.level, kt.key);
+                      }
+                    }}
                     className={cn(
-                      "w-full flex items-center justify-between p-2 rounded-xl text-xs transition-all cursor-pointer",
+                      "w-full flex items-center justify-between gap-2.5 p-2 rounded-xl text-xs transition-all cursor-pointer group",
                       isCellActive
                         ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 font-bold border border-[#5B8267]/30"
                         : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
                     )}
                   >
-                    <div className="flex items-center gap-2">
-                      <span className={cn("w-2 h-2 rounded-full", kt.color)} />
-                      <span>{kt.label}</span>
+                    {/* Cột trái: Chấm màu + Tên loại */}
+                    <div className="flex items-center gap-2 shrink-0 min-w-[76px]">
+                      <span className={cn("w-2 h-2 rounded-full shrink-0", kt.color)} />
+                      <span className="truncate">{kt.label}</span>
                     </div>
-                    <span className="font-semibold tabular-nums">
+
+                    {/* Ở giữa: Thanh tiến độ mini lấp đầy khoảng trống */}
+                    <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800/80 overflow-hidden mx-1">
+                      <div
+                        className={cn("h-full rounded-full transition-all duration-300", kt.color)}
+                        style={{ width: `${Math.min(100, Math.max(0, cell.masteryPercentage))}%` }}
+                      />
+                    </div>
+
+                    {/* Cột phải: Số lượng X/Y (Z%) */}
+                    <span className="font-semibold tabular-nums shrink-0 text-right">
                       {cell.masteredCount}/{cell.totalSaved}{" "}
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] text-slate-400 font-normal">
                         ({cell.masteryPercentage}%)
                       </span>
                     </span>

@@ -1874,11 +1874,11 @@ function EditKnowledgeUnitModal({
                 onChange={(e) => setKnowledgeType(e.target.value as KnowledgeUnitType)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] cursor-pointer"
               >
-                <option value="Word">Từ vựng (Word)</option>
-                <option value="Collocation">Cụm từ (Collocation)</option>
-                <option value="Grammar">Ngữ pháp (Grammar)</option>
-                <option value="Terminology">Thuật ngữ (Terminology)</option>
-                <option value="ProperNoun">Danh từ riêng (ProperNoun)</option>
+                <option value="Word">Từ vựng</option>
+                <option value="Collocation">Cụm từ</option>
+                <option value="Grammar">Ngữ pháp</option>
+                <option value="Terminology">Thuật ngữ</option>
+                <option value="ProperNoun">Danh từ riêng</option>
               </select>
             </div>
 

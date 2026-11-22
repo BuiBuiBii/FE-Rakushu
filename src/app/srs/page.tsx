@@ -240,7 +240,7 @@ export default function SrsUnifiedHubPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   type SrsFilterMode = "all" | "due" | "leech" | "mastered";
-  type SrsSortByMode = "saved" | "due" | "leech" | "alphabetical";
+  type SrsSortByMode = "saved" | "due" | "leech" | "mastered" | "alphabetical";
   type SrsSortOrder = "asc" | "desc";
 
   const [activeFilter, setActiveFilter] = useState<SrsFilterMode>("all");
@@ -791,6 +791,7 @@ export default function SrsUnifiedHubPage() {
     if (newSortBy === "saved") setSortOrder("desc");
     else if (newSortBy === "due") setSortOrder("asc");
     else if (newSortBy === "leech") setSortOrder("desc");
+    else if (newSortBy === "mastered") setSortOrder("desc");
     else if (newSortBy === "alphabetical") setSortOrder("asc");
     setIsCategoryDropdownOpen(false);
   }, []);
@@ -1692,7 +1693,24 @@ export default function SrsUnifiedHubPage() {
         return sortOrder === "asc" ? scoreA - scoreB : scoreB - scoreA;
       }
 
-      // 4. Mặc định: Sắp xếp theo Ngày lưu (saved)
+      // 4. Sắp xếp theo Mức độ thành thạo (mastered)
+      if (sortBy === "mastered") {
+        const intA = a.sm2State?.intervalDays ?? 0;
+        const intB = b.sm2State?.intervalDays ?? 0;
+        const repA = a.sm2State?.repetitions ?? 0;
+        const repB = b.sm2State?.repetitions ?? 0;
+        if (sortOrder === "desc") {
+          // Thành thạo cao nhất lên đầu
+          if (intA !== intB) return intB - intA;
+          return repB - repA;
+        } else {
+          // Thành thạo thấp nhất lên đầu
+          if (intA !== intB) return intA - intB;
+          return repA - repB;
+        }
+      }
+
+      // 5. Mặc định: Sắp xếp theo Ngày lưu (saved)
       const timeA = a.savedAt ? new Date(a.savedAt).getTime() : 0;
       const timeB = b.savedAt ? new Date(b.savedAt).getTime() : 0;
       // desc: mới lưu nhất lên đầu; asc: cũ nhất lên đầu
@@ -1925,8 +1943,8 @@ export default function SrsUnifiedHubPage() {
   return (
     <div
       className={cn(
-        "space-y-6 pt-1 animate-in fade-in duration-300 w-full",
-        selectedWordIds.length > 0 ? "pb-24 sm:pb-28" : "pb-1"
+        "space-y-6 pt-1 animate-in fade-in duration-300 w-full flex-1 flex flex-col",
+        selectedWordIds.length > 0 ? "pb-24 sm:pb-28" : "pb-4"
       )}
     >
       {/* ── Khu vực Phía Trên: Tỉ lệ 5/12 Trái (Trọng tâm ôn tập) | 7/12 Phải (Tổng quan chỉ số) ── */}
@@ -2083,6 +2101,8 @@ export default function SrsUnifiedHubPage() {
                     setActiveFilter("all");
                     showFilterToast("all", false);
                   }
+                  setSortBy("saved");
+                  setSortOrder("desc");
                   wordListRef.current?.scrollIntoView({ behavior: "smooth" });
                 }}
                 className={cn(
@@ -2107,6 +2127,13 @@ export default function SrsUnifiedHubPage() {
                   onClick={() => {
                     const nextFilter = activeFilter === "due" ? "all" : "due";
                     setActiveFilter(nextFilter);
+                    if (nextFilter === "due") {
+                      setSortBy("due");
+                      setSortOrder("asc");
+                    } else {
+                      setSortBy("saved");
+                      setSortOrder("desc");
+                    }
                     showFilterToast("due", nextFilter === "due");
                     wordListRef.current?.scrollIntoView({ behavior: "smooth" });
                   }}
@@ -2232,6 +2259,13 @@ export default function SrsUnifiedHubPage() {
                   onClick={() => {
                     const nextFilter = activeFilter === "leech" ? "all" : "leech";
                     setActiveFilter(nextFilter);
+                    if (nextFilter === "leech") {
+                      setSortBy("leech");
+                      setSortOrder("desc");
+                    } else {
+                      setSortBy("saved");
+                      setSortOrder("desc");
+                    }
                     showFilterToast("leech", nextFilter === "leech");
                     wordListRef.current?.scrollIntoView({ behavior: "smooth" });
                   }}
@@ -2314,6 +2348,13 @@ export default function SrsUnifiedHubPage() {
               onClick={() => {
                 const nextFilter = activeFilter === "mastered" ? "all" : "mastered";
                 setActiveFilter(nextFilter);
+                if (nextFilter === "mastered") {
+                  setSortBy("mastered");
+                  setSortOrder("desc");
+                } else {
+                  setSortBy("saved");
+                  setSortOrder("desc");
+                }
                 showFilterToast("mastered", nextFilter === "mastered");
                 wordListRef.current?.scrollIntoView({ behavior: "smooth" });
               }}
@@ -2362,7 +2403,7 @@ export default function SrsUnifiedHubPage() {
       {/* ── 3. Word List Management & Study Launcher ──────── */}
       <div
         ref={wordListRef}
-        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-sm overflow-visible transition-all duration-300"
+        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-sm overflow-visible transition-all duration-300 flex-1 flex flex-col"
       >
         {/* Sổ tay từ vựng Section Header + Bộ lọc dueOnly + Search Toolbar */}
         <div className="p-4 sm:px-6 sm:py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 border-b border-slate-100 dark:border-slate-800">
@@ -2413,6 +2454,12 @@ export default function SrsUnifiedHubPage() {
                       <>
                         <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
                         <span className="text-rose-700 dark:text-rose-300">Mức độ hay quên</span>
+                      </>
+                    )}
+                    {sortBy === "mastered" && (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                        <span className="text-[#5B8267] dark:text-emerald-300">Thành thạo</span>
                       </>
                     )}
                     {sortBy === "alphabetical" && (
@@ -2518,6 +2565,33 @@ export default function SrsUnifiedHubPage() {
                       )}
                     </button>
 
+                    {/* Mức độ thành thạo */}
+                    <button
+                      type="button"
+                      onClick={() => handleSortByChange("mastered")}
+                      className={cn(
+                        "w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer",
+                        sortBy === "mastered"
+                          ? "bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-300 font-bold"
+                          : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold">Mức độ thành thạo</div>
+                          <p className="text-[10px] text-slate-400 font-normal truncate">
+                            Thành thạo cao nhất hoặc thấp nhất
+                          </p>
+                        </div>
+                      </div>
+                      {sortBy === "mastered" && (
+                        <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                      )}
+                    </button>
+
                     {/* Bảng chữ cái */}
                     <button
                       type="button"
@@ -2611,7 +2685,7 @@ export default function SrsUnifiedHubPage() {
         </div>
 
         {/* Permanent Word List Content Area (Luôn mở cố định) */}
-        <div className="p-4 sm:p-6 space-y-4">
+        <div className="p-4 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
           {/* Word Rows List */}
           {isLoading ? (
                 <div className="space-y-3 py-4">
@@ -2655,7 +2729,11 @@ export default function SrsUnifiedHubPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => setActiveFilter("all")}
+                    onClick={() => {
+                      setActiveFilter("all");
+                      setSortBy("saved");
+                      setSortOrder("desc");
+                    }}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer mt-2"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -2759,7 +2837,7 @@ export default function SrsUnifiedHubPage() {
               <button
                 type="button"
                 onClick={() => setConfirmDeleteModal(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-rose-700 dark:text-rose-300 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 transition-all cursor-pointer shadow-xs active:scale-95"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-rose-700 dark:text-rose-300 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 transition-all cursor-pointer shadow-xs active:scale-95"
                 title="Xóa các từ đã chọn khỏi sổ tay"
               >
                 <Trash2 className="w-4 h-4 text-rose-500" />
@@ -2769,20 +2847,20 @@ export default function SrsUnifiedHubPage() {
               <button
                 type="button"
                 onClick={handleStartFlashcards}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-800 dark:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-800 dark:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
               >
                 <BookOpen className="w-4 h-4 text-[#5B8267]" />
-                <span>Ôn Flashcard ({selectedWordIds.length})</span>
+                <span>Flashcard ({selectedWordIds.length})</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleStartQuiz("exam", "bottom")}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
               >
                 <BrainCircuit className="w-4 h-4" />
-                <span>Làm bài Quiz ({selectedWordIds.length})</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>Quiz ({selectedWordIds.length})</span>
+                <ArrowRight className="w-4 h-4 hidden sm:inline" />
               </button>
             </div>
           </div>
@@ -3037,19 +3115,10 @@ export default function SrsUnifiedHubPage() {
               </h3>
             </div>
 
-            <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-3">
+            <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               <p>
                 Bạn có chắc chắn muốn xóa vĩnh viễn <strong>{selectedWordIds.length} từ vựng</strong> đã chọn khỏi sổ tay ôn tập không?
               </p>
-
-              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/90 dark:border-rose-900/50 text-xs text-rose-900 dark:text-rose-200 space-y-1">
-                <p className="font-bold flex items-center gap-1.5 text-rose-800 dark:text-rose-300">
-                  <span>⚠️ Lưu ý quan trọng (SRS 2.0)</span>
-                </p>
-                <p className="text-[11px] leading-relaxed text-rose-700 dark:text-rose-300/90">
-                  Thao tác này sẽ xóa vĩnh viễn từ vựng cùng toàn bộ lịch ôn tập SM-2 và nhật ký ôn tập của các từ đó khỏi cơ sở dữ liệu.
-                </p>
-              </div>
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -3217,17 +3286,18 @@ export default function SrsUnifiedHubPage() {
                   }}
                   className={cn(
                     "inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full border text-sm font-bold shadow-2xl pointer-events-auto",
-                    "bg-[#151f28]/98 text-slate-100 border-slate-700/90 shadow-black/70",
-                    "backdrop-blur-md ring-1 ring-white/5",
+                    "bg-white/95 text-slate-800 border-slate-200/90 shadow-slate-900/10 ring-1 ring-slate-900/5",
+                    "dark:bg-[#151f28]/95 dark:text-slate-100 dark:border-slate-700/90 dark:shadow-black/70 dark:ring-white/10",
+                    "backdrop-blur-md",
                     activeFilterToast.isActivating &&
                       activeFilterToast.filter === "due" &&
-                      "border-amber-400 dark:border-amber-500/80 shadow-amber-500/15 dark:shadow-amber-950/40",
+                      "border-amber-400 text-amber-950 dark:text-amber-200 dark:border-amber-500/80 shadow-amber-500/15 dark:shadow-amber-950/40",
                     activeFilterToast.isActivating &&
                       activeFilterToast.filter === "leech" &&
-                      "border-rose-400 dark:border-rose-500/80 shadow-rose-500/15 dark:shadow-rose-950/40",
+                      "border-rose-400 text-rose-950 dark:text-rose-200 dark:border-rose-500/80 shadow-rose-500/15 dark:shadow-rose-950/40",
                     activeFilterToast.isActivating &&
                       activeFilterToast.filter === "mastered" &&
-                      "border-[#5B8267] dark:border-emerald-500/80 shadow-emerald-500/15 dark:shadow-emerald-950/40"
+                      "border-[#5B8267] text-[#5B8267] dark:text-emerald-300 dark:border-emerald-500/80 shadow-emerald-500/15 dark:shadow-emerald-950/40"
                   )}
                 >
                   {/* Icon tương ứng */}
@@ -3256,7 +3326,7 @@ export default function SrsUnifiedHubPage() {
                   <button
                     type="button"
                     onClick={() => setActiveFilterToast(null)}
-                    className="ml-1 p-0.5 rounded-full text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer"
+                    className="ml-1 p-0.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                     title="Đóng thông báo"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -3281,18 +3351,19 @@ export default function SrsUnifiedHubPage() {
                   }}
                   className={cn(
                     "inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full border-2 text-sm font-bold shadow-2xl pointer-events-auto",
-                    "bg-[#151f28]/98 text-slate-100 border-[#5B8267] dark:border-emerald-500/80 shadow-emerald-500/20 dark:shadow-emerald-950/60",
-                    "backdrop-blur-md ring-1 ring-white/10"
+                    "bg-white/95 text-slate-800 border-[#5B8267] shadow-emerald-500/15 ring-1 ring-slate-900/5",
+                    "dark:bg-[#151f28]/95 dark:text-slate-100 dark:border-emerald-500/80 dark:shadow-emerald-950/60 dark:ring-white/10",
+                    "backdrop-blur-md"
                   )}
                 >
                   <span className="text-base select-none shrink-0">🎉</span>
-                  <span className="tracking-wide text-slate-100">
+                  <span className="tracking-wide text-slate-800 dark:text-slate-100">
                     {quizCompletedToast.message}
                   </span>
                   <button
                     type="button"
                     onClick={() => setQuizCompletedToast(null)}
-                    className="ml-1 p-0.5 rounded-full text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                    className="ml-1 p-0.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                     title="Đóng thông báo"
                   >
                     <X className="w-3.5 h-3.5" />

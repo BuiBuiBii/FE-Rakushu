@@ -48,18 +48,18 @@ const KNOWLEDGE_TYPE_META: Record<
   { label: string; color: string }
 > = {
   Word: { label: "Từ vựng", color: "#5B8267" },
-  Collocation: { label: "Cụm từ cố định", color: "#2E90D9" },
-  Grammar: { label: "Ngữ pháp", color: "#E8A33D" },
-  Terminology: { label: "Thuật ngữ", color: "#0D9488" },
-  ProperNoun: { label: "Danh từ riêng", color: "#64748B" },
+  Grammar: { label: "Ngữ pháp", color: "#0284C7" },
+  Collocation: { label: "Cụm từ", color: "#6366F1" },
+  Terminology: { label: "Thuật ngữ", color: "#F59E0B" },
+  ProperNoun: { label: "Tên riêng", color: "#A855F7" },
 };
 
 const typeChartConfig: ChartConfig = {
   Word: { label: "Từ vựng", color: "#5B8267" },
-  Collocation: { label: "Cụm từ cố định", color: "#2E90D9" },
-  Grammar: { label: "Ngữ pháp", color: "#E8A33D" },
-  Terminology: { label: "Thuật ngữ", color: "#0D9488" },
-  ProperNoun: { label: "Danh từ riêng", color: "#64748B" },
+  Grammar: { label: "Ngữ pháp", color: "#0284C7" },
+  Collocation: { label: "Cụm từ", color: "#6366F1" },
+  Terminology: { label: "Thuật ngữ", color: "#F59E0B" },
+  ProperNoun: { label: "Tên riêng", color: "#A855F7" },
 };
 
 export function KnowledgeCoverageCard({
@@ -72,6 +72,7 @@ export function KnowledgeCoverageCard({
   onSelectMastery,
 }: KnowledgeCoverageCardProps) {
   const levelOrder = ["N5", "N4", "N3", "N2", "N1"];
+  const typeOrder = ["Word", "Grammar", "Collocation", "Terminology", "ProperNoun"];
 
   const sortedLevels = useMemo(
     () =>
@@ -81,21 +82,48 @@ export function KnowledgeCoverageCard({
     [coverage.byProficiencyLevel]
   );
 
-  const typeDonutData = useMemo(
-    () =>
-      coverage.byKnowledgeType.map((item) => {
+  const isAllLevels = selectedLevel === "ALL";
+
+  const typeDonutData = useMemo(() => {
+    // Nếu chưa chọn theo N12345 (isAllLevels) -> Hiện tổng toàn bộ
+    // Nếu đã chọn 1 cấp độ cụ thể (N5..N1) và có matrix -> Lọc phân loại của riêng cấp độ đó
+    const sourceData =
+      !isAllLevels && coverage.matrix && coverage.matrix.length > 0
+        ? typeOrder.map((kt) => {
+            const cell = coverage.matrix?.find(
+              (c) => c.levelCode === selectedLevel && c.knowledgeType === kt
+            );
+            return {
+              knowledgeType: kt as KnowledgeUnitType,
+              savedCount: cell?.savedCount ?? 0,
+              masteredCount: cell?.masteredCount ?? 0,
+            };
+          })
+        : coverage.byKnowledgeType;
+
+    return [...sourceData]
+      .sort(
+        (a, b) =>
+          typeOrder.indexOf(a.knowledgeType) -
+          typeOrder.indexOf(b.knowledgeType)
+      )
+      .map((item) => {
         const meta = KNOWLEDGE_TYPE_META[item.knowledgeType] ?? {
           label: item.knowledgeType,
           color: "#64748B",
         };
+        const masteryRate =
+          item.savedCount > 0
+            ? Math.round((item.masteredCount / item.savedCount) * 100)
+            : 0;
         return {
           ...item,
           name: meta.label,
           fill: meta.color,
+          masteryRate,
         };
-      }),
-    [coverage.byKnowledgeType]
-  );
+      });
+  }, [coverage.byKnowledgeType, coverage.matrix, isAllLevels, selectedLevel]);
 
   const totalSavedUnits = useMemo(
     () => typeDonutData.reduce((sum, item) => sum + item.savedCount, 0),
@@ -171,7 +199,7 @@ export function KnowledgeCoverageCard({
               }
             }}
           >
-            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-slate-300 dark:stroke-slate-700" />
             <XAxis
               dataKey="levelCode"
               tickLine={false}
@@ -259,7 +287,7 @@ export function KnowledgeCoverageCard({
       {/* 2. Donut Chart: 5 Knowledge Types */}
       <div className="space-y-2 shrink-0">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          Phân bổ theo 5 loại kiến thức
+          {isAllLevels ? "Phân loại toàn bộ (N5–N1):" : `Phân loại chi tiết ${selectedLevel}:`}
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
@@ -342,7 +370,7 @@ export function KnowledgeCoverageCard({
                   }`}
                   title={`Lọc danh sách theo ${item.name}`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-2 shrink-0 min-w-[76px]">
                     <span
                       className="w-2.5 h-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: item.fill }}
@@ -350,19 +378,25 @@ export function KnowledgeCoverageCard({
                     <span className="font-semibold text-[#2D3436] dark:text-slate-200 truncate">
                       {item.name}
                     </span>
-                    <span className="hidden xl:inline text-[10px] font-mono text-slate-400">
-                      {item.knowledgeType}
-                    </span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0 tabular-nums">
+
+                  {/* Thanh tiến độ mini ở giữa lấp đầy khoảng trống */}
+                  <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800/80 overflow-hidden mx-1.5">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        backgroundColor: item.fill,
+                        width: `${Math.min(100, Math.max(0, item.masteryRate))}%`,
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
                     <span className="font-bold text-[#2D3436] dark:text-slate-100">
-                      {item.savedCount}
+                      {item.masteredCount}/{item.savedCount}
                     </span>
-                    <span className="text-[11px] text-[#5B8267] dark:text-emerald-400 font-semibold">
-                      ({item.masteredCount} thành thạo)
-                    </span>
-                    <span className="text-[11px] text-slate-400 w-8 text-right">
-                      {share}%
+                    <span className="text-[11px] text-slate-400 font-medium">
+                      ({item.masteryRate}%)
                     </span>
                   </div>
                 </button>
