@@ -336,7 +336,7 @@ export function ShadowingProgressCard({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
       {/* THẺ 1: CỘT TRÁI (7 phần) - Biểu đồ xu hướng 3 trục phát âm */}
-      <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
+      <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4 h-full">
         <div className="space-y-4">
           {/* Header Thẻ 1 */}
           <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -613,52 +613,42 @@ export function ShadowingProgressCard({
           </ChartContainer>
         </div>
 
-        {/* Dải tóm tắt phương thức thẩm định & Điều hướng nhanh */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-slate-400">Các phiên gần nhất:</span>
-            {trendData.slice(-3).map((pt) => {
-              const isCuratorItem = pt.assessmentType === "CuratorReevaluation";
-              const isItemActive = pt.attemptId === activeAttemptId;
-              return (
-                <button
-                  key={pt.attemptId}
-                  type="button"
-                  onClick={() => setSelectedAttemptId(pt.attemptId)}
-                  className={cn(
-                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold border transition-all cursor-pointer",
-                    isItemActive
-                      ? "ring-2 ring-[#5B8267]/40 shadow-xs"
-                      : "opacity-85 hover:opacity-100",
-                    isCuratorItem
-                      ? "bg-sky-50 dark:bg-sky-950/50 text-[#2E90D9] dark:text-sky-300 border-sky-200/70 dark:border-sky-800/60"
-                      : "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
-                  )}
-                >
-                  <span>{pt.shortDate}</span>
-                  <span className="opacity-60">·</span>
-                  <span>{isCuratorItem ? "Curator" : "AI Auto"}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <Link
-            href="/shadowing"
-            className="font-bold text-[#5B8267] dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0 cursor-pointer"
-          >
-            <span>Vào phòng Shadowing</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+        {/* Dải tóm tắt phương thức thẩm định */}
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="text-slate-400">Các phiên gần nhất:</span>
+          {trendData.slice(-3).map((pt) => {
+            const isCuratorItem = pt.assessmentType === "CuratorReevaluation";
+            const isItemActive = pt.attemptId === activeAttemptId;
+            return (
+              <button
+                key={pt.attemptId}
+                type="button"
+                onClick={() => setSelectedAttemptId(pt.attemptId)}
+                className={cn(
+                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold border transition-all cursor-pointer",
+                  isItemActive
+                    ? "ring-2 ring-[#5B8267]/40 shadow-xs"
+                    : "opacity-85 hover:opacity-100",
+                  isCuratorItem
+                    ? "bg-sky-50 dark:bg-sky-950/50 text-[#2E90D9] dark:text-sky-300 border-sky-200/70 dark:border-sky-800/60"
+                    : "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
+                )}
+              >
+                <span>{pt.shortDate}</span>
+                <span className="opacity-60">·</span>
+                <span>{isCuratorItem ? "Curator" : "AI Auto"}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
       {/* THẺ 2: CỘT PHẢI (5 phần) - Dữ liệu chứng minh & Phân tích phát âm */}
       {activeItem && (
-        <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-5">
-          <div className="space-y-5">
+        <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4 h-full min-h-0 overflow-hidden">
+          <div className="flex flex-col min-h-0 flex-1 space-y-3.5">
             {/* Header Thẻ 2: Tên thẻ riêng biệt + Thời gian + Huy hiệu trạng thái */}
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <Volume2 className="w-5 h-5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
@@ -685,34 +675,29 @@ export function ShadowingProgressCard({
               </span>
             </div>
 
-            {/* 2 Khối Dữ Liệu Chứng Minh Thực Tế: Thu nhỏ nằm ngang nhau */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {/* 2 Khối Dữ Liệu Chứng Minh Thực Tế: Thu gọn chiều cao, cố định kích thước */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 shrink-0">
               {/* Thẻ 1: Tổng điểm phát âm */}
-              <div className="p-2.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 flex flex-col justify-between gap-1.5">
-                <div>
-                  <div className="flex items-center text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    <span className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
-                      <span>Tổng điểm phát âm</span>
-                    </span>
-                  </div>
-
-                  <div className="flex items-baseline gap-1 mt-1">
-                    <span
-                      className={cn(
-                        "text-xl sm:text-2xl font-bold tabular-nums tracking-tight",
-                        activeItem.overallScore >= 80
-                          ? "text-[#5B8267] dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      )}
-                    >
-                      {activeItem.overallScore.toFixed(1)}đ
-                    </span>
-                  </div>
+              <div className="p-2 sm:p-2.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 flex flex-col justify-between gap-1.5 min-h-[58px]">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                    <span>Tổng điểm phát âm</span>
+                  </span>
+                  <span
+                    className={cn(
+                      "text-base sm:text-lg font-bold tabular-nums tracking-tight",
+                      activeItem.overallScore >= 80
+                        ? "text-[#5B8267] dark:text-emerald-400"
+                        : "text-rose-600 dark:text-rose-400"
+                    )}
+                  >
+                    {activeItem.overallScore.toFixed(1)}đ
+                  </span>
                 </div>
 
-                <div className="space-y-1">
-                  <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
                     <div
                       className={cn(
                         "h-full rounded-full transition-all duration-300",
@@ -721,55 +706,49 @@ export function ShadowingProgressCard({
                       style={{ width: `${Math.min(100, activeItem.overallScore)}%` }}
                     />
                   </div>
-                  <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                  <span className="text-[10.5px] font-semibold text-[#5B8267] dark:text-emerald-400 shrink-0">
                     {activeItem.overallScore >= 85
                       ? "Rất xuất sắc"
                       : activeItem.overallScore >= 75
-                      ? "Ổn định (Đạt chuẩn giao tiếp)"
-                      : "Cần cải thiện ngữ điệu"}
-                  </p>
+                      ? "Đạt chuẩn"
+                      : "Cần cải thiện"}
+                  </span>
                 </div>
               </div>
 
               {/* Thẻ 2: Ngữ điệu Pitch & Độ chính xác */}
-              <div className="p-2.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex flex-col justify-between gap-1.5">
-                <div>
-                  <div className="flex items-center text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    <span className="flex items-center gap-1.5">
-                      <Waves className="w-3.5 h-3.5 text-[#2E90D9] dark:text-sky-400" />
-                      <span>Độ khớp cao độ Pitch</span>
-                    </span>
-                  </div>
-
-                  <div className="flex items-baseline gap-1 mt-1">
-                    <span
-                      className={cn(
-                        "text-xl sm:text-2xl font-bold tabular-nums tracking-tight",
-                        activeItem.pitchSimilarityScore >= 75
-                          ? "text-[#2E90D9] dark:text-sky-400"
-                          : "text-amber-600 dark:text-amber-400"
-                      )}
-                    >
-                      {activeItem.pitchSimilarityScore.toFixed(1)}đ
-                    </span>
-                    <span className="text-xs text-slate-400">Pitch Accent</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[10px]">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex flex-col justify-between gap-1.5 min-h-[58px]">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <Waves className="w-3.5 h-3.5 text-[#2E90D9] dark:text-sky-400 shrink-0" />
+                    <span>Độ khớp cao độ Pitch</span>
+                  </span>
                   <span
                     className={cn(
-                      "font-bold px-1.5 py-0.5 rounded-sm",
+                      "text-base sm:text-lg font-bold tabular-nums tracking-tight",
+                      activeItem.pitchSimilarityScore >= 75
+                        ? "text-[#2E90D9] dark:text-sky-400"
+                        : "text-amber-600 dark:text-amber-400"
+                    )}
+                  >
+                    {activeItem.pitchSimilarityScore.toFixed(1)}đ
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-1.5 text-[10.5px]">
+                  <span
+                    className={cn(
+                      "font-bold px-1.5 py-0.5 rounded text-[10px] tabular-nums",
                       pitchDelta >= 0
                         ? "bg-emerald-100 dark:bg-emerald-950/60 text-[#476852] dark:text-emerald-300"
                         : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
                     )}
                   >
                     {pitchDelta >= 0
-                      ? `Pitch nhỉnh hơn +${pitchDelta.toFixed(1)}đ`
-                      : `Lệch Pitch ${pitchDelta.toFixed(1)}đ`}
+                      ? `Lệch +${pitchDelta.toFixed(1)}đ`
+                      : `Lệch ${pitchDelta.toFixed(1)}đ`}
                   </span>
-                  <span className="text-slate-400 font-medium">
+                  <span className="text-slate-500 dark:text-slate-400 font-medium truncate">
                     {activeItem.pitchSimilarityScore >= 80 ? "Ngữ điệu chuẩn" : "Cần luyện Pitch"}
                   </span>
                 </div>
@@ -777,22 +756,28 @@ export function ShadowingProgressCard({
             </div>
 
             {/* Khối Top từ cần cải thiện phát âm */}
-            <div className="space-y-2 pt-0.5">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+            <div className="flex flex-col min-h-0 flex-1 space-y-1.5 pt-0.5">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
                 <span className="flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                   <span>Top từ cần cải thiện phát âm</span>
                 </span>
+                {weakPronunciationWords.length > 3 && (
+                  <span className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500">
+                    Cuộn xem thêm
+                  </span>
+                )}
               </div>
 
-              <div className="space-y-1.5">
-                {weakPronunciationWords.slice(0, 4).map((item, idx) => (
+              {/* Danh sách từ vựng có thanh cuộn chuột, tăng giới hạn chiều cao để fit phần trống trên nút xem chi tiết */}
+              <div className="max-h-[255px] sm:max-h-[265px] lg:max-h-[270px] overflow-y-auto pr-1 space-y-1.5 scrollbar-thin">
+                {weakPronunciationWords.map((item, idx) => (
                   <div
                     key={`${activeItem.attemptId}-${idx}`}
-                    className="p-2 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3"
+                    className="p-2 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5"
                   >
                     {/* Số thứ tự & Từ vựng */}
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <span
                         className={cn(
                           "w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0",
@@ -808,18 +793,18 @@ export function ShadowingProgressCard({
                         {idx + 1}
                       </span>
 
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-1.5 flex-wrap">
-                          <span className="font-bold text-sm text-slate-900 dark:text-white font-japanese leading-tight">
+                          <span className="font-bold text-sm text-slate-900 dark:text-white font-japanese leading-tight break-words">
                             {item.word}
                           </span>
                           {item.reading && (
-                            <span className="text-xs text-slate-400 font-japanese leading-tight">
+                            <span className="text-xs text-slate-400 font-japanese leading-tight break-words">
                               ({item.reading})
                             </span>
                           )}
                         </div>
-                        <p className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1" title={item.meaning}>
                           {item.meaning}
                         </p>
                       </div>

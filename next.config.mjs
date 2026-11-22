@@ -13,6 +13,20 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: '/curator/questions',
+        destination: '/curator/question-bank',
+        permanent: false,
+      },
+      {
+        source: '/curator/oov',
+        destination: '/curator/oov-queue',
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

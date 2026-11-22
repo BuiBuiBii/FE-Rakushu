@@ -486,11 +486,14 @@ export function F1VideoTopicsCard({
   const router = useRouter();
   const topics = data.topicDistribution ?? DEFAULT_TOPIC_DISTRIBUTION;
 
-  const handleTopicClick = (topicId: string) => {
+  const handleTopicClick = (item: VideoTopicDistributionItem) => {
     if (onSelectTopic) {
-      onSelectTopic(topicId);
+      onSelectTopic(item.id);
     } else {
-      router.push(`/videos/categories?contentCategoryId=${topicId}`);
+      const params = new URLSearchParams();
+      params.set("contentCategoryId", item.id);
+      params.set("categoryName", item.name);
+      router.push(`/videos/categories?${params.toString()}`);
     }
   };
 
@@ -540,8 +543,7 @@ export function F1VideoTopicsCard({
             Chủ đạo:{" "}
             <strong className="text-[#F59E0B] font-bold">
               {data.topCategoryName}
-            </strong>{" "}
-            ({data.topCategoryPercentage}%)
+            </strong>
           </p>
         </div>
 
@@ -552,7 +554,7 @@ export function F1VideoTopicsCard({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleTopicClick(item.id)}
+                onClick={() => handleTopicClick(item)}
                 className={cn(
                   "w-full min-h-[44px] sm:min-h-[46px] px-3.5 py-2.5 rounded-xl border text-left",
                   "bg-slate-50/70 dark:bg-slate-900/50",
@@ -571,27 +573,11 @@ export function F1VideoTopicsCard({
                   {item.name}
                 </span>
 
-                {/* Right: Count & Percentage + Progress bar + Arrow */}
+                {/* Right: Số từ & Arrow điều hướng */}
                 <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-                  <div className="text-right tabular-nums">
-                    <span className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-[#F8FAFC]">
-                      {item.count} từ
-                    </span>
-                    <span className="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 ml-1">
-                      ({item.percentage}%)
-                    </span>
-                  </div>
-
-                  {/* Mini Progress Bar */}
-                  <div className="w-10 sm:w-12 h-1.5 sm:h-2 rounded-full bg-slate-200/70 dark:bg-slate-800 overflow-hidden shrink-0 hidden sm:block">
-                    <div
-                      className={cn(
-                        "h-full rounded-full transition-all duration-300",
-                        item.bgClass ?? "bg-[#10B981]"
-                      )}
-                      style={{ width: `${Math.max(item.percentage, 4)}%` }}
-                    />
-                  </div>
+                  <span className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-[#F8FAFC] tabular-nums">
+                    {item.count} từ
+                  </span>
 
                   <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
                 </div>

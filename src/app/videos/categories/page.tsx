@@ -6,14 +6,202 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Compass, Video } from "lucide-react";
 import { contentCategoryApi } from "@/api/content-category.api";
 import { videoApi } from "@/api/video.api";
-import { ContentCategoryDto, VideoDetailDto } from "@/types/category-videos";
+import {
+  ContentCategoryDto,
+  VideoDetailDto,
+  getCategoryVietnameseName,
+} from "@/types/category-videos";
 import { CategorySidebar } from "@/components/videos/categories/CategorySidebar";
 import { CategoryVideoList } from "@/components/videos/categories/CategoryVideoList";
+
+// Danh mục mẫu mặc định hỗ trợ đồng bộ hoàn hảo với Dashboard
+const DEFAULT_FALLBACK_CATEGORIES: ContentCategoryDto[] = [
+  {
+    id: "it-software",
+    name: "IT & Phát triển phần mềm",
+    japaneseName: "IT・ソフトウェア開発",
+    code: "IT",
+    slug: "it-software",
+    description: "Video bài giảng chuyên ngành công nghệ thông tin, lập trình và quy trình dự án phần mềm.",
+  },
+  {
+    id: "business-meeting",
+    name: "Họp hành & Đàm phán",
+    japaneseName: "ビジネス商談・会議",
+    code: "BUSINESS",
+    slug: "business-meeting",
+    description: "Hội thoại đàm phán doanh nghiệp, quy tắc email Keigo và văn hóa công sở Nhật Bản.",
+  },
+  {
+    id: "office-communication",
+    name: "Giao tiếp công sở (Business)",
+    japaneseName: "オフィス・社内コミュニケーション",
+    code: "OFFICE",
+    slug: "office-communication",
+    description: "Kỹ năng báo cáo HORENSO, giao tiếp với cấp trên, đồng nghiệp và đối tác.",
+  },
+  {
+    id: "daily-life",
+    name: "Đời sống & Sinh hoạt Nhật Bản",
+    japaneseName: "日本の日常生活・会話",
+    code: "DAILY",
+    slug: "daily-life",
+    description: "Giao tiếp tình huống hàng ngày tại siêu thị, nhà ga, bệnh viện và đời sống Nhật Bản.",
+  },
+  {
+    id: "learning-development",
+    name: "Học tập & Phát triển",
+    japaneseName: "学習・スキルアップ",
+    code: "LEARNING",
+    slug: "learning-development",
+    description: "Video nâng cao kỹ năng nghe hiểu và ngữ pháp tiếng Nhật thực chiến.",
+  },
+  {
+    id: "culture-society",
+    name: "Văn hóa & Xã hội",
+    japaneseName: "日本文化・社会",
+    code: "CULTURE",
+    slug: "culture-society",
+    description: "Khám phá phong tục tập quán, lễ hội và lịch sử phong phú của Nhật Bản.",
+  },
+];
+
+/**
+ * Thuật toán so khớp thông minh giúp tìm đúng thể loại từ URL query param,
+ * hỗ trợ so khớp linh hoạt theo ID, slug, code, tên tiếng Việt và từ khóa ngữ nghĩa.
+ */
+function findBestMatchingCategory(
+  cats: ContentCategoryDto[],
+  targetId?: string | null,
+  targetName?: string | null
+): ContentCategoryDto | null {
+  if (!cats || cats.length === 0) return null;
+
+  const idQuery = (targetId || "").trim().toLowerCase();
+  const nameQuery = (targetName || "").trim().toLowerCase();
+
+  if (!idQuery && !nameQuery) return null;
+
+  // 1. Khớp chính xác theo ID
+  if (idQuery) {
+    const byId = cats.find((c) => c.id.toLowerCase() === idQuery);
+    if (byId) return byId;
+  }
+
+  // 2. Khớp theo slug hoặc code
+  if (idQuery) {
+    const bySlugOrCode = cats.find(
+      (c) =>
+        (c.slug && c.slug.toLowerCase() === idQuery) ||
+        (c.code && c.code.toLowerCase() === idQuery)
+    );
+    if (bySlugOrCode) return bySlugOrCode;
+  }
+
+  // 3. Khớp chính xác theo name / vietnameseName
+  for (const cat of cats) {
+    const vnName = getCategoryVietnameseName(cat.name, cat.slug).toLowerCase();
+    const rawName = (cat.name || "").toLowerCase();
+
+    if (nameQuery && (vnName === nameQuery || rawName === nameQuery)) {
+      return cat;
+    }
+    if (idQuery && (vnName === idQuery || rawName === idQuery)) {
+      return cat;
+    }
+  }
+
+  // 4. Khớp ngữ nghĩa theo từ khóa (Semantic fuzzy matching)
+  const combined = `${idQuery} ${nameQuery}`.toLowerCase();
+
+  // Nhóm IT & Phần mềm
+  if (
+    combined.includes("it") ||
+    combined.includes("software") ||
+    combined.includes("phần mềm") ||
+    combined.includes("lập trình")
+  ) {
+    const match = cats.find((c) => {
+      const s = `${c.name} ${c.slug || ""} ${c.code || ""} ${getCategoryVietnameseName(c.name, c.slug)}`.toLowerCase();
+      return s.includes("it") || s.includes("software") || s.includes("phần mềm") || s.includes("learning");
+    });
+    if (match) return match;
+  }
+
+  // Nhóm Họp hành & Đàm phán
+  if (
+    combined.includes("meeting") ||
+    combined.includes("họp") ||
+    combined.includes("đàm phán") ||
+    combined.includes("business-meeting") ||
+    combined.includes("kinh doanh")
+  ) {
+    const match = cats.find((c) => {
+      const s = `${c.name} ${c.slug || ""} ${c.code || ""} ${getCategoryVietnameseName(c.name, c.slug)}`.toLowerCase();
+      return (
+        s.includes("meeting") ||
+        s.includes("họp") ||
+        s.includes("đàm phán") ||
+        s.includes("business") ||
+        s.includes("thương mại") ||
+        s.includes("kinh doanh")
+      );
+    });
+    if (match) return match;
+  }
+
+  // Nhóm Giao tiếp công sở
+  if (
+    combined.includes("office") ||
+    combined.includes("công sở") ||
+    combined.includes("communication") ||
+    combined.includes("giao tiếp")
+  ) {
+    const match = cats.find((c) => {
+      const s = `${c.name} ${c.slug || ""} ${c.code || ""} ${getCategoryVietnameseName(c.name, c.slug)}`.toLowerCase();
+      return (
+        s.includes("office") ||
+        s.includes("công sở") ||
+        s.includes("communication") ||
+        s.includes("giao tiếp") ||
+        s.includes("business")
+      );
+    });
+    if (match) return match;
+  }
+
+  // Nhóm Đời sống & Sinh hoạt
+  if (
+    combined.includes("daily") ||
+    combined.includes("life") ||
+    combined.includes("đời sống") ||
+    combined.includes("sinh hoạt") ||
+    combined.includes("hàng ngày")
+  ) {
+    const match = cats.find((c) => {
+      const s = `${c.name} ${c.slug || ""} ${c.code || ""} ${getCategoryVietnameseName(c.name, c.slug)}`.toLowerCase();
+      return (
+        s.includes("daily") ||
+        s.includes("life") ||
+        s.includes("đời sống") ||
+        s.includes("sinh hoạt") ||
+        s.includes("vlog") ||
+        s.includes("du lịch") ||
+        s.includes("travel") ||
+        s.includes("văn hóa")
+      );
+    });
+    if (match) return match;
+  }
+
+  return null;
+}
 
 function CategoryVideosBrowserContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialCategoryId = searchParams.get("contentCategoryId") || "";
+  const initialCategoryName = searchParams.get("categoryName") || "";
 
   // Danh sách thể loại
   const [categories, setCategories] = useState<ContentCategoryDto[]>([]);
@@ -31,13 +219,14 @@ function CategoryVideosBrowserContent() {
   const [isVideosLoading, setIsVideosLoading] = useState<boolean>(true);
   const [videosError, setVideosError] = useState<string | null>(null);
 
-  // 1. Tải danh sách thể loại từ Live API GET /api/content-categories
+  // 1. Tải danh sách thể loại từ Live API GET /api/content-categories với fallback thông minh
   const fetchCategories = useCallback(async () => {
     setIsCategoriesLoading(true);
     try {
       const data = await contentCategoryApi.getAll();
-      if (Array.isArray(data)) {
-        const mapped: ContentCategoryDto[] = data.map((c: any) => ({
+      let mapped: ContentCategoryDto[] = [];
+      if (Array.isArray(data) && data.length > 0) {
+        mapped = data.map((c: any) => ({
           id: c.id,
           name: c.name || "Chủ đề",
           japaneseName: c.japaneseName || "",
@@ -47,27 +236,50 @@ function CategoryVideosBrowserContent() {
           themeColor: c.themeColor,
           badgeColor: c.badgeColor,
         }));
-        setCategories(mapped);
+      } else {
+        mapped = DEFAULT_FALLBACK_CATEGORIES;
+      }
+      setCategories(mapped);
 
-        // Nếu chưa chọn thể loại hoặc thể loại ban đầu không có trong danh sách -> chọn mục đầu tiên
-        if (!initialCategoryId && mapped.length > 0) {
-          setSelectedCategoryId(mapped[0].id);
-        } else if (initialCategoryId && mapped.some((c) => c.id === initialCategoryId)) {
-          setSelectedCategoryId(initialCategoryId);
-        } else if (mapped.length > 0) {
-          setSelectedCategoryId(mapped[0].id);
-        }
+      // So khớp thể loại mục tiêu dựa trên ID và Tên truyền từ Dashboard
+      const targetMatch = findBestMatchingCategory(mapped, initialCategoryId, initialCategoryName);
+      if (targetMatch) {
+        setSelectedCategoryId(targetMatch.id);
+      } else if (mapped.length > 0) {
+        setSelectedCategoryId(mapped[0].id);
       }
     } catch (err) {
-      console.error("Lỗi khi tải danh sách thể loại từ /api/content-categories:", err);
+      console.warn("Lỗi khi tải danh sách thể loại từ /api/content-categories, sử dụng danh mục dự phòng:", err);
+      setCategories(DEFAULT_FALLBACK_CATEGORIES);
+      const targetMatch = findBestMatchingCategory(DEFAULT_FALLBACK_CATEGORIES, initialCategoryId, initialCategoryName);
+      if (targetMatch) {
+        setSelectedCategoryId(targetMatch.id);
+      } else {
+        setSelectedCategoryId(DEFAULT_FALLBACK_CATEGORIES[0].id);
+      }
     } finally {
       setIsCategoriesLoading(false);
     }
-  }, [initialCategoryId]);
+  }, [initialCategoryId, initialCategoryName]);
 
   useEffect(() => {
     fetchCategories();
   }, [fetchCategories]);
+
+  // Tự động chuyển đổi thể loại khi URL query param thay đổi (ví dụ khi người dùng bấm từ trang khác tới)
+  useEffect(() => {
+    if (categories.length === 0) return;
+    const catIdParam = searchParams.get("contentCategoryId") || "";
+    const catNameParam = searchParams.get("categoryName") || "";
+    if (catIdParam || catNameParam) {
+      const matched = findBestMatchingCategory(categories, catIdParam, catNameParam);
+      if (matched && matched.id !== selectedCategoryId) {
+        setSelectedCategoryId(matched.id);
+        setPageNumber(1);
+        setSearchKey("");
+      }
+    }
+  }, [searchParams, categories, selectedCategoryId]);
 
   // 2. Tải danh sách video bài giảng theo thể loại từ Live API GET /api/videos/curated
   const fetchVideos = useCallback(async () => {
