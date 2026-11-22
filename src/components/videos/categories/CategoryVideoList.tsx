@@ -31,6 +31,7 @@ interface CategoryVideoListProps {
   searchKey: string;
   onSearchChange: (searchKey: string) => void;
   isLoading: boolean;
+  isSampleData?: boolean;
   error?: string | null;
   onRetry?: () => void;
   className?: string;
@@ -48,6 +49,7 @@ export function CategoryVideoList({
   searchKey,
   onSearchChange,
   isLoading,
+  isSampleData = false,
   error,
   onRetry,
   className,
@@ -92,7 +94,12 @@ export function CategoryVideoList({
           </div>
 
           {/* Badge Tổng số video */}
-          <div className="shrink-0">
+          <div className="shrink-0 flex items-center gap-2">
+            {isSampleData && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25">
+                <span>Video mẫu xem trước</span>
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 tabular-nums">
               <Film className="w-3.5 h-3.5" />
               <span>{totalCount} video bài giảng</span>

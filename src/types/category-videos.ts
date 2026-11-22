@@ -120,6 +120,11 @@ export const CATEGORY_TRANSLATIONS: Record<string, CategoryMeta> = {
     icon: "✈️",
     isPopular: false,
   },
+  "travel": {
+    vietnameseName: "Du lịch & Khám phá",
+    icon: "✈️",
+    isPopular: false,
+  },
   "health-wellness": {
     vietnameseName: "Sức khỏe & Đời sống",
     icon: "🌿",

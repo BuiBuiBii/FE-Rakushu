@@ -7,6 +7,7 @@ import { ArrowLeft, Compass, Video } from "lucide-react";
 import { contentCategoryApi } from "@/api/content-category.api";
 import { videoApi } from "@/api/video.api";
 import { ContentCategoryDto, VideoDetailDto } from "@/types/category-videos";
+import { getSampleVideosForCategory } from "@/services/sample-category-videos";
 import { CategorySidebar } from "@/components/videos/categories/CategorySidebar";
 import { CategoryVideoList } from "@/components/videos/categories/CategoryVideoList";
 
@@ -29,6 +30,7 @@ function CategoryVideosBrowserContent() {
   const [hasNextPage, setNextPage] = useState<boolean>(false);
   const [searchKey, setSearchKey] = useState<string>("");
   const [isVideosLoading, setIsVideosLoading] = useState<boolean>(true);
+  const [isSampleData, setIsSampleData] = useState<boolean>(false);
   const [videosError, setVideosError] = useState<string | null>(null);
 
   // 1. Tải danh sách thể loại từ Live API GET /api/content-categories
@@ -84,7 +86,7 @@ function CategoryVideosBrowserContent() {
         searchKey: searchKey.trim() !== "" ? searchKey.trim() : undefined,
       });
 
-      if (response && Array.isArray(response.items)) {
+      if (response && Array.isArray(response.items) && response.items.length > 0) {
         // Map sang kiểu dữ liệu VideoDetailDto
         const mappedVideos: VideoDetailDto[] = response.items.map((item: any) => ({
           id: item.id,
@@ -115,18 +117,27 @@ function CategoryVideosBrowserContent() {
         setTotalPages(response.totalPages || 1);
         setHasPreviousPage(Boolean(response.hasPreviousPage));
         setNextPage(Boolean(response.hasNextPage));
+        setIsSampleData(false);
       } else {
-        setVideos([]);
-        setTotalCount(0);
+        // Backend chưa có video tuyển chọn cho thể loại này -> Nạp video mẫu
+        const sampleVideos = getSampleVideosForCategory(selectedCategoryId, searchKey);
+        setVideos(sampleVideos);
+        setTotalCount(sampleVideos.length);
         setTotalPages(1);
         setHasPreviousPage(false);
         setNextPage(false);
+        setIsSampleData(true);
       }
     } catch (err: any) {
       console.error("Lỗi khi tải danh sách video bài giảng theo thể loại:", err);
-      setVideosError("Không thể tải danh sách video từ máy chủ. Vui lòng thử lại sau.");
-      setVideos([]);
-      setTotalCount(0);
+      // Fallback về video mẫu nếu mất mạng hoặc lỗi máy chủ để người dùng luôn có dữ liệu trải nghiệm giao diện
+      const sampleVideos = getSampleVideosForCategory(selectedCategoryId, searchKey);
+      setVideos(sampleVideos);
+      setTotalCount(sampleVideos.length);
+      setTotalPages(1);
+      setHasPreviousPage(false);
+      setNextPage(false);
+      setIsSampleData(true);
     } finally {
       setIsVideosLoading(false);
     }
@@ -209,6 +220,7 @@ function CategoryVideosBrowserContent() {
               setPageNumber(1);
             }}
             isLoading={isVideosLoading}
+            isSampleData={isSampleData}
             error={videosError}
             onRetry={fetchVideos}
           />
