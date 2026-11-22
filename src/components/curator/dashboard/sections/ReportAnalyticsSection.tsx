@@ -434,7 +434,7 @@ export function ReportAnalyticsSection({
 
                         <Link
                           href={`/curator/reports?id=${displayId}`}
-                          className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#7da78c] hover:underline font-bold text-[11px] shrink-0"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
                           <span>Xử lý</span>
                           <ArrowRight className="w-3 h-3" />

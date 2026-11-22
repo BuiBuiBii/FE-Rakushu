@@ -6,6 +6,7 @@ import {
   Film,
   Search,
   ArrowUpRight,
+  ArrowRight,
   Inbox,
   BarChart3,
   CheckCircle2,
@@ -36,9 +37,7 @@ export function VideoAnalyticsSection({
   videos,
 }: VideoAnalyticsSectionProps) {
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [page, setPage] = useState<number>(1);
   const [isMounted, setIsMounted] = useState<boolean>(false);
-  const pageSize = 5;
 
   useEffect(() => {
     setIsMounted(true);
@@ -55,11 +54,10 @@ export function VideoAnalyticsSection({
     );
   }, [videos, searchQuery]);
 
-  const totalPages = Math.ceil(filteredVideos.length / pageSize) || 1;
-  const paginatedVideos = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filteredVideos.slice(start, start + pageSize);
-  }, [filteredVideos, page, pageSize]);
+  // Giới hạn hiển thị top 5 video mới nhất / cần xử lý nhất
+  const topVideos = useMemo(() => {
+    return filteredVideos.slice(0, 5);
+  }, [filteredVideos]);
 
   // Dữ liệu biểu đồ phễu quy trình 4 giai đoạn của video
   const pipelineData = useMemo(() => {
@@ -147,34 +145,72 @@ export function VideoAnalyticsSection({
               </span>
             </div>
 
-            {/* 1. Ba trạng thái video trực quan gọn gàng */}
-            <div className="grid grid-cols-3 gap-2.5 text-center">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã sẵn sàng</span>
-                <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400 block my-0.5">
+            {/* 1. Ba trạng thái video thu nhỏ gọn gàng */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-2.5 text-center">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-medium">Đã sẵn sàng</span>
+                <span className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 block my-0.5">
                   {analytics.readyCount}
                 </span>
-                <span className="text-[11px] text-slate-400">sẵn sàng học</span>
+                <span className="text-[10px] text-slate-400">sẵn sàng học</span>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ kiểm định</span>
-                <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-medium">Chờ kiểm định</span>
+                <span className="text-lg font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
                   {analytics.reviewingCount + analytics.pendingCount}
                 </span>
-                <span className="text-[11px] text-slate-400">cần rà soát</span>
+                <span className="text-[10px] text-slate-400">cần rà soát</span>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Bản nháp</span>
-                <span className="text-xl font-black font-mono text-slate-600 dark:text-slate-300 block my-0.5">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-medium">Bản nháp</span>
+                <span className="text-lg font-black font-mono text-slate-600 dark:text-slate-300 block my-0.5">
                   {analytics.draftCount}
                 </span>
-                <span className="text-[11px] text-slate-400">chưa xuất bản</span>
+                <span className="text-[10px] text-slate-400">chưa xuất bản</span>
               </div>
             </div>
 
-            {/* 2. BIỂU ĐỒ CỘT NGANG: PHỄU TIẾN ĐỘ QUY TRÌNH KIỂM ĐỊNH VIDEO */}
+            {/* 2. Chi tiết ASR & Tỷ lệ chuẩn phát hành ghép chung hàng */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">
+                      Tiến trình kiểm định ASR & Phụ đề
+                    </span>
+                    <span className="text-[10.5px] text-slate-400 truncate block">
+                      Phụ đề sinh tự động từ AI & âm thanh video
+                    </span>
+                  </div>
+                </div>
+                <div className="text-right shrink-0 pl-1.5">
+                  <span className="text-xs font-bold text-amber-600 dark:text-amber-400 block font-mono">
+                    {analytics.pendingCount} mới • {analytics.reviewingCount} đang duyệt
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <Film className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                    Tỷ lệ video đạt chuẩn phát hành
+                  </span>
+                </div>
+                <span className="text-base font-black font-mono text-emerald-600 dark:text-emerald-400 shrink-0 pl-2">
+                  {analytics.readyPercentage}%
+                </span>
+              </div>
+            </div>
+
+            {/* 3. BIỂU ĐỒ CỘT NGANG: PHỄU TIẾN ĐỘ QUY TRÌNH KIỂM ĐỊNH VIDEO */}
             <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
@@ -265,51 +301,6 @@ export function VideoAnalyticsSection({
                 )}
               </div>
             </div>
-
-            {/* 3. Chi tiết xử lý kiểm định ASR & Phụ đề */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                    Tiến trình kiểm định ASR & Phụ đề
-                  </span>
-                  <span className="text-[11px] text-slate-400">
-                    Phụ đề sinh tự động từ AI & âm thanh video
-                  </span>
-                </div>
-              </div>
-              <div className="text-right">
-                <span className="text-xs font-bold text-amber-600 dark:text-amber-400 block font-mono">
-                  {analytics.pendingCount} mới • {analytics.reviewingCount} đang duyệt
-                </span>
-              </div>
-            </div>
-
-            {/* 4. Tỷ lệ video đạt chuẩn vào học */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <Film className="w-4 h-4" />
-                </div>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  Tỷ lệ video đạt chuẩn phát hành
-                </span>
-              </div>
-              <span className="text-base font-black font-mono text-emerald-600 dark:text-emerald-400">
-                {analytics.readyPercentage}%
-              </span>
-            </div>
-          </div>
-
-          {/* Footer Thẻ Trái */}
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
-            <span>Tồn đọng cần kiểm định hôm nay:</span>
-            <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-              {analytics.pendingCount + analytics.reviewingCount} video
-            </span>
           </div>
         </section>
 
@@ -337,10 +328,7 @@ export function VideoAnalyticsSection({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm theo tiêu đề video, level..."
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] transition-colors"
               />
@@ -362,8 +350,8 @@ export function VideoAnalyticsSection({
                 </p>
               </div>
             ) : (
-              <div className="space-y-2">
-                {paginatedVideos.map((v) => {
+              <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                {topVideos.map((v) => {
                   const isReady = v.status === "Ready" || v.status === "Approved";
                   const isReviewing = v.status === "Reviewing";
                   const isPending = v.status === "Pending";
@@ -407,11 +395,11 @@ export function VideoAnalyticsSection({
                         </div>
 
                         <Link
-                          href="/curator/videos"
-                          className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#7da78c] hover:underline font-bold text-[11px] shrink-0"
+                          href={v.id ? `/curator/videos/${v.id}` : "/curator/videos"}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
                           <span>Kiểm định</span>
-                          <ArrowUpRight className="w-3 h-3" />
+                          <ArrowRight className="w-3 h-3" />
                         </Link>
                       </div>
 
@@ -433,32 +421,15 @@ export function VideoAnalyticsSection({
             )}
           </div>
 
-          {/* Phân trang Thẻ Phải */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80">
-              <span className="text-[11px] text-slate-400">
-                Trang {page} / {totalPages}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
-                >
-                  Trước
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
-                >
-                  Sau
-                </button>
-              </div>
-            </div>
-          )}
+          {/* Nút Mở kho video chuyển xuống cuối thẻ bên phải */}
+          <Link
+            href="/curator/videos"
+            className="w-full py-2 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors flex items-center justify-center gap-1.5"
+          >
+            <Film className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+            <span>Mở kho video kiểm định</span>
+            <ArrowRight className="w-3.5 h-3.5 ml-0.5" />
+          </Link>
         </section>
       </div>
     </div>
