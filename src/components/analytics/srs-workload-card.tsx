@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { LearnerSrsAnalyticsDto } from "@/types/learner-analytics";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { learnerAnalyticsService } from "@/services/learner-analytics.service";
+import {
+  DailyReviewHeatmapPointDto,
+  LearnerSrsAnalyticsDto,
+} from "@/types/learner-analytics";
 import {
   ChartConfig,
   ChartContainer,
@@ -64,6 +68,49 @@ export function SrsWorkloadCard({
 
   const currentRealYear = useMemo(() => new Date().getFullYear(), []);
   const [selectedYear, setSelectedYear] = useState<number>(currentRealYear);
+  const [heatmapByYear, setHeatmapByYear] = useState<Record<number, DailyReviewHeatmapPointDto[]>>({});
+  const [isLoadingYear, setIsLoadingYear] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (selectedYear === currentRealYear || selectedYear in heatmapByYear) {
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingYear(true);
+
+    learnerAnalyticsService
+      .getSrsHeatmap(selectedYear)
+      .then((res) => {
+        if (!cancelled) {
+          setHeatmapByYear((prev) => ({
+            ...prev,
+            [selectedYear]: res.dailyReviewHeatmap ?? [],
+          }));
+        }
+      })
+      .catch((err) => {
+        console.error(`Failed to load SRS heatmap for year ${selectedYear}:`, err);
+        if (!cancelled) {
+          setHeatmapByYear((prev) => ({ ...prev, [selectedYear]: [] }));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingYear(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedYear, currentRealYear, heatmapByYear]);
+
+  const activeHeatmap = useMemo(
+    () =>
+      selectedYear === currentRealYear
+        ? dailyReviewHeatmap
+        : heatmapByYear[selectedYear] ?? [],
+    [selectedYear, currentRealYear, dailyReviewHeatmap, heatmapByYear]
+  );
 
   const [hoveredCell, setHoveredCell] = useState<{
     data: { date: string; reviewCount: number; successCount: number };
@@ -86,16 +133,17 @@ export function SrsWorkloadCard({
   // Full-year GitHub-style heatmap (53 columns x 7 rows)
   const heatmapGrid = useMemo(() => {
     const year = selectedYear;
-    const todayIso = new Date().toISOString().split("T")[0];
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const startDate = new Date(year, 0, 1);
     const mondayOffset = (startDate.getDay() + 6) % 7; // Mon=0 .. Sun=6
 
     // Map existing review data by date string for fast O(1) lookup
-    const reviewMap = new Map<string, (typeof dailyReviewHeatmap)[number]>();
+    const reviewMap = new Map<string, DailyReviewHeatmapPointDto>();
     let totalReviewsYear = 0;
     let activeDaysYear = 0;
 
-    for (const pt of dailyReviewHeatmap) {
+    for (const pt of activeHeatmap) {
       reviewMap.set(pt.date, pt);
       if (pt.date.startsWith(`${year}`) && pt.date <= todayIso) {
         totalReviewsYear += pt.reviewCount;
@@ -161,7 +209,7 @@ export function SrsWorkloadCard({
       activeDaysYear,
       year,
     };
-  }, [dailyReviewHeatmap, selectedYear]);
+  }, [activeHeatmap, selectedYear]);
 
   return (
     <section className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 flex flex-col gap-4 sm:gap-5 h-full">
@@ -272,8 +320,9 @@ export function SrsWorkloadCard({
             </button>
 
             {/* Badge năm */}
-            <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-[#5B8267] text-white shadow-xs tabular-nums select-none">
+            <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-[#5B8267] text-white shadow-xs tabular-nums select-none inline-flex items-center gap-1">
               {selectedYear}
+              {isLoadingYear && <Loader2 className="w-3 h-3 animate-spin" />}
             </span>
 
             {/* Nút tới năm tiếp theo (Disable nếu là năm hiện tại vì năm 2027 chưa tới) */}

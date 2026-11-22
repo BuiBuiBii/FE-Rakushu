@@ -94,6 +94,10 @@ export interface GetSavedItemsParams {
   status?: "Mastered" | "Saved" | string;
   /** Từ khóa tìm kiếm (Kanji, Hiragana, Tiếng Việt) */
   search?: string;
+  /** Lọc các từ đến hạn vào ngày cụ thể (yyyy-MM-dd) */
+  dueDate?: string;
+  /** Múi giờ IANA để tính ranh giới ngày (mặc định Asia/Ho_Chi_Minh) */
+  timeZone?: string;
   /** Sắp xếp theo: 'saved' | 'due' | 'leech' | 'alphabetical' | 'interval' */
   sortBy?: "saved" | "due" | "leech" | "alphabetical" | "interval" | string;
   /** Hướng sắp xếp: 'asc' (tăng dần) | 'desc' (giảm dần) */

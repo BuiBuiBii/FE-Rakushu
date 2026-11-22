@@ -26,7 +26,13 @@ export function ShadowingKpiStrip({
 }: ShadowingKpiStripProps) {
   const cancelledAttempts = Math.max(0, data.totalAttempts - data.completedAttempts);
   const recordedMinutes = Math.round(data.totalRecordedSeconds / 60);
-  const completionRate = Math.max(0, Math.min(100, 100 - data.skipRatePercentage));
+  const hasLineActivity =
+    typeof data.completedLinesCount === "number" || typeof data.skippedLinesCount === "number"
+      ? (data.completedLinesCount ?? 0) + (data.skippedLinesCount ?? 0) > 0
+      : data.totalAttempts > 0;
+  const completionRate = hasLineActivity
+    ? Math.max(0, Math.min(100, Math.round((100 - data.skipRatePercentage) * 10) / 10))
+    : 0;
 
   // Determine grade badge based on overall average matching F3 getScoreTier
   const getGradeBadge = (score: number) => {

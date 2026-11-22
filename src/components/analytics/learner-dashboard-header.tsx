@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 interface LearnerDashboardHeaderProps {
   periodDays: AnalyticsPeriodDays;
   onPeriodChange: (days: AnalyticsPeriodDays) => void;
-  profile: LearnerProfileGoalDto;
+  profile: LearnerProfileGoalDto | null;
   isRefreshing?: boolean;
   onRefresh?: () => void;
 }
@@ -41,7 +41,7 @@ export function LearnerDashboardHeader({
           <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#2D3436] dark:text-slate-100 leading-tight">
             Trang thống kê
           </h1>
-          {profile.levelCode && (
+          {profile?.levelCode && (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#5B8267]/10 text-[#476852] dark:bg-emerald-950/60 dark:text-emerald-300 border border-[#5B8267]/25">
               Mục tiêu {profile.levelCode}
             </span>
@@ -49,24 +49,26 @@ export function LearnerDashboardHeader({
         </div>
 
         {/* Daily Goal pill directly from Backend Profile */}
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-[#111923] border border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-default">
-                <Clock className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
-                <span className="tabular-nums">
-                  Mục tiêu: {profile.dailyLearningMinutes} phút/ngày
-                </span>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p className="font-semibold">Thiết lập từ hồ sơ cá nhân</p>
-              <p className="text-slate-300 mt-0.5">
-                Thời lượng mỗi phiên: {profile.sessionDurationMinutes} phút
-              </p>
-            </TooltipContent>
-          </Tooltip>
-        </div>
+        {profile && (
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-[#111923] border border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-default">
+                  <Clock className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                  <span className="tabular-nums">
+                    Mục tiêu: {profile.dailyLearningMinutes} phút/ngày
+                  </span>
+                </div>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p className="font-semibold">Thiết lập từ hồ sơ cá nhân</p>
+                <p className="text-slate-300 mt-0.5">
+                  Thời lượng mỗi phiên: {profile.sessionDurationMinutes} phút
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        )}
       </div>
 
       {/* Period Filter + Refresh */}

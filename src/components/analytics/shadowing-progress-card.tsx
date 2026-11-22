@@ -35,10 +35,6 @@ import { cn } from "@/lib/utils";
 
 interface ShadowingProgressCardProps {
   shadowing: LearnerShadowingProgressDto;
-  /** Preview switch exposed when USE_MOCK_DATA === true to test both populated and 0-row DB states */
-  showMockToggle?: boolean;
-  isEmptyPreview?: boolean;
-  onToggleEmptyPreview?: (empty: boolean) => void;
 }
 
 const shadowingChartConfig: ChartConfig = {
@@ -62,58 +58,6 @@ interface ShadowingWeakWord {
   meaning: string;
   statsTag: string;
 }
-
-const SHADOWING_WEAK_WORDS_MAP: Record<string, ShadowingWeakWord[]> = {
-  "sh-01": [
-    { word: "ホットコーヒー", reading: "ほっとこーひー", meaning: "cà phê nóng", statsTag: "Lệch Pitch 62đ" },
-    { word: "少々お待ちください", reading: "しょうしょう", meaning: "xin vui lòng chờ", statsTag: "Nuốt âm 65đ" },
-    { word: "お会計", reading: "おかいけい", meaning: "thanh toán", statsTag: "Lệch Mora 68đ" },
-    { word: "かしこまりました", reading: "かしこまりました", meaning: "tôi đã hiểu", statsTag: "Lệch Pitch 71đ" },
-  ],
-  "sh-02": [
-    { word: "天気予報", reading: "てんきよほう", meaning: "dự báo thời tiết", statsTag: "Lệch Pitch 64đ" },
-    { word: "降水確率", reading: "こうすいかくりつ", meaning: "xác suất có mưa", statsTag: "Lệch Mora 67đ" },
-    { word: "一時的", reading: "いちじてき", meaning: "nhất thời, tạm thời", statsTag: "Nuốt âm 70đ" },
-    { word: "気温上昇", reading: "きおんじょうしょう", meaning: "nhiệt độ tăng", statsTag: "Sai trọng âm 72đ" },
-  ],
-  "sh-03": [
-    { word: "キックオフ", reading: "きっくおふ", meaning: "khởi động dự án", statsTag: "Lệch Mora 68đ" },
-    { word: "進捗状況", reading: "しんちょくじょうきょう", meaning: "tình hình tiến độ", statsTag: "Lệch Pitch 71đ" },
-    { word: "ご担当者", reading: "ごたんとうしゃ", meaning: "người phụ trách", statsTag: "Nuốt âm 74đ" },
-    { word: "打ち合わせ", reading: "うちあわせ", meaning: "cuộc họp trao đổi", statsTag: "Lệch Pitch 75đ" },
-  ],
-  "sh-04": [
-    { word: "改札口", reading: "かいさつぐち", meaning: "cửa soát vé", statsTag: "Lệch Pitch 70đ" },
-    { word: "乗り換え", reading: "のりかえ", meaning: "chuyển tàu / xe", statsTag: "Lệch Mora 72đ" },
-    { word: "突き当たり", reading: "つきあたり", meaning: "cuối đường", statsTag: "Nuốt âm 74đ" },
-    { word: "徒歩", reading: "とほ", meaning: "đi bộ", statsTag: "Lệch Pitch 76đ" },
-  ],
-  "sh-05": [
-    { word: "お世話になっております", reading: "おせわになっております", meaning: "cảm ơn vì luôn được giúp đỡ", statsTag: "Nuốt âm 73đ" },
-    { word: "よろしくお願い申し上げます", reading: "よろしくおねがいもうしあげます", meaning: "rất mong nhận được sự giúp đỡ", statsTag: "Lệch Pitch 75đ" },
-    { word: "恐れ入りますが", reading: "おそれいりますが", meaning: "thật xin lỗi nhưng mà", statsTag: "Lệch Mora 77đ" },
-    { word: "失礼いたします", reading: "しつれいいたします", meaning: "tôi xin phép", statsTag: "Lệch Pitch 78đ" },
-  ],
-  "sh-06": [
-    { word: "少々お待ち願えますでしょうか", reading: "しょうしょうおまちねがえますでしょうか", meaning: "xin phiền quý khách chờ máy", statsTag: "Nuốt âm 76đ" },
-    { word: "折り返しご連絡いたします", reading: "おりかえしごれんらくいたします", meaning: "tôi sẽ gọi lại sau", statsTag: "Lệch Pitch 78đ" },
-    { word: "伝言を承りましょうか", reading: "でんごんをうけたまわりましょうか", meaning: "tôi có thể ghi lại lời nhắn không", statsTag: "Lệch Mora 79đ" },
-    { word: "ご都合のよろしい時間", reading: "ごつごうのよろしいじかん", meaning: "thời gian thuận tiện của quý vị", statsTag: "Lệch Pitch 81đ" },
-  ],
-  "sh-07": [
-    { word: "リフレッシュ", reading: "りふれっしゅ", meaning: "thư giãn, làm mới", statsTag: "Lệch Mora 78đ" },
-    { word: "予定を立てる", reading: "よていをたてる", meaning: "lên kế hoạch", statsTag: "Lệch Pitch 80đ" },
-    { word: "楽しみにしています", reading: "たのしみにしています", meaning: "rất mong đợi", statsTag: "Nuốt âm 82đ" },
-    { word: "美術館巡り", reading: "びじゅつかんめぐり", meaning: "dạo quanh bảo tàng mỹ thuật", statsTag: "Lệch Pitch 83đ" },
-  ],
-};
-
-const DEFAULT_SHADOWING_WEAK_WORDS: ShadowingWeakWord[] = [
-  { word: "発音練習", reading: "はつおんれんしゅう", meaning: "luyện tập phát âm", statsTag: "Lệch Pitch 65đ" },
-  { word: "抑揚", reading: "よくよう", meaning: "ngữ điệu lên xuống", statsTag: "Nuốt âm 68đ" },
-  { word: "高低アクセント", reading: "こうていあくせんと", meaning: "trọng âm cao thấp", statsTag: "Lệch Mora 70đ" },
-  { word: "自然なスピード", reading: "しぜんなすぴーど", meaning: "tốc độ tự nhiên", statsTag: "Lệch Pitch 73đ" },
-];
 
 function formatRecordedDuration(totalSeconds: number): string {
   if (totalSeconds <= 0) return "0 phút";
@@ -222,9 +166,6 @@ function ShadowingTooltip({
 
 export function ShadowingProgressCard({
   shadowing,
-  showMockToggle = false,
-  isEmptyPreview = false,
-  onToggleEmptyPreview,
 }: ShadowingProgressCardProps) {
   const trendData = useMemo(
     () =>
@@ -267,9 +208,8 @@ export function ShadowingProgressCard({
 
   // Top 4 từ / âm tiết cần cải thiện phát âm theo từng phiên
   const weakPronunciationWords = useMemo(() => {
-    if (!activeItem?.attemptId) return DEFAULT_SHADOWING_WEAK_WORDS;
-    return SHADOWING_WEAK_WORDS_MAP[activeItem.attemptId] || DEFAULT_SHADOWING_WEAK_WORDS;
-  }, [activeItem?.attemptId]);
+    return activeItem?.weakWords ?? [];
+  }, [activeItem]);
 
   // Trạng thái trống (0 dòng dữ liệu)
   if (isEmpty) {
@@ -285,29 +225,6 @@ export function ShadowingProgressCard({
               Theo dõi điểm phát âm tổng thể, độ chính xác và tương đồng ngữ điệu Pitch
             </p>
           </div>
-
-          {showMockToggle && onToggleEmptyPreview && (
-            <div
-              role="group"
-              aria-label="Chuyển đổi trạng thái mẫu Shadowing"
-              className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 text-[11px]"
-            >
-              <button
-                type="button"
-                onClick={() => onToggleEmptyPreview(false)}
-                className="px-2.5 py-1 rounded-md font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-              >
-                Có dữ liệu
-              </button>
-              <button
-                type="button"
-                onClick={() => onToggleEmptyPreview(true)}
-                className="px-2.5 py-1 rounded-md font-semibold bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs cursor-pointer"
-              >
-                Trống (0 dòng)
-              </button>
-            </div>
-          )}
         </div>
 
         <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800">
@@ -349,39 +266,6 @@ export function ShadowingProgressCard({
                 Theo dõi xu hướng 3 trục: Tổng điểm, Độ chính xác & Ngữ điệu Pitch
               </p>
             </div>
-
-            {showMockToggle && onToggleEmptyPreview && (
-              <div
-                role="group"
-                aria-label="Chuyển đổi trạng thái mẫu Shadowing"
-                className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 text-[11px]"
-              >
-                <button
-                  type="button"
-                  onClick={() => onToggleEmptyPreview(false)}
-                  className={cn(
-                    "px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer",
-                    !isEmptyPreview
-                      ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                      : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                  )}
-                >
-                  Có dữ liệu
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onToggleEmptyPreview(true)}
-                  className={cn(
-                    "px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer",
-                    isEmptyPreview
-                      ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                      : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                  )}
-                >
-                  Trống (0 dòng)
-                </button>
-              </div>
-            )}
           </div>
 
           {/* 3 Mini KPIs Strip */}
@@ -771,7 +655,12 @@ export function ShadowingProgressCard({
 
               {/* Danh sách từ vựng có thanh cuộn chuột, tăng giới hạn chiều cao để fit phần trống trên nút xem chi tiết */}
               <div className="max-h-[255px] sm:max-h-[265px] lg:max-h-[270px] overflow-y-auto pr-1 space-y-1.5 scrollbar-thin">
-                {weakPronunciationWords.map((item, idx) => (
+                {weakPronunciationWords.length === 0 ? (
+                  <div className="py-6 px-3 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                    Chưa ghi nhận từ cần cải thiện nổi bật trong bài luyện này.
+                  </div>
+                ) : (
+                  weakPronunciationWords.map((item, idx) => (
                   <div
                     key={`${activeItem.attemptId}-${idx}`}
                     className="p-2 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5"
@@ -804,8 +693,8 @@ export function ShadowingProgressCard({
                             </span>
                           )}
                         </div>
-                        <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1" title={item.meaning}>
-                          {item.meaning}
+                        <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1" title={item.meaning ?? undefined}>
+                          {item.meaning ?? ""}
                         </p>
                       </div>
                     </div>
@@ -815,7 +704,8 @@ export function ShadowingProgressCard({
                       {item.statsTag}
                     </span>
                   </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>

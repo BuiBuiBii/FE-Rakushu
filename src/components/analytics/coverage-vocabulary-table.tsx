@@ -340,11 +340,13 @@ export function CoverageVocabularyTable({
                     {/* Badges Phân loại */}
                     <td className="p-3 text-center">
                       <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                        <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">
-                          {item.jlptLevel || "N3"}
-                        </span>
+                        {item.jlptLevel && (
+                          <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">
+                            {item.jlptLevel}
+                          </span>
+                        )}
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/50 dark:border-slate-800">
-                          {TYPE_NAMES[item.knowledgeType || ""] || item.knowledgeType || "Từ vựng"}
+                          {TYPE_NAMES[item.knowledgeType || ""] || item.knowledgeType || "Kiến thức"}
                         </span>
                       </div>
                     </td>
@@ -353,10 +355,10 @@ export function CoverageVocabularyTable({
                     <td className="p-3 text-center tabular-nums">
                       <div className="flex flex-col items-center justify-center">
                         <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                          {item.intervalDays || 1} ngày
+                          {item.intervalDays ?? 0} ngày
                         </div>
                         <div className="text-[10.5px] text-slate-400">
-                          {item.repetitions || 0} lần ôn
+                          {item.repetitions ?? 0} lần ôn
                         </div>
                       </div>
                     </td>

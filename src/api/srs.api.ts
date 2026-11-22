@@ -51,10 +51,8 @@ import {
   BankQuestionStatsDto,
   SrsQuestionTypeDto,
   SrsCoverageStatisticsDto,
-  CoverageMatrixCellDto,
   SrsHistorySummaryDto,
 } from "@/types/srs-api";
-import { REAL_LEARNER_SAVED_ITEMS } from "@/mocks/saved-knowledge-items.data";
 import { resolveVideoIdFromLesson } from "@/services/video-thumbnail-service";
 
 /**
@@ -291,7 +289,7 @@ function normalizeSrsItem(raw: any): SrsItemDto {
         : 0,
     lapses: typeof raw.lapses === "number" ? raw.lapses : 0,
     intervalDays:
-      typeof raw.intervalDays === "number" ? raw.intervalDays : 1,
+      typeof raw.intervalDays === "number" ? raw.intervalDays : 0,
     easinessFactor:
       typeof raw.easinessFactor === "number"
         ? raw.easinessFactor
@@ -302,15 +300,22 @@ function normalizeSrsItem(raw: any): SrsItemDto {
       typeof raw.recentEncounterCount === "number"
         ? raw.recentEncounterCount
         : 0,
-    jlptLevel: raw.jlptLevel || raw.level || raw.proficiencyLevel?.code || raw.levelCode || "N3",
-    knowledgeType: raw.knowledgeType || raw.type || "Word",
+    jlptLevel:
+      raw.jlptLevel ??
+      raw.level ??
+      raw.proficiencyLevel?.code ??
+      raw.levelCode ??
+      null,
+    knowledgeType: raw.knowledgeType ?? raw.type ?? null,
     status:
-      raw.status ||
-      ((typeof raw.intervalDays === "number" ? raw.intervalDays : 1) >= 21
-        ? "Mastered"
+      raw.status ??
+      ((typeof raw.intervalDays === "number" ? raw.intervalDays : 0) >= 21
+        ? "mastered"
+        : (typeof raw.intervalDays === "number" ? raw.intervalDays : 0) >= 7
+        ? "young"
         : (typeof raw.repetitions === "number" ? raw.repetitions : 0) > 0
-        ? "Learning"
-        : "New"),
+        ? "learning"
+        : "new"),
     videoContexts: normalizedVideoContexts,
   };
 }
@@ -578,95 +583,42 @@ export const srsApi = {
   getSavedItems: async (
     params?: GetSavedItemsParams
   ): Promise<SrsItemDto[]> => {
-    try {
-      const queryParams: Record<string, any> = {};
-      if (params?.isActive !== undefined) queryParams.isActive = params.isActive;
-      if (params?.filter && params.filter.trim() !== "") {
-        queryParams.filter = params.filter.trim();
-      } else if (params?.dueOnly) {
-        queryParams.filter = "due";
-      }
-      if (params?.level && params.level !== "ALL") queryParams.level = params.level;
-      if (params?.knowledgeType && params.knowledgeType !== "ALL") queryParams.knowledgeType = params.knowledgeType;
-      if (params?.status && params.status !== "ALL") queryParams.status = params.status;
-      if (params?.search && params.search.trim() !== "") queryParams.search = params.search.trim();
-      if (params?.sortBy && params.sortBy.trim() !== "") queryParams.sortBy = params.sortBy.trim();
-      if (params?.sortOrder) queryParams.sortOrder = params.sortOrder;
-      if (params?.page !== undefined) queryParams.page = params.page;
-      if (params?.pageSize !== undefined) queryParams.pageSize = params.pageSize;
-
-      const response = await axiosClient.get<any>("/api/srs/saved-items", {
-        params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
-      });
-
-      const data = response.data;
-      const rawList = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.items)
-        ? data.items
-        : Array.isArray(data?.data)
-        ? data.data
-        : [];
-
-      if (rawList.length > 0) {
-        return rawList.map(normalizeSrsItem);
-      }
-    } catch (err: any) {
-      console.warn("Lỗi hoặc 404 khi gọi GET /api/srs/saved-items, dùng fallback DB chuẩn:", err?.message);
+    const queryParams: Record<string, any> = {};
+    if (params?.isActive !== undefined) queryParams.isActive = params.isActive;
+    if (params?.filter && params.filter.trim() !== "") {
+      queryParams.filter = params.filter.trim();
+    } else if (params?.dueOnly) {
+      queryParams.filter = "due";
     }
+    if (params?.level && params.level !== "ALL") queryParams.level = params.level;
+    if (params?.knowledgeType && params.knowledgeType !== "ALL") queryParams.knowledgeType = params.knowledgeType;
+    if (params?.status && params.status !== "ALL") queryParams.status = params.status;
+    if (params?.search && params.search.trim() !== "") queryParams.search = params.search.trim();
+    if (params?.dueDate && params.dueDate.trim() !== "") queryParams.dueDate = params.dueDate.trim();
+    if (params?.timeZone && params.timeZone.trim() !== "") {
+      queryParams.timeZone = params.timeZone.trim();
+    } else if (params?.dueDate && typeof Intl !== "undefined") {
+      queryParams.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh";
+    }
+    if (params?.sortBy && params.sortBy.trim() !== "") queryParams.sortBy = params.sortBy.trim();
+    if (params?.sortOrder) queryParams.sortOrder = params.sortOrder;
+    if (params?.page !== undefined) queryParams.page = params.page;
+    if (params?.pageSize !== undefined) queryParams.pageSize = params.pageSize;
 
-    // Fallback an toàn: Sử dụng REAL_LEARNER_SAVED_ITEMS từ DB mẫu chuẩn rakushu_db
-    let filtered = [...REAL_LEARNER_SAVED_ITEMS];
+    const response = await axiosClient.get<any>("/api/srs/saved-items", {
+      params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+    });
 
-    if (params?.level && params.level !== "ALL") {
-      filtered = filtered.filter((i) => i.jlptLevel === params.level);
-    }
-    if (params?.knowledgeType && params.knowledgeType !== "ALL") {
-      filtered = filtered.filter((i) => i.knowledgeType === params.knowledgeType);
-    }
-    if (params?.status && params.status !== "ALL") {
-      const isMasteredFilter = params.status.toLowerCase() === "mastered";
-      filtered = filtered.filter((i) => {
-        const isMastered =
-          (i.status || "").toLowerCase() === "mastered" ||
-          (typeof i.intervalDays === "number" && i.intervalDays >= 21);
-        return isMasteredFilter ? isMastered : !isMastered;
-      });
-    }
-    if (params?.search && params.search.trim() !== "") {
-      const q = params.search.trim().toLowerCase();
-      filtered = filtered.filter(
-        (i) =>
-          i.expression.toLowerCase().includes(q) ||
-          i.reading.toLowerCase().includes(q) ||
-          i.meaning.toLowerCase().includes(q)
-      );
-    }
+    const data = response.data;
+    const rawList = Array.isArray(data)
+      ? data
+      : Array.isArray(data?.items)
+      ? data.items
+      : Array.isArray(data?.data)
+      ? data.data
+      : [];
 
-    if (params?.sortBy === "interval") {
-      filtered.sort((a, b) =>
-        params.sortOrder === "asc" ? a.intervalDays - b.intervalDays : b.intervalDays - a.intervalDays
-      );
-    } else if (params?.sortBy === "alphabetical") {
-      filtered.sort((a, b) => a.expression.localeCompare(b.expression));
-    }
-
-    return filtered.map((item) =>
-      normalizeSrsItem({
-        id: item.id,
-        meaningId: item.id,
-        expression: item.expression,
-        reading: item.reading,
-        meaning: item.meaning,
-        isActive: true,
-        savedAt: item.savedAt,
-        repetitions: item.repetitions,
-        intervalDays: item.intervalDays,
-        jlptLevel: item.jlptLevel,
-        knowledgeType: item.knowledgeType,
-        status: item.intervalDays >= 21 ? "Mastered" : "Saved",
-      })
-    );
+    return rawList.map(normalizeSrsItem);
   },
 
   /**
@@ -674,92 +626,8 @@ export const srsApi = {
    * Trả về kết quả câu truy vấn SQL: GROUP BY pl.code, ku.knowledge_type
    */
   getCoverageStatistics: async (): Promise<SrsCoverageStatisticsDto> => {
-    try {
-      const response = await axiosClient.get<SrsCoverageStatisticsDto>("/api/srs/statistics/coverage");
-      if (response.data && Array.isArray(response.data.matrix)) {
-        return response.data;
-      }
-    } catch (err: any) {
-      console.warn("API GET /api/srs/statistics/coverage chưa sẵn sàng, dùng dữ liệu DB mẫu chuẩn:", err?.message);
-    }
-
-    // Fallback: Tính toán từ tập dữ liệu DB mẫu chuẩn (REAL_LEARNER_SAVED_ITEMS)
-    const levels: Array<"N5" | "N4" | "N3" | "N2" | "N1"> = ["N5", "N4", "N3", "N2", "N1"];
-    const types: Array<"Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun"> = [
-      "Word",
-      "Grammar",
-      "Collocation",
-      "Terminology",
-      "ProperNoun",
-    ];
-
-    const typeLabels: Record<string, string> = {
-      Word: "Từ vựng",
-      Grammar: "Ngữ pháp",
-      Collocation: "Cụm từ",
-      Terminology: "Thuật ngữ",
-      ProperNoun: "Tên riêng",
-    };
-
-    const matrix: CoverageMatrixCellDto[] = [];
-    let totalSavedAll = 0;
-    let totalMasteredAll = 0;
-
-    for (const lvl of levels) {
-      for (const t of types) {
-        const matches = REAL_LEARNER_SAVED_ITEMS.filter(
-          (item) => item.jlptLevel === lvl && item.knowledgeType === t
-        );
-        const totalSaved = matches.length;
-        const masteredCount = matches.filter((item) => item.intervalDays >= 21).length;
-        const masteryPercentage = totalSaved > 0 ? Math.round((masteredCount / totalSaved) * 100) : 0;
-
-        totalSavedAll += totalSaved;
-        totalMasteredAll += masteredCount;
-
-        matrix.push({
-          jlptLevel: lvl,
-          knowledgeType: t,
-          totalSaved,
-          masteredCount,
-          masteryPercentage,
-        });
-      }
-    }
-
-    const byLevel = levels.map((lvl) => {
-      const matches = REAL_LEARNER_SAVED_ITEMS.filter((item) => item.jlptLevel === lvl);
-      const totalSaved = matches.length;
-      const masteredCount = matches.filter((item) => item.intervalDays >= 21).length;
-      return {
-        level: lvl,
-        totalSaved,
-        masteredCount,
-        masteryRate: totalSaved > 0 ? Math.round((masteredCount / totalSaved) * 100) : 0,
-      };
-    });
-
-    const byType = types.map((t) => {
-      const matches = REAL_LEARNER_SAVED_ITEMS.filter((item) => item.knowledgeType === t);
-      const totalSaved = matches.length;
-      const masteredCount = matches.filter((item) => item.intervalDays >= 21).length;
-      return {
-        type: t,
-        typeName: typeLabels[t] || t,
-        totalSaved,
-        masteredCount,
-        masteryRate: totalSaved > 0 ? Math.round((masteredCount / totalSaved) * 100) : 0,
-      };
-    });
-
-    return {
-      totalSaved: totalSavedAll,
-      totalMastered: totalMasteredAll,
-      overallMasteryRate: totalSavedAll > 0 ? Math.round((totalMasteredAll / totalSavedAll) * 100) : 0,
-      matrix,
-      byLevel,
-      byType,
-    };
+    const response = await axiosClient.get<SrsCoverageStatisticsDto>("/api/srs/statistics/coverage");
+    return response.data;
   },
 
   /**

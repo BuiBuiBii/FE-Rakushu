@@ -7,37 +7,41 @@ export interface ShadowingHistoryItem {
   attemptId: string;
   sessionId: string;
   materialName: string;
-  materialJapaneseName?: string;
+  materialJapaneseName?: string | null;
   roleName: string;
   completedAt: string;
   durationSeconds: number;
   accuracyScore: number;
   pitchScore: number;
   overallScore: number;
-  assessmentType: "Automated" | "CuratorReevaluation";
+  assessmentType: "Automated" | "CuratorReevaluation" | string;
 }
 
 export interface ShadowingScoreTrendPoint {
   date: string;
+  completedAt?: string;
   overallScore: number;
   accuracyScore: number;
   pitchScore: number;
   materialName: string;
-  materialJapaneseName?: string;
+  materialJapaneseName?: string | null;
   attemptId?: string;
+  sessionId?: string;
 }
 
 export interface ShadowingAnalyticsDetailResponse {
   totalAttempts: number;
   completedAttempts: number;
   totalRecordedSeconds: number;
+  completedLinesCount?: number;
+  skippedLinesCount?: number;
   skipRatePercentage: number;
   averageOverallScore: number;
   scoreTrend: ShadowingScoreTrendPoint[];
   history: ShadowingHistoryItem[];
 }
 
-export type ShadowingAnalyticsPeriod = "7d" | "30d" | "all";
+export type ShadowingAnalyticsPeriod = "7d" | "30d" | "90d" | "all";
 
 export interface ScoreGradeDistribution {
   pass: number;       // >= 80 (Đạt chuẩn / Good / Pass - Xanh lá)

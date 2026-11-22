@@ -114,5 +114,61 @@ export interface ReevaluateAssessmentRequestDto {
   details?: ReevaluatedDetailInput[] | null;
 }
 
+export interface ShadowingWordBreakdownDto {
+  text: string;
+  score: number;
+  status: "good" | "warning" | "error" | string;
+  errorType?: string | null;
+  tag?: string | null;
+}
+
+export interface ShadowingAttemptLineAssessmentDto {
+  attemptDetailId: string;
+  roleLineId: string;
+  sortOrder: number;
+  lineText: string;
+  vietnameseMeaning?: string | null;
+  startTime: string;
+  endTime: string;
+  durationMs?: number | null;
+  isSkipped: boolean;
+  submittedAt?: string | null;
+  userAudioUrl?: string | null;
+  referenceAudioUrl?: string | null;
+  accuracyScore?: number | null;
+  pitchSimilarityScore?: number | null;
+  feedback?: string | null;
+  words: ShadowingWordBreakdownDto[];
+}
+
+export interface ShadowingAttemptAssessmentItemDto {
+  assessmentId: string;
+  assessmentType: ShadowingAssessmentType;
+  overallScore?: number | null;
+  averageAccuracyScore?: number | null;
+  averagePitchSimilarityScore?: number | null;
+  overallFeedback?: string | null;
+  createdAt: string;
+  lines: ShadowingAttemptLineAssessmentDto[];
+}
+
+export interface ShadowingAttemptAssessmentsResponseDto {
+  attemptId: string;
+  sessionId: string;
+  materialName: string;
+  materialJapaneseName?: string | null;
+  videoTitle?: string | null;
+  roleName: string;
+  attemptStatus: string;
+  startedAt: string;
+  completedAt?: string | null;
+  totalRecordedSeconds: number;
+  completedLinesCount: number;
+  skippedLinesCount: number;
+  primaryAssessment?: ShadowingAttemptAssessmentItemDto | null;
+  assessments: ShadowingAttemptAssessmentItemDto[];
+  lines: ShadowingAttemptLineAssessmentDto[];
+}
+
 
 

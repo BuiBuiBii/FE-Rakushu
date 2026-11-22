@@ -7,6 +7,7 @@ import {
   GetShadowingAttemptAssessmentsParams,
   CreateAttemptDetailRequestDto,
   ReevaluateAssessmentRequestDto,
+  ShadowingAttemptAssessmentsResponseDto,
 } from "@/types/shadowing-attempt";
 
 
@@ -38,6 +39,20 @@ export const shadowingAttemptApi = {
     const response = await axiosClient.get<AttemptViewDto>(
       `/api/shadowing-sessions/${sessionId}/attempts/${attemptId}`,
       { params }
+    );
+    return response.data;
+  },
+
+  /**
+   * GET /api/analytics/shadowing/sessions/{sessionId}/attempts/{attemptId}
+   * Chi tiết điểm đánh giá phát âm, pitch accent, word breakdown và audio replay cho Level-3 analytics.
+   */
+  getAttemptAnalyticsDetail: async (
+    sessionId: string,
+    attemptId: string
+  ): Promise<ShadowingAttemptAssessmentsResponseDto> => {
+    const response = await axiosClient.get<ShadowingAttemptAssessmentsResponseDto>(
+      `/api/analytics/shadowing/sessions/${sessionId}/attempts/${attemptId}`
     );
     return response.data;
   },
