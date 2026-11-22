@@ -8,7 +8,6 @@ import {
   Inbox,
   BarChart3,
   CheckCircle2,
-  Sparkles,
   Layers,
 } from "lucide-react";
 import {
@@ -162,25 +161,20 @@ export function VideoAnalyticsSection({
                 </div>
               </div>
 
-              {/* Nhóm 2: 2 thẻ ASR & Tỷ lệ chuẩn nằm ngang hàng (7/12 cột trên lg) */}
+              {/* Nhóm 2: 2 thẻ ASR & Tỷ lệ chuẩn nằm ngang hàng (không icon để tối đa hóa không gian hiển thị text) */}
               <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-1.5 items-stretch">
                 {/* Thẻ ASR & Phụ đề */}
-                <div className="p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-                      <Sparkles className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate" title="Tiến trình kiểm định ASR & Phụ đề">
-                        Kiểm định ASR & Phụ đề
-                      </span>
-                      <span className="text-[10px] text-slate-400 truncate block">
-                        Phụ đề sinh tự động từ AI & âm thanh video
-                      </span>
-                    </div>
+                <div className="p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate" title="Tiến trình kiểm định ASR & Phụ đề">
+                      Kiểm định ASR & Phụ đề
+                    </span>
+                    <span className="text-[10px] text-slate-400 truncate block">
+                      Phụ đề sinh tự động từ AI & âm thanh video
+                    </span>
                   </div>
-                  <div className="text-right shrink-0 pl-1">
-                    <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 block font-mono">
+                  <div className="text-right shrink-0 pl-1.5">
+                    <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 block font-mono whitespace-nowrap">
                       {analytics.pendingCount} mới • {analytics.reviewingCount} duyệt
                     </span>
                   </div>
@@ -188,15 +182,15 @@ export function VideoAnalyticsSection({
 
                 {/* Thẻ Tỷ lệ video đạt chuẩn phát hành */}
                 <div className="p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                      <Film className="w-3.5 h-3.5" />
-                    </div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate" title="Tỷ lệ video đạt chuẩn phát hành">
                       Tỷ lệ video đạt chuẩn phát hành
                     </span>
+                    <span className="text-[10px] text-slate-400 block truncate">
+                      Đạt chuẩn sẵn sàng học
+                    </span>
                   </div>
-                  <span className="text-base font-black font-mono text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <span className="text-base sm:text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 shrink-0 pl-1.5">
                     {analytics.readyPercentage}%
                   </span>
                 </div>
@@ -217,14 +211,14 @@ export function VideoAnalyticsSection({
                 </span>
               </div>
 
-              {/* Khung Recharts BarChart ngang */}
-              <div className="w-full h-44 sm:h-48 pt-1">
+              {/* Khung Recharts BarChart ngang (tăng chiều cao để vừa vặn hoàn hảo với thẻ bên phải) */}
+              <div className="w-full h-60 sm:h-64 pt-2">
                 {isMounted ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       layout="vertical"
                       data={pipelineData}
-                      margin={{ top: 5, right: 25, left: 15, bottom: 0 }}
+                      margin={{ top: 8, right: 25, left: 15, bottom: 4 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -282,7 +276,7 @@ export function VideoAnalyticsSection({
                         }}
                       />
 
-                      <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={16}>
+                      <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={20}>
                         {pipelineData.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
@@ -326,7 +320,7 @@ export function VideoAnalyticsSection({
                 </p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+              <div className="space-y-2">
                 {topVideos.map((v) => {
                   const isReady = v.status === "Ready" || v.status === "Approved";
                   const isReviewing = v.status === "Reviewing";
