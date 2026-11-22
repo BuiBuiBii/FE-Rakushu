@@ -2789,12 +2789,12 @@ function SrsQuizContent() {
           </p>
         </div>
 
-        {/* Khung gợi ý xử lý thân thiện */}
-        {quizLoadError.suggestion && (
+        {/* Khung gợi ý xử lý thân thiện (Ẩn với các trường hợp eligibility/chưa có câu hỏi duyệt) */}
+        {quizLoadError.suggestion && !isEligibility && (
           <div
             className={cn(
               "p-3.5 rounded-2xl text-left space-y-1 border",
-              isEligibility || isActiveAttempt
+              isActiveAttempt
                 ? "bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200/70 dark:border-emerald-800/60"
                 : "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200/70 dark:border-amber-800/60"
             )}
@@ -2802,17 +2802,17 @@ function SrsQuizContent() {
             <div
               className={cn(
                 "text-[11px] font-bold flex items-center gap-1.5 uppercase tracking-wider",
-                isEligibility || isActiveAttempt
+                isActiveAttempt
                   ? "text-emerald-800 dark:text-emerald-300"
                   : "text-amber-800 dark:text-amber-300"
               )}
             >
-              <span>{isEligibility || isActiveAttempt ? "Gợi ý học tập" : "Gợi ý xử lý"}</span>
+              <span>{isActiveAttempt ? "Gợi ý học tập" : "Gợi ý xử lý"}</span>
             </div>
             <p
               className={cn(
                 "text-xs leading-relaxed font-medium",
-                isEligibility || isActiveAttempt
+                isActiveAttempt
                   ? "text-emerald-900/90 dark:text-emerald-200"
                   : "text-amber-900/90 dark:text-amber-200"
               )}

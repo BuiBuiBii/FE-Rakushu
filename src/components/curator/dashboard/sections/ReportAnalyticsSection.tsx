@@ -4,7 +4,6 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   MessageSquareQuote,
-  Search,
   ArrowRight,
   Inbox,
   BarChart3,
@@ -51,7 +50,6 @@ export function ReportAnalyticsSection({
   analytics,
   reports = [],
 }: ReportAnalyticsSectionProps) {
-  const [searchQuery, setSearchQuery] = useState<string>("");
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -62,28 +60,17 @@ export function ReportAnalyticsSection({
     return Array.isArray(reports) ? reports : [];
   }, [reports]);
 
-  // Top các khiếu nại trong ngày (ưu tiên Chờ duyệt / Đang xem và lượt khiếu nại nhiều nhất)
+  // Top 3 khiếu nại trong ngày (ưu tiên Chờ duyệt / Đang xem và lượt khiếu nại nhiều nhất)
   const topReports = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    let list = safeReports;
-    if (q) {
-      list = list.filter((r) => {
-        const idMatch = r.id?.toLowerCase().includes(q) || (r as any).reportId?.toLowerCase().includes(q);
-        const catMatch = r.category?.toLowerCase().includes(q) || (CATEGORY_LABELS[r.category] || "").toLowerCase().includes(q);
-        const titleMatch = r.targetTitle?.toLowerCase().includes(q);
-        const statusMatch = r.status?.toLowerCase().includes(q) || (STATUS_LABELS[r.status] || "").toLowerCase().includes(q);
-        return idMatch || catMatch || titleMatch || statusMatch;
-      });
-    }
     const statusPriority: Record<string, number> = { Pending: 3, InReview: 2, Resolved: 1, Dismissed: 0 };
-    return [...list]
+    return [...safeReports]
       .sort((a, b) => {
         const pDiff = (statusPriority[b.status] ?? 0) - (statusPriority[a.status] ?? 0);
         if (pDiff !== 0) return pDiff;
         return (b.reportCount ?? 1) - (a.reportCount ?? 1);
       })
-      .slice(0, 5);
-  }, [safeReports, searchQuery]);
+      .slice(0, 3);
+  }, [safeReports]);
 
   // Tính toán dữ liệu xu hướng theo 7 ngày gần nhất từ các bản ghi thực tế
   const dailyTrendData = useMemo(() => {
@@ -356,24 +343,12 @@ export function ReportAnalyticsSection({
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  Top khiếu nại trong ngày
+                  Khiếu nại trong ngày
                 </h3>
               </div>
               <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
                 {topReports.length} khiếu nại
               </span>
-            </div>
-
-            {/* Ô tìm kiếm */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm theo mã vé, loại lỗi, nội dung..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] transition-colors"
-              />
             </div>
 
             {/* Danh sách top khiếu nại dạng thẻ con compact */}
@@ -386,13 +361,11 @@ export function ReportAnalyticsSection({
                   Chưa có báo cáo nào trong hệ thống
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  {searchQuery
-                    ? `Không tìm thấy báo cáo nào khớp với "${searchQuery}".`
-                    : "Hòm thư báo cáo hiện đang trống, chưa có khiếu nại phát sinh."}
+                  Hòm thư báo cáo hiện đang trống, chưa có khiếu nại phát sinh.
                 </p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+              <div className="space-y-2.5">
                 {topReports.map((r) => {
                   const label = CATEGORY_LABELS[r.category] || r.category;
                   const isPending = r.status === "Pending";
@@ -405,7 +378,7 @@ export function ReportAnalyticsSection({
                     <div
                       key={displayId}
                       className={cn(
-                        "rounded-xl border p-2.5 transition-all text-xs flex flex-col justify-between gap-1.5",
+                        "rounded-xl border p-3 transition-all text-xs flex flex-col justify-between gap-2",
                         isPending
                           ? "bg-rose-50/20 dark:bg-rose-950/15 border-rose-200/70 dark:border-rose-900/40"
                           : isInReview
@@ -434,7 +407,7 @@ export function ReportAnalyticsSection({
 
                         <Link
                           href={`/curator/reports?id=${displayId}`}
-                          className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#7da78c] hover:underline font-bold text-[11px] shrink-0"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
                           <span>Xử lý</span>
                           <ArrowRight className="w-3 h-3" />
