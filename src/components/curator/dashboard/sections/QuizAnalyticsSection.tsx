@@ -4,7 +4,6 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   HelpCircle,
-  Search,
   ArrowUpRight,
   ArrowRight,
   Inbox,
@@ -50,10 +49,7 @@ export function QuizAnalyticsSection({
   analytics,
   questions = [],
 }: QuizAnalyticsSectionProps) {
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [page, setPage] = useState<number>(1);
   const [isMounted, setIsMounted] = useState<boolean>(false);
-  const pageSize = 5;
 
   useEffect(() => {
     setIsMounted(true);
@@ -63,27 +59,14 @@ export function QuizAnalyticsSection({
     return Array.isArray(questions) ? questions : [];
   }, [questions]);
 
-  // Lọc câu hỏi theo từ khóa tìm kiếm
-  const filteredQuestions = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return safeQuestions;
-    return safeQuestions.filter((question) => {
-      const typeCode = question.questionTypeCode || (question as any).questionType || "";
-      const typeLabel = getQuestionTypeLabel(typeCode);
-      return (
-        (question.question || question.expression || (question as any).title)?.toLowerCase().includes(q) ||
-        typeCode.toLowerCase().includes(q) ||
-        typeLabel.toLowerCase().includes(q)
-      );
-    });
-  }, [safeQuestions, searchQuery]);
-
-  // Phân trang danh sách câu hỏi
-  const totalPages = Math.ceil(filteredQuestions.length / pageSize) || 1;
-  const paginatedQuestions = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filteredQuestions.slice(start, start + pageSize);
-  }, [filteredQuestions, page, pageSize]);
+  // Top 4 câu hỏi / từ vựng ở trạng thái Chờ thẩm định (Draft)
+  const topDraftQuestions = useMemo(() => {
+    const draftList = safeQuestions.filter(
+      (q) => Number(q.status) === 1 || q.status === "Draft" || !q.status
+    );
+    const list = draftList.length > 0 ? draftList : safeQuestions;
+    return list.slice(0, 4);
+  }, [safeQuestions]);
 
   // Dữ liệu biểu đồ vành khuyên (Donut Chart) tỷ lệ kiểm định
   const pieData = useMemo(() => {
@@ -357,27 +340,12 @@ export function QuizAnalyticsSection({
                 </h3>
               </div>
               <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                {filteredQuestions.length} câu hỏi nháp
+                {analytics.draftCount} chờ duyệt
               </span>
             </div>
 
-            {/* Ô tìm kiếm */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Tìm kiếm nội dung câu hỏi, dạng bài..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] transition-colors"
-              />
-            </div>
-
             {/* Danh sách câu hỏi dạng thẻ con compact */}
-            {filteredQuestions.length === 0 ? (
+            {topDraftQuestions.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center text-center p-3">
                 <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-2">
                   <Inbox className="w-4.5 h-4.5" />
@@ -386,14 +354,12 @@ export function QuizAnalyticsSection({
                   Không có câu hỏi nháp nào
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  {searchQuery
-                    ? `Không tìm thấy câu hỏi nào khớp với "${searchQuery}".`
-                    : "Tất cả câu hỏi trong ngân hàng đã được kiểm duyệt hoàn tất."}
+                  Tất cả câu hỏi trong ngân hàng đã được kiểm duyệt hoàn tất.
                 </p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
-                {paginatedQuestions.map((q) => (
+              <div className="space-y-2">
+                {topDraftQuestions.map((q) => (
                   <div
                     key={q.id}
                     className="rounded-xl border p-2.5 transition-all text-xs flex flex-col justify-between gap-1.5 bg-amber-50/20 dark:bg-amber-950/15 border-amber-200/70 dark:border-amber-900/40"
@@ -429,33 +395,6 @@ export function QuizAnalyticsSection({
               </div>
             )}
           </div>
-
-          {/* Phân trang Thẻ Phải */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80">
-              <span className="text-[11px] text-slate-400">
-                Trang {page} / {totalPages}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
-                >
-                  Trước
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
-                >
-                  Sau
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Nút Mở Ngân hàng câu hỏi ở đáy thẻ bên phải */}
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
