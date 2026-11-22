@@ -100,9 +100,6 @@ export function CuratorDashboardClient() {
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
             Thống kê số liệu kiểm định
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Mô hình 4 khối độc lập theo chuẩn Learner Analytics: Mỗi phần gồm một bên Thông số tổng hợp và một bên Dữ liệu chứng minh đối chiếu từ Database
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
