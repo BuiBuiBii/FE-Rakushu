@@ -44,6 +44,13 @@ import { profileApi, storageApi, getAccessToken } from "@/api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { toSlug } from "@/lib/slug";
+import {
+  DEFAULT_AVATAR_URL,
+  extractProfileAvatarKey,
+  extractProfileAvatarUrl,
+  resolveAvatarKeyForSave,
+  resolveAvatarSrc,
+} from "@/lib/avatar";
 
 function CreateProfileContent() {
   const router = useRouter();
@@ -57,7 +64,7 @@ function CreateProfileContent() {
   const [name, setName] = useState<string>("");
 
   // State thông tin hồ sơ tân thủ
-  const [avatarUrl, setAvatarUrl] = useState<string>(AVATAR_OPTIONS[0]);
+  const [avatarUrl, setAvatarUrl] = useState<string>(DEFAULT_AVATAR_URL);
   const [avatarKey, setAvatarKey] = useState<string>("");
   const [isUploadingAvatar, setIsUploadingAvatar] = useState<boolean>(false);
   const [selectedAvatarFile, setSelectedAvatarFile] = useState<File | null>(null);
@@ -190,9 +197,13 @@ function CreateProfileContent() {
           }
 
           // Nếu đã có thông tin sẵn từ API, đưa trực tiếp vào state
-          if (userProfile.profile?.avatar) {
-            setAvatarUrl(userProfile.profile.avatar);
-            setAvatarKey(userProfile.profile.avatar);
+          const existingAvatarUrl = extractProfileAvatarUrl(userProfile.profile);
+          const existingAvatarKey = extractProfileAvatarKey(userProfile.profile);
+          if (existingAvatarUrl) {
+            setAvatarUrl(existingAvatarUrl);
+            setAvatarKey(
+              existingAvatarKey || resolveAvatarKeyForSave(existingAvatarUrl)
+            );
           }
           if (userProfile.profile?.level?.id) {
             setSelectedLevelId(userProfile.profile.level.id);
@@ -341,10 +352,7 @@ function CreateProfileContent() {
       }
 
       if (!finalAvatarKey) {
-        finalAvatarKey =
-          avatarUrl && !avatarUrl.startsWith("data:") && !avatarUrl.startsWith("blob:")
-            ? avatarUrl
-            : "default_avatar";
+        finalAvatarKey = resolveAvatarKeyForSave(avatarUrl);
       }
 
       // Bước 4: Gọi API tạo hồ sơ với avatarKey lưu vào cơ sở dữ liệu Rakushu
@@ -531,11 +539,14 @@ function CreateProfileContent() {
             <div className="relative group">
               <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/40 bg-white dark:bg-slate-800 relative">
                 <img
-                  src={avatarUrl}
+                  src={resolveAvatarSrc(avatarUrl, true)}
                   alt={name || "Học viên"}
                   className="w-full h-full object-cover"
                   onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = AVATAR_OPTIONS[0];
+                    const img = e.currentTarget;
+                    if (!img.src.endsWith(DEFAULT_AVATAR_URL)) {
+                      img.src = DEFAULT_AVATAR_URL;
+                    }
                   }}
                 />
                 <button

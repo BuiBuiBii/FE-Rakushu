@@ -8,13 +8,12 @@ import { SidebarVipCard } from "./sidebar-vip-card";
 import { cn } from "@/lib/utils";
 import { profileApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
-
-function getInitials(name?: string): string {
-  if (!name) return "LO";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+import {
+  DEFAULT_AVATAR_URL,
+  extractProfileAvatarUrl,
+  isUsableAvatarUrl,
+  resolveAvatarSrc,
+} from "@/lib/avatar";
 
 export function Sidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
@@ -27,18 +26,17 @@ export function Sidebar() {
   } | null>(() => {
     if (typeof window !== "undefined") {
       try {
-        const customAvatar = localStorage.getItem("rakushu_custom_avatar");
         const cached = localStorage.getItem("rakushu_user_profile");
         if (cached) {
           const parsed = JSON.parse(cached);
-          if (customAvatar) parsed.avatarUrl = customAvatar;
-          return parsed;
-        }
-        if (customAvatar) {
+          const safeUrl = isUsableAvatarUrl(parsed?.avatarUrl, false)
+            ? parsed.avatarUrl
+            : DEFAULT_AVATAR_URL;
           return {
-            name: "Learner One",
-            level: "N5",
-            avatarUrl: customAvatar,
+            name: parsed?.name || "Learner One",
+            level: parsed?.level || "N5",
+            email: parsed?.email,
+            avatarUrl: safeUrl,
           };
         }
       } catch {}
@@ -54,26 +52,29 @@ export function Sidebar() {
         .getProfile<LearnerProfileResponse>()
         .then((res) => {
           if (!isMounted || !res) return;
-          const customAvatar =
-            typeof window !== "undefined" ? localStorage.getItem("rakushu_custom_avatar") : null;
+          // Luôn ưu tiên URL ảnh đại diện mới nhất từ backend (tránh dùng presigned URL cũ đã hết hạn trong localStorage)
+          const serverAvatarUrl = extractProfileAvatarUrl(res.profile);
+          const resolvedUrl = serverAvatarUrl || DEFAULT_AVATAR_URL;
           const data = {
             name: res.fullName || "Learner One",
             level: (res.profile?.level?.code as string) || "N5",
             email: res.email || "",
-            avatarUrl: customAvatar || (res.profile?.avatar as string) || "",
+            avatarUrl: resolvedUrl,
           };
           setUserProfile(data);
           try {
             localStorage.setItem("rakushu_user_profile", JSON.stringify(data));
+            localStorage.removeItem("rakushu_custom_avatar");
           } catch {}
         })
         .catch(() => {
-          if (!userProfile) {
-            setUserProfile({
+          setUserProfile((prev) =>
+            prev || {
               name: "Learner One",
               level: "N5",
-            });
-          }
+              avatarUrl: DEFAULT_AVATAR_URL,
+            }
+          );
         });
     };
 
@@ -82,25 +83,15 @@ export function Sidebar() {
     // Lắng nghe sự kiện cập nhật profile từ trang Profile hoặc các component khác
     const handleProfileUpdated = (e?: Event) => {
       const customEvent = e as CustomEvent<{ avatarUrl?: string; name?: string }>;
-      if (customEvent?.detail?.avatarUrl) {
+      const detailAvatar = customEvent?.detail?.avatarUrl;
+      if (detailAvatar !== undefined) {
+        const nextAvatarUrl = resolveAvatarSrc(detailAvatar, false);
         setUserProfile((prev) => ({
           name: customEvent.detail.name || prev?.name || "Learner One",
           level: prev?.level || "N5",
           email: prev?.email,
-          avatarUrl: customEvent.detail.avatarUrl,
+          avatarUrl: nextAvatarUrl,
         }));
-        return;
-      }
-
-      if (typeof window !== "undefined") {
-        const customAvatar = localStorage.getItem("rakushu_custom_avatar");
-        if (customAvatar) {
-          setUserProfile((prev) => ({
-            name: prev?.name || "Learner One",
-            level: prev?.level || "N5",
-            avatarUrl: customAvatar,
-          }));
-        }
       }
 
       fetchProfile();
@@ -180,15 +171,17 @@ export function Sidebar() {
             title={isCollapsed ? `${userProfile?.name || "Learner One"} (${userProfile?.level || "N5"})` : undefined}
           >
             <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-emerald-300 dark:ring-emerald-800/80 mx-0.5 overflow-hidden">
-              {userProfile?.avatarUrl ? (
-                <img
-                  src={userProfile.avatarUrl}
-                  alt={userProfile.name}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span>{getInitials(userProfile?.name)}</span>
-              )}
+              <img
+                src={resolveAvatarSrc(userProfile?.avatarUrl)}
+                alt={userProfile?.name || "Learner"}
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.src.endsWith(DEFAULT_AVATAR_URL)) {
+                    img.src = DEFAULT_AVATAR_URL;
+                  }
+                }}
+              />
             </div>
 
             <div

@@ -22,6 +22,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { UserProfile, JLPTLevel } from "@/types/profile";
+import { DEFAULT_AVATAR_URL, resolveAvatarSrc } from "@/lib/avatar";
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -144,6 +145,20 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
+  React.useEffect(() => {
+    if (!isOpen) return;
+    setName(profile.name);
+    setBio(profile.bio);
+    setCurrentLevel(profile.currentLevel || profile.jlptTarget || "N5");
+    setAvatar(resolveAvatarSrc(profile.avatar, false));
+    setInterests(
+      profile.interests || ["anime", "vlog", "culture", "news", "music"]
+    );
+    setUploadedFile(null);
+    setUploadedFileName(null);
+    setUploadError(null);
+  }, [isOpen, profile]);
+
   if (!isOpen) return null;
 
   const toggleInterest = (id: string) => {
@@ -195,7 +210,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   };
 
   const handleRemoveUploadedAvatar = () => {
-    setAvatar(profile.avatar || AVATAR_OPTIONS[0]);
+    setAvatar(resolveAvatarSrc(profile.avatar, false));
     setUploadedFile(null);
     setUploadedFileName(null);
     setUploadError(null);
@@ -318,11 +333,14 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                   <div className="flex items-center gap-3.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B8267] dark:hover:border-[#5B8267] transition-all">
                     <div className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-[#5B8267] shrink-0 bg-slate-100 dark:bg-slate-800 shadow-sm">
                       <img
-                        src={avatar}
+                        src={resolveAvatarSrc(avatar, true)}
                         alt="Avatar preview"
                         className="w-full h-full object-cover"
                         onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src = AVATAR_OPTIONS[0];
+                          const img = e.currentTarget;
+                          if (!img.src.endsWith(DEFAULT_AVATAR_URL)) {
+                            img.src = DEFAULT_AVATAR_URL;
+                          }
                         }}
                       />
                     </div>
@@ -372,7 +390,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       Hoặc chọn nhanh ảnh đại diện mẫu có sẵn:
                     </label>
                     <div className="flex items-center gap-3">
-                      {AVATAR_OPTIONS.map((imgUrl, idx) => (
+                      {[DEFAULT_AVATAR_URL, ...AVATAR_OPTIONS].map((imgUrl, idx) => (
                         <button
                           key={idx}
                           type="button"
@@ -382,14 +400,15 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                             setUploadedFileName(null);
                             setUploadError(null);
                           }}
-                          className={`relative w-11 h-11 rounded-full overflow-hidden border-2 transition-all ${
-                            avatar === imgUrl
+                          title={idx === 0 ? "Avatar mặc định" : `Ảnh mẫu ${idx}`}
+                          className={`relative w-11 h-11 rounded-full overflow-hidden border-2 transition-all cursor-pointer ${
+                            resolveAvatarSrc(avatar, true) === imgUrl
                               ? "border-[#5B8267] ring-2 ring-[#5B8267]/30 scale-105"
                               : "border-slate-200 hover:border-slate-300 opacity-70 hover:opacity-100"
                           }`}
                         >
                           <img src={imgUrl} alt="" className="w-full h-full object-cover" />
-                          {avatar === imgUrl && (
+                          {resolveAvatarSrc(avatar, true) === imgUrl && (
                             <div className="absolute inset-0 bg-[#5B8267]/30 flex items-center justify-center">
                               <Check className="w-4 h-4 text-white stroke-[3]" />
                             </div>

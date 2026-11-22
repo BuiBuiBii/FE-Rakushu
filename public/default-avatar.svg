@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none">
+  <defs>
+    <linearGradient id="rakushuAvatarBg" x1="16" y1="16" x2="144" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E7F0EA" />
+      <stop offset="100%" stop-color="#C8DDD0" />
+    </linearGradient>
+    <linearGradient id="rakushuAvatarFg" x1="48" y1="36" x2="112" y2="148" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5B8267" />
+      <stop offset="100%" stop-color="#43634D" />
+    </linearGradient>
+  </defs>
+  <rect width="160" height="160" rx="80" fill="url(#rakushuAvatarBg)" />
+  <circle cx="80" cy="60" r="26" fill="url(#rakushuAvatarFg)" />
+  <path
+    d="M34 140C37.5 113.5 56.5 96 80 96C103.5 96 122.5 113.5 126 140"
+    fill="url(#rakushuAvatarFg)"
+  />
+</svg>
