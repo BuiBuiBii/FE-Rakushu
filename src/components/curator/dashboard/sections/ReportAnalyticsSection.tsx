@@ -60,7 +60,7 @@ export function ReportAnalyticsSection({
     return Array.isArray(reports) ? reports : [];
   }, [reports]);
 
-  // Top các khiếu nại trong ngày (ưu tiên Chờ duyệt / Đang xem và lượt khiếu nại nhiều nhất)
+  // Top 3 khiếu nại trong ngày (ưu tiên Chờ duyệt / Đang xem và lượt khiếu nại nhiều nhất)
   const topReports = useMemo(() => {
     const statusPriority: Record<string, number> = { Pending: 3, InReview: 2, Resolved: 1, Dismissed: 0 };
     return [...safeReports]
@@ -69,7 +69,7 @@ export function ReportAnalyticsSection({
         if (pDiff !== 0) return pDiff;
         return (b.reportCount ?? 1) - (a.reportCount ?? 1);
       })
-      .slice(0, 5);
+      .slice(0, 3);
   }, [safeReports]);
 
   // Tính toán dữ liệu xu hướng theo 7 ngày gần nhất từ các bản ghi thực tế
@@ -343,7 +343,7 @@ export function ReportAnalyticsSection({
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  Top khiếu nại trong ngày
+                  Khiếu nại trong ngày
                 </h3>
               </div>
               <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
@@ -365,7 +365,7 @@ export function ReportAnalyticsSection({
                 </p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+              <div className="space-y-2.5">
                 {topReports.map((r) => {
                   const label = CATEGORY_LABELS[r.category] || r.category;
                   const isPending = r.status === "Pending";
@@ -378,7 +378,7 @@ export function ReportAnalyticsSection({
                     <div
                       key={displayId}
                       className={cn(
-                        "rounded-xl border p-2.5 transition-all text-xs flex flex-col justify-between gap-1.5",
+                        "rounded-xl border p-3 transition-all text-xs flex flex-col justify-between gap-2",
                         isPending
                           ? "bg-rose-50/20 dark:bg-rose-950/15 border-rose-200/70 dark:border-rose-900/40"
                           : isInReview
