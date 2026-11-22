@@ -4,14 +4,12 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   BookOpen,
-  Search,
   ArrowUpRight,
   ArrowRight,
   Inbox,
   BarChart3,
   CheckCircle2,
   Layers,
-  FolderTree,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -52,10 +50,7 @@ export function KnowledgeAnalyticsSection({
   analytics,
   collections = [],
 }: KnowledgeAnalyticsSectionProps) {
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [page, setPage] = useState<number>(1);
   const [isMounted, setIsMounted] = useState<boolean>(false);
-  const pageSize = 5;
 
   useEffect(() => {
     setIsMounted(true);
@@ -65,31 +60,10 @@ export function KnowledgeAnalyticsSection({
     return Array.isArray(collections) ? collections : [];
   }, [collections]);
 
-  // Lọc bộ sưu tập theo từ khóa tìm kiếm
-  const filteredCollections = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return safeCollections;
-    return safeCollections.filter((c) => {
-      const typeLabel = COLLECTION_TYPE_LABELS[c.collectionType] || "";
-      const scopeLabel = COLLECTION_SCOPE_LABELS[c.scope] || "";
-      return (
-        c.name?.toLowerCase().includes(q) ||
-        c.code?.toLowerCase().includes(q) ||
-        c.collectionType?.toLowerCase().includes(q) ||
-        typeLabel.toLowerCase().includes(q) ||
-        c.scope?.toLowerCase().includes(q) ||
-        scopeLabel.toLowerCase().includes(q) ||
-        c.description?.toLowerCase().includes(q)
-      );
-    });
-  }, [safeCollections, searchQuery]);
-
-  // Phân trang danh sách bộ sưu tập
-  const totalPages = Math.ceil(filteredCollections.length / pageSize) || 1;
-  const paginatedCollections = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filteredCollections.slice(start, start + pageSize);
-  }, [filteredCollections, page, pageSize]);
+  // Lấy top 4 bộ sưu tập gần nhất hiển thị gọn gàng
+  const topCollections = useMemo(() => {
+    return safeCollections.slice(0, 4);
+  }, [safeCollections]);
 
   // Dữ liệu biểu đồ cột phân bổ theo Kiểu nội dung của bộ sưu tập
   const typeChartData = useMemo(() => {
@@ -195,11 +169,11 @@ export function KnowledgeAnalyticsSection({
             {/* 1. Ba ô tóm tắt quy mô trực quan */}
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Bộ sưu tập Master</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Tổng số bộ sưu tập</span>
                 <span className="text-xl font-black font-mono text-purple-600 dark:text-purple-400 block my-0.5">
                   {analytics.totalCollections}
                 </span>
-                <span className="text-[11px] text-slate-400">bộ sưu tập</span>
+                <span className="text-[11px] text-slate-400">bộ tri thức & từ điển</span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
@@ -207,7 +181,7 @@ export function KnowledgeAnalyticsSection({
                 <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400 block my-0.5">
                   {analytics.activeCollectionsCount}
                 </span>
-                <span className="text-[11px] text-slate-400">khả dụng ({analytics.activePercentage}%)</span>
+                <span className="text-[11px] text-slate-400">sẵn sàng tra cứu học tập</span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
@@ -234,7 +208,7 @@ export function KnowledgeAnalyticsSection({
               </div>
 
               {/* Khung vẽ Recharts BarChart */}
-              <div className="w-full h-44 sm:h-48 pt-1">
+              <div className="w-full h-48 sm:h-56 pt-1">
                 {isMounted ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
@@ -266,6 +240,7 @@ export function KnowledgeAnalyticsSection({
                       />
 
                       <RechartsTooltip
+                        cursor={false}
                         content={({ active, payload }) => {
                           if (active && payload && payload.length) {
                             const item = payload[0].payload;
@@ -312,30 +287,6 @@ export function KnowledgeAnalyticsSection({
                 )}
               </div>
             </div>
-
-            {/* 3. Tóm tắt Phạm vi quản lý (Scope) */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                <FolderTree className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
-                <span>
-                  Phạm vi:{" "}
-                  <strong className="text-slate-900 dark:text-white font-bold">
-                    {analytics.scopeDistribution.domainCount} bộ Chuyên ngành
-                  </strong>{" "}
-                  •{" "}
-                  <strong className="text-slate-900 dark:text-white font-bold">
-                    {analytics.scopeDistribution.generalCount} bộ Phổ thông
-                  </strong>{" "}
-                  •{" "}
-                  <strong className="text-slate-900 dark:text-white font-bold">
-                    {analytics.scopeDistribution.franchiseCount} bộ Văn hóa
-                  </strong>
-                </span>
-              </div>
-              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-                {analytics.activePercentage}% khả dụng
-              </span>
-            </div>
           </div>
         </section>
 
@@ -352,28 +303,10 @@ export function KnowledgeAnalyticsSection({
                   Dữ liệu bộ sưu tập thực tế
                 </h3>
               </div>
-              <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                {filteredCollections.length} bộ sưu tập
-              </span>
-            </div>
-
-            {/* Ô tìm kiếm */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Tìm theo tên bộ sưu tập, kiểu nội dung, phạm vi..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] transition-colors"
-              />
             </div>
 
             {/* Danh sách bộ sưu tập dạng thẻ con compact */}
-            {filteredCollections.length === 0 ? (
+            {topCollections.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center text-center p-3">
                 <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-2">
                   <Inbox className="w-4.5 h-4.5" />
@@ -382,14 +315,12 @@ export function KnowledgeAnalyticsSection({
                   Không tìm thấy bộ sưu tập nào
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  {searchQuery
-                    ? `Không có kết quả khớp với "${searchQuery}".`
-                    : "Chưa có bộ sưu tập tri thức nào được khởi tạo."}
+                  Chưa có bộ sưu tập tri thức nào được khởi tạo.
                 </p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
-                {paginatedCollections.map((col) => (
+              <div className="space-y-2">
+                {topCollections.map((col) => (
                   <div
                     key={col.id}
                     className="rounded-xl border p-2.5 transition-all text-xs flex flex-col justify-between gap-1.5 bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70"
@@ -435,33 +366,6 @@ export function KnowledgeAnalyticsSection({
               </div>
             )}
           </div>
-
-          {/* Phân trang Thẻ Phải */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80">
-              <span className="text-[11px] text-slate-400">
-                Trang {page} / {totalPages}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
-                >
-                  Trước
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
-                >
-                  Sau
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Nút Mở Kho từ điển ở chân thẻ bên phải */}
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
