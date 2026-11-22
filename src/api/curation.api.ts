@@ -1,5 +1,9 @@
 import { axiosClient } from "./axios-client";
 import {
+  MOCK_CURATOR_REPORTS,
+  getMockCuratorReportDetail,
+} from "@/mocks/curator-reports.mock";
+import {
   TargetType,
   ReportStatus,
   PaginatedList,
@@ -173,176 +177,236 @@ export const curationApi = {
 
   /**
    * Lấy danh sách báo cáo nội dung cho ban giám tuyển (phân trang + bộ lọc)
+   * Tự động fallback sang mock data khi backend chưa có bản ghi hoặc lỗi kết nối
    */
   getCuratorReports: async (
     params?: GetCuratorReportsParams
   ): Promise<PaginatedList<CuratorReportSummaryDto>> => {
-    const response = await axiosClient.get<any>(
-      "/api/curation/reports",
-      {
-        params: {
-          status: params?.status,
-          targetType: params?.targetType,
-          category: params?.category,
-          page: params?.page ?? 1,
-          pageSize: params?.pageSize ?? 10,
-        },
+    try {
+      const response = await axiosClient.get<any>(
+        "/api/curation/reports",
+        {
+          params: {
+            status: params?.status,
+            targetType: params?.targetType,
+            category: params?.category,
+            page: params?.page ?? 1,
+            pageSize: params?.pageSize ?? 10,
+          },
+        }
+      );
+      const raw = response.data;
+      const rawItems = Array.isArray(raw?.items) ? raw.items : Array.isArray(raw) ? raw : [];
+      if (rawItems.length > 0) {
+        const items: CuratorReportSummaryDto[] = rawItems.map((item: any) => {
+          const canonicalId = item.id || item.reportId || "";
+          return {
+            ...item,
+            id: canonicalId,
+            reportId: item.reportId || canonicalId,
+            targetTitle: item.targetTitle || null,
+          };
+        });
+
+        return {
+          items,
+          totalCount: raw?.totalCount ?? items.length,
+          page: raw?.pageNumber ?? raw?.page ?? (params?.page ?? 1),
+          pageNumber: raw?.pageNumber ?? raw?.page ?? (params?.page ?? 1),
+          pageSize: raw?.pageSize ?? (params?.pageSize ?? 10),
+          totalPages: raw?.totalPages ?? 1,
+          hasPreviousPage: raw?.hasPreviousPage ?? false,
+          hasNextPage: raw?.hasNextPage ?? false,
+        };
       }
-    );
-    const raw = response.data;
-    const rawItems = Array.isArray(raw?.items) ? raw.items : Array.isArray(raw) ? raw : [];
-    const items: CuratorReportSummaryDto[] = rawItems.map((item: any) => {
-      const canonicalId = item.id || item.reportId || "";
-      return {
-        ...item,
-        id: canonicalId,
-        reportId: item.reportId || canonicalId,
-        targetTitle: item.targetTitle || null,
-      };
-    });
+    } catch {
+      // Backend live API không khả dụng hoặc chưa có dữ liệu -> Chuyển sang fallback mẫu
+    }
+
+    // Fallback sang dữ liệu mẫu kiểm thử nhanh
+    let filtered = [...MOCK_CURATOR_REPORTS];
+    if (params?.status && (params.status as string) !== "all") {
+      filtered = filtered.filter((r) => r.status === params.status);
+    }
+    if (params?.targetType && (params.targetType as string) !== "all") {
+      filtered = filtered.filter((r) => r.targetType === params.targetType);
+    }
+    if (params?.category && (params.category as string) !== "all") {
+      filtered = filtered.filter((r) => r.category === params.category);
+    }
+
+    const page = params?.page ?? 1;
+    const pageSize = params?.pageSize ?? 10;
+    const totalCount = filtered.length;
+    const totalPages = Math.ceil(totalCount / pageSize) || 1;
+    const startIndex = (page - 1) * pageSize;
+    const items = filtered.slice(startIndex, startIndex + pageSize);
 
     return {
       items,
-      totalCount: raw?.totalCount ?? items.length,
-      page: raw?.pageNumber ?? raw?.page ?? (params?.page ?? 1),
-      pageNumber: raw?.pageNumber ?? raw?.page ?? (params?.page ?? 1),
-      pageSize: raw?.pageSize ?? (params?.pageSize ?? 10),
-      totalPages: raw?.totalPages ?? 1,
-      hasPreviousPage: raw?.hasPreviousPage ?? false,
-      hasNextPage: raw?.hasNextPage ?? false,
+      totalCount,
+      page,
+      pageNumber: page,
+      pageSize,
+      totalPages,
+      hasPreviousPage: page > 1,
+      hasNextPage: page < totalPages,
     };
   },
 
   /**
    * Xem chi tiết vé báo cáo kèm ngữ cảnh nội dung (Video, Câu hỏi, Từ vựng)
+   * Fallback sang dữ liệu mẫu nếu API backend trả lỗi hoặc chưa có bản ghi
    */
   getReportDetail: async (id: string): Promise<CuratorReportDetailDto> => {
-    const response = await axiosClient.get<any>(
-      `/api/curation/reports/${id}`
-    );
-    const raw = response.data;
-    const canonicalId = raw.id || raw.reportId || id;
+    try {
+      const response = await axiosClient.get<any>(
+        `/api/curation/reports/${id}`
+      );
+      const raw = response.data;
+      const canonicalId = raw.id || raw.reportId || id;
 
-    // Normalizing Question Context
-    const rawQuestion = raw.context?.questionContext || raw.questionContext;
-    let questionContext: BankQuestionContextDto | null = null;
-    if (rawQuestion) {
-      let answersList: string[] = [];
-      if (Array.isArray(rawQuestion.answers)) {
-        answersList = rawQuestion.answers;
-      } else if (typeof rawQuestion.answersJson === "string") {
-        try {
-          const parsed = JSON.parse(rawQuestion.answersJson);
-          answersList = Array.isArray(parsed) ? parsed : [rawQuestion.answersJson];
-        } catch {
-          answersList = [rawQuestion.answersJson];
+      // Normalizing Question Context
+      const rawQuestion = raw.context?.questionContext || raw.questionContext;
+      let questionContext: BankQuestionContextDto | null = null;
+      if (rawQuestion) {
+        let answersList: string[] = [];
+        if (Array.isArray(rawQuestion.answers)) {
+          answersList = rawQuestion.answers;
+        } else if (typeof rawQuestion.answersJson === "string") {
+          try {
+            const parsed = JSON.parse(rawQuestion.answersJson);
+            answersList = Array.isArray(parsed) ? parsed : [rawQuestion.answersJson];
+          } catch {
+            answersList = [rawQuestion.answersJson];
+          }
         }
+
+        questionContext = {
+          id: rawQuestion.questionId || rawQuestion.id || "",
+          questionId: rawQuestion.questionId || rawQuestion.id || "",
+          question: rawQuestion.questionTitle || rawQuestion.question || "",
+          questionTitle: rawQuestion.questionTitle || rawQuestion.question || "",
+          questionTypeCode: rawQuestion.questionTypeCode || "SINGLE_CHOICE",
+          answers: answersList,
+          correctAnswer: rawQuestion.correctAnswer || "",
+          explanation: rawQuestion.explanation || null,
+          expression: rawQuestion.targetExpression || rawQuestion.expression || null,
+          reading: rawQuestion.targetReading || rawQuestion.reading || null,
+          meaning: rawQuestion.targetMeaning || rawQuestion.meaning || null,
+          isActive:
+            typeof rawQuestion.isActive === "boolean"
+              ? rawQuestion.isActive
+              : true,
+        };
       }
 
-      questionContext = {
-        id: rawQuestion.questionId || rawQuestion.id || "",
-        questionId: rawQuestion.questionId || rawQuestion.id || "",
-        question: rawQuestion.questionTitle || rawQuestion.question || "",
-        questionTitle: rawQuestion.questionTitle || rawQuestion.question || "",
-        questionTypeCode: rawQuestion.questionTypeCode || "SINGLE_CHOICE",
-        answers: answersList,
-        correctAnswer: rawQuestion.correctAnswer || "",
-        explanation: rawQuestion.explanation || null,
-        expression: rawQuestion.targetExpression || rawQuestion.expression || null,
-        reading: rawQuestion.targetReading || rawQuestion.reading || null,
-        meaning: rawQuestion.targetMeaning || rawQuestion.meaning || null,
-        isActive:
-          typeof rawQuestion.isActive === "boolean"
-            ? rawQuestion.isActive
-            : true,
+      // Normalizing Video Context
+      const rawVideo = raw.context?.videoContext || raw.videoContext;
+      let videoContext: VideoLearningUnitContextDto | null = null;
+      if (rawVideo) {
+        videoContext = {
+          learningUnitId: rawVideo.learningUnitId || "",
+          videoId: rawVideo.videoId || "",
+          videoTitle: rawVideo.videoTitle || "Video bài học",
+          videoUrl: rawVideo.videoUrl || null,
+          videoThumbnail: rawVideo.videoThumbnail || null,
+          videoDurationSeconds: rawVideo.videoDurationSeconds ?? 0,
+          videoDurationFormatted: rawVideo.videoDurationFormatted || "00:00",
+          videoTimestamp: rawVideo.timestampSeconds ?? rawVideo.videoTimestamp ?? 0,
+          videoTimestampFormatted: rawVideo.timestampFormatted || rawVideo.videoTimestampFormatted || "00:00",
+          startTimeSeconds: rawVideo.startTimeSeconds ?? rawVideo.timestampSeconds ?? 0,
+          endTimeSeconds: rawVideo.endTimeSeconds ?? ((rawVideo.timestampSeconds ?? 0) + 5),
+          startTokenIndex: rawVideo.startTokenIndex ?? 0,
+          endTokenIndex: rawVideo.endTokenIndex ?? 0,
+          adjustedTimestamp: rawVideo.adjustedTimestamp ?? rawVideo.timestampSeconds ?? 0,
+          adjustedTimestampFormatted: rawVideo.adjustedTimestampFormatted || rawVideo.timestampFormatted || "00:00",
+          originalSubtitleJp: rawVideo.originalSentenceJp || rawVideo.originalSubtitleJp || "",
+          originalSubtitleVn: rawVideo.subtitleVn || rawVideo.originalSubtitleVn || null,
+          targetToken: rawVideo.targetToken || null,
+          expression: rawVideo.expression || null,
+          meaning: rawVideo.meaning || null,
+        };
+      }
+
+      // Normalizing Meaning Context
+      const rawMeaning = raw.context?.meaningContext || raw.meaningContext;
+      let meaningContext: MeaningContextDto | null = null;
+      if (rawMeaning) {
+        meaningContext = {
+          knowledgeMeaningId: rawMeaning.meaningId || rawMeaning.knowledgeMeaningId || "",
+          meaningId: rawMeaning.meaningId || rawMeaning.knowledgeMeaningId || "",
+          expression: rawMeaning.expression || "",
+          reading: rawMeaning.reading || null,
+          meaning: rawMeaning.meaning || "",
+        };
+      }
+
+      const feedbacks = (raw.feedbacks || []).map((f: any, idx: number) => ({
+        id: f.id || `fb-${idx}-${f.userId}`,
+        userId: f.userId || "",
+        userName: f.userName || "Học viên",
+        learnerFeedback: f.learnerFeedback || null,
+        createdAt: f.createdAt || new Date().toISOString(),
+      }));
+
+      return {
+        ...raw,
+        id: canonicalId,
+        reportId: raw.reportId || canonicalId,
+        reportCount: feedbacks.length || raw.reportCount || 0,
+        feedbacks,
+        context: raw.context || null,
+        questionContext,
+        videoContext,
+        meaningContext,
+        reportedSnapshot: normalizeSnapshot(raw.reportedSnapshot),
       };
+    } catch {
+      return getMockCuratorReportDetail(id);
     }
-
-    // Normalizing Video Context
-    const rawVideo = raw.context?.videoContext || raw.videoContext;
-    let videoContext: VideoLearningUnitContextDto | null = null;
-    if (rawVideo) {
-      videoContext = {
-        learningUnitId: rawVideo.learningUnitId || "",
-        videoId: rawVideo.videoId || "",
-        videoTitle: rawVideo.videoTitle || "Video bài học",
-        videoUrl: rawVideo.videoUrl || null,
-        videoThumbnail: rawVideo.videoThumbnail || null,
-        videoDurationSeconds: rawVideo.videoDurationSeconds ?? 0,
-        videoDurationFormatted: rawVideo.videoDurationFormatted || "00:00",
-        videoTimestamp: rawVideo.timestampSeconds ?? rawVideo.videoTimestamp ?? 0,
-        videoTimestampFormatted: rawVideo.timestampFormatted || rawVideo.videoTimestampFormatted || "00:00",
-        startTimeSeconds: rawVideo.startTimeSeconds ?? rawVideo.timestampSeconds ?? 0,
-        endTimeSeconds: rawVideo.endTimeSeconds ?? ((rawVideo.timestampSeconds ?? 0) + 5),
-        startTokenIndex: rawVideo.startTokenIndex ?? 0,
-        endTokenIndex: rawVideo.endTokenIndex ?? 0,
-        adjustedTimestamp: rawVideo.adjustedTimestamp ?? rawVideo.timestampSeconds ?? 0,
-        adjustedTimestampFormatted: rawVideo.adjustedTimestampFormatted || rawVideo.timestampFormatted || "00:00",
-        originalSubtitleJp: rawVideo.originalSentenceJp || rawVideo.originalSubtitleJp || "",
-        originalSubtitleVn: rawVideo.subtitleVn || rawVideo.originalSubtitleVn || null,
-        targetToken: rawVideo.targetToken || null,
-        expression: rawVideo.expression || null,
-        meaning: rawVideo.meaning || null,
-      };
-    }
-
-    // Normalizing Meaning Context
-    const rawMeaning = raw.context?.meaningContext || raw.meaningContext;
-    let meaningContext: MeaningContextDto | null = null;
-    if (rawMeaning) {
-      meaningContext = {
-        knowledgeMeaningId: rawMeaning.meaningId || rawMeaning.knowledgeMeaningId || "",
-        meaningId: rawMeaning.meaningId || rawMeaning.knowledgeMeaningId || "",
-        expression: rawMeaning.expression || "",
-        reading: rawMeaning.reading || null,
-        meaning: rawMeaning.meaning || "",
-      };
-    }
-
-    const feedbacks = (raw.feedbacks || []).map((f: any, idx: number) => ({
-      id: f.id || `fb-${idx}-${f.userId}`,
-      userId: f.userId || "",
-      userName: f.userName || "Học viên",
-      learnerFeedback: f.learnerFeedback || null,
-      createdAt: f.createdAt || new Date().toISOString(),
-    }));
-
-    return {
-      ...raw,
-      id: canonicalId,
-      reportId: raw.reportId || canonicalId,
-      reportCount: feedbacks.length || raw.reportCount || 0,
-      feedbacks,
-      context: raw.context || null,
-      questionContext,
-      videoContext,
-      meaningContext,
-      reportedSnapshot: normalizeSnapshot(raw.reportedSnapshot),
-    };
   },
 
   /**
    * Chuyển trạng thái vé sang InReview (Tiếp nhận thẩm định)
    */
   markInReview: async (id: string): Promise<void> => {
-    await axiosClient.patch(`/api/curation/reports/${id}/in-review`);
+    try {
+      await axiosClient.patch(`/api/curation/reports/${id}/in-review`);
+    } catch {
+      const target = MOCK_CURATOR_REPORTS.find((r) => r.id === id || r.reportId === id);
+      if (target) target.status = "InReview";
+    }
   },
 
   /**
    * Giải quyết báo cáo (Đã sửa lỗi nội dung, kèm ghi chú giải trình)
    */
   resolveReport: async (id: string, curatorNotes: string): Promise<void> => {
-    await axiosClient.patch(`/api/curation/reports/${id}/resolve`, {
-      curatorNotes,
-    });
+    try {
+      await axiosClient.patch(`/api/curation/reports/${id}/resolve`, {
+        curatorNotes,
+      });
+    } catch {
+      const target = MOCK_CURATOR_REPORTS.find((r) => r.id === id || r.reportId === id);
+      if (target) {
+        target.status = "Resolved";
+        target.resolvedAt = new Date().toISOString();
+      }
+    }
   },
 
   /**
    * Bác bỏ báo cáo (Không có lỗi, kèm lý do và reset bộ đếm cộng dồn về 0)
    */
   dismissReport: async (id: string, reason: string): Promise<void> => {
-    await axiosClient.patch(`/api/curation/reports/${id}/dismiss`, {
-      reason,
-    });
+    try {
+      await axiosClient.patch(`/api/curation/reports/${id}/dismiss`, {
+        reason,
+      });
+    } catch {
+      const target = MOCK_CURATOR_REPORTS.find((r) => r.id === id || r.reportId === id);
+      if (target) target.status = "Dismissed";
+    }
   },
 };

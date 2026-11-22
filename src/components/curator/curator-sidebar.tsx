@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -49,7 +49,24 @@ export function CuratorSidebar() {
   // Khi hover hoặc khi người dùng chủ động ghim (pin) mở
   const isExpanded = isPinned || isHovered;
 
-  const navItems = [
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const handleSidebarWheel = (e: React.WheelEvent) => {
+    if (!scrollContainerRef.current) return;
+    if (!scrollContainerRef.current.contains(e.target as Node)) {
+      scrollContainerRef.current.scrollTop += e.deltaY;
+    }
+  };
+
+  const navItems: Array<{
+    id: string;
+    label: string;
+    shortLabel: string;
+    href: string;
+    icon: any;
+    badge?: string;
+    isActive: boolean;
+  }> = [
     {
       id: "videos",
       label: "Video & Phụ đề",
@@ -90,7 +107,6 @@ export function CuratorSidebar() {
       shortLabel: "Báo cáo",
       href: "/curator/reports",
       icon: MessageSquareQuote,
-      badge: "4",
       isActive: pathname.startsWith("/curator/reports"),
     },
     {
@@ -107,7 +123,6 @@ export function CuratorSidebar() {
       shortLabel: "Tri thức",
       href: "/curator/knowledge",
       icon: BookOpen,
-      badge: "28",
       isActive:
         pathname.startsWith("/curator/knowledge") ||
         pathname.startsWith("/curator/oov-queue") ||
@@ -149,9 +164,9 @@ export function CuratorSidebar() {
       id: "analytics",
       label: "Thống kê số liệu",
       shortLabel: "Thống kê",
-      href: "/curator",
+      href: "/curator/dashboard",
       icon: BarChart3,
-      isActive: pathname === "/curator",
+      isActive: pathname === "/curator" || pathname.startsWith("/curator/dashboard"),
     },
   ];
 
@@ -176,6 +191,7 @@ export function CuratorSidebar() {
       <aside
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
+        onWheel={handleSidebarWheel}
         className={cn(
           "fixed top-0 left-0 h-screen flex flex-col justify-between bg-white dark:bg-[#0e161e] border-r border-slate-200/90 dark:border-slate-800/80 transition-[width,box-shadow] duration-300 ease-out z-50 overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden px-[18px] py-3.5",
           isExpanded
@@ -183,41 +199,45 @@ export function CuratorSidebar() {
             : "w-20 shadow-none -translate-x-full md:translate-x-0"
         )}
       >
-        <div className="flex flex-col w-full">
-          {/* Header: Logo + Role Badge */}
-          <div className="flex items-center w-full h-11 mb-2">
-            {/* Logo: Bấm để mở rộng & ghim / thu gọn */}
-            <button
-              type="button"
-              onClick={togglePin}
-              className="w-11 h-11 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0 p-0.5"
-              title={isPinned ? "Thu gọn thanh điều hướng" : "Mở rộng & ghim thanh điều hướng"}
-              aria-label="Thanh điều hướng"
-            >
-              <LogoIcon className="w-10 h-10" />
-            </button>
+        {/* Header: Logo + Role Badge (Cố định ở đỉnh sidebar) */}
+        <div className="flex items-center w-full h-11 mb-2 shrink-0">
+          {/* Logo: Bấm để mở rộng & ghim / thu gọn */}
+          <button
+            type="button"
+            onClick={togglePin}
+            className="w-11 h-11 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0 p-0.5"
+            title={isPinned ? "Thu gọn thanh điều hướng" : "Mở rộng & ghim thanh điều hướng"}
+            aria-label="Thanh điều hướng"
+          >
+            <LogoIcon className="w-10 h-10" />
+          </button>
 
-            {/* Brand Title & Role Badge (Trượt mở mượt mà, không rớt dòng) */}
-            <div
-              className={cn(
-                "flex flex-col whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
-                isExpanded
-                  ? "opacity-100 max-w-[200px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
-                  : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
-              )}
-            >
-              <span className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug truncate">
-                Rakushu Curator
+          {/* Brand Title & Role Badge (Trượt mở mượt mà, không rớt dòng) */}
+          <div
+            className={cn(
+              "flex flex-col whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
+              isExpanded
+                ? "opacity-100 max-w-[200px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
+                : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
+            )}
+          >
+            <span className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug truncate">
+              Rakushu Curator
+            </span>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 dark:bg-[#5B8267]/20 text-[#3d654a] dark:text-[#7da78c] border border-[#5B8267]/25 dark:border-[#5B8267]/30 whitespace-nowrap shrink-0">
+                <ShieldCheck className="w-2.5 h-2.5" />
+                Chuyên viên ngôn ngữ
               </span>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 dark:bg-[#5B8267]/20 text-[#3d654a] dark:text-[#7da78c] border border-[#5B8267]/25 dark:border-[#5B8267]/30 whitespace-nowrap shrink-0">
-                  <ShieldCheck className="w-2.5 h-2.5" />
-                  Chuyên viên ngôn ngữ
-                </span>
-              </div>
             </div>
           </div>
+        </div>
 
+        {/* Scrollable Navigation Area (Cuộn mượt mà bằng con lăn chuột, ẩn thanh cuộn) */}
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden flex flex-col"
+        >
           {/* Section Label (Chỉ hiện khi mở rộng, không rớt dòng) */}
           <div
             className={cn(
@@ -233,7 +253,7 @@ export function CuratorSidebar() {
           </div>
 
           {/* Navigation List (Cố định vị trí Icon, chữ lướt ra mượt mà) */}
-          <nav className="w-full flex flex-col gap-1.5 mt-1">
+          <nav className="w-full flex flex-col gap-1.5 mt-1 pb-2">
             {navItems.map((item) => {
               const Icon = item.icon;
 
@@ -291,8 +311,8 @@ export function CuratorSidebar() {
           </nav>
         </div>
 
-        {/* Footer Area: Curator Info & Return to learner app */}
-        <div className="w-full pt-4 border-t border-slate-200 dark:border-slate-800/80 flex flex-col gap-2.5 pb-1">
+        {/* Footer Area: Curator Info & Return to learner app (Cố định ở đáy sidebar, không bị che) */}
+        <div className="w-full pt-3 border-t border-slate-200 dark:border-slate-800/80 flex flex-col gap-2.5 pb-1 mt-auto shrink-0">
           {/* Đăng xuất khỏi phân hệ Curator */}
           <button
             type="button"

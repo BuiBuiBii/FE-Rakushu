@@ -5,9 +5,11 @@ import { getMockLearnerAnalytics } from "@/mocks/learner-analytics.mock";
 import {
   ActiveSubscriptionDto,
   AnalyticsPeriodDays,
+  KnowledgeUnitType,
   LearnerAnalyticsBundle,
   LearnerDashboardDto,
   LearnerProfileGoalDto,
+  ProficiencyLevelCode,
   RecentFlashcardSessionDto,
   RecentQuizAttemptDto,
   SrsMetricsDto,
@@ -139,6 +141,42 @@ export const learnerAnalyticsService = {
         console.warn("Không thể tải gói cước thời gian thực từ /api/subscriptions/me:", err);
       }
 
+      // 4. Đồng bộ Độ phủ kiến thức với Trang chi tiết (/statistics/coverage)
+      try {
+        const coverageStats = await srsApi.getCoverageStatistics();
+        if (coverageStats && Array.isArray(coverageStats.byLevel) && Array.isArray(coverageStats.byType)) {
+          const levelNameMap: Record<string, string> = {
+            N5: "Sơ cấp N5",
+            N4: "Sơ trung cấp N4",
+            N3: "Trung cấp N3",
+            N2: "Trung cao cấp N2",
+            N1: "Cao cấp N1",
+          };
+          mockBundle.dashboard.knowledgeCoverage = {
+            byProficiencyLevel: coverageStats.byLevel.map((lvl) => ({
+              levelCode: lvl.level as ProficiencyLevelCode,
+              levelName: levelNameMap[lvl.level] || lvl.level,
+              savedCount: lvl.totalSaved,
+              masteredCount: lvl.masteredCount,
+              masteryRate: lvl.masteryRate,
+            })),
+            byKnowledgeType: coverageStats.byType.map((t) => ({
+              knowledgeType: t.type as KnowledgeUnitType,
+              savedCount: t.totalSaved,
+              masteredCount: t.masteredCount,
+            })),
+            matrix: (coverageStats.matrix ?? []).map((c) => ({
+              levelCode: c.jlptLevel as ProficiencyLevelCode,
+              knowledgeType: c.knowledgeType as KnowledgeUnitType,
+              savedCount: c.totalSaved,
+              masteredCount: c.masteredCount,
+            })),
+          };
+        }
+      } catch (err) {
+        console.warn("Không thể đồng bộ độ phủ kiến thức:", err);
+      }
+
       return mockBundle;
     }
 
@@ -200,6 +238,42 @@ export const learnerAnalyticsService = {
       createdAt: s.createdAt,
       completedAt: s.completedAt ?? null,
     }));
+
+    // Đồng bộ Độ phủ kiến thức với Trang chi tiết (/statistics/coverage)
+    try {
+      const coverageStats = await srsApi.getCoverageStatistics();
+      if (coverageStats && Array.isArray(coverageStats.byLevel) && Array.isArray(coverageStats.byType) && dashboardRes) {
+        const levelNameMap: Record<string, string> = {
+          N5: "Sơ cấp N5",
+          N4: "Sơ trung cấp N4",
+          N3: "Trung cấp N3",
+          N2: "Trung cao cấp N2",
+          N1: "Cao cấp N1",
+        };
+        dashboardRes.knowledgeCoverage = {
+          byProficiencyLevel: coverageStats.byLevel.map((lvl) => ({
+            levelCode: lvl.level as ProficiencyLevelCode,
+            levelName: levelNameMap[lvl.level] || lvl.level,
+            savedCount: lvl.totalSaved,
+            masteredCount: lvl.masteredCount,
+            masteryRate: lvl.masteryRate,
+          })),
+          byKnowledgeType: coverageStats.byType.map((t) => ({
+            knowledgeType: t.type as KnowledgeUnitType,
+            savedCount: t.totalSaved,
+            masteredCount: t.masteredCount,
+          })),
+          matrix: (coverageStats.matrix ?? []).map((c) => ({
+            levelCode: c.jlptLevel as ProficiencyLevelCode,
+            knowledgeType: c.knowledgeType as KnowledgeUnitType,
+            savedCount: c.totalSaved,
+            masteredCount: c.masteredCount,
+          })),
+        };
+      }
+    } catch {
+      // Giữ nguyên fallback nếu có lỗi
+    }
 
     return {
       srsMetrics,

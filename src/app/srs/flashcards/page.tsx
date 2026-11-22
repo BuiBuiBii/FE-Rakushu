@@ -1544,7 +1544,7 @@ function SrsFlashcardsContent() {
       {/* 0. Top Bar: Back to SRS Hub, Countdown Timer, Submit & Mode Switch */}
       <header className="w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 z-20 shrink-0">
         <div className="w-full px-2.5 sm:px-4 lg:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
             <Link
               href="/srs"
               onClick={(e) => {
@@ -1553,13 +1553,14 @@ function SrsFlashcardsContent() {
                   setShowCancelModal(true);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Trung tâm Ôn tập SRS</span>
+              <span className="hidden sm:inline">Trung tâm Ôn tập SRS</span>
+              <span className="sm:hidden">SRS Hub</span>
             </Link>
-            <span className="text-slate-300 dark:text-slate-700">|</span>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
+            <span className="hidden sm:inline text-xs font-semibold text-slate-500 dark:text-slate-400">
               Immersion Flashcard Studio
             </span>
 
@@ -1684,8 +1685,9 @@ function SrsFlashcardsContent() {
         </div>
       ) : (
         <main className="flex-1 min-h-0 w-full px-2.5 sm:px-4 lg:px-4 py-2 sm:py-2.5 flex flex-col lg:flex-row gap-3 overflow-y-auto lg:overflow-hidden">
-          {/* Left Column: Cards Sidebar */}
+          {/* Left Column: Cards Sidebar (order-2 on mobile, order-1 on desktop) */}
           <FlashcardDeckSidebar
+            className="order-2 lg:order-1"
             cards={filteredCards}
             selectedCardId={currentCard?.id || ""}
             onSelectCard={handleSelectCard}
@@ -1694,8 +1696,8 @@ function SrsFlashcardsContent() {
             completedCount={completedCount}
           />
 
-          {/* Center & Right Columns: Immersion Studio + Context Video Collection */}
-          <div className="flex-1 min-w-0 lg:h-full flex flex-col overflow-visible lg:overflow-hidden gap-2">
+          {/* Center & Right Columns: Immersion Studio + Context Video Collection (order-1 on mobile, order-2 on desktop) */}
+          <div className="order-1 lg:order-2 flex-1 min-w-0 lg:h-full flex flex-col overflow-visible lg:overflow-hidden gap-2">
             {sessionLoadNotice && (
               <div className="shrink-0 px-3.5 py-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
                 <span>{sessionLoadNotice}</span>

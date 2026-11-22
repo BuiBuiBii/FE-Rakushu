@@ -3000,9 +3000,9 @@ function SrsQuizContent() {
         <div className="flex-1 min-h-0 flex flex-col pb-2 lg:pb-0">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4.5 items-stretch flex-1 min-h-0 h-full">
             {/* CỘT TRÁI (Left Column - 5 cols): TIẾN ĐỘ CÂU HỎI & HÀNH ĐỘNG */}
-            <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-3 sm:space-y-3.5 self-stretch shrink-0 justify-start">
+            <div className="order-2 lg:order-1 lg:col-span-5 xl:col-span-5 flex flex-col gap-3 sm:gap-3.5 self-stretch shrink-0 justify-start">
               {/* Question Progress Tracker Card (Bảng câu hỏi) */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-4.5 shadow-2xs space-y-3 shrink-0">
+              <div className="order-2 lg:order-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-4.5 shadow-2xs space-y-3 shrink-0">
                 <div className="flex items-center justify-between pb-0.5">
                   <div>
                     <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -3094,7 +3094,7 @@ function SrsQuizContent() {
               </div>
 
               {/* Action Button: Chuyển câu / Nộp bài */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-2xs space-y-2 shrink-0">
+              <div className="order-1 lg:order-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-2xs space-y-2 shrink-0">
                 {!isLastQuestion ? (
                   <button
                     type="button"
@@ -3145,8 +3145,8 @@ function SrsQuizContent() {
                 </div>
               </div>
 
-              {/* Keyboard Shortcuts Guide (Thu nhỏ gọn gàng) */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-2.5 sm:p-3 shadow-2xs text-xs text-slate-500 dark:text-slate-400 space-y-2 shrink-0">
+              {/* Keyboard Shortcuts Guide (Thu nhỏ gọn gàng, ẩn trên mobile nhỏ vì dùng màn hình cảm ứng) */}
+              <div className="order-3 lg:order-3 hidden sm:block rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-2.5 sm:p-3 shadow-2xs text-xs text-slate-500 dark:text-slate-400 space-y-2 shrink-0">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-700 dark:text-slate-200 text-[10.5px] uppercase tracking-wider flex items-center gap-1.5">
                     <Keyboard className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -3174,7 +3174,7 @@ function SrsQuizContent() {
             </div>
 
             {/* CỘT PHẢI (Right Column - 7 cols): NỘI DUNG CÂU HỎI TRẮC NGHIỆM HOẶC THÔNG BÁO TỪ CHỜ BIÊN SOẠN */}
-            <div className="lg:col-span-7 xl:col-span-7 flex flex-col min-h-0 h-full self-stretch">
+            <div className="order-1 lg:order-2 lg:col-span-7 xl:col-span-7 flex flex-col min-h-0 h-full self-stretch">
               {currentQuestion.isSkipped ? (
                 <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-2xs flex flex-col items-center text-center justify-center space-y-5 h-full min-h-0 animate-in fade-in duration-200">
                   <div className="space-y-2 max-w-md">

@@ -10,7 +10,6 @@ import {
   BookOpen,
   CheckCircle2,
   Sparkles,
-  TrendingUp,
   RefreshCw,
   Layers,
   AlertTriangle,
@@ -206,9 +205,6 @@ function KnowledgeCoverageContent() {
             </span>
             <span>Chi tiết độ phủ kiến thức & Sổ từ cá nhân</span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Theo dõi phân bổ và tỷ lệ làm chủ toàn diện theo ma trận 5 cấp độ JLPT & 5 phân loại kiến thức
-          </p>
         </div>
 
         <button
@@ -242,75 +238,6 @@ function KnowledgeCoverageContent() {
           </button>
         </div>
       )}
-
-      {/* KPI Cards Row (3 Thẻ chỉ số chuẩn DB - thiết kế tinh gọn) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-3.5">
-        {/* KPI 1: Tổng từ đã lưu */}
-        <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <BookOpen className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
-              Đơn vị kiến thức đã lưu
-            </p>
-            <div className="text-xl sm:text-2xl font-black text-[#2D3436] dark:text-white tabular-nums leading-tight mt-0.5">
-              {isLoading ? (
-                <div className="h-6 w-14 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
-              ) : (
-                coverageData?.totalSaved ?? 0
-              )}
-            </div>
-            <p className="text-[10.5px] text-slate-400 truncate mt-0.5">
-              Từ vựng, ngữ pháp & thuật ngữ
-            </p>
-          </div>
-        </div>
-
-        {/* KPI 2: Số từ đã thành thạo */}
-        <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
-              Đã thành thạo bền vững
-            </p>
-            <div className="text-xl sm:text-2xl font-black text-[#5B8267] dark:text-emerald-400 tabular-nums leading-tight mt-0.5">
-              {isLoading ? (
-                <div className="h-6 w-14 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
-              ) : (
-                coverageData?.totalMastered ?? 0
-              )}
-            </div>
-            <p className="text-[10.5px] text-slate-400 truncate mt-0.5">
-              Chu kỳ ôn tập SM-2 ≥ 21 ngày
-            </p>
-          </div>
-        </div>
-
-        {/* KPI 3: Tỉ lệ độ phủ thành thạo */}
-        <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
-              Tỷ lệ thành thạo toàn diện
-            </p>
-            <div className="text-xl sm:text-2xl font-black text-[#2D3436] dark:text-white tabular-nums leading-tight mt-0.5">
-              {isLoading ? (
-                <div className="h-6 w-14 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse" />
-              ) : (
-                `${coverageData?.overallMasteryRate ?? 0}%`
-              )}
-            </div>
-            <p className="text-[10.5px] text-slate-400 truncate mt-0.5">
-              Tỷ trọng đơn vị thành thạo trên tổng lưu
-            </p>
-          </div>
-        </div>
-      </div>
 
       {/* Biểu đồ Cột Phân Tầng Độ Phủ Kiến Thức (Lựa chọn chính thức) */}
       <CoverageStackedChart

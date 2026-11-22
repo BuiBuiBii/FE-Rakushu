@@ -45,7 +45,7 @@ interface SrsWordBentoGridProps {
   onPracticeFlashcard?: (word: SavedSrsWord) => void;
   onPracticeQuiz?: (word: SavedSrsWord) => void;
   onOpenDetail?: (word: SavedSrsWord) => void;
-  sortBy?: "saved" | "due" | "leech" | "alphabetical";
+  sortBy?: "saved" | "due" | "leech" | "mastered" | "alphabetical";
   sortOrder?: "asc" | "desc";
   onToggleSortOrder?: () => void;
   sortCycleOrder?: "asc" | "desc";
@@ -337,9 +337,11 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   const dynamicSortLabel = useMemo(() => {
     switch (currentSortBy) {
       case "due":
-        return `Sắp xếp: ${currentSortOrder === "asc" ? "Gấp → Xa" : "Xa → Gấp"}`;
+        return `Sắp xếp: ${currentSortOrder === "asc" ? "Quá hạn → Tới hạn" : "Tới hạn → Quá hạn"}`;
       case "leech":
-        return `Sắp xếp: ${currentSortOrder === "desc" ? "Khó → Dễ" : "Dễ → Khó"}`;
+        return `Sắp xếp: ${currentSortOrder === "desc" ? "Sai nhiều → Ít" : "Sai ít → Nhiều"}`;
+      case "mastered":
+        return `Sắp xếp: ${currentSortOrder === "desc" ? "Thành thạo: Cao → Thấp" : "Thành thạo: Thấp → Cao"}`;
       case "alphabetical":
         return `Sắp xếp: ${currentSortOrder === "asc" ? "A → Z" : "Z → A"}`;
       case "saved":
@@ -374,7 +376,7 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   }, [words, currentPage, pageSize]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 flex-1 flex flex-col justify-between">
       {/* Thanh Điều Khiển & Chú Thích Nhẹ Nhàng */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 text-xs">
         <div className="flex items-center gap-3 flex-wrap text-[11px] font-semibold text-slate-600 dark:text-slate-300">
@@ -454,7 +456,7 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
 
       {/* THANH PHÂN TRANG (MẶC ĐỊNH 8 THẺ / TRANG, CÓ THỂ CHỌN HIỂN THỊ NHIỀU HƠN) */}
       {words.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 px-1 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800/80 px-1 text-xs text-slate-500 dark:text-slate-400 mt-auto">
           <span>
             Đang hiển thị{" "}
             <strong className="text-slate-800 dark:text-slate-200">

@@ -20,6 +20,7 @@ const quizChartConfig: ChartConfig = {
 interface QuizAggregateStats {
   completedAttempts: number;
   totalQuestions: number;
+  totalAnswered: number;
   totalCorrect: number;
   totalIncorrect: number;
   totalUnanswered: number;
@@ -35,6 +36,7 @@ export function SrsHistoryQuizChart({ attempts: propAttempts }: SrsHistoryQuizCh
   const [stats, setStats] = useState<QuizAggregateStats>({
     completedAttempts: 0,
     totalQuestions: 0,
+    totalAnswered: 0,
     totalCorrect: 0,
     totalIncorrect: 0,
     totalUnanswered: 0,
@@ -102,6 +104,7 @@ export function SrsHistoryQuizChart({ attempts: propAttempts }: SrsHistoryQuizCh
         setStats({
           completedAttempts: completedCount,
           totalQuestions: totalQ,
+          totalAnswered: totalA,
           totalCorrect: totalC,
           totalIncorrect: incorrect,
           totalUnanswered: unanswered,
@@ -141,6 +144,7 @@ export function SrsHistoryQuizChart({ attempts: propAttempts }: SrsHistoryQuizCh
           setStats({
             completedAttempts: quizSummary.totalCompletedAttempts,
             totalQuestions: estimatedQuestions,
+            totalAnswered: estimatedQuestions,
             totalCorrect: Math.round((estimatedQuestions * avg) / 100),
             totalIncorrect: Math.round((estimatedQuestions * (100 - avg)) / 100),
             totalUnanswered: 0,
@@ -195,6 +199,12 @@ export function SrsHistoryQuizChart({ attempts: propAttempts }: SrsHistoryQuizCh
 
   const totalQuestions = stats.totalQuestions;
   const safeTotal = Math.max(totalQuestions, 1);
+  const displayTotalQuestions =
+    stats.totalQuestions > 0
+      ? stats.totalQuestions
+      : stats.totalAnswered > 0
+      ? stats.totalAnswered
+      : stats.completedAttempts;
 
   // Hiển thị vòng tròn mờ nhẹ nếu chưa có câu hỏi nào để tránh pie chart rỗng hoàn toàn
   const chartData = useMemo(() => {
@@ -234,9 +244,9 @@ export function SrsHistoryQuizChart({ attempts: propAttempts }: SrsHistoryQuizCh
               Phân bổ kết quả Quiz
             </h2>
             <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-              {stats.completedAttempts > 0
-                ? `Thống kê ${stats.completedAttempts} lượt hoàn thành`
-                : "Chưa có lượt làm bài nào"}
+              {displayTotalQuestions > 0
+                ? `Thống kê ${displayTotalQuestions} câu đã làm`
+                : "Chưa có câu hỏi nào"}
             </p>
           </div>
         </div>
@@ -244,7 +254,7 @@ export function SrsHistoryQuizChart({ attempts: propAttempts }: SrsHistoryQuizCh
 
       {/* Donut Chart & Legend */}
       <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 pt-0.5">
-        {/* Donut Chart with center average score */}
+        {/* Donut Chart with center total questions */}
         <div className="sm:col-span-5 relative h-[100px] flex items-center justify-center">
           <ChartContainer config={quizChartConfig} className="h-full w-full pointer-events-none">
             <PieChart>
@@ -267,10 +277,10 @@ export function SrsHistoryQuizChart({ attempts: propAttempts }: SrsHistoryQuizCh
           </ChartContainer>
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
             <span className="text-sm sm:text-base font-black tabular-nums text-slate-900 dark:text-white leading-none">
-              {stats.averageScore}%
+              {displayTotalQuestions}
             </span>
             <span className="text-[9px] font-semibold text-slate-400 mt-0.5">
-              Điểm TB
+              câu đã làm
             </span>
           </div>
         </div>

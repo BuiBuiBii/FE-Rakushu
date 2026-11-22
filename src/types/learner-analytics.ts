@@ -105,9 +105,17 @@ export interface KnowledgeTypeCoverageDto {
   masteredCount: number;
 }
 
+export interface KnowledgeMatrixCellDto {
+  levelCode: ProficiencyLevelCode;
+  knowledgeType: KnowledgeUnitType;
+  savedCount: number;
+  masteredCount: number;
+}
+
 export interface LearnerKnowledgeCoverageDto {
   byProficiencyLevel: ProficiencyLevelCoverageDto[];
   byKnowledgeType: KnowledgeTypeCoverageDto[];
+  matrix?: KnowledgeMatrixCellDto[];
 }
 
 export interface QuizModeSummaryDto {
