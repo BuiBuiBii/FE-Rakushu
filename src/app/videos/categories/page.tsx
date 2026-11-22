@@ -19,11 +19,11 @@ interface CategoryLocalization {
 
 /**
  * Bảng dịch chuẩn tiếng Việt và phân loại Thể loại theo yêu cầu nghiệp vụ
- * - Các chủ đề chính (nhiều video): Học tập, Giải trí, Kinh doanh, Văn hóa
- * - Các chủ đề ít video (nhóm Khác): Sức khỏe, Khoa học, Du lịch
+ * - 2 Chủ đề chính nhiều từ/bài học nhất: Học tập & Phát triển, Kinh doanh & Tài chính
+ * - Các chủ đề khác (nhóm Khác): Giải trí, Văn hóa, Sức khỏe, Khoa học, Du lịch
  */
 const CATEGORY_LOCALIZATION_MAP: Record<string, CategoryLocalization> = {
-  // 1. Learning & Development / 学習と開発 -> Học tập & Phát triển
+  // 1. Learning & Development / 学習と開発 -> Học tập & Phát triển (Chủ đề chính 1)
   "learning & development": {
     name: "Học tập & Phát triển",
     japaneseName: "学習と開発",
@@ -37,21 +37,7 @@ const CATEGORY_LOCALIZATION_MAP: Record<string, CategoryLocalization> = {
     isMinor: false,
   },
 
-  // 2. Entertainment & Media / エンターテイメントとメディア -> Giải trí & Truyền thông
-  "entertainment & media": {
-    name: "Giải trí & Truyền thông",
-    japaneseName: "エンターテイメントとメディア",
-    icon: "🎬",
-    isMinor: false,
-  },
-  "entertainment-media": {
-    name: "Giải trí & Truyền thông",
-    japaneseName: "エンターテイメントとメディア",
-    icon: "🎬",
-    isMinor: false,
-  },
-
-  // 3. Business & Finance / ビジネスとファイナンス -> Kinh doanh & Tài chính
+  // 2. Business & Finance / ビジネスとファイナンス -> Kinh doanh & Tài chính (Chủ đề chính 2)
   "business & finance": {
     name: "Kinh doanh & Tài chính",
     japaneseName: "ビジネスとファイナンス",
@@ -65,18 +51,32 @@ const CATEGORY_LOCALIZATION_MAP: Record<string, CategoryLocalization> = {
     isMinor: false,
   },
 
-  // 4. Culture & Society / 文化と社会 -> Văn hóa & Xã hội
+  // 3. Entertainment & Media / エンターテイメントとメディア -> Giải trí & Truyền thông (Chủ đề khác)
+  "entertainment & media": {
+    name: "Giải trí & Truyền thông",
+    japaneseName: "エンターテイメントとメディア",
+    icon: "🎬",
+    isMinor: true,
+  },
+  "entertainment-media": {
+    name: "Giải trí & Truyền thông",
+    japaneseName: "エンターテイメントとメディア",
+    icon: "🎬",
+    isMinor: true,
+  },
+
+  // 4. Culture & Society / 文化と社会 -> Văn hóa & Xã hội (Chủ đề khác)
   "culture & society": {
     name: "Văn hóa & Xã hội",
     japaneseName: "文化と社会",
     icon: "⛩️",
-    isMinor: false,
+    isMinor: true,
   },
   "culture-society": {
     name: "Văn hóa & Xã hội",
     japaneseName: "文化と社会",
     icon: "⛩️",
-    isMinor: false,
+    isMinor: true,
   },
 
   // 5. Health & Wellness / 健康とウェルネス -> Sức khỏe & Đời sống (Ít video -> Khác)

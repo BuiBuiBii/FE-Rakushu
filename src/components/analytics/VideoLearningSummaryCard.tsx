@@ -20,6 +20,7 @@ import {
   Handshake,
   Building2,
   Coffee,
+  FolderTree,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -136,23 +137,11 @@ export const DEFAULT_TOPIC_DISTRIBUTION: VideoTopicDistributionItem[] = [
     borderClass: "border-emerald-200/80 dark:border-emerald-800/80",
   },
   {
-    id: "office-communication",
-    name: "Giao tiếp công sở (Business)",
-    count: 19,
-    percentage: 12,
-    icon: "🏢",
-    colorHex: "#F59E0B",
-    bgClass: "bg-[#F59E0B]",
-    badgeBg: "bg-amber-50 dark:bg-amber-950/60",
-    textClass: "text-[#F59E0B] dark:text-amber-400",
-    borderClass: "border-amber-200/80 dark:border-amber-800/80",
-  },
-  {
-    id: "daily-life",
-    name: "Đời sống & Sinh hoạt Nhật Bản",
-    count: 12,
-    percentage: 8,
-    icon: "☕",
+    id: "other-topics",
+    name: "Chủ đề khác",
+    count: 31,
+    percentage: 20,
+    icon: "📁",
     colorHex: "#8B5CF6",
     bgClass: "bg-[#8B5CF6]",
     badgeBg: "bg-purple-50 dark:bg-purple-950/60",
@@ -487,6 +476,8 @@ function renderTopicIcon(topicId: string) {
       return <Building2 className="w-3.5 h-3.5 text-[#F59E0B]" />;
     case "daily-life":
       return <Coffee className="w-3.5 h-3.5 text-[#8B5CF6]" />;
+    case "other-topics":
+      return <FolderTree className="w-3.5 h-3.5 text-[#8B5CF6]" />;
     default:
       return <Compass className="w-3.5 h-3.5 text-[#10B981]" />;
   }
@@ -506,9 +497,56 @@ export function F1VideoTopicsCard({
   onSelectTopic?: (topicId: string) => void;
 }) {
   const router = useRouter();
-  const topics = data.topicDistribution ?? DEFAULT_TOPIC_DISTRIBUTION;
+  const rawTopics = data.topicDistribution ?? DEFAULT_TOPIC_DISTRIBUTION;
+
+  // Xử lý hiển thị đúng 2 chủ đề nhiều từ nhất rồi mới tới "Chủ đề khác"
+  const displayTopics = React.useMemo(() => {
+    if (!rawTopics || rawTopics.length <= 2) {
+      return rawTopics || [];
+    }
+
+    // Nếu đã có mục id "other-topics" hoặc tên chứa "Khác"
+    const hasOther = rawTopics.some(
+      (t) => t.id === "other-topics" || t.name.toLowerCase().includes("khác")
+    );
+    if (hasOther) {
+      const top2 = rawTopics
+        .filter((t) => t.id !== "other-topics" && !t.name.toLowerCase().includes("khác"))
+        .slice(0, 2);
+      const other = rawTopics.find(
+        (t) => t.id === "other-topics" || t.name.toLowerCase().includes("khác")
+      )!;
+      return [...top2, other];
+    }
+
+    // Tách 2 chủ đề nhiều từ nhất
+    const top2 = rawTopics.slice(0, 2);
+    const rest = rawTopics.slice(2);
+
+    const otherCount = rest.reduce((sum, item) => sum + item.count, 0);
+    const otherPercentage = rest.reduce((sum, item) => sum + item.percentage, 0);
+
+    const otherItem: VideoTopicDistributionItem = {
+      id: "other-topics",
+      name: "Chủ đề khác",
+      count: otherCount,
+      percentage: otherPercentage,
+      icon: "📁",
+      colorHex: "#8B5CF6",
+      bgClass: "bg-[#8B5CF6]",
+      badgeBg: "bg-purple-50 dark:bg-purple-950/60",
+      textClass: "text-[#8B5CF6] dark:text-purple-400",
+      borderClass: "border-purple-200/80 dark:border-purple-800/80",
+    };
+
+    return [...top2, otherItem];
+  }, [rawTopics]);
 
   const handleTopicClick = (topicId: string) => {
+    if (topicId === "other-topics") {
+      router.push("/videos/categories");
+      return;
+    }
     if (onSelectTopic) {
       onSelectTopic(topicId);
     } else {
@@ -567,9 +605,11 @@ export function F1VideoTopicsCard({
           </p>
         </div>
 
-        {/* 2. 4 Thể loại Video dạng Nút Bấm Tương Tác */}
+        {/* 2. 2 Chủ đề nhiều từ nhất rồi mới tới Chủ đề khác */}
         <div className="space-y-1">
-          {topics.map((item) => {
+          {displayTopics.map((item) => {
+            const isOther = item.id === "other-topics" || item.name.toLowerCase().includes("khác");
+
             return (
               <button
                 key={item.id}
@@ -577,16 +617,19 @@ export function F1VideoTopicsCard({
                 onClick={() => handleTopicClick(item.id)}
                 className={cn(
                   "w-full px-2.5 py-1.5 rounded-lg border text-left",
-                  "bg-slate-50/70 dark:bg-slate-900/50",
-                  "border-slate-200/60 dark:border-slate-800",
-                  "hover:border-[#5B8267] dark:hover:border-emerald-500/80",
-                  "hover:bg-[#5B8267]/5 dark:hover:bg-emerald-950/20",
+                  isOther
+                    ? "bg-slate-50/50 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800 hover:border-purple-400 dark:hover:border-purple-500 hover:bg-purple-50/30 dark:hover:bg-purple-950/20"
+                    : "bg-slate-50/70 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800 hover:border-[#5B8267] dark:hover:border-emerald-500/80 hover:bg-[#5B8267]/5 dark:hover:bg-emerald-950/20",
                   "hover:shadow-2xs",
                   "transition-all duration-150 cursor-pointer group",
                   "flex items-center justify-between gap-2 text-xs",
                   "focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
                 )}
-                title={`Khám phá video và từ vựng thể loại ${item.name}`}
+                title={
+                  isOther
+                    ? "Xem tất cả các chủ đề bài giảng khác"
+                    : `Khám phá video và từ vựng thể loại ${item.name}`
+                }
               >
                 {/* Left: Lucide Icon + Name */}
                 <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -603,6 +646,12 @@ export function F1VideoTopicsCard({
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate min-w-0 flex-1">
                     {item.name}
                   </span>
+
+                  {isOther && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 shrink-0">
+                      Khác
+                    </span>
+                  )}
                 </div>
 
                 {/* Right: Count & Percentage + Progress bar + Arrow */}

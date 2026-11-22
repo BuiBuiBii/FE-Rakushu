@@ -26,12 +26,22 @@ export function CategorySidebar({
   isLoading = false,
   className,
 }: CategorySidebarProps) {
-  // Tách thành 2 nhóm: Chủ đề chính (nhiều video) & Nhóm khác (ít video hơn)
+  // Tách thành 2 nhóm: 2 Chủ đề nhiều từ/video nhất & Nhóm các chủ đề khác
   const majorCategories = categories.filter((c) => !c.isMinor);
   const minorCategories = categories.filter((c) => Boolean(c.isMinor));
 
+  // Đảm bảo hiển thị đúng 2 chủ đề nhiều nhất lên đầu, các chủ đề còn lại đưa vào "Chủ đề khác"
+  const top2Categories =
+    majorCategories.length >= 2
+      ? majorCategories.slice(0, 2)
+      : categories.slice(0, 2);
+
+  const otherCategories = categories.filter(
+    (c) => !top2Categories.some((top) => top.id === c.id)
+  );
+
   // Kiểm tra nếu category đang chọn thuộc nhóm "Khác"
-  const isMinorSelected = minorCategories.some((c) => c.id === selectedCategoryId);
+  const isMinorSelected = otherCategories.some((c) => c.id === selectedCategoryId);
   const [isOtherExpanded, setIsOtherExpanded] = useState<boolean>(isMinorSelected);
 
   // Tự động mở rộng nhóm khác nếu đang chọn 1 mục trong đó
@@ -85,9 +95,9 @@ export function CategorySidebar({
           </div>
         ) : (
           <>
-            {/* 1. Nhóm các Chủ đề chính (Nhiều video) */}
+            {/* 1. 2 Chủ đề nhiều từ / video nhất */}
             <div className="space-y-1.5">
-              {majorCategories.map((cat) => {
+              {top2Categories.map((cat) => {
                 const isSelected = cat.id === selectedCategoryId;
 
                 return (
@@ -131,8 +141,8 @@ export function CategorySidebar({
               })}
             </div>
 
-            {/* 2. Nhóm "Khác" (Các chủ đề có ít video hơn) */}
-            {minorCategories.length > 0 && (
+            {/* 2. Nhóm "Khác" (Các chủ đề còn lại) */}
+            {otherCategories.length > 0 && (
               <div className="pt-2">
                 <div className="pt-2 pb-1 border-t border-slate-200/70 dark:border-slate-800">
                   <button
@@ -153,7 +163,7 @@ export function CategorySidebar({
                           Chủ đề khác (Ít video)
                         </div>
                         <div className="text-[10px] text-slate-400 dark:text-slate-500">
-                          {minorCategories.length} chủ đề bổ sung
+                          {otherCategories.length} chủ đề bổ sung
                         </div>
                       </div>
                     </div>
@@ -174,7 +184,7 @@ export function CategorySidebar({
                 {/* Danh sách các chủ đề con trong nhóm Khác khi mở rộng */}
                 {isOtherExpanded && (
                   <div className="pl-2 pt-1 space-y-1 border-l-2 border-slate-200 dark:border-slate-700 ml-2 mt-1">
-                    {minorCategories.map((cat) => {
+                    {otherCategories.map((cat) => {
                       const isSelected = cat.id === selectedCategoryId;
 
                       return (
