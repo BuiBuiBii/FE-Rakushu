@@ -493,7 +493,7 @@ export function F1VideoTopicsCard({
     if (onSelectTopic) {
       onSelectTopic(topicId);
     } else {
-      router.push(`/video_library?category=${topicId}`);
+      router.push(`/videos/categories?contentCategoryId=${topicId}`);
     }
   };
 
@@ -624,10 +624,10 @@ export function F1VideoTopicsCard({
 
         <button
           type="button"
-          onClick={() => router.push("/video_library")}
+          onClick={() => router.push("/videos/categories")}
           className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#10B981] dark:hover:text-emerald-400 transition-colors cursor-pointer"
         >
-          <span>Khám phá thêm chủ đề</span>
+          <span>Chi tiết các thể loại video</span>
           <ExternalLink className="w-3 h-3" />
         </button>
       </div>
