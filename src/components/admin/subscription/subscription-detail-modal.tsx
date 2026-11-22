@@ -31,6 +31,9 @@ interface SubscriptionDetailModalProps {
   isOpen: boolean;
   subscription: SubscriptionItem | null;
   isFetchingDetail?: boolean;
+  hideIds?: boolean;
+  hideUsages?: boolean;
+  hideRemainingDays?: boolean;
   onClose: () => void;
 }
 
@@ -38,6 +41,9 @@ export function SubscriptionDetailModal({
   isOpen,
   subscription,
   isFetchingDetail = false,
+  hideIds = false,
+  hideUsages = false,
+  hideRemainingDays = false,
   onClose,
 }: SubscriptionDetailModalProps) {
   const [mounted, setMounted] = useState<boolean>(false);
@@ -199,23 +205,25 @@ export function SubscriptionDetailModal({
                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#5B8267]" />
                 )}
               </div>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <p className="text-xs text-slate-400 font-mono">
-                  ID: {subscription.id}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard(subscription.id, subscription.id)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer"
-                  title="Sao chép ID"
-                >
-                  {copiedId === subscription.id ? (
-                    <Check className="w-3 h-3 text-[#5B8267]" />
-                  ) : (
-                    <Copy className="w-3 h-3" />
-                  )}
-                </button>
-              </div>
+              {!hideIds && (
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <p className="text-xs text-slate-400 font-mono">
+                    ID: {subscription.id}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(subscription.id, subscription.id)}
+                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer"
+                    title="Sao chép ID"
+                  >
+                    {copiedId === subscription.id ? (
+                      <Check className="w-3 h-3 text-[#5B8267]" />
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
           <button
@@ -235,7 +243,7 @@ export function SubscriptionDetailModal({
               <div className="text-[11px] text-slate-400 font-medium">Trạng thái thuê bao</div>
               <div className="mt-1 flex items-center gap-2">
                 {renderStatusBadge(subscription.status)}
-                {getRemainingDaysText(subscription.endAt)}
+                {!hideRemainingDays && getRemainingDaysText(subscription.endAt)}
               </div>
             </div>
             <div className="sm:text-right">
@@ -255,7 +263,7 @@ export function SubscriptionDetailModal({
                   <User className="w-4 h-4 text-[#5B8267]" />
                   <span>Thông tin học viên</span>
                 </div>
-                {subscription.user?.id && (
+                {!hideIds && subscription.user?.id && (
                   <Link
                     href={`/admin/users/${subscription.user.id}`}
                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B8267] hover:underline"
@@ -277,10 +285,12 @@ export function SubscriptionDetailModal({
                   <span className="text-slate-400">Email:</span>{" "}
                   <span className="font-mono">{subscription.user?.email || "Không có"}</span>
                 </div>
-                <div>
-                  <span className="text-slate-400">User ID:</span>{" "}
-                  <span className="font-mono text-[10px]">{subscription.user?.id || "N/A"}</span>
-                </div>
+                {!hideIds && (
+                  <div>
+                    <span className="text-slate-400">User ID:</span>{" "}
+                    <span className="font-mono text-[10px]">{subscription.user?.id || "N/A"}</span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -362,10 +372,12 @@ export function SubscriptionDetailModal({
               <div className="text-slate-600 dark:text-slate-400 space-y-1 pt-1 text-[11px]">
                 {subscription.payment ? (
                   <>
-                    <div>
-                      <span className="text-slate-400">Mã đơn:</span>{" "}
-                      <span className="font-mono">{subscription.payment.id}</span>
-                    </div>
+                    {!hideIds && (
+                      <div>
+                        <span className="text-slate-400">Mã đơn:</span>{" "}
+                        <span className="font-mono">{subscription.payment.id}</span>
+                      </div>
+                    )}
                     <div>
                       <span className="text-slate-400">Số tiền:</span>{" "}
                       <strong className="font-mono text-slate-900 dark:text-white">
@@ -389,6 +401,7 @@ export function SubscriptionDetailModal({
           </div>
 
           {/* Feature Usages (subscriptionUsages) */}
+          {!hideUsages && (
           <div className="space-y-3">
             <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#5B8267]" />
@@ -462,6 +475,7 @@ export function SubscriptionDetailModal({
               </div>
             )}
           </div>
+          )}
 
           {/* Entitlements List */}
           {entitlements.length > 0 && (
