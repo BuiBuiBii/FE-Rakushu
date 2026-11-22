@@ -17,9 +17,9 @@ import {
 import { subscriptionApi } from "@/api/subscription.api";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { SubscriptionDetailModal } from "@/components/admin/subscription/subscription-detail-modal";
-import { isSameId } from "@/components/shadowing/room/room-utils";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatAdminDateTime } from "./user-shadowing-helpers";
+import { fetchUserSubscriptions } from "./user-subscription-helpers";
 
 interface UserSubscriptionHistoryTabProps {
   userId: string;
@@ -114,61 +114,13 @@ export function UserSubscriptionHistoryTab({
     setErrorMsg(null);
 
     try {
-      const subMap = new Map<string, SubscriptionItem>();
-      const normalizedEmail = (userEmail || "").trim().toLowerCase();
-
-      const matchesUser = (sub: SubscriptionItem) =>
-        isSameId(sub.user?.id, userId) ||
-        (Boolean(normalizedEmail) &&
-          sub.user?.email?.toLowerCase() === normalizedEmail);
-
-      // 1. Tìm nhanh theo email của user trước (nếu có)
-      if (normalizedEmail) {
-        let page = 1;
-        while (page <= 4) {
-          const res = await subscriptionApi.getAllSubscriptions({
-            pageNumber: page,
-            pageSize: 50,
-            search: userEmail,
-          });
-          const items = Array.isArray(res?.items) ? res.items : [];
-          items.filter(matchesUser).forEach((s) => {
-            if (s?.id) subMap.set(s.id, s);
-          });
-          if (!res?.hasNextPage || items.length === 0) break;
-          page += 1;
-        }
-      }
-
-      // 2. Fallback quét danh sách tổng nếu tìm theo email chưa trả kết quả
-      if (subMap.size === 0) {
-        let page = 1;
-        while (page <= 5) {
-          const res = await subscriptionApi.getAllSubscriptions({
-            pageNumber: page,
-            pageSize: 50,
-          });
-          const items = Array.isArray(res?.items) ? res.items : [];
-          items.filter(matchesUser).forEach((s) => {
-            if (s?.id) subMap.set(s.id, s);
-          });
-          if (!res?.hasNextPage || items.length === 0) break;
-          page += 1;
-        }
-      }
-
-      const list = Array.from(subMap.values()).sort((a, b) => {
-        const ta = new Date(a.startAt || a.payment?.createdAt || 0).getTime();
-        const tb = new Date(b.startAt || b.payment?.createdAt || 0).getTime();
-        return tb - ta;
-      });
-
+      const list = await fetchUserSubscriptions(userId, userEmail);
       setSubscriptions(list);
     } catch (err) {
       setErrorMsg(
         getApiErrorMessage(
           err,
-          "Không thể tải lịch sử gói đăng ký (Subscription History) của người dùng."
+          "Không thể tải lịch sử gói đăng ký của người dùng."
         )
       );
       setSubscriptions([]);

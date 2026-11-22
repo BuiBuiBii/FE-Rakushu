@@ -15,41 +15,56 @@ import {
   Volume2,
   MessageSquareText,
   Mic,
+  Calendar,
+  Crown,
+  UserCheck,
+  Globe,
+  Lock,
+  Award,
 } from "lucide-react";
 import { videoApi } from "@/api";
 import { shadowingApi } from "@/api/shadowing.api";
-import { shadowingSessionApi } from "@/api/shadowing-session.api";
 import {
   ShadowingMaterialDto,
   ShadowingRoleDto,
   ShadowingRoleLineDto,
 } from "@/types/shadowing";
-import { ShadowingSessionDto } from "@/types/shadowing-session";
 import { LearnerVideoItem } from "@/types/video-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
+  UserRelatedSession,
+  fetchUserShadowingSessions,
   formatAdminDateTime,
   getHttpStatusCode,
+  getJoinTypeLabel,
+  getSessionStatusDisplay,
 } from "./user-shadowing-helpers";
+import { UserShadowingSessionDetail } from "./user-shadowing-session-detail";
 
 interface UserShadowingMaterialsTabProps {
   userId: string;
   userName?: string;
 }
 
-interface UserCreatedMaterialItem {
+type MaterialRelationFilter = "all" | "created" | "joined";
+
+interface MergedMaterialItem {
   id: string;
+  materialId: string | null;
   name: string;
   status: string;
   version: number;
   videoId?: string | null;
   videoTitle?: string | null;
   createdAt?: string | null;
+  lastActivityAt?: string | null;
   roles: ShadowingRoleDto[];
   roleLines: ShadowingRoleLineDto[];
   roleLinesTotalCount: number;
-  linkedSessionsCount: number;
-  sourceHint: "video" | "session";
+  sessions: UserRelatedSession[];
+  isFromUserVideo: boolean;
+  hasHostedSession: boolean;
+  hasJoinedSession: boolean;
 }
 
 function getMaterialStatusDisplay(status?: string | null): {
@@ -85,7 +100,10 @@ function getMaterialStatusDisplay(status?: string | null): {
   };
 }
 
-function getRoleDisplayName(role?: ShadowingRoleDto | null, fallbackIdx?: number): string {
+function getRoleDisplayName(
+  role?: ShadowingRoleDto | null,
+  fallbackIdx?: number
+): string {
   if (role?.speaker?.name) {
     return role.speaker.japaneseName
       ? `${role.speaker.name} (${role.speaker.japaneseName})`
@@ -109,81 +127,69 @@ export function UserShadowingMaterialsTab({
   userId,
   userName,
 }: UserShadowingMaterialsTabProps) {
-  const [materials, setMaterials] = useState<UserCreatedMaterialItem[]>([]);
+  const [materials, setMaterials] = useState<MergedMaterialItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [relationFilter, setRelationFilter] =
+    useState<MaterialRelationFilter>("all");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+
   const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(
     null
   );
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
+    null
+  );
 
-  // Detail state when inspecting a specific material
+  // Chi tiết cấu trúc Material (roles & role lines gốc)
   const [detailRoles, setDetailRoles] = useState<ShadowingRoleDto[]>([]);
   const [detailLines, setDetailLines] = useState<ShadowingRoleLineDto[]>([]);
   const [selectedRoleId, setSelectedRoleId] = useState<string>("ALL");
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
 
-  const loadMaterials = useCallback(async () => {
+  const loadMergedData = useCallback(async () => {
     if (!userId) return;
     setIsLoading(true);
     setPermissionDenied(false);
     setErrorMsg(null);
 
     try {
-      // 1. Tải video của learner + các phiên do learner tạo song song
       const userVideos: LearnerVideoItem[] = [];
-      const hostedSessions: ShadowingSessionDto[] = [];
-      let deniedMaterialsApi = false;
+      let deniedVideosOrMaterials = false;
 
-      const [videosResult, sessionsResult] = await Promise.allSettled([
+      // 1. Tải song song danh sách video của user + toàn bộ phiên Shadowing liên quan (host hoặc tham gia)
+      const [videosResult, sessionsResult] = await Promise.all([
         (async () => {
-          let page = 1;
-          while (page <= 4) {
-            const res = await videoApi.getAllVideos({
-              userId,
-              pageNumber: page,
-              pageSize: 50,
-            });
-            const items = Array.isArray(res?.items) ? res.items : [];
-            userVideos.push(...items);
-            if (!res?.hasNextPage || items.length === 0) break;
-            page += 1;
+          try {
+            let page = 1;
+            while (page <= 4) {
+              const res = await videoApi.getAllVideos({
+                userId,
+                pageNumber: page,
+                pageSize: 50,
+              });
+              const items = Array.isArray(res?.items) ? res.items : [];
+              userVideos.push(...items);
+              if (!res?.hasNextPage || items.length === 0) break;
+              page += 1;
+            }
+            return { ok: true as const };
+          } catch (err) {
+            const code = getHttpStatusCode(err);
+            if (code === 401 || code === 403) deniedVideosOrMaterials = true;
+            return { ok: false as const, err };
           }
         })(),
-        (async () => {
-          let page = 1;
-          while (page <= 4) {
-            const res = await shadowingSessionApi.getAllShadowingSessions({
-              hostId: userId,
-              pageNumber: page,
-              pageSize: 50,
-            });
-            const items = Array.isArray(res?.items) ? res.items : [];
-            hostedSessions.push(...items);
-            if (!res?.hasNextPage || items.length === 0) break;
-            page += 1;
-          }
-        })(),
+        fetchUserShadowingSessions(userId),
       ]);
 
-      const materialMap = new Map<string, UserCreatedMaterialItem>();
-      const sessionCountByMaterialId = new Map<string, number>();
+      const materialMap = new Map<string, MergedMaterialItem>();
 
-      hostedSessions.forEach((sess) => {
-        const mid = sess?.material?.id;
-        if (mid) {
-          sessionCountByMaterialId.set(
-            mid,
-            (sessionCountByMaterialId.get(mid) || 0) + 1
-          );
-        }
-      });
-
-      // 2. Lấy toàn bộ Shadowing Materials trên từng video do learner sở hữu
+      // 2. Lấy Shadowing Materials trên các video của learner
       await Promise.all(
         userVideos.map(async (video) => {
           try {
@@ -205,19 +211,22 @@ export function UserShadowingMaterialsTab({
                   : [];
                 materialMap.set(mat.id, {
                   id: mat.id,
+                  materialId: mat.id,
                   name: mat.name || "Học liệu Shadowing",
                   status: mat.status || "Unknown",
                   version: mat.version || 1,
                   videoId: mat.videoId || video.id,
                   videoTitle: video.title,
                   createdAt: mat.createdAt,
+                  lastActivityAt: mat.createdAt,
                   roles: Array.isArray(mat.roles) ? mat.roles : [],
                   roleLines: lines,
                   roleLinesTotalCount:
                     mat.roleLines?.totalCount ?? lines.length,
-                  linkedSessionsCount:
-                    sessionCountByMaterialId.get(mat.id) || 0,
-                  sourceHint: "video",
+                  sessions: [],
+                  isFromUserVideo: true,
+                  hasHostedSession: false,
+                  hasJoinedSession: false,
                 });
               });
               if (!res?.hasNextPage || items.length === 0) break;
@@ -226,59 +235,93 @@ export function UserShadowingMaterialsTab({
           } catch (err) {
             const code = getHttpStatusCode(err);
             if (code === 401 || code === 403) {
-              deniedMaterialsApi = true;
+              deniedVideosOrMaterials = true;
             }
           }
         })
       );
 
-      // 3. Bổ sung thêm các Material dùng trong phiên mà learner đã tạo (bao gồm cả video curated)
-      hostedSessions.forEach((sess) => {
-        const sm = sess?.material;
-        if (!sm?.id) return;
-        const existing = materialMap.get(sm.id);
+      // 3. Gộp tất cả phiên Shadowing (cả đã tạo & đã tham gia) vào từng Material tương ứng
+      sessionsResult.sessions.forEach((sessItem) => {
+        const { session, isHost, isJoined } = sessItem;
+        const sm = session?.material;
+        const mapKey = sm?.id || `session-${session.id}`;
+        const sessionTime =
+          session.startedAt || session.scheduledStartAt || null;
+
+        const existing = materialMap.get(mapKey);
         if (existing) {
-          materialMap.set(sm.id, {
+          const updatedSessions = [...existing.sessions, sessItem];
+          const prevTime = new Date(existing.lastActivityAt || 0).getTime();
+          const curTime = new Date(sessionTime || 0).getTime();
+
+          materialMap.set(mapKey, {
             ...existing,
-            linkedSessionsCount: sessionCountByMaterialId.get(sm.id) || 0,
-            videoTitle: existing.videoTitle || sm.video?.title || null,
-            videoId: existing.videoId || sm.video?.id || null,
+            videoId: existing.videoId || sm?.video?.id || null,
+            videoTitle: existing.videoTitle || sm?.video?.title || null,
+            lastActivityAt:
+              curTime > prevTime ? sessionTime : existing.lastActivityAt,
+            sessions: updatedSessions,
+            hasHostedSession: existing.hasHostedSession || isHost,
+            hasJoinedSession: existing.hasJoinedSession || isJoined,
           });
         } else {
-          materialMap.set(sm.id, {
-            id: sm.id,
-            name: sm.name || "Học liệu Shadowing",
-            status: sm.status || "Ready",
-            version: sm.version || 1,
-            videoId: sm.video?.id || null,
-            videoTitle: sm.video?.title || null,
-            createdAt: sess.scheduledStartAt || null,
+          materialMap.set(mapKey, {
+            id: mapKey,
+            materialId: sm?.id || null,
+            name: sm?.name || session.title || "Học liệu Shadowing",
+            status: sm?.status || "Ready",
+            version: sm?.version || 1,
+            videoId: sm?.video?.id || null,
+            videoTitle: sm?.video?.title || null,
+            createdAt: sessionTime,
+            lastActivityAt: sessionTime,
             roles: [],
             roleLines: [],
             roleLinesTotalCount: 0,
-            linkedSessionsCount: sessionCountByMaterialId.get(sm.id) || 1,
-            sourceHint: "session",
+            sessions: [sessItem],
+            isFromUserVideo: false,
+            hasHostedSession: isHost,
+            hasJoinedSession: isJoined,
           });
         }
       });
 
-      const list = Array.from(materialMap.values()).sort((a, b) => {
-        const ta = new Date(a.createdAt || 0).getTime();
-        const tb = new Date(b.createdAt || 0).getTime();
+      // Sắp xếp các session trong mỗi material từ mới nhất -> cũ nhất
+      const list = Array.from(materialMap.values()).map((item) => ({
+        ...item,
+        sessions: [...item.sessions].sort((a, b) => {
+          const ta = new Date(
+            a.session.startedAt || a.session.scheduledStartAt || 0
+          ).getTime();
+          const tb = new Date(
+            b.session.startedAt || b.session.scheduledStartAt || 0
+          ).getTime();
+          return tb - ta;
+        }),
+      }));
+
+      list.sort((a, b) => {
+        const ta = new Date(a.lastActivityAt || a.createdAt || 0).getTime();
+        const tb = new Date(b.lastActivityAt || b.createdAt || 0).getTime();
         return tb - ta;
       });
 
-      if (list.length === 0 && deniedMaterialsApi) {
+      if (
+        list.length === 0 &&
+        (deniedVideosOrMaterials || sessionsResult.permissionDenied)
+      ) {
         setPermissionDenied(true);
         setErrorMsg(
-          "API danh sách học liệu (/api/videos/{videoId}/shadowing-materials) hiện chưa cấp quyền đọc cho vai trò Admin."
+          sessionsResult.errorMessage ||
+            "API học liệu & phiên Shadowing hiện chưa cấp quyền đọc cho vai trò Admin."
         );
       } else if (
         list.length === 0 &&
-        videosResult.status === "rejected" &&
-        sessionsResult.status === "rejected"
+        !videosResult.ok &&
+        sessionsResult.errorMessage
       ) {
-        setErrorMsg("Không thể tải dữ liệu Material của người dùng.");
+        setErrorMsg(sessionsResult.errorMessage);
       }
 
       setMaterials(list);
@@ -286,7 +329,7 @@ export function UserShadowingMaterialsTab({
       setErrorMsg(
         getApiErrorMessage(
           err,
-          "Không thể tải danh sách Material của người dùng."
+          "Không thể tải dữ liệu Material & Phiên Shadowing của người dùng."
         )
       );
       setMaterials([]);
@@ -297,94 +340,108 @@ export function UserShadowingMaterialsTab({
 
   useEffect(() => {
     setSelectedMaterialId(null);
-    loadMaterials();
-  }, [loadMaterials]);
+    setSelectedSessionId(null);
+    loadMergedData();
+  }, [loadMergedData]);
 
   const selectedMaterial = useMemo(
     () => materials.find((m) => m.id === selectedMaterialId) || null,
     [materials, selectedMaterialId]
   );
 
-  // Load chi tiết roles & role lines khi ấn vào 1 Material
-  const loadMaterialDetail = useCallback(
-    async (mat: UserCreatedMaterialItem) => {
-      setIsLoadingDetail(true);
-      setDetailError(null);
-      setSelectedRoleId("ALL");
+  // Phiên đang được chọn để xem trang chi tiết riêng (ẩn phần Material & các học liệu còn lại)
+  const selectedSessionItem = useMemo(() => {
+    if (!selectedMaterial || !selectedSessionId) return null;
+    return (
+      selectedMaterial.sessions.find(
+        (s) => s.session.id === selectedSessionId
+      ) || null
+    );
+  }, [selectedMaterial, selectedSessionId]);
 
-      let resolvedRoles: ShadowingRoleDto[] = mat.roles;
-      let resolvedLines: ShadowingRoleLineDto[] = mat.roleLines;
+  // Tải cấu trúc roles & roleLines của Material khi cần xem
+  const loadMaterialStructure = useCallback(async (mat: MergedMaterialItem) => {
+    if (!mat.materialId) {
+      setDetailRoles([]);
+      setDetailLines([]);
+      return;
+    }
 
-      try {
-        if (mat.videoId) {
-          try {
-            const fullMat = await shadowingApi.getShadowingMaterialById(
-              mat.videoId,
-              mat.id,
-              { linePageNumber: 1, linePageSize: 100 }
-            );
-            if (Array.isArray(fullMat?.roles) && fullMat.roles.length > 0) {
-              resolvedRoles = fullMat.roles;
-            }
-            if (
-              Array.isArray(fullMat?.roleLines?.items) &&
-              fullMat.roleLines.items.length > 0
-            ) {
-              resolvedLines = fullMat.roleLines.items;
-            }
-          } catch {
-            // Tiếp tục fallback qua roles/lines endpoints
-          }
-        }
+    setIsLoadingDetail(true);
+    setDetailError(null);
+    setSelectedRoleId("ALL");
 
-        if (resolvedRoles.length === 0) {
-          try {
-            const rolesRes = await shadowingApi.getShadowingRoles(mat.id);
-            if (Array.isArray(rolesRes)) resolvedRoles = rolesRes;
-          } catch {
-            // Bỏ qua nếu bị giới hạn quyền
-          }
-        }
+    let resolvedRoles: ShadowingRoleDto[] = mat.roles;
+    let resolvedLines: ShadowingRoleLineDto[] = mat.roleLines;
 
-        if (resolvedLines.length === 0 && resolvedRoles.length > 0) {
-          const lineMap = new Map<string, ShadowingRoleLineDto>();
-          await Promise.all(
-            resolvedRoles.map(async (role) => {
-              try {
-                const res = await shadowingApi.getShadowingRoleLines(
-                  mat.id,
-                  role.id,
-                  { pageNumber: 1, pageSize: 100 }
-                );
-                const items = Array.isArray(res?.items) ? res.items : [];
-                items.forEach((line) => {
-                  if (line?.id) lineMap.set(line.id, line);
-                });
-              } catch {
-                // Ignore individual role fetch errors
-              }
-            })
+    try {
+      if (mat.videoId) {
+        try {
+          const fullMat = await shadowingApi.getShadowingMaterialById(
+            mat.videoId,
+            mat.materialId,
+            { linePageNumber: 1, linePageSize: 100 }
           );
-          if (lineMap.size > 0) {
-            resolvedLines = Array.from(lineMap.values());
+          if (Array.isArray(fullMat?.roles) && fullMat.roles.length > 0) {
+            resolvedRoles = fullMat.roles;
           }
+          if (
+            Array.isArray(fullMat?.roleLines?.items) &&
+            fullMat.roleLines.items.length > 0
+          ) {
+            resolvedLines = fullMat.roleLines.items;
+          }
+        } catch {
+          // Tiếp tục fallback qua roles/lines endpoints
         }
-
-        resolvedLines = [...resolvedLines].sort(
-          (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
-        );
-        setDetailRoles(resolvedRoles);
-        setDetailLines(resolvedLines);
-      } catch (err) {
-        setDetailError(
-          getApiErrorMessage(err, "Không thể tải chi tiết câu thoại của học liệu.")
-        );
-      } finally {
-        setIsLoadingDetail(false);
       }
-    },
-    []
-  );
+
+      if (resolvedRoles.length === 0) {
+        try {
+          const rolesRes = await shadowingApi.getShadowingRoles(mat.materialId);
+          if (Array.isArray(rolesRes)) resolvedRoles = rolesRes;
+        } catch {
+          // Bỏ qua nếu bị giới hạn quyền
+        }
+      }
+
+      if (resolvedLines.length === 0 && resolvedRoles.length > 0) {
+        const lineMap = new Map<string, ShadowingRoleLineDto>();
+        await Promise.all(
+          resolvedRoles.map(async (role) => {
+            try {
+              const res = await shadowingApi.getShadowingRoleLines(
+                mat.materialId!,
+                role.id,
+                { pageNumber: 1, pageSize: 100 }
+              );
+              const items = Array.isArray(res?.items) ? res.items : [];
+              items.forEach((line) => {
+                if (line?.id) lineMap.set(line.id, line);
+              });
+            } catch {
+              // Ignore individual role fetch errors
+            }
+          })
+        );
+        if (lineMap.size > 0) {
+          resolvedLines = Array.from(lineMap.values());
+        }
+      }
+
+      resolvedLines = [...resolvedLines].sort(
+        (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+      );
+      setDetailRoles(resolvedRoles);
+      setDetailLines(resolvedLines);
+    } catch (err) {
+      setDetailError(
+        getApiErrorMessage(err, "Không thể tải chi tiết câu thoại của học liệu.")
+      );
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!selectedMaterial) {
@@ -393,8 +450,13 @@ export function UserShadowingMaterialsTab({
       setDetailError(null);
       return;
     }
-    loadMaterialDetail(selectedMaterial);
-  }, [selectedMaterial, loadMaterialDetail]);
+    loadMaterialStructure(selectedMaterial);
+  }, [selectedMaterial, loadMaterialStructure]);
+
+  const handleSelectMaterial = (mat: MergedMaterialItem) => {
+    setSelectedMaterialId(mat.id);
+    setSelectedSessionId(null);
+  };
 
   const roleById = useMemo(() => {
     const map = new Map<string, { role: ShadowingRoleDto; index: number }>();
@@ -407,9 +469,31 @@ export function UserShadowingMaterialsTab({
     return detailLines.filter((l) => l.shadowingRoleId === selectedRoleId);
   }, [detailLines, selectedRoleId]);
 
+  const counts = useMemo(() => {
+    const created = materials.filter(
+      (m) => m.isFromUserVideo || m.hasHostedSession
+    ).length;
+    const joined = materials.filter((m) => m.hasJoinedSession).length;
+    const totalSessions = materials.reduce(
+      (sum, m) => sum + m.sessions.length,
+      0
+    );
+    return { total: materials.length, created, joined, totalSessions };
+  }, [materials]);
+
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return materials.filter((m) => {
+      if (
+        relationFilter === "created" &&
+        !m.isFromUserVideo &&
+        !m.hasHostedSession
+      ) {
+        return false;
+      }
+      if (relationFilter === "joined" && !m.hasJoinedSession) {
+        return false;
+      }
       if (
         statusFilter !== "ALL" &&
         String(m.status || "").toLowerCase() !== statusFilter.toLowerCase()
@@ -420,21 +504,43 @@ export function UserShadowingMaterialsTab({
       return (
         m.name.toLowerCase().includes(q) ||
         (m.videoTitle && m.videoTitle.toLowerCase().includes(q)) ||
-        m.id.toLowerCase().includes(q)
+        m.id.toLowerCase().includes(q) ||
+        m.sessions.some(
+          (s) =>
+            (s.session.title && s.session.title.toLowerCase().includes(q)) ||
+            s.session.id.toLowerCase().includes(q)
+        )
       );
     });
-  }, [materials, statusFilter, searchQuery]);
+  }, [materials, relationFilter, statusFilter, searchQuery]);
 
-  // Detail View
+  // Detail View khi đã ấn vào 1 phiên Shadowing thuộc Material: chỉ hiện trang chi tiết của Shadowing Session và ẩn phần Material còn lại
+  if (selectedMaterial && selectedSessionItem) {
+    return (
+      <UserShadowingSessionDetail
+        key={selectedSessionItem.session.id}
+        sessionItem={selectedSessionItem}
+        targetUserId={userId}
+        onBack={() => setSelectedSessionId(null)}
+        backLabel="Quay lại Material"
+      />
+    );
+  }
+
+  // Detail View khi nhấn vào 1 Material
   if (selectedMaterial) {
     const statusInfo = getMaterialStatusDisplay(selectedMaterial.status);
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
+        {/* Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setSelectedMaterialId(null)}
+            onClick={() => {
+              setSelectedMaterialId(null);
+              setSelectedSessionId(null);
+            }}
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -442,11 +548,14 @@ export function UserShadowingMaterialsTab({
           </button>
         </div>
 
-        {/* Material Header Card */}
+        {/* Material Overview Card */}
         <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 text-[10px] font-bold uppercase tracking-wider">
+                  Material
+                </span>
                 <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                   {selectedMaterial.name}
                 </h3>
@@ -454,9 +563,6 @@ export function UserShadowingMaterialsTab({
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusInfo.className}`}
                 >
                   {statusInfo.label}
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-mono font-bold">
-                  v{selectedMaterial.version}
                 </span>
               </div>
 
@@ -474,163 +580,269 @@ export function UserShadowingMaterialsTab({
                   </span>
                 )}
               </div>
-              <p className="text-[11px] font-mono text-slate-400">
-                Material ID: {selectedMaterial.id}
-              </p>
+            </div>
+
+            <div className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shrink-0">
+              Số phiên:{" "}
+              <span className="font-mono font-bold text-[#5B8267] dark:text-emerald-400">
+                {selectedMaterial.sessions.length}
+              </span>
             </div>
           </div>
         </div>
 
-        {detailError && (
-          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 p-4 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{detailError}</span>
-          </div>
-        )}
-
-        {/* Roles Card */}
-        <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800/80">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#5B8267]" />
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                Vai nhân vật trong Material ({detailRoles.length})
-              </h4>
+        {/* Danh sách các phiên Shadowing sử dụng Material này */}
+        {selectedMaterial.sessions.length > 0 ? (
+          <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Mic className="w-4 h-4 text-[#5B8267]" />
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Các phiên Shadowing sử dụng Material này (
+                  {selectedMaterial.sessions.length})
+                </h4>
+              </div>
+              <span className="text-[11px] text-slate-400">
+                Ấn vào phiên để mở trang chi tiết thành viên & đánh giá phát âm
+              </span>
             </div>
-            {detailRoles.length > 1 && (
-              <button
-                type="button"
-                onClick={() => setSelectedRoleId("ALL")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
-                  selectedRoleId === "ALL"
-                    ? "bg-[#5B8267] text-white border-[#5B8267]"
-                    : "bg-slate-50 dark:bg-[#111923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                }`}
-              >
-                Tất cả vai
-              </button>
-            )}
-          </div>
 
-          {isLoadingDetail && detailRoles.length === 0 ? (
-            <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
-              <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
-              <span>Đang tải vai nhân vật...</span>
-            </div>
-          ) : detailRoles.length === 0 ? (
-            <p className="text-xs text-slate-400">
-              Chưa có dữ liệu vai nhân vật chi tiết cho học liệu này.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {detailRoles.map((role, idx) => {
-                const isSelected = selectedRoleId === role.id;
-                const lineCount = detailLines.filter(
-                  (l) => l.shadowingRoleId === role.id
-                ).length;
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {selectedMaterial.sessions.map((item) => {
+                const { session, isHost, isJoined, memberRecord } = item;
+                const sessStatus = getSessionStatusDisplay(session.status);
+                const isPublic =
+                  String(session.visibility || "").toLowerCase() === "public";
 
                 return (
                   <button
-                    key={role.id}
+                    key={session.id}
                     type="button"
-                    onClick={() =>
-                      setSelectedRoleId((prev) =>
-                        prev === role.id ? "ALL" : role.id
-                      )
-                    }
-                    className={`text-left p-3 rounded-xl border transition-all cursor-pointer space-y-1 ${
-                      isSelected
-                        ? "bg-[#5B8267]/10 border-[#5B8267] ring-2 ring-[#5B8267]/25"
-                        : "bg-slate-50/70 dark:bg-[#111923]/70 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
-                    }`}
+                    onClick={() => setSelectedSessionId(session.id)}
+                    className="text-left p-3.5 rounded-xl border bg-slate-50/70 dark:bg-[#111923]/70 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 transition-all cursor-pointer space-y-2 group"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white truncate">
-                        <Mic className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
-                        <span className="truncate">
-                          {getRoleDisplayName(role, idx)}
-                        </span>
-                      </span>
-                      <span className="text-[10px] font-mono text-slate-400 shrink-0">
-                        #{role.sortOrder ?? idx + 1}
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors line-clamp-1">
+                        {session.title ||
+                          selectedMaterial.name ||
+                          "Phiên luyện nói Shadowing"}
+                      </p>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${sessStatus.className}`}
+                      >
+                        {sessStatus.label}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {lineCount} câu thoại
-                    </p>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      {isHost && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-700 dark:text-purple-300 font-semibold">
+                          <Crown className="w-3 h-3" />
+                          Host
+                        </span>
+                      )}
+                      {isJoined && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-semibold">
+                          <UserCheck className="w-3 h-3" />
+                          {getJoinTypeLabel(memberRecord?.joinType)}
+                        </span>
+                      )}
+                      {memberRecord?.role?.speakerName && (
+                        <span className="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-700 dark:text-sky-300 font-medium">
+                          Vai: {memberRecord.role.speakerName}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        {isPublic ? (
+                          <Globe className="w-3 h-3 text-emerald-500" />
+                        ) : (
+                          <Lock className="w-3 h-3 text-amber-500" />
+                        )}
+                        {session.currentMemberNumbers}/{session.maxMemberNumbers}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <p className="text-[11px] font-mono text-slate-400">
+                        {formatAdminDateTime(
+                          session.startedAt || session.scheduledStartAt
+                        )}
+                      </p>
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#5B8267] dark:text-emerald-400">
+                        <span>Chi tiết</span>
+                        <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      </span>
+                    </div>
                   </button>
                 );
               })}
             </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
+            <Award className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+              Material này chưa có phiên Shadowing & đánh giá nào
+            </p>
+            <p className="text-xs text-slate-400">
+              Khi người dùng tạo hoặc tham gia phiên luyện nói bằng học liệu này, chi tiết phiên và điểm đánh giá phát âm sẽ hiển thị tại đây.
+            </p>
+          </div>
+        )}
 
-        {/* Role Lines & Audio */}
-        <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
-          <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800/80">
-            <MessageSquareText className="w-4 h-4 text-[#5B8267]" />
-            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-              Danh sách câu thoại & Audio ({filteredDetailLines.length})
-            </h4>
+        {/* Cấu trúc Material gốc (Roles & Role Lines) */}
+        <div className="space-y-4">
+          {detailError && (
+            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 p-4 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{detailError}</span>
+            </div>
+          )}
+
+          {/* Roles Card */}
+          <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800/80">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#5B8267]" />
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Vai nhân vật trong Material ({detailRoles.length})
+                </h4>
+              </div>
+              {detailRoles.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedRoleId("ALL")}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
+                    selectedRoleId === "ALL"
+                      ? "bg-[#5B8267] text-white border-[#5B8267]"
+                      : "bg-slate-50 dark:bg-[#111923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                  }`}
+                >
+                  Tất cả vai
+                </button>
+              )}
+            </div>
+
+            {isLoadingDetail && detailRoles.length === 0 ? (
+              <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
+                <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
+                <span>Đang tải vai nhân vật...</span>
+              </div>
+            ) : detailRoles.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                Chưa có dữ liệu vai nhân vật chi tiết cho học liệu này.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {detailRoles.map((role, idx) => {
+                  const isSelected = selectedRoleId === role.id;
+                  const lineCount = detailLines.filter(
+                    (l) => l.shadowingRoleId === role.id
+                  ).length;
+
+                  return (
+                    <button
+                      key={role.id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedRoleId((prev) =>
+                          prev === role.id ? "ALL" : role.id
+                        )
+                      }
+                      className={`text-left p-3 rounded-xl border transition-all cursor-pointer space-y-1 ${
+                        isSelected
+                          ? "bg-[#5B8267]/10 border-[#5B8267] ring-2 ring-[#5B8267]/25"
+                          : "bg-slate-50/70 dark:bg-[#111923]/70 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white truncate">
+                          <Mic className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                          <span className="truncate">
+                            {getRoleDisplayName(role, idx)}
+                          </span>
+                        </span>
+                        <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                          #{role.sortOrder ?? idx + 1}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {lineCount} câu thoại
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {isLoadingDetail && detailLines.length === 0 ? (
-            <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-slate-400">
-              <Loader2 className="w-5 h-5 animate-spin text-[#5B8267]" />
-              <span>Đang tải các câu thoại của Material...</span>
+          {/* Role Lines & Audio */}
+          <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
+            <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800/80">
+              <MessageSquareText className="w-4 h-4 text-[#5B8267]" />
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                Danh sách câu thoại gốc & Audio ({filteredDetailLines.length})
+              </h4>
             </div>
-          ) : filteredDetailLines.length === 0 ? (
-            <p className="text-xs text-slate-400 py-4">
-              Chưa có dữ liệu câu thoại chi tiết hoặc API không cho phép truy cập câu thoại ở trạng thái hiện tại.
-            </p>
-          ) : (
-            <div className="space-y-2.5">
-              {filteredDetailLines.map((line, idx) => {
-                const matched = roleById.get(line.shadowingRoleId);
-                return (
-                  <div
-                    key={line.id}
-                    className="rounded-xl bg-slate-50/70 dark:bg-[#111923]/70 border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-2 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-700 dark:text-slate-200">
-                          Câu #{line.sortOrder ?? idx + 1}
-                        </span>
-                        {matched && (
-                          <span className="px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-700 dark:text-sky-300 font-semibold">
-                            {getRoleDisplayName(matched.role, matched.index)}
+
+            {isLoadingDetail && detailLines.length === 0 ? (
+              <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-slate-400">
+                <Loader2 className="w-5 h-5 animate-spin text-[#5B8267]" />
+                <span>Đang tải các câu thoại của Material...</span>
+              </div>
+            ) : filteredDetailLines.length === 0 ? (
+              <p className="text-xs text-slate-400 py-4">
+                Chưa có dữ liệu câu thoại chi tiết cho học liệu này.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredDetailLines.map((line, idx) => {
+                  const matched = roleById.get(line.shadowingRoleId);
+                  return (
+                    <div
+                      key={line.id}
+                      className="rounded-xl bg-slate-50/70 dark:bg-[#111923]/70 border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-2 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-700 dark:text-slate-200">
+                            Câu #{line.sortOrder ?? idx + 1}
                           </span>
-                        )}
+                          {matched && (
+                            <span className="px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-700 dark:text-sky-300 font-semibold">
+                              {getRoleDisplayName(matched.role, matched.index)}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-mono text-slate-400">
+                          {formatLineTimeSpan(line.startTime)} →{" "}
+                          {formatLineTimeSpan(line.endTime)}
+                        </span>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-400">
-                        {formatLineTimeSpan(line.startTime)} →{" "}
-                        {formatLineTimeSpan(line.endTime)}
-                      </span>
+
+                      {line.text && (
+                        <p className="font-japanese text-sm font-medium text-slate-900 dark:text-white leading-relaxed">
+                          {line.text}
+                        </p>
+                      )}
+
+                      {line.audioUrl && (
+                        <div className="flex items-center gap-2 pt-1">
+                          <Volume2 className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                          <audio
+                            controls
+                            preload="none"
+                            src={line.audioUrl}
+                            className="h-8 w-full max-w-md"
+                          />
+                        </div>
+                      )}
                     </div>
-
-                    {line.text && (
-                      <p className="font-japanese text-sm font-medium text-slate-900 dark:text-white leading-relaxed">
-                        {line.text}
-                      </p>
-                    )}
-
-                    {line.audioUrl && (
-                      <div className="flex items-center gap-2 pt-1">
-                        <Volume2 className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
-                        <audio
-                          controls
-                          preload="none"
-                          src={line.audioUrl}
-                          className="h-8 w-full max-w-md"
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -640,33 +852,63 @@ export function UserShadowingMaterialsTab({
   return (
     <div className="space-y-4">
       {/* Filter Controls */}
-      <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo tên học liệu hoặc tên video..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700/80 text-xs sm:text-sm text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267]"
-          />
-        </div>
+      <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Sub-tabs: All / Created or Host / Joined */}
+          <div className="flex items-center bg-slate-100 dark:bg-[#111923] p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 w-fit overflow-x-auto">
+            {[
+              { id: "all" as const, label: `Tất cả (${counts.total})` },
+              {
+                id: "created" as const,
+                label: `Tự tạo / Host (${counts.created})`,
+              },
+              {
+                id: "joined" as const,
+                label: `Đã tham gia (${counts.joined})`,
+              },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRelationFilter(tab.id)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                  relationFilter === tab.id
+                    ? "bg-white dark:bg-[#1e2a3b] text-[#5B8267] dark:text-emerald-400 font-bold shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="Ready">Sẵn sàng (Ready)</option>
-            <option value="Processing">Đang xử lý (Processing)</option>
-            <option value="Failed">Thất bại (Failed)</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 lg:justify-end">
+            <div className="relative flex-1 min-w-[200px] max-w-xs">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm tên material, phiên hoặc video..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30"
+              />
+            </div>
 
-          <span className="px-2.5 py-1 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 text-xs font-bold font-mono">
-            {materials.length} material
-          </span>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30"
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="Ready">Sẵn sàng (Ready)</option>
+              <option value="Processing">Đang xử lý (Processing)</option>
+              <option value="Failed">Thất bại (Failed)</option>
+            </select>
+
+            <span className="px-2.5 py-1 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 text-xs font-bold font-mono">
+              {materials.length} material • {counts.totalSessions} phiên
+            </span>
+          </div>
         </div>
       </div>
 
@@ -675,14 +917,17 @@ export function UserShadowingMaterialsTab({
         <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 py-16 flex flex-col items-center justify-center gap-3">
           <Loader2 className="w-7 h-7 animate-spin text-[#5B8267]" />
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Đang tải danh sách Material đã tạo của {userName || "người dùng"}...
+            Đang tải Material, phiên Shadowing & đánh giá của{" "}
+            {userName || "người dùng"}...
           </p>
         </div>
       ) : permissionDenied ? (
         <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-2xl p-5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-3">
           <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-bold">Không đủ quyền truy cập dữ liệu Material</p>
+            <p className="font-bold">
+              Không đủ quyền truy cập dữ liệu Material & Shadowing
+            </p>
             <p>{errorMsg}</p>
           </div>
         </div>
@@ -694,7 +939,7 @@ export function UserShadowingMaterialsTab({
           </div>
           <button
             type="button"
-            onClick={loadMaterials}
+            onClick={loadMergedData}
             className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer shrink-0"
           >
             Thử lại
@@ -704,24 +949,29 @@ export function UserShadowingMaterialsTab({
         <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 py-16 text-center space-y-2">
           <Layers className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
           <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
-            Chưa có Material Shadowing nào
+            Chưa có Material hoặc phiên Shadowing nào
           </p>
           <p className="text-xs text-slate-400">
             {materials.length === 0
-              ? "Người dùng này chưa tạo học liệu Shadowing nào từ video của họ hoặc phiên đã mở."
-              : "Không có học liệu nào khớp với bộ lọc hiện tại."}
+              ? "Người dùng này chưa tạo học liệu hay tham gia phiên luyện nói nào."
+              : "Không có mục nào khớp với bộ lọc hiện tại."}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           {filteredMaterials.map((mat) => {
             const statusInfo = getMaterialStatusDisplay(mat.status);
+            const latestSessItem = mat.sessions[0] || null;
+            const latestSessStatus = latestSessItem
+              ? getSessionStatusDisplay(latestSessItem.session.status)
+              : null;
+
             return (
               <button
                 key={mat.id}
                 type="button"
-                onClick={() => setSelectedMaterialId(mat.id)}
-                className="w-full text-left bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 p-4 shadow-sm space-y-2.5 transition-all cursor-pointer group"
+                onClick={() => handleSelectMaterial(mat)}
+                className="w-full text-left bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 p-4 shadow-sm space-y-3 transition-all cursor-pointer group"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="space-y-1.5 min-w-0">
@@ -734,18 +984,27 @@ export function UserShadowingMaterialsTab({
                       >
                         {statusInfo.label}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-mono font-bold">
-                        v{mat.version}
-                      </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                       {mat.videoTitle && (
                         <span className="inline-flex items-center gap-1">
                           <Film className="w-3.5 h-3.5 text-[#5B8267]" />
-                          <span className="truncate max-w-[320px]">
+                          <span className="truncate max-w-[300px]">
                             {mat.videoTitle}
                           </span>
+                        </span>
+                      )}
+                      {mat.hasHostedSession && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 font-semibold">
+                          <Crown className="w-3 h-3" />
+                          Chủ phòng
+                        </span>
+                      )}
+                      {mat.hasJoinedSession && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20 font-semibold">
+                          <UserCheck className="w-3 h-3" />
+                          Đã tham gia
                         </span>
                       )}
                       {mat.roles.length > 0 && (
@@ -760,25 +1019,76 @@ export function UserShadowingMaterialsTab({
                           {mat.roleLinesTotalCount} câu thoại
                         </span>
                       )}
-                      {mat.linkedSessionsCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-300 font-medium">
-                          Đã dùng trong {mat.linkedSessionsCount} phiên
+                      {mat.sessions.length > 0 ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold">
+                          <Mic className="w-3 h-3" />
+                          {mat.sessions.length} phòng
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-400">
+                          Chưa có phòng
                         </span>
                       )}
-                      {mat.createdAt && (
+                      {(mat.lastActivityAt || mat.createdAt) && (
                         <span className="inline-flex items-center gap-1 font-mono">
                           <Clock className="w-3 h-3" />
-                          {formatAdminDateTime(mat.createdAt)}
+                          {formatAdminDateTime(
+                            mat.lastActivityAt || mat.createdAt
+                          )}
                         </span>
                       )}
                     </div>
                   </div>
 
                   <div className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700/80 group-hover:border-[#5B8267]/50 text-xs font-semibold text-[#5B8267] dark:text-emerald-400 shrink-0 self-start transition-colors">
-                    <span>Chi tiết</span>
+                    <span>
+                      {mat.sessions.length > 0
+                        ? "Xem phiên & Đánh giá"
+                        : "Chi tiết Material"}
+                    </span>
                     <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </div>
+
+                {/* Tóm tắt nhanh phiên gần nhất thuộc Material này */}
+                {latestSessItem && latestSessStatus && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs bg-slate-50/70 dark:bg-[#111923]/70 rounded-xl p-3 border border-slate-100 dark:border-slate-800/80">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <Mic className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Phiên gần nhất:
+                      </span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                        {latestSessItem.session.title || mat.name}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${latestSessStatus.className}`}
+                      >
+                        {latestSessStatus.label}
+                      </span>
+                      {latestSessItem.memberRecord?.role?.speakerName && (
+                        <span className="px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-700 dark:text-sky-300 text-[10px] font-medium">
+                          Vai: {latestSessItem.memberRecord.role.speakerName}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                      <span className="inline-flex items-center gap-1">
+                        <Users className="w-3 h-3 text-[#5B8267]" />
+                        {latestSessItem.session.currentMemberNumbers}/
+                        {latestSessItem.session.maxMemberNumbers}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono">
+                        <Calendar className="w-3 h-3 text-sky-500" />
+                        {formatAdminDateTime(
+                          latestSessItem.session.startedAt ||
+                            latestSessItem.session.scheduledStartAt
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </button>
             );
           })}

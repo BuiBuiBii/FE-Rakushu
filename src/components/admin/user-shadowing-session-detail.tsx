@@ -55,6 +55,8 @@ interface UserShadowingSessionDetailProps {
   sessionItem: UserRelatedSession;
   targetUserId: string;
   onBack: () => void;
+  hideBackButton?: boolean;
+  backLabel?: string;
 }
 
 interface AzureMetaSnippet {
@@ -88,6 +90,8 @@ export function UserShadowingSessionDetail({
   sessionItem,
   targetUserId,
   onBack,
+  hideBackButton = false,
+  backLabel = "Quay lại danh sách phiên",
 }: UserShadowingSessionDetailProps) {
   const [session, setSession] = useState<ShadowingSessionDto>(
     sessionItem.session
@@ -278,16 +282,18 @@ export function UserShadowingSessionDetail({
   return (
     <div className="space-y-5">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Quay lại danh sách phiên</span>
-        </button>
-      </div>
+      {!hideBackButton && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{backLabel}</span>
+          </button>
+        </div>
+      )}
 
       {/* 1. Session Header Card */}
       <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">

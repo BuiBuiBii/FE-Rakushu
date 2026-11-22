@@ -15,7 +15,6 @@ import {
   Phone,
   Monitor,
   Globe,
-  Sparkles,
   Flame,
   CheckCircle2,
   AlertTriangle,
@@ -32,9 +31,14 @@ import {
 import { AdminUserAccount, AdminUserAccountDetail, AccountStatus, UserRole, UserDetailResponse, ApiUserStatus } from "@/types/admin";
 import { INITIAL_ADMIN_ACCOUNTS, getAdminUserDetail } from "@/services/admin-data";
 import { adminApi } from "@/api";
+import { SubscriptionItem } from "@/types/subscription-api";
 import { AccountStatusBadge } from "@/components/admin/account-status-badge";
 import { AccountStatusModal } from "@/components/admin/account-status-modal";
 import { UserDetailTabs } from "@/components/admin/user-detail-tabs";
+import {
+  fetchUserSubscriptions,
+  getActiveUserSubscriptions,
+} from "@/components/admin/user-subscription-helpers";
 import { cn } from "@/lib/utils";
 
 export default function AdminUserDetailPage({ params }: { params?: { userId?: string } }) {
@@ -49,21 +53,43 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [activePlans, setActivePlans] = useState<SubscriptionItem[]>([]);
+  const [isLoadingPlan, setIsLoadingPlan] = useState<boolean>(true);
 
   useEffect(() => {
     if (!rawId) return;
+    let cancelled = false;
     const fetchUser = async () => {
       try {
         setIsLoading(true);
+        setIsLoadingPlan(true);
         const data = await adminApi.getUserById(rawId);
+        if (cancelled) return;
         setUserApiData(data);
+        setIsLoading(false);
+
+        try {
+          const subs = await fetchUserSubscriptions(rawId, data?.email);
+          if (!cancelled) {
+            setActivePlans(getActiveUserSubscriptions(subs));
+          }
+        } catch {
+          if (!cancelled) setActivePlans([]);
+        } finally {
+          if (!cancelled) setIsLoadingPlan(false);
+        }
       } catch (err) {
         console.error("Lỗi khi tải thông tin user từ API:", err);
-      } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          setIsLoadingPlan(false);
+        }
       }
     };
     fetchUser();
+    return () => {
+      cancelled = true;
+    };
   }, [rawId]);
 
   const baseUser = useMemo(() => {
@@ -213,14 +239,13 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
     switch (tier) {
       case "pro":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
-            <Sparkles className="w-3 h-3 fill-amber-500" />
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
             Gói Immersion Pro (VIP)
           </span>
         );
       case "basic":
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
             Gói Cơ Bản
           </span>
         );
@@ -231,6 +256,32 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
           </span>
         );
     }
+  };
+
+  const renderPlanBadges = () => {
+    if (isLoadingPlan) {
+      return (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 animate-pulse">
+          Đang kiểm tra gói...
+        </span>
+      );
+    }
+
+    if (activePlans.length > 0) {
+      return activePlans.map((sub) => {
+        const planName = sub.plan?.name || sub.plan?.code || "Gói đang dùng";
+        return (
+          <span
+            key={sub.id}
+            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25"
+          >
+            Gói: {planName}
+          </span>
+        );
+      });
+    }
+
+    return getTierBadge(userDetail.tier);
   };
 
   const { learningStats } = userDetail;
@@ -291,7 +342,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                   {userDetail.name}
                 </h1>
                 <AccountStatusBadge status={userDetail.status} />
-                {getTierBadge(userDetail.tier)}
+                {renderPlanBadges()}
               </div>
 
               <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
