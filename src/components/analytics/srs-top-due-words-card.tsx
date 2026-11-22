@@ -437,16 +437,7 @@ export function SrsTopDueWordsCard({
               >
                 {/* Số thứ tự 1-8 & Từ vựng */}
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span
-                    className={cn(
-                      "w-5.5 h-5.5 rounded-full flex items-center justify-center text-[10.5px] font-extrabold shrink-0",
-                      item.priorityType === "overdue"
-                        ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
-                        : item.priorityType === "today"
-                        ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
-                        : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
-                    )}
-                  >
+                  <span className="w-4 text-center text-xs font-bold font-mono text-slate-400 dark:text-slate-500 shrink-0">
                     {idx + 1}
                   </span>
 

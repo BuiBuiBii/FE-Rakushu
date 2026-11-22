@@ -15,6 +15,7 @@ import {
   Plus,
   Play,
   ExternalLink,
+  Compass,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -49,25 +50,41 @@ export interface JlptDistributionItem {
   percentage: number;
 }
 
+export interface VideoTopicDistributionItem {
+  id: string;
+  name: string;
+  count: number;
+  percentage: number;
+  icon?: string;
+  colorHex?: string;
+  bgClass?: string;
+  badgeBg?: string;
+  textClass?: string;
+  borderClass?: string;
+}
+
 export interface F1DashboardSectionData {
-  // Thẻ 1: Hoạt động khai thác video
+  // Thẻ 1: Học tập qua Video
   exploredVideosCount: number; // 48
   avgWordsPerVideo: number; // 3.3
   weeklyHarvestCount: number; // 18
-  weeklyGrowthPercentage: number; // 25
+  weeklyGrowthPercentage?: number; // 25
+  weeklyGrowthCount?: number; // 4 (tăng 4 từ so với tuần trước)
   lastStudiedDateText: string; // "Hôm qua (21/11)"
   uploadedVideosCount: number; // 4
   uploadedTotalDurationText: string; // "45p 30s"
   aiReadyCount: number; // 3
   aiProcessingCount: number; // 1
 
-  // Thẻ 2: Vốn từ thu hoạch & JLPT
+  // Thẻ 2: Chủ đề & Lĩnh vực Video
   totalSavedWords: number; // 156
-  topCategoryName: string; // "IT & Công nghệ"
+  totalTopicsCount?: number; // 6
+  topCategoryName: string; // "IT & Phát triển phần mềm"
   topCategoryPercentage: number; // 58
-  jlptDistribution: JlptDistributionItem[];
+  topicDistribution?: VideoTopicDistributionItem[];
+  jlptDistribution?: JlptDistributionItem[];
 
-  // Thẻ 3: Top video bội thu từ vựng
+  // Thẻ 3: Top video lưu nhiều từ nhất
   topVideos: HarvestedVideoSummary[];
 }
 
@@ -82,17 +99,70 @@ export interface VideoLearningSummaryCardProps {
   className?: string;
   onOpenVideo?: (videoId: string) => void;
   onFilterJlptLevel?: (level: JlptLevel) => void;
+  onSelectTopic?: (topicId: string) => void;
 }
 
 // ============================================================================
 // Default Mock Data
 // ============================================================================
 
+export const DEFAULT_TOPIC_DISTRIBUTION: VideoTopicDistributionItem[] = [
+  {
+    id: "it-software",
+    name: "IT & Phát triển phần mềm",
+    count: 90,
+    percentage: 58,
+    icon: "💻",
+    colorHex: "#6366F1",
+    bgClass: "bg-[#6366F1]",
+    badgeBg: "bg-indigo-50 dark:bg-indigo-950/60",
+    textClass: "text-[#6366F1] dark:text-indigo-400",
+    borderClass: "border-indigo-200/80 dark:border-indigo-800/80",
+  },
+  {
+    id: "business-meeting",
+    name: "Họp hành & Đàm phán",
+    count: 35,
+    percentage: 22,
+    icon: "🤝",
+    colorHex: "#10B981",
+    bgClass: "bg-[#10B981]",
+    badgeBg: "bg-emerald-50 dark:bg-emerald-950/60",
+    textClass: "text-[#10B981] dark:text-emerald-400",
+    borderClass: "border-emerald-200/80 dark:border-emerald-800/80",
+  },
+  {
+    id: "office-communication",
+    name: "Giao tiếp công sở (Business)",
+    count: 19,
+    percentage: 12,
+    icon: "🏢",
+    colorHex: "#F59E0B",
+    bgClass: "bg-[#F59E0B]",
+    badgeBg: "bg-amber-50 dark:bg-amber-950/60",
+    textClass: "text-[#F59E0B] dark:text-amber-400",
+    borderClass: "border-amber-200/80 dark:border-amber-800/80",
+  },
+  {
+    id: "daily-life",
+    name: "Đời sống & Sinh hoạt Nhật Bản",
+    count: 12,
+    percentage: 8,
+    icon: "☕",
+    colorHex: "#8B5CF6",
+    bgClass: "bg-[#8B5CF6]",
+    badgeBg: "bg-purple-50 dark:bg-purple-950/60",
+    textClass: "text-[#8B5CF6] dark:text-purple-400",
+    borderClass: "border-purple-200/80 dark:border-purple-800/80",
+  },
+];
+
 export const DEFAULT_F1_SECTION_DATA: F1DashboardSectionData = {
   exploredVideosCount: 48,
   avgWordsPerVideo: 3.3,
   weeklyHarvestCount: 18,
   weeklyGrowthPercentage: 25,
+  weeklyGrowthCount: 4,
   lastStudiedDateText: "Hôm qua (21/11)",
   uploadedVideosCount: 4,
   uploadedTotalDurationText: "45p 30s",
@@ -100,8 +170,10 @@ export const DEFAULT_F1_SECTION_DATA: F1DashboardSectionData = {
   aiProcessingCount: 1,
 
   totalSavedWords: 156,
-  topCategoryName: "IT & Công nghệ",
+  totalTopicsCount: 6,
+  topCategoryName: "IT & Phát triển phần mềm",
   topCategoryPercentage: 58,
+  topicDistribution: DEFAULT_TOPIC_DISTRIBUTION,
   jlptDistribution: [
     { level: "N5", count: 52, percentage: 33 },
     { level: "N4", count: 28, percentage: 18 },
@@ -281,7 +353,7 @@ export function F1VideoActivityCard({
             <Tv className="w-4 h-4 text-[#6366F1]" />
           </span>
           <h2 className="text-sm sm:text-base font-bold text-slate-800 dark:text-[#F8FAFC] tracking-tight">
-            Hoạt động khai thác Video
+            Học tập qua Video
           </h2>
         </div>
 
@@ -305,15 +377,18 @@ export function F1VideoActivityCard({
           </span>
         </div>
 
-        {/* 2. Nhịp độ thu hoạch (7 ngày qua) */}
+        {/* 2. Từ mới đã lưu (7 ngày qua) */}
         <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              Nhịp độ thu hoạch (7 ngày qua)
+              Từ mới đã lưu (7 ngày qua)
             </span>
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 tabular-nums">
+            <span
+              className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 tabular-nums"
+              title={`Tăng ${data.weeklyGrowthCount ?? 4} từ so với 7 ngày trước`}
+            >
               <TrendingUp className="w-3 h-3" />
-              ↑ {data.weeklyGrowthPercentage}%
+              ↑ {data.weeklyGrowthCount ?? 4} từ
             </span>
           </div>
 
@@ -335,11 +410,11 @@ export function F1VideoActivityCard({
           </div>
         </div>
 
-        {/* 3. Video cá nhân tự nạp */}
+        {/* 3. Video cá nhân */}
         <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-slate-700 dark:text-slate-200">
-              Video cá nhân tự nạp
+              Video cá nhân
             </span>
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               {data.uploadedVideosCount} video ({data.uploadedTotalDurationText})
@@ -399,25 +474,26 @@ export function F1VideoActivityCard({
 }
 
 // ============================================================================
-// THẺ 2 (4/12 CỘT): VỐN TỪ THU HOẠCH & CẤP ĐỘ JLPT
+// THẺ 2 (4/12 CỘT): CHỦ ĐỀ & LĨNH VỰC VIDEO
 // ============================================================================
 
-export function F1VocabJlptCard({
+export function F1VideoTopicsCard({
   data = DEFAULT_F1_SECTION_DATA,
   className,
-  onFilterJlptLevel,
+  onSelectTopic,
 }: {
   data?: F1DashboardSectionData;
   className?: string;
-  onFilterJlptLevel?: (level: JlptLevel) => void;
+  onSelectTopic?: (topicId: string) => void;
 }) {
   const router = useRouter();
+  const topics = data.topicDistribution ?? DEFAULT_TOPIC_DISTRIBUTION;
 
-  const handleLevelClick = (level: JlptLevel) => {
-    if (onFilterJlptLevel) {
-      onFilterJlptLevel(level);
+  const handleTopicClick = (topicId: string) => {
+    if (onSelectTopic) {
+      onSelectTopic(topicId);
     } else {
-      router.push(`/srs/items?level=${level}`);
+      router.push(`/video_library?category=${topicId}`);
     }
   };
 
@@ -436,28 +512,35 @@ export function F1VocabJlptCard({
         {/* Header */}
         <div className="flex items-center gap-2.5">
           <span className="w-8 h-8 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 text-[#10B981] border border-[#10B981]/20 flex items-center justify-center shrink-0">
-            <BookOpen className="w-4 h-4 text-[#10B981]" />
+            <Compass className="w-4 h-4 text-[#10B981]" />
           </span>
           <h2 className="text-sm sm:text-base font-bold text-slate-800 dark:text-[#F8FAFC] tracking-tight">
-            Vốn từ Thu hoạch & Cấp độ
+            Chủ đề & Lĩnh vực Video
           </h2>
         </div>
 
-        {/* 1. Tổng vốn từ đã lưu */}
+        {/* 1. Tổng từ vựng theo chủ đề */}
         <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 space-y-1">
-          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-            Tổng vốn từ đã lưu
-          </span>
-          <div className="flex items-baseline gap-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Tổng từ vựng theo chủ đề
+            </span>
+            <span className="text-[11px] font-bold text-[#10B981] bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200/70 dark:border-emerald-800/60">
+              {data.totalTopicsCount ?? 6} chủ đề
+            </span>
+          </div>
+
+          <div className="flex items-baseline gap-1.5 pt-0.5">
             <span className="text-2xl sm:text-3xl font-black text-[#10B981] tabular-nums tracking-tight">
               {data.totalSavedWords}
             </span>
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-              từ
+              từ đã lưu
             </span>
           </div>
+
           <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] leading-tight pt-0.5">
-            Lĩnh vực chủ đạo:{" "}
+            Chủ đạo:{" "}
             <strong className="text-[#F59E0B] font-bold">
               {data.topCategoryName}
             </strong>{" "}
@@ -465,27 +548,21 @@ export function F1VocabJlptCard({
           </p>
         </div>
 
-        {/* 2. Phân bổ theo 5 cấp độ JLPT (Clickable Rows) */}
+        {/* 2. Phân bổ theo chủ đề (Clickable Rows) */}
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-slate-700 dark:text-slate-200">
-              Phân bổ JLPT (Bấm cấp độ để lọc)
-            </span>
-            <span className="text-[11px] text-slate-400 dark:text-slate-500">
-              /srs/items
+              Phân bổ chủ đề (Bấm để xem video)
             </span>
           </div>
 
           <div className="space-y-1.5">
-            {data.jlptDistribution.map((item) => {
-              const config = JLPT_COLOR_MAP[item.level];
-              const isTop = item.level === "N3";
-
+            {topics.map((item) => {
               return (
                 <button
-                  key={item.level}
+                  key={item.id}
                   type="button"
-                  onClick={() => handleLevelClick(item.level)}
+                  onClick={() => handleTopicClick(item.id)}
                   className={cn(
                     "w-full p-2 rounded-xl border text-left",
                     "bg-slate-50/70 dark:bg-slate-900/50",
@@ -496,41 +573,32 @@ export function F1VocabJlptCard({
                     "flex items-center justify-between gap-3 text-xs",
                     "focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   )}
-                  title={`Xem danh sách từ vựng cấp độ ${item.level}`}
+                  title={`Khám phá video và từ vựng chủ đề ${item.name}`}
                 >
-                  {/* Left: Level Pill & Progress bar */}
-                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                    <span
-                      className={cn(
-                        "w-7 h-6 rounded-md text-[11px] font-black flex items-center justify-center shrink-0 border",
-                        config.badgeBg,
-                        config.textClass,
-                        config.borderClass
-                      )}
-                    >
-                      {item.level}
+                  {/* Left: Icon & Name & Mini Progress Bar */}
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <span className="text-sm shrink-0 select-none">
+                      {item.icon ?? "📁"}
+                    </span>
+
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate min-w-0 flex-1">
+                      {item.name}
                     </span>
 
                     {/* Mini Progress Bar */}
-                    <div className="flex-1 h-2 rounded-full bg-slate-200/70 dark:bg-slate-800 overflow-hidden">
+                    <div className="w-16 sm:w-20 h-2 rounded-full bg-slate-200/70 dark:bg-slate-800 overflow-hidden shrink-0 hidden sm:block">
                       <div
                         className={cn(
                           "h-full rounded-full transition-all duration-300",
-                          config.bgClass
+                          item.bgClass ?? "bg-[#10B981]"
                         )}
-                        style={{ width: `${Math.max(item.percentage, 2)}%` }}
+                        style={{ width: `${Math.max(item.percentage, 3)}%` }}
                       />
                     </div>
                   </div>
 
-                  {/* Right: Count, Percentage & Tag */}
+                  {/* Right: Count & Percentage */}
                   <div className="flex items-center gap-2 shrink-0">
-                    {isTop && (
-                      <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-[#10B981] text-white tracking-tight">
-                        Học nhiều nhất
-                      </span>
-                    )}
-
                     <span className="text-xs font-bold text-slate-800 dark:text-[#F8FAFC] tabular-nums">
                       {item.count} từ
                     </span>
@@ -547,9 +615,28 @@ export function F1VocabJlptCard({
           </div>
         </div>
       </div>
+
+      {/* Footer Action */}
+      <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
+        <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+          {data.totalTopicsCount ?? 6} chủ đề đang học
+        </span>
+
+        <button
+          type="button"
+          onClick={() => router.push("/video_library")}
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#10B981] dark:hover:text-emerald-400 transition-colors cursor-pointer"
+        >
+          <span>Khám phá thêm chủ đề</span>
+          <ExternalLink className="w-3 h-3" />
+        </button>
+      </div>
     </section>
   );
 }
+
+// Backward-compatible alias
+export const F1VocabJlptCard = F1VideoTopicsCard;
 
 // ============================================================================
 // THẺ 3 (4/12 CỘT): TOP VIDEO BỘI THU TỪ VỰNG
@@ -663,7 +750,7 @@ export function F1TopHarvestVideosCard({
                       ))}
                     </div>
 
-                    {/* Action Button: [Mở video học lại ↗] */}
+                    {/* Action Button: [Xem video] */}
                     <button
                       type="button"
                       onClick={(e) => handleOpenVideo(video.id, e)}
@@ -675,11 +762,10 @@ export function F1TopHarvestVideosCard({
                         "text-[11px] font-bold inline-flex items-center gap-1.5",
                         "transition-all duration-150 shadow-2xs hover:shadow-xs active:scale-95 ml-auto"
                       )}
-                      title={`Mở video ${video.title} để học lại`}
+                      title={`Xem video ${video.title}`}
                     >
-                      <Play className="w-2.5 h-2.5 fill-current shrink-0" />
-                      <span>Mở video học lại</span>
-                      <ExternalLink className="w-3 h-3 shrink-0 opacity-80" />
+                      <Play className="w-3 h-3 fill-current shrink-0" />
+                      <span>Xem video</span>
                     </button>
                   </div>
                 </div>
@@ -702,6 +788,7 @@ export function VideoLearningSummaryCard({
   className,
   onOpenVideo,
   onFilterJlptLevel,
+  onSelectTopic,
 }: VideoLearningSummaryCardProps) {
   // Skeleton Loading State
   if (isLoading) {
@@ -735,16 +822,16 @@ export function VideoLearningSummaryCard({
         className
       )}
     >
-      {/* THẺ 1: HOẠT ĐỘNG KHAI THÁC VIDEO (4/12 CỘT) */}
+      {/* THẺ 1: HỌC TẬP QUA VIDEO (4/12 CỘT) */}
       <F1VideoActivityCard data={data} />
 
-      {/* THẺ 2: VỐN TỪ THU HOẠCH & CẤP ĐỘ JLPT (4/12 CỘT) */}
-      <F1VocabJlptCard
+      {/* THẺ 2: CHỦ ĐỀ & LĨNH VỰC VIDEO (4/12 CỘT) */}
+      <F1VideoTopicsCard
         data={data}
-        onFilterJlptLevel={onFilterJlptLevel}
+        onSelectTopic={onSelectTopic}
       />
 
-      {/* THẺ 3: TOP VIDEO BỘI THU TỪ VỰNG (4/12 CỘT) */}
+      {/* THẺ 3: TOP VIDEO LƯU NHIỀU TỪ NHẤT (4/12 CỘT) */}
       <F1TopHarvestVideosCard
         topVideos={data.topVideos}
         onOpenVideo={onOpenVideo}

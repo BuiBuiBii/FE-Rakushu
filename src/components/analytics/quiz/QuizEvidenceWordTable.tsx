@@ -2,9 +2,102 @@
 
 import React from "react";
 import Link from "next/link";
-import { ExternalLink, Layers, HelpCircle, Check, X, RotateCw, Clock } from "lucide-react";
+import {
+  ArrowRight,
+  Layers,
+  HelpCircle,
+  Check,
+  X,
+  RotateCw,
+  Clock,
+  Search,
+  SlidersHorizontal,
+  ChevronDown,
+  SearchX,
+  AlertTriangle,
+  CheckCircle2,
+  ShieldCheck,
+  Zap,
+} from "lucide-react";
 import { QuestionTypeWordEvidence } from "@/types/quiz-evidence";
 import { cn } from "@/lib/utils";
+
+export type WordFilterMode =
+  | "ALL"
+  | "MOST_WRONG"
+  | "MOST_CORRECT"
+  | "ONLY_WRONG"
+  | "ONLY_CORRECT"
+  | "SLOWEST"
+  | "FASTEST";
+
+interface FilterOptionConfig {
+  id: WordFilterMode;
+  label: string;
+  shortLabel: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  group: "accuracy" | "speed" | "all";
+}
+
+const FILTER_OPTIONS: FilterOptionConfig[] = [
+  {
+    id: "MOST_WRONG",
+    label: "Sai nhiều nhất (Mặc định)",
+    shortLabel: "Sai nhiều",
+    description: "Ưu tiên từ hay làm sai cần ôn tập",
+    icon: AlertTriangle,
+    group: "accuracy",
+  },
+  {
+    id: "MOST_CORRECT",
+    label: "Đúng nhiều nhất",
+    shortLabel: "Đúng nhiều",
+    description: "Từ đã nắm vững, trả lời chính xác",
+    icon: CheckCircle2,
+    group: "accuracy",
+  },
+  {
+    id: "ONLY_WRONG",
+    label: "Chỉ từ có câu sai",
+    shortLabel: "Chỉ từ sai",
+    description: "Lọc các từ có ít nhất 1 lần làm sai",
+    icon: AlertTriangle,
+    group: "accuracy",
+  },
+  {
+    id: "ONLY_CORRECT",
+    label: "Chưa từng làm sai (100% đúng)",
+    shortLabel: "Đúng 100%",
+    description: "Các từ đạt kết quả tuyệt đối",
+    icon: ShieldCheck,
+    group: "accuracy",
+  },
+  {
+    id: "SLOWEST",
+    label: "Phản xạ chậm nhất",
+    shortLabel: "Phản xạ chậm",
+    description: "Mất nhiều thời gian suy nghĩ nhất",
+    icon: Clock,
+    group: "speed",
+  },
+  {
+    id: "FASTEST",
+    label: "Phản xạ nhanh nhất",
+    shortLabel: "Phản xạ nhanh",
+    description: "Tốc độ trả lời tối ưu, phản xạ tốt",
+    icon: Zap,
+    group: "speed",
+  },
+  {
+    id: "ALL",
+    label: "Tất cả từ vựng",
+    shortLabel: "Tất cả",
+    description: "Toàn bộ danh sách từ đã kiểm tra",
+    icon: Layers,
+    group: "all",
+  },
+];
 
 interface QuizEvidenceWordTableProps {
   selectedTypeIndex?: number;
@@ -21,19 +114,93 @@ export function QuizEvidenceWordTable({
   words,
   isLoading = false,
 }: QuizEvidenceWordTableProps) {
-  // Sort các từ bị sai nhiều nhất lên đầu
-  const sortedWords = React.useMemo(() => {
-    return [...words].sort(
-      (a, b) => b.wrongCount - a.wrongCount || b.avgTimeSeconds - a.avgTimeSeconds
-    );
-  }, [words]);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [filterMode, setFilterMode] = React.useState<WordFilterMode>("MOST_WRONG");
+  const [isDropdownOpen, setIsDropdownOpen] = React.useState(false);
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
 
+  // Khi người dùng chuyển dạng câu hỏi khác, reset ô tìm kiếm về rỗng để xem toàn bộ từ của dạng mới
+  React.useEffect(() => {
+    setSearchQuery("");
+  }, [selectedTypeCode]);
+
+  // Đóng dropdown khi click ra ngoài
+  React.useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Xử lý Tìm kiếm + Lọc trường hợp + Sắp xếp dữ liệu
+  const processedWords = React.useMemo(() => {
+    let result = [...words];
+
+    // 1. Lọc theo từ khóa tìm kiếm (Chữ Hán, Hiragana, hoặc Nghĩa tiếng Việt)
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      result = result.filter(
+        (item) =>
+          item.expression.toLowerCase().includes(q) ||
+          (item.reading && item.reading.toLowerCase().includes(q)) ||
+          item.meaning.toLowerCase().includes(q)
+      );
+    }
+
+    // 2. Lọc theo trường hợp Đúng / Sai
+    if (filterMode === "ONLY_WRONG") {
+      result = result.filter((item) => item.wrongCount > 0);
+    } else if (filterMode === "ONLY_CORRECT") {
+      result = result.filter((item) => item.wrongCount === 0);
+    }
+
+    // 3. Sắp xếp danh sách
+    switch (filterMode) {
+      case "MOST_WRONG":
+      case "ONLY_WRONG":
+        result.sort(
+          (a, b) => b.wrongCount - a.wrongCount || b.avgTimeSeconds - a.avgTimeSeconds
+        );
+        break;
+      case "MOST_CORRECT":
+      case "ONLY_CORRECT":
+        result.sort(
+          (a, b) => b.correctCount - a.correctCount || a.wrongCount - b.wrongCount
+        );
+        break;
+      case "SLOWEST":
+        result.sort((a, b) => b.avgTimeSeconds - a.avgTimeSeconds);
+        break;
+      case "FASTEST":
+        result.sort((a, b) => a.avgTimeSeconds - b.avgTimeSeconds);
+        break;
+      case "ALL":
+      default:
+        result.sort(
+          (a, b) => b.wrongCount - a.wrongCount || b.avgTimeSeconds - a.avgTimeSeconds
+        );
+        break;
+    }
+
+    return result;
+  }, [words, searchQuery, filterMode]);
+
+  const currentOption =
+    FILTER_OPTIONS.find((opt) => opt.id === filterMode) || FILTER_OPTIONS[0];
+  const isFiltered = searchQuery.trim().length > 0 || filterMode !== "MOST_WRONG";
   const displayTitle = selectedTypeName;
+
+  const accuracyOptions = FILTER_OPTIONS.filter((opt) => opt.group === "accuracy");
+  const speedOptions = FILTER_OPTIONS.filter((opt) => opt.group === "speed");
+  const allOption = FILTER_OPTIONS.find((opt) => opt.group === "all");
 
   return (
     <section className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col h-full min-h-0 max-h-full overflow-hidden space-y-3">
-      {/* Header Khối: Danh sách từ vựng */}
-      <div className="shrink-0 pb-3 border-b border-slate-100 dark:border-slate-800 space-y-1">
+      {/* Header Khối: Danh sách từ vựng + Toolbar Tìm kiếm & Lọc */}
+      <div className="shrink-0 pb-2.5 border-b border-slate-100 dark:border-slate-800 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
@@ -41,16 +208,167 @@ export function QuizEvidenceWordTable({
               BẢNG CÁC TỪ VỰNG
             </h3>
           </div>
-          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-            {sortedWords.length} từ
+          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full tabular-nums">
+            {isFiltered ? `${processedWords.length}/${words.length} từ` : `${words.length} từ`}
           </span>
         </div>
+
         <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
           Dạng:{" "}
           <span className="font-bold text-[#5B8267] dark:text-emerald-400">
             {displayTitle}
           </span>
         </p>
+
+        {/* Toolbar: Tìm kiếm (Search) + Dropdown Lọc theo mức độ Đúng/Sai, Tốc độ */}
+        <div className="flex items-center gap-2 pt-0.5">
+          {/* Ô tìm kiếm */}
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm từ, cách đọc, nghĩa..."
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl text-xs bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1.5 focus:ring-[#5B8267] focus:border-[#5B8267] transition-all"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded-full cursor-pointer transition-colors"
+                title="Xóa tìm kiếm"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          {/* Dropdown Bộ lọc / Sắp xếp */}
+          <div className="relative shrink-0" ref={dropdownRef}>
+            <button
+              type="button"
+              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap shadow-2xs select-none",
+                isFiltered || isDropdownOpen
+                  ? "bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border-[#5B8267]/40 dark:border-emerald-500/30"
+                  : "bg-slate-50 dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              )}
+              title="Lọc và sắp xếp theo mức độ đúng/sai, tốc độ phản xạ"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+              <span className="max-w-[95px] sm:max-w-[110px] truncate">
+                {currentOption.shortLabel}
+              </span>
+              <ChevronDown
+                className={cn(
+                  "w-3 h-3 text-slate-400 transition-transform duration-200",
+                  isDropdownOpen && "rotate-180"
+                )}
+              />
+            </button>
+
+            {/* Menu Dropdown mở ra mượt mà */}
+            {isDropdownOpen && (
+              <div className="absolute right-0 mt-1.5 w-64 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/90 dark:border-slate-800 shadow-xl py-1.5 z-40 animate-in fade-in zoom-in-95 duration-150">
+                <div className="px-3 py-1 text-[10px] font-bold tracking-wider text-slate-400 dark:text-slate-500 uppercase">
+                  Mức độ Đúng / Sai
+                </div>
+                {accuracyOptions.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setFilterMode(opt.id);
+                      setIsDropdownOpen(false);
+                    }}
+                    className={cn(
+                      "w-full text-left px-3 py-1.5 text-xs flex items-center justify-between transition-colors cursor-pointer",
+                      filterMode === opt.id
+                        ? "font-semibold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10"
+                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                    )}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <opt.icon className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs">{opt.label}</div>
+                        <div className="text-[10px] text-slate-400 font-normal truncate">
+                          {opt.description}
+                        </div>
+                      </div>
+                    </div>
+                    {filterMode === opt.id && (
+                      <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0 ml-1.5" />
+                    )}
+                  </button>
+                ))}
+
+                <div className="my-1 border-t border-slate-100 dark:border-slate-800/80" />
+
+                <div className="px-3 py-1 text-[10px] font-bold tracking-wider text-slate-400 dark:text-slate-500 uppercase">
+                  Tốc độ phản xạ
+                </div>
+                {speedOptions.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setFilterMode(opt.id);
+                      setIsDropdownOpen(false);
+                    }}
+                    className={cn(
+                      "w-full text-left px-3 py-1.5 text-xs flex items-center justify-between transition-colors cursor-pointer",
+                      filterMode === opt.id
+                        ? "font-semibold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10"
+                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                    )}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <opt.icon className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs">{opt.label}</div>
+                        <div className="text-[10px] text-slate-400 font-normal truncate">
+                          {opt.description}
+                        </div>
+                      </div>
+                    </div>
+                    {filterMode === opt.id && (
+                      <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0 ml-1.5" />
+                    )}
+                  </button>
+                ))}
+
+                <div className="my-1 border-t border-slate-100 dark:border-slate-800/80" />
+
+                {allOption && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilterMode(allOption.id);
+                      setIsDropdownOpen(false);
+                    }}
+                    className={cn(
+                      "w-full text-left px-3 py-1.5 text-xs flex items-center justify-between transition-colors cursor-pointer",
+                      filterMode === allOption.id
+                        ? "font-semibold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10"
+                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                    )}
+                  >
+                    <div className="flex items-center gap-2">
+                      <allOption.icon className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                      <span className="text-xs">{allOption.label}</span>
+                    </div>
+                    {filterMode === allOption.id && (
+                      <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0 ml-1.5" />
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Loading Skeleton */}
@@ -63,8 +381,8 @@ export function QuizEvidenceWordTable({
             />
           ))}
         </div>
-      ) : sortedWords.length === 0 ? (
-        /* Empty State */
+      ) : words.length === 0 ? (
+        /* Empty State: Khi chưa có dữ liệu nào cho dạng này */
         <div className="py-12 text-center text-xs text-slate-400 flex flex-col items-center justify-center gap-2 flex-1 min-h-0">
           <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
             <HelpCircle className="w-4 h-4" />
@@ -76,10 +394,35 @@ export function QuizEvidenceWordTable({
             Làm bài Quiz để hệ thống tổng hợp từ vựng của dạng này.
           </p>
         </div>
+      ) : processedWords.length === 0 ? (
+        /* Empty State: Khi tìm kiếm hoặc lọc không có kết quả phù hợp */
+        <div className="py-10 text-center text-xs text-slate-400 flex flex-col items-center justify-center gap-2 flex-1 min-h-0">
+          <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+            <SearchX className="w-4 h-4" />
+          </div>
+          <p className="font-semibold text-slate-700 dark:text-slate-300">
+            Không tìm thấy từ vựng phù hợp
+          </p>
+          <p className="text-[11px] text-slate-400 max-w-[220px]">
+            {searchQuery
+              ? `Không có từ nào khớp với từ khóa "${searchQuery}"`
+              : "Không có từ nào thỏa mãn điều kiện lọc hiện tại."}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery("");
+              setFilterMode("MOST_WRONG");
+            }}
+            className="mt-1 px-3 py-1 rounded-lg text-[11px] font-bold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] dark:text-emerald-400 hover:text-white transition-all cursor-pointer shadow-2xs"
+          >
+            Đặt lại bộ lọc & tìm kiếm
+          </button>
+        </div>
       ) : (
         /* Danh sách mỗi từ vựng là 1 thẻ con CÙNG 1 KÍCH THƯỚC (Cuộn chuột khi nhiều từ) */
         <div className="space-y-2.5 pt-0.5 flex-1 min-h-0 overflow-y-auto pr-1.5 scrollbar-thin">
-          {sortedWords.map((item, idx) => {
+          {processedWords.map((item, idx) => {
             const hasWrong = item.wrongCount > 0;
             return (
               <div
@@ -114,11 +457,11 @@ export function QuizEvidenceWordTable({
 
                   <Link
                     href={`/srs/detail/${item.savedItemId}`}
-                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/20 hover:bg-[#5B8267] text-[#5B8267] dark:text-emerald-400 hover:text-white transition-all shadow-2xs cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/20 hover:bg-[#5B8267] text-[#5B8267] dark:text-emerald-400 hover:text-white transition-all shadow-2xs cursor-pointer group"
                     title="Xem chi tiết thẻ từ vựng trong sổ học SRS"
                   >
                     <span>Chi tiết</span>
-                    <ExternalLink className="w-3 h-3" />
+                    <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
                   </Link>
                 </div>
 

@@ -136,7 +136,7 @@ export function ShadowingKpiStrip({
           </div>
 
           <div className="mt-1 h-5 flex items-center text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            <span>Tính từ tổng thời gian bật mic</span>
+            <span>Tổng thời gian luyện nói</span>
           </div>
         </div>
 

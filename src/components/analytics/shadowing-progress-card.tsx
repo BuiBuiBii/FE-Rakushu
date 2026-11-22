@@ -690,13 +690,10 @@ export function ShadowingProgressCard({
               {/* Thẻ 1: Tổng điểm phát âm */}
               <div className="p-2.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 flex flex-col justify-between gap-1.5">
                 <div>
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <div className="flex items-center text-xs font-semibold text-slate-700 dark:text-slate-200">
                     <span className="flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
                       <span>Tổng điểm phát âm</span>
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
-                      Thang 100đ
                     </span>
                   </div>
 
@@ -737,13 +734,10 @@ export function ShadowingProgressCard({
               {/* Thẻ 2: Ngữ điệu Pitch & Độ chính xác */}
               <div className="p-2.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex flex-col justify-between gap-1.5">
                 <div>
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <div className="flex items-center text-xs font-semibold text-slate-700 dark:text-slate-200">
                     <span className="flex items-center gap-1.5">
                       <Waves className="w-3.5 h-3.5 text-[#2E90D9] dark:text-sky-400" />
                       <span>Độ khớp cao độ Pitch</span>
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
-                      Chính xác: {activeItem.accuracyScore.toFixed(0)}đ
                     </span>
                   </div>
 
