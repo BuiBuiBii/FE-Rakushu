@@ -4,7 +4,7 @@ import React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Clock, Play, BookOpen, Layers } from "lucide-react";
-import { VideoDetailDto } from "@/types/category-videos";
+import { VideoDetailDto, getCategoryVietnameseName } from "@/types/category-videos";
 import { cn } from "@/lib/utils";
 
 interface VideoCardItemProps {
@@ -129,7 +129,7 @@ export function VideoCardItem({ video, className }: VideoCardItemProps) {
             <div className="flex items-center gap-1.5">
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-2 py-0.5 rounded-md">
                 <BookOpen className="w-3 h-3" />
-                <span>{video.contentCategory.name}</span>
+                <span>{getCategoryVietnameseName(video.contentCategory.name, video.contentCategory.slug)}</span>
               </span>
             </div>
           )}
