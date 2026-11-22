@@ -14,6 +14,10 @@ import {
   X,
   BookOpen,
   ExternalLink,
+  ChevronDown,
+  Search,
+  Check,
+  Layers,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { SubtitleItem, WordToken } from "@/types/watch";
@@ -22,7 +26,9 @@ import {
   MessageDto,
   ReferenceDto,
 } from "@/types/assistant";
+import { LearningUnitSummaryDto } from "@/types/learning-unit";
 import { assistantApi } from "@/api/assistant.api";
+import { learningUnitApi } from "@/api/learning-unit.api";
 import { storageApi } from "@/api/storage.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { AiAssistantOrb, AiAvatar } from "@/components/ai-assistant/ai-assistant-orb";
@@ -36,6 +42,52 @@ interface AiUiMessage extends MessageDto {
   references?: ReferenceDto[] | null;
   localPreviewUrl?: string | null;
   isStreaming?: boolean;
+}
+
+interface SelectableLearningUnit {
+  id: string;
+  transcriptSegmentId: string;
+  expression: string;
+  reading?: string;
+  meaning: string;
+  japaneseMeaning?: string;
+  description?: string;
+  type: string;
+  collection?: string;
+  jlptLevel?: string;
+  timeInSeconds?: number;
+  segmentJapanese?: string;
+}
+
+const LEARNING_UNIT_TYPE_LABELS: Record<string, string> = {
+  Word: "Từ vựng",
+  Grammar: "Ngữ pháp",
+  Collocation: "Cụm từ",
+  Terminology: "Thuật ngữ",
+  ProperNoun: "Tên riêng",
+};
+
+const LEARNING_UNIT_TYPE_BADGES: Record<string, string> = {
+  Word: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
+  Grammar: "bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/20",
+  Collocation: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20",
+  Terminology: "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20",
+  ProperNoun: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20",
+};
+
+function getUnitTypeLabel(type?: string): string {
+  if (!type) return "Học liệu";
+  return LEARNING_UNIT_TYPE_LABELS[type] || type;
+}
+
+function getUnitTypeBadgeClass(type?: string): string {
+  if (!type) {
+    return "bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20";
+  }
+  return (
+    LEARNING_UNIT_TYPE_BADGES[type] ||
+    "bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20"
+  );
 }
 
 interface ContextualAiTabProps {
@@ -107,10 +159,22 @@ export function ContextualAiTab({
     timestampSeconds: number;
   } | null>(null);
 
+  // Learning unit picker state (allows picking any learning unit across the video)
+  const [fetchedUnits, setFetchedUnits] = useState<LearningUnitSummaryDto[]>([]);
+  const [isLoadingUnits, setIsLoadingUnits] = useState(false);
+  const [unitSelection, setUnitSelection] = useState<
+    { mode: "auto" } | { mode: "none" } | { mode: "picked"; unitId: string }
+  >({ mode: "auto" });
+  const [isUnitPickerOpen, setIsUnitPickerOpen] = useState(false);
+  const [unitSearchQuery, setUnitSearchQuery] = useState("");
+  const [unitTypeFilter, setUnitTypeFilter] = useState<string>("ALL");
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const shouldScrollToBottomRef = useRef<boolean>(true);
+  const unitPickerRef = useRef<HTMLDivElement>(null);
+  const unitSearchInputRef = useRef<HTMLInputElement>(null);
 
   const subtitleById = useMemo(() => {
     const map = new Map<string, SubtitleItem>();
@@ -120,22 +184,302 @@ export function ContextualAiTab({
 
   const contextSub = activeSub || subtitles[0] || null;
 
+  // Fetch all learning units of the video so the learner can pick any unit regardless of current subtitle
+  useEffect(() => {
+    setUnitSelection({ mode: "auto" });
+    setIsUnitPickerOpen(false);
+    setUnitSearchQuery("");
+    setUnitTypeFilter("ALL");
+
+    if (!videoId || !UUID_REGEX.test(videoId)) {
+      setFetchedUnits([]);
+      return;
+    }
+
+    let cancelled = false;
+    const loadVideoUnits = async () => {
+      try {
+        setIsLoadingUnits(true);
+        const collected: LearningUnitSummaryDto[] = [];
+        let page = 1;
+        const maxPages = 5;
+
+        while (page <= maxPages) {
+          const res = await learningUnitApi.getVideoLearningUnits(videoId, {
+            pageNumber: page,
+            pageSize: 100,
+          });
+          if (cancelled) return;
+          const items = Array.isArray(res?.items) ? res.items : [];
+          collected.push(...items);
+          if (!res?.hasNextPage || items.length === 0) break;
+          page += 1;
+        }
+
+        if (!cancelled) {
+          setFetchedUnits(collected);
+        }
+      } catch {
+        // Fallback gracefully to units embedded inside subtitles
+        if (!cancelled) {
+          setFetchedUnits([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingUnits(false);
+        }
+      }
+    };
+
+    loadVideoUnits();
+    return () => {
+      cancelled = true;
+    };
+  }, [videoId]);
+
+  // Close picker on outside click or Escape & focus search box when opened
+  useEffect(() => {
+    if (!isUnitPickerOpen) return;
+    const frameId = requestAnimationFrame(() => {
+      unitSearchInputRef.current?.focus();
+    });
+
+    const handleMouseDown = (event: MouseEvent) => {
+      if (
+        unitPickerRef.current &&
+        !unitPickerRef.current.contains(event.target as Node)
+      ) {
+        setIsUnitPickerOpen(false);
+      }
+    };
+    const handleKeyDownWindow = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsUnitPickerOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("keydown", handleKeyDownWindow);
+    return () => {
+      cancelAnimationFrame(frameId);
+      document.removeEventListener("mousedown", handleMouseDown);
+      window.removeEventListener("keydown", handleKeyDownWindow);
+    };
+  }, [isUnitPickerOpen]);
+
+  const { allLearningUnits, learningUnitById } = useMemo(() => {
+    const map = new Map<string, SelectableLearningUnit>();
+
+    for (const sub of subtitles) {
+      for (const lu of sub.learningUnits || []) {
+        if (!lu?.id || !UUID_REGEX.test(lu.id)) continue;
+        const segId = lu.transcriptSegmentId || lu.segmentId || sub.id;
+        if (!segId) continue;
+
+        map.set(lu.id, {
+          id: lu.id,
+          transcriptSegmentId: segId,
+          expression: lu.expression,
+          reading: lu.reading,
+          meaning: lu.meaning,
+          japaneseMeaning: lu.japaneseMeaning,
+          description: lu.description,
+          type: lu.type || "Word",
+          collection: lu.collection,
+          jlptLevel: lu.jlptLevel,
+          timeInSeconds: sub.timeInSeconds,
+          segmentJapanese: sub.japanese,
+        });
+      }
+    }
+
+    for (const dto of fetchedUnits) {
+      if (!dto?.id || !UUID_REGEX.test(dto.id)) continue;
+      const expression = dto.knowledgeUnit?.expression || "";
+      const meaning =
+        dto.knowledgeMeaning?.meaning || dto.meanings?.[0]?.meaning || "";
+      const reading = dto.knowledgeUnit?.reading || undefined;
+      const japaneseMeaning =
+        dto.knowledgeMeaning?.japaneseMeaning ||
+        dto.meanings?.[0]?.japaneseMeaning ||
+        undefined;
+      const description =
+        dto.knowledgeMeaning?.description ||
+        dto.meanings?.[0]?.description ||
+        undefined;
+      const type = dto.knowledgeUnit?.knowledgeType || "Word";
+      const collection =
+        dto.knowledgeUnit?.knowledgeCollection?.name || undefined;
+      const jlptLevel =
+        dto.knowledgeUnit?.proficiencyLevel?.code ||
+        dto.knowledgeUnit?.proficiencyLevel?.name ||
+        undefined;
+      const linkedSub = dto.transcriptSegmentId
+        ? subtitleById.get(dto.transcriptSegmentId)
+        : undefined;
+
+      const existing = map.get(dto.id);
+      if (existing) {
+        map.set(dto.id, {
+          ...existing,
+          expression: existing.expression || expression,
+          reading: existing.reading || reading,
+          meaning: existing.meaning || meaning,
+          japaneseMeaning: existing.japaneseMeaning || japaneseMeaning,
+          description: existing.description || description,
+          type: existing.type || type,
+          collection: existing.collection || collection,
+          jlptLevel: existing.jlptLevel || jlptLevel,
+          timeInSeconds: existing.timeInSeconds ?? linkedSub?.timeInSeconds,
+          segmentJapanese: existing.segmentJapanese || linkedSub?.japanese,
+        });
+      } else if (expression && dto.transcriptSegmentId) {
+        map.set(dto.id, {
+          id: dto.id,
+          transcriptSegmentId: dto.transcriptSegmentId,
+          expression,
+          reading,
+          meaning,
+          japaneseMeaning,
+          description,
+          type,
+          collection,
+          jlptLevel,
+          timeInSeconds: linkedSub?.timeInSeconds,
+          segmentJapanese: linkedSub?.japanese,
+        });
+      }
+    }
+
+    const list = Array.from(map.values()).sort((a, b) => {
+      const timeA = a.timeInSeconds ?? Number.MAX_SAFE_INTEGER;
+      const timeB = b.timeInSeconds ?? Number.MAX_SAFE_INTEGER;
+      if (timeA !== timeB) return timeA - timeB;
+      return a.expression.localeCompare(b.expression);
+    });
+
+    return { allLearningUnits: list, learningUnitById: map };
+  }, [subtitles, fetchedUnits, subtitleById]);
+
+  const activeLearningUnit: SelectableLearningUnit | null = useMemo(() => {
+    if (unitSelection.mode === "none") return null;
+    if (unitSelection.mode === "picked") {
+      return learningUnitById.get(unitSelection.unitId) || null;
+    }
+    if (selectedToken?.id && UUID_REGEX.test(selectedToken.id)) {
+      const fromMap = learningUnitById.get(selectedToken.id);
+      if (fromMap) return fromMap;
+      const fallbackSegId =
+        selectedToken.transcriptSegmentId ||
+        selectedToken.segmentId ||
+        contextSub?.id ||
+        "";
+      if (fallbackSegId && UUID_REGEX.test(fallbackSegId)) {
+        const linkedSub = subtitleById.get(fallbackSegId);
+        return {
+          id: selectedToken.id,
+          transcriptSegmentId: fallbackSegId,
+          expression: selectedToken.kanji,
+          reading: selectedToken.furigana,
+          meaning: selectedToken.meaning || "",
+          japaneseMeaning: selectedToken.japaneseMeaning,
+          description: selectedToken.description,
+          type: selectedToken.type || "Word",
+          collection: selectedToken.collection,
+          jlptLevel: selectedToken.jlpt,
+          timeInSeconds: linkedSub?.timeInSeconds,
+          segmentJapanese: linkedSub?.japanese,
+        };
+      }
+    }
+    return null;
+  }, [
+    unitSelection,
+    learningUnitById,
+    selectedToken,
+    contextSub?.id,
+    subtitleById,
+  ]);
+
+  const effectiveSub = useMemo(() => {
+    if (activeLearningUnit?.transcriptSegmentId) {
+      return (
+        subtitleById.get(activeLearningUnit.transcriptSegmentId) || contextSub
+      );
+    }
+    return contextSub;
+  }, [activeLearningUnit, subtitleById, contextSub]);
+
+  const availableUnitTypes = useMemo(() => {
+    const types = new Set<string>();
+    allLearningUnits.forEach((u) => {
+      if (u.type) types.add(u.type);
+    });
+    return Array.from(types);
+  }, [allLearningUnits]);
+
+  const filteredLearningUnits = useMemo(() => {
+    const q = unitSearchQuery.trim().toLowerCase();
+    return allLearningUnits.filter((u) => {
+      if (unitTypeFilter !== "ALL" && u.type !== unitTypeFilter) return false;
+      if (!q) return true;
+      return (
+        u.expression.toLowerCase().includes(q) ||
+        (u.reading && u.reading.toLowerCase().includes(q)) ||
+        (u.meaning && u.meaning.toLowerCase().includes(q)) ||
+        (u.segmentJapanese && u.segmentJapanese.toLowerCase().includes(q)) ||
+        (u.collection && u.collection.toLowerCase().includes(q))
+      );
+    });
+  }, [allLearningUnits, unitSearchQuery, unitTypeFilter]);
+
+  const pickerGroups = useMemo(() => {
+    const currentUnits = contextSub?.id
+      ? filteredLearningUnits.filter(
+          (u) => u.transcriptSegmentId === contextSub.id
+        )
+      : [];
+    const otherUnits = contextSub?.id
+      ? filteredLearningUnits.filter(
+          (u) => u.transcriptSegmentId !== contextSub.id
+        )
+      : filteredLearningUnits;
+
+    return [
+      { title: "Trong câu hiện tại", items: currentUnits },
+      {
+        title:
+          currentUnits.length > 0
+            ? "Đơn vị khác trong video"
+            : "Tất cả trong video",
+        items: otherUnits,
+      },
+    ].filter((group) => group.items.length > 0);
+  }, [filteredLearningUnits, contextSub?.id]);
+
   const quickChips = useMemo(() => {
     const chips: string[] = [];
-    if (selectedToken?.kanji) {
-      chips.push(`Giải thích từ 「${selectedToken.kanji}」 trong ngữ cảnh này`);
+    if (activeLearningUnit?.expression) {
+      chips.push(
+        `Giải thích 「${activeLearningUnit.expression}」 trong ngữ cảnh này`
+      );
+      chips.push(
+        `Cách dùng và sắc thái của 「${activeLearningUnit.expression}」 là gì?`
+      );
     }
-    if (contextSub?.japanese) {
+    if (effectiveSub?.japanese) {
       chips.push("Phân tích ngữ pháp và cách diễn đạt của câu thoại này");
       chips.push("Nếu đổi câu này sang kính ngữ (Keigo) thì nói thế nào?");
-      chips.push("Sắc thái của người nói trong câu này là lịch sự hay suồng sã?");
+      chips.push(
+        "Sắc thái của người nói trong câu này là lịch sự hay suồng sã?"
+      );
     } else {
       chips.push("Giải thích giúp tôi ngữ pháp chính trong đoạn hội thoại này");
       chips.push("Có từ vựng công sở nào cần lưu ý ở đây không?");
       chips.push("Tóm tắt ý chính đoạn này giúp tôi");
     }
     return chips;
-  }, [selectedToken?.kanji, contextSub?.japanese]);
+  }, [activeLearningUnit?.expression, effectiveSub?.japanese]);
 
   const loadMessages = useCallback(async () => {
     if (!videoId) {
@@ -273,25 +617,30 @@ export function ContextualAiTab({
       return;
     }
 
-    const segmentId = contextSub?.id || subtitles[0]?.id || "";
+    const validUnitSegmentId =
+      activeLearningUnit?.transcriptSegmentId &&
+      UUID_REGEX.test(activeLearningUnit.transcriptSegmentId)
+        ? activeLearningUnit.transcriptSegmentId
+        : "";
+
+    const segmentId =
+      validUnitSegmentId || contextSub?.id || subtitles[0]?.id || "";
     if (!segmentId || !UUID_REGEX.test(segmentId)) {
       toast.error("Video chưa có dữ liệu câu thoại để gắn ngữ cảnh hỏi AI.");
       return;
     }
 
-    const unitBelongsToSegment = Boolean(
-      selectedToken?.id &&
-        UUID_REGEX.test(selectedToken.id) &&
-        (selectedToken.segmentId === segmentId ||
-          selectedToken.transcriptSegmentId === segmentId)
-    );
-
     const learningUnitId =
-      unitBelongsToSegment && selectedToken ? selectedToken.id : null;
+      activeLearningUnit?.id && UUID_REGEX.test(activeLearningUnit.id)
+        ? activeLearningUnit.id
+        : null;
 
     const localFile = pendingImageFile;
     const capturedTimeSec =
-      pendingCapturedTimestamp || currentTime || contextSub?.timeInSeconds || 0;
+      pendingCapturedTimestamp ||
+      currentTime ||
+      effectiveSub?.timeInSeconds ||
+      0;
     const localPreview = localFile ? URL.createObjectURL(localFile) : null;
     if (textToSend === undefined) {
       setInputValue("");
@@ -592,6 +941,9 @@ export function ContextualAiTab({
             const matchedSub = msg.transcriptSegmentId
               ? subtitleById.get(msg.transcriptSegmentId)
               : undefined;
+            const matchedUnit = msg.learningUnitId
+              ? learningUnitById.get(msg.learningUnitId)
+              : undefined;
             const imgUrl = msg.attachment?.url || msg.localPreviewUrl || null;
             const timeLabel = formatClockTime(msg.createdAt);
 
@@ -621,22 +973,55 @@ export function ContextualAiTab({
                       : "bg-slate-100/90 dark:bg-[#16202c] text-slate-800 dark:text-slate-100 rounded-2xl rounded-tl-xs border border-slate-200/70 dark:border-slate-800 shadow-2xs"
                   }`}
                 >
-                  {/* Segment timestamp badge */}
-                  {isUser && matchedSub && (
-                    <div className="flex items-center justify-between gap-2 text-[10px] text-[#5B8267] dark:text-[#7ba989]">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onSeekSubtitle?.(matchedSub.timeInSeconds, matchedSub.id)
-                        }
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors cursor-pointer font-mono"
-                        title={matchedSub.japanese}
-                      >
-                        <Clock className="w-2.5 h-2.5" />
-                        <span>{formatShortTime(matchedSub.timeInSeconds)}</span>
-                      </button>
+                  {/* Segment timestamp & Learning Unit context badges */}
+                  {isUser && (matchedSub || matchedUnit) && (
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-[#5B8267] dark:text-[#7ba989]">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        {matchedSub && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSeekSubtitle?.(
+                                matchedSub.timeInSeconds,
+                                matchedSub.id
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors cursor-pointer font-mono shrink-0"
+                            title={matchedSub.japanese}
+                          >
+                            <Clock className="w-2.5 h-2.5" />
+                            <span>{formatShortTime(matchedSub.timeInSeconds)}</span>
+                          </button>
+                        )}
+                        {matchedUnit && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (matchedSub) {
+                                onSeekSubtitle?.(
+                                  matchedSub.timeInSeconds,
+                                  matchedSub.id
+                                );
+                              }
+                              const segId =
+                                msg.transcriptSegmentId ||
+                                matchedUnit.transcriptSegmentId;
+                              if (segId) {
+                                onViewLearningUnitDetail?.(segId, matchedUnit.id);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition-colors cursor-pointer font-medium max-w-[180px]"
+                            title={`${getUnitTypeLabel(matchedUnit.type)}: ${matchedUnit.expression}${matchedUnit.meaning ? ` — ${matchedUnit.meaning}` : ""}`}
+                          >
+                            <BookOpen className="w-2.5 h-2.5 shrink-0" />
+                            <span className="truncate font-japanese">
+                              {matchedUnit.expression}
+                            </span>
+                          </button>
+                        )}
+                      </div>
                       {timeLabel && (
-                        <span className="text-slate-400 font-normal inline-flex items-center gap-1">
+                        <span className="text-slate-400 font-normal inline-flex items-center gap-1 shrink-0 ml-auto">
                           <span>{timeLabel}</span>
                           <CheckCheck className="w-3 h-3 text-[#5B8267]" />
                         </span>
@@ -752,18 +1137,285 @@ export function ContextualAiTab({
           </button>
         </div>
 
-        {/* Active Segment Context Indicator */}
-        {contextSub && (
-          <div className="px-2.5 py-1 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/20 flex items-center gap-1.5 text-[11px] text-[#476852] dark:text-[#7ba989]">
-            <Sparkles className="w-3 h-3 shrink-0" />
-            <span className="font-mono shrink-0">
-              {formatShortTime(contextSub.timeInSeconds)}
-            </span>
-            <span className="truncate font-japanese">
-              {contextSub.japanese}
-            </span>
+        {/* Active Segment & Learning Unit Context Selector */}
+        <div ref={unitPickerRef} className="relative space-y-1.5">
+          {effectiveSub && (
+            <button
+              type="button"
+              onClick={() =>
+                onSeekSubtitle?.(effectiveSub.timeInSeconds, effectiveSub.id)
+              }
+              className="w-full text-left px-2.5 py-1 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/20 hover:bg-[#5B8267]/15 dark:hover:bg-[#5B8267]/25 transition-colors flex items-center gap-1.5 text-[11px] text-[#476852] dark:text-[#7ba989] cursor-pointer"
+              title="Nhấn để tua video tới câu thoại ngữ cảnh này"
+            >
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span className="font-mono shrink-0">
+                {formatShortTime(effectiveSub.timeInSeconds)}
+              </span>
+              <span className="truncate font-japanese">
+                {effectiveSub.japanese}
+              </span>
+            </button>
+          )}
+
+          {/* Learning Unit Picker Trigger */}
+          <div className="flex items-center gap-1.5">
+            {activeLearningUnit ? (
+              <div className="flex-1 min-w-0 flex items-center gap-1 rounded-xl bg-white dark:bg-[#151f28] border border-[#5B8267]/35 dark:border-[#5B8267]/40 px-2 py-1 shadow-2xs">
+                <button
+                  type="button"
+                  disabled={isAiResponding || isUploadingAttachment}
+                  onClick={() => setIsUnitPickerOpen((prev) => !prev)}
+                  className="flex-1 min-w-0 flex items-center gap-1.5 text-left cursor-pointer disabled:opacity-60"
+                  title="Nhấn để đổi learning unit khác trong video"
+                >
+                  <span
+                    className={`shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${getUnitTypeBadgeClass(
+                      activeLearningUnit.type
+                    )}`}
+                  >
+                    {getUnitTypeLabel(activeLearningUnit.type)}
+                  </span>
+                  <span className="font-japanese font-semibold text-xs text-slate-900 dark:text-white shrink-0 max-w-[120px] truncate">
+                    {activeLearningUnit.expression}
+                  </span>
+                  {activeLearningUnit.meaning && (
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      — {activeLearningUnit.meaning}
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-slate-400 shrink-0 ml-auto transition-transform ${
+                      isUnitPickerOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  disabled={isAiResponding || isUploadingAttachment}
+                  onClick={() => {
+                    setUnitSelection({ mode: "none" });
+                    setIsUnitPickerOpen(false);
+                  }}
+                  className="p-0.5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                  title="Bỏ chọn learning unit (chỉ hỏi theo câu thoại)"
+                  aria-label="Bỏ chọn learning unit"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={isAiResponding || isUploadingAttachment}
+                onClick={() => setIsUnitPickerOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B8267]/60 hover:bg-[#5B8267]/5 text-[11px] text-slate-600 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <Layers className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                  <span className="truncate font-medium">
+                    {isLoadingUnits && allLearningUnits.length === 0
+                      ? "Đang tải danh sách learning unit..."
+                      : allLearningUnits.length > 0
+                        ? `Chọn learning unit bất kỳ (${allLearningUnits.length})`
+                        : "Chọn learning unit để hỏi AI"}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${
+                    isUnitPickerOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+            )}
           </div>
-        )}
+
+          {/* Learning Unit Searchable Popover */}
+          {isUnitPickerOpen && (
+            <div className="absolute bottom-full left-0 right-0 mb-2 z-40 max-h-[320px] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] shadow-xl overflow-hidden">
+              {/* Popover Header + Search */}
+              <div className="p-2.5 border-b border-slate-100 dark:border-slate-800 space-y-2 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Chọn Learning Unit</span>
+                    <span className="text-[10px] font-normal text-slate-400">
+                      ({filteredLearningUnits.length}/{allLearningUnits.length})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {activeLearningUnit && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUnitSelection({ mode: "none" });
+                          setIsUnitPickerOpen(false);
+                        }}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                      >
+                        Bỏ chọn
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsUnitPickerOpen(false)}
+                      className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      aria-label="Đóng danh sách learning unit"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    ref={unitSearchInputRef}
+                    type="text"
+                    value={unitSearchQuery}
+                    onChange={(e) => setUnitSearchQuery(e.target.value)}
+                    placeholder="Tìm từ, cách đọc, nghĩa hoặc câu thoại..."
+                    className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267]"
+                  />
+                  {unitSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setUnitSearchQuery("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                      aria-label="Xóa từ khóa tìm kiếm"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {availableUnitTypes.length > 1 && (
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                    <button
+                      type="button"
+                      onClick={() => setUnitTypeFilter("ALL")}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+                        unitTypeFilter === "ALL"
+                          ? "bg-[#5B8267] text-white border-[#5B8267]"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent hover:border-slate-300 dark:hover:border-slate-600"
+                      }`}
+                    >
+                      Tất cả
+                    </button>
+                    {availableUnitTypes.map((typeKey) => (
+                      <button
+                        key={typeKey}
+                        type="button"
+                        onClick={() => setUnitTypeFilter(typeKey)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+                          unitTypeFilter === typeKey
+                            ? "bg-[#5B8267] text-white border-[#5B8267]"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent hover:border-slate-300 dark:hover:border-slate-600"
+                        }`}
+                      >
+                        {getUnitTypeLabel(typeKey)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Popover Unit List */}
+              <div className="flex-1 overflow-y-auto p-1.5 space-y-2">
+                {isLoadingUnits && allLearningUnits.length === 0 ? (
+                  <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
+                    <span>Đang tải danh sách learning unit...</span>
+                  </div>
+                ) : allLearningUnits.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Video này chưa có learning unit nào.
+                  </div>
+                ) : pickerGroups.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Không tìm thấy learning unit phù hợp.
+                  </div>
+                ) : (
+                  pickerGroups.map((group) => (
+                    <div key={group.title} className="space-y-1">
+                      <div className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        {group.title}
+                      </div>
+                      {group.items.map((unit) => {
+                        const isSelected = activeLearningUnit?.id === unit.id;
+                        return (
+                          <button
+                            key={unit.id}
+                            type="button"
+                            onClick={() => {
+                              setUnitSelection({
+                                mode: "picked",
+                                unitId: unit.id,
+                              });
+                              setIsUnitPickerOpen(false);
+                              setUnitSearchQuery("");
+                            }}
+                            className={`w-full text-left px-2.5 py-2 rounded-xl border transition-colors cursor-pointer space-y-0.5 ${
+                              isSelected
+                                ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border-[#5B8267]/40"
+                                : "bg-transparent border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                <span className="font-japanese font-semibold text-xs text-slate-900 dark:text-white">
+                                  {unit.expression}
+                                </span>
+                                {unit.reading &&
+                                  unit.reading !== unit.expression && (
+                                    <span className="font-japanese text-[11px] text-slate-500 dark:text-slate-400">
+                                      ({unit.reading})
+                                    </span>
+                                  )}
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-medium border ${getUnitTypeBadgeClass(
+                                    unit.type
+                                  )}`}
+                                >
+                                  {getUnitTypeLabel(unit.type)}
+                                </span>
+                                {unit.jlptLevel && (
+                                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                    {unit.jlptLevel}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {typeof unit.timeInSeconds === "number" && (
+                                  <span className="text-[10px] font-mono text-slate-400">
+                                    {formatShortTime(unit.timeInSeconds)}
+                                  </span>
+                                )}
+                                {isSelected && (
+                                  <Check className="w-3.5 h-3.5 text-[#5B8267]" />
+                                )}
+                              </div>
+                            </div>
+                            {unit.meaning && (
+                              <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-1">
+                                {unit.meaning}
+                              </p>
+                            )}
+                            {unit.segmentJapanese && (
+                              <p className="text-[10px] font-japanese text-slate-400 dark:text-slate-500 line-clamp-1">
+                                {unit.segmentJapanese}
+                              </p>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Pending Captured Video Frame Preview */}
         {pendingImageFile && pendingImagePreview && (

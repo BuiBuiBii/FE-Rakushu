@@ -4,7 +4,7 @@ import React, { useRef } from "react";
 import { Edit3, Check, X, Upload, Loader2 } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 import { SubscriptionItem } from "@/types/subscription-api";
-import { AVATAR_OPTIONS } from "@/services/profile-data";
+import { DEFAULT_AVATAR_URL, resolveAvatarSrc } from "@/lib/avatar";
 import { CATEGORIES_WITH_CONTENT } from "./create-profile-interests-section";
 import {
   isCategorySelected,
@@ -199,11 +199,17 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           <div className="relative group">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/40 bg-white dark:bg-slate-800 relative">
               <img
-                src={isEditing ? draftAvatar : profile.avatar}
+                src={resolveAvatarSrc(
+                  isEditing ? draftAvatar : profile.avatar,
+                  isEditing
+                )}
                 alt={profile.name}
                 className="w-full h-full object-cover"
                 onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = AVATAR_OPTIONS[0];
+                  const img = e.currentTarget;
+                  if (!img.src.endsWith(DEFAULT_AVATAR_URL)) {
+                    img.src = DEFAULT_AVATAR_URL;
+                  }
                 }}
               />
               {isEditing && (

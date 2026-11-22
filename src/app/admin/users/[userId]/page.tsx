@@ -15,7 +15,6 @@ import {
   Phone,
   Monitor,
   Globe,
-  Sparkles,
   Flame,
   CheckCircle2,
   AlertTriangle,
@@ -32,8 +31,14 @@ import {
 import { AdminUserAccount, AdminUserAccountDetail, AccountStatus, UserRole, UserDetailResponse, ApiUserStatus } from "@/types/admin";
 import { INITIAL_ADMIN_ACCOUNTS, getAdminUserDetail } from "@/services/admin-data";
 import { adminApi } from "@/api";
+import { SubscriptionItem } from "@/types/subscription-api";
 import { AccountStatusBadge } from "@/components/admin/account-status-badge";
 import { AccountStatusModal } from "@/components/admin/account-status-modal";
+import { UserDetailTabs } from "@/components/admin/user-detail-tabs";
+import {
+  fetchUserSubscriptions,
+  getActiveUserSubscriptions,
+} from "@/components/admin/user-subscription-helpers";
 import { cn } from "@/lib/utils";
 
 export default function AdminUserDetailPage({ params }: { params?: { userId?: string } }) {
@@ -48,21 +53,43 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [activePlans, setActivePlans] = useState<SubscriptionItem[]>([]);
+  const [isLoadingPlan, setIsLoadingPlan] = useState<boolean>(true);
 
   useEffect(() => {
     if (!rawId) return;
+    let cancelled = false;
     const fetchUser = async () => {
       try {
         setIsLoading(true);
+        setIsLoadingPlan(true);
         const data = await adminApi.getUserById(rawId);
+        if (cancelled) return;
         setUserApiData(data);
+        setIsLoading(false);
+
+        try {
+          const subs = await fetchUserSubscriptions(rawId, data?.email);
+          if (!cancelled) {
+            setActivePlans(getActiveUserSubscriptions(subs));
+          }
+        } catch {
+          if (!cancelled) setActivePlans([]);
+        } finally {
+          if (!cancelled) setIsLoadingPlan(false);
+        }
       } catch (err) {
         console.error("Lỗi khi tải thông tin user từ API:", err);
-      } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          setIsLoadingPlan(false);
+        }
       }
     };
     fetchUser();
+    return () => {
+      cancelled = true;
+    };
   }, [rawId]);
 
   const baseUser = useMemo(() => {
@@ -212,14 +239,13 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
     switch (tier) {
       case "pro":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
-            <Sparkles className="w-3 h-3 fill-amber-500" />
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
             Gói Immersion Pro (VIP)
           </span>
         );
       case "basic":
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
             Gói Cơ Bản
           </span>
         );
@@ -230,6 +256,32 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
           </span>
         );
     }
+  };
+
+  const renderPlanBadges = () => {
+    if (isLoadingPlan) {
+      return (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 animate-pulse">
+          Đang kiểm tra gói...
+        </span>
+      );
+    }
+
+    if (activePlans.length > 0) {
+      return activePlans.map((sub) => {
+        const planName = sub.plan?.name || sub.plan?.code || "Gói đang dùng";
+        return (
+          <span
+            key={sub.id}
+            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25"
+          >
+            Gói: {planName}
+          </span>
+        );
+      });
+    }
+
+    return getTierBadge(userDetail.tier);
   };
 
   const { learningStats } = userDetail;
@@ -290,7 +342,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                   {userDetail.name}
                 </h1>
                 <AccountStatusBadge status={userDetail.status} />
-                {getTierBadge(userDetail.tier)}
+                {renderPlanBadges()}
               </div>
 
               <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
@@ -343,413 +395,423 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
         </div>
       </div>
 
-      {/* Thông tin hồ sơ & Mục tiêu học tập từ API */}
-      {userApiData?.profile && (
-        <div className="bg-white dark:bg-[#151f2b] rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#5B8267]" />
-            <span>Hồ sơ & Mục tiêu học tập</span>
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-              <span className="text-slate-400 block font-medium mb-1">Trình độ JLPT</span>
-              <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
-                {userApiData.profile.level?.code || "Chưa thiết lập"} {userApiData.profile.level?.name ? `(${userApiData.profile.level.name})` : ""}
-              </span>
-            </div>
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-              <span className="text-slate-400 block font-medium mb-1">Mục tiêu học hàng ngày</span>
-              <span className="font-bold text-sm text-[#5B8267] dark:text-emerald-400">
-                {userApiData.profile.dailyLearningMinutes || 0} phút/ngày
-              </span>
-            </div>
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-              <span className="text-slate-400 block font-medium mb-1">Thời lượng mỗi phiên</span>
-              <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
-                {userApiData.profile.sessionDurationMinutes || 0} phút/phiên
-              </span>
-            </div>
-          </div>
-          {userApiData.profile.interests && userApiData.profile.interests.length > 0 && (
-            <div>
-              <span className="text-slate-400 text-xs block font-medium mb-2">Chủ đề quan tâm</span>
-              <div className="flex flex-wrap gap-2">
-                {userApiData.profile.interests.map((interest, idx) => (
-                  <span
-                    key={interest.id || idx}
-                    className="px-3 py-1 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-emerald-400 border border-[#5B8267]/20"
-                  >
-                    {interest.content?.name || interest.content?.code || "Chủ đề"}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 2. Key Learning & Engagement KPI Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Metric 1: Videos Watched */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 shrink-0">
-            <PlayCircle className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
-              Video tương tác đã xem
-            </span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
-                {learningStats.videosWatched}
-              </span>
-              <span className="text-xs text-slate-500">video</span>
-              <span className="text-[11px] text-slate-400 font-mono">
-                ({learningStats.totalHoursWatched}h)
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Metric 2: SRS Cards Mastered */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-[#2E90D9]/10 text-[#2E90D9] shrink-0">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
-              Flashcard SRS đã thuộc
-            </span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
-                {learningStats.cardsMastered}
-              </span>
-              <span className="text-xs text-slate-500">từ</span>
-              <span className="text-[11px] text-[#5B8267] font-semibold font-mono">
-                {learningStats.srsAccuracyRate}% đúng
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Metric 3: Current Streak */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
-            <Flame className="w-5 h-5 fill-amber-500 text-amber-500" />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
-              Chuỗi học liên tục
-            </span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400">
-                {learningStats.currentStreakDays}
-              </span>
-              <span className="text-xs text-slate-500">ngày liên tiếp ⭐</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Metric 4: AI Tutor Usage */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 shrink-0">
-            <Bot className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
-              Lượt hỏi AI hôm nay
-            </span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
-                {learningStats.aiQueriesUsedToday}
-              </span>
-              <span className="text-xs text-slate-500 font-mono">
-                / {learningStats.aiQueriesLimit === "unlimited" ? "Vô hạn" : learningStats.aiQueriesLimit}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Main Details Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column (8 cols): Quota & Activity Logs & Billing */}
-        <div className="lg:col-span-8 space-y-6">
-          {/* Quota & Usage Limits Overview */}
-          <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
-              <div className="flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-[#5B8267]" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Hạn mức sử dụng gói dịch vụ ({userDetail.tier.toUpperCase()})
-                </h3>
-              </div>
-              <span className="text-xs text-slate-400">Chu kỳ hàng tháng</span>
-            </div>
-
-            <div className="space-y-4">
-              {/* Progress 1: Video Bài Học */}
-              <div>
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-medium text-slate-700 dark:text-slate-300">
-                    Video bài học tương tác / tháng
-                  </span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    {learningStats.monthlyVideosUsed} /{" "}
-                    {learningStats.monthlyVideosLimit === "unlimited"
-                      ? "Không giới hạn"
-                      : `${learningStats.monthlyVideosLimit} video`}
-                  </span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#5B8267]"
-                    style={{
-                      width:
-                        learningStats.monthlyVideosLimit === "unlimited"
-                          ? "100%"
-                          : `${Math.min(
-                            100,
-                            (learningStats.monthlyVideosUsed /
-                              (learningStats.monthlyVideosLimit as number)) *
-                            100
-                          )}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Progress 2: Lượt hỏi Trợ lý AI */}
-              <div>
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-medium text-slate-700 dark:text-slate-300">
-                    Lượt hỏi Trợ lý AI giải nghĩa ngữ cảnh / ngày
-                  </span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    {learningStats.aiQueriesUsedToday} /{" "}
-                    {learningStats.aiQueriesLimit === "unlimited"
-                      ? "Không giới hạn"
-                      : `${learningStats.aiQueriesLimit} câu hỏi`}
-                  </span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#2E90D9]"
-                    style={{
-                      width:
-                        learningStats.aiQueriesLimit === "unlimited"
-                          ? "100%"
-                          : `${Math.min(
-                            100,
-                            (learningStats.aiQueriesUsedToday /
-                              (learningStats.aiQueriesLimit as number)) *
-                            100
-                          )}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Progress 3: Flashcard SRS */}
-              <div>
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-medium text-slate-700 dark:text-slate-300">
-                    Bộ nhớ Flashcard SRS lưu trữ
-                  </span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    {learningStats.srsCardsCount} /{" "}
-                    {learningStats.srsCardsLimit === "unlimited"
-                      ? "Không giới hạn"
-                      : `${learningStats.srsCardsLimit} thẻ`}
-                  </span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#E8A33D]"
-                    style={{
-                      width:
-                        learningStats.srsCardsLimit === "unlimited"
-                          ? "100%"
-                          : `${Math.min(
-                            100,
-                            (learningStats.srsCardsCount /
-                              (learningStats.srsCardsLimit as number)) *
-                            100
-                          )}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Recent Activity Log */}
-          <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3.5">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#5B8267]" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Nhật ký hoạt động học tập gần đây
-                </h3>
-              </div>
-              <span className="text-xs text-slate-400">Ghi nhận thời gian thực</span>
-            </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {userDetail.recentActivities.map((act) => (
-                <div key={act.id} className="py-3 flex items-start gap-3">
-                  <div className="mt-0.5 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
-                    {act.type === "watch" && <PlayCircle className="w-4 h-4 text-[#5B8267]" />}
-                    {act.type === "ai_query" && <Bot className="w-4 h-4 text-[#2E90D9]" />}
-                    {act.type === "srs_review" && <Layers className="w-4 h-4 text-[#E8A33D]" />}
-                    {act.type === "login" && <Monitor className="w-4 h-4 text-slate-500" />}
+      {/* 2. Data Tabs Workspace */}
+      <UserDetailTabs
+        userId={userDetail.id}
+        userName={userDetail.name}
+        userEmail={userDetail.email}
+        overviewContent={
+          <div className="space-y-6">
+            {/* Thông tin hồ sơ & Mục tiêu học tập từ API */}
+            {userApiData?.profile && (
+              <div className="bg-white dark:bg-[#151f2b] rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[#5B8267]" />
+                  <span>Hồ sơ & Mục tiêu học tập</span>
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-400 block font-medium mb-1">Trình độ JLPT</span>
+                    <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
+                      {userApiData.profile.level?.code || "Chưa thiết lập"} {userApiData.profile.level?.name ? `(${userApiData.profile.level.name})` : ""}
+                    </span>
                   </div>
-
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-800 dark:text-white">
-                      {act.title}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {act.description}
-                    </p>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-400 block font-medium mb-1">Mục tiêu học hàng ngày</span>
+                    <span className="font-bold text-sm text-[#5B8267] dark:text-emerald-400">
+                      {userApiData.profile.dailyLearningMinutes || 0} phút/ngày
+                    </span>
                   </div>
-
-                  <span className="text-[11px] text-slate-400 font-mono shrink-0">
-                    {act.timestamp}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Billing & Order History */}
-          <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3.5">
-              <div className="flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-[#5B8267]" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Lịch sử thanh toán & đơn hàng
-                </h3>
-              </div>
-            </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {userDetail.billingHistory.map((bill) => (
-                <div key={bill.id} className="py-3 flex items-center justify-between gap-3 text-xs">
-                  <div>
-                    <p className="font-bold text-slate-800 dark:text-white">{bill.planName}</p>
-                    <p className="text-slate-400 text-[11px]">
-                      Chu kỳ: {bill.billingCycle} • Ngày: {bill.date}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold font-mono text-[#5B8267] dark:text-emerald-400">
-                      {bill.formattedAmount}
-                    </p>
-                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
-                      Thành công
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-400 block font-medium mb-1">Thời lượng mỗi phiên</span>
+                    <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
+                      {userApiData.profile.sessionDurationMinutes || 0} phút/phiên
                     </span>
                   </div>
                 </div>
-              ))}
+                {userApiData.profile.interests && userApiData.profile.interests.length > 0 && (
+                  <div>
+                    <span className="text-slate-400 text-xs block font-medium mb-2">Chủ đề quan tâm</span>
+                    <div className="flex flex-wrap gap-2">
+                      {userApiData.profile.interests.map((interest, idx) => (
+                        <span
+                          key={interest.id || idx}
+                          className="px-3 py-1 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-emerald-400 border border-[#5B8267]/20"
+                        >
+                          {interest.content?.name || interest.content?.code || "Chủ đề"}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 2. Key Learning & Engagement KPI Metrics */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Metric 1: Videos Watched */}
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
+                <div className="p-2.5 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 shrink-0">
+                  <PlayCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
+                    Video tương tác đã xem
+                  </span>
+                  <div className="flex items-baseline gap-1.5 mt-0.5">
+                    <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
+                      {learningStats.videosWatched}
+                    </span>
+                    <span className="text-xs text-slate-500">video</span>
+                    <span className="text-[11px] text-slate-400 font-mono">
+                      ({learningStats.totalHoursWatched}h)
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Metric 2: SRS Cards Mastered */}
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
+                <div className="p-2.5 rounded-xl bg-[#2E90D9]/10 text-[#2E90D9] shrink-0">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
+                    Flashcard SRS đã thuộc
+                  </span>
+                  <div className="flex items-baseline gap-1.5 mt-0.5">
+                    <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
+                      {learningStats.cardsMastered}
+                    </span>
+                    <span className="text-xs text-slate-500">từ</span>
+                    <span className="text-[11px] text-[#5B8267] font-semibold font-mono">
+                      {learningStats.srsAccuracyRate}% đúng
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Metric 3: Current Streak */}
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
+                <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
+                  <Flame className="w-5 h-5 fill-amber-500 text-amber-500" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
+                    Chuỗi học liên tục
+                  </span>
+                  <div className="flex items-baseline gap-1.5 mt-0.5">
+                    <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400">
+                      {learningStats.currentStreakDays}
+                    </span>
+                    <span className="text-xs text-slate-500">ngày liên tiếp ⭐</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Metric 4: AI Tutor Usage */}
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
+                <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 shrink-0">
+                  <Bot className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
+                    Lượt hỏi AI hôm nay
+                  </span>
+                  <div className="flex items-baseline gap-1.5 mt-0.5">
+                    <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
+                      {learningStats.aiQueriesUsedToday}
+                    </span>
+                    <span className="text-xs text-slate-500 font-mono">
+                      / {learningStats.aiQueriesLimit === "unlimited" ? "Vô hạn" : learningStats.aiQueriesLimit}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Main Details Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left Column (8 cols): Quota & Activity Logs & Billing */}
+              <div className="lg:col-span-8 space-y-6">
+                {/* Quota & Usage Limits Overview */}
+                <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="w-4 h-4 text-[#5B8267]" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Hạn mức sử dụng gói dịch vụ ({userDetail.tier.toUpperCase()})
+                      </h3>
+                    </div>
+                    <span className="text-xs text-slate-400">Chu kỳ hàng tháng</span>
+                  </div>
+
+                  <div className="space-y-4">
+                    {/* Progress 1: Video Bài Học */}
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          Video bài học tương tác / tháng
+                        </span>
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                          {learningStats.monthlyVideosUsed} /{" "}
+                          {learningStats.monthlyVideosLimit === "unlimited"
+                            ? "Không giới hạn"
+                            : `${learningStats.monthlyVideosLimit} video`}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#5B8267]"
+                          style={{
+                            width:
+                              learningStats.monthlyVideosLimit === "unlimited"
+                                ? "100%"
+                                : `${Math.min(
+                                  100,
+                                  (learningStats.monthlyVideosUsed /
+                                    (learningStats.monthlyVideosLimit as number)) *
+                                  100
+                                )}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Progress 2: Lượt hỏi Trợ lý AI */}
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          Lượt hỏi Trợ lý AI giải nghĩa ngữ cảnh / ngày
+                        </span>
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                          {learningStats.aiQueriesUsedToday} /{" "}
+                          {learningStats.aiQueriesLimit === "unlimited"
+                            ? "Không giới hạn"
+                            : `${learningStats.aiQueriesLimit} câu hỏi`}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#2E90D9]"
+                          style={{
+                            width:
+                              learningStats.aiQueriesLimit === "unlimited"
+                                ? "100%"
+                                : `${Math.min(
+                                  100,
+                                  (learningStats.aiQueriesUsedToday /
+                                    (learningStats.aiQueriesLimit as number)) *
+                                  100
+                                )}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Progress 3: Flashcard SRS */}
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          Bộ nhớ Flashcard SRS lưu trữ
+                        </span>
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                          {learningStats.srsCardsCount} /{" "}
+                          {learningStats.srsCardsLimit === "unlimited"
+                            ? "Không giới hạn"
+                            : `${learningStats.srsCardsLimit} thẻ`}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#E8A33D]"
+                          style={{
+                            width:
+                              learningStats.srsCardsLimit === "unlimited"
+                                ? "100%"
+                                : `${Math.min(
+                                  100,
+                                  (learningStats.srsCardsCount /
+                                    (learningStats.srsCardsLimit as number)) *
+                                  100
+                                )}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Recent Activity Log */}
+                <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3.5">
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[#5B8267]" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Nhật ký hoạt động học tập gần đây
+                      </h3>
+                    </div>
+                    <span className="text-xs text-slate-400">Ghi nhận thời gian thực</span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {userDetail.recentActivities.map((act) => (
+                      <div key={act.id} className="py-3 flex items-start gap-3">
+                        <div className="mt-0.5 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+                          {act.type === "watch" && <PlayCircle className="w-4 h-4 text-[#5B8267]" />}
+                          {act.type === "ai_query" && <Bot className="w-4 h-4 text-[#2E90D9]" />}
+                          {act.type === "srs_review" && <Layers className="w-4 h-4 text-[#E8A33D]" />}
+                          {act.type === "login" && <Monitor className="w-4 h-4 text-slate-500" />}
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold text-slate-800 dark:text-white">
+                            {act.title}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {act.description}
+                          </p>
+                        </div>
+
+                        <span className="text-[11px] text-slate-400 font-mono shrink-0">
+                          {act.timestamp}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Billing & Order History */}
+                <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3.5">
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="w-4 h-4 text-[#5B8267]" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Lịch sử thanh toán & đơn hàng
+                      </h3>
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {userDetail.billingHistory.map((bill) => (
+                      <div key={bill.id} className="py-3 flex items-center justify-between gap-3 text-xs">
+                        <div>
+                          <p className="font-bold text-slate-800 dark:text-white">{bill.planName}</p>
+                          <p className="text-slate-400 text-[11px]">
+                            Chu kỳ: {bill.billingCycle} • Ngày: {bill.date}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold font-mono text-[#5B8267] dark:text-emerald-400">
+                            {bill.formattedAmount}
+                          </p>
+                          <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                            Thành công
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column (4 cols): Device Info & Security Management */}
+              <div className="lg:col-span-4 space-y-6">
+                {/* Device & System Environment */}
+                <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3">
+                    Thông tin kỹ thuật & Thiết bị
+                  </h3>
+
+                  <div className="space-y-3 text-xs">
+                    <div className="flex items-start gap-2.5">
+                      <Monitor className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Thiết bị & Trình duyệt</span>
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          {userDetail.deviceInfo}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2.5">
+                      <Globe className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Địa chỉ IP gần nhất</span>
+                        <span className="font-mono font-medium text-slate-700 dark:text-slate-300">
+                          {userDetail.lastLoginIp}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2.5">
+                      <Calendar className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Thời điểm tạo tài khoản</span>
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          {userDetail.createdAt}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Management Actions */}
+                <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-100 dark:border-slate-800/80">
+                    Thao tác quản trị viên
+                  </h3>
+
+                  <button
+                    onClick={() => setIsModalOpen(true)}
+                    className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Edit2 className="w-3.5 h-3.5 text-[#5B8267]" />
+                      Đổi trạng thái tài khoản
+                    </span>
+                    <span className="text-[10px] text-slate-400">Modal</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      alert(`Đã gửi email khôi phục quyền truy cập cho ${userDetail.email}`);
+                    }}
+                    className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Mail className="w-3.5 h-3.5 text-[#2E90D9]" />
+                      Gửi email thông báo
+                    </span>
+                    <span className="text-[10px] text-slate-400">System Mail</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setUserOverride({
+                        ...userDetail,
+                        learningStats: {
+                          ...userDetail.learningStats,
+                          aiQueriesUsedToday: 0,
+                        },
+                      });
+                      setToastMessage(`Đã làm mới lượt hỏi AI hôm nay cho ${userDetail.name}`);
+                      setTimeout(() => setToastMessage(null), 3500);
+                    }}
+                    className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Bot className="w-3.5 h-3.5 text-purple-600" />
+                      Làm mới lượt hỏi AI Tutor
+                    </span>
+                    <span className="text-[10px] text-emerald-600 font-bold">Reset</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-
-        {/* Right Column (4 cols): Device Info & Security Management */}
-        <div className="lg:col-span-4 space-y-6">
-          {/* Device & System Environment */}
-          <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3">
-              Thông tin kỹ thuật & Thiết bị
-            </h3>
-
-            <div className="space-y-3 text-xs">
-              <div className="flex items-start gap-2.5">
-                <Monitor className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Thiết bị & Trình duyệt</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300">
-                    {userDetail.deviceInfo}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5">
-                <Globe className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Địa chỉ IP gần nhất</span>
-                  <span className="font-mono font-medium text-slate-700 dark:text-slate-300">
-                    {userDetail.lastLoginIp}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5">
-                <Calendar className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Thời điểm tạo tài khoản</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300">
-                    {userDetail.createdAt}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Management Actions */}
-          <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-100 dark:border-slate-800/80">
-              Thao tác quản trị viên
-            </h3>
-
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-            >
-              <span className="flex items-center gap-2">
-                <Edit2 className="w-3.5 h-3.5 text-[#5B8267]" />
-                Đổi trạng thái tài khoản
-              </span>
-              <span className="text-[10px] text-slate-400">Modal</span>
-            </button>
-
-            <button
-              onClick={() => {
-                alert(`Đã gửi email khôi phục quyền truy cập cho ${userDetail.email}`);
-              }}
-              className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-            >
-              <span className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-[#2E90D9]" />
-                Gửi email thông báo
-              </span>
-              <span className="text-[10px] text-slate-400">System Mail</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setUserOverride({
-                  ...userDetail,
-                  learningStats: {
-                    ...userDetail.learningStats,
-                    aiQueriesUsedToday: 0,
-                  },
-                });
-                setToastMessage(`Đã làm mới lượt hỏi AI hôm nay cho ${userDetail.name}`);
-                setTimeout(() => setToastMessage(null), 3500);
-              }}
-              className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-            >
-              <span className="flex items-center gap-2">
-                <Bot className="w-3.5 h-3.5 text-purple-600" />
-                Làm mới lượt hỏi AI Tutor
-              </span>
-              <span className="text-[10px] text-emerald-600 font-bold">Reset</span>
-            </button>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Account Status Edit Modal */}
       <AccountStatusModal
