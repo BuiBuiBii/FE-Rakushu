@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
 import { authApi, clearAuthTokens } from "@/api";
 import { clearStoredUserRole } from "@/lib/role-auth";
+import { SidebarUserCard } from "@/components/layout/sidebar-user-card";
 
 export function CuratorSidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
@@ -343,37 +344,7 @@ export function CuratorSidebar() {
           </button>
 
           {/* Curator user preview (Avatar giữ nguyên vị trí, text trượt mở êm ru) */}
-          <div
-            className={cn(
-              "flex items-center rounded-2xl transition-all duration-300 ease-out overflow-hidden",
-              isExpanded
-                ? "p-2 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800"
-                : "p-0 bg-transparent border-transparent"
-            )}
-          >
-            <div
-              className="w-10 h-10 rounded-full bg-[#5B8267]/15 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#7da78c] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-slate-200 dark:ring-slate-800/80 mx-0.5"
-              title="Trần Thị Bích (bich.tran@example.com)"
-            >
-              TB
-            </div>
-
-            <div
-              className={cn(
-                "flex flex-col min-w-0 whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
-                isExpanded
-                  ? "opacity-100 max-w-[160px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
-                  : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
-              )}
-            >
-              <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
-                Trần Thị Bích
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                JLPT N1 Specialist
-              </p>
-            </div>
-          </div>
+          <SidebarUserCard isExpanded={isExpanded} variant="curator" />
         </div>
       </aside>
     </div>
