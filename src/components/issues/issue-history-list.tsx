@@ -28,6 +28,7 @@ const TARGET_TYPE_FILTERS: { id: TargetTypeFilter; label: string }[] = [
   { id: "BankQuestion", label: "Câu hỏi" },
   { id: "TranscriptSegment", label: "Câu thoại" },
   { id: "LearningUnit", label: "Từ vựng" },
+  { id: "ShadowingAttempt", label: "Shadowing" },
 ];
 
 interface IssueHistoryListProps {

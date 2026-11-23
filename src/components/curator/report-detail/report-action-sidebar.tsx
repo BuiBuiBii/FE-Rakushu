@@ -26,6 +26,8 @@ interface ReportActionSidebarProps {
   onResolve: () => void;
   onConfirmReject: () => void;
   onRejectInitialClick: () => void;
+  resolveBlockedReason?: string | null;
+  dismissBlockedReason?: string | null;
 }
 
 export function ReportActionSidebar({
@@ -44,7 +46,10 @@ export function ReportActionSidebar({
   onResolve,
   onConfirmReject,
   onRejectInitialClick,
+  resolveBlockedReason = null,
+  dismissBlockedReason = null,
 }: ReportActionSidebarProps) {
+  const isShadowingAttempt = report.targetType === "ShadowingAttempt";
   const feedbackList = report.feedbacks || [];
   const feedbackDates = feedbackList
     .map((f) => new Date(f.createdAt).getTime())
@@ -99,13 +104,21 @@ export function ReportActionSidebar({
                   <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                     2
                   </span>
-                  <span>Đối chiếu và cập nhật học liệu gốc (nếu có lỗi)</span>
+                  <span>
+                    {isShadowingAttempt
+                      ? "Mở Trang chấm lại Shadowing, nghe audio & gửi CuratorReevaluation"
+                      : "Đối chiếu và cập nhật học liệu gốc (nếu có lỗi)"}
+                  </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                     3
                   </span>
-                  <span>Ghi giải trình và chốt Đã sửa lỗi hoặc Bác bỏ</span>
+                  <span>
+                    {isShadowingAttempt
+                      ? "Quay lại báo cáo, nhập ghi chú phản hồi & chốt Đã xử lý hoặc Bác bỏ"
+                      : "Ghi giải trình và chốt Đã sửa lỗi hoặc Bác bỏ"}
+                  </span>
                 </li>
               </ol>
             </div>
@@ -170,24 +183,45 @@ export function ReportActionSidebar({
             </div>
 
             <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              {resolveBlockedReason && (
+                <div className="p-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/90 dark:border-amber-800/70 flex items-start gap-2 text-[11.5px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{resolveBlockedReason}</span>
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={onResolve}
-                disabled={isActionLoading}
-                className="w-full py-2.5 px-3 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-60 text-center"
+                disabled={isActionLoading || Boolean(resolveBlockedReason)}
+                title={resolveBlockedReason ?? undefined}
+                className="w-full py-2.5 px-3 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-center"
               >
-                {isActionLoading ? "Đang xử lý..." : "Tiếp thu & Đã sửa lỗi"}
+                {isActionLoading
+                  ? "Đang xử lý..."
+                  : isShadowingAttempt
+                  ? "Xác nhận đã đánh giá lại & Hoàn tất"
+                  : "Tiếp thu & Đã sửa lỗi"}
               </button>
 
-              {!isRejectConfirming ? (
-                <button
-                  type="button"
-                  onClick={onRejectInitialClick}
-                  disabled={isActionLoading}
-                  className="w-full py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/20 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-all cursor-pointer"
-                >
-                  Bác bỏ báo cáo
-                </button>
+              {!isRejectConfirming || Boolean(dismissBlockedReason) ? (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={onRejectInitialClick}
+                    disabled={isActionLoading || Boolean(dismissBlockedReason)}
+                    title={dismissBlockedReason ?? undefined}
+                    className="w-full py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/20 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-slate-200 disabled:hover:bg-transparent disabled:hover:text-slate-600 dark:disabled:hover:border-slate-700 dark:disabled:hover:bg-transparent dark:disabled:hover:text-slate-300"
+                  >
+                    Bác bỏ báo cáo
+                  </button>
+                  {dismissBlockedReason && (
+                    <div className="p-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/90 dark:border-amber-800/70 flex items-start gap-2 text-[11.5px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{dismissBlockedReason}</span>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 space-y-2.5 animate-in fade-in">
                   <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">

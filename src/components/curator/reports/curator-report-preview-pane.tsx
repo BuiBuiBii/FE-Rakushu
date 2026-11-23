@@ -13,7 +13,9 @@ import {
   Inbox,
   Lock,
   MessageSquare,
+  Mic,
   ShieldCheck,
+  UserCheck,
   Video,
   XCircle,
 } from "lucide-react";
@@ -168,6 +170,19 @@ export function CuratorReportPreviewPane({
       )}&returnTo=${returnToListUrl}`;
       studioLabel = "Mở trong Video Studio";
     }
+  } else if (detail.targetType === "ShadowingAttempt") {
+    const liveS =
+      detail.shadowingContext ?? detail.context?.shadowingContext ?? null;
+    const shadowingSessionId = liveS?.sessionId || snap?.shadowingSessionId;
+    const shadowingAttemptId = liveS?.attemptId || detail.targetId;
+    if (shadowingSessionId && shadowingAttemptId) {
+      studioHref = `/curator/shadowing/${shadowingSessionId}?attemptId=${encodeURIComponent(
+        shadowingAttemptId
+      )}&returnTo=${returnToListUrl}`;
+      studioLabel = liveS?.hasCuratorReevaluation
+        ? "Xem kết quả chấm lại Shadowing"
+        : "Mở trang chấm lại Shadowing";
+    }
   }
 
   return (
@@ -284,6 +299,8 @@ export function CuratorReportPreviewPane({
       {/* Ngữ cảnh học liệu xem nhanh */}
       {detail.targetType === "BankQuestion" ? (
         <PreviewQuestionBlock detail={detail} />
+      ) : detail.targetType === "ShadowingAttempt" ? (
+        <PreviewShadowingBlock detail={detail} />
       ) : (
         <PreviewVideoBlock detail={detail} />
       )}
@@ -624,6 +641,100 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function PreviewShadowingBlock({
+  detail,
+}: {
+  detail: CuratorReportDetailDto;
+}) {
+  const ctx =
+    detail.shadowingContext ?? detail.context?.shadowingContext ?? null;
+  const snap = detail.reportedSnapshot ?? null;
+
+  const materialName =
+    ctx?.materialName ||
+    snap?.shadowingMaterialName ||
+    snap?.videoTitle ||
+    "Bài luyện Shadowing";
+  const materialJapaneseName =
+    ctx?.materialJapaneseName || snap?.shadowingMaterialJapaneseName || null;
+  const roleName = ctx?.roleName || snap?.shadowingRoleName || null;
+  const learnerName =
+    ctx?.learnerName ||
+    snap?.shadowingLearnerName ||
+    detail.feedbacks?.[0]?.userName ||
+    null;
+
+  const hasCurator = Boolean(
+    ctx?.hasCuratorReevaluation || ctx?.curatorAssessment
+  );
+  const aiScore =
+    ctx?.automatedAssessment?.overallScore ?? snap?.shadowingOverallScore ?? null;
+  const curatorScore = ctx?.curatorAssessment?.overallScore ?? null;
+
+  return (
+    <div className="rounded-xl bg-slate-50/80 dark:bg-[#18232e] border border-slate-200/80 dark:border-slate-700/80 p-4 space-y-3 text-xs">
+      <div className="flex items-start justify-between gap-2 flex-wrap">
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/12 text-[#395342] dark:text-[#84b291] font-bold">
+              <Mic className="w-3 h-3" />
+              <span>Shadowing Attempt</span>
+            </span>
+            {roleName && (
+              <span className="text-slate-600 dark:text-slate-300 font-semibold">
+                Vai: {roleName}
+              </span>
+            )}
+            {learnerName && (
+              <span className="text-slate-500 dark:text-slate-400">
+                • {learnerName}
+              </span>
+            )}
+          </div>
+          <p className="text-sm font-bold text-[#2D3436] dark:text-slate-100">
+            {materialName}
+          </p>
+          {materialJapaneseName && (
+            <p className="font-japanese text-xs text-slate-500 dark:text-slate-400">
+              {materialJapaneseName}
+            </p>
+          )}
+        </div>
+
+        <span
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
+            hasCurator
+              ? "bg-[#5B8267]/12 text-[#395342] dark:text-[#84b291] border-[#5B8267]/30"
+              : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+          }`}
+        >
+          <UserCheck className="w-3.5 h-3.5" />
+          <span>{hasCurator ? "Đã đánh giá lại" : "Chờ đánh giá lại"}</span>
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 tabular-nums">
+        <div className="p-2.5 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-700/80">
+          <span className="text-[10.5px] text-slate-500 dark:text-slate-400 block">
+            Điểm AI ban đầu
+          </span>
+          <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+            {typeof aiScore === "number" ? `${aiScore.toFixed(1)}đ` : "—"}
+          </span>
+        </div>
+        <div className="p-2.5 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-700/80">
+          <span className="text-[10.5px] text-slate-500 dark:text-slate-400 block">
+            Điểm Curator
+          </span>
+          <span className="text-sm font-extrabold text-[#395342] dark:text-[#84b291]">
+            {typeof curatorScore === "number" ? `${curatorScore.toFixed(1)}đ` : "Chưa chấm"}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

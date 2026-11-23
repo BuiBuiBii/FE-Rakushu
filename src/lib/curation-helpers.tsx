@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { HelpCircle, Video } from "lucide-react";
+import { HelpCircle, Mic, Video } from "lucide-react";
 import { QuestionAnswerOption, TargetType } from "@/types/curation";
 
 export type DetailViewMode = "current" | "snapshot" | "diff";
@@ -132,6 +132,8 @@ export function formatTargetType(
       return { label: "Câu thoại & Phụ đề", icon: Video };
     case "LearningUnit":
       return { label: "Từ vựng trong video", icon: Video };
+    case "ShadowingAttempt":
+      return { label: "Luyện Shadowing", icon: Mic };
     default:
       return { label: targetType, icon: HelpCircle };
   }
@@ -145,6 +147,7 @@ export function formatCategoryVietnamese(category: string): string {
     IncorrectMatching: "Gán nhầm từ vựng / highlight",
     SubtitleTranslationError: "Bản dịch phụ đề sai nghĩa",
     Oov: "Thiếu từ vựng / Từ mới (OOV)",
+    ShadowingReevaluation: "Yêu cầu đánh giá lại Shadowing",
     GrammarError: "Lỗi ngữ pháp",
     WrongAnswerKey: "Đáp án sai",
     WrongExplanation: "Giải thích sai",

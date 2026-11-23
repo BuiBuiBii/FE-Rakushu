@@ -205,7 +205,7 @@ export default function IssuesPage() {
               Báo cáo Sự cố Của Tôi
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              Theo dõi tiến độ xử lý phản ánh về video bài học, câu hỏi ôn luyện và từ vựng đã gửi tới Ban giám tuyển.
+              Theo dõi tiến độ xử lý phản ánh về video bài học, câu hỏi ôn luyện, từ vựng và yêu cầu đánh giá lại Shadowing đã gửi tới Ban giám tuyển.
             </p>
           </div>
 

@@ -16,6 +16,8 @@ import {
   QuestionAnswerOption,
   VideoLearningUnitContextDto,
   MeaningContextDto,
+  ShadowingAttemptContextDto,
+  ShadowingAssessmentSummaryDto,
 } from "@/types/curation";
 
 function parseAnswersList(
@@ -62,6 +64,79 @@ function normalizeSnapshot(raw: any): CurationTargetSnapshotDto | null {
     endCharIndex: raw.endCharIndex ?? null,
     selectedOovText: raw.selectedOovText ?? null,
     videoSourceType: raw.videoSourceType ?? null,
+    shadowingSessionId: raw.shadowingSessionId ?? null,
+    shadowingSessionTitle: raw.shadowingSessionTitle ?? null,
+    shadowingMaterialName: raw.shadowingMaterialName ?? null,
+    shadowingMaterialJapaneseName: raw.shadowingMaterialJapaneseName ?? null,
+    shadowingRoleName: raw.shadowingRoleName ?? null,
+    shadowingLearnerName: raw.shadowingLearnerName ?? null,
+    shadowingOverallScore:
+      typeof raw.shadowingOverallScore === "number"
+        ? raw.shadowingOverallScore
+        : null,
+    shadowingAccuracyScore:
+      typeof raw.shadowingAccuracyScore === "number"
+        ? raw.shadowingAccuracyScore
+        : null,
+    shadowingPitchSimilarityScore:
+      typeof raw.shadowingPitchSimilarityScore === "number"
+        ? raw.shadowingPitchSimilarityScore
+        : null,
+    shadowingOverallFeedback: raw.shadowingOverallFeedback ?? null,
+    shadowingAssessedLineCount:
+      typeof raw.shadowingAssessedLineCount === "number"
+        ? raw.shadowingAssessedLineCount
+        : null,
+    shadowingSkippedLineCount:
+      typeof raw.shadowingSkippedLineCount === "number"
+        ? raw.shadowingSkippedLineCount
+        : null,
+  };
+}
+
+function normalizeShadowingAssessmentSummary(
+  raw: any
+): ShadowingAssessmentSummaryDto | null {
+  if (!raw || typeof raw !== "object") return null;
+  return {
+    assessmentId: raw.assessmentId || raw.id || "",
+    type: raw.type || raw.assessmentType || "Automated",
+    overallScore: typeof raw.overallScore === "number" ? raw.overallScore : null,
+    accuracyScore:
+      typeof raw.accuracyScore === "number" ? raw.accuracyScore : null,
+    pitchSimilarityScore:
+      typeof raw.pitchSimilarityScore === "number"
+        ? raw.pitchSimilarityScore
+        : null,
+    overallFeedback: raw.overallFeedback ?? null,
+    createdAt: raw.createdAt || "",
+  };
+}
+
+function normalizeShadowingContext(raw: any): ShadowingAttemptContextDto | null {
+  if (!raw || typeof raw !== "object") return null;
+  return {
+    attemptId: raw.attemptId || "",
+    sessionId: raw.sessionId || "",
+    sessionTitle: raw.sessionTitle ?? null,
+    materialName: raw.materialName || "Bài luyện Shadowing",
+    materialJapaneseName: raw.materialJapaneseName ?? null,
+    videoTitle: raw.videoTitle ?? null,
+    roleName: raw.roleName ?? null,
+    learnerName: raw.learnerName ?? null,
+    attemptStatus: raw.attemptStatus || "Assessed",
+    totalLinesCount: Number(raw.totalLinesCount ?? 0),
+    assessedLinesCount: Number(raw.assessedLinesCount ?? 0),
+    skippedLinesCount: Number(raw.skippedLinesCount ?? 0),
+    hasCuratorReevaluation: Boolean(raw.hasCuratorReevaluation),
+    automatedAssessment: normalizeShadowingAssessmentSummary(
+      raw.automatedAssessment
+    ),
+    curatorAssessment: normalizeShadowingAssessmentSummary(
+      raw.curatorAssessment
+    ),
+    startedAt: raw.startedAt || "",
+    completedAt: raw.completedAt ?? null,
   };
 }
 
@@ -388,6 +463,10 @@ export const curationApi = {
       };
     }
 
+    // Normalizing Shadowing Context
+    const rawShadowing = raw.context?.shadowingContext || raw.shadowingContext;
+    const shadowingContext = normalizeShadowingContext(rawShadowing);
+
     const feedbacks = (raw.feedbacks || []).map((f: any, idx: number) => ({
       id: f.id || `fb-${idx}-${f.userId}`,
       userId: f.userId || "",
@@ -402,10 +481,16 @@ export const curationApi = {
       reportId: raw.reportId || canonicalId,
       reportCount: feedbacks.length || raw.reportCount || 0,
       feedbacks,
-      context: raw.context || null,
+      context: raw.context
+        ? {
+            ...raw.context,
+            shadowingContext,
+          }
+        : null,
       questionContext,
       videoContext,
       meaningContext,
+      shadowingContext,
       reportedSnapshot: normalizeSnapshot(raw.reportedSnapshot),
       startCharIndex: raw.startCharIndex ?? null,
       endCharIndex: raw.endCharIndex ?? null,

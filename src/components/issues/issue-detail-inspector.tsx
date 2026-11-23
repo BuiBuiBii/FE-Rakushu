@@ -1,16 +1,22 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   Archive,
+  ArrowRight,
   BookOpen,
   CheckCircle2,
   Clock,
+  ExternalLink,
   History,
   Inbox,
   MessageCircle,
   MessageSquare,
+  Mic,
+  Sparkles,
   Trash2,
+  UserCheck,
   Video,
   XCircle,
 } from "lucide-react";
@@ -250,6 +256,189 @@ function TargetContentBlock({
   snap: LearnerIssueHistoryDto["reportedSnapshot"];
   ctx: LearnerIssueHistoryDto["targetContext"];
 }) {
+  if (issue.targetType === "ShadowingAttempt") {
+    const liveShadowing = ctx?.shadowingContext ?? null;
+    const sessionId =
+      liveShadowing?.sessionId ??
+      ctx?.shadowingSessionId ??
+      snap?.shadowingSessionId ??
+      null;
+    const attemptId =
+      liveShadowing?.attemptId ?? ctx?.shadowingAttemptId ?? issue.targetId;
+    const materialName =
+      liveShadowing?.materialName ??
+      ctx?.shadowingMaterialName ??
+      snap?.shadowingMaterialName ??
+      "Bài luyện Shadowing";
+    const materialJapaneseName =
+      liveShadowing?.materialJapaneseName ??
+      snap?.shadowingMaterialJapaneseName ??
+      null;
+    const roleName =
+      liveShadowing?.roleName ??
+      ctx?.shadowingRoleName ??
+      snap?.shadowingRoleName ??
+      null;
+
+    const aiOverall =
+      liveShadowing?.automatedAssessment?.overallScore ??
+      snap?.shadowingOverallScore ??
+      ctx?.shadowingOverallScore ??
+      null;
+    const aiAcc =
+      liveShadowing?.automatedAssessment?.accuracyScore ??
+      snap?.shadowingAccuracyScore ??
+      ctx?.shadowingAccuracyScore ??
+      null;
+    const aiPitch =
+      liveShadowing?.automatedAssessment?.pitchSimilarityScore ??
+      snap?.shadowingPitchSimilarityScore ??
+      ctx?.shadowingPitchSimilarityScore ??
+      null;
+    const aiFeedback =
+      liveShadowing?.automatedAssessment?.overallFeedback ??
+      snap?.shadowingOverallFeedback ??
+      null;
+
+    const curatorAsm = isFinalized ? liveShadowing?.curatorAssessment ?? null : null;
+    const hasCuratorResult = Boolean(curatorAsm);
+    const scoreDelta =
+      typeof aiOverall === "number" &&
+      typeof curatorAsm?.overallScore === "number"
+        ? curatorAsm.overallScore - aiOverall
+        : null;
+
+    return (
+      <div className="space-y-3">
+        <div className="rounded-xl bg-slate-50/90 dark:bg-[#18232e] border border-slate-200/80 dark:border-slate-700/80 p-4 space-y-3">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#5B8267]/12 text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+                  <Mic className="w-3 h-3" />
+                  <span>Shadowing Attempt</span>
+                </span>
+                {roleName && (
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Vai: {roleName}
+                  </span>
+                )}
+              </div>
+              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {materialName}
+              </h4>
+              {materialJapaneseName && (
+                <p className="text-xs font-japanese text-slate-500 dark:text-slate-400">
+                  {materialJapaneseName}
+                </p>
+              )}
+            </div>
+
+            {sessionId && attemptId && (
+              <Link
+                href={`/shadowing-sessions/${sessionId}/attempts/${attemptId}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4c6e57] text-white transition-colors shrink-0"
+              >
+                <span>Xem chi tiết bài Shadowing</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+            )}
+          </div>
+
+          <div
+            className={`grid grid-cols-1 ${
+              hasCuratorResult ? "sm:grid-cols-2" : ""
+            } gap-3`}
+          >
+            {/* AI Baseline Score */}
+            <div className="rounded-xl bg-white dark:bg-[#121920] border border-slate-200/80 dark:border-slate-800 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span>{hasCuratorResult ? "Trước (AI chấm)" : "Kết quả AI lúc gửi yêu cầu"}</span>
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+                <div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Tổng</div>
+                  <div className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                    {typeof aiOverall === "number" ? `${aiOverall.toFixed(1)}đ` : "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Phát âm</div>
+                  <div className="text-sm font-bold text-sky-600 dark:text-sky-400">
+                    {typeof aiAcc === "number" ? `${aiAcc.toFixed(1)}đ` : "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Ngữ điệu</div>
+                  <div className="text-sm font-bold text-amber-600 dark:text-amber-400">
+                    {typeof aiPitch === "number" ? `${aiPitch.toFixed(1)}đ` : "—"}
+                  </div>
+                </div>
+              </div>
+              {aiFeedback && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pt-1 border-t border-slate-100 dark:border-slate-800">
+                  {aiFeedback}
+                </p>
+              )}
+            </div>
+
+            {/* Curator Reevaluation Result (only once finalized) */}
+            {hasCuratorResult && curatorAsm && (
+              <div className="rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/30 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#395342] dark:text-[#84b291]">
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span>Sau (Curator thẩm định)</span>
+                  </span>
+                  {scoreDelta !== null && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10.5px] font-extrabold bg-white/80 dark:bg-[#121920] text-[#395342] dark:text-[#84b291] border border-[#5B8267]/25 tabular-nums">
+                      <ArrowRight className="w-3 h-3" />
+                      {scoreDelta >= 0 ? `+${scoreDelta.toFixed(1)}đ` : `${scoreDelta.toFixed(1)}đ`}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+                  <div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Tổng</div>
+                    <div className="text-sm font-extrabold text-[#395342] dark:text-[#84b291]">
+                      {typeof curatorAsm.overallScore === "number"
+                        ? `${curatorAsm.overallScore.toFixed(1)}đ`
+                        : "—"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Phát âm</div>
+                    <div className="text-sm font-bold text-sky-600 dark:text-sky-400">
+                      {typeof curatorAsm.accuracyScore === "number"
+                        ? `${curatorAsm.accuracyScore.toFixed(1)}đ`
+                        : "—"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Ngữ điệu</div>
+                    <div className="text-sm font-bold text-amber-600 dark:text-amber-400">
+                      {typeof curatorAsm.pitchSimilarityScore === "number"
+                        ? `${curatorAsm.pitchSimilarityScore.toFixed(1)}đ`
+                        : "—"}
+                    </div>
+                  </div>
+                </div>
+                {curatorAsm.overallFeedback && (
+                  <p className="text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed pt-1 border-t border-[#5B8267]/20">
+                    {curatorAsm.overallFeedback}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (issue.targetType === "BankQuestion") {
     const liveAnswers = parseCuratorAnswerOptions(ctx?.answers);
     const liveCorrect = ctx?.correctAnswer || "";

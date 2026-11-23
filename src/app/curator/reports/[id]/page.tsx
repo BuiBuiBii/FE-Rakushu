@@ -31,6 +31,7 @@ import {
 } from "@/components/curator/report-detail/report-detail-helpers";
 import { ReportQuestionContext } from "@/components/curator/report-detail/report-question-context";
 import { ReportVideoContext } from "@/components/curator/report-detail/report-video-context";
+import { ReportShadowingContext } from "@/components/curator/report-detail/report-shadowing-context";
 import { ReportActionSidebar } from "@/components/curator/report-detail/report-action-sidebar";
 
 export default function ReportDetailPage() {
@@ -58,8 +59,16 @@ export default function ReportDetailPage() {
     try {
       const data = await curationApi.getReportDetail(reportId);
       setReport(data);
+      const curatorReevalNote =
+        data.targetType === "ShadowingAttempt"
+          ? data.shadowingContext?.curatorAssessment?.overallFeedback ||
+            data.context?.shadowingContext?.curatorAssessment?.overallFeedback ||
+            ""
+          : "";
       if (data.curatorNotes) {
         setCuratorNotes(data.curatorNotes);
+      } else if (curatorReevalNote) {
+        setCuratorNotes(curatorReevalNote);
       }
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err) || "Không thể tải chi tiết báo cáo.";
@@ -133,6 +142,20 @@ export default function ReportDetailPage() {
   // Nút 3: Bác bỏ báo cáo (InReview -> Dismissed)
   const handleConfirmReject = async () => {
     if (!report) return;
+    const alreadyReevaluated = Boolean(
+      report.targetType === "ShadowingAttempt" &&
+        (report.shadowingContext?.hasCuratorReevaluation ||
+          report.context?.shadowingContext?.hasCuratorReevaluation ||
+          report.shadowingContext?.curatorAssessment ||
+          report.context?.shadowingContext?.curatorAssessment)
+    );
+    if (alreadyReevaluated) {
+      toast.error(
+        "Lượt đọc này đã được gửi kết quả thẩm định lại nên không thể bác bỏ báo cáo. Vui lòng chọn Hoàn tất."
+      );
+      setIsRejectConfirming(false);
+      return;
+    }
     if (!curatorNotes.trim()) {
       setNoteError("Vui lòng nhập lý do bác bỏ trước khi đóng vé báo cáo.");
       toast.error("Vui lòng nhập lý do bác bỏ báo cáo này.");
@@ -283,7 +306,27 @@ export default function ReportDetailPage() {
         )}&returnTo=${encodeURIComponent(`/curator/reports/${rawReportId}`)}`;
         studioLabel = "Mở trong Video Studio";
       }
+    } else if (report.targetType === "ShadowingAttempt") {
+      const liveS =
+        report.shadowingContext ?? report.context?.shadowingContext ?? null;
+      const shadowingSessionId = liveS?.sessionId || snap?.shadowingSessionId;
+      const shadowingAttemptId = liveS?.attemptId || report.targetId;
+      if (shadowingSessionId && shadowingAttemptId) {
+        studioHref = `/curator/shadowing/${shadowingSessionId}?attemptId=${encodeURIComponent(
+          shadowingAttemptId
+        )}&returnTo=${encodeURIComponent(`/curator/reports/${rawReportId}`)}`;
+        studioLabel = liveS?.hasCuratorReevaluation
+          ? "Xem kết quả chấm lại Shadowing"
+          : "Mở trang chấm lại Shadowing";
+      }
     }
+
+    const hasShadowingReevaluation = Boolean(
+      report.shadowingContext?.hasCuratorReevaluation ||
+        report.context?.shadowingContext?.hasCuratorReevaluation ||
+        report.shadowingContext?.curatorAssessment ||
+        report.context?.shadowingContext?.curatorAssessment
+    );
 
     const isQuestionArchived =
       report.targetType === "BankQuestion" &&
@@ -293,6 +336,7 @@ export default function ReportDetailPage() {
       rawReportId,
       hasQuestionDiff,
       hasVideoDiff,
+      hasShadowingReevaluation,
       isQuestionArchived,
       studioHref,
       studioLabel,
@@ -342,6 +386,7 @@ export default function ReportDetailPage() {
     rawReportId,
     hasQuestionDiff,
     hasVideoDiff,
+    hasShadowingReevaluation,
     isQuestionArchived,
     studioHref,
     studioLabel,
@@ -499,8 +544,17 @@ export default function ReportDetailPage() {
               />
             )}
 
+          {report.targetType === "ShadowingAttempt" &&
+            (report.shadowingContext ||
+              report.context?.shadowingContext ||
+              report.reportedSnapshot) && (
+              <ReportShadowingContext report={report} />
+            )}
+
           {!report.questionContext &&
             !report.videoContext &&
+            !report.shadowingContext &&
+            !report.context?.shadowingContext &&
             !report.reportedSnapshot && (
               <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 text-center space-y-2 text-xs text-slate-500 dark:text-slate-400">
                 <AlertTriangle className="w-6 h-6 text-amber-500 mx-auto" />
@@ -573,7 +627,26 @@ export default function ReportDetailPage() {
           onClaimInReview={handleClaimInReview}
           onResolve={handleResolve}
           onConfirmReject={handleConfirmReject}
+          resolveBlockedReason={
+            report.targetType === "ShadowingAttempt" && !hasShadowingReevaluation
+              ? "Cần gửi đánh giá lại (CuratorReevaluation) trên Trang chấm lại Shadowing trước khi hoàn tất vé này. Nếu từ chối yêu cầu, hãy chọn Bác bỏ báo cáo."
+              : null
+          }
+          dismissBlockedReason={
+            report.targetType === "ShadowingAttempt" && hasShadowingReevaluation
+              ? "Lượt đọc này đã có kết quả thẩm định lại (CuratorReevaluation) nên không thể bác bỏ báo cáo. Vui lòng chọn Xác nhận đã đánh giá lại & Hoàn tất."
+              : null
+          }
           onRejectInitialClick={() => {
+            if (
+              report.targetType === "ShadowingAttempt" &&
+              hasShadowingReevaluation
+            ) {
+              toast.error(
+                "Lượt đọc này đã được gửi kết quả thẩm định lại nên không thể bác bỏ báo cáo."
+              );
+              return;
+            }
             if (!curatorNotes.trim()) {
               setNoteError(
                 "Vui lòng nhập lý do bác bỏ trước khi đóng vé báo cáo."

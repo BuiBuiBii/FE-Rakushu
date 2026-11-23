@@ -168,6 +168,14 @@ export interface ShadowingAttemptAssessmentsResponseDto {
   primaryAssessment?: ShadowingAttemptAssessmentItemDto | null;
   assessments: ShadowingAttemptAssessmentItemDto[];
   lines: ShadowingAttemptLineAssessmentDto[];
+  reevaluationRequestStatus?:
+    | "Pending"
+    | "Investigating"
+    | "Resolved"
+    | "Dismissed"
+    | null;
+  reevaluationIssueId?: string | null;
+  reevaluationReportId?: string | null;
 }
 
 

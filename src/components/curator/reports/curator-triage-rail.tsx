@@ -7,6 +7,7 @@ import {
   Clock,
   HelpCircle,
   Layers,
+  Mic,
   RotateCcw,
   Search,
   Video,
@@ -33,10 +34,12 @@ const TARGET_OPTIONS: {
   { id: "BankQuestion", label: "Ngân hàng câu hỏi", icon: HelpCircle },
   { id: "TranscriptSegment", label: "Câu thoại & Phụ đề", icon: Video },
   { id: "LearningUnit", label: "Từ vựng trong video", icon: Video },
+  { id: "ShadowingAttempt", label: "Luyện Shadowing", icon: Mic },
 ];
 
 const CATEGORY_OPTIONS = [
   { value: "all", label: "Tất cả danh mục lỗi" },
+  { value: "ShadowingReevaluation", label: "Yêu cầu đánh giá lại Shadowing" },
   { value: "Oov", label: "Thiếu từ vựng / Từ mới (OOV)" },
   { value: "AudioVideoSync", label: "Lệch âm thanh & phụ đề" },
   { value: "CutoffContext", label: "Lệch mốc thời gian / cắt cụt" },

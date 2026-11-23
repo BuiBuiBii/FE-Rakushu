@@ -19,8 +19,11 @@ import {
   RefreshCw,
   Loader2,
   MessageSquareText,
+  Flag,
+  ExternalLink,
 } from "lucide-react";
 import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
+import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 import {
   ShadowingAttemptAssessmentItemDto,
   ShadowingAttemptAssessmentsResponseDto,
@@ -56,6 +59,8 @@ export default function ShadowingAttemptDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedAssessmentId, setSelectedAssessmentId] = useState<string | null>(null);
   const [activeDetailId, setActiveDetailId] = useState<string | null>(null);
+  const [isReevalModalOpen, setIsReevalModalOpen] = useState(false);
+  const [submittedReevalInSession, setSubmittedReevalInSession] = useState(false);
 
   const [playingAudio, setPlayingAudio] = useState<{
     lineId: string;
@@ -212,6 +217,50 @@ export default function ShadowingAttemptDetailPage() {
   }
 
   const isCurator = activeAssessment?.assessmentType === "CuratorReevaluation";
+  const hasCuratorReevaluation = data.assessments.some(
+    (a) => a.assessmentType === "CuratorReevaluation"
+  );
+  const hasAssessedLines = data.lines.some((l) => !l.isSkipped);
+  const reevalStatus = submittedReevalInSession
+    ? "Pending"
+    : data.reevaluationRequestStatus ?? null;
+  const canRequestReevaluation =
+    data.attemptStatus === "Assessed" &&
+    data.assessments.length > 0 &&
+    !hasCuratorReevaluation &&
+    !reevalStatus &&
+    hasAssessedLines;
+
+  const reevalStatusLabelMap: Record<string, { label: string; className: string }> = {
+    Pending: {
+      label: "Đã gửi yêu cầu chấm lại · Chờ tiếp nhận",
+      className:
+        "bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25",
+    },
+    Investigating: {
+      label: "Curator đang thẩm định lại",
+      className:
+        "bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25",
+    },
+    Resolved: {
+      label: "Đã hoàn tất chấm lại",
+      className:
+        "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+    },
+    Dismissed: {
+      label: "Yêu cầu chấm lại đã bị từ chối",
+      className:
+        "bg-slate-500/12 text-slate-600 dark:text-slate-300 border-slate-500/25",
+    },
+  };
+  const reevalStatusInfo = reevalStatus
+    ? reevalStatusLabelMap[reevalStatus] ?? {
+        label: `Yêu cầu chấm lại: ${reevalStatus}`,
+        className:
+          "bg-slate-500/12 text-slate-600 dark:text-slate-300 border-slate-500/25",
+      }
+    : null;
+
   const overallScore = activeAssessment?.overallScore ?? null;
   const accuracyScore = activeAssessment?.averageAccuracyScore ?? null;
   const pitchScore = activeAssessment?.averagePitchSimilarityScore ?? null;
@@ -280,6 +329,34 @@ export default function ShadowingAttemptDetailPage() {
                   {data.materialJapaneseName}
                 </p>
               )}
+
+              {/* Learner Re-evaluation Request CTA / Status */}
+              <div className="pt-1 flex flex-wrap items-center gap-2">
+                {canRequestReevaluation && (
+                  <button
+                    type="button"
+                    onClick={() => setIsReevalModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#E8A33D]/14 hover:bg-[#E8A33D]/22 text-amber-800 dark:text-amber-300 border border-[#E8A33D]/35 transition-colors cursor-pointer"
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    <span>Yêu cầu Curator đánh giá lại</span>
+                  </button>
+                )}
+
+                {reevalStatusInfo && !hasCuratorReevaluation && (
+                  <Link
+                    href="/issues"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors hover:opacity-90",
+                      reevalStatusInfo.className
+                    )}
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    <span>{reevalStatusInfo.label}</span>
+                    <ExternalLink className="w-3 h-3 opacity-75" />
+                  </Link>
+                )}
+              </div>
             </div>
 
             {/* KPI SUMMARY */}
@@ -651,6 +728,24 @@ export default function ShadowingAttemptDetailPage() {
           </div>
         )}
       </div>
+
+      <LearnerReportModal
+        isOpen={isReevalModalOpen}
+        onClose={() => setIsReevalModalOpen(false)}
+        targetType="shadowing_attempt"
+        shadowingAttempt={{
+          attemptId: data.attemptId,
+          sessionId: data.sessionId,
+          materialName: data.materialName,
+          roleName: data.roleName,
+          overallScore,
+          accuracyScore,
+          pitchScore,
+        }}
+        onSubmitSuccess={() => {
+          setSubmittedReevalInSession(true);
+        }}
+      />
     </div>
   );
 }

@@ -1,4 +1,8 @@
-export type TargetType = "TranscriptSegment" | "LearningUnit" | "BankQuestion";
+export type TargetType =
+  | "TranscriptSegment"
+  | "LearningUnit"
+  | "BankQuestion"
+  | "ShadowingAttempt";
 
 export type ReportStatus = "Pending" | "InReview" | "Resolved" | "Dismissed";
 
@@ -83,6 +87,18 @@ export interface CurationTargetSnapshotDto {
   endCharIndex?: number | null;
   selectedOovText?: string | null;
   videoSourceType?: string | null;
+  shadowingSessionId?: string | null;
+  shadowingSessionTitle?: string | null;
+  shadowingMaterialName?: string | null;
+  shadowingMaterialJapaneseName?: string | null;
+  shadowingRoleName?: string | null;
+  shadowingLearnerName?: string | null;
+  shadowingOverallScore?: number | null;
+  shadowingAccuracyScore?: number | null;
+  shadowingPitchSimilarityScore?: number | null;
+  shadowingOverallFeedback?: string | null;
+  shadowingAssessedLineCount?: number | null;
+  shadowingSkippedLineCount?: number | null;
 }
 
 export interface VideoLearningUnitContextDto {
@@ -118,6 +134,36 @@ export interface MeaningContextDto {
   meaning: string;
 }
 
+export interface ShadowingAssessmentSummaryDto {
+  assessmentId: string;
+  type: "Automated" | "CuratorReevaluation" | string;
+  overallScore: number | null;
+  accuracyScore: number | null;
+  pitchSimilarityScore: number | null;
+  overallFeedback: string | null;
+  createdAt: string;
+}
+
+export interface ShadowingAttemptContextDto {
+  attemptId: string;
+  sessionId: string;
+  sessionTitle: string | null;
+  materialName: string;
+  materialJapaneseName: string | null;
+  videoTitle: string | null;
+  roleName: string | null;
+  learnerName: string | null;
+  attemptStatus: string;
+  totalLinesCount: number;
+  assessedLinesCount: number;
+  skippedLinesCount: number;
+  hasCuratorReevaluation: boolean;
+  automatedAssessment: ShadowingAssessmentSummaryDto | null;
+  curatorAssessment: ShadowingAssessmentSummaryDto | null;
+  startedAt: string;
+  completedAt: string | null;
+}
+
 export interface CuratorReportDetailDto {
   id: string;
   reportId?: string;
@@ -134,10 +180,12 @@ export interface CuratorReportDetailDto {
     questionContext: BankQuestionContextDto | null;
     videoContext: VideoLearningUnitContextDto | null;
     meaningContext: MeaningContextDto | null;
+    shadowingContext?: ShadowingAttemptContextDto | null;
   } | null;
   questionContext: BankQuestionContextDto | null;
   videoContext: VideoLearningUnitContextDto | null;
   meaningContext: MeaningContextDto | null;
+  shadowingContext?: ShadowingAttemptContextDto | null;
   reportedSnapshot?: CurationTargetSnapshotDto | null;
   startCharIndex?: number | null;
   endCharIndex?: number | null;
@@ -171,6 +219,16 @@ export interface LearnerTargetContextDto {
   endCharIndex?: number | null;
   selectedOovText?: string | null;
   videoSourceType?: string | null;
+  shadowingSessionId?: string | null;
+  shadowingAttemptId?: string | null;
+  shadowingMaterialName?: string | null;
+  shadowingRoleName?: string | null;
+  shadowingOverallScore?: number | null;
+  shadowingAccuracyScore?: number | null;
+  shadowingPitchSimilarityScore?: number | null;
+  shadowingOverallFeedback?: string | null;
+  hasCuratorReevaluation?: boolean | null;
+  shadowingContext?: ShadowingAttemptContextDto | null;
 }
 
 export interface LearnerIssueHistoryDto {

@@ -76,6 +76,33 @@ export function getIssueListPreview(issue: LearnerIssueHistoryDto): {
   const snap = issue.reportedSnapshot;
   const ctx = issue.targetContext;
 
+  if (issue.targetType === "ShadowingAttempt") {
+    const materialName =
+      ctx?.shadowingContext?.materialName ||
+      ctx?.shadowingMaterialName ||
+      snap?.shadowingMaterialName ||
+      (issue.targetTitle ? issue.targetTitle.replace(/^Shadowing:\s*/, "") : "") ||
+      "Bài luyện Shadowing";
+    const roleName =
+      ctx?.shadowingContext?.roleName ||
+      ctx?.shadowingRoleName ||
+      snap?.shadowingRoleName;
+    const score =
+      ctx?.shadowingContext?.curatorAssessment?.overallScore ??
+      ctx?.shadowingOverallScore ??
+      snap?.shadowingOverallScore;
+    const scoreText =
+      typeof score === "number" ? `Điểm: ${score.toFixed(1)}đ` : null;
+    const parts = [roleName ? `Vai: ${roleName}` : null, scoreText].filter(
+      Boolean
+    );
+    return {
+      headline: materialName,
+      subline: parts.length > 0 ? parts.join(" • ") : "Yêu cầu chấm lại phát âm",
+      isJapanese: false,
+    };
+  }
+
   if (issue.targetType === "BankQuestion") {
     const rawTitle =
       snap?.questionTitle ||

@@ -122,10 +122,27 @@ export const QUIZ_REPORT_REASONS: ReportReasonOption[] = [
   },
 ];
 
+/**
+ * 4. Yêu cầu đánh giá lại bài luyện Shadowing (ShadowingAttempt)
+ */
+export const SHADOWING_REPORT_REASONS: ReportReasonOption[] = [
+  {
+    id: "ShadowingReevaluation",
+    label: "Yêu cầu Curator đánh giá lại phát âm & ngữ điệu",
+    targetType: "ShadowingAttempt",
+  },
+];
+
+const SHADOWING_QUICK_NOTES = [
+  "AI nhận diện sai phát âm của một số câu",
+  "Điểm ngữ điệu (Pitch) chưa phản ánh đúng thực tế",
+  "Ghi âm rõ nhưng hệ thống chấm điểm thấp bất thường",
+];
+
 export interface LearnerReportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  targetType: "video" | "learning_unit" | "quiz";
+  targetType: "video" | "learning_unit" | "quiz" | "shadowing_attempt";
   videoId?: string;
   videoTitle?: string;
   isCurated?: boolean;
@@ -146,6 +163,15 @@ export interface LearnerReportModalProps {
     title?: string;
     question?: string;
     correctAnswer?: string;
+  };
+  shadowingAttempt?: {
+    attemptId: string;
+    sessionId?: string;
+    materialName?: string;
+    roleName?: string | null;
+    overallScore?: number | null;
+    accuracyScore?: number | null;
+    pitchScore?: number | null;
   };
   onSubmitReport?: (payload: {
     category: string;
@@ -172,6 +198,7 @@ export function LearnerReportModal({
   timestampStr,
   learningUnit,
   quizQuestion,
+  shadowingAttempt,
   onSubmitReport,
   onSubmitSuccess,
 }: LearnerReportModalProps) {
@@ -181,6 +208,7 @@ export function LearnerReportModal({
 
   const reasonList = useMemo(() => {
     if (targetType === "quiz") return QUIZ_REPORT_REASONS;
+    if (targetType === "shadowing_attempt") return SHADOWING_REPORT_REASONS;
     const baseList =
       targetType === "learning_unit"
         ? LEARNING_UNIT_REPORT_REASONS
@@ -231,7 +259,11 @@ export function LearnerReportModal({
     const currentOption = reasonList.find((r) => r.id === selectedReason);
     const chosenTargetType: TargetType =
       currentOption?.targetType ||
-      (targetType === "quiz" ? "BankQuestion" : "TranscriptSegment");
+      (targetType === "quiz"
+        ? "BankQuestion"
+        : targetType === "shadowing_attempt"
+        ? "ShadowingAttempt"
+        : "TranscriptSegment");
 
     const reasonLabel = currentOption?.label || "Báo cáo nội dung";
 
@@ -243,6 +275,8 @@ export function LearnerReportModal({
       targetId = segmentId || learningUnit?.segmentId || "";
     } else if (chosenTargetType === "LearningUnit") {
       targetId = learningUnit?.id || "";
+    } else if (chosenTargetType === "ShadowingAttempt") {
+      targetId = shadowingAttempt?.attemptId || "";
     }
 
     if (!targetId) {
@@ -252,6 +286,8 @@ export function LearnerReportModal({
         toast.error("Vui lòng chọn một từ vựng / cụm từ cụ thể để báo cáo lỗi gán từ.");
       } else if (chosenTargetType === "TranscriptSegment") {
         toast.error("Không tìm thấy mã định danh câu thoại (Transcript Segment) tương ứng.");
+      } else if (chosenTargetType === "ShadowingAttempt") {
+        toast.error("Không tìm thấy mã lượt luyện Shadowing tương ứng.");
       } else {
         toast.error("Không tìm thấy mã định danh của nội dung cần báo cáo.");
       }
@@ -316,6 +352,14 @@ export function LearnerReportModal({
       const msg = getApiErrorMessage(err);
       if (
         msg &&
+        (msg.toLowerCase().includes("already submitted") ||
+          msg.toLowerCase().includes("already been re-evaluated"))
+      ) {
+        toast.error(
+          "Lượt Shadowing này đã được gửi yêu cầu hoặc đã có đánh giá của Curator rồi."
+        );
+      } else if (
+        msg &&
         (msg.toLowerCase().includes("already reported") ||
           msg.toLowerCase().includes("đã có") ||
           msg.toLowerCase().includes("trùng"))
@@ -327,11 +371,15 @@ export function LearnerReportModal({
     }
   };
 
+  const isShadowingMode = targetType === "shadowing_attempt";
+
   const modalTitle =
     targetType === "quiz"
       ? "Báo cáo sự cố Câu hỏi Quiz"
       : targetType === "learning_unit"
       ? "Báo cáo sự cố Từ vựng"
+      : isShadowingMode
+      ? "Yêu cầu Curator đánh giá lại Shadowing"
       : "Báo cáo sự cố Câu thoại & Phụ đề";
 
   return createPortal(
@@ -394,6 +442,8 @@ export function LearnerReportModal({
                       ? "CÂU HỎI SRS MỤC TIÊU"
                       : targetType === "learning_unit"
                       ? "TỪ VỰNG MỤC TIÊU"
+                      : isShadowingMode
+                      ? "BÀI LUYỆN SHADOWING MỤC TIÊU"
                       : "CÂU THOẠI & PHỤ ĐỀ MỤC TIÊU"}
                   </span>
                   {timestampStr && (
@@ -403,7 +453,46 @@ export function LearnerReportModal({
                   )}
                 </div>
 
-                {targetType === "quiz" && quizQuestion ? (
+                {isShadowingMode && shadowingAttempt ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-bold text-slate-900 dark:text-white text-xs line-clamp-1">
+                        {shadowingAttempt.materialName || "Bài luyện Shadowing"}
+                      </span>
+                      {shadowingAttempt.roleName && (
+                        <span className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-[#5B8267]/12 text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+                          Vai: {shadowingAttempt.roleName}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 tabular-nums">
+                      <div className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#121920] border border-slate-200/80 dark:border-slate-800 text-center">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">Tổng điểm AI</div>
+                        <div className="text-xs font-extrabold text-[#5B8267] dark:text-emerald-400">
+                          {typeof shadowingAttempt.overallScore === "number"
+                            ? `${shadowingAttempt.overallScore.toFixed(1)}đ`
+                            : "—"}
+                        </div>
+                      </div>
+                      <div className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#121920] border border-slate-200/80 dark:border-slate-800 text-center">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">Phát âm</div>
+                        <div className="text-xs font-extrabold text-sky-600 dark:text-sky-400">
+                          {typeof shadowingAttempt.accuracyScore === "number"
+                            ? `${shadowingAttempt.accuracyScore.toFixed(1)}đ`
+                            : "—"}
+                        </div>
+                      </div>
+                      <div className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#121920] border border-slate-200/80 dark:border-slate-800 text-center">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">Ngữ điệu</div>
+                        <div className="text-xs font-extrabold text-amber-600 dark:text-amber-400">
+                          {typeof shadowingAttempt.pitchScore === "number"
+                            ? `${shadowingAttempt.pitchScore.toFixed(1)}đ`
+                            : "—"}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : targetType === "quiz" && quizQuestion ? (
                   <div className="space-y-1">
                     <span className="font-japanese font-medium text-slate-900 dark:text-white line-clamp-2">
                       {quizQuestion.question || quizQuestion.title}
@@ -461,32 +550,61 @@ export function LearnerReportModal({
               </div>
 
               {/* Select Reason */}
-              <div className="space-y-1.5">
-                <label className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
-                  Chọn loại vấn đề:
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {reasonList.map((r) => {
-                    const isSelected = selectedReason === r.id;
-                    return (
+              {isShadowingMode ? (
+                <div className="space-y-2">
+                  <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200/80 dark:border-sky-800/60 text-[11px] text-sky-800 dark:text-sky-200 leading-relaxed">
+                    <Info className="w-3.5 h-3.5 text-[#2E90D9] shrink-0 mt-0.5" />
+                    <span>
+                      Yêu cầu sẽ được gửi trực tiếp tới <strong>Curator</strong> để nghe lại bản ghi âm và thẩm định lại điểm. Mỗi lượt Shadowing chỉ gửi yêu cầu đánh giá lại <strong>tối đa 1 lần</strong>.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SHADOWING_QUICK_NOTES.map((note) => (
                       <button
-                        key={r.id}
+                        key={note}
                         type="button"
-                        onClick={() => setSelectedReason(r.id)}
-                        className={cn(
-                          "w-full text-left px-3 py-2 rounded-xl border text-[11.5px] font-medium transition-all flex items-center justify-between gap-1.5 cursor-pointer",
-                          isSelected
-                            ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/40 font-semibold shadow-2xs"
-                            : "bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800/60 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-                        )}
+                        onClick={() =>
+                          setFeedbackText((prev) =>
+                            prev.trim()
+                              ? `${prev.trim()}. ${note}`.slice(0, 500)
+                              : note
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                       >
-                        <span className="truncate">{r.label}</span>
-                        {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />}
+                        + {note}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
+                    Chọn loại vấn đề:
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {reasonList.map((r) => {
+                      const isSelected = selectedReason === r.id;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => setSelectedReason(r.id)}
+                          className={cn(
+                            "w-full text-left px-3 py-2 rounded-xl border text-[11.5px] font-medium transition-all flex items-center justify-between gap-1.5 cursor-pointer",
+                            isSelected
+                              ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/40 font-semibold shadow-2xs"
+                              : "bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800/60 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                          )}
+                        >
+                          <span className="truncate">{r.label}</span>
+                          {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Interactive Character-Index Selector when reporting OOV */}
               {isOovSelected && (
@@ -512,15 +630,19 @@ export function LearnerReportModal({
                 <label className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
                   {isOovSelected
                     ? "Gợi ý cách đọc / nghĩa của từ mới (tùy chọn):"
+                    : isShadowingMode
+                    ? "Ghi chú cho Curator (câu nào cần nghe kỹ, lý do muốn chấm lại):"
                     : "Chi tiết phản ánh / Đề xuất sửa đổi (tùy chọn):"}
                 </label>
                 <textarea
-                  rows={2}
+                  rows={isShadowingMode ? 3 : 2}
                   value={feedbackText}
                   onChange={(e) => setFeedbackText(e.target.value)}
                   placeholder={
                     isOovSelected
                       ? "Gợi ý cách đọc (hiragana), nghĩa tiếng Việt hoặc ngữ cảnh dùng của từ mới này..."
+                      : isShadowingMode
+                      ? "Ví dụ: Câu 2 và câu 4 mình đọc rõ nhưng AI chấm dưới 50 điểm, nhờ Curator nghe giúp..."
                       : "Mô tả cụ thể vấn đề hoặc gợi ý bản dịch / cách giải thích đúng hơn..."
                   }
                   className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 resize-none leading-relaxed"

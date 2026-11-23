@@ -33,6 +33,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   WrongAnswerKey: "Lỗi câu hỏi Quiz",
   AudioVideoSync: "Lệch âm thanh",
   IncorrectMatching: "Gán sai ngữ cảnh",
+  Oov: "Từ mới (OOV)",
+  ShadowingReevaluation: "Đánh giá lại Shadowing",
   GrammarError: "Lỗi ngữ pháp",
   Typo: "Lỗi chính tả",
   Other: "Lỗi khác",
@@ -49,6 +51,7 @@ const TARGET_TYPE_LABELS: Record<string, string> = {
   TranscriptSegment: "Câu thoại",
   LearningUnit: "Đơn vị học",
   BankQuestion: "Câu hỏi Quiz",
+  ShadowingAttempt: "Luyện Shadowing",
 };
 
 function formatAgeLabel(ageHours: number): string {
