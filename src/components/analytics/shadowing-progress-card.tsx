@@ -60,10 +60,10 @@ interface ShadowingWeakWord {
 }
 
 function formatRecordedDuration(totalSeconds: number): string {
-  if (totalSeconds <= 0) return "0 phút";
+  if (totalSeconds <= 0) return "0s";
   const mins = Math.floor(totalSeconds / 60);
   const secs = totalSeconds % 60;
-  if (mins === 0) return `${secs} giây`;
+  if (mins === 0) return `${secs}s`;
   if (secs === 0) return `${mins} phút`;
   return `${mins}p ${secs}s`;
 }

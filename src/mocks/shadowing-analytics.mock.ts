@@ -149,6 +149,8 @@ export function getMockShadowingAnalytics(
       totalAttempts: 4,
       completedAttempts: 3,
       totalRecordedSeconds: 645, // ~10.7 phút
+      completedLinesCount: 42,
+      skippedLinesCount: 2,
       skipRatePercentage: 4.8, // 4.8% bỏ qua -> hoàn thành 95.2%
       averageOverallScore: 86.1,
       scoreTrend,
@@ -186,6 +188,8 @@ export function getMockShadowingAnalytics(
       totalAttempts: 11,
       completedAttempts: 8,
       totalRecordedSeconds: totalRecorded,
+      completedLinesCount: 165,
+      skippedLinesCount: 13,
       skipRatePercentage: 7.4,
       averageOverallScore: avgScore,
       scoreTrend,
@@ -218,6 +222,8 @@ export function getMockShadowingAnalytics(
     totalAttempts: 9,
     completedAttempts: 7,
     totalRecordedSeconds: 1620, // 27 phút chính xác
+    completedLinesCount: 105,
+    skippedLinesCount: 7,
     skipRatePercentage: 6.3, // 105 câu đã đọc / 7 câu bỏ qua -> 93.7% hoàn thành
     averageOverallScore: 80.4,
     scoreTrend,
@@ -229,6 +235,8 @@ export const MOCK_EMPTY_SHADOWING_DETAIL: ShadowingAnalyticsDetailResponse = {
   totalAttempts: 0,
   completedAttempts: 0,
   totalRecordedSeconds: 0,
+  completedLinesCount: 0,
+  skippedLinesCount: 0,
   skipRatePercentage: 0,
   averageOverallScore: 0,
   scoreTrend: [],

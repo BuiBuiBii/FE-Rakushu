@@ -21,14 +21,31 @@ interface ShadowingKpiStripProps {
   isRefreshing?: boolean;
 }
 
+function formatRecordedTime(totalSeconds: number): { value: string | number; unit: string } {
+  if (!totalSeconds || totalSeconds <= 0) {
+    return { value: 0, unit: "s" };
+  }
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  if (m === 0) {
+    return { value: s, unit: "s" };
+  }
+  if (s === 0) {
+    return { value: m, unit: "phút" };
+  }
+  return { value: `${m}p ${s.toString().padStart(2, "0")}`, unit: "s" };
+}
+
 export function ShadowingKpiStrip({
   data,
 }: ShadowingKpiStripProps) {
   const cancelledAttempts = Math.max(0, data.totalAttempts - data.completedAttempts);
-  const recordedMinutes = Math.round(data.totalRecordedSeconds / 60);
+  const recordedTime = formatRecordedTime(data.totalRecordedSeconds);
+  const completedLines = data.completedLinesCount ?? 0;
+  const skippedLines = data.skippedLinesCount ?? 0;
   const hasLineActivity =
     typeof data.completedLinesCount === "number" || typeof data.skippedLinesCount === "number"
-      ? (data.completedLinesCount ?? 0) + (data.skippedLinesCount ?? 0) > 0
+      ? completedLines + skippedLines > 0
       : data.totalAttempts > 0;
   const completionRate = hasLineActivity
     ? Math.max(0, Math.min(100, Math.round((100 - data.skipRatePercentage) * 10) / 10))
@@ -136,9 +153,11 @@ export function ShadowingKpiStrip({
 
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight">
-              {recordedMinutes}
+              {recordedTime.value}
             </span>
-            <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">phút</span>
+            <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
+              {recordedTime.unit}
+            </span>
           </div>
 
           <div className="mt-1 h-5 flex items-center text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -196,11 +215,11 @@ export function ShadowingKpiStrip({
 
           <div className="mt-1 h-5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
             <span className="text-slate-700 dark:text-slate-300 font-medium">
-              105 câu đã đọc
+              {completedLines} câu đã đọc
             </span>
             <span>·</span>
             <span className="text-rose-500 dark:text-rose-400 font-medium">
-              7 câu bỏ qua
+              {skippedLines} câu bỏ qua
             </span>
           </div>
         </div>
