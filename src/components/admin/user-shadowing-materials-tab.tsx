@@ -40,10 +40,13 @@ import {
   getSessionStatusDisplay,
 } from "./user-shadowing-helpers";
 import { UserShadowingSessionDetail } from "./user-shadowing-session-detail";
+import type { AdminBreadcrumbItem } from "./admin-breadcrumb";
 
 interface UserShadowingMaterialsTabProps {
   userId: string;
   userName?: string;
+  onBreadcrumbChange?: (items: AdminBreadcrumbItem[]) => void;
+  resetNavigationSignal?: number;
 }
 
 type MaterialRelationFilter = "all" | "created" | "joined";
@@ -126,6 +129,8 @@ function formatLineTimeSpan(val?: string | null): string {
 export function UserShadowingMaterialsTab({
   userId,
   userName,
+  onBreadcrumbChange,
+  resetNavigationSignal,
 }: UserShadowingMaterialsTabProps) {
   const [materials, setMaterials] = useState<MergedMaterialItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -358,6 +363,45 @@ export function UserShadowingMaterialsTab({
       ) || null
     );
   }, [selectedMaterial, selectedSessionId]);
+
+  useEffect(() => {
+    if (!resetNavigationSignal) return;
+    setSelectedMaterialId(null);
+    setSelectedSessionId(null);
+  }, [resetNavigationSignal]);
+
+  useEffect(() => {
+    if (!onBreadcrumbChange) return;
+    if (selectedMaterial && selectedSessionItem) {
+      const sessionTitle =
+        selectedSessionItem.session.title ||
+        selectedMaterial.name ||
+        "Phiên luyện nói Shadowing";
+      onBreadcrumbChange([
+        {
+          label: selectedMaterial.name,
+          onClick: () => setSelectedSessionId(null),
+        },
+        {
+          label: sessionTitle,
+        },
+      ]);
+    } else if (selectedMaterial) {
+      onBreadcrumbChange([
+        {
+          label: selectedMaterial.name,
+        },
+      ]);
+    } else {
+      onBreadcrumbChange([]);
+    }
+  }, [selectedMaterial, selectedSessionItem, onBreadcrumbChange]);
+
+  useEffect(() => {
+    return () => {
+      onBreadcrumbChange?.([]);
+    };
+  }, [onBreadcrumbChange]);
 
   // Tải cấu trúc roles & roleLines của Material khi cần xem
   const loadMaterialStructure = useCallback(async (mat: MergedMaterialItem) => {

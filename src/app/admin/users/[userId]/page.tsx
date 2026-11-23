@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -34,7 +34,15 @@ import { adminApi } from "@/api";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { AccountStatusBadge } from "@/components/admin/account-status-badge";
 import { AccountStatusModal } from "@/components/admin/account-status-modal";
-import { UserDetailTabs } from "@/components/admin/user-detail-tabs";
+import {
+  AdminUserDetailTabKey,
+  USER_DETAIL_TAB_LABELS,
+  UserDetailTabs,
+} from "@/components/admin/user-detail-tabs";
+import {
+  AdminBreadcrumb,
+  type AdminBreadcrumbItem,
+} from "@/components/admin/admin-breadcrumb";
 import {
   fetchUserSubscriptions,
   getActiveUserSubscriptions,
@@ -55,6 +63,63 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [activePlans, setActivePlans] = useState<SubscriptionItem[]>([]);
   const [isLoadingPlan, setIsLoadingPlan] = useState<boolean>(true);
+  const [selectedTab, setSelectedTab] =
+    useState<AdminUserDetailTabKey | null>(null);
+  const [tabSubBreadcrumbs, setTabSubBreadcrumbs] = useState<
+    AdminBreadcrumbItem[]
+  >([]);
+  const [tabResetSignal, setTabResetSignal] = useState(0);
+
+  const handleSubBreadcrumbChange = useCallback(
+    (items: AdminBreadcrumbItem[]) => {
+      setTabSubBreadcrumbs(items);
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const isSubTab = (
+      val: string | null
+    ): val is Exclude<AdminUserDetailTabKey, "overview"> =>
+      val === "videos" ||
+      val === "conversations" ||
+      val === "shadowing" ||
+      val === "subscriptions";
+
+    const params = new URLSearchParams(window.location.search);
+    const initialTab = params.get("tab");
+    if (isSubTab(initialTab)) {
+      setSelectedTab(initialTab);
+    }
+
+    const handlePopState = () => {
+      const nextParams = new URLSearchParams(window.location.search);
+      const nextTab = nextParams.get("tab");
+      setSelectedTab(isSubTab(nextTab) ? nextTab : null);
+      setTabSubBreadcrumbs([]);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const handleSelectTab = (tab: AdminUserDetailTabKey | null) => {
+    // Tab "Tổng quan & Hồ sơ" là mặc định tại trang hiện tại, không điều hướng sang chế độ riêng
+    const nextTab = tab === "overview" ? null : tab;
+    if (nextTab === selectedTab) return;
+    setSelectedTab(nextTab);
+    setTabSubBreadcrumbs([]);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (nextTab) {
+        url.searchParams.set("tab", nextTab);
+      } else {
+        url.searchParams.delete("tab");
+      }
+      window.history.pushState({}, "", `${url.pathname}${url.search}`);
+    }
+  };
 
   useEffect(() => {
     if (!rawId) return;
@@ -297,23 +362,36 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
       )}
 
       {/* Top Breadcrumb & Action */}
-      <div className="flex items-center justify-between">
-        <Link
-          href="/admin/users"
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Quay lại danh sách tài khoản</span>
-        </Link>
-
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#476852] transition-colors shadow-sm"
-        >
-          <Edit2 className="w-3.5 h-3.5" />
-          <span>Đổi trạng thái tài khoản</span>
-        </button>
-      </div>
+      <AdminBreadcrumb
+        items={[
+          { label: "Quản lý trạng thái tài khoản", href: "/admin/users" },
+          {
+            label: userDetail.name,
+            onClick: selectedTab ? () => handleSelectTab(null) : undefined,
+          },
+          ...(selectedTab
+            ? [
+                {
+                  label: USER_DETAIL_TAB_LABELS[selectedTab],
+                  onClick:
+                    tabSubBreadcrumbs.length > 0
+                      ? () => setTabResetSignal((n) => n + 1)
+                      : undefined,
+                },
+                ...tabSubBreadcrumbs,
+              ]
+            : []),
+        ]}
+        rightSlot={
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#476852] transition-colors shadow-sm cursor-pointer"
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+            <span>Đổi trạng thái tài khoản</span>
+          </button>
+        }
+      />
 
       {/* 1. Header Profile Banner */}
       <div className="bg-white dark:bg-[#151f2b] rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
@@ -400,6 +478,10 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
         userId={userDetail.id}
         userName={userDetail.name}
         userEmail={userDetail.email}
+        activeTab={selectedTab}
+        onSelectTab={(tab) => handleSelectTab(tab)}
+        onSubBreadcrumbChange={handleSubBreadcrumbChange}
+        subResetSignal={tabResetSignal}
         overviewContent={
           <div className="space-y-6">
             {/* Thông tin hồ sơ & Mục tiêu học tập từ API */}

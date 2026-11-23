@@ -41,6 +41,7 @@ import { TopSpendersCard } from "@/components/admin/subscription/top-spenders-ca
 import { TierEditModal } from "@/components/admin/subscription/tier-edit-modal";
 import { FeaturesManager } from "@/components/admin/subscription/features-manager";
 import { LearnerSubscriptionsManager } from "@/components/admin/subscription/learner-subscriptions-manager";
+import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
@@ -618,47 +619,21 @@ export default function AdminSubscriptionsPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
-              {activeMainTab === "plans" ? (
-                <CreditCard className="w-6 h-6" />
-              ) : activeMainTab === "features" ? (
-                <Sparkles className="w-6 h-6" />
-              ) : (
-                <Users className="w-6 h-6" />
-              )}
-            </div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {activeMainTab === "plans"
-                ? "Quản lý gói đăng ký & bảng giá"
-                : activeMainTab === "features"
-                ? "Quản lý tính năng hệ thống"
-                : "Quản lý thuê bao học viên (Subscriptions)"}
-            </h1>
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {activeMainTab === "plans"
-              ? "Định nghĩa, điều chỉnh mức giá, chu kỳ thanh toán và phân bổ quyền lợi cho từng gói dịch vụ."
-              : activeMainTab === "features"
-              ? "Danh mục các tính năng, bài học, trợ lý AI và công cụ học tập khả dụng trên Rakushu."
-              : "Theo dõi danh sách học viên đang đăng ký gói, trạng thái thuê bao, chu kỳ và hạn sử dụng."}
-          </p>
-        </div>
-
-        {/* Action Button depending on tab */}
-        {activeMainTab === "plans" && (
-          <button
-            onClick={handleOpenCreateModal}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#476852] shadow-md shadow-[#5B8267]/25 transition-all self-start sm:self-auto"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Tạo gói mới</span>
-          </button>
-        )}
-      </div>
+      {/* Breadcrumb & Primary Action */}
+      <AdminBreadcrumb
+        items={[{ label: "Gói đăng ký & Bảng giá" }]}
+        rightSlot={
+          activeMainTab === "plans" ? (
+            <button
+              onClick={handleOpenCreateModal}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-2xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#476852] shadow-md shadow-[#5B8267]/25 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tạo gói mới</span>
+            </button>
+          ) : undefined
+        }
+      />
 
       {/* Main Tab Navigation (styled like ProfileNavTabs) */}
       <div className="w-full border-b border-slate-200 dark:border-slate-800">
