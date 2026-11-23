@@ -637,7 +637,7 @@ export function QuizDiagnosticsCard({
                     {overallAverageScore}%
                   </span>
                   <span className="text-[10px] text-slate-400">
-                    ({quizSummary.totalCompletedAttempts} bài)
+                    ({quizSummary.totalCompletedAttempts} bài làm)
                   </span>
                 </div>
               </div>
