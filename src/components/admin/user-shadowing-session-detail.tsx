@@ -19,6 +19,8 @@ import {
   AlertCircle,
   ShieldAlert,
   Mic,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { shadowingSessionApi } from "@/api/shadowing-session.api";
 import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
@@ -34,6 +36,7 @@ import {
   AttemptWithAssessmentsDto,
 } from "@/types/shadowing-attempt";
 import {
+  AssessmentDetailCard,
   getAssessmentDisplayScores,
   getAssessmentTypeLabel,
   getAttemptStatusBadge,
@@ -103,6 +106,11 @@ export function UserShadowingSessionDetail({
     Map<string, ShadowingRoleLineDto>
   >(() => new Map());
   const [selectedSpeakerKey, setSelectedSpeakerKey] = useState<string>("ALL");
+  const [selectedAssessmentIdByBundle, setSelectedAssessmentIdByBundle] =
+    useState<Record<string, string>>({});
+  const [expandedDetailIds, setExpandedDetailIds] = useState<
+    Record<string, boolean>
+  >({});
   const [isLoading, setIsLoading] = useState(true);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -253,8 +261,17 @@ export function UserShadowingSessionDetail({
 
   useEffect(() => {
     setSelectedSpeakerKey("ALL");
+    setSelectedAssessmentIdByBundle({});
+    setExpandedDetailIds({});
     loadSessionDetail();
   }, [loadSessionDetail]);
+
+  const toggleDetailExpanded = useCallback((detailKey: string) => {
+    setExpandedDetailIds((prev) => ({
+      ...prev,
+      [detailKey]: !prev[detailKey],
+    }));
+  }, []);
 
   const members = useMemo(
     () => (Array.isArray(session.members) ? session.members : []),
@@ -393,29 +410,31 @@ export function UserShadowingSessionDetail({
         </div>
       </div>
 
-      {/* 2. Full Members & Character Roles Section */}
-      <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3.5">
-        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800/80">
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#5B8267]" />
-            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-              Thành viên & Vai nhân vật ({members.length})
-            </h4>
-          </div>
-          <span className="text-[11px] text-slate-400">
-            Chủ phòng:{" "}
-            <span className="font-semibold text-slate-600 dark:text-slate-300">
-              {session.host?.fullName || session.host?.email || session.host?.id}
+      {/* 2 & 3. Members (Left) & Assessments + Audio (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* 2. Full Members & Character Roles Section (Left) */}
+        <div className="lg:col-span-4 min-w-0 bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800/80">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#5B8267]" />
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                Thành viên & Vai nhân vật ({members.length})
+              </h4>
+            </div>
+            <span className="text-[11px] text-slate-400">
+              Chủ phòng:{" "}
+              <span className="font-semibold text-slate-600 dark:text-slate-300">
+                {session.host?.fullName || session.host?.email || session.host?.id}
+              </span>
             </span>
-          </span>
-        </div>
+          </div>
 
-        {members.length === 0 ? (
-          <p className="text-xs text-slate-400 py-3">
-            Chưa có thông tin thành viên trong phiên này.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {members.length === 0 ? (
+            <p className="text-xs text-slate-400 py-3">
+              Chưa có thông tin thành viên trong phiên này.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3">
             {members.map((m) => {
               const isTarget = isSameId(m.user?.id, targetUserId);
               const memberBundle =
@@ -537,8 +556,8 @@ export function UserShadowingSessionDetail({
         )}
       </div>
 
-      {/* 3. Assessments & Speaker Audio Section */}
-      <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+      {/* 3. Assessments & Speaker Audio Section (Right) */}
+      <div className="lg:col-span-8 min-w-0 bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80">
           <div className="flex items-center gap-2">
             <Award className="w-4 h-4 text-[#5B8267]" />
@@ -638,15 +657,94 @@ export function UserShadowingSessionDetail({
                 const statusBadge = getAttemptStatusBadge(attempt.status);
 
                 const assessments = assessmentData?.assessments || [];
-                const latestAssessment =
-                  assessments.length > 0
+                const systemAssessments = assessments.filter(
+                  (a) =>
+                    String(a.type || "").toLowerCase() !==
+                    "curatorreevaluation"
+                );
+                const curatorAssessments = assessments.filter(
+                  (a) =>
+                    String(a.type || "").toLowerCase() ===
+                    "curatorreevaluation"
+                );
+                const selectedAssId = selectedAssessmentIdByBundle[key];
+                const activeAssessment =
+                  (selectedAssId
+                    ? assessments.find((a) => isSameId(a.id, selectedAssId))
+                    : null) ||
+                  (assessments.length > 0
                     ? assessments[assessments.length - 1]
-                    : null;
+                    : null);
                 const attemptDetails = assessmentData?.details?.items || [];
                 const detailById = new Map<string, AttemptDetailDto>();
                 attemptDetails.forEach((d) => detailById.set(d.id, d));
 
-                const assessmentDetails = latestAssessment?.details || [];
+                const assessmentDetails = activeAssessment?.details || [];
+
+                const handleClickAssessment = (
+                  ass: (typeof assessments)[number]
+                ) => {
+                  setSelectedAssessmentIdByBundle((prev) => ({
+                    ...prev,
+                    [key]: ass.id,
+                  }));
+                };
+
+                const renderAssessmentCard = (
+                  ass: (typeof assessments)[number]
+                ) => {
+                  const isActiveAss = activeAssessment
+                    ? isSameId(ass.id, activeAssessment.id)
+                    : false;
+                  const isCurator =
+                    String(ass.type || "").toLowerCase() ===
+                    "curatorreevaluation";
+
+                  return (
+                    <button
+                      key={ass.id}
+                      type="button"
+                      onClick={() => handleClickAssessment(ass)}
+                      className={`w-full text-left rounded-xl border p-3 text-xs space-y-1.5 transition-all cursor-pointer ${
+                        isActiveAss
+                          ? "bg-[#5B8267]/[0.06] dark:bg-[#5B8267]/15 border-[#5B8267] ring-1 ring-[#5B8267]/30"
+                          : "bg-white dark:bg-[#151f2b] border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/50"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 font-bold ${
+                            isCurator
+                              ? "text-sky-600 dark:text-sky-400"
+                              : "text-[#5B8267] dark:text-emerald-400"
+                          }`}
+                        >
+                          {isCurator ? (
+                            <UserCheck className="w-3.5 h-3.5" />
+                          ) : (
+                            <Sparkles className="w-3.5 h-3.5" />
+                          )}
+                          {getAssessmentTypeLabel(ass.type)}
+                        </span>
+                        {typeof ass.overallScore === "number" && (
+                          <span
+                            className={`font-mono font-bold ${getScoreTier(ass.overallScore).textClass}`}
+                          >
+                            {round1(ass.overallScore)}/100
+                          </span>
+                        )}
+                      </div>
+                      {ass.overallFeedback && (
+                        <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {ass.overallFeedback}
+                        </p>
+                      )}
+                      <p className="text-[10px] font-mono text-slate-400">
+                        {formatAdminDateTime(ass.createdAt)}
+                      </p>
+                    </button>
+                  );
+                };
 
                 return (
                   <div
@@ -684,15 +782,15 @@ export function UserShadowingSessionDetail({
                         </p>
                       </div>
 
-                      {typeof latestAssessment?.overallScore === "number" && (
+                      {typeof activeAssessment?.overallScore === "number" && (
                         <div className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-700 text-right">
                           <span className="text-[10px] text-slate-400 block uppercase">
                             Điểm tổng phiên
                           </span>
                           <span
-                            className={`text-base font-black font-mono ${getScoreTier(latestAssessment.overallScore).textClass}`}
+                            className={`text-base font-black font-mono ${getScoreTier(activeAssessment.overallScore).textClass}`}
                           >
-                            {round1(latestAssessment.overallScore)}
+                            {round1(activeAssessment.overallScore)}
                             <span className="text-[11px] font-normal text-slate-400">
                               /100
                             </span>
@@ -707,46 +805,74 @@ export function UserShadowingSessionDetail({
                       </div>
                     )}
 
-                    {/* All Overall Assessments (AI + Curator Re-evaluation) */}
+                    {/* Split Assessments: System (AI) vs Curator */}
                     {assessments.length > 0 && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                        {assessments.map((ass) => (
-                          <div
-                            key={ass.id}
-                            className="rounded-xl bg-white dark:bg-[#151f2b] border border-slate-200/80 dark:border-slate-800 p-3 text-xs space-y-1"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1 font-bold text-[#5B8267] dark:text-emerald-400">
-                                <Sparkles className="w-3.5 h-3.5" />
-                                {getAssessmentTypeLabel(ass.type)}
-                              </span>
-                              {typeof ass.overallScore === "number" && (
-                                <span
-                                  className={`font-mono font-bold ${getScoreTier(ass.overallScore).textClass}`}
-                                >
-                                  {round1(ass.overallScore)}/100
-                                </span>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {/* Hệ thống đánh giá (AI) */}
+                        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-[#111923]/60 p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>Hệ thống đánh giá</span>
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-400">
+                              {systemAssessments.length > 0
+                                ? `${systemAssessments.length} bản`
+                                : "Trống"}
+                            </span>
+                          </div>
+                          {systemAssessments.length > 0 ? (
+                            <div className="space-y-2">
+                              {systemAssessments.map((ass) =>
+                                renderAssessmentCard(ass)
                               )}
                             </div>
-                            {ass.overallFeedback && (
-                              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                                {ass.overallFeedback}
-                              </p>
-                            )}
-                            <p className="text-[10px] font-mono text-slate-400">
-                              {formatAdminDateTime(ass.createdAt)}
-                            </p>
+                          ) : (
+                            <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-4 text-center text-[11px] text-slate-400">
+                              Chưa có đánh giá tự động từ hệ thống
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Curator đánh giá */}
+                        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-[#111923]/60 p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                              <UserCheck className="w-3.5 h-3.5" />
+                              <span>Curator đánh giá</span>
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-400">
+                              {curatorAssessments.length > 0
+                                ? `${curatorAssessments.length} bản`
+                                : "Trống"}
+                            </span>
                           </div>
-                        ))}
+                          {curatorAssessments.length > 0 ? (
+                            <div className="space-y-2">
+                              {curatorAssessments.map((ass) =>
+                                renderAssessmentCard(ass)
+                              )}
+                            </div>
+                          ) : (
+                            <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-4 text-center text-[11px] text-slate-400">
+                              Curator chưa đánh giá lại lượt này
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
 
                     {/* Line-by-line Scores & Audio */}
                     {assessmentDetails.length > 0 ? (
                       <div className="space-y-2.5">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          Chi tiết từng câu thoại ({assessmentDetails.length})
-                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Chi tiết từng câu thoại ({assessmentDetails.length})
+                          </p>
+                          <span className="text-[11px] text-slate-400">
+                            Ấn vào câu để xem chi tiết phát âm &amp; cao độ
+                          </span>
+                        </div>
                         {assessmentDetails.map((ad, idx) => {
                           const attDetail = detailById.get(ad.attemptDetailId);
                           const roleLine = attDetail?.roleLineId
@@ -755,18 +881,39 @@ export function UserShadowingSessionDetail({
                           const azureMeta = parseAzureMeta(
                             ad.accuracyAssessmentResponse
                           );
-                          const nbest = azureMeta?.NBest?.[0];
                           const scores = getAssessmentDisplayScores(ad);
                           const totalTier = getScoreTier(scores.totalScore);
                           const lineText =
                             roleLine?.text || azureMeta?.DisplayText || "";
+                          const detailKey = `${activeAssessment?.id || key}:${
+                            ad.id || ad.attemptDetailId || idx
+                          }`;
+                          const isDetailExpanded = Boolean(
+                            expandedDetailIds[detailKey]
+                          );
 
                           return (
                             <div
-                              key={ad.id}
-                              className="rounded-xl bg-white dark:bg-[#151f2b] border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-2.5 text-xs"
+                              key={detailKey}
+                              className={`rounded-xl bg-white dark:bg-[#151f2b] border p-3.5 space-y-2.5 text-xs transition-colors ${
+                                isDetailExpanded
+                                  ? "border-[#5B8267]/50 ring-1 ring-[#5B8267]/20"
+                                  : "border-slate-200/80 dark:border-slate-800"
+                              }`}
                             >
-                              <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div
+                                role="button"
+                                tabIndex={0}
+                                aria-expanded={isDetailExpanded}
+                                onClick={() => toggleDetailExpanded(detailKey)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    toggleDetailExpanded(detailKey);
+                                  }
+                                }}
+                                className="flex flex-wrap items-start justify-between gap-2 cursor-pointer group select-none"
+                              >
                                 <div className="space-y-1 min-w-0 flex-1">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-mono font-bold text-slate-700 dark:text-slate-200">
@@ -785,36 +932,13 @@ export function UserShadowingSessionDetail({
                                     )}
                                   </div>
                                   {lineText && (
-                                    <p className="font-japanese text-sm font-medium text-slate-900 dark:text-white leading-relaxed">
+                                    <p className="font-japanese text-sm font-medium text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors leading-relaxed">
                                       {lineText}
                                     </p>
                                   )}
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] shrink-0">
-                                  {scores.accuracyScore != null && (
-                                    <span className="px-2 py-0.5 rounded-md bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700">
-                                      Phát âm: <b>{scores.accuracyScore}</b>
-                                    </span>
-                                  )}
-                                  {scores.pitchScore != null && (
-                                    <span className="px-2 py-0.5 rounded-md bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700">
-                                      Ngữ điệu: <b>{scores.pitchScore}</b>
-                                    </span>
-                                  )}
-                                  {typeof nbest?.FluencyScore === "number" && (
-                                    <span className="px-2 py-0.5 rounded-md bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700">
-                                      Trôi chảy:{" "}
-                                      <b>{round1(nbest.FluencyScore)}</b>
-                                    </span>
-                                  )}
-                                  {typeof nbest?.CompletenessScore ===
-                                    "number" && (
-                                    <span className="px-2 py-0.5 rounded-md bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700">
-                                      Đầy đủ:{" "}
-                                      <b>{round1(nbest.CompletenessScore)}</b>
-                                    </span>
-                                  )}
+                                <div className="flex flex-wrap items-center justify-end gap-1.5 font-mono text-[11px] shrink-0">
                                   {scores.totalScore != null && (
                                     <span
                                       className={`px-2 py-0.5 rounded-md font-bold ${totalTier.textClass} bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700`}
@@ -822,6 +946,18 @@ export function UserShadowingSessionDetail({
                                       Tổng: {scores.totalScore}
                                     </span>
                                   )}
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-sans font-semibold bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700 text-[#5B8267] dark:text-emerald-400">
+                                    <span>
+                                      {isDetailExpanded
+                                        ? "Ẩn chi tiết"
+                                        : "Chi tiết"}
+                                    </span>
+                                    {isDetailExpanded ? (
+                                      <ChevronUp className="w-3.5 h-3.5" />
+                                    ) : (
+                                      <ChevronDown className="w-3.5 h-3.5" />
+                                    )}
+                                  </span>
                                 </div>
                               </div>
 
@@ -862,13 +998,17 @@ export function UserShadowingSessionDetail({
                                 )}
                               </div>
 
-                              {ad.feedback && (
+                              {!isDetailExpanded && ad.feedback && (
                                 <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
                                   <span className="font-semibold text-slate-700 dark:text-slate-200">
                                     Nhận xét:{" "}
                                   </span>
                                   {ad.feedback}
                                 </p>
+                              )}
+
+                              {isDetailExpanded && (
+                                <AssessmentDetailCard ad={ad} />
                               )}
                             </div>
                           );
@@ -928,6 +1068,7 @@ export function UserShadowingSessionDetail({
             )}
           </div>
         )}
+        </div>
       </div>
     </div>
   );
