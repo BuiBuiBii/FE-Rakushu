@@ -141,17 +141,35 @@ export function formatLogTimestamp(iso?: string | null): string {
 
 export function getDurationMs(
   startAt?: string | null,
-  endAt?: string | null
+  endAt?: string | null,
+  fallbackEndMs?: number
 ): number | null {
-  if (!startAt || !endAt) return null;
+  if (!startAt) return null;
   const start = new Date(startAt).getTime();
+  if (Number.isNaN(start)) return null;
+  if (!endAt) {
+    if (fallbackEndMs === undefined) return null;
+    return Math.max(0, fallbackEndMs - start);
+  }
   const end = new Date(endAt).getTime();
-  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
+  if (Number.isNaN(end) || end < start) return null;
   return end - start;
 }
 
-export function formatDuration(ms: number | null): string {
+export function formatDuration(ms: number | null, isLive = false): string {
   if (ms === null) return "Đang chạy...";
+  if (isLive) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    if (totalSec < 60) return `${totalSec}s`;
+    const mins = Math.floor(totalSec / 60);
+    const remSec = totalSec % 60;
+    if (totalSec < 3600) {
+      return `${mins}m ${String(remSec).padStart(2, "0")}s`;
+    }
+    const hours = Math.floor(totalSec / 3600);
+    const remMins = Math.floor((totalSec % 3600) / 60);
+    return `${hours}h ${String(remMins).padStart(2, "0")}m ${String(remSec).padStart(2, "0")}s`;
+  }
   if (ms < 1000) return `${Math.round(ms)}ms`;
   const sec = ms / 1000;
   if (sec < 60) return `${sec.toFixed(2)}s`;

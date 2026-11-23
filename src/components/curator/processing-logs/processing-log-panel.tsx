@@ -43,6 +43,7 @@ interface ProcessingLogPanelProps {
   selectedVideoId?: string | null;
   selectedMaterialId?: string | null;
   selectedAttemptDetail?: AttemptDetailDto | null;
+  nowMs?: number;
 }
 
 const LINE_HEIGHT_PX = 18;
@@ -138,7 +139,9 @@ export function ProcessingLogPanel({
   selectedVideoId,
   selectedMaterialId,
   selectedAttemptDetail,
+  nowMs,
 }: ProcessingLogPanelProps) {
+  const effectiveNowMs = nowMs ?? Date.now();
   const [localSearch, setLocalSearch] = useState("");
   const [stateFilter, setStateFilter] = useState<"all" | "success" | "failed" | "running">("all");
   const [payloadViewMode, setPayloadViewMode] = useState<"data" | "raw">("data");
@@ -168,7 +171,7 @@ export function ProcessingLogPanel({
       setTimeout(() => {
         setCopiedField((prev) => (prev === field ? null : prev));
       }, 2000);
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   const handleDownloadPayload = (
@@ -222,12 +225,21 @@ export function ProcessingLogPanel({
         }
       }
 
-      const d = getDurationMs(log.startAt, log.endAt);
+      const d = getDurationMs(
+        log.startAt,
+        log.endAt,
+        st === "running" ? effectiveNowMs : undefined
+      );
       if (d !== null) {
         totalTasksDurationMs += d;
         hasMeasuredTaskDuration = true;
       }
     }
+
+    const effectiveEndMs =
+      running > 0
+        ? Math.max(latestEnd ?? 0, effectiveNowMs)
+        : latestEnd;
 
     return {
       total: logs.length,
@@ -237,12 +249,14 @@ export function ProcessingLogPanel({
       startIso: earliestStart ? new Date(earliestStart).toISOString() : null,
       endIso: latestEnd ? new Date(latestEnd).toISOString() : null,
       spanMs:
-        earliestStart !== null && latestEnd !== null && latestEnd >= earliestStart
-          ? latestEnd - earliestStart
+        earliestStart !== null &&
+        effectiveEndMs !== null &&
+        effectiveEndMs >= earliestStart
+          ? effectiveEndMs - earliestStart
           : null,
       totalTasksDurationMs: hasMeasuredTaskDuration ? totalTasksDurationMs : null,
     };
-  }, [logs]);
+  }, [logs, effectiveNowMs]);
 
   const filteredLogs = useMemo(() => {
     const q = localSearch.trim().toLowerCase();
@@ -308,18 +322,28 @@ export function ProcessingLogPanel({
           </div>
           <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
             <span className="text-slate-400 block text-[10px]">Thời lượng luồng</span>
-            <span className="font-mono font-semibold text-[#5B8267] dark:text-emerald-400">
-              {stats.spanMs !== null ? formatDuration(stats.spanMs) : "—"}
+            <span
+              className={`font-mono font-semibold ${stats.running > 0
+                ? "text-sky-600 dark:text-sky-400"
+                : "text-[#5B8267] dark:text-emerald-400"
+                }`}
+            >
+              {stats.spanMs !== null
+                ? formatDuration(stats.spanMs, stats.running > 0)
+                : "—"}
             </span>
           </div>
           <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151f28] px-2.5 py-1.5">
             <span className="text-slate-400 block text-[10px]">Tổng tất cả tác vụ</span>
             <span
-              className="font-mono font-semibold text-[#5B8267] dark:text-emerald-400"
+              className={`font-mono font-semibold ${stats.running > 0
+                ? "text-sky-600 dark:text-sky-400"
+                : "text-[#5B8267] dark:text-emerald-400"
+                }`}
               title={`Cộng thời gian của ${stats.total} tác vụ`}
             >
               {stats.totalTasksDurationMs !== null
-                ? formatDuration(stats.totalTasksDurationMs)
+                ? formatDuration(stats.totalTasksDurationMs, stats.running > 0)
                 : "—"}
             </span>
           </div>
@@ -414,7 +438,11 @@ export function ProcessingLogPanel({
                   {filteredLogs.map((log) => {
                     const state = getLogState(log);
                     const isSelected = selectedLog?.id === log.id;
-                    const durationMs = getDurationMs(log.startAt, log.endAt);
+                    const durationMs = getDurationMs(
+                      log.startAt,
+                      log.endAt,
+                      state === "running" ? effectiveNowMs : undefined
+                    );
 
                     return (
                       <tr
@@ -468,13 +496,12 @@ export function ProcessingLogPanel({
                           {formatLogTimestamp(log.startAt)}
                         </td>
                         <td
-                          className={`py-2.5 px-2 font-mono text-[11px] font-semibold text-right whitespace-nowrap ${
-                            state === "running"
-                              ? "text-sky-600 dark:text-sky-400"
-                              : "text-slate-700 dark:text-slate-200"
-                          }`}
+                          className={`py-2.5 px-2 font-mono text-[11px] font-semibold text-right whitespace-nowrap ${state === "running"
+                            ? "text-sky-600 dark:text-sky-400"
+                            : "text-slate-700 dark:text-slate-200"
+                            }`}
                         >
-                          {formatDuration(durationMs)}
+                          {formatDuration(durationMs, state === "running")}
                         </td>
                         <td className="py-2.5 pl-1 pr-3 text-right align-middle">
                           <button
@@ -516,7 +543,8 @@ export function ProcessingLogPanel({
               const state = getLogState(selectedLog);
               const durationMs = getDurationMs(
                 selectedLog.startAt,
-                selectedLog.endAt
+                selectedLog.endAt,
+                state === "running" ? effectiveNowMs : undefined
               );
 
               return (
@@ -563,8 +591,13 @@ export function ProcessingLogPanel({
                       <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                         <Clock className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
                         <span className="text-slate-400">Thời lượng:</span>
-                        <span className="font-mono font-semibold">
-                          {formatDuration(durationMs)}
+                        <span
+                          className={`font-mono font-semibold ${state === "running"
+                            ? "text-sky-600 dark:text-sky-400"
+                            : ""
+                            }`}
+                        >
+                          {formatDuration(durationMs, state === "running")}
                         </span>
                       </div>
                       <div className="sm:col-span-2 text-slate-600 dark:text-slate-300">
@@ -606,11 +639,10 @@ export function ProcessingLogPanel({
                       <button
                         type="button"
                         onClick={() => setPayloadViewMode("data")}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                          payloadViewMode === "data"
-                            ? "bg-[#5B8267] text-white shadow-2xs"
-                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                        }`}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${payloadViewMode === "data"
+                          ? "bg-[#5B8267] text-white shadow-2xs"
+                          : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                          }`}
                       >
                         <Database className="w-3 h-3" />
                         <span>Dữ liệu</span>
@@ -618,11 +650,10 @@ export function ProcessingLogPanel({
                       <button
                         type="button"
                         onClick={() => setPayloadViewMode("raw")}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                          payloadViewMode === "raw"
-                            ? "bg-[#5B8267] text-white shadow-2xs"
-                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                        }`}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${payloadViewMode === "raw"
+                          ? "bg-[#5B8267] text-white shadow-2xs"
+                          : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                          }`}
                       >
                         <FileCode2 className="w-3 h-3" />
                         <span>Raw JSON</span>
@@ -710,15 +741,15 @@ export function ProcessingLogPanel({
                           )}
                         {(selectedLog.targetType !== "ShadowingMaterial" ||
                           Boolean(selectedLog.input?.trim())) && (
-                          <StructuredPayloadViewer
-                            raw={selectedLog.input}
-                            emptyLabel="(Không có dữ liệu Input)"
-                            segmentStartIndex={(() => {
-                              const m = selectedLog.jobLabel?.match(/segment\s+(\d+)/i);
-                              return m ? parseInt(m[1], 10) || 1 : 1;
-                            })()}
-                          />
-                        )}
+                            <StructuredPayloadViewer
+                              raw={selectedLog.input}
+                              emptyLabel="(Không có dữ liệu Input)"
+                              segmentStartIndex={(() => {
+                                const m = selectedLog.jobLabel?.match(/segment\s+(\d+)/i);
+                                return m ? parseInt(m[1], 10) || 1 : 1;
+                              })()}
+                            />
+                          )}
                       </div>
                     ) : (
                       <VirtualPayloadViewer
@@ -800,11 +831,10 @@ export function ProcessingLogPanel({
                       <VirtualPayloadViewer
                         text={formattedOutput}
                         emptyLabel="(Không có dữ liệu Output)"
-                        className={`rounded-xl border text-[11px] font-mono overflow-auto max-h-56 ${
-                          state === "failed"
-                            ? "border-rose-300/70 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
-                            : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200"
-                        }`}
+                        className={`rounded-xl border text-[11px] font-mono overflow-auto max-h-56 ${state === "failed"
+                          ? "border-rose-300/70 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
+                          : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200"
+                          }`}
                       />
                     )}
                   </div>
