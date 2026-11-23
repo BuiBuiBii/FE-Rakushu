@@ -578,12 +578,11 @@ export function QuizDiagnosticsCard({
     );
   }
 
-  const overallAccuracyRate = useMemo(() => {
-    const totalAns = chartData.reduce((acc, curr) => acc + curr.answeredCount, 0);
-    if (!totalAns) return quizSummary.averageScore;
-    const weighted = chartData.reduce((acc, curr) => acc + curr.accuracyRate * curr.answeredCount, 0);
-    return Number((weighted / totalAns).toFixed(1));
-  }, [chartData, quizSummary.averageScore]);
+  const overallAverageScore = useMemo(() => {
+    return typeof quizSummary.averageScore === "number"
+      ? quizSummary.averageScore.toFixed(1)
+      : "0.0";
+  }, [quizSummary.averageScore]);
 
   const getAccuracyColor = (rate: number) => {
     if (rate >= 90) return "#10B981"; // Rất tốt (Xanh lục Emerald)
@@ -617,7 +616,7 @@ export function QuizDiagnosticsCard({
               <div>
                 <div className="flex items-center gap-1">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
-                    Tỷ lệ đúng của Quiz
+                    Điểm trung bình của Quiz
                   </span>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -626,7 +625,7 @@ export function QuizDiagnosticsCard({
                       </button>
                     </TooltipTrigger>
                     <TooltipContent>
-                      <p className="font-semibold">Tỷ lệ đúng của Quiz</p>
+                      <p className="font-semibold">Điểm trung bình của Quiz</p>
                       <p className="text-[11px] text-slate-300 mt-0.5">
                         Tổng hợp từ tất cả các bài quiz ở phần làm kiểm tra, bài ôn tập và các phiên quiz đã nộp bài.
                       </p>
@@ -635,10 +634,10 @@ export function QuizDiagnosticsCard({
                 </div>
                 <div className="flex items-baseline gap-1 mt-0.5">
                   <span className="font-extrabold text-base text-[#5B8267] dark:text-emerald-400">
-                    {overallAccuracyRate}%
+                    {overallAverageScore}%
                   </span>
                   <span className="text-[10px] text-slate-400">
-                    ({quizSummary.totalAnsweredQuestions ?? quizSummary.totalCompletedAttempts} câu)
+                    ({quizSummary.totalCompletedAttempts} bài làm)
                   </span>
                 </div>
               </div>

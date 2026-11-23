@@ -60,12 +60,12 @@ interface ShadowingWeakWord {
 }
 
 function formatRecordedDuration(totalSeconds: number): string {
-  if (totalSeconds <= 0) return "0 phút";
-  const mins = Math.floor(totalSeconds / 60);
-  const secs = totalSeconds % 60;
+  const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
   if (mins === 0) return `${secs} giây`;
   if (secs === 0) return `${mins} phút`;
-  return `${mins}p ${secs}s`;
+  return `${mins} phút ${secs} giây`;
 }
 
 function formatShortTimestamp(iso: string): string {
