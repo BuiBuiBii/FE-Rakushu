@@ -10,8 +10,6 @@ import { learnerAnalyticsService } from "@/services/learner-analytics.service";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LearnerDashboardHeader } from "./learner-dashboard-header";
 import { LearnerDashboardSkeleton } from "./learner-dashboard-skeleton";
-import { SrsTopDueWordsCard } from "./srs-top-due-words-card";
-import { SrsWorkloadCard } from "./srs-workload-card";
 import { KnowledgeCoverageCard } from "./knowledge-coverage-card";
 import { KnowledgeItemsShowcaseCard } from "./knowledge-items-showcase-card";
 import { VideoLearningSummaryCard } from "./VideoLearningSummaryCard";
@@ -30,13 +28,6 @@ export function LearnerDashboardClient() {
   const [selectedLevel, setSelectedLevel] = useState<string | "ALL">("ALL");
   const [selectedType, setSelectedType] = useState<KnowledgeUnitType | "ALL">("ALL");
   const [selectedMastery, setSelectedMastery] = useState<"ALL" | "MASTERED" | "LEARNING">("ALL");
-
-  // Interactive selected day on SRS 14-day forecast chart (0 = Today, 1 = Tomorrow, ...)
-  const [selectedForecastIndex, setSelectedForecastIndex] = useState<number>(0);
-
-  const handleToggleForecastIndex = useCallback((index: number) => {
-    setSelectedForecastIndex((prev) => (prev === index ? 0 : index));
-  }, []);
 
   const handleResetKnowledgeFilters = useCallback(() => {
     setSelectedLevel("ALL");
@@ -140,7 +131,6 @@ export function LearnerDashboardClient() {
         <LearnerDashboardHeader
           periodDays={periodDays}
           onPeriodChange={setPeriodDays}
-          profile={data.profile}
           isRefreshing={isRefreshing}
           onRefresh={() => loadAnalytics(periodDays, false)}
         />
@@ -151,7 +141,12 @@ export function LearnerDashboardClient() {
             isRefreshing ? "opacity-65 pointer-events-none" : "opacity-100"
           }`}
         >
-          {/* Row 1: Độ phủ kiến thức (Trái 60%) + Chi tiết đơn vị kiến thức (Phải 40%) */}
+          {/* Row 1 (Main Concept): Học tập qua Video — Chủ đề & Thể loại Video — Top video lưu nhiều từ nhất */}
+          <div className="w-full">
+            <VideoLearningSummaryCard data={data.dashboard.videoLearningSummary} />
+          </div>
+
+          {/* Row 2: Độ phủ kiến thức (Trái 60%) + Chi tiết đơn vị kiến thức (Phải 40%) */}
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-stretch">
             <div className="lg:col-span-3">
               <KnowledgeCoverageCard
@@ -177,44 +172,16 @@ export function LearnerDashboardClient() {
             </div>
           </div>
 
-          {/* Row 2: Hiệu suất Quiz theo 7 dạng câu hỏi (Toàn chiều rộng: Trái Biểu đồ + Phải Dữ liệu chứng minh) */}
+          {/* Row 3: Hiệu suất Quiz theo 7 dạng câu hỏi (Toàn chiều rộng: Trái Biểu đồ + Phải Dữ liệu chứng minh) */}
           <QuizDiagnosticsCard
             quizSummary={data.dashboard.practicePerformance.quizSummary}
             byQuestionType={data.dashboard.practicePerformance.byQuestionType}
           />
 
-          {/* Row 3: Tiến độ Shadowing (Toàn chiều rộng) */}
+          {/* Row 4: Tiến độ Shadowing (Toàn chiều rộng) */}
           <ShadowingProgressCard
             shadowing={data.dashboard.shadowingProgress}
           />
-
-          {/* Row 4: Bento Card "Học tập qua Video & Thu hoạch từ vựng" (F1 Video Learning Summary - 12/12 Full Width) */}
-          <div className="w-full">
-            <VideoLearningSummaryCard data={data.dashboard.videoLearningSummary} />
-          </div>
-
-          {/* Row 5: Dự báo & Nhịp độ ôn tập SRS (Trái 70%) + Top từ cần ôn tập (Phải 30%) */}
-          <div className="grid grid-cols-1 lg:grid-cols-10 gap-5 items-stretch">
-            <div className="lg:col-span-7 flex flex-col">
-              <SrsWorkloadCard
-                srsAnalytics={data.dashboard.srsAnalytics}
-                selectedForecastIndex={selectedForecastIndex}
-                onSelectForecastIndex={handleToggleForecastIndex}
-              />
-            </div>
-            <div className="lg:col-span-3 flex flex-col">
-              <SrsTopDueWordsCard
-                totalDueCount={
-                  data.dashboard.srsAnalytics.upcomingDueForecast[selectedForecastIndex]?.dueCount ??
-                  data.srsMetrics.totalDueCount
-                }
-                selectedForecastDate={
-                  data.dashboard.srsAnalytics.upcomingDueForecast[selectedForecastIndex]?.date
-                }
-                selectedForecastIndex={selectedForecastIndex}
-              />
-            </div>
-          </div>
         </div>
       </div>
     </TooltipProvider>

@@ -160,6 +160,22 @@ export interface DomainTopicCoverageDto {
   coveragePercent: number;
 }
 
+export interface EncounteredCoverageItemDto {
+  knowledgeUnitId: string;
+  knowledgeMeaningId: string;
+  expression: string;
+  reading?: string | null;
+  meaning: string;
+  jlptLevel: string;
+  totalEncounterCount: number;
+  distinctVideoCount: number;
+  isSavedToSrs: boolean;
+  savedItemId?: string | null;
+  latestVideoId?: string | null;
+  latestVideoTitle?: string | null;
+  latestTimestampSeconds?: number | null;
+}
+
 export interface VocabularyCoverageOverviewDto {
   targetLevelCode?: string | null;
   totalEncounteredUniqueUnits: number;
@@ -168,4 +184,5 @@ export interface VocabularyCoverageOverviewDto {
   levelCoverages: JlptLevelCoverageDto[];
   exposureBuckets: ExposureDepthBucketsDto;
   domainCoverages: DomainTopicCoverageDto[];
+  encounteredItems?: EncounteredCoverageItemDto[];
 }

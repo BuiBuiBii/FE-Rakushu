@@ -113,6 +113,12 @@ interface SrsTopDueWordsCardProps {
   totalDueCount?: number;
   selectedForecastDate?: string;
   selectedForecastIndex?: number;
+  hideCta?: boolean;
+  showDateSubheader?: boolean;
+  badgePrefix?: string;
+  compactRows?: boolean;
+  refreshKey?: number;
+  className?: string;
 }
 
 export function SrsTopDueWordsCard({
@@ -120,6 +126,12 @@ export function SrsTopDueWordsCard({
   totalDueCount,
   selectedForecastDate,
   selectedForecastIndex = 0,
+  hideCta = false,
+  showDateSubheader = true,
+  badgePrefix,
+  compactRows = false,
+  refreshKey = 0,
+  className,
 }: SrsTopDueWordsCardProps) {
   const [fetchedWords, setFetchedWords] = useState<SrsDueWordItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(!words || words.length === 0);
@@ -163,7 +175,7 @@ export function SrsTopDueWordsCard({
     return () => {
       cancelled = true;
     };
-  }, [words, selectedForecastDate, selectedForecastIndex]);
+  }, [words, selectedForecastDate, selectedForecastIndex, refreshKey]);
 
   const displayWords = useMemo(() => {
     if (words && words.length > 0) {
@@ -176,8 +188,14 @@ export function SrsTopDueWordsCard({
   const badgeCount = typeof totalDueCount === "number" ? totalDueCount : displayWords.length;
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 h-full flex flex-col justify-between gap-4 shadow-xs">
-      <div className="space-y-3">
+    <div
+      className={cn(
+        compactRows ? "p-3.5 gap-2" : "p-4 sm:p-5 gap-4",
+        "rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 h-full flex flex-col justify-between shadow-xs",
+        className
+      )}
+    >
+      <div className={cn(compactRows ? "space-y-2" : "space-y-3")}>
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
@@ -187,21 +205,23 @@ export function SrsTopDueWordsCard({
             </h3>
           </div>
 
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 shrink-0 tabular-nums">
-            {badgeCount} thẻ
+          <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 shrink-0 tabular-nums">
+            {badgePrefix ? `${badgePrefix} ${badgeCount} thẻ` : `${badgeCount} thẻ`}
           </span>
         </div>
 
         {/* Sub-header Day Tag */}
-        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-          <CalendarDays className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
-          <span>
-            Danh sách ngày:{" "}
-            <strong className="font-semibold text-slate-700 dark:text-slate-200">
-              {currentDayLabel}
-            </strong>
-          </span>
-        </div>
+        {showDateSubheader && (
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <CalendarDays className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+            <span>
+              Danh sách ngày:{" "}
+              <strong className="font-semibold text-slate-700 dark:text-slate-200">
+                {currentDayLabel}
+              </strong>
+            </span>
+          </div>
+        )}
 
         {/* Content */}
         {isLoading ? (
@@ -216,36 +236,55 @@ export function SrsTopDueWordsCard({
               Không có thẻ nào đến hạn vào {currentDayLabel.toLowerCase()}
             </p>
             <p className="text-[11px] text-slate-400">
-              Hãy bấm các cột khác trên biểu đồ dự báo hoặc lưu thêm từ vựng từ video.
+              Tuyệt vời! Bạn đã hoàn thành các thẻ đến hạn hoặc hãy lưu thêm từ vựng mới từ video.
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div
+            className={cn(
+              compactRows
+                ? "grid grid-cols-1 sm:grid-cols-2 gap-1.5"
+                : "space-y-2"
+            )}
+          >
             {displayWords.slice(0, 8).map((item, idx) => (
               <Link
                 key={item.id || idx}
                 href={`/srs/detail/${item.id}`}
                 title={`Bấm để xem chi tiết "${item.expression}"`}
-                className="h-[54px] px-3 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700 hover:bg-amber-50/40 dark:hover:bg-amber-950/20 transition-all flex items-center justify-between gap-2.5 group cursor-pointer shadow-2xs"
+                className={cn(
+                  compactRows ? "h-[38px] px-2.5" : "h-[54px] px-3",
+                  "rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700 hover:bg-amber-50/40 dark:hover:bg-amber-950/20 transition-all flex items-center justify-between gap-2 group cursor-pointer shadow-2xs min-w-0"
+                )}
               >
                 {/* Số thứ tự 1-8 & Từ vựng */}
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span className="w-4 text-center text-xs font-bold font-mono text-slate-400 dark:text-slate-500 shrink-0">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <span className="w-3.5 text-center text-[10.5px] font-bold font-mono text-slate-400 dark:text-slate-500 shrink-0">
                     {idx + 1}
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline gap-1.5 truncate">
-                      <span className="text-sm font-bold text-[#2D3436] dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors truncate">
+                    <div className="flex items-baseline gap-1 truncate leading-tight">
+                      <span
+                        className={cn(
+                          compactRows ? "text-[12.5px]" : "text-sm",
+                          "font-bold text-[#2D3436] dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors truncate"
+                        )}
+                      >
                         {item.expression}
                       </span>
                       {item.reading && item.reading !== item.expression && (
-                        <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
+                        <span className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
                           「{item.reading}」
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <p
+                      className={cn(
+                        compactRows ? "text-[10px] leading-tight mt-0.5" : "text-[11px] mt-0.5",
+                        "text-slate-500 dark:text-slate-400 truncate"
+                      )}
+                    >
                       {item.meaning}
                     </p>
                   </div>
@@ -254,7 +293,8 @@ export function SrsTopDueWordsCard({
                 {/* Badge Quá hạn / Tới hạn */}
                 <span
                   className={cn(
-                    "px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 tabular-nums",
+                    compactRows ? "px-1.5 py-0.5 text-[9.5px]" : "px-2 py-0.5 text-[10px]",
+                    "rounded-md font-bold shrink-0 tabular-nums",
                     item.priorityType === "overdue"
                       ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900/50"
                       : item.priorityType === "today"
@@ -271,15 +311,17 @@ export function SrsTopDueWordsCard({
       </div>
 
       {/* Footer & Nút CTA */}
-      <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
-        <Link
-          href="/srs"
-          className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-xs transition-colors shadow-xs shrink-0"
-        >
-          <span>Vào ôn ngay</span>
-          <ArrowRight className="w-4 h-4" />
-        </Link>
-      </div>
+      {!hideCta && (
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
+          <Link
+            href="/srs"
+            className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-xs transition-colors shadow-xs shrink-0"
+          >
+            <span>Vào ôn ngay</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
