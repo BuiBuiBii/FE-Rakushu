@@ -4,11 +4,18 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Loader2, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { getYouTubeThumbnailUrl } from "@/lib/youtube";
 
+export interface YouTubePreviewPlayerHandle {
+  getCurrentTime: () => number;
+  getDuration: () => number;
+  pause: () => void;
+}
+
 interface YouTubePreviewPlayerProps {
   videoId: string;
   title?: string;
   thumbnailUrl?: string;
   onDurationDetected?: (durationSeconds: number) => void;
+  controllerRef?: React.MutableRefObject<YouTubePreviewPlayerHandle | null>;
 }
 
 function formatClockTime(totalSeconds: number): string {
@@ -32,6 +39,7 @@ export function YouTubePreviewPlayer({
   title,
   thumbnailUrl,
   onDurationDetected,
+  controllerRef,
 }: YouTubePreviewPlayerProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const widgetId = useId();
@@ -44,9 +52,13 @@ export function YouTubePreviewPlayer({
   const [playerState, setPlayerState] = useState<number>(-1); // -1: unstarted, 0: ended, 1: playing, 2: paused, 3: buffering
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
+  const [hasStartedPlayback, setHasStartedPlayback] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isSeeking, setIsSeeking] = useState<boolean>(false);
   const [seekDraft, setSeekDraft] = useState<number>(0);
+
+  const timeRef = useRef({ currentTime: 0, duration: 0 });
+  timeRef.current = { currentTime, duration };
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -61,6 +73,7 @@ export function YouTubePreviewPlayer({
     setPlayerState(-1);
     setCurrentTime(0);
     setDuration(0);
+    setHasStartedPlayback(false);
     setIsMuted(false);
     setIsSeeking(false);
     setSeekDraft(0);
@@ -170,6 +183,13 @@ export function YouTubePreviewPlayer({
 
         if (typeof info.playerState === "number") {
           setPlayerState(info.playerState);
+          if (
+            info.playerState === 1 ||
+            info.playerState === 2 ||
+            info.playerState === 3
+          ) {
+            setHasStartedPlayback(true);
+          }
           if (info.playerState === 1) {
             disableCaptions();
           }
@@ -182,6 +202,22 @@ export function YouTubePreviewPlayer({
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
   }, [videoId, isSeeking]);
+
+  useEffect(() => {
+    if (!controllerRef) return;
+    controllerRef.current = {
+      getCurrentTime: () => timeRef.current.currentTime,
+      getDuration: () => timeRef.current.duration,
+      pause: () => {
+        pendingPlayOnReadyRef.current = false;
+        sendCommand("pauseVideo");
+        setPlayerState(2);
+      },
+    };
+    return () => {
+      controllerRef.current = null;
+    };
+  }, [controllerRef, videoId]);
 
   const embedUrl = useMemo(() => {
     const params = new URLSearchParams({
@@ -203,12 +239,15 @@ export function YouTubePreviewPlayer({
 
   const isPlaying = playerState === 1;
   const isBuffering = playerState === 3;
-  const showPausedOverlay = !isPlaying && !isBuffering;
+  const showPausedOverlay =
+    (!isPlaying && !isBuffering && !hasStartedPlayback && currentTime <= 0) ||
+    playerState === 0;
   const posterUrl = thumbnailUrl || getYouTubeThumbnailUrl(videoId);
   const displayedTime = isSeeking ? seekDraft : currentTime;
 
   const handleTogglePlay = () => {
     sendListening();
+    setHasStartedPlayback(true);
     if (isPlaying || isBuffering) {
       pendingPlayOnReadyRef.current = false;
       sendCommand("pauseVideo");
@@ -248,6 +287,7 @@ export function YouTubePreviewPlayer({
   };
 
   const handleSeekCommit = (targetSeconds: number) => {
+    setHasStartedPlayback(true);
     setCurrentTime(targetSeconds);
     setIsSeeking(false);
     sendCommand("seekTo", [targetSeconds, true]);
@@ -268,7 +308,8 @@ export function YouTubePreviewPlayer({
           sendCommand("addEventListener", ["onApiChange"]);
           disableCaptions();
         }}
-        className="w-full h-full border-0 pointer-events-none"
+        className="absolute left-0 w-full border-0 pointer-events-none z-0"
+        style={{ top: "-150px", height: "calc(100% + 300px)" }}
       />
 
       {/* Lớp click trong suốt phủ lên iframe để Play/Pause mà không mở UI gốc của YouTube */}
@@ -279,21 +320,31 @@ export function YouTubePreviewPlayer({
         className="absolute inset-0 z-10 w-full h-full cursor-pointer bg-transparent focus:outline-none"
       />
 
-      {/* Lớp phủ khi chưa phát / tạm dừng / kết thúc: che hoàn toàn khung "More videos" & nút liên kết URL của YouTube */}
+      {/* Lớp phủ ảnh bìa đặc chỉ hiện trước khi bắt đầu phát hoặc khi kết thúc video */}
       {showPausedOverlay && (
         <div
           onClick={handleTogglePlay}
-          className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/75 cursor-pointer"
+          className="absolute inset-0 z-10 flex items-center justify-center bg-black cursor-pointer"
         >
           <img
             src={posterUrl}
             alt={title || "YouTube preview"}
-            className="absolute inset-0 w-full h-full object-cover opacity-55"
+            className="w-full h-full object-cover"
           />
-          <div className="relative z-10 w-14 h-14 rounded-full bg-white/95 hover:bg-white text-slate-900 shadow-2xl flex items-center justify-center transition-transform group-hover:scale-105">
-            <Play className="w-6 h-6 fill-slate-900 ml-0.5" />
-          </div>
+          <div className="absolute inset-0 bg-black/25 pointer-events-none" />
         </div>
+      )}
+
+      {/* Nút Play trung tâm khi chưa phát hoặc đang tạm dừng */}
+      {!isPlaying && !isBuffering && (
+        <button
+          type="button"
+          onClick={handleTogglePlay}
+          aria-label="Phát video xem trước"
+          className="absolute inset-0 m-auto z-20 w-14 h-14 rounded-full bg-slate-950/80 hover:bg-slate-900/90 backdrop-blur-md border border-white/30 text-white shadow-2xl flex items-center justify-center transition-transform group-hover:scale-105 cursor-pointer"
+        >
+          <Play className="w-6 h-6 fill-white ml-0.5" />
+        </button>
       )}
 
       {/* Trạng thái đang tải khi bắt đầu phát */}

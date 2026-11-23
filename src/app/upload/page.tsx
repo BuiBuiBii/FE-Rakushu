@@ -35,15 +35,22 @@ import { SeriesResponse } from "@/types/series";
 import { cn } from "@/lib/utils";
 import { toSlug, cleanInputSlug } from "@/lib/slug";
 import {
+  captureUploadPreviewFrame,
+  ensurePositiveDurationTimeSpan,
   extractYouTubeVideoId,
+  fetchYouTubeDurationSeconds,
   fetchYouTubeOEmbedMetadata,
   fetchYouTubeThumbnailAsFile,
   getYouTubeThumbnailUrl,
+  isPositiveTimeSpan,
   normalizeYouTubeWatchUrl,
   secondsToTimeSpanString,
   YouTubeOEmbedMetadata,
 } from "@/lib/youtube";
-import { YouTubePreviewPlayer } from "@/components/upload/youtube-preview-player";
+import {
+  YouTubePreviewPlayer,
+  type YouTubePreviewPlayerHandle,
+} from "@/components/upload/youtube-preview-player";
 import {
   SOURCE_TYPES,
   FALLBACK_CATEGORIES,
@@ -182,6 +189,8 @@ function UploadContent() {
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string>("");
   const [videoPlaybackError, setVideoPlaybackError] = useState<boolean>(false);
   const videoPlayerRef = useRef<HTMLVideoElement | null>(null);
+  const ytPreviewRef = useRef<YouTubePreviewPlayerHandle | null>(null);
+  const [isCapturingThumbnail, setIsCapturingThumbnail] = useState<boolean>(false);
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -378,12 +387,25 @@ function UploadContent() {
     [sourceMode, sourceUrl]
   );
 
-  // Tự động lấy thông tin YouTube (tiêu đề, kênh, thumbnail) khi dán link YouTube
+  const selectedThumbnailFileRef = useRef<File | null>(null);
+  const thumbnailKeyRef = useRef<string>("");
+  const isSlugEditedManuallyRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    selectedThumbnailFileRef.current = selectedThumbnailFile;
+    thumbnailKeyRef.current = thumbnailKey;
+    isSlugEditedManuallyRef.current = isSlugEditedManually;
+  }, [selectedThumbnailFile, thumbnailKey, isSlugEditedManually]);
+
+  // Chỉ reset thời lượng về 00:00:00 khi chuyển chế độ YouTube hoặc đổi video YouTube khác
   useEffect(() => {
     if (sourceMode === "youtube") {
       setDuration("00:00:00");
     }
+  }, [sourceMode, youtubeVideoId]);
 
+  // Tự động lấy thông tin YouTube (tiêu đề, kênh, thumbnail, thời lượng) khi dán link YouTube
+  useEffect(() => {
     if (!youtubeVideoId) {
       setYoutubeMeta(null);
       setIsFetchingYoutubeMeta(false);
@@ -392,13 +414,20 @@ function UploadContent() {
 
     const canonicalUrl = normalizeYouTubeWatchUrl(youtubeVideoId);
     const ytThumbUrl = getYouTubeThumbnailUrl(youtubeVideoId);
-    if (!selectedThumbnailFile && !thumbnailKey) {
+    if (!selectedThumbnailFileRef.current && !thumbnailKeyRef.current) {
       setThumbnailPreviewUrl(ytThumbUrl);
       setFormFieldErrors((prev) => ({ ...prev, thumbnail: "" }));
     }
 
     const controller = new AbortController();
     setIsFetchingYoutubeMeta(true);
+
+    fetchYouTubeDurationSeconds(youtubeVideoId, controller.signal).then((sec) => {
+      if (controller.signal.aborted || sec <= 0) return;
+      setDuration((prev) =>
+        isPositiveTimeSpan(prev) ? prev : secondsToTimeSpanString(sec)
+      );
+    });
 
     fetchYouTubeOEmbedMetadata(canonicalUrl, controller.signal)
       .then((meta) => {
@@ -412,14 +441,18 @@ function UploadContent() {
               prevTitle === autoFilledYoutubeTitleRef.current;
             if (!shouldAutoFill) return prevTitle;
             autoFilledYoutubeTitleRef.current = metaTitle;
-            if (!isSlugEditedManually) {
+            if (!isSlugEditedManuallyRef.current) {
               setVideoSlug(toSlug(metaTitle));
             }
             setFormFieldErrors((prev) => ({ ...prev, title: "", slug: "" }));
             return metaTitle;
           });
         }
-        if (meta?.thumbnailUrl && !selectedThumbnailFile && !thumbnailKey) {
+        if (
+          meta?.thumbnailUrl &&
+          !selectedThumbnailFileRef.current &&
+          !thumbnailKeyRef.current
+        ) {
           setThumbnailPreviewUrl(meta.thumbnailUrl);
         }
       })
@@ -430,7 +463,7 @@ function UploadContent() {
       });
 
     return () => controller.abort();
-  }, [sourceMode, youtubeVideoId, selectedThumbnailFile, thumbnailKey, isSlugEditedManually]);
+  }, [youtubeVideoId]);
 
   // Tạo URL xem trước video từ selectedFile
   useEffect(() => {
@@ -446,28 +479,40 @@ function UploadContent() {
     setVideoPreviewUrl("");
   }, [sourceMode, selectedFile]);
 
-  // Chụp khung hình video làm thumbnail
-  const handleCaptureFrame = () => {
-    if (!videoPlayerRef.current) return;
-    const video = videoPlayerRef.current;
+  // Chụp khung hình video làm thumbnail (hỗ trợ cả tệp video tải lên lẫn video YouTube đang phát)
+  const handleCaptureFrame = async () => {
+    if (!youtubeVideoId && !videoPlayerRef.current) return;
+    if (isCapturingThumbnail) return;
+    setIsCapturingThumbnail(true);
     try {
-      const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth || 1280;
-      canvas.height = video.videoHeight || 720;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => {
-        if (!blob) return;
-        const file = new File([blob], `thumb-${Date.now()}.jpg`, { type: "image/jpeg" });
-        setSelectedThumbnailFile(file);
-        setThumbnailPreviewUrl(URL.createObjectURL(file));
-        setThumbnailKey("");
-        setFormFieldErrors((prev) => ({ ...prev, thumbnail: "" }));
-        showToast("Đã trích xuất khung hình video làm ảnh bìa!");
-      }, "image/jpeg", 0.92);
+      if (youtubeVideoId) {
+        ytPreviewRef.current?.pause();
+      }
+      const captured = await captureUploadPreviewFrame({
+        youtubeVideoId,
+        currentTimeSeconds: ytPreviewRef.current?.getCurrentTime() ?? 0,
+        durationSeconds: ytPreviewRef.current?.getDuration() ?? 0,
+        videoEl: videoPlayerRef.current,
+      });
+      if (!captured) {
+        if (youtubeVideoId) {
+          showToast("Không thể trích xuất khung hình YouTube lúc này. Vui lòng thử lại!");
+        }
+        return;
+      }
+      setSelectedThumbnailFile(captured.file);
+      setThumbnailPreviewUrl(captured.previewUrl);
+      setThumbnailKey("");
+      setFormFieldErrors((prev) => ({ ...prev, thumbnail: "" }));
+      showToast(
+        youtubeVideoId
+          ? "Đã trích xuất khung hình video YouTube làm ảnh bìa!"
+          : "Đã trích xuất khung hình video làm ảnh bìa!"
+      );
     } catch (err) {
       console.warn("Lỗi khi chụp khung hình:", err);
+    } finally {
+      setIsCapturingThumbnail(false);
     }
   };
 
@@ -713,6 +758,25 @@ function UploadContent() {
     let activeThumbnailKey = thumbnailKey;
 
     try {
+      let resolvedDuration = formatToTimeSpan(duration);
+      if (!isPositiveTimeSpan(resolvedDuration)) {
+        if (sourceMode === "youtube" || youtubeVideoId) {
+          setStatusText("Đang lấy thời lượng video YouTube...");
+        }
+        const fetchedDuration = await ensurePositiveDurationTimeSpan({
+          formattedDuration: resolvedDuration,
+          youtubeVideoId,
+          isYoutubeMode: sourceMode === "youtube" || Boolean(youtubeVideoId),
+        });
+        if (!fetchedDuration) {
+          throw new Error(
+            "Không lấy được thời lượng video lớn hơn 0 giây. Vui lòng đợi video xem trước tải xong hoặc nhập thời lượng thủ công."
+          );
+        }
+        resolvedDuration = fetchedDuration;
+        setDuration(fetchedDuration);
+      }
+
       // 1. Upload thumbnail lên S3 nếu có file ảnh mới, hoặc tự lấy thumbnail YouTube nếu import YouTube
       if (selectedThumbnailFile && !activeThumbnailKey) {
         setStatusText("Đang tải ảnh bìa lên S3...");
@@ -739,7 +803,7 @@ function UploadContent() {
       }
 
       setStatusText("Đang tạo video bài học và gửi kiểm duyệt...");
-      const formattedDuration = formatToTimeSpan(duration);
+      const formattedDuration = resolvedDuration;
       const finalThumbnailKey = (activeThumbnailKey && activeThumbnailKey.trim()) || activeVideoKey || "";
       const cleanDescription = description.trim() || title.trim();
       const currentVideoSlug = (videoSlug.trim() || toSlug(title)).toLowerCase();
@@ -1541,16 +1605,20 @@ function UploadContent() {
                     >
                       Tải ảnh từ thiết bị
                     </button>
-                    {videoPreviewUrl && (
+                    {(videoPreviewUrl || youtubeVideoId) && (
                       <button
                         type="button"
-                        disabled={isReadOnly}
+                        disabled={isReadOnly || isCapturingThumbnail}
                         onClick={() => {
                           if (!isReadOnly) handleCaptureFrame();
                         }}
-                        className="px-3 py-1.5 rounded-lg border border-[#5B8267]/40 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 font-semibold text-[#5B8267] dark:text-[#7ba989] text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-3 py-1.5 rounded-lg border border-[#5B8267]/40 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 font-semibold text-[#5B8267] dark:text-[#7ba989] text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
-                        <Camera className="w-3.5 h-3.5" />
+                        {isCapturingThumbnail ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Camera className="w-3.5 h-3.5" />
+                        )}
                         <span>Lấy từ video phát</span>
                       </button>
                     )}
@@ -1578,20 +1646,26 @@ function UploadContent() {
                   <Play className="w-3.5 h-3.5 fill-[#5B8267] text-[#5B8267]" />
                   <span>Xem trước video</span>
                 </div>
-                {videoPreviewUrl && !videoPlaybackError && (
+                {((videoPreviewUrl && !videoPlaybackError) || youtubeVideoId) && (
                   <button
                     type="button"
-                    disabled={isReadOnly}
+                    disabled={isReadOnly || isCapturingThumbnail}
                     onClick={() => {
                       if (!isReadOnly) handleCaptureFrame();
                     }}
                     className={cn(
                       "inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition-colors",
-                      isReadOnly ? "opacity-50 cursor-not-allowed pointer-events-none" : "cursor-pointer"
+                      isReadOnly || isCapturingThumbnail
+                        ? "opacity-50 cursor-not-allowed pointer-events-none"
+                        : "cursor-pointer"
                     )}
                     title="Chụp khung hình hiện tại làm ảnh bìa"
                   >
-                    <Camera className="w-3 h-3 text-[#5B8267]" />
+                    {isCapturingThumbnail ? (
+                      <Loader2 className="w-3 h-3 text-[#5B8267] animate-spin" />
+                    ) : (
+                      <Camera className="w-3 h-3 text-[#5B8267]" />
+                    )}
                     <span>Lấy ảnh bìa</span>
                   </button>
                 )}
@@ -1603,8 +1677,11 @@ function UploadContent() {
                     videoId={youtubeVideoId}
                     title={youtubeMeta?.title || title}
                     thumbnailUrl={thumbnailPreviewUrl || youtubeMeta?.thumbnailUrl}
+                    controllerRef={ytPreviewRef}
                     onDurationDetected={(dur) => {
-                      setDuration(secondsToTimeSpanString(dur));
+                      if (dur > 0) {
+                        setDuration(secondsToTimeSpanString(dur));
+                      }
                     }}
                   />
                 ) : videoPreviewUrl ? (

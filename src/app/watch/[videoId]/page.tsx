@@ -13,7 +13,15 @@ import {
   User,
 } from "lucide-react";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
-import { VideoPlayer, formatTime } from "@/components/watch/video-player";
+import {
+  VideoPlayer,
+  VideoPlayerController,
+  formatTime,
+} from "@/components/watch/video-player";
+import {
+  extractYouTubeVideoId,
+  sliceYouTubeStoryboardFrame,
+} from "@/lib/youtube";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-unit-modal";
@@ -68,21 +76,12 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const hasAppliedInitialTime = useRef<boolean>(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const playerControllerRef = useRef<VideoPlayerController | null>(null);
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
+  const playbackRateRef = useRef<number>(1.0);
   const recommendationContainerRef = useRef<HTMLDivElement | null>(null);
-
-  // Jump to initial timestamp if provided via ?t=... (from History page)
-  useEffect(() => {
-    if (initialTimeParam && !hasAppliedInitialTime.current) {
-      const parsedTime = parseFloat(initialTimeParam);
-      if (!isNaN(parsedTime) && parsedTime > 0) {
-        hasAppliedInitialTime.current = true;
-        setCurrentTime(parsedTime);
-        if (videoRef.current) {
-          videoRef.current.currentTime = parsedTime;
-        }
-      }
-    }
-  }, [initialTimeParam]);
+  const [isCapturingYouTubeFrame, setIsCapturingYouTubeFrame] =
+    useState<boolean>(false);
 
   // Fetch watch progress from Backend for Resume support (GET /api/learning/videos/{videoId}/watch-progress)
   useEffect(() => {
@@ -471,6 +470,48 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     return "";
   }, [realVideo]);
 
+  // Direct video asset URL from mediaAssets if backend stored a downloadable video alongside sourceUrl
+  const resolvedMediaVideoUrl = useMemo(() => {
+    const videoAsset = realVideo?.mediaAssets?.find(
+      (a) =>
+        a.mediaType?.toLowerCase() === "video" ||
+        a.contentType?.toLowerCase().startsWith("video/")
+    );
+    const rawKey = videoAsset?.storageKey || "";
+    if (!rawKey) return "";
+    if (
+      rawKey.startsWith("http://") ||
+      rawKey.startsWith("https://") ||
+      rawKey.startsWith("blob:")
+    ) {
+      return rawKey;
+    }
+    const baseUrl =
+      process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+    return `${baseUrl}/${rawKey.replace(/^\/+/, "")}`;
+  }, [realVideo]);
+
+  // Jump to initial timestamp if provided via ?t=... (from History page)
+  useEffect(() => {
+    if (
+      initialTimeParam &&
+      !hasAppliedInitialTime.current &&
+      !isLoading &&
+      resolvedVideoUrl
+    ) {
+      const parsedTime = parseFloat(initialTimeParam);
+      if (!isNaN(parsedTime) && parsedTime > 0) {
+        hasAppliedInitialTime.current = true;
+        setCurrentTime(parsedTime);
+        if (playerControllerRef.current) {
+          playerControllerRef.current.seekTo(parsedTime);
+        } else if (videoRef.current) {
+          videoRef.current.currentTime = parsedTime;
+        }
+      }
+    }
+  }, [initialTimeParam, isLoading, resolvedVideoUrl]);
+
   const video = useMemo(() => {
     const thumbAsset = realVideo?.mediaAssets?.find(
       (a) =>
@@ -594,7 +635,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       const start = playbackSegmentStartRef.current;
       const end = lastPlaybackTimeRef.current;
       const deltaSeconds = end - start;
-      const playbackRate = videoRef.current?.playbackRate || 1.0;
+      const playbackRate =
+        videoRef.current?.playbackRate || playbackRateRef.current || 1.0;
 
       // Dwell Guard (>= 1.5s continuous playback): discard rapid clicks/scrubs from vocabulary encounter scanning
       if (deltaSeconds >= 1.5) {
@@ -689,6 +731,30 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     };
   }, [flushPlaybackSegment]);
 
+  const resolveSubtitleAtTime = useCallback(
+    (subtitles: SubtitleItem[], sec: number): SubtitleItem | undefined => {
+      if (!subtitles.length) return undefined;
+      const exact = subtitles.find((sub) => {
+        const start = sub.timeInSeconds;
+        const end = sub.timeInSeconds + (sub.durationInSeconds || 5);
+        return sec >= start && sec < end;
+      });
+      if (exact) return exact;
+
+      // Khi người dùng kéo thanh tua rơi vào khoảng lặng giữa hai câu, chọn câu gần nhất ngay trước mốc hiện tại
+      let latestPreceding: SubtitleItem | undefined;
+      for (const sub of subtitles) {
+        if (sub.timeInSeconds <= sec) {
+          latestPreceding = sub;
+        } else {
+          break;
+        }
+      }
+      return latestPreceding || subtitles[0];
+    },
+    []
+  );
+
   // Auto-sync subtitle with playback time & Record continuous playback intervals
   const handleTimeUpdate = useCallback((currSec: number, durSec: number) => {
     setCurrentTime(currSec);
@@ -717,22 +783,22 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       }
     }
 
-    // Automatically highlight active subtitle as playback proceeds
-    const matching = activeSubtitles.find((sub) => {
-      const start = sub.timeInSeconds;
-      const end = sub.timeInSeconds + (sub.durationInSeconds || 5);
-      return currSec >= start && currSec < end;
-    });
+    // Automatically highlight active subtitle as playback proceeds or after seeking
+    const matching = resolveSubtitleAtTime(activeSubtitles, currSec);
     if (matching && matching.id !== activeSubtitleId) {
       setActiveSubtitleId(matching.id);
     }
-  }, [activeSubtitles, activeSubtitleId, isPlaying, flushPlaybackSegment]);
+  }, [activeSubtitles, activeSubtitleId, isPlaying, flushPlaybackSegment, resolveSubtitleAtTime]);
 
   const handleSeekSubtitle = (timeInSeconds: number, subtitleId: string) => {
     setActiveSubtitleId(subtitleId);
     setSelectedToken(null);
     setCurrentTime(timeInSeconds);
-    if (videoRef.current) {
+    if (playerControllerRef.current) {
+      playerControllerRef.current.seekTo(timeInSeconds);
+      playerControllerRef.current.play();
+      setIsPlaying(true);
+    } else if (videoRef.current) {
       videoRef.current.currentTime = timeInSeconds;
       if (videoRef.current.paused) {
         videoRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
@@ -741,6 +807,17 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   };
 
   const handleTogglePlay = useCallback(() => {
+    if (playerControllerRef.current) {
+      if (isPlaying) {
+        playerControllerRef.current.pause();
+        setIsPlaying(false);
+      } else {
+        playerControllerRef.current.play();
+        setIsPlaying(true);
+      }
+      return;
+    }
+
     if (videoRef.current) {
       if (videoRef.current.paused) {
         videoRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
@@ -751,13 +828,317 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     } else {
       setIsPlaying((prev) => !prev);
     }
+  }, [isPlaying]);
+
+  const captureYouTubeTabFrame = useCallback(async (): Promise<{
+    dataUrl: string | null;
+    reason?: "unsupported" | "cancelled" | "error";
+  }> => {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getDisplayMedia
+    ) {
+      return { dataUrl: null, reason: "unsupported" };
+    }
+
+    const playerEl = playerContainerRef.current;
+    playerEl?.scrollIntoView({ block: "nearest" });
+
+    if (playerControllerRef.current) {
+      playerControllerRef.current.pause();
+      setIsPlaying(false);
+    }
+    setIsCapturingYouTubeFrame(true);
+
+    let stream: MediaStream | null = null;
+    const captureVideo = document.createElement("video");
+    captureVideo.muted = true;
+    captureVideo.playsInline = true;
+
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { displaySurface: "browser" },
+        audio: false,
+        preferCurrentTab: true,
+      } as unknown as DisplayMediaStreamOptions);
+
+      await new Promise<void>((resolve, reject) => {
+        const timeoutId = window.setTimeout(
+          () => reject(new Error("Hết thời gian chờ luồng chụp màn hình.")),
+          8000
+        );
+        captureVideo.onloadeddata = () => {
+          window.clearTimeout(timeoutId);
+          resolve();
+        };
+        captureVideo.onerror = () => {
+          window.clearTimeout(timeoutId);
+          reject(new Error("Không thể đọc khung hình từ luồng chia sẻ."));
+        };
+        captureVideo.srcObject = stream;
+      });
+
+      await captureVideo.play().catch(() => {});
+      await new Promise<void>((resolve) =>
+        window.setTimeout(() => requestAnimationFrame(() => resolve()), 120)
+      );
+
+      const vw = captureVideo.videoWidth;
+      const vh = captureVideo.videoHeight;
+      if (!vw || !vh) {
+        return { dataUrl: null, reason: "error" };
+      }
+
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        return { dataUrl: null, reason: "error" };
+      }
+
+      const track = stream.getVideoTracks()[0];
+      const settings = track?.getSettings?.() as
+        | { displaySurface?: string }
+        | undefined;
+      const isBrowserTabSurface =
+        !settings?.displaySurface || settings.displaySurface === "browser";
+
+      if (playerEl && isBrowserTabSurface) {
+        const rect = playerEl.getBoundingClientRect();
+        if (
+          rect.width > 50 &&
+          rect.height > 50 &&
+          rect.bottom > 0 &&
+          rect.right > 0
+        ) {
+          const scaleX = vw / (window.innerWidth || vw);
+          const scaleY = vh / (window.innerHeight || vh);
+          const sx = Math.max(
+            0,
+            Math.min(vw - 1, Math.round(rect.left * scaleX))
+          );
+          const sy = Math.max(
+            0,
+            Math.min(vh - 1, Math.round(rect.top * scaleY))
+          );
+          const sw = Math.max(
+            1,
+            Math.min(vw - sx, Math.round(rect.width * scaleX))
+          );
+          const sh = Math.max(
+            1,
+            Math.min(vh - sy, Math.round(rect.height * scaleY))
+          );
+
+          canvas.width = sw;
+          canvas.height = sh;
+          ctx.drawImage(captureVideo, sx, sy, sw, sh, 0, 0, sw, sh);
+        } else {
+          canvas.width = vw;
+          canvas.height = vh;
+          ctx.drawImage(captureVideo, 0, 0, vw, vh);
+        }
+      } else {
+        canvas.width = vw;
+        canvas.height = vh;
+        ctx.drawImage(captureVideo, 0, 0, vw, vh);
+      }
+
+      return { dataUrl: canvas.toDataURL("image/jpeg", 0.92) };
+    } catch (err) {
+      const errName = (err as { name?: string })?.name;
+      if (errName === "NotAllowedError" || errName === "AbortError") {
+        return { dataUrl: null, reason: "cancelled" };
+      }
+      return { dataUrl: null, reason: "error" };
+    } finally {
+      stream?.getTracks().forEach((track) => track.stop());
+      captureVideo.srcObject = null;
+      setIsCapturingYouTubeFrame(false);
+    }
   }, []);
+
+  const handleCaptureYouTubeHdFrame = useCallback(async (): Promise<
+    string | null
+  > => {
+    const res = await captureYouTubeTabFrame();
+    if (!res.dataUrl) {
+      if (res.reason === "cancelled") {
+        toast.error(
+          "Vui lòng chọn chia sẻ tab hiện tại để chụp khung hình nét HD."
+        );
+      } else if (res.reason === "unsupported") {
+        toast.error(
+          "Trình duyệt không hỗ trợ chụp khung hình trực tiếp từ tab."
+        );
+      } else {
+        toast.error("Không thể chụp khung hình HD từ video YouTube.");
+      }
+    }
+    return res.dataUrl;
+  }, [captureYouTubeTabFrame]);
 
   // Capture current video frame for AI assistant image cropper (never manual file upload)
   const handleCaptureVideoFrame = useCallback(async (): Promise<{
     dataUrl: string;
     timestampSeconds: number;
+    canUpgradeHd?: boolean;
   } | null> => {
+    const drawToDataUrl = (el: HTMLVideoElement): string => {
+      const canvas = document.createElement("canvas");
+      canvas.width = el.videoWidth;
+      canvas.height = el.videoHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        throw new Error("Trình duyệt không hỗ trợ tạo khung hình canvas.");
+      }
+      ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.92);
+    };
+
+    const captureFromOffscreenVideo = (
+      sourceUrl: string,
+      captureTime: number
+    ): Promise<string> => {
+      return new Promise<string>((resolve, reject) => {
+        const tempVideo = document.createElement("video");
+        tempVideo.crossOrigin = "anonymous";
+        tempVideo.muted = true;
+        tempVideo.playsInline = true;
+        tempVideo.preload = "auto";
+
+        let settled = false;
+        const cleanup = () => {
+          tempVideo.removeAttribute("src");
+          tempVideo.load();
+        };
+        const fail = (err: Error) => {
+          if (!settled) {
+            settled = true;
+            cleanup();
+            reject(err);
+          }
+        };
+
+        const timeoutId = window.setTimeout(
+          () => fail(new Error("Hết thời gian chờ khung hình video.")),
+          10000
+        );
+
+        tempVideo.onloadeddata = () => {
+          try {
+            tempVideo.currentTime = captureTime;
+          } catch (seekErr) {
+            window.clearTimeout(timeoutId);
+            fail(seekErr as Error);
+          }
+        };
+
+        tempVideo.onseeked = () => {
+          window.clearTimeout(timeoutId);
+          try {
+            const url = drawToDataUrl(tempVideo);
+            if (!settled) {
+              settled = true;
+              cleanup();
+              resolve(url);
+            }
+          } catch (drawErr) {
+            fail(drawErr as Error);
+          }
+        };
+
+        tempVideo.onerror = () => {
+          window.clearTimeout(timeoutId);
+          fail(new Error("Nguồn video chưa bật CORS để cắt ảnh."));
+        };
+
+        tempVideo.src = sourceUrl;
+      });
+    };
+
+    const ytId = extractYouTubeVideoId(resolvedVideoUrl);
+    if (ytId) {
+      const captureTime = currentTime || 0;
+      if (playerControllerRef.current) {
+        playerControllerRef.current.pause();
+        setIsPlaying(false);
+      }
+
+      // 1. Nếu backend có lưu bản video S3 kèm theo trong mediaAssets -> chụp HD trực tiếp
+      if (resolvedMediaVideoUrl && !extractYouTubeVideoId(resolvedMediaVideoUrl)) {
+        try {
+          const dataUrl = await captureFromOffscreenVideo(
+            resolvedMediaVideoUrl,
+            captureTime
+          );
+          return { dataUrl, timestampSeconds: captureTime };
+        } catch {
+          // Tiếp tục sang storyboard YouTube
+        }
+      }
+
+      // 2. Lấy đúng khung hình tại mốc thời gian qua YouTube Storyboard (không hiện popup trình duyệt)
+      try {
+        const res = await fetch(
+          `/api/youtube/frame?videoId=${encodeURIComponent(ytId)}&t=${encodeURIComponent(String(captureTime))}&duration=${encodeURIComponent(String(effectiveDuration || 0))}`,
+          { cache: "no-store" }
+        );
+        if (res.ok) {
+          const payload = (await res.json()) as {
+            source?: string;
+            spriteDataUrl?: string;
+            col?: number;
+            row?: number;
+            cellWidth?: number;
+            cellHeight?: number;
+            timestampSeconds?: number;
+          };
+          if (
+            payload.source === "storyboard" &&
+            payload.spriteDataUrl &&
+            typeof payload.col === "number" &&
+            typeof payload.row === "number" &&
+            payload.cellWidth &&
+            payload.cellHeight
+          ) {
+            const slicedUrl = await sliceYouTubeStoryboardFrame({
+              spriteDataUrl: payload.spriteDataUrl,
+              col: payload.col,
+              row: payload.row,
+              cellWidth: payload.cellWidth,
+              cellHeight: payload.cellHeight,
+            });
+            if (slicedUrl) {
+              return {
+                dataUrl: slicedUrl,
+                timestampSeconds: captureTime,
+                canUpgradeHd: true,
+              };
+            }
+          }
+        }
+      } catch {
+        // Fallback sang chụp trực tiếp từ tab trình duyệt
+      }
+
+      // 3. Fallback: Chụp trực tiếp khung hình YouTube từ tab hiện tại (HD)
+      const tabCapture = await captureYouTubeTabFrame();
+      if (tabCapture.dataUrl) {
+        return { dataUrl: tabCapture.dataUrl, timestampSeconds: captureTime };
+      }
+
+      if (tabCapture.reason === "cancelled") {
+        toast.error(
+          "Vui lòng chọn chia sẻ tab hiện tại để chụp ảnh từ video YouTube."
+        );
+      } else {
+        toast.error(
+          "Không thể trích xuất khung hình từ video YouTube này lúc này."
+        );
+      }
+      return null;
+    }
+
     const videoEl = videoRef.current;
     const sourceUrl = videoEl?.currentSrc || resolvedVideoUrl;
 
@@ -778,79 +1159,13 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
     const captureTime = videoEl.currentTime || currentTime || 0;
 
-    const drawToDataUrl = (el: HTMLVideoElement): string => {
-      const canvas = document.createElement("canvas");
-      canvas.width = el.videoWidth;
-      canvas.height = el.videoHeight;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        throw new Error("Trình duyệt không hỗ trợ tạo khung hình canvas.");
-      }
-      ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/jpeg", 0.92);
-    };
-
     try {
       const dataUrl = drawToDataUrl(videoEl);
       return { dataUrl, timestampSeconds: captureTime };
     } catch {
       // Fallback using offscreen crossOrigin="anonymous" video element to avoid tainting canvas
       try {
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const tempVideo = document.createElement("video");
-          tempVideo.crossOrigin = "anonymous";
-          tempVideo.muted = true;
-          tempVideo.playsInline = true;
-          tempVideo.preload = "auto";
-          tempVideo.src = sourceUrl;
-
-          let settled = false;
-          const cleanup = () => {
-            tempVideo.removeAttribute("src");
-            tempVideo.load();
-          };
-          const fail = (err: Error) => {
-            if (!settled) {
-              settled = true;
-              cleanup();
-              reject(err);
-            }
-          };
-
-          const timeoutId = window.setTimeout(
-            () => fail(new Error("Hết thời gian chờ khung hình video.")),
-            10000
-          );
-
-          tempVideo.onloadeddata = () => {
-            try {
-              tempVideo.currentTime = captureTime;
-            } catch (seekErr) {
-              window.clearTimeout(timeoutId);
-              fail(seekErr as Error);
-            }
-          };
-
-          tempVideo.onseeked = () => {
-            window.clearTimeout(timeoutId);
-            try {
-              const url = drawToDataUrl(tempVideo);
-              if (!settled) {
-                settled = true;
-                cleanup();
-                resolve(url);
-              }
-            } catch (drawErr) {
-              fail(drawErr as Error);
-            }
-          };
-
-          tempVideo.onerror = () => {
-            window.clearTimeout(timeoutId);
-            fail(new Error("Nguồn video chưa bật CORS để cắt ảnh."));
-          };
-        });
-
+        const dataUrl = await captureFromOffscreenVideo(sourceUrl, captureTime);
         return { dataUrl, timestampSeconds: captureTime };
       } catch {
         toast.error(
@@ -859,7 +1174,13 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         return null;
       }
     }
-  }, [resolvedVideoUrl, currentTime]);
+  }, [
+    resolvedVideoUrl,
+    resolvedMediaVideoUrl,
+    currentTime,
+    effectiveDuration,
+    captureYouTubeTabFrame,
+  ]);
 
   // Keyboard shortcuts for immersive shadowing practice
   useEffect(() => {
@@ -1048,7 +1369,11 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                       const targetSec = resumePromptSecond;
                       setResumePromptSecond(null);
                       setCurrentTime(targetSec);
-                      if (videoRef.current) {
+                      if (playerControllerRef.current) {
+                        playerControllerRef.current.seekTo(targetSec);
+                        playerControllerRef.current.play();
+                        setIsPlaying(true);
+                      } else if (videoRef.current) {
                         videoRef.current.currentTime = targetSec;
                         videoRef.current
                           .play()
@@ -1118,9 +1443,10 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             )}
 
             {/* 16:9 Video Container with Real Playback */}
-            <div className="w-full">
+            <div ref={playerContainerRef} className="w-full">
               <VideoPlayer
                 videoUrl={resolvedVideoUrl}
+                title={video.title}
                 thumbnail={video.thumbnail}
                 currentTimeStr={formatTime(currentTime)}
                 durationStr={formatTime(duration || totalDurationSeconds)}
@@ -1132,15 +1458,25 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 onEnded={() => setIsPlaying(false)}
                 onSeek={(seconds) => {
                   setCurrentTime(seconds);
+                  const matchedSub = resolveSubtitleAtTime(activeSubtitles, seconds);
+                  if (matchedSub && matchedSub.id !== activeSubtitleId) {
+                    setActiveSubtitleId(matchedSub.id);
+                  }
                   if (videoRef.current) {
                     videoRef.current.currentTime = seconds;
                   }
                 }}
+                onPlayStateChange={setIsPlaying}
+                onPlaybackRateChange={(rate) => {
+                  playbackRateRef.current = rate;
+                }}
                 isCinematic={isCinematic}
                 onToggleCinematic={() => setIsCinematic((prev) => !prev)}
                 videoRef={videoRef}
+                playerControllerRef={playerControllerRef}
                 showTranslation={showTranslation}
                 onToggleTranslation={() => setShowTranslation((prev) => !prev)}
+                hideOverlayChrome={isCapturingYouTubeFrame}
               />
             </div>
 
@@ -1198,6 +1534,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             }}
             savedItemsSyncKey={savedItemsSyncKey}
             onCaptureVideoFrame={handleCaptureVideoFrame}
+            onCaptureHdVideoFrame={handleCaptureYouTubeHdFrame}
             className={cn(isCinematic ? "hidden" : "lg:col-span-4")}
           />
         </div>

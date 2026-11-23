@@ -50,7 +50,9 @@ interface ContextualPanelProps {
   onCaptureVideoFrame?: () => Promise<{
     dataUrl: string;
     timestampSeconds: number;
+    canUpgradeHd?: boolean;
   } | null>;
+  onCaptureHdVideoFrame?: (timestampSeconds: number) => Promise<string | null>;
   className?: string;
 }
 
@@ -67,6 +69,7 @@ export function ContextualPanel({
   onViewLearningUnitDetail,
   savedItemsSyncKey,
   onCaptureVideoFrame,
+  onCaptureHdVideoFrame,
   className,
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
@@ -242,26 +245,30 @@ export function ContextualPanel({
     const container = transcriptListRef.current;
     if (!container) return;
 
-    const activeEl = container.querySelector<HTMLElement>(
-      `[data-subtitle-id="${activeSubtitleId}"]`
-    );
-    if (!activeEl) return;
+    let rafId = window.requestAnimationFrame(() => {
+      const activeEl = container.querySelector<HTMLElement>(
+        `[data-subtitle-id="${activeSubtitleId}"]`
+      );
+      if (!activeEl) return;
 
-    // Tính toán khoảng cách để cuộn mượt mà đưa câu thoại đang nói vào giữa khung nhìn (tránh giật toàn trang)
-    const containerRect = container.getBoundingClientRect();
-    const activeRect = activeEl.getBoundingClientRect();
-    const offset = activeRect.top - containerRect.top;
-    const targetScrollTop =
-      container.scrollTop +
-      offset -
-      container.clientHeight / 2 +
-      activeEl.clientHeight / 2;
+      // Tính toán khoảng cách để cuộn mượt mà đưa câu thoại đang nói vào giữa khung nhìn (tránh giật toàn trang)
+      const containerRect = container.getBoundingClientRect();
+      const activeRect = activeEl.getBoundingClientRect();
+      const offset = activeRect.top - containerRect.top;
+      const targetScrollTop =
+        container.scrollTop +
+        offset -
+        container.clientHeight / 2 +
+        activeEl.clientHeight / 2;
 
-    container.scrollTo({
-      top: Math.max(0, targetScrollTop),
-      behavior: "smooth",
+      container.scrollTo({
+        top: Math.max(0, targetScrollTop),
+        behavior: "smooth",
+      });
     });
-  }, [activeSubtitleId, activeTab]);
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeSubtitleId, activeTab, filteredSubtitles.length]);
 
   const activeSub = subtitles.find((s) => s.id === activeSubtitleId) || subtitles[0];
 
@@ -813,6 +820,7 @@ export function ContextualPanel({
             onSeekSubtitle={onSeekSubtitle}
             onViewLearningUnitDetail={onViewLearningUnitDetail}
             onCaptureVideoFrame={onCaptureVideoFrame}
+            onCaptureHdVideoFrame={onCaptureHdVideoFrame}
           />
         )}
 
