@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Mic,
   ShieldCheck,
+  User,
   UserCheck,
   Video,
   XCircle,
@@ -26,8 +27,11 @@ import {
   formatCategoryVietnamese,
   formatDateTimeVi,
   formatSecondsPrecise,
+  formatSpeakerDisplay,
   formatTargetType,
   formatVideoSourceBadge,
+  hasAnySpeakerMetadata,
+  haveSpeakersChanged,
   parseCuratorAnswerOptions,
   renderHighlightedSentence,
 } from "@/lib/curation-helpers";
@@ -165,10 +169,19 @@ export function CuratorReportPreviewPane({
   ) {
     const videoId = liveV?.videoId || snap?.videoId;
     if (videoId) {
+      const segParam =
+        detail.targetType === "TranscriptSegment" && detail.targetId
+          ? `&segmentId=${encodeURIComponent(detail.targetId)}`
+          : "";
+      const stepParam =
+        detail.category === "WrongSpeaker" ? "&step=speaker" : "";
       studioHref = `/curator/videos/${videoId}?t=${encodeURIComponent(
         String(Math.max(0, Number(liveStart.toFixed(2))))
-      )}&returnTo=${returnToListUrl}`;
-      studioLabel = "Mở trong Video Studio";
+      )}${segParam}${stepParam}&returnTo=${returnToListUrl}`;
+      studioLabel =
+        detail.category === "WrongSpeaker"
+          ? "Mở Video Studio (Đổi nhân vật)"
+          : "Mở trong Video Studio";
     }
   } else if (detail.targetType === "ShadowingAttempt") {
     const liveS =
@@ -568,6 +581,60 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
             </p>
           </div>
         )}
+
+        {(detail.category === "WrongSpeaker" ||
+          hasAnySpeakerMetadata(liveV) ||
+          hasAnySpeakerMetadata(snap)) &&
+          (() => {
+            const isWrongSpeaker = detail.category === "WrongSpeaker";
+            const changed = haveSpeakersChanged(snap, liveV, isWrongSpeaker);
+            const snapUi = formatSpeakerDisplay(snap);
+            const liveUi = formatSpeakerDisplay(liveV ?? snap);
+            return (
+              <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-700/70 flex items-center justify-between gap-2 flex-wrap text-xs">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Nhân vật được gán
+                </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {changed && (
+                    <>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium line-through opacity-75 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60">
+                        {snapUi.label}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    </>
+                  )}
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11.5px] font-bold border ${
+                      liveUi.isUnassigned
+                        ? "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                        : ""
+                    }`}
+                    style={
+                      liveUi.isUnassigned
+                        ? undefined
+                        : {
+                            backgroundColor: `${liveUi.themeColor}15`,
+                            color: liveUi.themeColor,
+                            borderColor: `${liveUi.themeColor}40`,
+                          }
+                    }
+                  >
+                    {liveUi.avatarUrl && !liveUi.isUnassigned ? (
+                      <img
+                        src={liveUi.avatarUrl}
+                        alt={liveUi.label}
+                        className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+                      />
+                    ) : (
+                      <User className="w-3 h-3 shrink-0" />
+                    )}
+                    <span>{liveUi.label}</span>
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
 
         {vn && (
           <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-700/70 space-y-1 text-xs">

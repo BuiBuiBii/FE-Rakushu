@@ -61,6 +61,10 @@ export interface BankQuestionContextDto {
   reading: string | null;
   meaning: string | null;
   isActive?: boolean;
+  mediaType?: string | null;
+  mediaUrl?: string | null;
+  mediaMetadata?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface CurationTargetSnapshotDto {
@@ -99,6 +103,15 @@ export interface CurationTargetSnapshotDto {
   shadowingOverallFeedback?: string | null;
   shadowingAssessedLineCount?: number | null;
   shadowingSkippedLineCount?: number | null;
+  transcriptSpeakerId?: string | null;
+  speakerId?: string | null;
+  speakerLabel?: string | null;
+  speakerName?: string | null;
+  speakerJapaneseName?: string | null;
+  speakerThemeColor?: string | null;
+  mediaType?: string | null;
+  mediaUrl?: string | null;
+  mediaMetadata?: string | null;
 }
 
 export interface VideoLearningUnitContextDto {
@@ -124,6 +137,13 @@ export interface VideoLearningUnitContextDto {
   reading?: string | null;
   meaning: string | null;
   videoSourceType?: string | null;
+  transcriptSpeakerId?: string | null;
+  speakerId?: string | null;
+  speakerLabel?: string | null;
+  speakerName?: string | null;
+  speakerJapaneseName?: string | null;
+  speakerThemeColor?: string | null;
+  speakerAvatarUrl?: string | null;
 }
 
 export interface MeaningContextDto {
@@ -229,6 +249,13 @@ export interface LearnerTargetContextDto {
   shadowingOverallFeedback?: string | null;
   hasCuratorReevaluation?: boolean | null;
   shadowingContext?: ShadowingAttemptContextDto | null;
+  transcriptSpeakerId?: string | null;
+  speakerId?: string | null;
+  speakerLabel?: string | null;
+  speakerName?: string | null;
+  speakerJapaneseName?: string | null;
+  speakerThemeColor?: string | null;
+  speakerAvatarUrl?: string | null;
 }
 
 export interface LearnerIssueHistoryDto {

@@ -20,6 +20,7 @@ import {
   Tooltip as RechartsTooltip,
 } from "recharts";
 import { CuratorReportsAnalyticsDto } from "@/types/curator-dashboard";
+import { formatCategoryVietnamese } from "@/lib/curation-helpers";
 import { cn } from "@/lib/utils";
 
 interface ReportAnalyticsSectionProps {
@@ -34,6 +35,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   AudioVideoSync: "Lệch âm thanh",
   IncorrectMatching: "Gán sai ngữ cảnh",
   Oov: "Từ mới (OOV)",
+  WrongSpeaker: "Gắn sai nhân vật",
   ShadowingReevaluation: "Đánh giá lại Shadowing",
   GrammarError: "Lỗi ngữ pháp",
   Typo: "Lỗi chính tả",
@@ -338,7 +340,9 @@ export function ReportAnalyticsSection({
             ) : (
               <div className="space-y-2.5">
                 {priorityReports.map((r) => {
-                  const categoryLabel = CATEGORY_LABELS[r.category] || r.category;
+                  const categoryLabel =
+                    CATEGORY_LABELS[r.category] ||
+                    formatCategoryVietnamese(r.category);
                   const isPending = r.status === "Pending";
                   const isInReview = r.status === "InReview";
                   const statusLabel = STATUS_LABELS[r.status] || r.status;

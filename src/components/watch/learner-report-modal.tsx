@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Flag, X, CheckCircle2, Info } from "lucide-react";
+import { Flag, X, CheckCircle2, Info, User } from "lucide-react";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { curationApi } from "@/api/curation.api";
@@ -27,6 +27,11 @@ export const SEGMENT_REPORT_REASONS: ReportReasonOption[] = [
   {
     id: "Oov",
     label: "Thiếu từ vựng / Từ mới (OOV)",
+    targetType: "TranscriptSegment",
+  },
+  {
+    id: "WrongSpeaker",
+    label: "Gắn sai nhân vật",
     targetType: "TranscriptSegment",
   },
   {
@@ -64,6 +69,11 @@ export const LEARNING_UNIT_REPORT_REASONS: ReportReasonOption[] = [
   {
     id: "Oov",
     label: "Thiếu từ vựng / Từ mới (OOV)",
+    targetType: "TranscriptSegment",
+  },
+  {
+    id: "WrongSpeaker",
+    label: "Gắn sai nhân vật",
     targetType: "TranscriptSegment",
   },
   {
@@ -139,10 +149,28 @@ const SHADOWING_QUICK_NOTES = [
   "Ghi âm rõ nhưng hệ thống chấm điểm thấp bất thường",
 ];
 
+export interface ReportModalSpeakerInfo {
+  id?: string | null;
+  speakerLabel?: string | null;
+  name?: string | null;
+  japaneseName?: string | null;
+  themeColor?: string | null;
+  avatarUrl?: string | null;
+}
+
+export interface ReportModalSpeakerOption {
+  id?: string | null;
+  name?: string | null;
+  japaneseName?: string | null;
+  themeColor?: string | null;
+  avatarUrl?: string | null;
+}
+
 export interface LearnerReportModalProps {
   isOpen: boolean;
   onClose: () => void;
   targetType: "video" | "learning_unit" | "quiz" | "shadowing_attempt";
+  defaultCategory?: string;
   videoId?: string;
   videoTitle?: string;
   isCurated?: boolean;
@@ -151,6 +179,8 @@ export interface LearnerReportModalProps {
   subtitleVn?: string;
   currentTime?: number;
   timestampStr?: string;
+  speaker?: ReportModalSpeakerInfo | null;
+  availableSpeakers?: ReportModalSpeakerOption[];
   learningUnit?: {
     id?: string;
     segmentId?: string;
@@ -188,6 +218,7 @@ export function LearnerReportModal({
   isOpen,
   onClose,
   targetType,
+  defaultCategory,
   videoId,
   videoTitle,
   isCurated,
@@ -196,6 +227,8 @@ export function LearnerReportModal({
   subtitleVn,
   currentTime,
   timestampStr,
+  speaker,
+  availableSpeakers,
   learningUnit,
   quizQuestion,
   shadowingAttempt,
@@ -216,8 +249,15 @@ export function LearnerReportModal({
     return canReportOov ? baseList : baseList.filter((r) => r.id !== "Oov");
   }, [targetType, canReportOov]);
 
+  const resolveInitialReason = () => {
+    if (defaultCategory && reasonList.some((r) => r.id === defaultCategory)) {
+      return defaultCategory;
+    }
+    return reasonList[0]?.id || "AudioVideoSync";
+  };
+
   const [selectedReason, setSelectedReason] = useState<string>(
-    reasonList[0]?.id || "AudioVideoSync"
+    resolveInitialReason
   );
   const [oovRange, setOovRange] = useState<CharRangeValue | null>(null);
   const [feedbackText, setFeedbackText] = useState<string>("");
@@ -231,10 +271,14 @@ export function LearnerReportModal({
 
   useEffect(() => {
     if (reasonList.length > 0) {
-      setSelectedReason(reasonList[0].id);
+      if (defaultCategory && reasonList.some((r) => r.id === defaultCategory)) {
+        setSelectedReason(defaultCategory);
+      } else {
+        setSelectedReason(reasonList[0].id);
+      }
     }
     setOovRange(null);
-  }, [targetType, reasonList]);
+  }, [targetType, reasonList, defaultCategory, isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -251,6 +295,35 @@ export function LearnerReportModal({
   if (!isOpen || !isMounted || typeof document === "undefined") return null;
 
   const isOovSelected = selectedReason === "Oov";
+  const isWrongSpeakerSelected = selectedReason === "WrongSpeaker";
+
+  const speakerRawName = speaker?.name?.trim() || "";
+  const speakerIsUnassigned =
+    !speakerRawName ||
+    speakerRawName.toLowerCase() === "chưa gán vai" ||
+    speakerRawName.toLowerCase().startsWith("spk_");
+  const speakerDisplayLabel = speakerIsUnassigned
+    ? speaker?.speakerLabel?.trim()
+      ? `Chưa gán vai (${speaker.speakerLabel.trim()})`
+      : "Chưa gán vai"
+    : speakerRawName;
+  const speakerColor = speakerIsUnassigned
+    ? "#94a3b8"
+    : speaker?.themeColor?.trim() || "#5B8267";
+
+  const suggestedSpeakers = (availableSpeakers || []).filter((sp) => {
+    const nm = sp.name?.trim();
+    if (!nm || nm.toLowerCase() === "chưa gán vai" || nm.toLowerCase().startsWith("spk_")) {
+      return false;
+    }
+    if (speaker?.id && sp.id && sp.id.toLowerCase() === speaker.id.toLowerCase()) {
+      return false;
+    }
+    if (!speakerIsUnassigned && nm.toLowerCase() === speakerRawName.toLowerCase()) {
+      return false;
+    }
+    return true;
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -532,7 +605,47 @@ export function LearnerReportModal({
                     )}
                   </div>
                 ) : sentenceJp ? (
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
+                    {(speaker !== undefined || isWrongSpeakerSelected) && (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          Nhân vật hiện tại:
+                        </span>
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-semibold border",
+                            speakerIsUnassigned
+                              ? "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"
+                              : ""
+                          )}
+                          style={
+                            speakerIsUnassigned
+                              ? undefined
+                              : {
+                                  backgroundColor: `${speakerColor}15`,
+                                  color: speakerColor,
+                                  borderColor: `${speakerColor}40`,
+                                }
+                          }
+                        >
+                          {speaker?.avatarUrl && !speakerIsUnassigned ? (
+                            <img
+                              src={speaker.avatarUrl}
+                              alt={speakerDisplayLabel}
+                              className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+                            />
+                          ) : (
+                            <User className="w-3 h-3 shrink-0" />
+                          )}
+                          <span>{speakerDisplayLabel}</span>
+                          {!speakerIsUnassigned && speaker?.japaneseName && (
+                            <span className="font-japanese opacity-80">
+                              ({speaker.japaneseName})
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    )}
                     <div className="font-japanese text-xs font-semibold text-slate-900 dark:text-white leading-snug">
                       {sentenceJp}
                     </div>
@@ -625,11 +738,68 @@ export function LearnerReportModal({
                 </div>
               )}
 
+              {/* Quick character suggestion chips when reporting WrongSpeaker */}
+              {isWrongSpeakerSelected && (
+                <div className="space-y-2 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/60">
+                  <div className="flex items-start gap-2 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
+                    <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <span>
+                      Chọn nhanh nhân vật bạn nghĩ là đúng (hoặc mô tả thêm ở ô bên dưới) để Curator kiểm tra và gán lại cho câu thoại này.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {suggestedSpeakers.map((sp) => {
+                      const spName = sp.name?.trim() || "";
+                      const note = `Nhân vật đúng phải là: ${spName}${
+                        sp.japaneseName ? ` (${sp.japaneseName})` : ""
+                      }`;
+                      const spColor = sp.themeColor?.trim() || "#5B8267";
+                      return (
+                        <button
+                          key={sp.id || spName}
+                          type="button"
+                          onClick={() =>
+                            setFeedbackText((prev) =>
+                              prev.trim()
+                                ? `${prev.trim()}. ${note}`.slice(0, 500)
+                                : note
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer bg-white dark:bg-[#151f28] hover:bg-amber-100/60 dark:hover:bg-amber-900/30 text-slate-700 dark:text-slate-200 border-amber-200/90 dark:border-amber-800/70"
+                        >
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: spColor }}
+                          />
+                          <span>+ {spName}</span>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const note = "Cùng 1 người nói nhưng câu này bị tách sang nhân vật khác";
+                        setFeedbackText((prev) =>
+                          prev.trim()
+                            ? `${prev.trim()}. ${note}`.slice(0, 500)
+                            : note
+                        );
+                      }}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-[#151f28] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                    >
+                      + Cùng 1 người nói nhưng bị tách vai
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Description / Suggested Correction */}
               <div className="space-y-1">
                 <label className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
                   {isOovSelected
                     ? "Gợi ý cách đọc / nghĩa của từ mới (tùy chọn):"
+                    : isWrongSpeakerSelected
+                    ? "Gợi ý nhân vật đúng cho câu thoại này (tùy chọn):"
                     : isShadowingMode
                     ? "Ghi chú cho Curator (câu nào cần nghe kỹ, lý do muốn chấm lại):"
                     : "Chi tiết phản ánh / Đề xuất sửa đổi (tùy chọn):"}
@@ -641,6 +811,8 @@ export function LearnerReportModal({
                   placeholder={
                     isOovSelected
                       ? "Gợi ý cách đọc (hiragana), nghĩa tiếng Việt hoặc ngữ cảnh dùng của từ mới này..."
+                      : isWrongSpeakerSelected
+                      ? "Ví dụ: Câu này vẫn là giọng của nhân vật An đang nói tiếp câu trước, không phải Hoàn..."
                       : isShadowingMode
                       ? "Ví dụ: Câu 2 và câu 4 mình đọc rõ nhưng AI chấm dưới 50 điểm, nhờ Curator nghe giúp..."
                       : "Mô tả cụ thể vấn đề hoặc gợi ý bản dịch / cách giải thích đúng hơn..."

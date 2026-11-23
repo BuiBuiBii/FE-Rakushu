@@ -91,6 +91,15 @@ function normalizeSnapshot(raw: any): CurationTargetSnapshotDto | null {
       typeof raw.shadowingSkippedLineCount === "number"
         ? raw.shadowingSkippedLineCount
         : null,
+    transcriptSpeakerId: raw.transcriptSpeakerId ?? null,
+    speakerId: raw.speakerId ?? null,
+    speakerLabel: raw.speakerLabel ?? null,
+    speakerName: raw.speakerName ?? null,
+    speakerJapaneseName: raw.speakerJapaneseName ?? null,
+    speakerThemeColor: raw.speakerThemeColor ?? null,
+    mediaType: raw.mediaType ?? null,
+    mediaUrl: raw.mediaUrl ?? null,
+    mediaMetadata: raw.mediaMetadata ?? null,
   };
 }
 
@@ -226,6 +235,13 @@ export const curationApi = {
           endCharIndex: targetContext.endCharIndex ?? null,
           selectedOovText: targetContext.selectedOovText ?? null,
           videoSourceType: targetContext.videoSourceType ?? null,
+          transcriptSpeakerId: targetContext.transcriptSpeakerId ?? null,
+          speakerId: targetContext.speakerId ?? null,
+          speakerLabel: targetContext.speakerLabel ?? null,
+          speakerName: targetContext.speakerName ?? null,
+          speakerJapaneseName: targetContext.speakerJapaneseName ?? null,
+          speakerThemeColor: targetContext.speakerThemeColor ?? null,
+          speakerAvatarUrl: targetContext.speakerAvatarUrl ?? null,
           isActive:
             typeof targetContext.isActive === "boolean"
               ? targetContext.isActive
@@ -417,6 +433,10 @@ export const curationApi = {
           typeof rawQuestion.isActive === "boolean"
             ? rawQuestion.isActive
             : true,
+        mediaType: rawQuestion.mediaType ?? null,
+        mediaUrl: rawQuestion.mediaUrl ?? null,
+        mediaMetadata: rawQuestion.mediaMetadata ?? null,
+        updatedAt: rawQuestion.updatedAt ?? null,
       };
     }
 
@@ -447,6 +467,13 @@ export const curationApi = {
         reading: rawVideo.reading || null,
         meaning: rawVideo.meaning || null,
         videoSourceType: rawVideo.videoSourceType ?? null,
+        transcriptSpeakerId: rawVideo.transcriptSpeakerId ?? null,
+        speakerId: rawVideo.speakerId ?? null,
+        speakerLabel: rawVideo.speakerLabel ?? null,
+        speakerName: rawVideo.speakerName ?? null,
+        speakerJapaneseName: rawVideo.speakerJapaneseName ?? null,
+        speakerThemeColor: rawVideo.speakerThemeColor ?? null,
+        speakerAvatarUrl: rawVideo.speakerAvatarUrl ?? null,
       };
     }
 

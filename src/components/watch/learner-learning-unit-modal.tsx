@@ -31,6 +31,14 @@ export interface LearnerLearningUnitModalProps {
   sentenceJp?: string;
   subtitleVn?: string;
   timestampStr?: string;
+  speaker?: {
+    id?: string | null;
+    speakerLabel?: string | null;
+    name?: string | null;
+    japaneseName?: string | null;
+    themeColor?: string | null;
+    avatarUrl?: string | null;
+  } | null;
   onSavedStateChange?: () => void;
 }
 
@@ -44,6 +52,7 @@ export function LearnerLearningUnitModal({
   sentenceJp,
   subtitleVn,
   timestampStr,
+  speaker,
   onSavedStateChange,
 }: LearnerLearningUnitModalProps) {
   const [data, setData] = useState<LearningUnitDto | null>(null);
@@ -540,6 +549,7 @@ export function LearnerLearningUnitModal({
         sentenceJp={sentenceJp}
         subtitleVn={subtitleVn}
         timestampStr={timestampStr}
+        speaker={speaker}
         learningUnit={{
           id: learningUnitId,
           segmentId,

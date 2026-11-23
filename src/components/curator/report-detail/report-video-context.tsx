@@ -6,10 +6,18 @@ import {
   Clock,
   Film,
   History,
+  Info,
+  User,
   Video,
 } from "lucide-react";
 import { CuratorReportDetailDto } from "@/types/curation";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
+import {
+  CurationSpeakerInfoLike,
+  formatSpeakerDisplay,
+  hasAnySpeakerMetadata,
+  haveSpeakersChanged,
+} from "@/lib/curation-helpers";
 import {
   DetailViewMode,
   formatSecondsMmSs,
@@ -17,6 +25,63 @@ import {
   formatVideoSourceBadge,
   renderHighlightedSentence,
 } from "./report-detail-helpers";
+
+function SpeakerBadgeInline({
+  speaker,
+  tone = "default",
+}: {
+  speaker?: CurationSpeakerInfoLike | null;
+  tone?: "default" | "before" | "after";
+}) {
+  const ui = formatSpeakerDisplay(speaker);
+  const toneClass =
+    tone === "before"
+      ? "bg-white/90 dark:bg-[#151f28] border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-100"
+      : tone === "after"
+      ? "bg-white/90 dark:bg-[#151f28] border-emerald-200 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-100"
+      : ui.isUnassigned
+      ? "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"
+      : "";
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${toneClass}`}
+      style={
+        tone === "default" && !ui.isUnassigned
+          ? {
+              backgroundColor: `${ui.themeColor}15`,
+              color: ui.themeColor,
+              borderColor: `${ui.themeColor}40`,
+            }
+          : undefined
+      }
+    >
+      {ui.avatarUrl && !ui.isUnassigned ? (
+        <img
+          src={ui.avatarUrl}
+          alt={ui.label}
+          className="w-4 h-4 rounded-full object-cover shrink-0 border border-white/40"
+        />
+      ) : (
+        <span
+          className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 text-white"
+          style={{ backgroundColor: ui.isUnassigned ? "#94a3b8" : ui.themeColor }}
+        >
+          <User className="w-2.5 h-2.5" />
+        </span>
+      )}
+      <span>{ui.label}</span>
+      {ui.japaneseName && (
+        <span className="font-japanese font-medium opacity-80">
+          ({ui.japaneseName})
+        </span>
+      )}
+      {!ui.isUnassigned && ui.rawLabel && (
+        <span className="font-mono text-[10px] opacity-65">[{ui.rawLabel}]</span>
+      )}
+    </span>
+  );
+}
 
 interface ReportVideoContextProps {
   report: CuratorReportDetailDto;
@@ -40,7 +105,8 @@ export function ReportVideoContext({
         snapV.subtitleVn ||
         snapV.startTimeSeconds != null ||
         snapV.expression ||
-        snapV.targetToken)
+        snapV.targetToken ||
+        hasAnySpeakerMetadata(snapV))
   );
 
   const liveStart = liveV?.startTimeSeconds ?? liveV?.videoTimestamp ?? 0;
@@ -64,6 +130,8 @@ export function ReportVideoContext({
   const snapStartIdx = snapV?.startTokenIndex;
   const snapEndIdx = snapV?.endTokenIndex;
 
+  const hasFullSnapV = snapV?.startTimeSeconds != null;
+
   const timingChanged =
     hasLiveV &&
     hasSnapV &&
@@ -72,8 +140,16 @@ export function ReportVideoContext({
     (Math.abs(liveStart - snapStart) > 0.05 ||
       Math.abs(liveEnd - snapEnd) > 0.05);
 
-  const jpChanged = hasLiveV && hasSnapV && liveJp.trim() !== snapJp.trim();
-  const vnChanged = hasLiveV && hasSnapV && liveVn.trim() !== snapVn.trim();
+  const jpChanged =
+    hasLiveV &&
+    hasSnapV &&
+    (hasFullSnapV || snapV?.originalSentenceJp != null) &&
+    liveJp.trim() !== snapJp.trim();
+  const vnChanged =
+    hasLiveV &&
+    hasSnapV &&
+    (hasFullSnapV || snapV?.subtitleVn != null) &&
+    liveVn.trim() !== snapVn.trim();
 
   const tokenRangeChanged =
     hasLiveV &&
@@ -87,8 +163,12 @@ export function ReportVideoContext({
     hasLiveV &&
     hasSnapV &&
     report.targetType === "LearningUnit" &&
-    (liveExpr.trim() !== snapExpr.trim() ||
-      liveMeaning.trim() !== snapMeaning.trim());
+    (((hasFullSnapV || snapV?.expression != null || snapV?.targetToken != null) &&
+      liveExpr.trim() !== snapExpr.trim()) ||
+      ((hasFullSnapV || snapV?.reading != null) &&
+        liveReading.trim() !== snapReading.trim()) ||
+      ((hasFullSnapV || snapV?.meaning != null) &&
+        liveMeaning.trim() !== snapMeaning.trim()));
 
   const unitChanged = tokenRangeChanged || unitMeaningChanged;
 
@@ -105,6 +185,18 @@ export function ReportVideoContext({
     (liveOovExpr !== snapOovExpr ||
       liveOovReading !== snapOovReading ||
       liveOovMeaning !== snapOovMeaning);
+
+  const isWrongSpeaker = report.category === "WrongSpeaker";
+  const speakerChanged =
+    hasLiveV &&
+    hasSnapV &&
+    report.targetType === "TranscriptSegment" &&
+    haveSpeakersChanged(snapV, liveV, isWrongSpeaker);
+  const showSpeakerBlock =
+    isWrongSpeaker ||
+    speakerChanged ||
+    hasAnySpeakerMetadata(liveV) ||
+    hasAnySpeakerMetadata(snapV);
 
   const effectiveVideoMode: DetailViewMode =
     !hasLiveV && hasSnapV
@@ -376,6 +468,46 @@ export function ReportVideoContext({
         <div className="space-y-4">
           {mediaNode}
           <div className="space-y-3.5">
+          {showSpeakerBlock && (
+            <div className="space-y-1.5">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                Nhân vật được gán {speakerChanged ? "(Đã chỉnh sửa)" : "(Không đổi)"}:
+              </span>
+              {speakerChanged ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                  <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-900/60 space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 block">
+                      Trước (Lúc báo cáo)
+                    </span>
+                    <div>
+                      <SpeakerBadgeInline speaker={snapV} tone="before" />
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+                      Sau (Hiện tại)
+                    </span>
+                    <div>
+                      <SpeakerBadgeInline speaker={liveV} tone="after" />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#18232e] border border-slate-200/80 dark:border-slate-700/80">
+                  <SpeakerBadgeInline speaker={liveV ?? snapV} />
+                </div>
+              )}
+              {isWrongSpeaker && (
+                <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#18232e] border border-slate-200/80 dark:border-slate-700/70 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <Info className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#84b291] shrink-0 mt-0.5" />
+                  <span>
+                    Lưu ý: Việc đổi nhân vật sẽ áp dụng cho các trích đoạn Shadowing tạo mới; các trích đoạn Shadowing đã tạo trước đó không tự động thay đổi.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           {timingChanged && (
             <div className="space-y-1.5">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
@@ -689,6 +821,30 @@ export function ReportVideoContext({
                   <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed font-medium">
                     {activeVn}
                   </p>
+                </div>
+              )}
+
+              {showSpeakerBlock && (
+                <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-700/70 space-y-1.5 text-xs">
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                    {effectiveVideoMode === "snapshot"
+                      ? "Nhân vật lúc báo cáo:"
+                      : "Nhân vật được gán:"}
+                  </span>
+                  <div>
+                    <SpeakerBadgeInline
+                      speaker={
+                        effectiveVideoMode === "snapshot"
+                          ? snapV
+                          : liveV ?? snapV
+                      }
+                    />
+                  </div>
+                  {isWrongSpeaker && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Đổi nhân vật sẽ áp dụng cho các trích đoạn Shadowing tạo mới (không ghi đè trích đoạn cũ).
+                    </p>
+                  )}
                 </div>
               )}
             </div>

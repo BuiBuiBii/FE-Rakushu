@@ -20,6 +20,10 @@ import { curationApi } from "@/api/curation.api";
 import { CuratorReportDetailDto } from "@/types/curation";
 import { CuratorReportStatusBadge } from "@/components/curator/curator-report-status-badge";
 import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  hasAnySpeakerMetadata,
+  haveSpeakersChanged,
+} from "@/lib/curation-helpers";
 import { stripHtmlToPlainText } from "@/lib/html-utils";
 import {
   DetailViewMode,
@@ -83,6 +87,262 @@ export default function ReportDetailPage() {
     fetchReportDetail();
   }, [fetchReportDetail]);
 
+  const derivedMeta = useMemo(() => {
+    if (!report) return null;
+
+    const rawReportId = report.id || report.reportId || reportId || "";
+    const snap = report.reportedSnapshot;
+    const liveQ = report.questionContext;
+    const liveV = report.videoContext;
+
+    const liveAnswers = parseCuratorAnswerOptions(liveQ?.answers);
+    const snapAnswers = parseCuratorAnswerOptions(snap?.answers);
+    const liveExp = stripHtmlToPlainText(liveQ?.explanation);
+    const snapExp = stripHtmlToPlainText(snap?.explanation);
+
+    const hasQuestionSnap = Boolean(
+      snap &&
+        (snap.questionTitle || snapAnswers.length > 0 || snapExp)
+    );
+    const hasQuestionMediaSnap = Boolean(snap?.mediaType?.trim());
+    const hasQuestionContentDiff =
+      report.targetType === "BankQuestion" &&
+      Boolean(liveQ) &&
+      hasQuestionSnap &&
+      ((liveQ?.question || "").trim() !== (snap?.questionTitle || "").trim() ||
+        JSON.stringify(liveAnswers) !== JSON.stringify(snapAnswers) ||
+        (liveQ?.correctAnswer || "").trim().toLowerCase() !==
+          (snap?.correctAnswer || "").trim().toLowerCase() ||
+        liveExp.trim() !== snapExp.trim());
+
+    const questionMediaChanged =
+      report.targetType === "BankQuestion" &&
+      Boolean(liveQ) &&
+      hasQuestionMediaSnap &&
+      ((liveQ?.mediaType || "NONE").trim().toLowerCase() !==
+        (snap?.mediaType || "NONE").trim().toLowerCase() ||
+        (liveQ?.mediaUrl || "").trim() !== (snap?.mediaUrl || "").trim() ||
+        (liveQ?.mediaMetadata || "").trim() !==
+          (snap?.mediaMetadata || "").trim());
+
+    const liveQUpdatedMs = liveQ?.updatedAt
+      ? new Date(liveQ.updatedAt).getTime()
+      : NaN;
+    const reportCreatedMs = report.createdAt
+      ? new Date(report.createdAt).getTime()
+      : NaN;
+    const questionUpdatedAfterReport =
+      report.targetType === "BankQuestion" &&
+      Boolean(liveQ) &&
+      !isNaN(liveQUpdatedMs) &&
+      !isNaN(reportCreatedMs) &&
+      liveQUpdatedMs > reportCreatedMs;
+
+    const hasQuestionDiff =
+      report.targetType === "BankQuestion" &&
+      Boolean(liveQ) &&
+      (hasQuestionContentDiff ||
+        questionMediaChanged ||
+        (!(hasQuestionSnap && hasQuestionMediaSnap) &&
+          questionUpdatedAfterReport));
+
+    const liveStart = liveV?.startTimeSeconds ?? liveV?.videoTimestamp ?? 0;
+    const liveEnd = liveV?.endTimeSeconds ?? liveStart + 5;
+    const snapStart = snap?.startTimeSeconds ?? liveStart;
+    const snapEnd = snap?.endTimeSeconds ?? liveEnd;
+
+    const hasVideoSnap = Boolean(
+      snap &&
+        (snap.originalSentenceJp ||
+          snap.subtitleVn ||
+          snap.startTimeSeconds != null ||
+          snap.expression ||
+          snap.targetToken ||
+          hasAnySpeakerMetadata(snap))
+    );
+    const hasFullVideoSnap = snap?.startTimeSeconds != null;
+
+    const timingChanged =
+      Boolean(liveV) &&
+      hasVideoSnap &&
+      snap?.startTimeSeconds != null &&
+      snap?.endTimeSeconds != null &&
+      (Math.abs(liveStart - snapStart) > 0.05 ||
+        Math.abs(liveEnd - snapEnd) > 0.05);
+    const jpChanged =
+      Boolean(liveV) &&
+      hasVideoSnap &&
+      (hasFullVideoSnap || snap?.originalSentenceJp != null) &&
+      (liveV?.originalSubtitleJp || "").trim() !==
+        (snap?.originalSentenceJp || "").trim();
+    const vnChanged =
+      Boolean(liveV) &&
+      hasVideoSnap &&
+      (hasFullVideoSnap || snap?.subtitleVn != null) &&
+      (liveV?.originalSubtitleVn || "").trim() !==
+        (snap?.subtitleVn || "").trim();
+    const tokenRangeChanged =
+      Boolean(liveV) &&
+      hasVideoSnap &&
+      report.targetType === "LearningUnit" &&
+      snap?.startTokenIndex != null &&
+      snap?.endTokenIndex != null &&
+      (liveV?.startTokenIndex !== snap.startTokenIndex ||
+        liveV?.endTokenIndex !== snap.endTokenIndex);
+    const unitMeaningChanged =
+      Boolean(liveV) &&
+      hasVideoSnap &&
+      report.targetType === "LearningUnit" &&
+      (((hasFullVideoSnap || snap?.expression != null || snap?.targetToken != null) &&
+        (liveV?.expression || liveV?.targetToken || "").trim() !==
+          (snap?.expression || snap?.targetToken || "").trim()) ||
+        ((hasFullVideoSnap || snap?.reading != null) &&
+          (liveV?.reading || "").trim() !== (snap?.reading || "").trim()) ||
+        ((hasFullVideoSnap || snap?.meaning != null) &&
+          (liveV?.meaning || "").trim() !== (snap?.meaning || "").trim()));
+
+    const oovVocabChanged =
+      Boolean(liveV) &&
+      hasVideoSnap &&
+      report.category === "Oov" &&
+      ((liveV?.expression || "").trim() !== (snap?.expression || "").trim() ||
+        (liveV?.reading || "").trim() !== (snap?.reading || "").trim() ||
+        (liveV?.meaning || "").trim() !== (snap?.meaning || "").trim());
+
+    const speakerChanged =
+      Boolean(liveV) &&
+      hasVideoSnap &&
+      report.targetType === "TranscriptSegment" &&
+      haveSpeakersChanged(snap, liveV, report.category === "WrongSpeaker");
+
+    const hasVideoDiff =
+      (report.targetType === "LearningUnit" ||
+        report.targetType === "TranscriptSegment") &&
+      (timingChanged ||
+        jpChanged ||
+        vnChanged ||
+        tokenRangeChanged ||
+        unitMeaningChanged ||
+        oovVocabChanged ||
+        speakerChanged);
+
+    const isVideoTargetRemoved =
+      (report.targetType === "TranscriptSegment" ||
+        report.targetType === "LearningUnit") &&
+      !liveV &&
+      hasVideoSnap;
+
+    let studioHref: string | null = null;
+    let studioLabel = "Mở trình chỉnh sửa";
+
+    if (report.targetType === "BankQuestion" && liveQ?.id) {
+      studioHref = `/curator/question-bank/${
+        liveQ.id
+      }?returnTo=${encodeURIComponent(`/curator/reports/${rawReportId}`)}`;
+      studioLabel =
+        liveQ.isActive === false
+          ? "Xem bản lưu trữ (chỉ đọc)"
+          : "Mở trong Question Bank";
+    } else if (
+      report.targetType === "LearningUnit" ||
+      report.targetType === "TranscriptSegment"
+    ) {
+      const videoId = liveV?.videoId || snap?.videoId;
+      if (videoId) {
+        const segParam =
+          report.targetType === "TranscriptSegment" && report.targetId
+            ? `&segmentId=${encodeURIComponent(report.targetId)}`
+            : "";
+        const stepParam =
+          report.category === "WrongSpeaker" ? "&step=speaker" : "";
+        studioHref = `/curator/videos/${videoId}?t=${encodeURIComponent(
+          String(Math.max(0, Number(liveStart.toFixed(2))))
+        )}${segParam}${stepParam}&returnTo=${encodeURIComponent(
+          `/curator/reports/${rawReportId}`
+        )}`;
+        studioLabel =
+          report.category === "WrongSpeaker"
+            ? "Mở Video Studio (Đổi nhân vật)"
+            : "Mở trong Video Studio";
+      }
+    } else if (report.targetType === "ShadowingAttempt") {
+      const liveS =
+        report.shadowingContext ?? report.context?.shadowingContext ?? null;
+      const shadowingSessionId = liveS?.sessionId || snap?.shadowingSessionId;
+      const shadowingAttemptId = liveS?.attemptId || report.targetId;
+      if (shadowingSessionId && shadowingAttemptId) {
+        studioHref = `/curator/shadowing/${shadowingSessionId}?attemptId=${encodeURIComponent(
+          shadowingAttemptId
+        )}&returnTo=${encodeURIComponent(`/curator/reports/${rawReportId}`)}`;
+        studioLabel = liveS?.hasCuratorReevaluation
+          ? "Xem kết quả chấm lại Shadowing"
+          : "Mở trang chấm lại Shadowing";
+      }
+    }
+
+    const hasShadowingReevaluation = Boolean(
+      report.shadowingContext?.hasCuratorReevaluation ||
+        report.context?.shadowingContext?.hasCuratorReevaluation ||
+        report.shadowingContext?.curatorAssessment ||
+        report.context?.shadowingContext?.curatorAssessment
+    );
+
+    const isQuestionArchived =
+      report.targetType === "BankQuestion" &&
+      (liveQ?.isActive === false || (!liveQ && Boolean(snap)));
+
+    let dismissBlockedReason: string | null = null;
+    if (report.targetType === "ShadowingAttempt" && hasShadowingReevaluation) {
+      dismissBlockedReason =
+        "Lượt đọc này đã có kết quả thẩm định lại (CuratorReevaluation) nên không thể bác bỏ báo cáo. Vui lòng chọn Xác nhận đã đánh giá lại & Hoàn tất.";
+    } else if (report.targetType === "BankQuestion" && isQuestionArchived) {
+      dismissBlockedReason =
+        "Câu hỏi này đã bị gỡ / lưu trữ khỏi ngân hàng đề nên không thể bác bỏ báo cáo. Vui lòng chọn Tiếp thu & Đã sửa lỗi.";
+    } else if (report.targetType === "BankQuestion" && hasQuestionDiff) {
+      dismissBlockedReason =
+        "Nội dung câu hỏi đã được chỉnh sửa so với lúc báo cáo nên không thể bác bỏ. Vui lòng chọn Tiếp thu & Đã sửa lỗi.";
+    } else if (
+      report.targetType === "TranscriptSegment" &&
+      report.category === "WrongSpeaker" &&
+      speakerChanged
+    ) {
+      dismissBlockedReason =
+        "Nhân vật của câu thoại này đã được chỉnh sửa so với lúc báo cáo nên không thể bác bỏ. Vui lòng chọn Tiếp thu & Đã sửa lỗi.";
+    } else if (report.targetType === "TranscriptSegment" && isVideoTargetRemoved) {
+      dismissBlockedReason =
+        "Câu thoại này đã bị xóa khỏi video so với lúc báo cáo nên không thể bác bỏ. Vui lòng chọn Tiếp thu & Đã sửa lỗi.";
+    } else if (
+      report.targetType === "TranscriptSegment" &&
+      report.category === "Oov" &&
+      oovVocabChanged
+    ) {
+      dismissBlockedReason =
+        "Từ vựng OOV cho câu thoại này đã được bổ sung nên không thể bác bỏ báo cáo. Vui lòng chọn Tiếp thu & Đã sửa lỗi.";
+    } else if (report.targetType === "TranscriptSegment" && hasVideoDiff) {
+      dismissBlockedReason =
+        "Nội dung câu thoại / phụ đề đã được chỉnh sửa so với lúc báo cáo nên không thể bác bỏ. Vui lòng chọn Tiếp thu & Đã sửa lỗi.";
+    } else if (report.targetType === "LearningUnit" && isVideoTargetRemoved) {
+      dismissBlockedReason =
+        "Đơn vị từ vựng này đã bị gỡ khỏi câu thoại so với lúc báo cáo nên không thể bác bỏ. Vui lòng chọn Tiếp thu & Đã sửa lỗi.";
+    } else if (report.targetType === "LearningUnit" && hasVideoDiff) {
+      dismissBlockedReason =
+        "Đơn vị từ vựng / câu thoại đã được chỉnh sửa so với lúc báo cáo nên không thể bác bỏ. Vui lòng chọn Tiếp thu & Đã sửa lỗi.";
+    }
+
+    return {
+      rawReportId,
+      hasQuestionDiff,
+      hasQuestionContentDiff,
+      hasVideoDiff,
+      isVideoTargetRemoved,
+      hasShadowingReevaluation,
+      isQuestionArchived,
+      dismissBlockedReason,
+      studioHref,
+      studioLabel,
+    };
+  }, [report, reportId]);
+
   // Nút 1: Tiếp nhận xử lý (Pending -> InReview)
   const handleClaimInReview = async () => {
     if (!report) return;
@@ -142,17 +402,8 @@ export default function ReportDetailPage() {
   // Nút 3: Bác bỏ báo cáo (InReview -> Dismissed)
   const handleConfirmReject = async () => {
     if (!report) return;
-    const alreadyReevaluated = Boolean(
-      report.targetType === "ShadowingAttempt" &&
-        (report.shadowingContext?.hasCuratorReevaluation ||
-          report.context?.shadowingContext?.hasCuratorReevaluation ||
-          report.shadowingContext?.curatorAssessment ||
-          report.context?.shadowingContext?.curatorAssessment)
-    );
-    if (alreadyReevaluated) {
-      toast.error(
-        "Lượt đọc này đã được gửi kết quả thẩm định lại nên không thể bác bỏ báo cáo. Vui lòng chọn Hoàn tất."
-      );
+    if (derivedMeta?.dismissBlockedReason) {
+      toast.error(derivedMeta.dismissBlockedReason);
       setIsRejectConfirming(false);
       return;
     }
@@ -187,161 +438,16 @@ export default function ReportDetailPage() {
       toast.error(
         getApiErrorMessage(err) || "Không thể bác bỏ báo cáo lúc này."
       );
+      const status = (err as { response?: { status?: number } })?.response
+        ?.status;
+      if (status === 409) {
+        setIsRejectConfirming(false);
+        void fetchReportDetail();
+      }
     } finally {
       setIsActionLoading(false);
     }
   };
-
-  const derivedMeta = useMemo(() => {
-    if (!report) return null;
-
-    const rawReportId = report.id || report.reportId || reportId || "";
-    const snap = report.reportedSnapshot;
-    const liveQ = report.questionContext;
-    const liveV = report.videoContext;
-
-    const liveAnswers = parseCuratorAnswerOptions(liveQ?.answers);
-    const snapAnswers = parseCuratorAnswerOptions(snap?.answers);
-    const liveExp = stripHtmlToPlainText(liveQ?.explanation);
-    const snapExp = stripHtmlToPlainText(snap?.explanation);
-
-    const hasQuestionSnap = Boolean(
-      snap &&
-        (snap.questionTitle || snapAnswers.length > 0 || snapExp)
-    );
-    const hasQuestionDiff =
-      report.targetType === "BankQuestion" &&
-      Boolean(liveQ) &&
-      hasQuestionSnap &&
-      ((liveQ?.question || "").trim() !== (snap?.questionTitle || "").trim() ||
-        JSON.stringify(liveAnswers) !== JSON.stringify(snapAnswers) ||
-        (liveQ?.correctAnswer || "").trim().toLowerCase() !==
-          (snap?.correctAnswer || "").trim().toLowerCase() ||
-        liveExp.trim() !== snapExp.trim());
-
-    const liveStart = liveV?.startTimeSeconds ?? liveV?.videoTimestamp ?? 0;
-    const liveEnd = liveV?.endTimeSeconds ?? liveStart + 5;
-    const snapStart = snap?.startTimeSeconds ?? liveStart;
-    const snapEnd = snap?.endTimeSeconds ?? liveEnd;
-
-    const hasVideoSnap = Boolean(
-      snap &&
-        (snap.originalSentenceJp ||
-          snap.subtitleVn ||
-          snap.startTimeSeconds != null ||
-          snap.expression ||
-          snap.targetToken)
-    );
-
-    const timingChanged =
-      Boolean(liveV) &&
-      hasVideoSnap &&
-      snap?.startTimeSeconds != null &&
-      snap?.endTimeSeconds != null &&
-      (Math.abs(liveStart - snapStart) > 0.05 ||
-        Math.abs(liveEnd - snapEnd) > 0.05);
-    const jpChanged =
-      Boolean(liveV) &&
-      hasVideoSnap &&
-      (liveV?.originalSubtitleJp || "").trim() !==
-        (snap?.originalSentenceJp || "").trim();
-    const vnChanged =
-      Boolean(liveV) &&
-      hasVideoSnap &&
-      (liveV?.originalSubtitleVn || "").trim() !==
-        (snap?.subtitleVn || "").trim();
-    const tokenRangeChanged =
-      Boolean(liveV) &&
-      hasVideoSnap &&
-      report.targetType === "LearningUnit" &&
-      snap?.startTokenIndex != null &&
-      snap?.endTokenIndex != null &&
-      (liveV?.startTokenIndex !== snap.startTokenIndex ||
-        liveV?.endTokenIndex !== snap.endTokenIndex);
-    const unitMeaningChanged =
-      Boolean(liveV) &&
-      hasVideoSnap &&
-      report.targetType === "LearningUnit" &&
-      ((liveV?.expression || liveV?.targetToken || "").trim() !==
-        (snap?.expression || snap?.targetToken || "").trim() ||
-        (liveV?.meaning || "").trim() !== (snap?.meaning || "").trim());
-
-    const oovVocabChanged =
-      Boolean(liveV) &&
-      hasVideoSnap &&
-      report.category === "Oov" &&
-      ((liveV?.expression || "").trim() !== (snap?.expression || "").trim() ||
-        (liveV?.reading || "").trim() !== (snap?.reading || "").trim() ||
-        (liveV?.meaning || "").trim() !== (snap?.meaning || "").trim());
-
-    const hasVideoDiff =
-      (report.targetType === "LearningUnit" ||
-        report.targetType === "TranscriptSegment") &&
-      (timingChanged ||
-        jpChanged ||
-        vnChanged ||
-        tokenRangeChanged ||
-        unitMeaningChanged ||
-        oovVocabChanged);
-
-    let studioHref: string | null = null;
-    let studioLabel = "Mở trình chỉnh sửa";
-
-    if (report.targetType === "BankQuestion" && liveQ?.id) {
-      studioHref = `/curator/question-bank/${
-        liveQ.id
-      }?returnTo=${encodeURIComponent(`/curator/reports/${rawReportId}`)}`;
-      studioLabel =
-        liveQ.isActive === false
-          ? "Xem bản lưu trữ (chỉ đọc)"
-          : "Mở trong Question Bank";
-    } else if (
-      report.targetType === "LearningUnit" ||
-      report.targetType === "TranscriptSegment"
-    ) {
-      const videoId = liveV?.videoId || snap?.videoId;
-      if (videoId) {
-        studioHref = `/curator/videos/${videoId}?t=${encodeURIComponent(
-          String(Math.max(0, Number(liveStart.toFixed(2))))
-        )}&returnTo=${encodeURIComponent(`/curator/reports/${rawReportId}`)}`;
-        studioLabel = "Mở trong Video Studio";
-      }
-    } else if (report.targetType === "ShadowingAttempt") {
-      const liveS =
-        report.shadowingContext ?? report.context?.shadowingContext ?? null;
-      const shadowingSessionId = liveS?.sessionId || snap?.shadowingSessionId;
-      const shadowingAttemptId = liveS?.attemptId || report.targetId;
-      if (shadowingSessionId && shadowingAttemptId) {
-        studioHref = `/curator/shadowing/${shadowingSessionId}?attemptId=${encodeURIComponent(
-          shadowingAttemptId
-        )}&returnTo=${encodeURIComponent(`/curator/reports/${rawReportId}`)}`;
-        studioLabel = liveS?.hasCuratorReevaluation
-          ? "Xem kết quả chấm lại Shadowing"
-          : "Mở trang chấm lại Shadowing";
-      }
-    }
-
-    const hasShadowingReevaluation = Boolean(
-      report.shadowingContext?.hasCuratorReevaluation ||
-        report.context?.shadowingContext?.hasCuratorReevaluation ||
-        report.shadowingContext?.curatorAssessment ||
-        report.context?.shadowingContext?.curatorAssessment
-    );
-
-    const isQuestionArchived =
-      report.targetType === "BankQuestion" &&
-      (liveQ?.isActive === false || (!liveQ && hasQuestionSnap));
-
-    return {
-      rawReportId,
-      hasQuestionDiff,
-      hasVideoDiff,
-      hasShadowingReevaluation,
-      isQuestionArchived,
-      studioHref,
-      studioLabel,
-    };
-  }, [report, reportId]);
 
   if (loading) {
     return (
@@ -385,9 +491,12 @@ export default function ReportDetailPage() {
   const {
     rawReportId,
     hasQuestionDiff,
+    hasQuestionContentDiff,
     hasVideoDiff,
+    isVideoTargetRemoved,
     hasShadowingReevaluation,
     isQuestionArchived,
+    dismissBlockedReason,
     studioHref,
     studioLabel,
   } = derivedMeta;
@@ -473,7 +582,7 @@ export default function ReportDetailPage() {
               );
             })()}
 
-            {hasQuestionDiff && (
+            {(hasQuestionDiff || hasVideoDiff) && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800 text-xs font-semibold">
                 <GitCompare className="w-3.5 h-3.5" />
                 <span>Đã có chỉnh sửa</span>
@@ -484,6 +593,17 @@ export default function ReportDetailPage() {
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800 text-xs font-semibold">
                 <Archive className="w-3.5 h-3.5" />
                 <span>Đã gỡ khỏi ngân hàng đề</span>
+              </span>
+            )}
+
+            {isVideoTargetRemoved && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800 text-xs font-semibold">
+                <Archive className="w-3.5 h-3.5" />
+                <span>
+                  {report.targetType === "LearningUnit"
+                    ? "Đã gỡ khỏi câu thoại"
+                    : "Đã xóa khỏi video"}
+                </span>
               </span>
             )}
           </div>
@@ -529,7 +649,7 @@ export default function ReportDetailPage() {
                 isReportClosed={isReportClosed}
                 questionViewMode={questionViewMode}
                 onViewModeChange={setQuestionViewMode}
-                hasSnapshotDiff={hasQuestionDiff}
+                hasSnapshotDiff={hasQuestionContentDiff}
               />
             )}
 
@@ -632,19 +752,10 @@ export default function ReportDetailPage() {
               ? "Cần gửi đánh giá lại (CuratorReevaluation) trên Trang chấm lại Shadowing trước khi hoàn tất vé này. Nếu từ chối yêu cầu, hãy chọn Bác bỏ báo cáo."
               : null
           }
-          dismissBlockedReason={
-            report.targetType === "ShadowingAttempt" && hasShadowingReevaluation
-              ? "Lượt đọc này đã có kết quả thẩm định lại (CuratorReevaluation) nên không thể bác bỏ báo cáo. Vui lòng chọn Xác nhận đã đánh giá lại & Hoàn tất."
-              : null
-          }
+          dismissBlockedReason={dismissBlockedReason}
           onRejectInitialClick={() => {
-            if (
-              report.targetType === "ShadowingAttempt" &&
-              hasShadowingReevaluation
-            ) {
-              toast.error(
-                "Lượt đọc này đã được gửi kết quả thẩm định lại nên không thể bác bỏ báo cáo."
-              );
+            if (dismissBlockedReason) {
+              toast.error(dismissBlockedReason);
               return;
             }
             if (!curatorNotes.trim()) {

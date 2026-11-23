@@ -40,6 +40,7 @@ const TARGET_OPTIONS: {
 const CATEGORY_OPTIONS = [
   { value: "all", label: "Tất cả danh mục lỗi" },
   { value: "ShadowingReevaluation", label: "Yêu cầu đánh giá lại Shadowing" },
+  { value: "WrongSpeaker", label: "Gắn sai nhân vật" },
   { value: "Oov", label: "Thiếu từ vựng / Từ mới (OOV)" },
   { value: "AudioVideoSync", label: "Lệch âm thanh & phụ đề" },
   { value: "CutoffContext", label: "Lệch mốc thời gian / cắt cụt" },

@@ -128,11 +128,17 @@ export function getIssueListPreview(issue: LearnerIssueHistoryDto): {
       : ctx?.videoTimestampFormatted || null;
   const jp = snap?.originalSentenceJp || ctx?.originalSentenceJp || "";
   const expr = snap?.expression || snap?.targetToken || ctx?.expression;
+  const speakerName =
+    snap?.speakerName || ctx?.speakerName || snap?.speakerLabel || ctx?.speakerLabel;
 
   return {
     headline: jp || videoTitle,
     subline: `${videoTitle}${ts ? ` • Mốc ${ts}` : ""}${
       issue.targetType === "LearningUnit" && expr ? ` • ${expr}` : ""
+    }${
+      issue.category === "WrongSpeaker"
+        ? ` • Vai: ${speakerName || "Chưa gán vai"}`
+        : ""
     }`,
     isJapanese: Boolean(jp),
   };

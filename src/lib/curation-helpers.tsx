@@ -147,6 +147,7 @@ export function formatCategoryVietnamese(category: string): string {
     IncorrectMatching: "Gán nhầm từ vựng / highlight",
     SubtitleTranslationError: "Bản dịch phụ đề sai nghĩa",
     Oov: "Thiếu từ vựng / Từ mới (OOV)",
+    WrongSpeaker: "Gắn sai nhân vật",
     ShadowingReevaluation: "Yêu cầu đánh giá lại Shadowing",
     GrammarError: "Lỗi ngữ pháp",
     WrongAnswerKey: "Đáp án sai",
@@ -179,4 +180,91 @@ export function formatVideoSourceBadge(sourceType?: string | null): {
     className:
       "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700",
   };
+}
+
+export interface CurationSpeakerInfoLike {
+  transcriptSpeakerId?: string | null;
+  speakerId?: string | null;
+  speakerLabel?: string | null;
+  speakerName?: string | null;
+  speakerJapaneseName?: string | null;
+  speakerThemeColor?: string | null;
+  speakerAvatarUrl?: string | null;
+}
+
+export function isUnassignedSpeakerName(name?: string | null): boolean {
+  if (!name) return true;
+  const trimmed = name.trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  return lower === "chưa gán vai" || lower.startsWith("spk_");
+}
+
+export function formatSpeakerDisplay(
+  speaker?: CurationSpeakerInfoLike | null
+): {
+  label: string;
+  japaneseName: string | null;
+  rawLabel: string | null;
+  themeColor: string;
+  avatarUrl: string | null;
+  isUnassigned: boolean;
+} {
+  const name = speaker?.speakerName?.trim() || null;
+  const rawLabel = speaker?.speakerLabel?.trim() || null;
+  const isNamed = Boolean(name && !isUnassignedSpeakerName(name));
+  const isUnassigned = !isNamed && !rawLabel;
+  return {
+    label: isNamed
+      ? name!
+      : rawLabel
+      ? `Chưa gán vai (${rawLabel})`
+      : "Chưa gán vai",
+    japaneseName: isNamed ? speaker?.speakerJapaneseName?.trim() || null : null,
+    rawLabel,
+    themeColor: isNamed
+      ? speaker?.speakerThemeColor?.trim() || "#5B8267"
+      : "#94a3b8",
+    avatarUrl: isNamed ? speaker?.speakerAvatarUrl || null : null,
+    isUnassigned: !isNamed,
+  };
+}
+
+export function getSpeakerComparisonKey(
+  speaker?: CurationSpeakerInfoLike | null
+): string {
+  if (!speaker) return "unassigned";
+  const spId = speaker.speakerId?.trim().toLowerCase();
+  if (spId) return `sp:${spId}`;
+  const tsId = speaker.transcriptSpeakerId?.trim().toLowerCase();
+  const label = speaker.speakerLabel?.trim().toLowerCase();
+  const name = speaker.speakerName?.trim().toLowerCase();
+  if (name && !isUnassignedSpeakerName(name)) return `name:${name}`;
+  if (tsId) return `ts:${tsId}:${label || ""}`;
+  if (label) return `lbl:${label}`;
+  return "unassigned";
+}
+
+export function hasAnySpeakerMetadata(
+  speaker?: CurationSpeakerInfoLike | null
+): boolean {
+  if (!speaker) return false;
+  return Boolean(
+    speaker.transcriptSpeakerId ||
+      speaker.speakerId ||
+      speaker.speakerLabel?.trim() ||
+      speaker.speakerName?.trim()
+  );
+}
+
+export function haveSpeakersChanged(
+  snap?: CurationSpeakerInfoLike | null,
+  live?: CurationSpeakerInfoLike | null,
+  includeUnassignedToAssigned = false
+): boolean {
+  if (!snap || !live) return false;
+  if (!includeUnassignedToAssigned && !hasAnySpeakerMetadata(snap)) {
+    return false;
+  }
+  return getSpeakerComparisonKey(snap) !== getSpeakerComparisonKey(live);
 }

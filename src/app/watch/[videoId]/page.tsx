@@ -1233,6 +1233,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             learningUnitId={viewingLearningUnit.learningUnitId}
             sentenceJp={matchedSub?.japanese}
             subtitleVn={matchedSub?.vietnamese}
+            speaker={matchedSub?.speaker}
             onSavedStateChange={() => setSavedItemsSyncKey((prev) => prev + 1)}
             timestampStr={timestampStr}
           />
