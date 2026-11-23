@@ -104,7 +104,9 @@ interface ContextualAiTabProps {
   onCaptureVideoFrame?: () => Promise<{
     dataUrl: string;
     timestampSeconds: number;
+    canUpgradeHd?: boolean;
   } | null>;
+  onCaptureHdVideoFrame?: (timestampSeconds: number) => Promise<string | null>;
 }
 
 function formatClockTime(isoString?: string | null): string {
@@ -138,6 +140,7 @@ export function ContextualAiTab({
   onSeekSubtitle,
   onViewLearningUnitDetail,
   onCaptureVideoFrame,
+  onCaptureHdVideoFrame,
 }: ContextualAiTabProps) {
   const [messages, setMessages] = useState<AiUiMessage[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
@@ -154,9 +157,11 @@ export function ContextualAiTab({
   const [pendingCapturedTimestamp, setPendingCapturedTimestamp] = useState<number>(0);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [isCapturingFrame, setIsCapturingFrame] = useState(false);
+  const [isUpgradingHd, setIsUpgradingHd] = useState(false);
   const [cropperFrame, setCropperFrame] = useState<{
     dataUrl: string;
     timestampSeconds: number;
+    canUpgradeHd?: boolean;
   } | null>(null);
 
   // Learning unit picker state (allows picking any learning unit across the video)
@@ -586,6 +591,27 @@ export function ContextualAiTab({
       }
     } finally {
       setIsCapturingFrame(false);
+    }
+  };
+
+  const handleUpgradeToHdFrame = async () => {
+    if (!cropperFrame || !onCaptureHdVideoFrame || isUpgradingHd) return;
+    try {
+      setIsUpgradingHd(true);
+      const hdDataUrl = await onCaptureHdVideoFrame(cropperFrame.timestampSeconds);
+      if (hdDataUrl) {
+        setCropperFrame((prev) =>
+          prev
+            ? {
+                ...prev,
+                dataUrl: hdDataUrl,
+                canUpgradeHd: false,
+              }
+            : null
+        );
+      }
+    } finally {
+      setIsUpgradingHd(false);
     }
   };
 
@@ -1520,6 +1546,10 @@ export function ContextualAiTab({
         isOpen={Boolean(cropperFrame)}
         frameDataUrl={cropperFrame?.dataUrl || null}
         timestampSeconds={cropperFrame?.timestampSeconds || 0}
+        canUpgradeHd={Boolean(cropperFrame?.canUpgradeHd && onCaptureHdVideoFrame)}
+        isUpgradingHd={isUpgradingHd}
+        hidden={isUpgradingHd}
+        onUpgradeToHdFrame={handleUpgradeToHdFrame}
         onClose={() => setCropperFrame(null)}
         onConfirm={(croppedFile, previewUrl) => {
           if (pendingImagePreview) {

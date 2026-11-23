@@ -2,7 +2,7 @@
 
 import React, { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Scissors, Check, X, RotateCcw, Loader2 } from "lucide-react";
+import { Scissors, Check, X, RotateCcw, Loader2, Sparkles } from "lucide-react";
 
 interface CropRect {
   x: number;
@@ -15,6 +15,10 @@ interface VideoFrameCropperModalProps {
   isOpen: boolean;
   frameDataUrl: string | null;
   timestampSeconds: number;
+  canUpgradeHd?: boolean;
+  isUpgradingHd?: boolean;
+  hidden?: boolean;
+  onUpgradeToHdFrame?: () => Promise<void>;
   onConfirm: (file: File, previewUrl: string) => void;
   onClose: () => void;
 }
@@ -30,6 +34,10 @@ export function VideoFrameCropperModal({
   isOpen,
   frameDataUrl,
   timestampSeconds,
+  canUpgradeHd = false,
+  isUpgradingHd = false,
+  hidden = false,
+  onUpgradeToHdFrame,
   onConfirm,
   onClose,
 }: VideoFrameCropperModalProps) {
@@ -151,7 +159,9 @@ export function VideoFrameCropperModal({
       role="dialog"
       aria-modal="true"
       onClick={onClose}
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-[2px] animate-in fade-in duration-150"
+      className={`fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-[2px] animate-in fade-in duration-150 ${
+        hidden ? "invisible opacity-0 pointer-events-none" : ""
+      }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -257,47 +267,70 @@ export function VideoFrameCropperModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            disabled={isExporting}
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            Huỷ
-          </button>
+        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {canUpgradeHd && onUpgradeToHdFrame && (
+              <button
+                type="button"
+                disabled={isExporting || isUpgradingHd}
+                onClick={onUpgradeToHdFrame}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-50 transition-colors cursor-pointer"
+                title="Chụp lại khung hình nét HD trực tiếp từ màn hình trình duyệt"
+              >
+                {isUpgradingHd ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isUpgradingHd ? "Đang chụp HD..." : "Chụp nét HD"}
+                </span>
+              </button>
+            )}
+          </div>
 
-          {hasValidCrop && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
-              disabled={isExporting}
-              onClick={() => exportCroppedImage(true)}
-              className="px-4 py-2 rounded-xl text-xs font-semibold border border-[#5B8267]/40 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors cursor-pointer"
+              disabled={isExporting || isUpgradingHd}
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
-              Dùng toàn khung
+              Huỷ
             </button>
-          )}
 
-          <button
-            type="button"
-            disabled={isExporting}
-            onClick={() => exportCroppedImage(false)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#476952] text-white shadow-sm disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            {isExporting ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Đang xử lý...</span>
-              </>
-            ) : (
-              <>
-                <Check className="w-3.5 h-3.5" />
-                <span>
-                  {hasValidCrop ? "Cắt & Đính kèm" : "Đính kèm khung hình"}
-                </span>
-              </>
+            {hasValidCrop && (
+              <button
+                type="button"
+                disabled={isExporting || isUpgradingHd}
+                onClick={() => exportCroppedImage(true)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold border border-[#5B8267]/40 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors cursor-pointer"
+              >
+                Dùng toàn khung
+              </button>
             )}
-          </button>
+
+            <button
+              type="button"
+              disabled={isExporting || isUpgradingHd}
+              onClick={() => exportCroppedImage(false)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#476952] text-white shadow-sm disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              {isExporting ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Đang xử lý...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>
+                    {hasValidCrop ? "Cắt & Đính kèm" : "Đính kèm khung hình"}
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>,

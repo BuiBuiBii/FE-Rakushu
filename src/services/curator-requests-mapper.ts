@@ -80,10 +80,13 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
   const finalVideoUrl = resolvedVideoUrl || SAMPLE_PREVIEW_URL;
 
   // Xác định video do Curator upload hay Learner gửi yêu cầu
+  const normalizedSourceType = item.sourceType?.toLowerCase() || "";
   const isCurator =
-    item.sourceType?.toLowerCase() === "curated" ||
+    normalizedSourceType === "curated" ||
     Boolean(item.slug && item.slug.toLowerCase().startsWith("curator/")) ||
-    (!item.learner?.id && item.sourceType?.toLowerCase() !== "uploadedbylearner") ||
+    (!item.learner?.id &&
+      normalizedSourceType !== "uploadedbylearner" &&
+      normalizedSourceType !== "importedfromexternal") ||
     Boolean(item.learner?.fullName && /curator|biên tập|tuyển chọn|admin/i.test(item.learner.fullName));
 
   return {
