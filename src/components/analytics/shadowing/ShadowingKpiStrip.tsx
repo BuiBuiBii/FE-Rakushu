@@ -21,26 +21,19 @@ interface ShadowingKpiStripProps {
   isRefreshing?: boolean;
 }
 
-function formatRecordedTime(totalSeconds: number): { value: string | number; unit: string } {
-  if (!totalSeconds || totalSeconds <= 0) {
-    return { value: 0, unit: "s" };
-  }
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  if (m === 0) {
-    return { value: s, unit: "s" };
-  }
-  if (s === 0) {
-    return { value: m, unit: "phút" };
-  }
-  return { value: `${m}p ${s.toString().padStart(2, "0")}`, unit: "s" };
+function parseRecordedDuration(totalSeconds: number): { mins: number; secs: number } {
+  const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  return {
+    mins: Math.floor(safe / 60),
+    secs: safe % 60,
+  };
 }
 
 export function ShadowingKpiStrip({
   data,
 }: ShadowingKpiStripProps) {
   const cancelledAttempts = Math.max(0, data.totalAttempts - data.completedAttempts);
-  const recordedTime = formatRecordedTime(data.totalRecordedSeconds);
+  const duration = parseRecordedDuration(data.totalRecordedSeconds);
   const completedLines = data.completedLinesCount ?? 0;
   const skippedLines = data.skippedLinesCount ?? 0;
   const hasLineActivity =
@@ -151,13 +144,32 @@ export function ShadowingKpiStrip({
             </div>
           </div>
 
-          <div className="mt-1 flex items-baseline gap-1">
-            <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight">
-              {recordedTime.value}
-            </span>
-            <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
-              {recordedTime.unit}
-            </span>
+          <div className="mt-1 flex items-baseline gap-1 flex-wrap">
+            {duration.mins > 0 && (
+              <>
+                <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight">
+                  {duration.mins}
+                </span>
+                <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
+                  phút
+                </span>
+              </>
+            )}
+            {(duration.secs > 0 || duration.mins === 0) && (
+              <>
+                <span
+                  className={cn(
+                    "text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight",
+                    duration.mins > 0 && "ml-1"
+                  )}
+                >
+                  {duration.secs}
+                </span>
+                <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
+                  giây
+                </span>
+              </>
+            )}
           </div>
 
           <div className="mt-1 h-5 flex items-center text-[11px] text-slate-500 dark:text-slate-400 truncate">
