@@ -1054,6 +1054,41 @@ export interface GetBankQuestionsParams {
   pageSize?: number;
 }
 
+export interface BankQuestionReviewItemDto {
+  id: string;
+  meaningId: string;
+  expression: string | null;
+  reading: string | null;
+  meaning: string | null;
+  jlptLevel: string | null;
+  questionTypeId: string;
+  questionTypeCode: string | null;
+  questionTypeName: string | null;
+  question: string;
+  isActive: boolean;
+  status: BankQuestionStatus | number | string;
+  mediaType: string;
+  createdAt: string;
+}
+
+export interface BankQuestionReviewQueueResponseDto {
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  items: BankQuestionReviewItemDto[];
+}
+
+export interface GetBankQuestionReviewQueueParams {
+  status?: BankQuestionStatus | string;
+  level?: string;
+  questionTypeCode?: string;
+  mediaType?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 /**
  * (SRS 2.0) Thống kê tổng quan ngân hàng câu hỏi cấp hệ thống (DB-wide)
  */

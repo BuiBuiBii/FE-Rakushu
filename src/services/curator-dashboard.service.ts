@@ -1,7 +1,9 @@
 import {
   curatorAnalyticsApi,
   CuratorDashboardApiResponse,
+  CuratorHighErrorQuestionsResponseDto,
   CuratorSummaryResponse,
+  GetCuratorHighErrorQuestionsParams,
 } from "@/api/curator-analytics.api";
 
 function resolveBrowserTimeZone(): string {
@@ -28,5 +30,18 @@ export const curatorDashboardService = {
    */
   async getSummary(): Promise<CuratorSummaryResponse> {
     return curatorAnalyticsApi.getSummary();
+  },
+
+  /**
+   * Fetch paginated high-error questions for the Curator drill-down page.
+   */
+  async getHighErrorQuestions(
+    params: GetCuratorHighErrorQuestionsParams = {}
+  ): Promise<CuratorHighErrorQuestionsResponseDto> {
+    const timeZone = params.timeZone ?? resolveBrowserTimeZone();
+    return curatorAnalyticsApi.getHighErrorQuestions({
+      ...params,
+      timeZone,
+    });
   },
 };

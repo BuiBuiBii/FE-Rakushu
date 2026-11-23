@@ -125,14 +125,9 @@ export function KnowledgeAnalyticsSection({
           <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold shrink-0">
             <BookOpen className="w-4.5 h-4.5" />
           </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Trung tâm Tri thức &amp; Kho từ điển
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Quản lý các bộ sưu tập tri thức tổng quan, từ vựng OOV và kho từ điển chuyên ngành
-            </p>
-          </div>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            Trung tâm Tri thức &amp; Kho từ điển
+          </h2>
         </div>
       </div>
 

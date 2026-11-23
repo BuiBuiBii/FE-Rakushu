@@ -151,6 +151,7 @@ export interface CuratorDraftQuestionItemDto {
   knowledgeUnitExpression: string | null;
   mediaType: string;
   createdAt: string;
+  jlptLevel?: string | null;
 }
 
 export interface CuratorQuestionBankAnalyticsDto {
@@ -201,6 +202,55 @@ export interface CuratorKnowledgeAnalyticsDto {
   featuredCollections: CuratorCollectionSummaryItemDto[];
 }
 
+export interface CuratorLevelPerformanceDto {
+  levelCode: string;
+  answeredCount: number;
+  correctCount: number;
+  accuracyPercent: number;
+  learnersCount: number;
+}
+
+export interface CuratorHighErrorQuestionItemDto {
+  bankQuestionId: string;
+  questionTypeCode: string;
+  questionTypeName: string;
+  promptText: string;
+  knowledgeUnitExpression: string | null;
+  knowledgeUnitReading: string | null;
+  jlptLevel: string;
+  totalAnswers: number;
+  wrongAnswers: number;
+  errorRatePercent: number;
+  distinctLearnersWrong: number;
+}
+
+export interface CuratorLevelErrorCountDto {
+  levelCode: string;
+  questionCount: number;
+}
+
+export interface CuratorLearnerActivityAnalyticsDto {
+  completedQuizAttempts: number;
+  totalAnsweredItems: number;
+  totalWrongItems: number;
+  avgQuizAccuracyPercent: number;
+  activeQuizLearnersCount: number;
+  totalHighErrorQuestionsCount: number;
+  levelBreakdown: CuratorLevelPerformanceDto[];
+  levelErrorCounts: CuratorLevelErrorCountDto[];
+  highErrorQuestions: CuratorHighErrorQuestionItemDto[];
+}
+
+export interface CuratorHighErrorQuestionsResponseDto {
+  periodDays: number;
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  levelCounts: CuratorLevelErrorCountDto[];
+  items: CuratorHighErrorQuestionItemDto[];
+}
+
 export interface CuratorDashboardApiResponse {
   periodDays: number;
   timeZone: string;
@@ -209,11 +259,26 @@ export interface CuratorDashboardApiResponse {
   videos: CuratorVideosAnalyticsDto;
   questionBank: CuratorQuestionBankAnalyticsDto;
   knowledge: CuratorKnowledgeAnalyticsDto;
+  learnerActivity?: CuratorLearnerActivityAnalyticsDto | null;
 }
 
 export interface GetCuratorDashboardParams {
   days?: number;
   timeZone?: string;
+}
+
+export type CuratorHighErrorSortBy = "errorRate" | "wrongAnswers" | "totalAnswers";
+
+export interface GetCuratorHighErrorQuestionsParams {
+  days?: number;
+  timeZone?: string;
+  level?: string;
+  questionTypeCode?: string;
+  search?: string;
+  minAnswers?: number;
+  sortBy?: CuratorHighErrorSortBy;
+  page?: number;
+  pageSize?: number;
 }
 
 export const curatorAnalyticsApi = {
@@ -238,6 +303,20 @@ export const curatorAnalyticsApi = {
   getSummary: async (): Promise<CuratorSummaryResponse> => {
     const response = await axiosClient.get<CuratorSummaryResponse>(
       "/api/analytics/curator/summary"
+    );
+    return response.data;
+  },
+
+  /**
+   * GET /api/analytics/curator/high-error-questions
+   * Paginated drill-down list of high-error bank questions with JLPT level, question type, min-attempts, and search filters
+   */
+  getHighErrorQuestions: async (
+    params: GetCuratorHighErrorQuestionsParams = {}
+  ): Promise<CuratorHighErrorQuestionsResponseDto> => {
+    const response = await axiosClient.get<CuratorHighErrorQuestionsResponseDto>(
+      "/api/analytics/curator/high-error-questions",
+      { params }
     );
     return response.data;
   },

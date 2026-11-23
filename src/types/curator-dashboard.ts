@@ -12,6 +12,13 @@ import type {
   CuratorQuestionTypeBreakdownDto,
   CuratorCollectionTypeBreakdownDto,
   CuratorStatusBreakdownDto,
+  CuratorLearnerActivityAnalyticsDto,
+  CuratorLevelPerformanceDto,
+  CuratorLevelErrorCountDto,
+  CuratorHighErrorQuestionItemDto,
+  CuratorHighErrorQuestionsResponseDto,
+  CuratorHighErrorSortBy,
+  GetCuratorHighErrorQuestionsParams,
 } from "@/api/curator-analytics.api";
 
 export type {
@@ -28,6 +35,13 @@ export type {
   CuratorQuestionTypeBreakdownDto,
   CuratorCollectionTypeBreakdownDto,
   CuratorStatusBreakdownDto,
+  CuratorLearnerActivityAnalyticsDto,
+  CuratorLevelPerformanceDto,
+  CuratorLevelErrorCountDto,
+  CuratorHighErrorQuestionItemDto,
+  CuratorHighErrorQuestionsResponseDto,
+  CuratorHighErrorSortBy,
+  GetCuratorHighErrorQuestionsParams,
 };
 
 export type CuratorDashboardData = CuratorDashboardApiResponse;

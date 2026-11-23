@@ -27,20 +27,12 @@ interface QuizAnalyticsSectionProps {
 
 const QUESTION_TYPE_LABELS: Record<string, string> = {
   WORD_TO_MEANING: "Từ vựng → Nghĩa",
-  MEANING_TO_WORD: "Nghĩa → Từ vựng",
-  SINGLE_CHOICE: "Trắc nghiệm chọn nghĩa",
   KANJI_TO_READING: "Hán tự → Cách đọc",
-  KANJI_READING: "Hán tự → Cách đọc",
   READING_TO_KANJI: "Cách đọc → Hán tự",
   TYPE_READING: "Gõ cách phát âm",
   TEXT_CLOZE: "Điền từ vào câu",
-  CONTEXT_FILL_IN_BLANK: "Điền từ theo ngữ cảnh",
   VIDEO_CLOZE: "Điền từ qua video",
   AUDIO_DICTATION: "Nghe chính tả",
-  LISTENING_COMPREHENSION: "Nghe hiểu",
-  SENTENCE_ORDERING: "Sắp xếp câu",
-  GRAMMAR_USAGE: "Sử dụng ngữ pháp",
-  OTHER: "Dạng bài khác",
 };
 
 function getQuestionTypeLabel(code?: string | null, fallbackName?: string | null): string {
@@ -126,14 +118,9 @@ export function QuizAnalyticsSection({
           <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold shrink-0">
             <HelpCircle className="w-4.5 h-4.5" />
           </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Ngân hàng Câu hỏi SRS &amp; Thẩm định AI sinh đề
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Kiểm định các câu hỏi trắc nghiệm do AI trích xuất tự động trước khi đưa vào ôn tập SRS
-            </p>
-          </div>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            Ngân hàng Câu hỏi SRS &amp; Thẩm định AI sinh đề
+          </h2>
         </div>
       </div>
 
@@ -363,7 +350,7 @@ export function QuizAnalyticsSection({
                       </div>
 
                       <Link
-                        href={`/curator/question-bank/${q.id}`}
+                        href={`/curator/question-bank/${q.id}?returnTo=${encodeURIComponent("/curator/dashboard")}`}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                       >
                         <span>Thẩm định</span>
@@ -372,9 +359,16 @@ export function QuizAnalyticsSection({
                     </div>
 
                     <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">
-                        {getQuestionTypeLabel(q.questionTypeCode, q.questionTypeName)}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {q.jlptLevel && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300 border border-[#5B8267]/25 shrink-0">
+                            {q.jlptLevel}
+                          </span>
+                        )}
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">
+                          {getQuestionTypeLabel(q.questionTypeCode, q.questionTypeName)}
+                        </span>
+                      </div>
                       {q.knowledgeUnitExpression && (
                         <span className="font-japanese text-[11px] text-[#5B8267] dark:text-emerald-400 font-semibold shrink-0">
                           {q.knowledgeUnitExpression}
@@ -389,10 +383,18 @@ export function QuizAnalyticsSection({
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
             <Link
-              href="/curator/question-bank"
+              href={
+                analytics.draftCount > 0
+                  ? "/curator/question-bank?tab=draft"
+                  : "/curator/question-bank"
+              }
               className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all shadow-2xs cursor-pointer"
             >
-              <span>Mở Ngân hàng câu hỏi</span>
+              <span>
+                {analytics.draftCount > 0
+                  ? `Xem tất cả câu chờ duyệt (${analytics.draftCount} câu)`
+                  : "Mở Ngân hàng câu hỏi"}
+              </span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>

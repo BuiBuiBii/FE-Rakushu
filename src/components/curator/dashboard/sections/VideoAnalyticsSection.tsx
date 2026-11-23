@@ -132,14 +132,9 @@ export function VideoAnalyticsSection({
           <div className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold shrink-0">
             <Film className="w-4.5 h-4.5" />
           </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Kho Video bài học &amp; Kiểm định phụ đề
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Kiểm soát tiến độ xử lý câu thoại, đơn vị học và tình trạng sẵn sàng phát hành video
-            </p>
-          </div>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            Kho Video bài học &amp; Kiểm định phụ đề
+          </h2>
         </div>
       </div>
 

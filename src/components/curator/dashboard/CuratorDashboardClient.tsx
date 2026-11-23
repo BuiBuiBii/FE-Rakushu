@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { RefreshCw, AlertCircle } from "lucide-react";
+import Link from "next/link";
+import { RefreshCw, AlertCircle, Home, ChevronRight } from "lucide-react";
 import { CuratorDashboardData } from "@/types/curator-dashboard";
 import { curatorDashboardService } from "@/services/curator-dashboard.service";
 import { CuratorDashboardSkeleton } from "./CuratorDashboardSkeleton";
@@ -9,6 +10,7 @@ import { ReportAnalyticsSection } from "./sections/ReportAnalyticsSection";
 import { VideoAnalyticsSection } from "./sections/VideoAnalyticsSection";
 import { QuizAnalyticsSection } from "./sections/QuizAnalyticsSection";
 import { KnowledgeAnalyticsSection } from "./sections/KnowledgeAnalyticsSection";
+import { LearnerSubmissionsAnalyticsSection } from "./sections/LearnerSubmissionsAnalyticsSection";
 import { cn } from "@/lib/utils";
 
 type PeriodFilter = 7 | 30 | 90;
@@ -91,18 +93,26 @@ export function CuratorDashboardClient() {
 
   return (
     <div className="w-full max-w-[1400px] mx-auto space-y-6 pb-12 pt-1 text-slate-800 dark:text-slate-100 font-sans">
-      {/* 1. HEADER: Tiêu đề + Bộ chọn khoảng thời gian + Nút làm mới */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Thống kê số liệu kiểm định
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Số liệu thực tế từ hệ thống theo khung {data.periodDays} ngày gần nhất
-          </p>
-        </div>
+      {/* 1. HEADER: Breadcrumb chuẩn Curator + Bộ chọn khoảng thời gian + Nút làm mới */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
+        >
+          <Link
+            href="/curator/videos"
+            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors font-medium"
+          >
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span>Curator</span>
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
+            Thống kê số liệu
+          </span>
+        </nav>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex items-center gap-2.5">
           {/* Bộ chọn thời gian */}
           <div className="inline-flex items-center p-1 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
             {PERIOD_OPTIONS.map((opt) => (
@@ -177,6 +187,12 @@ export function CuratorDashboardClient() {
       {/* 5. PHẦN 4: TRUNG TÂM TRI THỨC & KHO TỪ ĐIỂN (knowledge.*) */}
       <KnowledgeAnalyticsSection
         analytics={data.knowledge}
+        periodDays={data.periodDays}
+      />
+
+      {/* 6. PHẦN 5: THỐNG KÊ BÀI LÀM CỦA HỌC VIÊN THEO LEVEL JLPT */}
+      <LearnerSubmissionsAnalyticsSection
+        analytics={data.learnerActivity}
         periodDays={data.periodDays}
       />
     </div>

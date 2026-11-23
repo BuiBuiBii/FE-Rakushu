@@ -48,6 +48,9 @@ import {
   CreateBankQuestionPayload,
   UpdateBankQuestionPayload,
   GetBankQuestionsParams,
+  BankQuestionReviewItemDto,
+  BankQuestionReviewQueueResponseDto,
+  GetBankQuestionReviewQueueParams,
   BankQuestionStatsDto,
   SrsQuestionTypeDto,
   SrsCoverageStatisticsDto,
@@ -1274,6 +1277,35 @@ export const srsApi = {
       ? data.items
       : [];
     return rawList.map(normalizeBankQuestion);
+  },
+
+  /**
+   * 4.1b (SRS 2.0) Lấy hàng đợi câu hỏi chờ kiểm duyệt (có phân trang + lọc Level, Dạng câu hỏi, Media, Tìm kiếm)
+   * Endpoint: GET /api/srs/questions/review-queue
+   */
+  getQuestionReviewQueue: async (
+    params: GetBankQuestionReviewQueueParams = {}
+  ): Promise<BankQuestionReviewQueueResponseDto> => {
+    const query: Record<string, string | number> = {};
+    if (params.status) query.status = params.status;
+    if (params.level && params.level !== "ALL") query.level = params.level;
+    if (params.questionTypeCode && params.questionTypeCode !== "ALL") {
+      query.questionTypeCode = params.questionTypeCode;
+    }
+    if (params.mediaType && params.mediaType !== "ALL") {
+      query.mediaType = params.mediaType;
+    }
+    if (params.search && params.search.trim() !== "") {
+      query.search = params.search.trim();
+    }
+    if (params.page !== undefined) query.page = params.page;
+    if (params.pageSize !== undefined) query.pageSize = params.pageSize;
+
+    const response = await axiosClient.get<BankQuestionReviewQueueResponseDto>(
+      "/api/srs/questions/review-queue",
+      { params: query }
+    );
+    return response.data;
   },
 
   /**

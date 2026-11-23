@@ -104,14 +104,9 @@ export function ReportAnalyticsSection({
           <div className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold shrink-0">
             <MessageSquareQuote className="w-4.5 h-4.5" />
           </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Báo cáo lỗi từ học viên
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Theo dõi tiến độ tiếp nhận và xử lý các khiếu nại phát sinh từ người học
-            </p>
-          </div>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            Báo cáo lỗi từ học viên
+          </h2>
         </div>
       </div>
 
