@@ -38,7 +38,7 @@ export function PerformanceOverviewChart({
   const chartConfig = {
     revenue: {
       label: "Doanh thu (VND)",
-      color: "#5B8267", // Matcha green primary
+      color: "var(--revenue-bar-color)", // Synced light (#5B8267) / dark (#059669)
     },
     sales: {
       label: "Lượt đăng ký (đơn)",
@@ -206,7 +206,10 @@ export function PerformanceOverviewChart({
         </div>
       ) : (
         <div className="w-full h-72">
-          <ChartContainer config={chartConfig} className="h-full w-full">
+          <ChartContainer
+            config={chartConfig}
+            className="h-full w-full [--revenue-bar-color:#5B8267] dark:[--revenue-bar-color:#059669]"
+          >
             <ComposedChart
               data={chartData}
               margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
@@ -295,7 +298,7 @@ export function PerformanceOverviewChart({
         <div className="flex items-center gap-4">
           {(viewMode === "both" || viewMode === "revenue") && (
             <span className="flex items-center gap-1.5 font-medium">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#5B8267]" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#5B8267] dark:bg-emerald-600" />
               <span className="text-slate-600 dark:text-slate-300">Doanh thu (Cột xanh)</span>
             </span>
           )}

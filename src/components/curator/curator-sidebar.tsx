@@ -390,7 +390,7 @@ export function CuratorSidebar() {
                   className={cn(
                     "group relative flex items-center h-11 rounded-2xl transition-colors duration-200 overflow-hidden",
                     item.isActive
-                      ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/25"
+                      ? "bg-[#5B8267] dark:bg-emerald-600 text-white shadow-md shadow-[#5B8267]/25 dark:shadow-emerald-600/25"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/60"
                   )}
                   title={!isExpanded ? item.label : undefined}

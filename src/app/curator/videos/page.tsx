@@ -47,6 +47,7 @@ import {
   VideoStatusName,
 } from "@/types/video-api";
 import { CuratorVideoStatusBadge } from "@/components/curator/curator-video-status-badge";
+import { showTopToast } from "@/lib/toast-helper";
 
 // Helper for user initials avatar fallback
 function getInitials(name: string) {
@@ -123,7 +124,6 @@ export default function CuratorVideosPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | IngestionRequestStatus>("all");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{
     id: string;
     title: string;
@@ -149,8 +149,7 @@ export default function CuratorVideosPage() {
   const router = useRouter();
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    showTopToast(msg);
   };
 
   const handleStartCuration = async (
@@ -481,31 +480,6 @@ export default function CuratorVideosPage() {
 
   return (
     <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 pb-12">
-      {/* Toast Feedback */}
-      {toastMessage && !deleteConfirmTarget && !rejectConfirmTarget && (
-        <div
-          className={`fixed bottom-6 right-6 z-60 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 ${toastMessage.startsWith("⚠️")
-            ? "bg-rose-600 text-white shadow-rose-600/20"
-            : "bg-[#5B8267] text-white shadow-[#5B8267]/20"
-            }`}
-        >
-          {toastMessage.startsWith("⚠️") ? (
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-          ) : (
-            <Check className="w-4 h-4 shrink-0" />
-          )}
-          <span>{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="ml-2 hover:opacity-75 transition-opacity"
-            title="Đóng thông báo"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
       {/* ── Modal Xác nhận xoá video bản nháp ── */}
       {deleteConfirmTarget && isMounted && createPortal((() => {
         const targetReq = requests.find((r) => r.id === deleteConfirmTarget.id);
@@ -681,53 +655,26 @@ export default function CuratorVideosPage() {
         );
       })(), document.body)}
 
-      {/* ── Breadcrumb Navigation ── */}
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1"
-      >
-        <Link
-          href="/curator/videos"
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+      {/* ── Breadcrumb Navigation & Primary Action ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap"
         >
-          <Home className="w-3.5 h-3.5 shrink-0" />
-          <span>Curator</span>
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <span className="font-semibold text-slate-800 dark:text-slate-200">
-          Video &amp; Phụ đề
-        </span>
-      </nav>
-
-      {/* ── Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-            Kiểm định Yêu cầu Nạp Video &amp; Phụ đề
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-              Linguistic Curator Hub
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
-            Tiếp nhận video do học viên yêu cầu nạp, xác minh bản quyền, xử lý phụ đề tự động và kiểm định chất lượng ngôn ngữ.
-          </p>
-        </div>
+          <Link
+            href="/curator/videos"
+            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          >
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span>Curator</span>
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="font-semibold text-slate-800 dark:text-slate-200">
+            Video &amp; Phụ đề
+          </span>
+        </nav>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => fetchRequests(pagination.pageNumber, true)}
-            disabled={isLoading || isRefreshing}
-            className="h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50 active:scale-95"
-            title="Tải lại danh sách từ API GET /api/videos"
-          >
-            <RotateCw
-              className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""
-                }`}
-            />
-            <span>Làm mới</span>
-          </button>
-
           <Link
             href="/curator/videos/upload"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all hover:shadow-md hover:ring-2 hover:ring-[#5B8267]/30 active:scale-[0.98]"

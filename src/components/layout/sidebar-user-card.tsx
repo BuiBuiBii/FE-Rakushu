@@ -136,9 +136,7 @@ export function SidebarUserCard({ isExpanded, variant }: SidebarUserCardProps) {
       className={cn(
         "flex items-center rounded-2xl transition-all duration-300 ease-out overflow-hidden",
         isExpanded
-          ? variant === "curator"
-            ? "p-2 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800"
-            : "p-2 bg-slate-900/60 border border-slate-800"
+          ? "p-2 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800"
           : "p-0 bg-transparent border-transparent"
       )}
     >
@@ -152,7 +150,7 @@ export function SidebarUserCard({ isExpanded, variant }: SidebarUserCardProps) {
             "w-10 h-10 rounded-full object-cover shrink-0 mx-0.5",
             variant === "curator"
               ? "shadow-sm ring-2 ring-slate-200 dark:ring-slate-800/80"
-              : "shadow-md ring-2 ring-slate-800/80"
+              : "shadow-md ring-2 ring-slate-200 dark:ring-slate-800/80"
           )}
         />
       ) : (
@@ -161,7 +159,7 @@ export function SidebarUserCard({ isExpanded, variant }: SidebarUserCardProps) {
             "w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shrink-0 mx-0.5",
             variant === "curator"
               ? "bg-[#5B8267]/15 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#7da78c] shadow-sm ring-2 ring-slate-200 dark:ring-slate-800/80"
-              : "bg-gradient-to-tr from-purple-600 to-indigo-500 text-white shadow-md ring-2 ring-slate-800/80"
+              : "bg-gradient-to-tr from-purple-600 to-indigo-500 text-white shadow-md ring-2 ring-slate-200 dark:ring-slate-800/80"
           )}
           title={tooltipText}
         >
@@ -177,24 +175,10 @@ export function SidebarUserCard({ isExpanded, variant }: SidebarUserCardProps) {
             : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
         )}
       >
-        <p
-          className={cn(
-            "text-xs font-bold truncate",
-            variant === "curator"
-              ? "text-slate-800 dark:text-white"
-              : "text-white"
-          )}
-        >
+        <p className="text-xs font-bold truncate text-slate-800 dark:text-white">
           {user.fullName}
         </p>
-        <p
-          className={cn(
-            "text-[11px] truncate",
-            variant === "curator"
-              ? "text-slate-500 dark:text-slate-400"
-              : "text-slate-400"
-          )}
-        >
+        <p className="text-[11px] truncate text-slate-500 dark:text-slate-400">
           {user.subtitle}
         </p>
       </div>

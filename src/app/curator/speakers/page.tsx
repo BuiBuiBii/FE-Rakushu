@@ -34,6 +34,7 @@ import {
   UpdateSpeakerRequestDto,
 } from "@/types/speaker";
 import { cn } from "@/lib/utils";
+import { showTopToast } from "@/lib/toast-helper";
 
 // ─── Color Presets cho Người nói / Nhân vật ──────────────────────────────────
 const THEME_COLOR_PRESETS = [
@@ -157,13 +158,8 @@ export default function CuratorSpeakersPage() {
   }, [isUpsertModalOpen, deleteTarget]);
 
   // Toast Notification
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "success" | "error" | "warning";
-  } | null>(null);
   const showToast = (msg: string, type: "success" | "error" | "warning" = "success") => {
-    setToast({ message: msg, type });
-    setTimeout(() => setToast(null), 4000);
+    showTopToast(msg, type);
   };
 
   // Debounce search
@@ -1078,43 +1074,7 @@ export default function CuratorSpeakersPage() {
         document.body
       )}
 
-      {/* ── Toast Notification ở góc dưới cùng bên phải ── */}
-      {toast && (
-        <div
-          role="alert"
-          className={cn(
-            "fixed bottom-6 right-6 z-[99999] px-4 py-3.5 rounded-2xl text-xs font-semibold shadow-2xl border animate-in fade-in slide-in-from-bottom-3 duration-200 flex items-center gap-2.5 max-w-md",
-            toast.type === "error"
-              ? "bg-slate-900 text-white border-red-500/60 shadow-red-950/40"
-              : toast.type === "warning"
-              ? "bg-slate-900 text-white border-amber-500/60 shadow-amber-950/40"
-              : "bg-slate-900 text-white border-slate-700 shadow-slate-950/50"
-          )}
-        >
-          {toast.type === "error" ? (
-            <div className="w-5 h-5 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
-              <AlertCircle className="w-4 h-4" />
-            </div>
-          ) : toast.type === "warning" ? (
-            <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-              <AlertCircle className="w-4 h-4" />
-            </div>
-          ) : (
-            <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] animate-ping shrink-0" />
-          )}
-
-          <span className="leading-snug text-slate-100">{toast.message}</span>
-
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="ml-auto text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-            title="Đóng"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      {/* Global Curator Toaster nằm trong AppShell */}
     </div>
   );
 }

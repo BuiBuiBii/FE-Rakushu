@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import {
   Home,
   ChevronRight,
@@ -733,7 +733,6 @@ export default function CuratorShadowingDetailPage() {
 
   return (
     <div className="space-y-4 pb-10">
-      <Toaster position="top-right" />
       {safeReturnTo && (
         <div
           className={cn(

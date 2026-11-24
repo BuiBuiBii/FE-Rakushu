@@ -15,7 +15,7 @@ import {
   MessageSquare,
   Users,
 } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { curationApi } from "@/api/curation.api";
 import { CuratorReportDetailDto } from "@/types/curation";
 import { CuratorReportStatusBadge } from "@/components/curator/curator-report-status-badge";
@@ -770,8 +770,6 @@ export default function ReportDetailPage() {
           }}
         />
       </div>
-
-      <Toaster position="top-right" />
     </div>
   );
 }

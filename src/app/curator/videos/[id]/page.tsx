@@ -61,6 +61,7 @@ import { TranscriptSpeakerDto } from "@/types/transcript-speaker";
 import { SpeakerDto } from "@/types/speaker";
 import { normalizeSegmentItem } from "@/services/curator-transcript-service";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from "@/lib/youtube";
+import { showTopToast } from "@/lib/toast-helper";
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -396,8 +397,7 @@ function CuratorStudioWorkspaceContent() {
     learningUnitId: string;
   } | null>(null);
 
-  // Studio feedback toast
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  // Studio alignment & review states
   const [isAligningAi, setIsAligningAi] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
@@ -464,8 +464,7 @@ function CuratorStudioWorkspaceContent() {
   const playerControllerRef = useRef<CinemaPlayerController | null>(null);
 
   const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    showTopToast(msg);
   }, []);
 
   const charactersWithCounts = useMemo(() => {
@@ -1718,7 +1717,7 @@ function CuratorStudioWorkspaceContent() {
     }
 
     if (saveErrorMessage) {
-      showToast(`⚠️ Không thể lưu phân đoạn lên backend: ${saveErrorMessage}`);
+      showToast(`⚠️ Không thể lưu phân đoạn: ${saveErrorMessage}`);
     } else if (isSpeakerOnlyChange) {
       showToast(
         `✓ Đã cập nhật nhân vật cho phân đoạn #${newIndex}${
@@ -1755,7 +1754,7 @@ function CuratorStudioWorkspaceContent() {
       // Gọi endpoint DELETE /api/videos/{videoId}/transcript/segments/{segmentId}
       if (videoId && videoId !== "v1" && videoId !== "vid-01") {
         await videoApi.deleteTranscriptSegment(videoId, targetSegmentId);
-        showToast(`✓ Đã xóa phân đoạn #${cueIndex} trên backend thành công!`);
+        showToast(`✓ Đã xóa phân đoạn #${cueIndex} thành công!`);
       } else {
         showToast(`✓ Đã xóa phân đoạn #${cueIndex}.`);
       }
@@ -2428,10 +2427,50 @@ function CuratorStudioWorkspaceContent() {
     }
   };
 
+  const isCueSpeakerUnassigned = (
+    cue: SubtitleCue,
+    charList: CharacterSpeaker[]
+  ): boolean => {
+    const rawSpeakerLabel = (cue as any).originalSegment?.transcriptSpeaker?.speakerLabel;
+    const rawSpeakerId = (cue as any).originalSegment?.transcriptSpeaker?.id;
+    const rawSpeakerSpkId =
+      (cue as any).originalSegment?.speakerId ||
+      (cue as any).originalSegment?.transcriptSpeaker?.speakerId;
+
+    const currentSpeaker =
+      charList.find((ch) => ch.id === cue.speakerId) ||
+      charList.find((ch) => (ch as any).label && (ch as any).label === cue.speakerId) ||
+      charList.find((ch) => (ch as any).speakerId && (ch as any).speakerId === cue.speakerId) ||
+      charList.find((ch) => rawSpeakerLabel && (ch.id === rawSpeakerLabel || (ch as any).label === rawSpeakerLabel)) ||
+      charList.find((ch) => rawSpeakerId && (ch.id === rawSpeakerId || (ch as any).label === rawSpeakerId)) ||
+      charList.find((ch) => rawSpeakerSpkId && ((ch as any).speakerId === rawSpeakerSpkId || ch.id === rawSpeakerSpkId)) ||
+      charList.find((ch) => cue.speakerId && ch.name && ch.name.toLowerCase() === cue.speakerId.toLowerCase());
+
+    const isAssignedValid = Boolean(
+      currentSpeaker &&
+        currentSpeaker.name &&
+        currentSpeaker.name !== "Chưa gán vai" &&
+        !currentSpeaker.name.toLowerCase().startsWith("spk_")
+    );
+
+    const rawSegSpeakerName = (cue as any).originalSegment?.transcriptSpeaker?.name;
+    const hasRawSegValidName = Boolean(
+      rawSegSpeakerName &&
+        rawSegSpeakerName !== "Chưa gán vai" &&
+        !rawSegSpeakerName.toLowerCase().startsWith("spk_")
+    );
+
+    return !isAssignedValid && !hasRawSegValidName;
+  };
+
   // Handler mở popup xác nhận hoàn tất kiểm định
   const handleOpenMarkReviewedModal = () => {
     if (video?.status === "draft" || video?.status === "pending") {
-      showToast("⚠️ Video đang ở trạng thái Bản nháp hoặc Chờ kiểm định. Cần tạo văn bản trước khi kiểm định!");
+      showTopToast("Video đang ở trạng thái Bản nháp hoặc Chờ kiểm định. Cần tạo văn bản trước khi kiểm định!", "warning");
+      return;
+    }
+    if (cues.length === 0 || cues.some((cue) => isCueSpeakerUnassigned(cue, characters))) {
+      showTopToast("Bạn chưa gán vai trong hội thoại", "error");
       return;
     }
     setIsConfirmReviewedModalOpen(true);
@@ -2751,7 +2790,7 @@ function CuratorStudioWorkspaceContent() {
 
       if (!createdBackendSegment && lastError) {
         const errMsg = lastError?.response?.data?.message || lastError?.response?.data?.title || lastError?.message || "Lỗi máy chủ";
-        showToast(`⚠️ Không thể lưu phân đoạn lên backend: ${errMsg}`);
+        showToast(`⚠️ Không thể lưu phân đoạn: ${errMsg}`);
       }
     }
 
@@ -3398,7 +3437,7 @@ function CuratorStudioWorkspaceContent() {
           err?.message ||
           "Lỗi máy chủ";
         console.warn("[handleAssignSpeaker] Lỗi cập nhật speaker segment:", err);
-        showToast(`⚠️ Không thể lưu nhân vật lên backend: ${errMsg}`);
+        showToast(`⚠️ Không thể lưu nhân vật: ${errMsg}`);
       }
     }
   };
@@ -3587,14 +3626,6 @@ function CuratorStudioWorkspaceContent() {
 
   return (
     <div className="w-full space-y-3.5 text-slate-800 dark:text-slate-100">
-      {/* ── Toast Feedback ── */}
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 border border-white/20 pointer-events-auto">
-          <Check className="w-4 h-4 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
       {/* ── Video Header & Learner Info Banner Component ── */}
       <VideoHeaderBanner
         video={video}
@@ -3772,6 +3803,7 @@ function CuratorStudioWorkspaceContent() {
                 isTranscriptReviewed={video?.isTranscriptReviewed}
                 onMarkTranscriptReviewed={handleOpenMarkReviewedModal}
                 isMarkingReviewed={isMarkingReviewed}
+                isGeneratingTranscript={isGeneratingTranscript}
                 onPublishApprove={handlePublishApprove}
                 onToggleArchiveVideo={isLearnerVideo ? undefined : handleToggleArchiveVideo}
                 isArchiving={isArchiving}

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import {
   shadowingSessionApi,
   shadowingMemberApi,
@@ -303,8 +303,6 @@ export default function ShadowingLobbyPage() {
 
   return (
     <div className="w-full space-y-4 px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
-      <Toaster position="top-right" />
-
       {/* 1. Top Breadcrumb & Controls Bar */}
       <LobbyHeader
         activeFilter={activeFilter}

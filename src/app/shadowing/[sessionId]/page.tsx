@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Loader2, AlertCircle, ListOrdered, FileText } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { HubConnectionBuilder, HubConnection, HubConnectionState } from "@microsoft/signalr";
 
 import {
@@ -1507,7 +1507,6 @@ export default function ShadowingRoomPage() {
 
   return (
     <div className="min-h-full lg:h-full flex flex-col text-slate-900 dark:text-slate-100">
-      <Toaster position="top-right" />
       {/* 1. Header */}
       <RoomHeader
         session={session}

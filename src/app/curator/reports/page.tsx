@@ -18,7 +18,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { curationApi } from "@/api/curation.api";
 import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
 import {
@@ -287,42 +287,6 @@ function CuratorReportsContent() {
           </span>
         </nav>
 
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#84b291]">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Trạm Kiểm Định Chất Lượng Học Liệu</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[#2D3436] dark:text-slate-50">
-              Trung Tâm Báo Cáo &amp; Xử Lý Phản Ánh
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              Điều phối các vé báo cáo từ học viên, xem nhanh góp ý và mở trình chỉnh sửa Video Studio / Ngân hàng câu hỏi.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            {statusCounts && statusCounts.Pending > 0 && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800 text-xs font-bold text-amber-700 dark:text-amber-400 font-mono">
-                {statusCounts.Pending} vé chờ xử lý
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={isLoading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989] ${
-                  isLoading ? "animate-spin" : ""
-                }`}
-              />
-              <span>Làm mới</span>
-            </button>
-          </div>
-        </div>
-
         {/* Workspace Mode Switcher: Hàng đợi vé vs Ưu tiên OOV (Curated) */}
         <div className="pt-1 flex items-center justify-between gap-3 flex-wrap">
           <div className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-[#18232e] p-1 border border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold">
@@ -351,6 +315,27 @@ function CuratorReportsContent() {
             >
               <Flame className="w-3.5 h-3.5 text-amber-500" />
               <span>Ưu tiên OOV (Curated)</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {statusCounts && statusCounts.Pending > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800 text-xs font-bold text-amber-700 dark:text-amber-400 font-mono">
+                {statusCounts.Pending} vé chờ xử lý
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989] ${
+                  isLoading ? "animate-spin" : ""
+                }`}
+              />
+              <span>Làm mới</span>
             </button>
           </div>
         </div>
@@ -406,8 +391,6 @@ function CuratorReportsContent() {
         onRetryDetail={() => drawerReportId && fetchDrawerDetail(drawerReportId)}
         onClose={() => setDrawerOpen(false)}
       />
-
-      <Toaster position="top-right" />
     </div>
   );
 }

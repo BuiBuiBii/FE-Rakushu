@@ -6,7 +6,6 @@ import {
   Trash2,
   Pencil,
   Loader2,
-  RotateCcw,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -130,22 +129,6 @@ export function ExistingMaterialsCard({
             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
               {materials.length}
             </span>
-          )}
-          {videoId && (
-            <button
-              type="button"
-              onClick={onRefreshMaterials}
-              disabled={isLoadingMaterials}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Làm mới danh sách trích đoạn"
-            >
-              <RotateCcw
-                className={cn(
-                  "w-3.5 h-3.5",
-                  isLoadingMaterials && "animate-spin text-[#5B8267]"
-                )}
-              />
-            </button>
           )}
         </div>
       </div>

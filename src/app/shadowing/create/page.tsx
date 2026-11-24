@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Home, ChevronRight } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import {
   videoApi,
   speakerApi,
@@ -100,21 +100,52 @@ export default function CreateShadowingSessionPage() {
   }, []);
 
   // Fetch Materials for Selected Video
-  const fetchMaterials = useCallback(async (videoId: string) => {
-    try {
-      setIsLoadingMaterials(true);
-      const res = await shadowingApi.getShadowingMaterials(videoId, {
-        pageSize: 50,
-        linePageSize: 1,
-      });
-      const items = res.items || [];
-      setMaterials(items);
-    } catch {
-      setMaterials([]);
-    } finally {
-      setIsLoadingMaterials(false);
-    }
-  }, []);
+  const isPollingMaterialsRef = useRef(false);
+
+  const fetchMaterials = useCallback(
+    async (videoId: string, options?: { silent?: boolean }) => {
+      const silent = options?.silent ?? false;
+      if (silent && isPollingMaterialsRef.current) return;
+
+      try {
+        if (silent) {
+          isPollingMaterialsRef.current = true;
+        } else {
+          setIsLoadingMaterials(true);
+        }
+        const res = await shadowingApi.getShadowingMaterials(videoId, {
+          pageSize: 50,
+          linePageSize: 1,
+        });
+        const items = res.items || [];
+        setMaterials(items);
+      } catch {
+        if (!silent) {
+          setMaterials([]);
+        }
+      } finally {
+        if (silent) {
+          isPollingMaterialsRef.current = false;
+        } else {
+          setIsLoadingMaterials(false);
+        }
+      }
+    },
+    []
+  );
+
+  // Auto-polling danh sách trích đoạn của video đang chọn mỗi 3 giây
+  useEffect(() => {
+    const videoId = selectedVideo?.id;
+    if (!videoId) return;
+
+    const intervalId = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void fetchMaterials(videoId, { silent: true });
+    }, 3000);
+
+    return () => clearInterval(intervalId);
+  }, [selectedVideo?.id, fetchMaterials]);
 
   // Handle Video Selection
   const handleSelectVideo = async (video: LearnerVideoItem | null) => {
@@ -419,8 +450,6 @@ export default function CreateShadowingSessionPage() {
 
   return (
     <div className="w-full space-y-4 px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
-      <Toaster position="top-right" />
-
       {/* Project Standard Breadcrumb Navigation */}
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
         <nav

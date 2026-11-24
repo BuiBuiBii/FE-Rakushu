@@ -51,9 +51,9 @@ export function GrowthGaugeCard({
 
     if (isActive) {
       if (ratio < 0.3) {
-        color = "#5B8267"; // deep matcha green
+        color = "var(--gauge-stop-1)"; // deep matcha green (light) / emerald-600 (dark)
       } else if (ratio < 0.6) {
-        color = "#459368"; // forest emerald
+        color = "var(--gauge-stop-2)"; // forest emerald (light) / emerald-500 (dark)
       } else if (ratio < 0.85) {
         color = "#34D399"; // bright emerald
       } else {
@@ -84,7 +84,7 @@ export function GrowthGaugeCard({
             Tiến độ hoàn thành chỉ tiêu doanh thu tháng
           </p>
         </div>
-        <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
+        <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400">
           <Target className="w-3.5 h-3.5" />
           <span>Tháng này</span>
         </div>
@@ -94,7 +94,7 @@ export function GrowthGaugeCard({
       <div className="relative flex flex-col items-center justify-center my-3">
         <svg
           viewBox="0 0 280 155"
-          className="w-full max-w-[260px] h-auto overflow-visible select-none"
+          className="w-full max-w-[260px] h-auto overflow-visible select-none [--gauge-stop-1:#5B8267] dark:[--gauge-stop-1:#059669] [--gauge-stop-2:#459368] dark:[--gauge-stop-2:#10B981]"
         >
           {ticks.map((t) => (
             <line
@@ -125,7 +125,7 @@ export function GrowthGaugeCard({
           <span className="text-xs text-slate-400 dark:text-slate-500 font-medium mt-0.5">
             {label}
           </span>
-          <div className="mt-1 flex items-center gap-1 text-[11px] text-[#5B8267] font-semibold">
+          <div className="mt-1 flex items-center gap-1 text-[11px] text-[#5B8267] dark:text-emerald-400 font-semibold">
             <Sparkles className="w-3 h-3" />
             <span>Mục tiêu: {targetRevenue}</span>
           </div>

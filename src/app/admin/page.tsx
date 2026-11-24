@@ -7,8 +7,6 @@ import { AnalyticsHeader } from "@/components/admin/analytics/analytics-header";
 import { AnalyticsKpiRow } from "@/components/admin/analytics/analytics-kpi-row";
 import { PerformanceOverviewChart } from "@/components/admin/analytics/performance-overview-chart";
 import { GrowthGaugeCard } from "@/components/admin/analytics/growth-gauge-card";
-import { ChurnRetentionCard } from "@/components/admin/analytics/churn-retention-card";
-import { AiResourceConsumptionCard } from "@/components/admin/analytics/ai-resource-consumption-card";
 import { RevenueByTierTable } from "@/components/admin/analytics/revenue-by-tier-table";
 import { paymentApi } from "@/api/payment.api";
 import { subscriptionApi } from "@/api/subscription.api";
@@ -423,20 +421,10 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* 4. Deep-dive Analytics: Conversion & Churn Funnel (6 col) + AI & Infrastructure Resources (6 col) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-6">
-          <ChurnRetentionCard isLoading={isLoading} />
-        </div>
-        <div className="lg:col-span-6">
-          <AiResourceConsumptionCard isLoading={isLoading} />
-        </div>
-      </div>
-
       {/* 5. Link Banner to Dedicated Payments History */}
       <div className="p-5 rounded-3xl bg-gradient-to-r from-slate-900 to-[#1e293b] border border-slate-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/20 text-[#5B8267] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/20 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
             <Receipt className="w-6 h-6" />
           </div>
           <div>

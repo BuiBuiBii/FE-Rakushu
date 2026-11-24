@@ -62,6 +62,7 @@ import { KnowledgeUnitDto } from "@/types/knowledge-unit";
 import { KnowledgeMeaningDto } from "@/types/knowledge-meaning";
 import { ProficiencyLevelResponse } from "@/types/proficiency-level";
 import { formatToJlptLevel } from "@/components/curator/knowledge-unit-view";
+import { showTopToast } from "@/lib/toast-helper";
 
 // ── Schema Helpers for Curator mock-transcripts Learning Unit ────────────────
 export function getLuExpression(u: TranscriptLearningUnit): string {
@@ -409,7 +410,6 @@ export function CueWorkflowStepper({
   const [editingLuId, setEditingLuId] = useState<string | null>(null);
   const [deletingLuId, setDeletingLuId] = useState<string | null>(null);
   const [confirmDeleteLu, setConfirmDeleteLu] = useState<TranscriptLearningUnit | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -417,8 +417,7 @@ export function CueWorkflowStepper({
   }, []);
 
   const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    showTopToast(msg);
   };
 
   const selectedCollection = useMemo(
@@ -2950,16 +2949,6 @@ export function CueWorkflowStepper({
           endTime={endTime}
           confidence={cue.asrConfidence}
         />
-      )}
-
-      {/* ── Toast thông báo kết quả ── */}
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-[10000] flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-4">
-          <div className="w-4 h-4 rounded-full bg-[#5B8267] flex items-center justify-center text-white shrink-0 text-xs">
-            ✓
-          </div>
-          <span className="text-xs font-medium">{toastMsg}</span>
-        </div>
       )}
 
       {/* ── Modal Xác Nhận Xoá Learning Unit (Giao diện chuẩn giống xoá phân đoạn) ── */}

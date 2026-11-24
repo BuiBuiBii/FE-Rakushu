@@ -30,6 +30,7 @@ import {
   resolveAvatarSrc,
 } from "@/lib/avatar";
 import { Loader2 } from "lucide-react";
+import { showTopToast } from "@/lib/toast-helper";
 
 const INITIAL_EMPTY_PROFILE: UserProfile = {
   name: "",
@@ -75,14 +76,9 @@ export default function ProfilePage() {
   const [draftPassword, setDraftPassword] = useState("");
   const [draftConfirmPassword, setDraftConfirmPassword] = useState("");
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   // Hiển thị thông báo toast
   const triggerToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3000);
+    showTopToast(msg);
   };
 
   // Tải danh sách video đã xem gần đây thực tế từ Backend API
@@ -670,13 +666,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* Transient Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {/* Profile Edit Modal */}
 
       {/* Edit Profile Modal hỗ trợ tải file ảnh từ máy */}
       <EditProfileModal

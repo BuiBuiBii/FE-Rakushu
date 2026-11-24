@@ -18,7 +18,7 @@ export default function AdminLayout({
       <AdminSidebar />
 
       {/* Main Admin Content View */}
-      <main className="flex-1 min-w-0 h-screen overflow-y-auto">
+      <main className="admin-portal flex-1 min-w-0 h-screen overflow-y-auto">
         <AdminMainShell>{children}</AdminMainShell>
       </main>
     </div>
