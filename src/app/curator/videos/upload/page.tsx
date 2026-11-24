@@ -41,7 +41,6 @@ import { CreateVideoRequest } from "@/types/video-api";
 import { toSlug, cleanInputSlug } from "@/lib/slug";
 import { parseApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
-import { Toaster } from "react-hot-toast";
 import { showTopToast } from "@/lib/toast-helper";
 import {
   captureUploadPreviewFrame,
@@ -818,9 +817,6 @@ export default function CuratorUploadVideoPage() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b131a] text-slate-900 dark:text-slate-100 font-sans pb-16">
-      {/* Toast Notification */}
-      <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
-
       {/* Hidden file inputs */}
       <input
         ref={fileInputRef}

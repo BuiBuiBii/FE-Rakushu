@@ -47,7 +47,6 @@ import {
   VideoStatusName,
 } from "@/types/video-api";
 import { CuratorVideoStatusBadge } from "@/components/curator/curator-video-status-badge";
-import { Toaster } from "react-hot-toast";
 import { showTopToast } from "@/lib/toast-helper";
 
 // Helper for user initials avatar fallback
@@ -481,9 +480,6 @@ export default function CuratorVideosPage() {
 
   return (
     <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 pb-12">
-      {/* Toast Feedback */}
-      <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
-
       {/* ── Modal Xác nhận xoá video bản nháp ── */}
       {deleteConfirmTarget && isMounted && createPortal((() => {
         const targetReq = requests.find((r) => r.id === deleteConfirmTarget.id);

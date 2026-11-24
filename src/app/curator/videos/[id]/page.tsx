@@ -61,7 +61,6 @@ import { TranscriptSpeakerDto } from "@/types/transcript-speaker";
 import { SpeakerDto } from "@/types/speaker";
 import { normalizeSegmentItem } from "@/services/curator-transcript-service";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from "@/lib/youtube";
-import { Toaster } from "react-hot-toast";
 import { showTopToast } from "@/lib/toast-helper";
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -3587,9 +3586,6 @@ function CuratorStudioWorkspaceContent() {
 
   return (
     <div className="w-full space-y-3.5 text-slate-800 dark:text-slate-100">
-      {/* ── Toast Feedback ── */}
-      <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
-
       {/* ── Video Header & Learner Info Banner Component ── */}
       <VideoHeaderBanner
         video={video}

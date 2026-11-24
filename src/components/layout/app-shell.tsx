@@ -178,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="h-screen w-full overflow-hidden bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-slate-100">
         {children}
         <ThemeToggle />
-        <Toaster position="top-right" />
+        <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
   }

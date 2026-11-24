@@ -18,7 +18,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { curationApi } from "@/api/curation.api";
 import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
 import {
@@ -406,8 +406,6 @@ function CuratorReportsContent() {
         onRetryDetail={() => drawerReportId && fetchDrawerDetail(drawerReportId)}
         onClose={() => setDrawerOpen(false)}
       />
-
-      <Toaster position="top-right" />
     </div>
   );
 }
