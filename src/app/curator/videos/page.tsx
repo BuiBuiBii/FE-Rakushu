@@ -47,6 +47,8 @@ import {
   VideoStatusName,
 } from "@/types/video-api";
 import { CuratorVideoStatusBadge } from "@/components/curator/curator-video-status-badge";
+import { Toaster } from "react-hot-toast";
+import { showTopToast } from "@/lib/toast-helper";
 
 // Helper for user initials avatar fallback
 function getInitials(name: string) {
@@ -123,7 +125,6 @@ export default function CuratorVideosPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | IngestionRequestStatus>("all");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{
     id: string;
     title: string;
@@ -149,8 +150,7 @@ export default function CuratorVideosPage() {
   const router = useRouter();
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    showTopToast(msg);
   };
 
   const handleStartCuration = async (
@@ -482,29 +482,7 @@ export default function CuratorVideosPage() {
   return (
     <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 pb-12">
       {/* Toast Feedback */}
-      {toastMessage && !deleteConfirmTarget && !rejectConfirmTarget && (
-        <div
-          className={`fixed bottom-6 right-6 z-60 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 ${toastMessage.startsWith("⚠️")
-            ? "bg-rose-600 text-white shadow-rose-600/20"
-            : "bg-[#5B8267] text-white shadow-[#5B8267]/20"
-            }`}
-        >
-          {toastMessage.startsWith("⚠️") ? (
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-          ) : (
-            <Check className="w-4 h-4 shrink-0" />
-          )}
-          <span>{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="ml-2 hover:opacity-75 transition-opacity"
-            title="Đóng thông báo"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
 
       {/* ── Modal Xác nhận xoá video bản nháp ── */}
       {deleteConfirmTarget && isMounted && createPortal((() => {

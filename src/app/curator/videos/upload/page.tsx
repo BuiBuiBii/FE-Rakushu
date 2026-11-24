@@ -41,6 +41,8 @@ import { CreateVideoRequest } from "@/types/video-api";
 import { toSlug, cleanInputSlug } from "@/lib/slug";
 import { parseApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
+import { Toaster } from "react-hot-toast";
+import { showTopToast } from "@/lib/toast-helper";
 import {
   captureUploadPreviewFrame,
   ensurePositiveDurationTimeSpan,
@@ -209,9 +211,6 @@ export default function CuratorUploadVideoPage() {
   const ytPreviewRef = useRef<YouTubePreviewPlayerHandle | null>(null);
   const [isCapturingThumbnail, setIsCapturingThumbnail] = useState<boolean>(false);
 
-  // Toast message
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   // Dropdowns state
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState<boolean>(false);
   const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -255,8 +254,7 @@ export default function CuratorUploadVideoPage() {
   }, []);
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    showTopToast(msg);
   };
 
   // 1. Tải Categories & Series từ API
@@ -821,12 +819,7 @@ export default function CuratorUploadVideoPage() {
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b131a] text-slate-900 dark:text-slate-100 font-sans pb-16">
       {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <Check className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
 
       {/* Hidden file inputs */}
       <input

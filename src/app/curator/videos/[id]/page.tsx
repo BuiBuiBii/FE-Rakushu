@@ -61,6 +61,8 @@ import { TranscriptSpeakerDto } from "@/types/transcript-speaker";
 import { SpeakerDto } from "@/types/speaker";
 import { normalizeSegmentItem } from "@/services/curator-transcript-service";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from "@/lib/youtube";
+import { Toaster } from "react-hot-toast";
+import { showTopToast } from "@/lib/toast-helper";
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -396,8 +398,7 @@ function CuratorStudioWorkspaceContent() {
     learningUnitId: string;
   } | null>(null);
 
-  // Studio feedback toast
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  // Studio alignment & review states
   const [isAligningAi, setIsAligningAi] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
@@ -464,8 +465,7 @@ function CuratorStudioWorkspaceContent() {
   const playerControllerRef = useRef<CinemaPlayerController | null>(null);
 
   const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    showTopToast(msg);
   }, []);
 
   const charactersWithCounts = useMemo(() => {
@@ -3588,12 +3588,7 @@ function CuratorStudioWorkspaceContent() {
   return (
     <div className="w-full space-y-3.5 text-slate-800 dark:text-slate-100">
       {/* ── Toast Feedback ── */}
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 border border-white/20 pointer-events-auto">
-          <Check className="w-4 h-4 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
+      <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
 
       {/* ── Video Header & Learner Info Banner Component ── */}
       <VideoHeaderBanner
