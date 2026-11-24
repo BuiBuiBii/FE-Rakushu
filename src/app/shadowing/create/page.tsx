@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Home, ChevronRight } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import {
   videoApi,
   speakerApi,
@@ -419,8 +419,6 @@ export default function CreateShadowingSessionPage() {
 
   return (
     <div className="w-full space-y-4 px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
-      <Toaster position="top-right" />
-
       {/* Project Standard Breadcrumb Navigation */}
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
         <nav

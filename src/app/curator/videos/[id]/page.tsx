@@ -1717,7 +1717,7 @@ function CuratorStudioWorkspaceContent() {
     }
 
     if (saveErrorMessage) {
-      showToast(`⚠️ Không thể lưu phân đoạn lên backend: ${saveErrorMessage}`);
+      showToast(`⚠️ Không thể lưu phân đoạn: ${saveErrorMessage}`);
     } else if (isSpeakerOnlyChange) {
       showToast(
         `✓ Đã cập nhật nhân vật cho phân đoạn #${newIndex}${
@@ -1754,7 +1754,7 @@ function CuratorStudioWorkspaceContent() {
       // Gọi endpoint DELETE /api/videos/{videoId}/transcript/segments/{segmentId}
       if (videoId && videoId !== "v1" && videoId !== "vid-01") {
         await videoApi.deleteTranscriptSegment(videoId, targetSegmentId);
-        showToast(`✓ Đã xóa phân đoạn #${cueIndex} trên backend thành công!`);
+        showToast(`✓ Đã xóa phân đoạn #${cueIndex} thành công!`);
       } else {
         showToast(`✓ Đã xóa phân đoạn #${cueIndex}.`);
       }
@@ -2427,10 +2427,50 @@ function CuratorStudioWorkspaceContent() {
     }
   };
 
+  const isCueSpeakerUnassigned = (
+    cue: SubtitleCue,
+    charList: CharacterSpeaker[]
+  ): boolean => {
+    const rawSpeakerLabel = (cue as any).originalSegment?.transcriptSpeaker?.speakerLabel;
+    const rawSpeakerId = (cue as any).originalSegment?.transcriptSpeaker?.id;
+    const rawSpeakerSpkId =
+      (cue as any).originalSegment?.speakerId ||
+      (cue as any).originalSegment?.transcriptSpeaker?.speakerId;
+
+    const currentSpeaker =
+      charList.find((ch) => ch.id === cue.speakerId) ||
+      charList.find((ch) => (ch as any).label && (ch as any).label === cue.speakerId) ||
+      charList.find((ch) => (ch as any).speakerId && (ch as any).speakerId === cue.speakerId) ||
+      charList.find((ch) => rawSpeakerLabel && (ch.id === rawSpeakerLabel || (ch as any).label === rawSpeakerLabel)) ||
+      charList.find((ch) => rawSpeakerId && (ch.id === rawSpeakerId || (ch as any).label === rawSpeakerId)) ||
+      charList.find((ch) => rawSpeakerSpkId && ((ch as any).speakerId === rawSpeakerSpkId || ch.id === rawSpeakerSpkId)) ||
+      charList.find((ch) => cue.speakerId && ch.name && ch.name.toLowerCase() === cue.speakerId.toLowerCase());
+
+    const isAssignedValid = Boolean(
+      currentSpeaker &&
+        currentSpeaker.name &&
+        currentSpeaker.name !== "Chưa gán vai" &&
+        !currentSpeaker.name.toLowerCase().startsWith("spk_")
+    );
+
+    const rawSegSpeakerName = (cue as any).originalSegment?.transcriptSpeaker?.name;
+    const hasRawSegValidName = Boolean(
+      rawSegSpeakerName &&
+        rawSegSpeakerName !== "Chưa gán vai" &&
+        !rawSegSpeakerName.toLowerCase().startsWith("spk_")
+    );
+
+    return !isAssignedValid && !hasRawSegValidName;
+  };
+
   // Handler mở popup xác nhận hoàn tất kiểm định
   const handleOpenMarkReviewedModal = () => {
     if (video?.status === "draft" || video?.status === "pending") {
-      showToast("⚠️ Video đang ở trạng thái Bản nháp hoặc Chờ kiểm định. Cần tạo văn bản trước khi kiểm định!");
+      showTopToast("Video đang ở trạng thái Bản nháp hoặc Chờ kiểm định. Cần tạo văn bản trước khi kiểm định!", "warning");
+      return;
+    }
+    if (cues.length === 0 || cues.some((cue) => isCueSpeakerUnassigned(cue, characters))) {
+      showTopToast("Bạn chưa gán vai trong hội thoại", "error");
       return;
     }
     setIsConfirmReviewedModalOpen(true);
@@ -2750,7 +2790,7 @@ function CuratorStudioWorkspaceContent() {
 
       if (!createdBackendSegment && lastError) {
         const errMsg = lastError?.response?.data?.message || lastError?.response?.data?.title || lastError?.message || "Lỗi máy chủ";
-        showToast(`⚠️ Không thể lưu phân đoạn lên backend: ${errMsg}`);
+        showToast(`⚠️ Không thể lưu phân đoạn: ${errMsg}`);
       }
     }
 
@@ -3397,7 +3437,7 @@ function CuratorStudioWorkspaceContent() {
           err?.message ||
           "Lỗi máy chủ";
         console.warn("[handleAssignSpeaker] Lỗi cập nhật speaker segment:", err);
-        showToast(`⚠️ Không thể lưu nhân vật lên backend: ${errMsg}`);
+        showToast(`⚠️ Không thể lưu nhân vật: ${errMsg}`);
       }
     }
   };
@@ -3763,6 +3803,7 @@ function CuratorStudioWorkspaceContent() {
                 isTranscriptReviewed={video?.isTranscriptReviewed}
                 onMarkTranscriptReviewed={handleOpenMarkReviewedModal}
                 isMarkingReviewed={isMarkingReviewed}
+                isGeneratingTranscript={isGeneratingTranscript}
                 onPublishApprove={handlePublishApprove}
                 onToggleArchiveVideo={isLearnerVideo ? undefined : handleToggleArchiveVideo}
                 isArchiving={isArchiving}

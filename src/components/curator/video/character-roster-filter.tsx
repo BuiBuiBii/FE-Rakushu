@@ -15,6 +15,7 @@ interface CharacterRosterFilterProps {
   isTranscriptReviewed?: boolean;
   onMarkTranscriptReviewed?: () => void;
   isMarkingReviewed?: boolean;
+  isGeneratingTranscript?: boolean;
   onPublishApprove?: () => void;
   onToggleArchiveVideo?: () => void;
   isArchiving?: boolean;
@@ -32,12 +33,17 @@ export function CharacterRosterFilter({
   isTranscriptReviewed,
   onMarkTranscriptReviewed,
   isMarkingReviewed,
+  isGeneratingTranscript,
   onPublishApprove,
   onToggleArchiveVideo,
   isArchiving,
   isLearnerVideo,
 }: CharacterRosterFilterProps) {
   const [isCharFilterDropdownOpen, setIsCharFilterDropdownOpen] = useState(false);
+
+  const isCreatingTranscript =
+    Boolean(isGeneratingTranscript) ||
+    (videoStatus === "processing" && totalCuesCount === 0);
 
   const activeFilteredCharacter =
     selectedSpeakerFilter === "all" || selectedSpeakerFilter === "unassigned"
@@ -236,15 +242,23 @@ export function CharacterRosterFilter({
           videoStatus !== "rejected" && (
             <button
               type="button"
-              onClick={isTranscriptReviewed ? undefined : onMarkTranscriptReviewed}
-              disabled={isMarkingReviewed || isTranscriptReviewed}
+              onClick={
+                isTranscriptReviewed || isCreatingTranscript
+                  ? undefined
+                  : onMarkTranscriptReviewed
+              }
+              disabled={isMarkingReviewed || isTranscriptReviewed || isCreatingTranscript}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                 isTranscriptReviewed
                   ? "bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300 cursor-not-allowed opacity-90 select-none shadow-none pointer-events-none"
+                  : isCreatingTranscript
+                  ? "bg-teal-600/40 text-white/70 border-transparent cursor-not-allowed opacity-50 shadow-none"
                   : "bg-teal-600 hover:bg-teal-700 text-white border-transparent shadow-xs active:scale-[0.98] cursor-pointer"
               }`}
               title={
-                isTranscriptReviewed
+                isCreatingTranscript
+                  ? "Đang tạo văn bản phân đoạn, vui lòng đợi hoàn tất trước khi kiểm duyệt"
+                  : isTranscriptReviewed
                   ? "Đã xác nhận kiểm duyệt toàn bộ thông tin phụ đề và học liệu"
                   : "Xác nhận kiểm duyệt toàn bộ nội dung hội thoại"
               }
@@ -273,9 +287,18 @@ export function CharacterRosterFilter({
         {onOpenCharManagementModal && (
           <button
             type="button"
-            onClick={onOpenCharManagementModal}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 transition-colors shadow-2xs cursor-pointer"
-            title="Quản lý giọng nói AWS & gán nhân vật luyện nói"
+            onClick={isCreatingTranscript ? undefined : onOpenCharManagementModal}
+            disabled={isCreatingTranscript}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors shadow-2xs ${
+              isCreatingTranscript
+                ? "bg-slate-100 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700/60 opacity-50 cursor-not-allowed shadow-none"
+                : "bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 cursor-pointer"
+            }`}
+            title={
+              isCreatingTranscript
+                ? "Đang tạo văn bản phân đoạn, vui lòng đợi hoàn tất trước khi phân vai"
+                : "Quản lý giọng nói AWS & gán nhân vật luyện nói"
+            }
           >
             <Users className="w-3.5 h-3.5" />
             <span>Phân vai</span>
