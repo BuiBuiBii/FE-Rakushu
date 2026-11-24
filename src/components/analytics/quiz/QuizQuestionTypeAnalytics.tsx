@@ -18,10 +18,6 @@ import {
   QuestionTypeSummary,
   QuestionTypeWordEvidence,
 } from "@/types/quiz-evidence";
-import {
-  MOCK_QUESTION_TYPES_OVERVIEW,
-  MOCK_EVIDENCE_WORDS_BY_TYPE,
-} from "@/mocks/quiz-evidence.mock";
 import { QuizEvidenceWordTable } from "./QuizEvidenceWordTable";
 import { cn } from "@/lib/utils";
 
@@ -36,13 +32,15 @@ const QUESTION_TYPE_ICON_MAP: Record<string, React.ComponentType<{ className?: s
 };
 
 interface QuizQuestionTypeAnalyticsProps {
-  typesOverview?: QuestionTypeSummary[];
-  wordsByType?: Record<string, QuestionTypeWordEvidence[]>;
+  typesOverview: QuestionTypeSummary[];
+  wordsByType: Record<string, QuestionTypeWordEvidence[]>;
+  initialTypeCode?: string | null;
 }
 
 export function QuizQuestionTypeAnalytics({
-  typesOverview = MOCK_QUESTION_TYPES_OVERVIEW,
-  wordsByType = MOCK_EVIDENCE_WORDS_BY_TYPE,
+  typesOverview,
+  wordsByType,
+  initialTypeCode,
 }: QuizQuestionTypeAnalyticsProps) {
   // Tìm dạng câu hỏi yếu nhất để chọn mặc định khi mới vào trang
   const weakestType = useMemo(() => {
@@ -51,10 +49,16 @@ export function QuizQuestionTypeAnalytics({
     return [...typesOverview].sort((a, b) => a.accuracyRate - b.accuracyRate)[0];
   }, [typesOverview]);
 
-  // State dạng câu hỏi đang được chọn (mặc định dạng yếu nhất)
-  const [selectedTypeCode, setSelectedTypeCode] = useState<string>(
-    weakestType?.code || "AUDIO_DICTATION"
-  );
+  // State dạng câu hỏi đang được chọn (ưu tiên query param ?type= hoặc dạng yếu nhất)
+  const [selectedTypeCode, setSelectedTypeCode] = useState<string>(() => {
+    if (
+      initialTypeCode &&
+      typesOverview.some((t) => t.code.toUpperCase() === initialTypeCode.toUpperCase())
+    ) {
+      return initialTypeCode.toUpperCase();
+    }
+    return weakestType?.code || typesOverview[0]?.code || "WORD_TO_MEANING";
+  });
 
   // Tìm index (1-based) và thông tin của dạng đang chọn
   const activeIndex = useMemo(() => {
@@ -81,6 +85,14 @@ export function QuizQuestionTypeAnalytics({
   // 🟡 Trung bình (70 - 79.9%) - Vàng cam
   // 🔴 Yếu (< 70% hoặc dạng yếu nhất) - Đỏ hồng
   const getStatusBadge = (item: QuestionTypeSummary) => {
+    if (item.totalAnswered === 0) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-2xs">
+          <span>⚪</span>
+          <span>Chưa luyện</span>
+        </span>
+      );
+    }
     if (item.isWeakest || item.accuracyRate < 70) {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-900 shadow-2xs">

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import toast, { Toaster } from "react-hot-toast";
 import {
   Home,
@@ -175,7 +175,16 @@ function renderSessionStatusBadge(status?: string | null) {
 
 export default function CuratorShadowingDetailPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const sessionId = String(params?.sessionId || "");
+  const requestedAttemptId = searchParams?.get("attemptId") || null;
+  const rawReturnTo = searchParams?.get("returnTo") || null;
+  const safeReturnTo =
+    rawReturnTo &&
+    rawReturnTo.startsWith("/curator/") &&
+    !rawReturnTo.startsWith("//")
+      ? rawReturnTo
+      : null;
 
   const [session, setSession] = useState<ShadowingSessionDto | null>(null);
   const [members, setMembers] = useState<ShadowingSessionMemberDto[]>([]);
@@ -221,6 +230,7 @@ export default function CuratorShadowingDetailPage() {
   >({});
   const [isSubmittingReeval, setIsSubmittingReeval] = useState(false);
   const [reevalError, setReevalError] = useState<string | null>(null);
+  const [justReevaluated, setJustReevaluated] = useState(false);
 
   const fetchSessionAndAttempts = useCallback(
     async (silent = false) => {
@@ -285,6 +295,12 @@ export default function CuratorShadowingDetailPage() {
             if (prev && nextAttempts.some((a) => isSameId(a.id, prev))) {
               return prev;
             }
+            if (requestedAttemptId) {
+              const matched = nextAttempts.find((a) =>
+                isSameId(a.id, requestedAttemptId)
+              );
+              if (matched) return matched.id;
+            }
             return nextAttempts[0]?.id || null;
           });
         } else {
@@ -313,7 +329,7 @@ export default function CuratorShadowingDetailPage() {
         setIsLoadingSession(false);
       }
     },
-    [sessionId]
+    [sessionId, requestedAttemptId]
   );
 
   useEffect(() => {
@@ -612,9 +628,16 @@ export default function CuratorShadowingDetailPage() {
       });
     }
 
-    if (detailsPayload.length === 0 && !reevalOverallFeedback.trim()) {
+    if (!reevalOverallFeedback.trim()) {
+      const msg = "Vui lòng nhập nhận xét tổng quan trước khi lưu đánh giá lại.";
+      setReevalError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (detailsPayload.length === 0) {
       const msg =
-        "Vui lòng nhập nhận xét tổng quan hoặc chọn chỉnh sửa ít nhất 1 câu.";
+        "Vui lòng chọn chỉnh sửa ít nhất 1 câu thoại (điểm & nhận xét) trước khi lưu đánh giá lại.";
       setReevalError(msg);
       toast.error(msg);
       return;
@@ -626,13 +649,14 @@ export default function CuratorShadowingDetailPage() {
         sessionId,
         selectedAttemptId,
         {
-          overallFeedback: reevalOverallFeedback.trim() || null,
-          details: detailsPayload.length > 0 ? detailsPayload : null,
+          overallFeedback: reevalOverallFeedback.trim(),
+          details: detailsPayload,
         }
       );
 
       toast.success("Đã tạo đánh giá lại (Curator) thành công!");
       setIsReevaluating(false);
+      setJustReevaluated(true);
       setSelectedAssessmentId(null);
       await Promise.all([fetchAttemptDetail(), fetchSessionAndAttempts(true)]);
     } catch (err) {
@@ -710,6 +734,45 @@ export default function CuratorShadowingDetailPage() {
   return (
     <div className="space-y-4 pb-10">
       <Toaster position="top-right" />
+      {safeReturnTo && (
+        <div
+          className={cn(
+            "rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3",
+            justReevaluated
+              ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/20 border-[#5B8267]/35"
+              : "bg-white dark:bg-[#151f28] border-slate-200 dark:border-slate-800"
+          )}
+        >
+          <div className="flex items-center gap-2 text-xs">
+            {justReevaluated ? (
+              <CheckCircle2 className="w-4 h-4 text-[#476852] dark:text-[#84b291] shrink-0" />
+            ) : (
+              <ArrowLeft className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+            )}
+            <span className="font-semibold text-slate-800 dark:text-slate-100">
+              {justReevaluated
+                ? "Đã lưu đánh giá lại (CuratorReevaluation). Quay lại vé báo cáo để đánh dấu Đã xử lý."
+                : "Bạn đang mở phòng Shadowing từ vé báo cáo Curation."}
+            </span>
+          </div>
+          <Link
+            href={safeReturnTo}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors",
+              justReevaluated
+                ? "bg-[#5B8267] hover:bg-[#476952] text-white shadow-xs"
+                : "border border-[#5B8267]/35 bg-[#5B8267]/10 hover:bg-[#5B8267]/18 text-[#395342] dark:text-[#84b291]"
+            )}
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>
+              {justReevaluated
+                ? "Quay lại Báo cáo để đánh dấu Đã xử lý"
+                : "Quay lại Báo cáo Curation"}
+            </span>
+          </Link>
+        </div>
+      )}
       {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -1142,7 +1205,7 @@ export default function CuratorShadowingDetailPage() {
 
                               <div className="space-y-1.5">
                                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                                  Nhận xét tổng quan
+                                  Nhận xét tổng quan <span className="text-rose-500">*</span>
                                 </label>
                                 <textarea
                                   rows={3}

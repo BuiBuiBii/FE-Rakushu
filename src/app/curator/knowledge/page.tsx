@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { OovTabContent } from "@/components/curator/oov-tab-content";
 import { DictionaryTabContent } from "@/components/curator/dictionary-tab-content";
+import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
 
 // ─── KPI types ────────────────────────────────────────────────────────────────
 interface KnowledgeKpis {
@@ -118,7 +119,7 @@ function KnowledgeContent() {
 
   // Cross-tab sync: promote OOV candidate to Dictionary
   const handlePromoteToDictionary = useCallback((count = 1) => {
-    setLiveDictionaryTotal((prev) => (prev ?? (kpis?.dictionaryTotal ?? 15240)) + count);
+    setLiveDictionaryTotal((prev) => (prev ?? (kpis?.dictionaryTotal ?? 0)) + count);
   }, [kpis?.dictionaryTotal]);
 
   // Fallback if invalid tabParam
@@ -139,18 +140,29 @@ function KnowledgeContent() {
   }, [activeTab]);
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      setKpis({
-        oovPending: 28,
-        oovUrgent: 5,
-        dictionaryTotal: 15240,
-        reportsPending: 14,
-        ftsLatencyMs: 145,
-        ftsSynced: true,
+    let mounted = true;
+    curatorAnalyticsApi
+      .getSummary()
+      .then((summary) => {
+        if (!mounted) return;
+        setKpis({
+          oovPending: summary.knowledge.pendingOovUnitsCount,
+          oovUrgent: summary.knowledge.pendingUnitsCount,
+          dictionaryTotal: summary.knowledge.activeUnitsCount,
+          reportsPending: summary.reports.pendingCount + summary.reports.inReviewCount,
+          ftsLatencyMs: 0,
+          ftsSynced: true,
+        });
+      })
+      .catch((err) => {
+        console.error("Lỗi khi tải thống kê kho tri thức:", err);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
       });
-      setLoading(false);
-    }, 600);
-    return () => clearTimeout(t);
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   // Simulate tab content loading on tab switch
@@ -209,8 +221,8 @@ function KnowledgeContent() {
               const Icon = tab.icon;
               const badgeCount =
                 tab.id === "oov"
-                  ? (liveOovPending ?? kpis?.oovPending ?? 28)
-                  : (liveDictionaryTotal ?? kpis?.dictionaryTotal ?? 15240);
+                  ? (liveOovPending ?? kpis?.oovPending ?? 0)
+                  : (liveDictionaryTotal ?? kpis?.dictionaryTotal ?? 0);
 
               return (
                 <button

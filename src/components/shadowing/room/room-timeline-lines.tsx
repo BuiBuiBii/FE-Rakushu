@@ -11,7 +11,9 @@ import {
   Award,
   Sparkles,
   AlertCircle,
+  Flag,
 } from "lucide-react";
+import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 import { ShadowingRoleLineDto } from "@/types/shadowing";
 import {
   ShadowingSessionMemberDto,
@@ -89,6 +91,8 @@ export function RoomTimelineLines({
     onFilterModeChange?.(mode);
   };
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
+  const [isReevalModalOpen, setIsReevalModalOpen] = useState(false);
+  const [reevalRequestedAttemptIds, setReevalRequestedAttemptIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setSelectedLineId(null);
@@ -423,6 +427,26 @@ export function RoomTimelineLines({
                       {focusedStatusBadge.label}
                     </span>
                   )}
+
+                  {isMemberMine(focusedMember) &&
+                    focusedEntry?.attemptId &&
+                    focusedAssessments.length > 0 &&
+                    !focusedAssessments.some((a) => a.type === "CuratorReevaluation") &&
+                    (reevalRequestedAttemptIds[focusedEntry.attemptId] ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                        <Flag className="w-3 h-3" />
+                        <span>Đã gửi yêu cầu chấm lại</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setIsReevalModalOpen(true)}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#E8A33D]/14 hover:bg-[#E8A33D]/25 text-amber-800 dark:text-amber-300 border border-[#E8A33D]/35 transition-colors cursor-pointer"
+                      >
+                        <Flag className="w-3 h-3" />
+                        <span>Yêu cầu chấm lại</span>
+                      </button>
+                    ))}
                 </div>
 
                 {focusedEntry?.loading && (
@@ -734,8 +758,35 @@ export function RoomTimelineLines({
     </div>
   );
 
+  const reevalModal =
+    focusedMember && isMemberMine(focusedMember) && focusedEntry?.attemptId ? (
+      <LearnerReportModal
+        isOpen={isReevalModalOpen}
+        onClose={() => setIsReevalModalOpen(false)}
+        targetType="shadowing_attempt"
+        shadowingAttempt={{
+          attemptId: focusedEntry.attemptId,
+          sessionId: focusedEntry.data?.attempt?.sessionId,
+          materialName: "Bài luyện Shadowing",
+          roleName: focusedMember.role?.speakerName ?? null,
+          overallScore: focusedLatestAsm?.overallScore ?? null,
+        }}
+        onSubmitSuccess={() => {
+          const aid = focusedEntry.attemptId;
+          if (aid) {
+            setReevalRequestedAttemptIds((prev) => ({ ...prev, [aid]: true }));
+          }
+        }}
+      />
+    ) : null;
+
   if (embedded) {
-    return content;
+    return (
+      <>
+        {content}
+        {reevalModal}
+      </>
+    );
   }
 
   return (
@@ -753,6 +804,7 @@ export function RoomTimelineLines({
       </div>
 
       {content}
+      {reevalModal}
     </div>
   );
 }

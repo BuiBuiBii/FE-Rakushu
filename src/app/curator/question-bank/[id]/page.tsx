@@ -45,6 +45,15 @@ export default function CuratorQuestionDetailPage() {
   const rawReturnTo = searchParams.get("returnTo");
   const safeReturnTo =
     rawReturnTo && rawReturnTo.startsWith("/curator/") ? rawReturnTo : null;
+  const returnToLabel = safeReturnTo
+    ? safeReturnTo.startsWith("/curator/question-bank")
+      ? "Quay lại Hàng đợi duyệt"
+      : safeReturnTo.startsWith("/curator/dashboard/high-error-questions")
+      ? "Quay lại Câu hỏi hay sai"
+      : safeReturnTo.startsWith("/curator/dashboard")
+      ? "Quay lại Dashboard"
+      : "Quay lại Báo cáo"
+    : "Quay lại ngân hàng câu hỏi";
 
   const [question, setQuestion] = useState<BankQuestionDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -378,9 +387,7 @@ export default function CuratorQuestionDetailPage() {
           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>
-            {safeReturnTo ? "Quay lại Báo cáo" : "Quay lại ngân hàng câu hỏi"}
-          </span>
+          <span>{returnToLabel}</span>
         </Link>
       </div>
     );
@@ -403,7 +410,7 @@ export default function CuratorQuestionDetailPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-[#5B8267]" />
-              <span>Quay lại Báo cáo</span>
+              <span>{returnToLabel}</span>
             </Link>
           )}
           <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">

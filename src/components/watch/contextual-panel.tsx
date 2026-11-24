@@ -34,6 +34,7 @@ interface LearnerCharacterSpeaker {
 
 interface ContextualPanelProps {
   videoId?: string;
+  isCurated?: boolean;
   subtitles: SubtitleItem[];
   activeSubtitleId: string;
   currentTime?: number;
@@ -58,6 +59,7 @@ interface ContextualPanelProps {
 
 export function ContextualPanel({
   videoId,
+  isCurated,
   subtitles,
   activeSubtitleId,
   currentTime,
@@ -82,6 +84,7 @@ export function ContextualPanel({
     sentenceJp?: string;
     subtitleVn?: string;
     timestampStr?: string;
+    speaker?: SubtitleItem["speaker"];
   } | null>(null);
 
   // Trạng thái phát lại câu 1 lần (tự động reset sau 1 giây, không lặp riết)
@@ -686,6 +689,7 @@ export function ContextualPanel({
                           sentenceJp: activeSub?.japanese,
                           subtitleVn: activeSub?.vietnamese,
                           timestampStr: tStr,
+                          speaker: activeSub?.speaker,
                         });
                       }}
                       className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
@@ -1224,6 +1228,7 @@ export function ContextualPanel({
                                 sentenceJp: sub.japanese,
                                 subtitleVn: sub.vietnamese,
                                 timestampStr: tStr,
+                                speaker: sub.speaker,
                               });
                             }}
                             className={cn(
@@ -1335,10 +1340,14 @@ export function ContextualPanel({
           isOpen={!!reportingUnit}
           onClose={() => setReportingUnit(null)}
           targetType={reportingUnit.id ? "learning_unit" : "video"}
+          videoId={videoId}
+          isCurated={isCurated}
           timestampStr={reportingUnit.timestampStr}
           segmentId={reportingUnit.segmentId}
           sentenceJp={reportingUnit.sentenceJp}
           subtitleVn={reportingUnit.subtitleVn}
+          speaker={reportingUnit.speaker}
+          availableSpeakers={charactersWithCounts}
           learningUnit={
             reportingUnit.id
               ? {

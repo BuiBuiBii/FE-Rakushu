@@ -19,13 +19,13 @@ import {
   CartesianGrid,
   Tooltip as RechartsTooltip,
 } from "recharts";
-import { CuratorReportsAnalytics } from "@/types/curator-dashboard";
-import { CuratorReportSummaryDto } from "@/types/curation";
+import { CuratorReportsAnalyticsDto } from "@/types/curator-dashboard";
+import { formatCategoryVietnamese } from "@/lib/curation-helpers";
 import { cn } from "@/lib/utils";
 
 interface ReportAnalyticsSectionProps {
-  analytics: CuratorReportsAnalytics;
-  reports: CuratorReportSummaryDto[];
+  analytics: CuratorReportsAnalyticsDto;
+  periodDays: number;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -34,6 +34,9 @@ const CATEGORY_LABELS: Record<string, string> = {
   WrongAnswerKey: "Lỗi câu hỏi Quiz",
   AudioVideoSync: "Lệch âm thanh",
   IncorrectMatching: "Gán sai ngữ cảnh",
+  Oov: "Từ mới (OOV)",
+  WrongSpeaker: "Gắn sai nhân vật",
+  ShadowingReevaluation: "Đánh giá lại Shadowing",
   GrammarError: "Lỗi ngữ pháp",
   Typo: "Lỗi chính tả",
   Other: "Lỗi khác",
@@ -46,9 +49,22 @@ const STATUS_LABELS: Record<string, string> = {
   Dismissed: "Bỏ qua",
 };
 
+const TARGET_TYPE_LABELS: Record<string, string> = {
+  TranscriptSegment: "Câu thoại",
+  LearningUnit: "Đơn vị học",
+  BankQuestion: "Câu hỏi Quiz",
+  ShadowingAttempt: "Luyện Shadowing",
+};
+
+function formatAgeLabel(ageHours: number): string {
+  if (ageHours < 1) return "< 1h";
+  if (ageHours < 24) return `${Math.round(ageHours)}h trước`;
+  return `${Math.floor(ageHours / 24)} ngày trước`;
+}
+
 export function ReportAnalyticsSection({
   analytics,
-  reports = [],
+  periodDays,
 }: ReportAnalyticsSectionProps) {
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
@@ -56,69 +72,17 @@ export function ReportAnalyticsSection({
     setIsMounted(true);
   }, []);
 
-  const safeReports = useMemo(() => {
-    return Array.isArray(reports) ? reports : [];
-  }, [reports]);
-
-  // Top 3 khiếu nại trong ngày (ưu tiên Chờ duyệt / Đang xem và lượt khiếu nại nhiều nhất)
-  const topReports = useMemo(() => {
-    const statusPriority: Record<string, number> = { Pending: 3, InReview: 2, Resolved: 1, Dismissed: 0 };
-    return [...safeReports]
-      .sort((a, b) => {
-        const pDiff = (statusPriority[b.status] ?? 0) - (statusPriority[a.status] ?? 0);
-        if (pDiff !== 0) return pDiff;
-        return (b.reportCount ?? 1) - (a.reportCount ?? 1);
-      })
-      .slice(0, 3);
-  }, [safeReports]);
-
-  // Tính toán dữ liệu xu hướng theo 7 ngày gần nhất từ các bản ghi thực tế
   const dailyTrendData = useMemo(() => {
-    const days: Array<{
-      date: string;
-      fullDate: string;
-      newCount: number;
-      resolvedCount: number;
-    }> = [];
+    return (analytics.dailyTrend ?? []).map((point) => ({
+      date: point.label,
+      fullDate: point.date,
+      newCount: point.createdCount,
+      resolvedCount: point.resolvedCount,
+    }));
+  }, [analytics.dailyTrend]);
 
-    const now = new Date();
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split("T")[0];
-      const displayLabel = `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1).toString().padStart(2, "0")}`;
-
-      days.push({
-        date: displayLabel,
-        fullDate: dateStr,
-        newCount: 0,
-        resolvedCount: 0,
-      });
-    }
-
-    for (const r of safeReports) {
-      if (r.createdAt) {
-        const createdDate = new Date(r.createdAt).toISOString().split("T")[0];
-        const match = days.find((item) => item.fullDate === createdDate);
-        if (match) {
-          match.newCount++;
-        }
-      }
-
-      if (r.status === "Resolved" && (r.resolvedAt || (r as any).updatedAt)) {
-        const resolvedDate = new Date(r.resolvedAt || (r as any).updatedAt).toISOString().split("T")[0];
-        const match = days.find((item) => item.fullDate === resolvedDate);
-        if (match) {
-          match.resolvedCount++;
-        }
-      }
-    }
-
-    return days;
-  }, [safeReports]);
-
-  // Tìm giá trị max để scale trục Y hợp lý
   const maxVal = useMemo(() => {
+    if (dailyTrendData.length === 0) return 5;
     const maxNumber = Math.max(
       ...dailyTrendData.map((d) => Math.max(d.newCount, d.resolvedCount)),
       3
@@ -126,53 +90,60 @@ export function ReportAnalyticsSection({
     return maxNumber < 5 ? 5 : maxNumber + 2;
   }, [dailyTrendData]);
 
+  const priorityReports = useMemo(() => {
+    return (analytics.priorityReports ?? []).slice(0, 4);
+  }, [analytics.priorityReports]);
+
+  const xAxisInterval = periodDays <= 7 ? 0 : periodDays <= 30 ? 4 : 14;
+
   return (
     <div className="space-y-2.5">
-      {/* ── Tiêu đề Phần: Báo cáo lỗi từ học viên ── */}
+      {/* Tiêu đề Phần: Báo cáo lỗi từ học viên */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-0.5">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold shrink-0">
             <MessageSquareQuote className="w-4.5 h-4.5" />
           </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Báo cáo lỗi từ học viên
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Theo dõi tiến độ tiếp nhận và xử lý các khiếu nại phát sinh từ người học
-            </p>
-          </div>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            Báo cáo lỗi từ học viên
+          </h2>
         </div>
       </div>
 
-      {/* ── 2 THẺ TÁCH RỜI: TRÁI 60% (lg:col-span-6) + PHẢI 40% (lg:col-span-4) ── */}
+      {/* 2 THẺ TÁCH RỜI: TRÁI 60% + PHẢI 40% */}
       <div className="grid grid-cols-1 lg:grid-cols-10 gap-3.5 sm:gap-4 items-stretch">
-        {/* ========================================================================= */}
-        {/* THẺ TRÁI (TỶ LỆ 6/10 = 60%): BẢNG TỔNG QUAN & BIỂU ĐỒ XU HƯỚNG THEO NGÀY  */}
-        {/* ========================================================================= */}
+        {/* THẺ TRÁI (60%): TỔNG QUAN & BIỂU ĐỒ XU HƯỚNG THEO NGÀY */}
         <section className="lg:col-span-6 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-4">
           <div className="space-y-4">
-            {/* Header Thẻ Trái */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex-wrap">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                   Tổng quan xử lý báo cáo
                 </h3>
               </div>
-              <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-full">
-                Tổng: {analytics.totalReports} báo cáo
-              </span>
+              <div className="flex items-center gap-2">
+                {analytics.dismissedCount > 0 && (
+                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 px-2 py-0.5 rounded-full">
+                    Bỏ qua: {analytics.dismissedCount}
+                  </span>
+                )}
+                <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-full">
+                  Tổng: {analytics.totalReports} báo cáo
+                </span>
+              </div>
             </div>
 
-            {/* 1. Bốn chỉ số trạng thái & thời gian xử lý trực quan gọn gàng */}
+            {/* 1. Bốn chỉ số trạng thái & SLA */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã giải quyết</span>
                 <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400 block my-0.5">
                   {analytics.resolvedCount}
                 </span>
-                <span className="text-[11px] text-slate-400">hoàn tất</span>
+                <span className="text-[11px] text-slate-400">
+                  +{analytics.periodResolvedCount} trong {periodDays}n
+                </span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
@@ -188,7 +159,9 @@ export function ReportAnalyticsSection({
                 <span className="text-xl font-black font-mono text-rose-600 dark:text-rose-400 block my-0.5">
                   {analytics.pendingCount}
                 </span>
-                <span className="text-[11px] text-slate-400">chờ duyệt</span>
+                <span className="text-[11px] text-slate-400">
+                  +{analytics.periodNewCount} mới ({periodDays}n)
+                </span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
@@ -196,22 +169,23 @@ export function ReportAnalyticsSection({
                   Thời gian xử lý
                 </span>
                 <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
-                  {analytics.avgResolutionHours !== null ? `${analytics.avgResolutionHours}h` : "0.0h"}
+                  {analytics.avgResolutionHours !== null ? `${analytics.avgResolutionHours}h` : "—"}
                 </span>
-                <span className="text-[11px] text-slate-400">trung bình</span>
+                <span className="text-[11px] text-slate-400">
+                  TB {periodDays} ngày
+                </span>
               </div>
             </div>
 
-            {/* 2. BIỂU ĐỒ ĐƯỜNG / MIỀN XU HƯỚNG TIẾP NHẬN & XỬ LÝ THEO NGÀY */}
+            {/* 2. BIỂU ĐỒ XU HƯỚNG TIẾP NHẬN & XỬ LÝ THEO NGÀY */}
             <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    Xu hướng tiếp nhận & giải quyết theo ngày
+                    Xu hướng tiếp nhận &amp; giải quyết ({periodDays} ngày qua)
                   </span>
                 </div>
-                {/* Chú giải màu 2 đường */}
                 <div className="flex items-center gap-3 text-[11px]">
                   <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-medium">
                     <span className="w-2 h-2 rounded-full bg-rose-500" />
@@ -224,7 +198,6 @@ export function ReportAnalyticsSection({
                 </div>
               </div>
 
-              {/* Khung vẽ Recharts */}
               <div className="w-full h-44 sm:h-48 pt-1">
                 {isMounted ? (
                   <ResponsiveContainer width="100%" height="100%">
@@ -252,6 +225,7 @@ export function ReportAnalyticsSection({
 
                       <XAxis
                         dataKey="date"
+                        interval={xAxisInterval}
                         stroke="#94A3B8"
                         fontSize={10}
                         tickLine={false}
@@ -298,7 +272,6 @@ export function ReportAnalyticsSection({
                         }}
                       />
 
-                      {/* Miền và đường: Mới nhận (Đỏ rose) */}
                       <Area
                         type="monotone"
                         dataKey="newCount"
@@ -307,11 +280,10 @@ export function ReportAnalyticsSection({
                         strokeWidth={2}
                         fillOpacity={1}
                         fill="url(#colorNewReports)"
-                        dot={{ r: 2.5, fill: "#F43F5E", strokeWidth: 1, stroke: "#ffffff" }}
+                        dot={periodDays <= 14 ? { r: 2.5, fill: "#F43F5E", strokeWidth: 1, stroke: "#ffffff" } : false}
                         activeDot={{ r: 4.5, fill: "#F43F5E", stroke: "#ffffff", strokeWidth: 2 }}
                       />
 
-                      {/* Miền và đường: Đã xử lý (Xanh emerald) */}
                       <Area
                         type="monotone"
                         dataKey="resolvedCount"
@@ -320,7 +292,7 @@ export function ReportAnalyticsSection({
                         strokeWidth={2}
                         fillOpacity={1}
                         fill="url(#colorResolvedReports)"
-                        dot={{ r: 2.5, fill: "#10B981", strokeWidth: 1, stroke: "#ffffff" }}
+                        dot={periodDays <= 14 ? { r: 2.5, fill: "#10B981", strokeWidth: 1, stroke: "#ffffff" } : false}
                         activeDot={{ r: 4.5, fill: "#10B981", stroke: "#ffffff", strokeWidth: 2 }}
                       />
                     </AreaChart>
@@ -333,50 +305,49 @@ export function ReportAnalyticsSection({
           </div>
         </section>
 
-        {/* ========================================================================= */}
-        {/* THẺ PHẢI (TỶ LỆ 4/10 = 40%): TOP CÁC KHIẾU NẠI TRONG NGÀY                */}
-        {/* ========================================================================= */}
+        {/* THẺ PHẢI (40%): HÀNG ĐỢI KHIẾU NẠI CẦN XỬ LÝ */}
         <section className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
           <div className="space-y-3">
-            {/* Header Thẻ Phải */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  Khiếu nại trong ngày
+                  Khiếu nại cần xử lý
                 </h3>
               </div>
               <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                {topReports.length} khiếu nại
+                {analytics.pendingCount + analytics.inReviewCount} tồn đọng
               </span>
             </div>
 
-            {/* Danh sách top khiếu nại dạng thẻ con compact */}
-            {topReports.length === 0 ? (
+            {priorityReports.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center text-center p-3">
-                <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-2">
+                <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-2">
                   <Inbox className="w-4.5 h-4.5" />
                 </div>
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
-                  Chưa có báo cáo nào trong hệ thống
+                  Không có khiếu nại tồn đọng
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Hòm thư báo cáo hiện đang trống, chưa có khiếu nại phát sinh.
+                  Tất cả báo cáo lỗi từ học viên đã được tiếp nhận và xử lý.
                 </p>
               </div>
             ) : (
               <div className="space-y-2.5">
-                {topReports.map((r) => {
-                  const label = CATEGORY_LABELS[r.category] || r.category;
+                {priorityReports.map((r) => {
+                  const categoryLabel =
+                    CATEGORY_LABELS[r.category] ||
+                    formatCategoryVietnamese(r.category);
                   const isPending = r.status === "Pending";
                   const isInReview = r.status === "InReview";
-                  const isResolved = r.status === "Resolved";
-                  const displayId = r.id || (r as any).reportId || "N/A";
                   const statusLabel = STATUS_LABELS[r.status] || r.status;
+                  const targetTypeLabel = TARGET_TYPE_LABELS[r.targetType] || r.targetType;
+                  const previewText =
+                    r.targetPreview || r.latestFeedback || `${targetTypeLabel} • #${r.targetId.substring(0, 8)}`;
 
                   return (
                     <div
-                      key={displayId}
+                      key={r.id}
                       className={cn(
                         "rounded-xl border p-3 transition-all text-xs flex flex-col justify-between gap-2",
                         isPending
@@ -386,27 +357,27 @@ export function ReportAnalyticsSection({
                           : "bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70"
                       )}
                     >
-                      {/* Dòng 1: Mã vé + Trạng thái badge + Nút xử lý */}
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="font-mono text-[10px] text-slate-400 bg-white dark:bg-[#151f28] px-1.5 py-0.5 rounded border border-slate-200/60 dark:border-slate-800/60">
-                            #{displayId.substring(0, 8)}
+                            #{r.id.substring(0, 8)}
                           </span>
                           <span
                             className={cn(
-                              "px-2 py-0.5 rounded-full text-[10px] font-bold",
+                              "px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0",
                               isPending && "bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400 border border-rose-200/70",
-                              isInReview && "bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 border border-sky-200/70",
-                              isResolved && "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200/70",
-                              !isPending && !isInReview && !isResolved && "bg-slate-100 text-slate-600 dark:bg-slate-800"
+                              isInReview && "bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 border border-sky-200/70"
                             )}
                           >
                             {statusLabel}
                           </span>
+                          <span className="text-[10px] text-slate-400 truncate">
+                            {formatAgeLabel(r.ageHours)}
+                          </span>
                         </div>
 
                         <Link
-                          href={`/curator/reports?id=${displayId}`}
+                          href={`/curator/reports?reportId=${r.id}`}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
                           <span>Xử lý</span>
@@ -414,13 +385,17 @@ export function ReportAnalyticsSection({
                         </Link>
                       </div>
 
-                      {/* Dòng 2: Loại lỗi & Tên mục tiêu (đã bỏ • BankQuestion/entity model) */}
                       <div className="space-y-0.5">
-                        <span className="font-bold text-slate-800 dark:text-slate-200 text-xs block truncate">
-                          {label}
-                        </span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-800 dark:text-slate-200 text-xs truncate">
+                            {categoryLabel}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                            {targetTypeLabel} • {r.reportCount} lượt
+                          </span>
+                        </div>
                         <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
-                          {r.targetTitle || "Không có tiêu đề mục tiêu"}
+                          {previewText}
                         </p>
                       </div>
                     </div>
@@ -430,7 +405,6 @@ export function ReportAnalyticsSection({
             )}
           </div>
 
-          {/* Nút Mở hòm thư báo cáo chuyển xuống cuối thẻ bên phải */}
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
             <Link
               href="/curator/reports"

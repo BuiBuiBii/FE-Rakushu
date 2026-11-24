@@ -1,19 +1,18 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
+  Clock,
   BookOpen,
+  Loader2,
   X,
   ArrowRight,
 } from "lucide-react";
-import {
-  KnowledgeUnitType,
-} from "@/types/learner-analytics";
-import {
-  LEARNER_REAL_SAVED_WORDS,
-} from "@/data/learner-knowledge-words";
+import { srsApi } from "@/api/srs.api";
+import { KnowledgeUnitType } from "@/types/learner-analytics";
+import { SrsItemDto } from "@/types/srs-api";
 
 interface KnowledgeItemsShowcaseCardProps {
   selectedLevel: string | "ALL";
@@ -36,37 +35,64 @@ const TYPE_NAMES: Record<KnowledgeUnitType, string> = {
 export function KnowledgeItemsShowcaseCard({
   selectedLevel,
   selectedType,
+  selectedMastery = "ALL",
   onSelectLevel,
   onSelectType,
   onResetFilters,
 }: KnowledgeItemsShowcaseCardProps) {
-  // Lọc và sắp xếp theo top từ thành thạo cao nhất (intervalDays giảm dần)
-  const top5Items = useMemo(() => {
-    const list = LEARNER_REAL_SAVED_WORDS.filter((item) => {
-      // 1. Lọc theo cấp độ
-      if (selectedLevel !== "ALL" && item.levelCode !== selectedLevel) {
-        return false;
-      }
-      // 2. Lọc theo loại kiến thức
-      if (selectedType !== "ALL" && item.knowledgeType !== selectedType) {
-        return false;
-      }
-      return true;
-    });
+  const [top5Items, setTop5Items] = useState<SrsItemDto[]>([]);
+  const [isLoadingItems, setIsLoadingItems] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-    // Sắp xếp ưu tiên độ thành thạo cao nhất
-    const sorted = [...list].sort((a, b) => {
-      if (b.intervalDays !== a.intervalDays) {
-        return b.intervalDays - a.intervalDays;
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadTopItems() {
+      setIsLoadingItems(true);
+      setLoadError(null);
+      try {
+        const items = await srsApi.getSavedItems({
+          filter: "all",
+          level: selectedLevel !== "ALL" ? selectedLevel : undefined,
+          knowledgeType: selectedType !== "ALL" ? selectedType : undefined,
+          status:
+            selectedMastery === "MASTERED"
+              ? "Mastered"
+              : selectedMastery === "LEARNING"
+              ? "Saved"
+              : undefined,
+          sortBy: "interval",
+          sortOrder: "desc",
+          page: 1,
+          pageSize: 5,
+        });
+
+        if (!cancelled) {
+          setTop5Items(items.slice(0, 5));
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Failed to fetch top saved knowledge items:", err);
+          setTop5Items([]);
+          setLoadError("Không thể tải danh sách thẻ kiến thức.");
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingItems(false);
+        }
       }
-      return b.repetitions - a.repetitions;
-    });
+    }
 
-    // Lấy đúng top 5 thẻ thành thạo
-    return sorted.slice(0, 5);
-  }, [selectedLevel, selectedType]);
+    loadTopItems();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedLevel, selectedType, selectedMastery]);
 
-  const hasFilter = selectedLevel !== "ALL" || selectedType !== "ALL";
+  const hasFilter =
+    selectedLevel !== "ALL" ||
+    selectedType !== "ALL" ||
+    selectedMastery !== "ALL";
 
   return (
     <section className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 flex flex-col justify-between gap-3.5 h-full">
@@ -103,76 +129,115 @@ export function KnowledgeItemsShowcaseCard({
 
       {/* Top 5 Cards Container - cố định chiều cao 62px mỗi thẻ để dù còn 4, 3 hay 2 thẻ cũng không bị phình to */}
       <div className="flex-1 flex flex-col gap-2 min-h-0 justify-start">
-        {top5Items.length === 0 ? (
+        {isLoadingItems ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-2 rounded-xl bg-slate-50/50 dark:bg-slate-900/30 border border-slate-200/70 dark:border-slate-800">
+            <Loader2 className="w-6 h-6 text-[#5B8267] animate-spin" />
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Đang tải dữ liệu thẻ kiến thức...
+            </p>
+          </div>
+        ) : loadError ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-2 rounded-xl bg-rose-50/40 dark:bg-rose-950/20 border border-dashed border-rose-200 dark:border-rose-800/60">
+            <BookOpen className="w-7 h-7 text-rose-400" />
+            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {loadError}
+            </p>
+          </div>
+        ) : top5Items.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-2 rounded-xl bg-slate-50/50 dark:bg-slate-900/30 border border-dashed border-slate-200 dark:border-slate-800">
             <BookOpen className="w-8 h-8 text-slate-300 dark:text-slate-600" />
             <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
               Chưa có đơn vị kiến thức nào ở danh mục này
             </p>
-            <button
-              type="button"
-              onClick={onResetFilters}
-              className="text-[11px] font-bold text-[#5B8267] dark:text-emerald-400 hover:underline"
-            >
-              Xem tất cả cấp độ
-            </button>
+            {hasFilter && (
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="text-[11px] font-bold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer"
+              >
+                Xem tất cả cấp độ
+              </button>
+            )}
           </div>
         ) : (
-          top5Items.map((item, idx) => (
-            <div
-              key={item.id}
-              className="h-[62px] shrink-0 px-3 py-2 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 hover:border-[#5B8267]/40 dark:hover:border-[#5B8267]/50 transition-colors flex items-center justify-between gap-3 group"
-            >
-              {/* Rank & Word info */}
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10.5px] font-extrabold shrink-0 ${
-                    idx === 0
-                      ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
-                      : idx === 1
-                      ? "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
-                      : idx === 2
-                      ? "bg-amber-700/15 text-amber-800 dark:text-amber-400"
-                      : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                  }`}
-                >
-                  {idx + 1}
-                </span>
+          top5Items.map((item, idx) => {
+            const intervalDays = item.intervalDays ?? 0;
+            const isMastered = intervalDays >= 21;
+            const typeLabel = item.knowledgeType
+              ? TYPE_NAMES[item.knowledgeType as KnowledgeUnitType] || item.knowledgeType
+              : "Kiến thức";
 
-                <div className="min-w-0">
-                  <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span className="text-sm font-bold text-[#2D3436] dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors leading-tight">
-                      {item.expression}
-                    </span>
-                    {item.reading && item.reading !== item.expression && (
-                      <span className="text-xs font-medium text-slate-400 font-sans leading-tight">
-                        「{item.reading}」
+            return (
+              <Link
+                key={item.id}
+                href={`/srs/detail/${item.id}`}
+                className="h-[62px] shrink-0 px-3 py-2 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 hover:border-[#5B8267]/40 dark:hover:border-[#5B8267]/50 transition-colors flex items-center justify-between gap-3 group"
+              >
+                {/* Rank & Word info */}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10.5px] font-extrabold shrink-0 ${
+                      idx === 0
+                        ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                        : idx === 1
+                        ? "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                        : idx === 2
+                        ? "bg-amber-700/15 text-amber-800 dark:text-amber-400"
+                        : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+
+                  <div className="min-w-0">
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      <span className="text-sm font-bold text-[#2D3436] dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors leading-tight">
+                        {item.expression}
+                      </span>
+                      {item.reading && item.reading !== item.expression && (
+                        <span className="text-xs font-medium text-slate-400 font-sans leading-tight">
+                          「{item.reading}」
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11.5px] text-slate-600 dark:text-slate-300 line-clamp-1 mt-0.5">
+                      {item.meaning}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Badges & SRS Retention */}
+                <div className="flex flex-col items-end gap-1 shrink-0 tabular-nums">
+                  <div className="flex items-center gap-1">
+                    {item.jlptLevel && (
+                      <span className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        {item.jlptLevel}
                       </span>
                     )}
+                    <span className="px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400">
+                      {typeLabel}
+                    </span>
                   </div>
-                  <p className="text-[11.5px] text-slate-600 dark:text-slate-300 line-clamp-1 mt-0.5">
-                    {item.meaning}
-                  </p>
-                </div>
-              </div>
-
-              {/* Badges & SRS Retention */}
-              <div className="flex flex-col items-end gap-1 shrink-0 tabular-nums">
-                <div className="flex items-center gap-1">
-                  <span className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                    {item.levelCode}
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10.5px] font-bold ${
+                      isMastered
+                        ? "text-[#5B8267] dark:text-emerald-400"
+                        : "text-amber-600 dark:text-amber-400"
+                    }`}
+                  >
+                    {isMastered ? (
+                      <CheckCircle2 className="w-3 h-3 shrink-0" />
+                    ) : (
+                      <Clock className="w-3 h-3 shrink-0" />
+                    )}
+                    <span>
+                      {isMastered ? "Thành thạo" : intervalDays >= 7 ? "Mới quen" : "Đang ôn"} · {intervalDays}d
+                    </span>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400">
-                    {TYPE_NAMES[item.knowledgeType] || item.knowledgeType}
-                  </span>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#5B8267] dark:text-emerald-400">
-                  <CheckCircle2 className="w-3 h-3 shrink-0" />
-                  <span>Thành thạo · {item.intervalDays}d</span>
-                </span>
-              </div>
-            </div>
-          ))
+              </Link>
+            );
+          })
         )}
       </div>
 

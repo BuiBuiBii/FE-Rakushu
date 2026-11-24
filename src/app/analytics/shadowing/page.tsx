@@ -40,10 +40,9 @@ export default function ShadowingAnalyticsPage() {
       setError(null);
 
       try {
-        const response = await shadowingAnalyticsService.getShadowingAnalytics(
-          selectedPeriod,
-          false
-        );
+        const response = await shadowingAnalyticsService.getShadowingAnalytics({
+          period: selectedPeriod,
+        });
         setData(response);
       } catch (err) {
         console.error("Failed to load shadowing analytics:", err);
@@ -63,7 +62,6 @@ export default function ShadowingAnalyticsPage() {
 
   const handlePeriodChange = (newPeriod: ShadowingAnalyticsPeriod) => {
     setPeriod(newPeriod);
-    fetchAnalytics(newPeriod, false);
   };
 
   // 1. LOADING STATE (SKELETON)

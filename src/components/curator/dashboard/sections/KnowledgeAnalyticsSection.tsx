@@ -21,22 +21,48 @@ import {
   Tooltip as RechartsTooltip,
   Cell,
 } from "recharts";
-import { CuratorKnowledgeAnalytics } from "@/types/curator-dashboard";
-import { KnowledgeCollectionDto } from "@/types/knowledge-collection";
+import { CuratorKnowledgeAnalyticsDto } from "@/types/curator-dashboard";
 import { cn } from "@/lib/utils";
 
 interface KnowledgeAnalyticsSectionProps {
-  analytics: CuratorKnowledgeAnalytics;
-  collections: KnowledgeCollectionDto[];
+  analytics: CuratorKnowledgeAnalyticsDto;
+  periodDays: number;
 }
 
-const COLLECTION_TYPE_LABELS: Record<string, string> = {
-  Mixed: "Hỗn hợp",
-  Word: "Từ vựng đơn",
-  Terminology: "Thuật ngữ",
-  Collocation: "Cụm từ",
-  Grammar: "Ngữ pháp",
-  ProperNoun: "Danh từ riêng",
+const COLLECTION_TYPE_META: Record<
+  string,
+  { label: string; color: string; description: string }
+> = {
+  Mixed: {
+    label: "Hỗn hợp",
+    color: "#8B5CF6",
+    description: "Bao gồm cả từ đơn, cụm từ, ngữ pháp & thuật ngữ",
+  },
+  Word: {
+    label: "Từ đơn",
+    color: "#0284C7",
+    description: "Từ vựng đơn lẻ phân theo trình độ JLPT & chủ đề",
+  },
+  Terminology: {
+    label: "Thuật ngữ",
+    color: "#F59E0B",
+    description: "Thuật ngữ chuyên ngành IT, Kinh tế thương mại, Y khoa",
+  },
+  Collocation: {
+    label: "Cụm từ",
+    color: "#10B981",
+    description: "Các quán dụng ngữ, cụm từ cố định thường gặp",
+  },
+  Grammar: {
+    label: "Ngữ pháp",
+    color: "#5B8267",
+    description: "Mẫu câu liên kết và cấu trúc ngữ pháp",
+  },
+  ProperNoun: {
+    label: "Danh từ riêng",
+    color: "#EC4899",
+    description: "Tên riêng nhân vật, địa danh, tổ chức và thương hiệu",
+  },
 };
 
 const COLLECTION_SCOPE_LABELS: Record<string, string> = {
@@ -48,7 +74,7 @@ const COLLECTION_SCOPE_LABELS: Record<string, string> = {
 
 export function KnowledgeAnalyticsSection({
   analytics,
-  collections = [],
+  periodDays,
 }: KnowledgeAnalyticsSectionProps) {
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
@@ -56,65 +82,36 @@ export function KnowledgeAnalyticsSection({
     setIsMounted(true);
   }, []);
 
-  const safeCollections = useMemo(() => {
-    return Array.isArray(collections) ? collections : [];
-  }, [collections]);
-
-  // Lấy top 4 bộ sưu tập gần nhất hiển thị gọn gàng
   const topCollections = useMemo(() => {
-    return safeCollections.slice(0, 4);
-  }, [safeCollections]);
+    return (analytics.featuredCollections ?? []).slice(0, 4);
+  }, [analytics.featuredCollections]);
 
-  // Dữ liệu biểu đồ cột phân bổ theo Kiểu nội dung của bộ sưu tập
+  // All 6 KnowledgeCollectionType values (including ProperNoun) from BE aggregation
   const typeChartData = useMemo(() => {
-    const td = analytics.typeDistribution;
     const total = analytics.totalCollections || 1;
+    const dist = analytics.collectionTypeDistribution ?? [];
 
-    return [
-      {
-        name: "Hỗn hợp",
-        code: "Mixed",
-        count: td.mixedCount,
-        percent: Math.round((td.mixedCount / total) * 100),
-        color: "#8B5CF6", // Tím violet
-        description: "Bao gồm cả từ đơn, cụm từ, ngữ pháp & thuật ngữ",
-      },
-      {
-        name: "Từ vựng đơn",
-        code: "Word",
-        count: td.wordCount,
-        percent: Math.round((td.wordCount / total) * 100),
-        color: "#0284C7", // Xanh lam sky
-        description: "Từ vựng đơn lẻ phân theo trình độ JLPT & chủ đề",
-      },
-      {
-        name: "Thuật ngữ",
-        code: "Terminology",
-        count: td.terminologyCount,
-        percent: Math.round((td.terminologyCount / total) * 100),
-        color: "#F59E0B", // Vàng hổ phách
-        description: "Thuật ngữ chuyên ngành IT, Kinh tế thương mại, Y khoa",
-      },
-      {
-        name: "Cụm từ",
-        code: "Collocation",
-        count: td.collocationCount,
-        percent: Math.round((td.collocationCount / total) * 100),
-        color: "#10B981", // Xanh ngọc emerald
-        description: "Các quán dụng ngữ, cụm từ cố định thường gặp",
-      },
-      {
-        name: "Ngữ pháp",
-        code: "Grammar",
-        count: td.grammarCount,
-        percent: Math.round((td.grammarCount / total) * 100),
-        color: "#5B8267", // Xanh Matcha
-        description: "Mẫu câu liên kết và cấu trúc ngữ pháp",
-      },
-    ];
-  }, [analytics.typeDistribution, analytics.totalCollections]);
+    return dist.map((item) => {
+      const meta = COLLECTION_TYPE_META[item.collectionType] ?? {
+        label: item.collectionType,
+        color: "#64748B",
+        description: item.collectionType,
+      };
+      return {
+        name: meta.label,
+        code: item.collectionType,
+        count: item.totalCount,
+        activeCount: item.activeCount,
+        percent:
+          analytics.totalCollections > 0
+            ? Math.round((item.totalCount / total) * 100)
+            : 0,
+        color: meta.color,
+        description: meta.description,
+      };
+    });
+  }, [analytics.collectionTypeDistribution, analytics.totalCollections]);
 
-  // Tìm giá trị max để scale trục Y hợp lý
   const maxY = useMemo(() => {
     const m = Math.max(...typeChartData.map((d) => d.count), 3);
     return m < 5 ? 5 : m + 2;
@@ -122,32 +119,24 @@ export function KnowledgeAnalyticsSection({
 
   return (
     <div className="space-y-2.5">
-      {/* ── Tiêu đề Phần 4: Trung tâm Tri thức & Kho từ điển ── */}
+      {/* Tiêu đề Phần 4 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-0.5">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold shrink-0">
             <BookOpen className="w-4.5 h-4.5" />
           </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Trung tâm Tri thức & Kho từ điển
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Quản lý các bộ sưu tập tri thức tổng quan và kho từ điển chuyên ngành cho toàn bộ hệ thống
-            </p>
-          </div>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            Trung tâm Tri thức &amp; Kho từ điển
+          </h2>
         </div>
       </div>
 
-      {/* ── 2 THẺ TÁCH RỜI: TRÁI 60% (lg:col-span-6) + PHẢI 40% (lg:col-span-4) ── */}
+      {/* 2 THẺ TÁCH RỜI: TRÁI 60% + PHẢI 40% */}
       <div className="grid grid-cols-1 lg:grid-cols-10 gap-3.5 sm:gap-4 items-stretch">
-        {/* ========================================================================= */}
-        {/* THẺ TRÁI (TỶ LỆ 6/10 = 60%): BẢNG TỔNG QUAN & BIỂU ĐỒ CỘT PHÂN BỔ TRI THỨC */}
-        {/* ========================================================================= */}
+        {/* THẺ TRÁI (60%) */}
         <section className="lg:col-span-6 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-4">
           <div className="space-y-4">
-            {/* Header Thẻ Trái */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex-wrap">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
@@ -155,9 +144,9 @@ export function KnowledgeAnalyticsSection({
                 </h3>
               </div>
               <div className="flex items-center gap-2">
-                {analytics.isMockData && (
-                  <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/80 px-2 py-0.5 rounded-full">
-                    Dữ liệu mẫu test
+                {analytics.pendingOovUnitsCount > 0 && (
+                  <span className="text-[11px] font-mono font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900/40 px-2 py-0.5 rounded-full">
+                    OOV chờ duyệt: {analytics.pendingOovUnitsCount}
                   </span>
                 )}
                 <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-full">
@@ -166,36 +155,42 @@ export function KnowledgeAnalyticsSection({
               </div>
             </div>
 
-            {/* 1. Ba ô tóm tắt quy mô trực quan */}
+            {/* 1. Ba ô tóm tắt quy mô */}
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Tổng số bộ sưu tập</span>
                 <span className="text-xl font-black font-mono text-purple-600 dark:text-purple-400 block my-0.5">
                   {analytics.totalCollections}
                 </span>
-                <span className="text-[11px] text-slate-400">bộ tri thức & từ điển</span>
+                <span className="text-[11px] text-slate-400">
+                  {analytics.activeCollectionsCount} hoạt động • {analytics.inactiveCollectionsCount} tạm dừng
+                </span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đang hoạt động</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Mục từ điển hoạt động</span>
                 <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400 block my-0.5">
-                  {analytics.activeCollectionsCount}
+                  {analytics.activeUnitsCount}
                 </span>
-                <span className="text-[11px] text-slate-400">sẵn sàng tra cứu học tập</span>
+                <span className="text-[11px] text-slate-400">
+                  +{analytics.periodNewUnitsCount} mới ({periodDays}n)
+                </span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Mục trong từ điển</span>
-                <span className="text-xl font-black font-mono text-slate-800 dark:text-slate-200 block my-0.5">
-                  {analytics.totalKnowledgeUnits}
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ duyệt / Độ tin cậy thấp</span>
+                <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
+                  {analytics.pendingUnitsCount}
                 </span>
-                <span className="text-[11px] text-slate-400">từ vựng / tri thức</span>
+                <span className="text-[11px] text-slate-400">
+                  {analytics.lowConfidenceLearningUnitsCount} từ tin cậy thấp
+                </span>
               </div>
             </div>
 
-            {/* 2. BIỂU ĐỒ CỘT PHÂN BỔ BỘ SƯU TẬP THEO KIỂU NỘI DUNG */}
+            {/* 2. BIỂU ĐỒ CỘT PHÂN BỔ ĐỦ 6 LOẠI BỘ SƯU TẬP (GỒM PROPERNOUN) */}
             <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -203,11 +198,10 @@ export function KnowledgeAnalyticsSection({
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-400">
-                  {analytics.typeDistribution.mixedCount} Hỗn hợp • {analytics.typeDistribution.wordCount} Từ đơn • {analytics.typeDistribution.terminologyCount} Thuật ngữ
+                  Đủ 6 nhóm phân loại Master
                 </span>
               </div>
 
-              {/* Khung vẽ Recharts BarChart */}
               <div className="w-full h-48 sm:h-56 pt-1">
                 {isMounted ? (
                   <ResponsiveContainer width="100%" height="100%">
@@ -225,7 +219,7 @@ export function KnowledgeAnalyticsSection({
                       <XAxis
                         dataKey="name"
                         stroke="#94A3B8"
-                        fontSize={11}
+                        fontSize={10}
                         tickLine={false}
                         axisLine={{ stroke: "#94A3B8", opacity: 0.2 }}
                       />
@@ -256,7 +250,7 @@ export function KnowledgeAnalyticsSection({
                                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
                                   <span>Số bộ sưu tập:</span>
                                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                                    {item.count} bộ
+                                    {item.count} bộ ({item.activeCount} hoạt động)
                                   </span>
                                 </div>
                                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
@@ -275,7 +269,7 @@ export function KnowledgeAnalyticsSection({
                         }}
                       />
 
-                      <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={48}>
+                      <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={42}>
                         {typeChartData.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
@@ -290,22 +284,21 @@ export function KnowledgeAnalyticsSection({
           </div>
         </section>
 
-        {/* ========================================================================= */}
-        {/* THẺ PHẢI (TỶ LỆ 4/10 = 40%): DỮ LIỆU BỘ SƯU TẬP THỰC TẾ CHỨNG MINH        */}
-        {/* ========================================================================= */}
+        {/* THẺ PHẢI (40%): BỘ SƯU TẬP NỔI BẬT */}
         <section className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
           <div className="space-y-3">
-            {/* Header Thẻ Phải */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  Dữ liệu bộ sưu tập thực tế
+                  Bộ sưu tập tri thức nổi bật
                 </h3>
               </div>
+              <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                {analytics.totalKnowledgeUnits} mục từ
+              </span>
             </div>
 
-            {/* Danh sách bộ sưu tập dạng thẻ con compact */}
             {topCollections.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center text-center p-3">
                 <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-2">
@@ -320,54 +313,62 @@ export function KnowledgeAnalyticsSection({
               </div>
             ) : (
               <div className="space-y-2">
-                {topCollections.map((col) => (
-                  <div
-                    key={col.id}
-                    className="rounded-xl border p-2.5 transition-all text-xs flex flex-col justify-between gap-1.5 bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70"
-                  >
-                    {/* Dòng 1: Tên bộ sưu tập + Trạng thái badge + Nút xem kho */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span
-                          className={cn(
-                            "px-1.5 py-0.2 rounded-full text-[10px] font-bold shrink-0",
-                            col.isActive !== false
-                              ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200/70"
-                              : "bg-slate-100 text-slate-500 dark:bg-slate-800 border border-slate-200"
-                          )}
+                {topCollections.map((col) => {
+                  const typeLabel =
+                    COLLECTION_TYPE_META[col.collectionType]?.label || col.collectionType;
+                  const scopeLabel = COLLECTION_SCOPE_LABELS[col.scope] || col.scope;
+
+                  return (
+                    <div
+                      key={col.id}
+                      className="rounded-xl border p-2.5 transition-all text-xs flex flex-col justify-between gap-1.5 bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className={cn(
+                              "px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0",
+                              col.isActive
+                                ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200/70"
+                                : "bg-slate-100 text-slate-500 dark:bg-slate-800 border border-slate-200"
+                            )}
+                          >
+                            {col.isActive ? "Hoạt động" : "Tạm dừng"}
+                          </span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200 text-xs truncate">
+                            {col.name}
+                          </span>
+                        </div>
+
+                        <Link
+                          href="/curator/knowledge?tab=dictionary"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
-                          {col.isActive !== false ? "Hoạt động" : "Tạm dừng"}
-                        </span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200 text-xs truncate">
-                          {col.name || "Bộ sưu tập không tên"}
-                        </span>
+                          <span>Xem kho</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
                       </div>
 
-                      <Link
-                        href="/curator/knowledge?tab=dictionary"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
-                      >
-                        <span>Xem kho</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
+                      <div className="flex items-center justify-between gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                          <span className="px-1.5 py-0.5 rounded font-semibold bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/60">
+                            {typeLabel}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
+                            {scopeLabel}
+                          </span>
+                        </div>
+                        <span className="font-mono font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                          {col.itemsCount} mục
+                        </span>
+                      </div>
                     </div>
-
-                    {/* Dòng 2: Kiểu nội dung & Phạm vi hiển thị tiếng Việt rõ ràng */}
-                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
-                      <span className="px-1.5 py-0.5 rounded font-semibold bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/60">
-                        Kiểu: {COLLECTION_TYPE_LABELS[col.collectionType] || col.collectionType || "Hỗn hợp"}
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
-                        Phạm vi: {COLLECTION_SCOPE_LABELS[col.scope] || col.scope || "Chuyên ngành"}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Nút Mở Kho từ điển ở chân thẻ bên phải */}
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
             <Link
               href="/curator/knowledge?tab=dictionary"

@@ -3,48 +3,37 @@ import {
   ShadowingAnalyticsDetailResponse,
   ShadowingAnalyticsPeriod,
 } from "@/types/shadowing-analytics";
-import {
-  getMockShadowingAnalytics,
-  MOCK_EMPTY_SHADOWING_DETAIL,
-} from "@/mocks/shadowing-analytics.mock";
 
-export const USE_SHADOWING_ANALYTICS_MOCK = false;
+export interface GetShadowingAnalyticsOptions {
+  period?: ShadowingAnalyticsPeriod;
+  timeZone?: string;
+}
 
 export const shadowingAnalyticsService = {
   /**
-   * GET /api/analytics/shadowing?period=7d|30d|all
-   * Fetches detailed shadowing analytics and attempt history.
-   * Gracefully falls back to mock data grounded in rakushu_db schema.
+   * Lấy dữ liệu thống kê chuyên sâu cho module Shadowing từ Backend API thật.
+   * Endpoint: GET /api/analytics/shadowing?period=7d|30d|90d|all&timeZone=...
    */
-  async getShadowingAnalytics(
-    period: ShadowingAnalyticsPeriod = "30d",
-    forceEmpty = false
-  ): Promise<ShadowingAnalyticsDetailResponse> {
-    if (forceEmpty) {
-      return MOCK_EMPTY_SHADOWING_DETAIL;
-    }
+  getShadowingAnalytics: async (
+    options?: GetShadowingAnalyticsOptions
+  ): Promise<ShadowingAnalyticsDetailResponse> => {
+    const period = options?.period ?? "30d";
+    const resolvedTimeZone =
+      options?.timeZone ??
+      (typeof Intl !== "undefined"
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : "Asia/Ho_Chi_Minh");
 
-    if (!USE_SHADOWING_ANALYTICS_MOCK) {
-      try {
-        const response = await axiosClient.get<ShadowingAnalyticsDetailResponse>(
-          "/api/analytics/shadowing",
-          {
-            params: {
-              period,
-            },
-          }
-        );
-        if (response.data) {
-          return response.data;
-        }
-      } catch (err) {
-        console.warn(
-          "Endpoint /api/analytics/shadowing not available, falling back to grounded mock data:",
-          err
-        );
+    const res = await axiosClient.get<ShadowingAnalyticsDetailResponse>(
+      "/api/analytics/shadowing",
+      {
+        params: {
+          period,
+          timeZone: resolvedTimeZone || "Asia/Ho_Chi_Minh",
+        },
       }
-    }
+    );
 
-    return getMockShadowingAnalytics(period);
+    return res.data;
   },
 };

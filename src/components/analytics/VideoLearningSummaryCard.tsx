@@ -17,6 +17,7 @@ import {
   FolderTree,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { F1VideoLearningSummaryDto } from "@/types/learner-analytics";
 import {
   Tooltip,
   TooltipContent,
@@ -93,7 +94,7 @@ export type VideoHarvestItem = HarvestedVideoSummary;
 export type SampleHarvestedWord = SampleWordItem;
 
 export interface VideoLearningSummaryCardProps {
-  data?: F1DashboardSectionData;
+  data?: F1DashboardSectionData | F1VideoLearningSummaryDto;
   isLoading?: boolean;
   className?: string;
   onOpenVideo?: (videoId: string) => void;
@@ -101,174 +102,105 @@ export interface VideoLearningSummaryCardProps {
   onSelectTopic?: (topicId: string) => void;
 }
 
-// ============================================================================
-// Default Mock Data
-// ============================================================================
-
-export const DEFAULT_TOPIC_DISTRIBUTION: VideoTopicDistributionItem[] = [
-  {
-    id: "it-software",
-    name: "IT & Phát triển phần mềm",
-    count: 90,
-    percentage: 58,
-    icon: "💻",
-    colorHex: "#6366F1",
-    bgClass: "bg-[#6366F1]",
-    badgeBg: "bg-indigo-50 dark:bg-indigo-950/60",
-    textClass: "text-[#6366F1] dark:text-indigo-400",
-    borderClass: "border-indigo-200/80 dark:border-indigo-800/80",
-  },
-  {
-    id: "business-meeting",
-    name: "Họp hành & Đàm phán",
-    count: 35,
-    percentage: 22,
-    icon: "🤝",
-    colorHex: "#10B981",
-    bgClass: "bg-[#10B981]",
-    badgeBg: "bg-emerald-50 dark:bg-emerald-950/60",
-    textClass: "text-[#10B981] dark:text-emerald-400",
-    borderClass: "border-emerald-200/80 dark:border-emerald-800/80",
-  },
-  {
-    id: "office-communication",
-    name: "Giao tiếp công sở (Business)",
-    count: 19,
-    percentage: 12,
-    icon: "🏢",
-    colorHex: "#F59E0B",
-    bgClass: "bg-[#F59E0B]",
-    badgeBg: "bg-amber-50 dark:bg-amber-950/60",
-    textClass: "text-[#F59E0B] dark:text-amber-400",
-    borderClass: "border-amber-200/80 dark:border-amber-800/80",
-  },
-  {
-    id: "daily-life",
-    name: "Đời sống & Sinh hoạt Nhật Bản",
-    count: 12,
-    percentage: 8,
-    icon: "☕",
-    colorHex: "#8B5CF6",
-    bgClass: "bg-[#8B5CF6]",
-    badgeBg: "bg-purple-50 dark:bg-purple-950/60",
-    textClass: "text-[#8B5CF6] dark:text-purple-400",
-    borderClass: "border-purple-200/80 dark:border-purple-800/80",
-  },
-];
-
-export const DEFAULT_F1_SECTION_DATA: F1DashboardSectionData = {
-  exploredVideosCount: 48,
-  avgWordsPerVideo: 3.3,
-  weeklyHarvestCount: 18,
-  weeklyGrowthPercentage: 25,
-  weeklyGrowthCount: 4,
-  lastStudiedDateText: "Hôm qua (21/11)",
-  uploadedVideosCount: 4,
-  uploadedTotalDurationText: "45p 30s",
-  aiReadyCount: 3,
-  aiProcessingCount: 1,
-
-  totalSavedWords: 156,
-  totalTopicsCount: 6,
-  topCategoryName: "IT & Phát triển phần mềm",
-  topCategoryPercentage: 58,
-  topicDistribution: DEFAULT_TOPIC_DISTRIBUTION,
+export const EMPTY_F1_SECTION_DATA: F1DashboardSectionData = {
+  exploredVideosCount: 0,
+  avgWordsPerVideo: 0,
+  weeklyHarvestCount: 0,
+  weeklyGrowthPercentage: 0,
+  weeklyGrowthCount: 0,
+  lastStudiedDateText: "Chưa học",
+  uploadedVideosCount: 0,
+  uploadedTotalDurationText: "0p 00s",
+  aiReadyCount: 0,
+  aiProcessingCount: 0,
+  totalSavedWords: 0,
+  totalTopicsCount: 0,
+  topCategoryName: "Chưa có dữ liệu",
+  topCategoryPercentage: 0,
+  topicDistribution: [],
   jlptDistribution: [
-    { level: "N5", count: 52, percentage: 33 },
-    { level: "N4", count: 28, percentage: 18 },
-    { level: "N3", count: 65, percentage: 42 },
-    { level: "N2", count: 11, percentage: 7 },
+    { level: "N5", count: 0, percentage: 0 },
+    { level: "N4", count: 0, percentage: 0 },
+    { level: "N3", count: 0, percentage: 0 },
+    { level: "N2", count: 0, percentage: 0 },
     { level: "N1", count: 0, percentage: 0 },
   ],
-
-  topVideos: [
-    {
-      id: "it-kickoff-meeting",
-      title: "Họp Kick-off dự án IT",
-      savedWordsCount: 14,
-      sampleWords: [
-        {
-          expression: "仕様",
-          reading: "しよう",
-          meaning: "spec / thông số kỹ thuật",
-        },
-        {
-          expression: "キックオフ",
-          reading: "きっくおふ",
-          meaning: "kick-off / khởi động",
-        },
-      ],
-    },
-    {
-      id: "spec-change-discussion",
-      title: "Thảo luận thay đổi spec",
-      savedWordsCount: 11,
-      sampleWords: [
-        {
-          expression: "要件",
-          reading: "ようけん",
-          meaning: "yêu cầu",
-        },
-        {
-          expression: "修正",
-          reading: "しゅうせい",
-          meaning: "chỉnh sửa",
-        },
-      ],
-    },
-    {
-      id: "weekend-planning",
-      title: "Kế hoạch cuối tuần",
-      savedWordsCount: 8,
-      sampleWords: [
-        {
-          expression: "予定",
-          reading: "よてい",
-          meaning: "dự định",
-        },
-        {
-          expression: "温泉",
-          reading: "おんせん",
-          meaning: "suối nước nóng",
-        },
-      ],
-    },
-    {
-      id: "job-interview-japanese",
-      title: "Phỏng vấn xin việc tiếng Nhật",
-      savedWordsCount: 7,
-      sampleWords: [
-        {
-          expression: "志望動機",
-          reading: "しぼうどうき",
-          meaning: "lý do ứng tuyển",
-        },
-        {
-          expression: "自己PR",
-          reading: "じこピーアール",
-          meaning: "giới thiệu bản thân",
-        },
-      ],
-    },
-    {
-      id: "client-communication-jp",
-      title: "Giao tiếp khách hàng đối tác",
-      savedWordsCount: 6,
-      sampleWords: [
-        {
-          expression: "ご確認",
-          reading: "ごかくにん",
-          meaning: "xác nhận lại",
-        },
-        {
-          expression: "恐れ入ります",
-          reading: "おそれいります",
-          meaning: "xin phép / thứ lỗi",
-        },
-      ],
-    },
-  ],
+  topVideos: [],
 };
+
+function formatVietnameseStudyDate(iso?: string | null): string {
+  if (!iso) return "Chưa học";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Chưa học";
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const targetStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((todayStart - targetStart) / 86_400_000);
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  if (diffDays === 0) return `Hôm nay (${dd}/${mm})`;
+  if (diffDays === 1) return `Hôm qua (${dd}/${mm})`;
+  return `${dd}/${mm}/${d.getFullYear()}`;
+}
+
+function formatTotalDurationText(totalSeconds?: number): string {
+  if (!totalSeconds || totalSeconds <= 0) return "0p 00s";
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = Math.floor(totalSeconds % 60);
+  return `${mins}p ${String(secs).padStart(2, "0")}s`;
+}
+
+function normalizeF1VideoData(
+  raw?: F1DashboardSectionData | F1VideoLearningSummaryDto
+): F1DashboardSectionData {
+  if (!raw) return EMPTY_F1_SECTION_DATA;
+  if ("lastStudiedDateText" in raw && "uploadedTotalDurationText" in raw) {
+    return raw;
+  }
+  const dto = raw as F1VideoLearningSummaryDto;
+  return {
+    exploredVideosCount: dto.exploredVideosCount ?? 0,
+    avgWordsPerVideo: dto.avgWordsPerVideo ?? 0,
+    weeklyHarvestCount: dto.weeklyHarvestCount ?? 0,
+    weeklyGrowthPercentage: dto.weeklyGrowthPercentage ?? undefined,
+    weeklyGrowthCount: dto.weeklyGrowthCount ?? 0,
+    lastStudiedDateText: formatVietnameseStudyDate(dto.lastStudiedAt),
+    uploadedVideosCount: dto.uploadedVideosCount ?? 0,
+    uploadedTotalDurationText: formatTotalDurationText(dto.uploadedTotalDurationSeconds),
+    aiReadyCount: dto.aiReadyCount ?? 0,
+    aiProcessingCount: dto.aiProcessingCount ?? 0,
+    totalSavedWords: dto.totalSavedWords ?? 0,
+    totalTopicsCount: dto.totalTopicsCount ?? (dto.topicDistribution?.length ?? 0),
+    topCategoryName: dto.topCategoryName || "Chưa có dữ liệu",
+    topCategoryPercentage: dto.topCategoryPercentage ?? 0,
+    topicDistribution: (dto.topicDistribution ?? []).map((t) => ({
+      id: t.id,
+      name: t.name,
+      count: t.count,
+      percentage: t.percentage,
+      colorHex: t.themeColor || undefined,
+    })),
+    jlptDistribution: (dto.jlptDistribution ?? EMPTY_F1_SECTION_DATA.jlptDistribution ?? []).map((j) => ({
+      level: (["N5", "N4", "N3", "N2", "N1"].includes(j.level) ? j.level : "N3") as JlptLevel,
+      count: j.count,
+      percentage: j.percentage,
+    })),
+    topVideos: (dto.topVideos ?? []).map((v) => ({
+      id: v.id,
+      title: v.title,
+      savedWordsCount: v.savedWordsCount,
+      sampleWords: (v.sampleWords ?? []).map((w) => ({
+        expression: w.expression,
+        reading: w.reading ?? "",
+        meaning: w.meaning,
+      })),
+    })),
+  };
+}
+
+// ============================================================================
+// Empty Safe Fallback (used strictly when no data prop is supplied)
+// ============================================================================
 
 // ============================================================================
 // JLPT Color Definitions
@@ -326,7 +258,7 @@ const JLPT_COLOR_MAP: Record<
 // ============================================================================
 
 export function F1VideoActivityCard({
-  data = DEFAULT_F1_SECTION_DATA,
+  data = EMPTY_F1_SECTION_DATA,
   className,
 }: {
   data?: F1DashboardSectionData;
@@ -475,7 +407,7 @@ export function F1VideoActivityCard({
 // ============================================================================
 
 export function F1VideoTopicsCard({
-  data = DEFAULT_F1_SECTION_DATA,
+  data = EMPTY_F1_SECTION_DATA,
   className,
   onSelectTopic,
 }: {
@@ -484,7 +416,7 @@ export function F1VideoTopicsCard({
   onSelectTopic?: (topicId: string) => void;
 }) {
   const router = useRouter();
-  const topics = data.topicDistribution ?? DEFAULT_TOPIC_DISTRIBUTION;
+  const topics = data.topicDistribution ?? [];
 
   const handleTopicClick = (item: VideoTopicDistributionItem) => {
     if (onSelectTopic) {
@@ -549,6 +481,11 @@ export function F1VideoTopicsCard({
 
         {/* 2. 4 Thể loại Video dạng Nút Bấm Tương Tác (Tăng kích thước để fit khoảng trống) */}
         <div className="space-y-2">
+          {topics.length === 0 && (
+            <div className="py-5 px-3 rounded-xl bg-slate-50/70 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+              Chưa có từ vựng nào theo chủ đề video.
+            </div>
+          )}
           {topics.map((item) => {
             return (
               <button
@@ -611,7 +548,7 @@ export const F1VocabJlptCard = F1VideoTopicsCard;
 // ============================================================================
 
 export function F1TopHarvestVideosCard({
-  topVideos = DEFAULT_F1_SECTION_DATA.topVideos,
+  topVideos = EMPTY_F1_SECTION_DATA.topVideos,
   className,
   onOpenVideo,
 }: {
@@ -655,6 +592,11 @@ export function F1TopHarvestVideosCard({
 
           {/* Top 4 Video Cards */}
           <div className="space-y-2">
+            {topVideos.length === 0 && (
+              <div className="py-8 px-4 rounded-xl bg-slate-50/70 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                Chưa có video nào thu hoạch từ vựng. Hãy xem video và lưu từ vào sổ tay SRS!
+              </div>
+            )}
             {topVideos.slice(0, 4).map((video) => {
               return (
                 <div
@@ -755,13 +697,15 @@ export function F1TopHarvestVideosCard({
 // ============================================================================
 
 export function VideoLearningSummaryCard({
-  data = DEFAULT_F1_SECTION_DATA,
+  data,
   isLoading = false,
   className,
   onOpenVideo,
   onFilterJlptLevel,
   onSelectTopic,
 }: VideoLearningSummaryCardProps) {
+  const normalizedData = normalizeF1VideoData(data);
+
   // Skeleton Loading State
   if (isLoading) {
     return (
@@ -794,17 +738,17 @@ export function VideoLearningSummaryCard({
       )}
     >
       {/* THẺ 1: HỌC TẬP QUA VIDEO (1/3 CỘT) */}
-      <F1VideoActivityCard data={data} />
+      <F1VideoActivityCard data={normalizedData} />
 
       {/* THẺ 2: CHỦ ĐỀ & THỂ LOẠI VIDEO (1/3 CỘT) */}
       <F1VideoTopicsCard
-        data={data}
+        data={normalizedData}
         onSelectTopic={onSelectTopic}
       />
 
       {/* THẺ 3: TOP VIDEO LƯU NHIỀU TỪ NHẤT (1/3 CỘT) */}
       <F1TopHarvestVideosCard
-        topVideos={data.topVideos}
+        topVideos={normalizedData.topVideos}
         onOpenVideo={onOpenVideo}
       />
     </div>

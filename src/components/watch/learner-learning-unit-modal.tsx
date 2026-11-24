@@ -25,11 +25,20 @@ export interface LearnerLearningUnitModalProps {
   isOpen: boolean;
   onClose: () => void;
   videoId: string;
+  isCurated?: boolean;
   segmentId: string;
   learningUnitId: string;
   sentenceJp?: string;
   subtitleVn?: string;
   timestampStr?: string;
+  speaker?: {
+    id?: string | null;
+    speakerLabel?: string | null;
+    name?: string | null;
+    japaneseName?: string | null;
+    themeColor?: string | null;
+    avatarUrl?: string | null;
+  } | null;
   onSavedStateChange?: () => void;
 }
 
@@ -37,11 +46,13 @@ export function LearnerLearningUnitModal({
   isOpen,
   onClose,
   videoId,
+  isCurated,
   segmentId,
   learningUnitId,
   sentenceJp,
   subtitleVn,
   timestampStr,
+  speaker,
   onSavedStateChange,
 }: LearnerLearningUnitModalProps) {
   const [data, setData] = useState<LearningUnitDto | null>(null);
@@ -533,10 +544,12 @@ export function LearnerLearningUnitModal({
         onClose={() => setIsReportOpen(false)}
         targetType="learning_unit"
         videoId={videoId}
+        isCurated={isCurated}
         segmentId={segmentId}
         sentenceJp={sentenceJp}
         subtitleVn={subtitleVn}
         timestampStr={timestampStr}
+        speaker={speaker}
         learningUnit={{
           id: learningUnitId,
           segmentId,

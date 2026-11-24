@@ -480,7 +480,10 @@ export function QuizDiagnosticsCard({
       byQuestionType.map((item) => {
         const isLowAccuracy = item.accuracyRate < 70;
         const isOverTime = item.avgTimeSpentSeconds > item.expectedDurationSeconds;
-        const meta = QUESTION_TYPE_METADATA[item.questionTypeCode];
+        const meta =
+          QUESTION_TYPE_METADATA[
+            item.questionTypeCode as keyof typeof QUESTION_TYPE_METADATA
+          ];
         return {
           ...item,
           shortLabel: meta?.shortLabel || item.questionTypeCode,
@@ -502,11 +505,11 @@ export function QuizDiagnosticsCard({
     return flaggedItems[0]?.questionTypeCode || chartData[0]?.questionTypeCode || "WORD_TO_MEANING";
   }, [flaggedItems, chartData]);
 
-  const [selectedTypeCode, setSelectedTypeCode] = useState<QuizQuestionTypeCode | null>(null);
+  const [selectedTypeCode, setSelectedTypeCode] = useState<string | null>(null);
   const lastClickTimeRef = useRef<{ code: string; time: number }>({ code: "", time: 0 });
 
   // Xử lý toggle chọn dạng câu hỏi (chống double-trigger do event bubbling giữa Bar & Chart container trong cùng 350ms)
-  const handleToggleType = (code: QuizQuestionTypeCode) => {
+  const handleToggleType = (code: string) => {
     const now = Date.now();
     if (lastClickTimeRef.current.code === code && now - lastClickTimeRef.current.time < 350) {
       return;
@@ -523,14 +526,25 @@ export function QuizDiagnosticsCard({
     return chartData.find((d) => d.questionTypeCode === defaultSelectedCode) || chartData[0];
   }, [chartData, selectedTypeCode, defaultSelectedCode]);
 
-  const activeMeta = QUESTION_TYPE_METADATA[activeItem.questionTypeCode];
+  const activeMeta =
+    QUESTION_TYPE_METADATA[
+      activeItem?.questionTypeCode as keyof typeof QUESTION_TYPE_METADATA
+    ] ?? {
+      icon: HelpCircle,
+      shortLabel: activeItem?.questionTypeCode || "Quiz",
+      formatDesc: activeItem?.questionTypeName || "Phân tích dạng câu hỏi",
+      skillTested: "Đo lường độ chính xác và tốc độ phản xạ",
+      pedagogicalInsight: "Dữ liệu tổng hợp từ các bài luyện Quiz thực tế.",
+      recommendation: "Tiếp tục luyện tập đều đặn để cải thiện độ chính xác.",
+      weakWords: [],
+    };
   const ActiveIcon = activeMeta.icon;
 
   const srsMode = quizSummary.byMode.find((m) => m.mode === "SrsReview");
   const practiceMode = quizSummary.byMode.find((m) => m.mode === "PracticeAll");
 
   // Tính chênh lệch thời gian so với chuẩn
-  const timeDelta = activeItem.avgTimeSpentSeconds - activeItem.expectedDurationSeconds;
+  const timeDelta = (activeItem?.avgTimeSpentSeconds ?? 0) - (activeItem?.expectedDurationSeconds ?? 1);
   const isFasterThanStandard = timeDelta <= 0;
 
   // Xếp hạng 7 dạng câu hỏi theo độ chính xác
@@ -541,12 +555,34 @@ export function QuizDiagnosticsCard({
   const bestSkill = rankedItems[0];
   const weakestSkill = rankedItems[rankedItems.length - 1];
 
-  const overallAccuracyRate = useMemo(() => {
-    const totalAns = chartData.reduce((acc, curr) => acc + curr.answeredCount, 0);
-    if (!totalAns) return quizSummary.averageScore;
-    const weighted = chartData.reduce((acc, curr) => acc + curr.accuracyRate * curr.answeredCount, 0);
-    return Number((weighted / totalAns).toFixed(1));
-  }, [chartData, quizSummary.averageScore]);
+  if (!activeItem) {
+    return (
+      <section className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col items-center justify-center text-center gap-3 min-h-[260px]">
+        <HelpCircle className="w-8 h-8 text-slate-300 dark:text-slate-600" />
+        <div className="space-y-1 max-w-md">
+          <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100">
+            Chưa có dữ liệu chẩn đoán Quiz
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Hoàn thành bài kiểm tra SRS Quiz đầu tiên để xem phân tích 7 dạng câu hỏi và từ vựng hay sai.
+          </p>
+        </div>
+        <Link
+          href="/srs"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-colors"
+        >
+          <span>Luyện Quiz ngay</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+      </section>
+    );
+  }
+
+  const overallAverageScore = useMemo(() => {
+    return typeof quizSummary.averageScore === "number"
+      ? quizSummary.averageScore.toFixed(1)
+      : "0.0";
+  }, [quizSummary.averageScore]);
 
   const getAccuracyColor = (rate: number) => {
     if (rate >= 90) return "#10B981"; // Rất tốt (Xanh lục Emerald)
@@ -580,7 +616,7 @@ export function QuizDiagnosticsCard({
               <div>
                 <div className="flex items-center gap-1">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
-                    Tỷ lệ đúng của Quiz
+                    Điểm trung bình của Quiz
                   </span>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -589,7 +625,7 @@ export function QuizDiagnosticsCard({
                       </button>
                     </TooltipTrigger>
                     <TooltipContent>
-                      <p className="font-semibold">Tỷ lệ đúng của Quiz</p>
+                      <p className="font-semibold">Điểm trung bình của Quiz</p>
                       <p className="text-[11px] text-slate-300 mt-0.5">
                         Tổng hợp từ tất cả các bài quiz ở phần làm kiểm tra, bài ôn tập và các phiên quiz đã nộp bài.
                       </p>
@@ -598,10 +634,10 @@ export function QuizDiagnosticsCard({
                 </div>
                 <div className="flex items-baseline gap-1 mt-0.5">
                   <span className="font-extrabold text-base text-[#5B8267] dark:text-emerald-400">
-                    {overallAccuracyRate}%
+                    {overallAverageScore}%
                   </span>
                   <span className="text-[10px] text-slate-400">
-                    ({quizSummary.totalCompletedAttempts} câu)
+                    ({quizSummary.totalCompletedAttempts} bài làm)
                   </span>
                 </div>
               </div>
@@ -1020,51 +1056,58 @@ export function QuizDiagnosticsCard({
             </div>
 
             <div className="space-y-1">
-              {activeMeta.weakWords.slice(0, 5).map((item, idx) => (
-                <div
-                  key={`${activeItem.questionTypeCode}-${idx}`}
-                  className="py-1.5 px-2.5 rounded-lg bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5"
-                >
-                  {/* Số thứ tự & Từ vựng */}
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={cn(
-                        "w-4 h-4 rounded-full flex items-center justify-center text-[9.5px] font-extrabold shrink-0",
-                        idx === 0
-                          ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
-                          : idx === 1
-                          ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
-                          : idx === 2
-                          ? "bg-orange-500/15 text-orange-700 dark:text-orange-300"
-                          : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
-                      )}
-                    >
-                      {idx + 1}
-                    </span>
-
-                    <div className="min-w-0">
-                      <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white font-japanese leading-tight">
-                          {item.word}
-                        </span>
-                        {item.reading && (
-                          <span className="text-[11px] text-slate-400 font-japanese leading-tight">
-                            ({item.reading})
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                        {item.meaning}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Badge số lần sai */}
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tabular-nums bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900/50">
-                    {item.statsTag}
-                  </span>
+              {(activeItem.weakWords ?? []).length === 0 ? (
+                <div className="py-5 px-3 rounded-lg bg-slate-50/80 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Chưa ghi nhận lỗi sai nổi bật ở dạng câu hỏi này.
                 </div>
-              ))}
+              ) : (
+                (activeItem.weakWords ?? []).slice(0, 5).map((item, idx) => (
+                  <Link
+                    key={`${activeItem.questionTypeCode}-${item.savedItemId || idx}`}
+                    href={item.savedItemId ? `/srs/detail/${item.savedItemId}` : "/srs"}
+                    className="py-1.5 px-2.5 rounded-lg bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/50 transition-colors flex items-center justify-between gap-2.5 group"
+                  >
+                    {/* Số thứ tự & Từ vựng */}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={cn(
+                          "w-4 h-4 rounded-full flex items-center justify-center text-[9.5px] font-extrabold shrink-0",
+                          idx === 0
+                            ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
+                            : idx === 1
+                            ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                            : idx === 2
+                            ? "bg-orange-500/15 text-orange-700 dark:text-orange-300"
+                            : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                        )}
+                      >
+                        {idx + 1}
+                      </span>
+
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-1.5 flex-wrap">
+                          <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 font-japanese leading-tight">
+                            {item.expression}
+                          </span>
+                          {item.reading && (
+                            <span className="text-[11px] text-slate-400 font-japanese leading-tight">
+                              ({item.reading})
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                          {item.meaning}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Badge số lần sai */}
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tabular-nums bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900/50">
+                      {item.statsTag}
+                    </span>
+                  </Link>
+                ))
+              )}
             </div>
           </div>
         </div>

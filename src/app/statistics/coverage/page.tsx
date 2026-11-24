@@ -60,7 +60,7 @@ function KnowledgeCoverageContent() {
       setCoverageData(data);
     } catch (err: any) {
       console.error("Lỗi tải thống kê độ phủ kiến thức:", err);
-      setError("Không thể tải dữ liệu thống kê từ máy chủ. Đang sử dụng dữ liệu dự phòng.");
+      setError("Không thể tải dữ liệu thống kê từ máy chủ. Vui lòng thử lại.");
     } finally {
       setIsLoading(false);
     }
@@ -77,10 +77,13 @@ function KnowledgeCoverageContent() {
         search: searchTerm.trim() !== "" ? searchTerm.trim() : undefined,
         sortBy: "interval",
         sortOrder: "desc",
+        page: 1,
+        pageSize: 500,
       });
       setItems(data);
     } catch (err: any) {
       console.error("Lỗi tải danh sách từ vựng chi tiết:", err);
+      setItems([]);
     } finally {
       setIsLoadingItems(false);
     }

@@ -395,9 +395,6 @@ export function KnowledgeCoverageCard({
                     <span className="font-bold text-[#2D3436] dark:text-slate-100">
                       {item.masteredCount}/{item.savedCount}
                     </span>
-                    <span className="text-[11px] text-slate-400 font-medium">
-                      ({item.masteryRate}%)
-                    </span>
                   </div>
                 </button>
               );

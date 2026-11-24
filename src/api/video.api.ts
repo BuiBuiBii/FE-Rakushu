@@ -241,6 +241,21 @@ export const videoApi = {
   },
 
   /**
+   * 14b. PATCH /api/videos/{videoId}/transcript/segments/{segmentId}/speaker (Curator, Admin)
+   * Reassigns or clears only the speaker on a single transcript segment without modifying text, subtitle, items, or NLP.
+   */
+  updateTranscriptSegmentSpeaker: async (
+    videoId: string,
+    segmentId: string,
+    data: { speakerId?: string | null; transcriptSpeakerId?: string | null }
+  ): Promise<void> => {
+    await axiosClient.patch(
+      `/api/videos/${videoId}/transcript/segments/${segmentId}/speaker`,
+      data
+    );
+  },
+
+  /**
    * 15. GET /api/videos/{videoId}/learning-units (Learner, Curator)
    * Gets learning units of a video with paging. Filter: type (Word, Collocation, Grammar, Terminology, ProperNoun).
    */

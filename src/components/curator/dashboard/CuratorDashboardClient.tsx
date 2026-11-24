@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import { RefreshCw, AlertCircle } from "lucide-react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
+import { RefreshCw, AlertCircle, Home, ChevronRight } from "lucide-react";
 import { CuratorDashboardData } from "@/types/curator-dashboard";
 import { curatorDashboardService } from "@/services/curator-dashboard.service";
 import { CuratorDashboardSkeleton } from "./CuratorDashboardSkeleton";
@@ -9,6 +10,7 @@ import { ReportAnalyticsSection } from "./sections/ReportAnalyticsSection";
 import { VideoAnalyticsSection } from "./sections/VideoAnalyticsSection";
 import { QuizAnalyticsSection } from "./sections/QuizAnalyticsSection";
 import { KnowledgeAnalyticsSection } from "./sections/KnowledgeAnalyticsSection";
+import { LearnerSubmissionsAnalyticsSection } from "./sections/LearnerSubmissionsAnalyticsSection";
 import { cn } from "@/lib/utils";
 
 type PeriodFilter = 7 | 30 | 90;
@@ -25,8 +27,10 @@ export function CuratorDashboardClient() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const requestSeqRef = useRef<number>(0);
 
-  const loadData = useCallback(async (isInitial = false) => {
+  const loadData = useCallback(async (days: PeriodFilter, isInitial = false) => {
+    const seq = ++requestSeqRef.current;
     if (isInitial) {
       setIsLoading(true);
     } else {
@@ -35,20 +39,25 @@ export function CuratorDashboardClient() {
     setErrorMessage(null);
 
     try {
-      const res = await curatorDashboardService.getDashboardData();
+      const res = await curatorDashboardService.getDashboardData(days);
+      if (seq !== requestSeqRef.current) return;
       setData(res);
     } catch (err: unknown) {
+      if (seq !== requestSeqRef.current) return;
       console.error("Lỗi tải dữ liệu thống kê kiểm định:", err);
       setErrorMessage("Không thể kết nối với máy chủ hoặc tải dữ liệu. Vui lòng thử lại.");
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (seq === requestSeqRef.current) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadData(true);
-  }, [loadData]);
+    loadData(periodDays, data === null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodDays, loadData]);
 
   if (isLoading && !data) {
     return <CuratorDashboardSkeleton />;
@@ -69,7 +78,7 @@ export function CuratorDashboardClient() {
           </p>
           <button
             type="button"
-            onClick={() => loadData(true)}
+            onClick={() => loadData(periodDays, true)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -82,33 +91,35 @@ export function CuratorDashboardClient() {
 
   if (!data) return null;
 
-  const {
-    reportsAnalytics,
-    videosAnalytics,
-    questionsQualityAnalytics,
-    knowledgeAnalytics,
-    evidence,
-  } = data;
-
   return (
     <div className="w-full max-w-[1400px] mx-auto space-y-6 pb-12 pt-1 text-slate-800 dark:text-slate-100 font-sans">
-      {/* =========================================================================
-          1. HEADER ĐƠN GIẢN: Tiêu đề rõ ràng + Chọn thời gian + Nút làm mới
-         ========================================================================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Thống kê số liệu kiểm định
-          </h1>
-        </div>
+      {/* 1. HEADER: Breadcrumb chuẩn Curator + Bộ chọn khoảng thời gian + Nút làm mới */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
+        >
+          <Link
+            href="/curator/videos"
+            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors font-medium"
+          >
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span>Curator</span>
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
+            Thống kê số liệu
+          </span>
+        </nav>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex items-center gap-2.5">
           {/* Bộ chọn thời gian */}
           <div className="inline-flex items-center p-1 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
             {PERIOD_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
                 type="button"
+                disabled={isRefreshing && periodDays === opt.value}
                 onClick={() => setPeriodDays(opt.value)}
                 className={cn(
                   "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
@@ -125,7 +136,7 @@ export function CuratorDashboardClient() {
           {/* Nút làm mới */}
           <button
             type="button"
-            onClick={() => loadData(false)}
+            onClick={() => loadData(periodDays, false)}
             disabled={isRefreshing}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-800 transition-all disabled:opacity-50 shadow-2xs cursor-pointer"
           >
@@ -139,44 +150,50 @@ export function CuratorDashboardClient() {
         </div>
       </div>
 
-      {/* =========================================================================
-          2. PHẦN 1: BÁO CÁO LỖI HỌC VIÊN (curation.reports)
-             Trái (5/12): Thông số tổng hợp (Tiến độ, SLA, Target type, Category)
-             Phải (7/12): Bảng dữ liệu chứng minh danh sách vé báo cáo
-         ========================================================================= */}
+      {errorMessage && (
+        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadData(periodDays, false)}
+            className="font-bold underline hover:no-underline cursor-pointer shrink-0"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
+
+      {/* 2. PHẦN 1: BÁO CÁO LỖI HỌC VIÊN (curation.reports) */}
       <ReportAnalyticsSection
-        analytics={reportsAnalytics}
-        reports={evidence.reports}
+        analytics={data.reports}
+        periodDays={data.periodDays}
       />
 
-      {/* =========================================================================
-          3. PHẦN 2: KHO VIDEO BÀI HỌC (material.videos)
-             Trái (5/12): Thông số tổng hợp (Tỷ lệ Ready, Reviewing/Pending, Draft)
-             Phải (7/12): Bảng dữ liệu chứng minh danh sách video hệ thống
-         ========================================================================= */}
+      {/* 3. PHẦN 2: KHO VIDEO BÀI HỌC (material.videos) */}
       <VideoAnalyticsSection
-        analytics={videosAnalytics}
-        videos={evidence.videos}
+        analytics={data.videos}
+        periodDays={data.periodDays}
       />
 
-      {/* =========================================================================
-          4. PHẦN 3: NGÂN HÀNG CÂU HỎI QUIZ SRS (srs.questions)
-             Trái (5/12): Thông số tổng hợp (Tỷ lệ phát hành, Published vs Draft)
-             Phải (7/12): Bảng dữ liệu chứng minh danh sách câu hỏi nháp cần thẩm định
-         ========================================================================= */}
+      {/* 4. PHẦN 3: NGÂN HÀNG CÂU HỎI QUIZ SRS (srs.questions) */}
       <QuizAnalyticsSection
-        analytics={questionsQualityAnalytics}
-        questions={evidence.draftQuestions}
+        analytics={data.questionBank}
+        periodDays={data.periodDays}
       />
 
-      {/* =========================================================================
-          5. PHẦN 4: TRUNG TÂM TRI THỨC & KHO TỪ ĐIỂN (knowledge.knowledge_collections)
-             Trái (5/12): Thông số tổng hợp (Tỷ lệ hoạt động, Scope, Type phân bố)
-             Phải (7/12): Bảng dữ liệu chứng minh danh sách bộ sưu tập Master
-         ========================================================================= */}
+      {/* 5. PHẦN 4: TRUNG TÂM TRI THỨC & KHO TỪ ĐIỂN (knowledge.*) */}
       <KnowledgeAnalyticsSection
-        analytics={knowledgeAnalytics}
-        collections={evidence.knowledgeCollections}
+        analytics={data.knowledge}
+        periodDays={data.periodDays}
+      />
+
+      {/* 6. PHẦN 5: THỐNG KÊ BÀI LÀM CỦA HỌC VIÊN THEO LEVEL JLPT */}
+      <LearnerSubmissionsAnalyticsSection
+        analytics={data.learnerActivity}
+        periodDays={data.periodDays}
       />
     </div>
   );

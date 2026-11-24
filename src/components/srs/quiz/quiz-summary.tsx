@@ -99,12 +99,16 @@ export function QuizSummary({
   };
 
   const rawType = (currentItem?.question.questionType || "").toUpperCase();
+  const isClozeMc = rawType === "TEXT_CLOZE" || rawType === "VIDEO_CLOZE";
+  const hasOptions =
+    Array.isArray(currentItem?.question.options) &&
+    currentItem.question.options.length > 0;
   const isTypingQuestion =
     rawType.includes("TYPE_READING") ||
     rawType.includes("TYPE_MEANING") ||
-    !currentItem?.question.options ||
-    currentItem.question.options.length === 0 ||
-    /typing|writing|input|fill|text/i.test(currentItem?.question.questionType || "");
+    rawType.includes("DICTATION") ||
+    !hasOptions ||
+    (!isClozeMc && /typing|writing|input/i.test(rawType));
 
   // Trích xuất từ vựng trọng tâm tiếng Nhật để hiển thị nổi bật ở trung tâm câu hỏi
   const targetWord = useMemo(() => {

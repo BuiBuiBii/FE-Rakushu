@@ -93,20 +93,20 @@ export function HistoryStatsOverview({ items }: HistoryStatsOverviewProps) {
         </div>
       </div>
 
-      {/* ── 3. Tỷ lệ hấp thu từ vựng trung bình ── */}
+      {/* ── 3. Tỷ lệ tiếp cận từ vựng ── */}
       <div className="p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121924] shadow-xs flex items-center gap-3.5">
         <div className="w-11 h-11 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
           <TrendingUp className="w-5 h-5" />
         </div>
         <div className="space-y-0.5 min-w-0">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-            Tỷ lệ hấp thu trung bình
+            Tỷ lệ tiếp cận từ vựng
           </span>
           <div className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
             {avgAbsorptionRate}%
           </div>
           <span className="text-[11px] text-slate-500 block truncate">
-            &ldquo;Xem đến đâu - Chạm từ đến đó&rdquo;
+            Trung bình trên các video đã xem
           </span>
         </div>
       </div>

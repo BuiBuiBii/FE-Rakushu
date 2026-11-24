@@ -52,6 +52,8 @@ import {
 } from "@/services/video-thumbnail-service";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordBentoGrid } from "@/components/srs/selection/srs-word-bento-grid";
+import { SrsReviewHeatmapCard } from "@/components/analytics/srs-review-heatmap-card";
+import { SrsTopDueWordsCard } from "@/components/analytics/srs-top-due-words-card";
 import {
   SrsMiniColumnChart,
   SrsRetentionGauge,
@@ -2397,6 +2399,24 @@ export default function SrsUnifiedHubPage() {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* ── 2. Nhịp độ ôn tập SRS (Heatmap thu gọn) & Top 8 từ cần ôn tập ──────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-4">
+        <div className="lg:col-span-6 min-w-0 flex flex-col">
+          <SrsReviewHeatmapCard />
+        </div>
+        <div className="lg:col-span-6 min-w-0 flex flex-col">
+          <SrsTopDueWordsCard
+            totalDueCount={effectiveDueCount}
+            badgePrefix="Hôm nay:"
+            showDateSubheader={false}
+            hideCta
+            compactRows
+            refreshKey={deletedCardIds.length}
+            className="rounded-3xl bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800"
+          />
         </div>
       </div>
 

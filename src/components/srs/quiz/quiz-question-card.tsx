@@ -34,40 +34,37 @@ export function QuizQuestionCard({
   const rawType = (question.questionType || "").toUpperCase();
   const isTypeReading = rawType.includes("TYPE_READING");
   const isTypeMeaning = rawType.includes("TYPE_MEANING");
+  const isClozeMc = rawType === "TEXT_CLOZE" || rawType === "VIDEO_CLOZE";
   const isAudioDictation =
+    rawType === "AUDIO_DICTATION" ||
     rawType.includes("DICTATION") ||
-    rawType.includes("AUDIO") ||
-    question.mediaType === "AUDIO";
+    (!isClozeMc && (rawType.includes("AUDIO") || question.mediaType === "AUDIO"));
+  const hasOptions = Array.isArray(question.options) && question.options.length > 0;
   const isTypingQuestion =
     isTypeReading ||
     isTypeMeaning ||
     isAudioDictation ||
-    !question.options ||
-    question.options.length === 0 ||
-    /typing|writing|input|fill|text/i.test(question.questionType || "");
+    !hasOptions ||
+    (!isClozeMc && /typing|writing|input/i.test(rawType));
 
   const questionTypeBadgeLabel = isTypeReading
-    ? "Gõ chữ: Cách đọc Hiragana (TYPE_READING)"
+    ? "Gõ chữ: Cách đọc Hiragana"
     : isTypeMeaning
-    ? "Gõ chữ: Nghĩa tiếng Việt (TYPE_MEANING)"
-    : rawType.includes("LISTENING_DICTATION") || rawType.includes("AUDIO_DICTATION")
-    ? "Nghe & Gõ chữ: (Audio Dictation)"
-    : rawType.includes("VIDEO_DICTATION")
-    ? "Video: Điền từ vào câu thoại"
+    ? "Gõ chữ: Nghĩa tiếng Việt"
+    : isAudioDictation
+    ? "Nghe & Gõ chính tả"
+    : rawType === "VIDEO_CLOZE" || rawType.includes("VIDEO")
+    ? "Trắc nghiệm: Điền từ qua video"
+    : rawType === "TEXT_CLOZE"
+    ? "Trắc nghiệm: Điền từ vào câu"
     : isTypingQuestion
-    ? "Câu hỏi gõ chữ (Writing)"
-    : rawType.includes("LISTENING") || rawType.includes("AUDIO")
-    ? "Trắc nghiệm: Luyện nghe (Listening)"
-    : rawType.includes("IMAGE")
-    ? "Trắc nghiệm: Ngữ cảnh hình ảnh (Image)"
-    : rawType.includes("VIDEO")
-    ? "Trắc nghiệm: Video clip ngữ cảnh"
-    : rawType.includes("FURIGANA_READING")
-    ? "Trắc nghiệm: Cách đọc Furigana"
-    : rawType.includes("MEANING_TO_WORD")
-    ? "Trắc nghiệm: Nghĩa → Từ tiếng Nhật"
-    : rawType.includes("WORD_TO_MEANING")
-    ? "Trắc nghiệm: Từ tiếng Nhật → Nghĩa"
+    ? "Câu hỏi gõ chữ"
+    : rawType === "KANJI_TO_READING" || rawType.includes("FURIGANA_READING")
+    ? "Trắc nghiệm: Hán tự → Cách đọc"
+    : rawType === "READING_TO_KANJI"
+    ? "Trắc nghiệm: Cách đọc → Hán tự"
+    : rawType === "WORD_TO_MEANING"
+    ? "Trắc nghiệm: Từ vựng → Nghĩa"
     : null;
 
   // Trích xuất từ khóa trọng tâm (ưu tiên từ nằm trong ngoặc 「...」)

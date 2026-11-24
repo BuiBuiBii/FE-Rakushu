@@ -3,31 +3,24 @@ import React from "react";
 export function CuratorDashboardSkeleton() {
   return (
     <div className="w-full space-y-6 animate-pulse font-sans">
-      {/* Header Skeleton */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
-        <div className="space-y-1.5">
-          <div className="h-6 w-64 bg-slate-200 dark:bg-slate-800 rounded-lg" />
-          <div className="h-4 w-96 bg-slate-200/70 dark:bg-slate-800/60 rounded" />
-        </div>
+      {/* Header Skeleton (Breadcrumb + Period Controls) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="h-4 w-40 bg-slate-200 dark:bg-slate-800 rounded" />
         <div className="flex items-center gap-2">
           <div className="h-8 w-44 bg-slate-200 dark:bg-slate-800 rounded-xl" />
           <div className="h-8 w-20 bg-slate-200 dark:bg-slate-800 rounded-xl" />
         </div>
       </div>
 
-      {/* 4 Khối lớn độc lập (Mỗi khối gồm 2 thẻ tách rời: Trái 60% + Phải 40%) */}
-      {Array.from({ length: 4 }).map((_, i) => (
+      {/* 5 Khối lớn độc lập (Mỗi khối gồm 2 thẻ tách rời: Trái 60% + Phải 40%) */}
+      {Array.from({ length: 5 }).map((_, i) => (
         <div key={i} className="space-y-2.5">
-          {/* Header khối */}
+          {/* Header khối (không mô tả phụ) */}
           <div className="flex items-center justify-between pb-0.5">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-slate-200 dark:bg-slate-800" />
-              <div className="space-y-1">
-                <div className="w-48 h-4 bg-slate-200 dark:bg-slate-800 rounded" />
-                <div className="w-72 h-3 bg-slate-100 dark:bg-slate-850 rounded" />
-              </div>
+              <div className="w-56 h-5 bg-slate-200 dark:bg-slate-800 rounded" />
             </div>
-            <div className="w-28 h-7 bg-slate-200 dark:bg-slate-800 rounded-xl" />
           </div>
 
           {/* Grid 2 thẻ tách rời: Trái 60% (lg:col-span-6) + Phải 40% (lg:col-span-4) */}
