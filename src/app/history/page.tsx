@@ -31,6 +31,7 @@ import { HistoryLearningUnitsModal } from "@/components/history/history-learning
 import { WatchedVideoHistoryRow } from "@/components/history/watched-video-history-row";
 import { mapDtoToHistoryItem } from "@/lib/watch-history-mapper";
 import { cn } from "@/lib/utils";
+import { showTopToast } from "@/lib/toast-helper";
 
 export default function WatchHistoryPage() {
   const [historyItems, setHistoryItems] = useState<WatchedVideoHistoryItem[]>([]);
@@ -52,12 +53,9 @@ export default function WatchHistoryPage() {
     Record<string, { isSaved: boolean; savedItemId?: string | null }>
   >({});
 
-  // Toast State
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-
+  // Toast
   const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3000);
+    showTopToast(msg);
   };
 
   // 1. Tải danh sách lịch sử & dữ liệu Adaptive Immersion từ Backend API
@@ -335,14 +333,6 @@ export default function WatchHistoryPage() {
 
   return (
     <div className="w-full space-y-6 pb-20 select-none">
-      {/* ── Toast Notification ── */}
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 border border-white/20">
-          <Check className="w-4 h-4 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
       {/* ── 1. Breadcrumb Navigation ── */}
       <nav
         aria-label="Breadcrumb"

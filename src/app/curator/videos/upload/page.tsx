@@ -793,8 +793,8 @@ export default function CuratorUploadVideoPage() {
 
       await videoApi.createVideo(payload);
 
-      setStatusText("Hoàn tất đăng tải video!");
-      showToast("🎉 Đăng tải video tuyển chọn thành công!");
+      setStatusText("Video đã đăng lên thành công!");
+      showToast("Video đã đăng lên thành công!");
 
       setTimeout(() => {
         router.push("/curator/videos");
