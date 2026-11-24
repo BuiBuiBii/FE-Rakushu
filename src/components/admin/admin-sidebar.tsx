@@ -119,9 +119,9 @@ export function AdminSidebar() {
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         className={cn(
-          "fixed top-0 left-0 h-screen flex flex-col justify-between bg-[#0e161e] border-r border-slate-800/80 transition-[width,box-shadow] duration-300 ease-out z-50 overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden px-[18px] py-3.5",
+          "fixed top-0 left-0 h-screen flex flex-col justify-between bg-white dark:bg-[#0e161e] border-r border-slate-200/90 dark:border-slate-800/80 transition-[width,box-shadow] duration-300 ease-out z-50 overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden px-[18px] py-3.5",
           isExpanded
-            ? "w-[272px] shadow-2xl shadow-black/80 ring-1 ring-slate-800/90 translate-x-0"
+            ? "w-[272px] shadow-xl shadow-slate-300/40 dark:shadow-2xl dark:shadow-black/80 ring-1 ring-slate-200/80 dark:ring-slate-800/90 translate-x-0"
             : "w-20 shadow-none -translate-x-full md:translate-x-0"
         )}
       >
@@ -152,11 +152,11 @@ export function AdminSidebar() {
                   : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
               )}
             >
-              <span className="text-base font-extrabold text-white tracking-tight leading-snug truncate">
+              <span className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug truncate">
                 Rakushu Admin
               </span>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 dark:bg-emerald-500/15 text-[#3d654a] dark:text-emerald-400 border border-[#5B8267]/25 dark:border-emerald-500/20 whitespace-nowrap shrink-0">
                   <ShieldCheck className="w-2.5 h-2.5" />
                   Quản trị viên
                 </span>
@@ -173,7 +173,7 @@ export function AdminSidebar() {
                 : "opacity-0 max-h-0 pt-0 pb-0 pointer-events-none"
             )}
           >
-            <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
+            <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase">
               Quản trị hệ thống
             </span>
           </div>
@@ -190,8 +190,8 @@ export function AdminSidebar() {
                   className={cn(
                     "group relative flex items-center h-11 rounded-2xl transition-colors duration-200 overflow-hidden",
                     item.isActive
-                      ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/25"
-                      : "text-slate-300 hover:text-white hover:bg-slate-800/60"
+                      ? "bg-[#5B8267] dark:bg-emerald-600 text-white shadow-md shadow-[#5B8267]/25 dark:shadow-emerald-600/25"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/60"
                   )}
                   title={!isExpanded ? item.label : undefined}
                 >
@@ -218,7 +218,7 @@ export function AdminSidebar() {
         </div>
 
         {/* Footer Area: Logout & Admin user preview */}
-        <div className="w-full pt-4 border-t border-slate-800/80 flex flex-col gap-2.5 pb-1">
+        <div className="w-full pt-4 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col gap-2.5 pb-1">
           <button
             type="button"
             onClick={async () => {
@@ -229,7 +229,7 @@ export function AdminSidebar() {
               clearStoredUserRole();
               window.location.href = "/login";
             }}
-            className="flex items-center h-10 w-full rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-950/30 transition-colors overflow-hidden cursor-pointer"
+            className="flex items-center h-10 w-full rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-colors overflow-hidden cursor-pointer"
             title={!isExpanded ? "Đăng xuất" : undefined}
           >
             <div className="w-11 h-10 flex items-center justify-center shrink-0">

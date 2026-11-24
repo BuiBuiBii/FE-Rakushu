@@ -196,7 +196,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (isCreateProfilePage) {
     return (
       <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-        <main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
+        <main className="learner-portal w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
           {children}
         </main>
         <ThemeToggle />
@@ -258,7 +258,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {renderIncompleteProfileBanner()}
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
           <Sidebar />
-          <main className="flex-1 min-w-0 h-full overflow-hidden p-0 bg-[#f8fafc] dark:bg-slate-950">
+          <main className="learner-portal flex-1 min-w-0 h-full overflow-hidden p-0 bg-[#f8fafc] dark:bg-slate-950">
             {children}
           </main>
         </div>
@@ -272,7 +272,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <div className="flex flex-1 min-h-0 overflow-hidden bg-slate-100/70 dark:bg-slate-950">
-          <main className="flex-1 min-w-0 h-full overflow-hidden p-0 bg-slate-100/70 dark:bg-slate-950">
+          <main className="learner-portal flex-1 min-w-0 h-full overflow-hidden p-0 bg-slate-100/70 dark:bg-slate-950">
             {children}
           </main>
         </div>
@@ -287,7 +287,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
-          <main className="flex-1 min-w-0 h-full overflow-y-auto px-2 sm:px-3 lg:px-4 py-2 bg-[#f8fafc] dark:bg-slate-950">
+          <main className="learner-portal flex-1 min-w-0 h-full overflow-y-auto px-2 sm:px-3 lg:px-4 py-2 bg-[#f8fafc] dark:bg-slate-950">
             <div className="w-full h-full flex flex-col min-h-0">
               {children}
             </div>
@@ -304,7 +304,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {renderIncompleteProfileBanner()}
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
           <Sidebar />
-          <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc] dark:bg-slate-950">
+          <main className="learner-portal flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc] dark:bg-slate-950">
             {children}
           </main>
         </div>
@@ -321,7 +321,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {renderIncompleteProfileBanner()}
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
           <Sidebar />
-          <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc] dark:bg-slate-950">
+          <main className="learner-portal flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc] dark:bg-slate-950">
             {children}
           </main>
         </div>
@@ -337,7 +337,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {renderIncompleteProfileBanner()}
       <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
         <Sidebar />
-        <main className="flex-1 min-w-0 w-full h-full px-4 sm:px-6 lg:px-8 xl:px-10 py-3 overflow-y-auto scroll-smooth bg-[#f8fafc] dark:bg-slate-950 flex flex-col">
+        <main className="learner-portal flex-1 min-w-0 w-full h-full px-4 sm:px-6 lg:px-8 xl:px-10 py-3 overflow-y-auto scroll-smooth bg-[#f8fafc] dark:bg-slate-950 flex flex-col">
           <div className="w-full flex-1 flex flex-col min-h-0">
             {children}
           </div>

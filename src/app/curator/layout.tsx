@@ -17,7 +17,7 @@ export default function CuratorLayout({
       <CuratorSidebar />
 
       {/* Main Curator Content View - Full Width & Fluid to eliminate blank gutters on wide screens */}
-      <main className="flex-1 min-w-0 h-screen overflow-y-auto">
+      <main className="curator-portal flex-1 min-w-0 h-screen overflow-y-auto">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-6">
           {children}
         </div>

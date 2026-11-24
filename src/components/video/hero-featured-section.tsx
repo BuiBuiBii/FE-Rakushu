@@ -441,7 +441,7 @@ export function HeroFeaturedSection({
             {heroVideo.id ? (
               <Link
                 href={`/watch/${heroVideo.id}`}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#1c3f24] hover:bg-[#255230] text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap"
               >
                 {isStopped ? (
                   <>
@@ -458,7 +458,7 @@ export function HeroFeaturedSection({
             ) : (
               <Link
                 href="/upload"
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#1c3f24] hover:bg-[#255230] text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-4 h-4 fill-current shrink-0" />
                 <span>Nhập video đầu tiên</span>
