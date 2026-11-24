@@ -1146,7 +1146,6 @@ const CategoriesTable: React.FC<{
               <th className="px-4 py-3.5 whitespace-nowrap">Thể loại</th>
               <th className="px-4 py-3.5 whitespace-nowrap">Mã Slug</th>
               <th className="px-4 py-3.5 min-w-[200px]">Mô tả đặc trưng</th>
-              <th className="px-4 py-3.5 text-center whitespace-nowrap">Video nạp</th>
               <th className="px-4 py-3.5 text-center whitespace-nowrap">Trạng thái</th>
               <th className="px-4 py-3.5 text-center whitespace-nowrap">Hành động</th>
             </tr>
@@ -1200,14 +1199,6 @@ const CategoriesTable: React.FC<{
                   <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 max-w-md">
                     {(cat.description ? cat.description.replace(/<[^>]*>/g, " ").trim() : "") || "—"}
                   </p>
-                </td>
-
-                {/* Video Count */}
-                <td className="px-4 py-3 text-center whitespace-nowrap">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono font-bold whitespace-nowrap">
-                    <Film className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
-                    <span>{cat.totalVideosCount}</span>
-                  </div>
                 </td>
 
                 {/* Status */}
@@ -1581,16 +1572,6 @@ function CategoriesContent() {
           Thể loại nội dung
         </span>
       </nav>
-
-      {/* ── Master Header ── */}
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-          Quản lý Thể loại Nội dung
-          <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-            Content Taxonomy
-          </span>
-        </h1>
-      </div>
 
       {/* ── Server Notification / Fallback Banner ── */}
       {errorMsg && (
