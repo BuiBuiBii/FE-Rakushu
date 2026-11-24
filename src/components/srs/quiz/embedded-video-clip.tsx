@@ -20,6 +20,7 @@ export interface EmbeddedVideoClipProps {
   autoPlay?: boolean;
   minimalControls?: boolean;
   hideCenterPlayButton?: boolean;
+  hideCaption?: boolean;
 }
 
 function formatSeconds(seconds: number): string {
@@ -36,6 +37,7 @@ export function EmbeddedVideoClip({
   autoPlay = false,
   minimalControls = false,
   hideCenterPlayButton = false,
+  hideCaption = false,
 }: EmbeddedVideoClipProps) {
   // Khi ở chế độ minimalControls hoặc bật hideCenterPlayButton: Ẩn nút Play to ở giữa video
   const shouldHideCenterPlay = hideCenterPlayButton || minimalControls;
@@ -530,8 +532,8 @@ export function EmbeddedVideoClip({
         </div>
       </div>
 
-      {/* Khung Phụ đề Câu thoại (Chỉ hiển thị khi KHÔNG dùng minimalControls) */}
-      {!minimalControls && originalSentence && (
+      {/* Khung Phụ đề Câu thoại (Chỉ hiển thị khi KHÔNG dùng minimalControls và KHÔNG ẩn caption) */}
+      {!minimalControls && !hideCaption && originalSentence && (
         <div className="w-full px-4 py-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800">
           {renderHighlightedSubtitle()}
         </div>

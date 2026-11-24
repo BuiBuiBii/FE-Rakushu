@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -23,9 +23,54 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
-import { authApi, clearAuthTokens } from "@/api";
-import { clearStoredUserRole } from "@/lib/role-auth";
-import { SidebarUserCard } from "@/components/layout/sidebar-user-card";
+import { authApi, clearAuthTokens, getAccessToken, profileApi } from "@/api";
+import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
+import { clearStoredUserRole, decodeJwtPayload } from "@/lib/role-auth";
+
+interface CuratorUserSummary {
+  displayName: string;
+  email: string;
+  roleLabel: string;
+  initials: string;
+}
+
+function buildInitials(nameOrEmail: string): string {
+  const cleaned = nameOrEmail.trim();
+  if (!cleaned) return "CU";
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+function resolveUserFromToken(): CuratorUserSummary {
+  const token = getAccessToken();
+  const payload = token ? decodeJwtPayload(token) : null;
+  const email =
+    (payload?.email as string) ||
+    (payload?.["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"] as string) ||
+    "";
+  const rawName =
+    (payload?.fullName as string) ||
+    (payload?.name as string) ||
+    (payload?.["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"] as string) ||
+    (email ? email.split("@")[0] : "Curator");
+  const rawRole =
+    (payload?.role as string) ||
+    (payload?.["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] as string) ||
+    "";
+  const roleLabel = rawRole.toLowerCase().includes("admin")
+    ? "System Administrator"
+    : "Linguistic Curator";
+
+  return {
+    displayName: rawName,
+    email,
+    roleLabel,
+    initials: buildInitials(rawName || email),
+  };
+}
 
 export function CuratorSidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
@@ -35,7 +80,81 @@ export function CuratorSidebar() {
     }
     return false;
   });
+  const [pendingReportsCount, setPendingReportsCount] = useState<number | null>(
+    null
+  );
+  const [currentUser, setCurrentUser] = useState<CuratorUserSummary>(() =>
+    typeof window !== "undefined"
+      ? resolveUserFromToken()
+      : {
+          displayName: "Curator",
+          email: "",
+          roleLabel: "Linguistic Curator",
+          initials: "CU",
+        }
+  );
   const pathname = usePathname();
+
+  const fetchPendingReportsCount = useCallback(async () => {
+    try {
+      const summary = await curatorAnalyticsApi.getSummary();
+      setPendingReportsCount(summary.reports.pendingCount ?? 0);
+    } catch {
+      // Bỏ qua nếu chưa tải được số vé chờ xử lý
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    profileApi
+      .getProfile<{ fullName?: string; name?: string; email?: string; role?: string }>()
+      .then((profile) => {
+        if (!mounted || !profile) return;
+        const fallback = resolveUserFromToken();
+        const email = profile.email || fallback.email;
+        const displayName =
+          profile.fullName || profile.name || (email ? email.split("@")[0] : fallback.displayName);
+        const roleLabel =
+          profile.role && profile.role.toLowerCase().includes("admin")
+            ? "System Administrator"
+            : fallback.roleLabel;
+        setCurrentUser({
+          displayName,
+          email,
+          roleLabel,
+          initials: buildInitials(displayName || email),
+        });
+      })
+      .catch(() => {
+        if (mounted) {
+          setCurrentUser(resolveUserFromToken());
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    fetchPendingReportsCount();
+  }, [fetchPendingReportsCount, pathname]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleReportsUpdated = () => {
+      fetchPendingReportsCount();
+    };
+    window.addEventListener(
+      "rakushu:curator-reports-updated",
+      handleReportsUpdated
+    );
+    return () => {
+      window.removeEventListener(
+        "rakushu:curator-reports-updated",
+        handleReportsUpdated
+      );
+    };
+  }, [fetchPendingReportsCount]);
 
   const togglePin = () => {
     setIsPinned((prev) => {
@@ -104,10 +223,16 @@ export function CuratorSidebar() {
     },
     {
       id: "reports",
-      label: "Báo cáo phụ đề",
+      label: "Báo cáo từ học viên",
       shortLabel: "Báo cáo",
       href: "/curator/reports",
       icon: MessageSquareQuote,
+      badge:
+        pendingReportsCount !== null && pendingReportsCount > 0
+          ? pendingReportsCount > 99
+            ? "99+"
+            : String(pendingReportsCount)
+          : undefined,
       isActive: pathname.startsWith("/curator/reports"),
     },
     {
@@ -344,7 +469,41 @@ export function CuratorSidebar() {
           </button>
 
           {/* Curator user preview (Avatar giữ nguyên vị trí, text trượt mở êm ru) */}
-          <SidebarUserCard isExpanded={isExpanded} variant="curator" />
+          <div
+            className={cn(
+              "flex items-center rounded-2xl transition-all duration-300 ease-out overflow-hidden",
+              isExpanded
+                ? "p-2 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800"
+                : "p-0 bg-transparent border-transparent"
+            )}
+          >
+            <div
+              className="w-10 h-10 rounded-full bg-[#5B8267]/15 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#7da78c] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-slate-200 dark:ring-slate-800/80 mx-0.5"
+              title={
+                currentUser.email
+                  ? `${currentUser.displayName} (${currentUser.email})`
+                  : currentUser.displayName
+              }
+            >
+              {currentUser.initials}
+            </div>
+
+            <div
+              className={cn(
+                "flex flex-col min-w-0 whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
+                isExpanded
+                  ? "opacity-100 max-w-[160px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
+                  : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
+              )}
+            >
+              <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
+                {currentUser.displayName}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                {currentUser.email || currentUser.roleLabel}
+              </p>
+            </div>
+          </div>
         </div>
       </aside>
     </div>

@@ -94,6 +94,10 @@ export interface GetSavedItemsParams {
   status?: "Mastered" | "Saved" | string;
   /** Từ khóa tìm kiếm (Kanji, Hiragana, Tiếng Việt) */
   search?: string;
+  /** Lọc các từ đến hạn vào ngày cụ thể (yyyy-MM-dd) */
+  dueDate?: string;
+  /** Múi giờ IANA để tính ranh giới ngày (mặc định Asia/Ho_Chi_Minh) */
+  timeZone?: string;
   /** Sắp xếp theo: 'saved' | 'due' | 'leech' | 'alphabetical' | 'interval' */
   sortBy?: "saved" | "due" | "leech" | "alphabetical" | "interval" | string;
   /** Hướng sắp xếp: 'asc' (tăng dần) | 'desc' (giảm dần) */
@@ -1050,6 +1054,41 @@ export interface GetBankQuestionsParams {
   pageSize?: number;
 }
 
+export interface BankQuestionReviewItemDto {
+  id: string;
+  meaningId: string;
+  expression: string | null;
+  reading: string | null;
+  meaning: string | null;
+  jlptLevel: string | null;
+  questionTypeId: string;
+  questionTypeCode: string | null;
+  questionTypeName: string | null;
+  question: string;
+  isActive: boolean;
+  status: BankQuestionStatus | number | string;
+  mediaType: string;
+  createdAt: string;
+}
+
+export interface BankQuestionReviewQueueResponseDto {
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  items: BankQuestionReviewItemDto[];
+}
+
+export interface GetBankQuestionReviewQueueParams {
+  status?: BankQuestionStatus | string;
+  level?: string;
+  questionTypeCode?: string;
+  mediaType?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 /**
  * (SRS 2.0) Thống kê tổng quan ngân hàng câu hỏi cấp hệ thống (DB-wide)
  */
@@ -1058,5 +1097,31 @@ export interface BankQuestionStatsDto {
   draft: number;
   published: number;
   media: number;
+}
+
+/**
+ * (SRS 2.0) Thống kê phân bổ đánh giá thẻ Flashcard (GET /api/srs/history/summary)
+ */
+export interface FlashcardHistorySummaryDto {
+  easy: number;
+  hard: number;
+  forgot: number;
+}
+
+/**
+ * (SRS 2.0) Thống kê phân bổ kết quả Quiz (GET /api/srs/history/summary)
+ */
+export interface QuizHistorySummaryDto {
+  correct: number;
+  incorrect: number;
+  unanswered: number;
+}
+
+/**
+ * (SRS 2.0) Tổng hợp thống kê lịch sử ôn tập SRS: GET /api/srs/history/summary
+ */
+export interface SrsHistorySummaryDto {
+  flashcard: FlashcardHistorySummaryDto;
+  quiz: QuizHistorySummaryDto;
 }
 

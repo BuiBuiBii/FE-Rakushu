@@ -20,18 +20,65 @@ import {
   Tooltip as RechartsTooltip,
   Cell,
 } from "recharts";
-import { CuratorVideosAnalytics } from "@/types/curator-dashboard";
-import { LearnerVideoItem } from "@/types/video-api";
+import { CuratorVideosAnalyticsDto } from "@/types/curator-dashboard";
 import { cn } from "@/lib/utils";
 
 interface VideoAnalyticsSectionProps {
-  analytics: CuratorVideosAnalytics;
-  videos: LearnerVideoItem[];
+  analytics: CuratorVideosAnalyticsDto;
+  periodDays: number;
+}
+
+const VIDEO_STATUS_META: Record<
+  string,
+  { label: string; color: string; description: string }
+> = {
+  Ready: {
+    label: "Sẵn sàng",
+    color: "#10B981",
+    description: "Đã hoàn tất bóc tách & kiểm duyệt, học viên có thể học ngay",
+  },
+  Reviewing: {
+    label: "Đang kiểm định",
+    color: "#F59E0B",
+    description: "AI đã sinh câu thoại, đang chờ Curator rà soát",
+  },
+  Pending: {
+    label: "Chờ duyệt",
+    color: "#0284C7",
+    description: "Video mới tải lên/nhập ngoài, đang chờ phê duyệt",
+  },
+  Processing: {
+    label: "Đang xử lý",
+    color: "#6366F1",
+    description: "Hệ thống AI đang chuyển mã và tách câu thoại",
+  },
+  Draft: {
+    label: "Bản nháp",
+    color: "#94A3B8",
+    description: "Video nháp chưa kích hoạt quy trình kiểm định",
+  },
+  Rejected: {
+    label: "Từ chối",
+    color: "#F43F5E",
+    description: "Video không đạt yêu cầu kiểm định nội dung",
+  },
+  Archived: {
+    label: "Lưu trữ",
+    color: "#64748B",
+    description: "Video đã ngừng hiển thị và chuyển vào kho lưu trữ",
+  },
+};
+
+function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0p 00s";
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}p ${String(secs).padStart(2, "0")}s`;
 }
 
 export function VideoAnalyticsSection({
   analytics,
-  videos,
+  periodDays,
 }: VideoAnalyticsSectionProps) {
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
@@ -39,82 +86,64 @@ export function VideoAnalyticsSection({
     setIsMounted(true);
   }, []);
 
-  // Hiển thị top 4 video ưu tiên cần kiểm duyệt, vừa vặn hoàn hảo với chiều cao thẻ
-  const topVideos = useMemo(() => {
-    const safeList = Array.isArray(videos) ? videos : [];
-    const statusPriority: Record<string, number> = { Reviewing: 3, Pending: 2, Ready: 1, Approved: 1, Draft: 0 };
-    return [...safeList]
-      .sort((a, b) => (statusPriority[b.status] ?? 0) - (statusPriority[a.status] ?? 0))
-      .slice(0, 4);
-  }, [videos]);
+  const readyPercentage =
+    analytics.totalVideos > 0
+      ? Math.round((analytics.readyCount / analytics.totalVideos) * 100)
+      : 0;
 
-  // Dữ liệu biểu đồ phễu quy trình 4 giai đoạn của video
   const pipelineData = useMemo(() => {
-    return [
-      {
-        stage: "Sẵn sàng học",
-        count: analytics.readyCount,
-        percent: analytics.totalVideos > 0 ? Math.round((analytics.readyCount / analytics.totalVideos) * 100) : 0,
-        color: "#10B981", // Xanh ngọc emerald
-        description: "Đã hoàn tất bóc tách & kiểm duyệt, học viên có thể học ngay",
-      },
-      {
-        stage: "Đang duyệt ASR",
-        count: analytics.reviewingCount,
-        percent: analytics.totalVideos > 0 ? Math.round((analytics.reviewingCount / analytics.totalVideos) * 100) : 0,
-        color: "#F59E0B", // Vàng hổ phách
-        description: "AI đã sinh câu thoại, đang chờ Curator đối chiếu âm thanh",
-      },
-      {
-        stage: "Mới tải lên",
-        count: analytics.pendingCount,
-        percent: analytics.totalVideos > 0 ? Math.round((analytics.pendingCount / analytics.totalVideos) * 100) : 0,
-        color: "#0284C7", // Xanh lam sky
-        description: "Video mới import/upload, đang xếp hàng chờ mô hình AI bóc tách",
-      },
-      {
-        stage: "Bản nháp",
-        count: analytics.draftCount,
-        percent: analytics.totalVideos > 0 ? Math.round((analytics.draftCount / analytics.totalVideos) * 100) : 0,
-        color: "#94A3B8", // Xám tro
-        description: "Video nháp chưa kích hoạt vào quy trình kiểm định",
-      },
-    ];
-  }, [analytics]);
+    const items = analytics.statusBreakdown ?? [];
+    return items
+      .filter((item) => item.count > 0 || ["Ready", "Reviewing", "Pending", "Draft"].includes(item.status))
+      .map((item) => {
+        const meta = VIDEO_STATUS_META[item.status] ?? {
+          label: item.status,
+          color: "#94A3B8",
+          description: item.status,
+        };
+        return {
+          status: item.status,
+          stage: meta.label,
+          count: item.count,
+          percent:
+            analytics.totalVideos > 0
+              ? Math.round((item.count / analytics.totalVideos) * 100)
+              : 0,
+          color: meta.color,
+          description: meta.description,
+        };
+      });
+  }, [analytics.statusBreakdown, analytics.totalVideos]);
 
   const maxCount = useMemo(() => {
     const m = Math.max(...pipelineData.map((d) => d.count), 3);
     return m < 5 ? 5 : m + 2;
   }, [pipelineData]);
 
+  const attentionVideos = useMemo(() => {
+    return (analytics.needsAttentionVideos ?? []).slice(0, 4);
+  }, [analytics.needsAttentionVideos]);
+
   return (
     <div className="space-y-2.5">
-      {/* ── Tiêu đề Phần 2: Kho Video bài học & Kiểm định phụ đề ── */}
+      {/* Tiêu đề Phần 2 */}
       <div className="flex items-center justify-between gap-2 pb-0.5">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold shrink-0">
             <Film className="w-4.5 h-4.5" />
           </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Kho Video bài học & Kiểm định phụ đề
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Kiểm soát tiến độ xử lý ASR, đồng bộ câu thoại và tình trạng sẵn sàng phát hành video
-            </p>
-          </div>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            Kho Video bài học &amp; Kiểm định phụ đề
+          </h2>
         </div>
       </div>
 
-      {/* ── 2 THẺ TÁCH RỜI: TRÁI 60% (lg:col-span-6) + PHẢI 40% (lg:col-span-4) ── */}
+      {/* 2 THẺ TÁCH RỜI: TRÁI 60% + PHẢI 40% */}
       <div className="grid grid-cols-1 lg:grid-cols-10 gap-3.5 sm:gap-4 items-stretch">
-        {/* ========================================================================= */}
-        {/* THẺ TRÁI (TỶ LỆ 6/10 = 60%): BẢNG TỔNG QUAN & BIỂU ĐỒ PHỄU TIẾN ĐỘ        */}
-        {/* ========================================================================= */}
+        {/* THẺ TRÁI (60%) */}
         <section className="lg:col-span-6 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-4">
           <div className="space-y-4">
-            {/* Header Thẻ Trái */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex-wrap">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
@@ -126,37 +155,35 @@ export function VideoAnalyticsSection({
               </span>
             </div>
 
-            {/* 1. Hàng trên: 2 thẻ tiến độ kiểm duyệt phụ đề & tỷ lệ đạt chuẩn đưa lên phía trên */}
+            {/* 1. Hai thẻ chất lượng kiểm định phụ đề & tỷ lệ đạt chuẩn */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {/* Thẻ 1: Kiểm duyệt phụ đề & lời thoại (thay cho thuật ngữ ASR khó hiểu) */}
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-2.5">
                 <div className="min-w-0">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate" title="Kiểm duyệt phụ đề & lời thoại">
-                    Kiểm duyệt phụ đề & lời thoại
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">
+                    Phụ đề &amp; đơn vị học chưa duyệt
                   </span>
                   <span className="text-[10px] text-slate-400 block truncate mt-0.5">
-                    Phụ đề sinh tự động từ AI & âm thanh video
+                    {analytics.lowConfidenceLearningUnitsCount} đơn vị độ tin cậy thấp (&lt;70%)
                   </span>
                 </div>
                 <div className="text-right shrink-0">
                   <span className="text-xs font-bold text-amber-600 dark:text-amber-400 block font-mono whitespace-nowrap bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-900/40">
-                    {analytics.pendingCount} mới • {analytics.reviewingCount} duyệt
+                    {analytics.unreviewedTranscriptsCount} phụ đề • {analytics.unreviewedLearningUnitsCount} từ
                   </span>
                 </div>
               </div>
 
-              {/* Thẻ 2: Tỷ lệ video đạt chuẩn phát hành */}
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-2.5">
                 <div className="min-w-0">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate" title="Tỷ lệ video đạt chuẩn phát hành">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">
                     Tỷ lệ video đạt chuẩn phát hành
                   </span>
                   <span className="text-[10px] text-slate-400 block truncate mt-0.5">
-                    Đạt chuẩn sẵn sàng học
+                    +{analytics.periodAddedCount} mới • {analytics.periodReadyCount} sẵn sàng ({periodDays}n)
                   </span>
                 </div>
                 <span className="text-base sm:text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 shrink-0">
-                  {analytics.readyPercentage}%
+                  {readyPercentage}%
                 </span>
               </div>
             </div>
@@ -176,40 +203,43 @@ export function VideoAnalyticsSection({
                 <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
                   {analytics.reviewingCount + analytics.pendingCount}
                 </span>
-                <span className="text-[11px] text-slate-400">cần rà soát</span>
+                <span className="text-[11px] text-slate-400">
+                  {analytics.pendingCount} chờ • {analytics.reviewingCount} duyệt
+                </span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Bản nháp</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Khác (Nháp / Từ chối)</span>
                 <span className="text-xl font-black font-mono text-slate-600 dark:text-slate-300 block my-0.5">
-                  {analytics.draftCount}
+                  {analytics.draftCount + analytics.processingCount + analytics.rejectedCount + analytics.archivedCount}
                 </span>
-                <span className="text-[11px] text-slate-400">chưa xuất bản</span>
+                <span className="text-[11px] text-slate-400">
+                  {analytics.draftCount} nháp • {analytics.rejectedCount} từ chối
+                </span>
               </div>
             </div>
 
-            {/* 3. BIỂU ĐỒ CỘT NGANG: PHỄU TIẾN ĐỘ QUY TRÌNH KIỂM ĐỊNH VIDEO */}
+            {/* 3. BIỂU ĐỒ PHỄU TIẾN ĐỘ (ĐỦ TẤT CẢ TRẠNG THÁI) */}
             <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    Phễu chuyển đổi quy trình kiểm định video
+                    Phân bổ toàn bộ {analytics.totalVideos} video theo trạng thái kiểm định
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-400">
-                  {analytics.readyPercentage}% hoàn tất
+                  {readyPercentage}% hoàn tất
                 </span>
               </div>
 
-              {/* Khung Recharts BarChart ngang */}
-              <div className="w-full h-48 sm:h-52 pt-1">
+              <div className="w-full h-52 sm:h-56 pt-1">
                 {isMounted ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       layout="vertical"
                       data={pipelineData}
-                      margin={{ top: 8, right: 25, left: 15, bottom: 4 }}
+                      margin={{ top: 6, right: 25, left: 15, bottom: 4 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -242,23 +272,23 @@ export function VideoAnalyticsSection({
                         cursor={false}
                         content={({ active, payload }) => {
                           if (active && payload && payload.length) {
-                            const data = payload[0].payload;
+                            const item = payload[0].payload;
                             return (
                               <div className="rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-2.5 shadow-lg text-xs space-y-1 z-50">
                                 <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
                                   <span
                                     className="w-2.5 h-2.5 rounded-full"
-                                    style={{ backgroundColor: data.color }}
+                                    style={{ backgroundColor: item.color }}
                                   />
-                                  <span>{data.stage}</span>
+                                  <span>{item.stage}</span>
                                 </div>
                                 <p className="text-slate-500 dark:text-slate-400 text-[11px]">
-                                  {data.description}
+                                  {item.description}
                                 </p>
                                 <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-100 dark:border-slate-800 text-xs">
                                   <span className="text-slate-400">Số lượng:</span>
                                   <span className="font-mono font-bold text-slate-900 dark:text-white">
-                                    {data.count} video ({data.percent}%)
+                                    {item.count} video ({item.percent}%)
                                   </span>
                                 </div>
                               </div>
@@ -268,7 +298,7 @@ export function VideoAnalyticsSection({
                         }}
                       />
 
-                      <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={18}>
+                      <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={16}>
                         {pipelineData.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
@@ -283,12 +313,9 @@ export function VideoAnalyticsSection({
           </div>
         </section>
 
-        {/* ========================================================================= */}
-        {/* THẺ PHẢI (TỶ LỆ 4/10 = 40%): VIDEO CẦN KIỂM ĐỊNH                         */}
-        {/* ========================================================================= */}
+        {/* THẺ PHẢI (40%): VIDEO CẦN KIỂM ĐỊNH (CHỈ REVIEWING / PENDING) */}
         <section className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
           <div className="space-y-3">
-            {/* Header Thẻ Phải */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
@@ -296,80 +323,75 @@ export function VideoAnalyticsSection({
                   Video cần kiểm định
                 </h3>
               </div>
+              <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                {analytics.reviewingCount + analytics.pendingCount} chờ
+              </span>
             </div>
 
-            {/* Danh sách video chứng minh dạng thẻ con compact */}
-            {topVideos.length === 0 ? (
+            {attentionVideos.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center text-center p-3">
-                <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-2">
+                <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-2">
                   <Inbox className="w-4.5 h-4.5" />
                 </div>
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
-                  Chưa có video nào trong hệ thống
+                  Không có video chờ kiểm định
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Kho video hiện đang trống, chưa có bản ghi nào.
+                  Tất cả video cần duyệt trong hàng đợi đã được xử lý xong.
                 </p>
               </div>
             ) : (
               <div className="space-y-2.5 sm:space-y-3">
-                {topVideos.map((v) => {
-                  const isReady = v.status === "Ready" || v.status === "Approved";
+                {attentionVideos.map((v) => {
                   const isReviewing = v.status === "Reviewing";
                   const isPending = v.status === "Pending";
-                  const durationStr = v.duration
-                    ? typeof v.duration === "number"
-                      ? `${Math.floor(Number(v.duration) / 60)}p ${Number(v.duration) % 60}s`
-                      : String(v.duration)
-                    : null;
+                  const statusLabel = VIDEO_STATUS_META[v.status]?.label ?? v.status;
 
                   return (
                     <div
                       key={v.id}
                       className={cn(
                         "rounded-xl border p-3 sm:p-3.5 transition-all text-xs flex flex-col justify-between gap-2",
-                        isReady
-                          ? "bg-emerald-50/20 dark:bg-emerald-950/15 border-emerald-200/70 dark:border-emerald-900/40"
-                          : isReviewing
+                        isReviewing
                           ? "bg-amber-50/20 dark:bg-amber-950/15 border-amber-200/70 dark:border-amber-900/40"
                           : isPending
                           ? "bg-sky-50/20 dark:bg-sky-950/15 border-sky-200/70 dark:border-sky-900/40"
                           : "bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70"
                       )}
                     >
-                      {/* Dòng 1: Trạng thái badge + Tiêu đề video */}
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
                           className={cn(
                             "px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0",
-                            isReady && "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200/70",
                             isReviewing && "bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400 border border-amber-200/70",
                             isPending && "bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 border border-sky-200/70",
-                            !isReady && !isReviewing && !isPending && "bg-slate-100 text-slate-600 dark:bg-slate-800"
+                            !isReviewing && !isPending && "bg-slate-100 text-slate-600 dark:bg-slate-800"
                           )}
                         >
-                          {v.status === "Ready" ? "Sẵn sàng" : v.status === "Reviewing" ? "Đang duyệt" : v.status === "Pending" ? "Chờ duyệt" : v.status}
+                          {statusLabel}
                         </span>
                         <span className="font-bold text-slate-800 dark:text-slate-200 text-xs sm:text-[13px] truncate">
                           {v.title}
                         </span>
                       </div>
 
-                      {/* Dòng 2: Trình độ & Thời lượng nằm gần nhau bên trái, nút kiểm định nằm ở dưới bên phải */}
                       <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 min-w-0">
-                          <span className="px-2 py-0.5 rounded text-[10.5px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
-                            Trình độ: {(v as any).level || (v as any).proficiencyLevel?.code || "N/A"}
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 min-w-0 flex-wrap">
+                          <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 truncate max-w-[130px]">
+                            {v.contentCategoryName || "Chưa phân loại"}
                           </span>
-                          {durationStr && (
-                            <span className="font-mono text-[10.5px] text-slate-400 shrink-0">
-                              • {durationStr}
+                          <span className="font-mono text-[10.5px] text-slate-400 shrink-0">
+                            • {formatDuration(v.durationSeconds)}
+                          </span>
+                          {v.unreviewedUnitsCount > 0 && (
+                            <span className="font-mono text-[10px] text-amber-600 dark:text-amber-400 shrink-0">
+                              • {v.unreviewedUnitsCount} từ chưa duyệt
                             </span>
                           )}
                         </div>
 
                         <Link
-                          href={v.id ? `/curator/videos/${v.id}` : "/curator/videos"}
+                          href={`/curator/videos/${v.id}`}
                           className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
                           <span>Kiểm định</span>
@@ -383,7 +405,6 @@ export function VideoAnalyticsSection({
             )}
           </div>
 
-          {/* Nút Mở kho video kiểm định đồng bộ màu xanh với các phần 1, 3, 4 */}
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
             <Link
               href="/curator/videos"

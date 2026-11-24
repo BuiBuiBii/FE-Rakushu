@@ -127,6 +127,7 @@ export interface QuizModeSummaryDto {
 export interface QuizSummaryDto {
   totalCompletedAttempts: number;
   averageScore: number;
+  totalAnsweredQuestions?: number;
   byMode: QuizModeSummaryDto[];
 }
 
@@ -137,13 +138,25 @@ export interface QuizScoreTrendPointDto {
   averageScore: number;
 }
 
+export interface QuizWeakWordDto {
+  savedItemId: string;
+  expression: string;
+  reading?: string | null;
+  meaning: string;
+  wrongCount: number;
+  avgTimeSeconds: number;
+  statsTag: string;
+}
+
 export interface QuestionTypeDiagnosticDto {
-  questionTypeCode: QuizQuestionTypeCode;
+  questionTypeCode: QuizQuestionTypeCode | string;
   questionTypeName: string;
   answeredCount: number;
+  correctCount?: number;
   accuracyRate: number;
   avgTimeSpentSeconds: number;
   expectedDurationSeconds: number;
+  weakWords?: QuizWeakWordDto[];
 }
 
 export interface FlashcardSummaryDto {
@@ -159,14 +172,25 @@ export interface LearnerPracticePerformanceDto {
   flashcardSummary: FlashcardSummaryDto;
 }
 
+export interface ShadowingWeakWordDto {
+  word: string;
+  reading?: string | null;
+  meaning?: string | null;
+  score?: number | null;
+  issueType: string;
+  statsTag: string;
+}
+
 export interface ShadowingScoreTrendPointDto {
   attemptId: string;
+  sessionId?: string;
   completedAt: string;
   materialName: string;
   assessmentType: ShadowingAssessmentType;
   overallScore: number;
   accuracyScore: number;
   pitchSimilarityScore: number;
+  weakWords?: ShadowingWeakWordDto[];
 }
 
 export interface LearnerShadowingProgressDto {
@@ -242,10 +266,59 @@ export interface F1VideoLearningStatsDto {
   comprehensionReadiness: F1ComprehensionReadinessDto;
 }
 
+export interface VideoLearningSampleWordDto {
+  expression: string;
+  reading?: string | null;
+  meaning: string;
+}
+
+export interface HarvestedVideoSummaryDto {
+  id: string;
+  title: string;
+  savedWordsCount: number;
+  sampleWords: VideoLearningSampleWordDto[];
+}
+
+export interface VideoTopicDistributionItemDto {
+  id: string;
+  name: string;
+  count: number;
+  percentage: number;
+  themeColor?: string | null;
+  slug?: string | null;
+}
+
+export interface JlptDistributionItemDto {
+  level: string;
+  count: number;
+  percentage: number;
+}
+
+export interface F1VideoLearningSummaryDto {
+  exploredVideosCount: number;
+  avgWordsPerVideo: number;
+  weeklyHarvestCount: number;
+  weeklyGrowthCount: number;
+  weeklyGrowthPercentage?: number | null;
+  lastStudiedAt?: string | null;
+  uploadedVideosCount: number;
+  uploadedTotalDurationSeconds: number;
+  aiReadyCount: number;
+  aiProcessingCount: number;
+  totalSavedWords: number;
+  totalTopicsCount: number;
+  topCategoryName: string;
+  topCategoryPercentage: number;
+  topicDistribution: VideoTopicDistributionItemDto[];
+  jlptDistribution: JlptDistributionItemDto[];
+  topVideos: HarvestedVideoSummaryDto[];
+}
+
 export interface LearnerDashboardDto {
   periodDays: AnalyticsPeriodDays;
   generatedAt: string;
-  f1VideoStats: F1VideoLearningStatsDto;
+  videoLearningSummary?: F1VideoLearningSummaryDto;
+  f1VideoStats?: F1VideoLearningStatsDto;
   srsAnalytics: LearnerSrsAnalyticsDto;
   knowledgeCoverage: LearnerKnowledgeCoverageDto;
   practicePerformance: LearnerPracticePerformanceDto;
@@ -310,11 +383,16 @@ export interface RecentFlashcardSessionDto {
   completedAt: string | null;
 }
 
+export interface SrsHeatmapResponseDto {
+  year: number;
+  dailyReviewHeatmap: DailyReviewHeatmapPointDto[];
+}
+
 export interface LearnerAnalyticsBundle {
   srsMetrics: SrsMetricsDto;
   dashboard: LearnerDashboardDto;
-  profile: LearnerProfileGoalDto;
-  activeSubscription: ActiveSubscriptionDto | null;
-  recentQuizAttempts: RecentQuizAttemptDto[];
-  recentFlashcardSessions: RecentFlashcardSessionDto[];
+  profile: LearnerProfileGoalDto | null;
+  activeSubscription?: ActiveSubscriptionDto | null;
+  recentQuizAttempts?: RecentQuizAttemptDto[];
+  recentFlashcardSessions?: RecentFlashcardSessionDto[];
 }

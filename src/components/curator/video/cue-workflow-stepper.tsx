@@ -229,6 +229,7 @@ interface CueWorkflowStepperProps {
   contentCategoryName?: string;
   cue: SubtitleCue;
   cueIndex: number;
+  initialStep?: StepperStepId;
   totalCues: number;
   allCues?: SubtitleCue[];
   characters: CharacterSpeaker[];
@@ -247,6 +248,7 @@ export function CueWorkflowStepper({
   contentCategoryName,
   cue,
   cueIndex,
+  initialStep,
   totalCues,
   allCues,
   characters,
@@ -259,9 +261,18 @@ export function CueWorkflowStepper({
   onViewLearningUnitDetail,
 }: CueWorkflowStepperProps) {
   // Current active step in stepper (Mặc định vào Tiếng Nhật nếu đang trong trạng thái processing)
-  const [currentStep, setCurrentStep] = useState<StepperStepId>(() =>
-    isProcessing ? "japanese" : "timestamp"
-  );
+  const [currentStep, setCurrentStep] = useState<StepperStepId>(() => {
+    if (isProcessing) return "japanese";
+    return initialStep || "timestamp";
+  });
+
+  useEffect(() => {
+    if (isProcessing) {
+      setCurrentStep("japanese");
+    } else if (initialStep) {
+      setCurrentStep(initialStep);
+    }
+  }, [cue.id, initialStep, isProcessing]);
 
   // Khi đang ở trạng thái Processing, các bước 3, 4, 5 bị khóa hoàn toàn, tự động chuyển về bước Tiếng Nhật
   useEffect(() => {
@@ -1951,16 +1962,28 @@ export function CueWorkflowStepper({
         ══════════════════════════════════════════════════════════════════════ */}
         {currentStep === "speaker" && (
           <div className="space-y-4 animate-in fade-in duration-150">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Bước 4 · Phân vai nhân vật luyện nói
               </h4>
-              {isProcessing && (
-                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3" />
-                  Khóa khi Processing (Skip validation)
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {!isProcessing && onOpenAddCharacterModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenAddCharacterModal}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#5B8267]/12 hover:bg-[#5B8267]/20 text-[#395342] dark:text-[#84b291] border border-[#5B8267]/30 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Thêm / Phân vai nhân vật</span>
+                  </button>
+                )}
+                {isProcessing && (
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" />
+                    Khóa khi Processing (Skip validation)
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Processing notice */}

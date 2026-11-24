@@ -12,7 +12,9 @@ import {
   AlertCircle,
   Pencil,
   X,
+  Flag,
 } from "lucide-react";
+import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 import { SpeakerDto } from "@/types/speaker";
 import { LearnerVideoItem } from "@/types/video-api";
 import { SubtitleItem } from "@/types/watch";
@@ -56,6 +58,9 @@ export function Step2MaterialCreator({
   const [selectedSpeakerIds, setSelectedSpeakerIds] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [reportingSegment, setReportingSegment] = useState<SubtitleItem | null>(
+    null
+  );
   const pendingEditSpeakerIdsRef = useRef<string[] | null>(null);
   const wasEditingRef = useRef<boolean>(false);
 
@@ -724,6 +729,17 @@ export function Step2MaterialCreator({
                         >
                           Đặt cuối
                         </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setReportingSegment(sub);
+                          }}
+                          className="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900 transition-colors cursor-pointer"
+                          title="Báo cáo gắn sai nhân vật / lỗi câu thoại này"
+                        >
+                          <Flag className="w-3 h-3 text-rose-500" />
+                        </button>
                       </div>
                     </div>
 
@@ -896,6 +912,23 @@ export function Step2MaterialCreator({
           </button>
         </div>
       </form>
+
+      {reportingSegment && videoId && (
+        <LearnerReportModal
+          isOpen={Boolean(reportingSegment)}
+          onClose={() => setReportingSegment(null)}
+          targetType="video"
+          defaultCategory="WrongSpeaker"
+          videoId={videoId}
+          videoTitle={video?.title}
+          segmentId={reportingSegment.id}
+          sentenceJp={reportingSegment.japanese}
+          subtitleVn={reportingSegment.vietnamese}
+          timestampStr={reportingSegment.timestamp}
+          speaker={reportingSegment.speaker}
+          availableSpeakers={speakers}
+        />
+      )}
     </div>
   );
 }

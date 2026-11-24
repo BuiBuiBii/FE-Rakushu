@@ -39,6 +39,7 @@ import {
 import { mapLearnerVideoToIngestionRequest } from "@/services/curator-requests-mapper";
 import { markVideoSoftDeleted } from "@/services/video-management-data";
 import { videoApi } from "@/api";
+import { curatorAnalyticsApi, CuratorVideosSummaryCountsDto } from "@/api/curator-analytics.api";
 import {
   LearnerVideoItem,
   GetLearnerVideosParams,
@@ -423,22 +424,43 @@ export default function CuratorVideosPage() {
     [pagination.pageSize, debouncedSearch]
   );
 
+  const [videoSummary, setVideoSummary] = useState<CuratorVideosSummaryCountsDto | null>(null);
+
+  const fetchVideoSummary = useCallback(async () => {
+    try {
+      const summary = await curatorAnalyticsApi.getSummary();
+      setVideoSummary(summary.videos);
+    } catch {
+      // Giữ số liệu hiện tại nếu không tải được summary
+    }
+  }, []);
+
   // Trigger fetch when debouncedSearch or pagination changes
   useEffect(() => {
     fetchRequests(pagination.pageNumber);
-  }, [fetchRequests, pagination.pageNumber]);
+    fetchVideoSummary();
+  }, [fetchRequests, fetchVideoSummary, pagination.pageNumber]);
 
-  // KPI Computations
+  // KPI Computations (DB-wide via GET /api/analytics/curator/summary)
   const stats = useMemo(() => {
+    if (videoSummary) {
+      return {
+        total: videoSummary.totalVideos,
+        pending: videoSummary.pendingCount + videoSummary.reviewingCount,
+        processing: videoSummary.processingCount,
+        completed: videoSummary.readyCount,
+        rejected: videoSummary.rejectedCount,
+      };
+    }
     const total = pagination.totalCount > 0 ? pagination.totalCount : requests.length;
     return {
       total,
-      pending: requests.filter((r) => r.status === "pending_review").length,
+      pending: requests.filter((r) => r.status === "pending_review" || r.status === "reviewing").length,
       processing: requests.filter((r) => r.status === "engine_processing").length,
       completed: requests.filter((r) => r.status === "completed").length,
       rejected: requests.filter((r) => r.status === "rejected").length,
     };
-  }, [requests, pagination.totalCount]);
+  }, [videoSummary, requests, pagination.totalCount]);
 
   // Client-side filtering for UI tabs (status)
   const filteredRequests = useMemo(() => {

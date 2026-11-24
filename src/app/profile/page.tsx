@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { ProfileNavTabs, ProfileTabId } from "@/components/profile/profile-nav-tabs";
 import { RecentlyWatchedVideos } from "@/components/profile/recently-watched-videos";
@@ -8,13 +8,16 @@ import { TargetLevelBarChart } from "@/components/profile/target-level-bar-chart
 import { ContentCategoryInterests } from "@/components/profile/content-category-interests";
 import { ProfilePrivacyTab } from "@/components/profile/profile-privacy-tab";
 import { ProfileSubscriptionTab } from "@/components/profile/profile-subscription-tab";
+import { HistoryLearningUnitsModal } from "@/components/history/history-learning-units-modal";
+import { AVATAR_OPTIONS } from "@/services/profile-data";
 import {
-  MOCK_RECENT_VIDEOS,
-  AVATAR_OPTIONS,
-} from "@/services/profile-data";
+  watchHistoryService,
+  WatchedVideoHistoryItem,
+} from "@/services/watch-history-service";
+import { mapDtoToHistoryItem } from "@/lib/watch-history-mapper";
 import { UserProfile, JLPTLevel, LearnerProfileResponse, CreateProfileRequest } from "@/types/profile";
 import { SubscriptionItem } from "@/types/subscription-api";
-import { profileApi, subscriptionApi, storageApi } from "@/api";
+import { profileApi, subscriptionApi, storageApi, videoTrackingApi } from "@/api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { EditProfileModal } from "@/components/profile/edit-profile-modal";
 import {
@@ -50,7 +53,10 @@ const INITIAL_EMPTY_PROFILE: UserProfile = {
 export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile>(INITIAL_EMPTY_PROFILE);
   const [draftProfile, setDraftProfile] = useState<UserProfile>(INITIAL_EMPTY_PROFILE);
-  const [recentVideos] = useState(MOCK_RECENT_VIDEOS);
+  const [recentVideos, setRecentVideos] = useState<WatchedVideoHistoryItem[]>([]);
+  const [isLoadingRecentVideos, setIsLoadingRecentVideos] = useState<boolean>(true);
+  const [selectedHistoryVideo, setSelectedHistoryVideo] = useState<WatchedVideoHistoryItem | null>(null);
+  const [isUnitsModalOpen, setIsUnitsModalOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<ProfileTabId>("profile");
   const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
 
@@ -78,6 +84,62 @@ export default function ProfilePage() {
       setToastMessage(null);
     }, 3000);
   };
+
+  // Tải danh sách video đã xem gần đây thực tế từ Backend API
+  const fetchRecentWatchHistory = useCallback(async () => {
+    setIsLoadingRecentVideos(true);
+    try {
+      const items = await videoTrackingApi.getWatchHistory();
+      if (Array.isArray(items)) {
+        const mapped = items
+          .map(mapDtoToHistoryItem)
+          .sort(
+            (a, b) =>
+              new Date(b.lastWatchedAt).getTime() - new Date(a.lastWatchedAt).getTime()
+          );
+        setRecentVideos(mapped);
+      } else {
+        setRecentVideos([]);
+      }
+    } catch (err) {
+      console.error("Lỗi khi tải lịch sử video đã xem gần đây:", err);
+      setRecentVideos([]);
+    } finally {
+      setIsLoadingRecentVideos(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchRecentWatchHistory();
+  }, [fetchRecentWatchHistory]);
+
+  const totalRecentEffectiveSeconds = useMemo(
+    () => recentVideos.reduce((acc, item) => acc + (item.effectiveWatchDuration || 0), 0),
+    [recentVideos]
+  );
+
+  const handleOpenRecentVideoUnits = useCallback((video: WatchedVideoHistoryItem) => {
+    setSelectedHistoryVideo(video);
+    setIsUnitsModalOpen(true);
+  }, []);
+
+  const handleDeleteRecentVideo = useCallback(
+    async (videoId: string, title: string, e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (!confirm(`Bạn có chắc chắn muốn xóa "${title}" khỏi lịch sử xem không?`)) {
+        return;
+      }
+      try {
+        await videoTrackingApi.deleteVideoWatchHistory(videoId);
+      } catch {
+        // Fallback local cleanup
+      }
+      watchHistoryService.deleteItem(videoId);
+      setRecentVideos((prev) => prev.filter((item) => item.videoId !== videoId));
+      triggerToast(`Đã xóa video "${title}" khỏi lịch sử xem!`);
+    },
+    []
+  );
 
   // Nạp dữ liệu hồ sơ thực tế & gói đăng ký từ Backend API
   useEffect(() => {
@@ -552,11 +614,13 @@ export default function ProfilePage() {
             onStartEdit={handleStartEdit}
           />
 
-          {/* Mục 4: Video đã xem gần đây (Recently Watched) */}
+          {/* Mục 4: Video đã xem gần đây (Recently Watched - Dữ liệu thật từ lịch sử xem) */}
           <RecentlyWatchedVideos
-            isLoading={isLoading}
+            isLoading={isLoading || isLoadingRecentVideos}
             videos={recentVideos}
-            totalImmersionHours={profile.totalImmersionHours}
+            totalEffectiveSeconds={totalRecentEffectiveSeconds}
+            onOpenUnitsModal={handleOpenRecentVideoUnits}
+            onDeleteItem={handleDeleteRecentVideo}
           />
         </div>
       )}
@@ -620,6 +684,21 @@ export default function ProfilePage() {
         onClose={() => setIsEditModalOpen(false)}
         profile={profile}
         onSave={handleModalSave}
+      />
+
+      {/* Modal Chi Tiết Từ Vựng & Ngữ Pháp Đã Chạm cho Video đã xem gần đây */}
+      <HistoryLearningUnitsModal
+        video={selectedHistoryVideo}
+        isOpen={isUnitsModalOpen}
+        onClose={() => setIsUnitsModalOpen(false)}
+        onUpdateFlashcard={(_unitId, isSaved) => {
+          triggerToast(
+            isSaved
+              ? "Đã lưu từ vựng vào SRS để ôn tập ngắt quãng!"
+              : "Đã xóa từ vựng khỏi danh sách ôn tập SRS."
+          );
+          void fetchRecentWatchHistory();
+        }}
       />
     </div>
   );

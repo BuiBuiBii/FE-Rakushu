@@ -1,545 +1,751 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import {
+  Mic,
   ArrowLeft,
   Volume2,
   Play,
   Pause,
-  RotateCcw,
   Sparkles,
   CheckCircle2,
   Award,
   Headphones,
-  Activity,
+  UserCheck,
+  Clock,
+  AlertCircle,
+  RefreshCw,
+  Loader2,
+  MessageSquareText,
+  Flag,
+  ExternalLink,
 } from "lucide-react";
-import { MOCK_SHADOWING_HISTORY_ALL } from "@/mocks/shadowing-analytics.mock";
+import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
+import { LearnerReportModal } from "@/components/watch/learner-report-modal";
+import {
+  ShadowingAttemptAssessmentItemDto,
+  ShadowingAttemptAssessmentsResponseDto,
+  ShadowingAttemptLineAssessmentDto,
+} from "@/types/shadowing-attempt";
 import { cn } from "@/lib/utils";
 
-interface SentenceDialogueDetail {
-  id: string;
-  order: number;
-  timeRange: string;
-  japaneseText: string;
-  romaji: string;
-  vietnameseMeaning: string;
-  accuracyScore: number;
-  pitchScore: number;
-  overallScore: number;
-  feedback: string;
-  words: {
-    text: string;
-    reading?: string;
-    score: number;
-    status: "good" | "warning" | "error";
-    tag?: string;
-  }[];
+function formatDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  if (m === 0) return `${s}s`;
+  return `${m}p ${s.toString().padStart(2, "0")}s`;
 }
 
-export default function ShadowingAttemptResultPage() {
-  const params = useParams();
-  const sessionId = (params?.sessionId as string) || "ses-sh-07";
-  const attemptId = (params?.attemptId as string) || "att-sh-07";
+function formatTimeSpan(ts: string): string {
+  // Handle TimeSpan strings like "00:01:23.4500000" or "00:01:23"
+  const clean = (ts || "").split(".")[0];
+  const parts = clean.split(":");
+  if (parts.length === 3) {
+    const [hh, mm, ss] = parts;
+    return hh === "00" ? `${mm}:${ss}` : `${hh}:${mm}:${ss}`;
+  }
+  return clean;
+}
 
-  const [activeSentenceId, setActiveSentenceId] = useState<string>("line-1");
+export default function ShadowingAttemptDetailPage() {
+  const params = useParams();
+  const sessionId = params.sessionId as string;
+  const attemptId = params.attemptId as string;
+
+  const [data, setData] = useState<ShadowingAttemptAssessmentsResponseDto | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedAssessmentId, setSelectedAssessmentId] = useState<string | null>(null);
+  const [activeDetailId, setActiveDetailId] = useState<string | null>(null);
+  const [isReevalModalOpen, setIsReevalModalOpen] = useState(false);
+  const [submittedReevalInSession, setSubmittedReevalInSession] = useState(false);
+
   const [playingAudio, setPlayingAudio] = useState<{
     lineId: string;
     type: "native" | "user";
   } | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Fallback / Grounded attempt info
-  const matchedAttempt = useMemo(() => {
-    return (
-      MOCK_SHADOWING_HISTORY_ALL.find(
-        (h) => h.attemptId === attemptId || h.sessionId === sessionId
-      ) || MOCK_SHADOWING_HISTORY_ALL[0]
-    );
-  }, [attemptId, sessionId]);
-
-  // Demo sentence breakdown grounded on the lesson
-  const sampleSentences: SentenceDialogueDetail[] = useMemo(() => {
-    if (matchedAttempt.materialJapaneseName?.includes("週末") || matchedAttempt.materialName.includes("cuối tuần")) {
-      return [
-        {
-          id: "line-1",
-          order: 1,
-          timeRange: "00:04 - 00:09",
-          japaneseText: "今週末は何か予定がありますか。",
-          romaji: "Konshuumatsu wa nanika yotei ga arimasu ka.",
-          vietnameseMeaning: "Cuối tuần này bạn có kế hoạch gì không?",
-          accuracyScore: 92.0,
-          pitchScore: 88.5,
-          overallScore: 90.3,
-          feedback: "Phát âm rất lưu loát, trường âm 'shuumatsu' kéo dài vừa chuẩn, ngữ điệu nghi vấn cuối câu tự nhiên.",
-          words: [
-            { text: "今週末", reading: "こんしゅうまつ", score: 94, status: "good" },
-            { text: "は", reading: "わ", score: 96, status: "good" },
-            { text: "何か", reading: "なにか", score: 89, status: "good" },
-            { text: "予定", reading: "よてい", score: 91, status: "good" },
-            { text: "が", reading: "が", score: 95, status: "good" },
-            { text: "ありますか", reading: "ありますか", score: 88, status: "good" },
-          ],
-        },
-        {
-          id: "line-2",
-          order: 2,
-          timeRange: "00:15 - 00:22",
-          japaneseText: "友達と上野の美術館へ行くつもりです。",
-          romaji: "Tomodachi to Ueno no bijutsukan e iku tsumori desu.",
-          vietnameseMeaning: "Tôi dự định đi bảo tàng mỹ thuật ở Ueno với bạn bè.",
-          accuracyScore: 89.5,
-          pitchScore: 84.0,
-          overallScore: 86.8,
-          feedback: "Từ '美術館' (bijutsukan) cao độ âm 'tsu' còn hơi cao so với giọng bản xứ, các từ còn lại rất chuẩn.",
-          words: [
-            { text: "友達", reading: "ともだち", score: 92, status: "good" },
-            { text: "と", reading: "と", score: 94, status: "good" },
-            { text: "上野", reading: "うえの", score: 90, status: "good" },
-            { text: "の", reading: "の", score: 95, status: "good" },
-            { text: "美術館", reading: "びじゅつかん", score: 79, status: "warning", tag: "Lệch pitch 79đ" },
-            { text: "へ", reading: "え", score: 93, status: "good" },
-            { text: "行く", reading: "いく", score: 88, status: "good" },
-            { text: "つもりです", reading: "つもりです", score: 87, status: "good" },
-          ],
-        },
-        {
-          id: "line-3",
-          order: 3,
-          timeRange: "00:28 - 00:35",
-          japaneseText: "天気がよければ、公園も散歩しようと思っています。",
-          romaji: "Tenki ga yokereba, kouen mo sanpo shiyou to omotte imasu.",
-          vietnameseMeaning: "Nếu thời tiết đẹp, tôi cũng tính đi dạo công viên nữa.",
-          accuracyScore: 89.8,
-          pitchScore: 85.2,
-          overallScore: 87.5,
-          feedback: "Âm ngắt trong '思っています' (omotte) chuẩn xác, nhịp điệu ngắt sau dấu phẩy rất tự nhiên.",
-          words: [
-            { text: "天気", reading: "てんき", score: 93, status: "good" },
-            { text: "が", reading: "が", score: 95, status: "good" },
-            { text: "よければ", reading: "よければ", score: 88, status: "good" },
-            { text: "公園", reading: "こうえん", score: 86, status: "good" },
-            { text: "も", reading: "も", score: 94, status: "good" },
-            { text: "散歩しよう", reading: "さんぽしよう", score: 84, status: "good" },
-            { text: "と", reading: "と", score: 95, status: "good" },
-            { text: "思っています", reading: "おもっています", score: 91, status: "good" },
-          ],
-        },
-      ];
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
     }
+    setPlayingAudio(null);
+  }, []);
 
-    return [
-      {
-        id: "line-1",
-        order: 1,
-        timeRange: "00:03 - 00:08",
-        japaneseText: "いつも大変お世話になっております。",
-        romaji: "Itsumo taihen osewa ni natte orimasu.",
-        vietnameseMeaning: "Cảm ơn vì đã luôn giúp đỡ chúng tôi.",
-        accuracyScore: 91.0,
-        pitchScore: 86.0,
-        overallScore: 88.5,
-        feedback: "Kính ngữ trang trọng, trường âm 'taihen' và ngữ điệu chào hỏi đạt chuẩn công sở Nhật.",
-        words: [
-          { text: "いつも", reading: "いつも", score: 94, status: "good" },
-          { text: "大変", reading: "たいへん", score: 90, status: "good" },
-          { text: "お世話", reading: "おせわ", score: 88, status: "good" },
-          { text: "になっております", reading: "になっております", score: 87, status: "good" },
-        ],
-      },
-      {
-        id: "line-2",
-        order: 2,
-        timeRange: "00:12 - 00:18",
-        japaneseText: "本日の打ち合わせの件ですが、資料をご確認いただけましたでしょうか。",
-        romaji: "Honjitsu no uchiawase no ken desu ga, shiryou o gokakunin itadakemashita deshou ka.",
-        vietnameseMeaning: "Về cuộc họp hôm nay, anh/chị đã xem qua tài liệu chưa ạ?",
-        accuracyScore: 86.5,
-        pitchScore: 82.0,
-        overallScore: 84.3,
-        feedback: "Từ '打ち合わせ' hơi nuốt âm 'chi', chú ý ngắt nghỉ sau '件ですが'.",
-        words: [
-          { text: "本日", reading: "ほんじつ", score: 92, status: "good" },
-          { text: "の", reading: "の", score: 95, status: "good" },
-          { text: "打ち合わせ", reading: "うちあわせ", score: 76, status: "warning", tag: "Nuốt âm 76đ" },
-          { text: "の件ですが", reading: "のけんですが", score: 85, status: "good" },
-          { text: "資料を", reading: "しりょうを", score: 89, status: "good" },
-          { text: "ご確認", reading: "ごかくにん", score: 88, status: "good" },
-          { text: "いただけましたでしょうか", reading: "いただけましたでしょうか", score: 84, status: "good" },
-        ],
-      },
-    ];
-  }, [matchedAttempt]);
+  const loadDetail = useCallback(async () => {
+    if (!sessionId || !attemptId) return;
+    setIsLoading(true);
+    setError(null);
+    stopAudio();
+
+    try {
+      const res = await shadowingAttemptApi.getAttemptAnalyticsDetail(sessionId, attemptId);
+      setData(res);
+      setSelectedAssessmentId(res.primaryAssessment?.assessmentId ?? null);
+      const firstLine = res.lines[0]?.attemptDetailId ?? null;
+      setActiveDetailId(firstLine);
+    } catch (err) {
+      console.error("Failed to load shadowing attempt analytics detail:", err);
+      setError("Không thể tải chi tiết kết quả Shadowing. Vui lòng kiểm tra kết nối và thử lại.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [sessionId, attemptId, stopAudio]);
+
+  useEffect(() => {
+    loadDetail();
+    return () => {
+      stopAudio();
+    };
+  }, [loadDetail, stopAudio]);
+
+  const activeAssessment: ShadowingAttemptAssessmentItemDto | null = useMemo(() => {
+    if (!data) return null;
+    if (selectedAssessmentId) {
+      const found = data.assessments.find((a) => a.assessmentId === selectedAssessmentId);
+      if (found) return found;
+    }
+    return data.primaryAssessment ?? data.assessments[0] ?? null;
+  }, [data, selectedAssessmentId]);
+
+  const displayedLines: ShadowingAttemptLineAssessmentDto[] = useMemo(() => {
+    if (!data) return [];
+    return activeAssessment?.lines ?? data.lines;
+  }, [data, activeAssessment]);
 
   const activeSentence = useMemo(() => {
-    return sampleSentences.find((s) => s.id === activeSentenceId) || sampleSentences[0];
-  }, [sampleSentences, activeSentenceId]);
+    if (displayedLines.length === 0) return null;
+    return (
+      displayedLines.find((l) => l.attemptDetailId === activeDetailId) ||
+      displayedLines[0]
+    );
+  }, [displayedLines, activeDetailId]);
 
-  // Audio simulation playback
-  const handleTogglePlay = (lineId: string, type: "native" | "user") => {
+  const handleTogglePlay = (
+    lineId: string,
+    type: "native" | "user",
+    url?: string | null
+  ) => {
+    setAudioError(null);
+
     if (playingAudio?.lineId === lineId && playingAudio.type === type) {
-      setPlayingAudio(null);
-    } else {
+      stopAudio();
+      return;
+    }
+
+    if (!url) {
+      setAudioError("File âm thanh cho đoạn thoại này chưa sẵn sàng.");
+      return;
+    }
+
+    stopAudio();
+
+    try {
+      const audio = new Audio(url);
+      audioRef.current = audio;
       setPlayingAudio({ lineId, type });
-      setTimeout(() => {
+
+      audio.onended = () => {
         setPlayingAudio(null);
-      }, 3500);
+        audioRef.current = null;
+      };
+      audio.onerror = () => {
+        setPlayingAudio(null);
+        audioRef.current = null;
+        setAudioError("Không thể phát tệp âm thanh từ bộ nhớ lưu trữ.");
+      };
+      void audio.play().catch(() => {
+        setPlayingAudio(null);
+        audioRef.current = null;
+        setAudioError("Trình duyệt chặn tự động phát hoặc URL âm thanh không hợp lệ.");
+      });
+    } catch {
+      setPlayingAudio(null);
+      setAudioError("Không thể khởi tạo trình phát âm thanh.");
     }
   };
 
-  const isCurator = matchedAttempt.assessmentType === "CuratorReevaluation";
-
-  return (
-    <div className="w-full space-y-5 pb-12 pt-1 text-slate-900 dark:text-slate-100">
-      {/* TOP BREADCRUMB */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-        <Link
-          href="/analytics/shadowing"
-          className="inline-flex items-center gap-1.5 font-medium hover:text-slate-900 dark:hover:text-slate-100 transition-colors py-1 group cursor-pointer"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-[#5B8267]" />
-          <span>Quay lại Thống kê Chi tiết Shadowing</span>
-        </Link>
-      </nav>
-
-      {/* HERO CARD: THÔNG TIN BÀI LUYỆN & 3 ĐIỂM SỐ CHÍNH */}
-        <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80">
-            {/* Title & Metadata */}
-            <div className="space-y-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ca889] border border-[#5B8267]/30">
-                  Vai đóng: {matchedAttempt.roleName}
-                </span>
-
-                <span
-                  className={cn(
-                    "px-2 py-0.5 rounded-md text-xs font-bold border",
-                    isCurator
-                      ? "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30"
-                      : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                  )}
-                >
-                  {isCurator ? "Curator đã thẩm định" : "AI Automated"}
-                </span>
-
-                <span className="text-xs text-slate-400">
-                  Mã bài: <code className="font-mono text-slate-500 dark:text-slate-300">{attemptId}</code>
-                </span>
-              </div>
-
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white font-japanese tracking-tight mt-1">
-                {matchedAttempt.materialJapaneseName ? (
-                  <>
-                    <span>{matchedAttempt.materialJapaneseName}</span>{" "}
-                    <span className="text-slate-500 dark:text-slate-400 text-base font-normal">
-                      ({matchedAttempt.materialName})
-                    </span>
-                  </>
-                ) : (
-                  matchedAttempt.materialName
-                )}
-              </h1>
-
-              <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <span>Thời gian nộp: 18:50 · 20/11/2026</span>
-                <span>·</span>
-                <span>Thời lượng nói thực tế: {Math.floor(matchedAttempt.durationSeconds / 60)}m {matchedAttempt.durationSeconds % 60}s</span>
-              </p>
-            </div>
-
-            {/* Quick Action: Luyện tập lại */}
-            <Link
-              href="/shadowing"
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4d6f57] text-white shadow-xs transition-all hover:scale-[1.02] cursor-pointer min-h-[38px] shrink-0 self-start md:self-auto"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Vào phòng luyện lại</span>
-            </Link>
-          </div>
-
-          {/* 3 HERO SCORE CARDS */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Card 1: Tổng điểm */}
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng điểm phát âm</span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-2xl font-extrabold text-[#5B8267] dark:text-[#7ca889] tabular-nums">
-                    {matchedAttempt.overallScore.toFixed(1)}
-                  </span>
-                  <span className="text-xs text-slate-400">/ 100đ</span>
-                </div>
-                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
-                  Xuất sắc (Tự nhiên &amp; mượt mà)
-                </p>
-              </div>
-              <div className="w-9 h-9 rounded-xl bg-[#5B8267]/15 border border-[#5B8267]/30 text-[#5B8267] dark:text-[#7ca889] flex items-center justify-center shrink-0">
-                <Award className="w-4 h-4" />
-              </div>
-            </div>
-
-            {/* Card 2: Độ chính xác âm vị */}
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Độ chính xác</span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-2xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">
-                    {matchedAttempt.accuracyScore.toFixed(1)}
-                  </span>
-                  <span className="text-xs text-slate-400">/ 100đ</span>
-                </div>
-                <p className="text-[11px] text-sky-600 dark:text-sky-300 font-medium mt-0.5">
-                  Mora &amp; Âm vị rõ nét
-                </p>
-              </div>
-              <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-500 dark:text-sky-400 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-4 h-4" />
-              </div>
-            </div>
-
-            {/* Card 3: Cao độ Pitch Accent */}
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Ngữ điệu cao độ</span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
-                    {matchedAttempt.pitchScore.toFixed(1)}
-                  </span>
-                  <span className="text-xs text-slate-400">/ 100đ</span>
-                </div>
-                <p className="text-[11px] text-amber-600 dark:text-amber-300 font-medium mt-0.5">
-                  Đường lượn chuẩn 85.9%
-                </p>
-              </div>
-              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-500 dark:text-amber-400 flex items-center justify-center shrink-0">
-                <Activity className="w-4 h-4" />
-              </div>
-            </div>
-          </div>
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#F5F7F9] dark:bg-[#0B0F15] py-8 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
+          <Loader2 className="w-8 h-8 animate-spin text-[#5B8267]" />
+          <p className="text-sm font-medium">Đang tải chi tiết bài thu âm Shadowing...</p>
         </div>
+      </div>
+    );
+  }
 
-        {/* PHÂN TÍCH TỪNG CÂU THOẠI & ĐỐI CHIẾU AUDIO (F3 CORE FEATURE) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* CỘT TRÁI: DANH SÁCH CÂU THOẠI (4 CỘT) */}
-          <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Headphones className="w-4 h-4 text-[#5B8267]" />
-                <span>Các câu trong bài ({sampleSentences.length})</span>
-              </h3>
-              <span className="text-[11px] text-slate-400">Chọn câu để soi chi tiết</span>
-            </div>
-
-            <div className="space-y-2">
-              {sampleSentences.map((sentence) => {
-                const isSelected = sentence.id === activeSentenceId;
-                return (
-                  <button
-                    key={sentence.id}
-                    type="button"
-                    onClick={() => setActiveSentenceId(sentence.id)}
-                    className={cn(
-                      "w-full p-2.5 rounded-xl text-left border transition-all cursor-pointer flex flex-col gap-1",
-                      isSelected
-                        ? "bg-slate-50 dark:bg-[#0b1017] border-[#5B8267] ring-1 ring-[#5B8267]/50 shadow-xs"
-                        : "bg-white dark:bg-[#0b1017]/50 border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-[#0b1017]"
-                    )}
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-700 dark:text-slate-300">
-                        Câu #{sentence.order}{" "}
-                        <span className="font-normal text-slate-400">({sentence.timeRange})</span>
-                      </span>
-                      <span
-                        className={cn(
-                          "px-2 py-0.5 rounded-full text-[10.5px] font-bold tabular-nums",
-                          sentence.overallScore >= 85
-                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                            : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                        )}
-                      >
-                        {sentence.overallScore.toFixed(0)}đ
-                      </span>
-                    </div>
-
-                    <p className="font-japanese font-bold text-sm text-slate-900 dark:text-slate-100 truncate leading-relaxed">
-                      {sentence.japaneseText}
-                    </p>
-
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {sentence.vietnameseMeaning}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+  if (error || !data) {
+    return (
+      <div className="min-h-screen bg-[#F5F7F9] dark:bg-[#0B0F15] py-8 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+        <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200 dark:border-slate-800 p-6 text-center space-y-4">
+          <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
+          <div className="space-y-1">
+            <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+              Không thể tải chi tiết bài Shadowing
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              {error || "Dữ liệu không tồn tại."}
+            </p>
           </div>
-
-          {/* CỘT PHẢI: CHI TIẾT CÂU ĐANG CHỌN (8 CỘT) */}
-          <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-5">
-            {/* Header câu thoại */}
-            <div className="space-y-2 pb-3.5 border-b border-slate-100 dark:border-slate-800/80">
-              <div className="flex items-center justify-between gap-3">
-                <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                  Câu #{activeSentence.order} · Đoạn: {activeSentence.timeRange}
-                </span>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-sky-600 dark:text-sky-400 font-semibold">
-                    Độ chính xác: <strong>{activeSentence.accuracyScore.toFixed(0)}đ</strong>
-                  </span>
-                  <span className="text-slate-300 dark:text-slate-700">|</span>
-                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
-                    Cao độ: <strong>{activeSentence.pitchScore.toFixed(0)}đ</strong>
-                  </span>
-                </div>
-              </div>
-
-              {/* Japanese Sentence Text */}
-              <div className="pt-1">
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white font-japanese leading-loose">
-                  {activeSentence.japaneseText}
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-japanese mt-0.5">
-                  {activeSentence.romaji}
-                </p>
-                <p className="text-xs text-[#5B8267] dark:text-[#7ca889] font-medium mt-1">
-                  Dịch nghĩa: {activeSentence.vietnameseMeaning}
-                </p>
-              </div>
-            </div>
-
-            {/* TRÌNH PHÁT AUDIO ĐỐI CHIẾU (NGHE LẠI BẢN XỨ VS HỌC VIÊN) */}
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800 space-y-2.5">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Volume2 className="w-4 h-4 text-[#5B8267]" />
-                <span>Đối chiếu phát âm trực tiếp</span>
-              </span>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {/* Audio 1: Người bản xứ */}
-                <div className="p-2.5 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Giọng bản xứ (Mẫu chuẩn)</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Audio video gốc</p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleTogglePlay(activeSentence.id, "native")}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer min-h-[36px]",
-                      playingAudio?.lineId === activeSentence.id && playingAudio.type === "native"
-                        ? "bg-[#5B8267] text-white shadow-xs"
-                        : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
-                    )}
-                  >
-                    {playingAudio?.lineId === activeSentence.id && playingAudio.type === "native" ? (
-                      <>
-                        <Pause className="w-3.5 h-3.5" />
-                        <span>Đang phát</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Nghe mẫu</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* Audio 2: Giọng học viên */}
-                <div className="p-2.5 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Giọng của bạn (Thu âm)</p>
-                    <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                      Đạt {activeSentence.overallScore.toFixed(1)}đ
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleTogglePlay(activeSentence.id, "user")}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer min-h-[36px]",
-                      playingAudio?.lineId === activeSentence.id && playingAudio.type === "user"
-                        ? "bg-[#2E90D9] text-white shadow-xs"
-                        : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
-                    )}
-                  >
-                    {playingAudio?.lineId === activeSentence.id && playingAudio.type === "user" ? (
-                      <>
-                        <Pause className="w-3.5 h-3.5" />
-                        <span>Đang phát</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Nghe giọng bạn</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* MỔ XẺ TỪNG TỪ (WORD-LEVEL ACCURACY) */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
-                <span>Soi độ chuẩn xác từng từ vựng trong câu:</span>
-                <span className="text-[11px] text-slate-400 font-normal">
-                  🟢 Chuẩn | 🟡 Lệch Pitch nhẹ | 🔴 Nuốt âm
-                </span>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {activeSentence.words.map((w, idx) => (
-                  <div
-                    key={idx}
-                    className={cn(
-                      "px-2.5 py-1.5 rounded-xl border flex flex-col items-center gap-0.5",
-                      w.status === "good"
-                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
-                        : w.status === "warning"
-                        ? "bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300"
-                        : "bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300"
-                    )}
-                  >
-                    <span className="font-japanese font-bold text-sm text-slate-900 dark:text-slate-100">
-                      {w.text}
-                    </span>
-                    {w.reading && (
-                      <span className="text-[10px] text-slate-400 font-japanese">
-                        ({w.reading})
-                      </span>
-                    )}
-                    <span className="text-[10.5px] font-extrabold tabular-nums">
-                      {w.score}đ
-                    </span>
-                    {w.tag && (
-                      <span className="text-[9.5px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">
-                        {w.tag}
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* NHẬN XÉT SƯ PHẠM / CURATOR FEEDBACK */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
-              <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200">
-                <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Nhận xét sư phạm từ hệ thống:</span>
-              </div>
-              <p className="text-slate-600 dark:text-slate-300 leading-relaxed pl-5">
-                {activeSentence.feedback}
-              </p>
-            </div>
+          <div className="flex items-center justify-center gap-3">
+            <Link
+              href="/analytics/shadowing"
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+            >
+              Về phân tích Shadowing
+            </Link>
+            <button
+              type="button"
+              onClick={loadDetail}
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4d6f57] text-white inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Thử lại</span>
+            </button>
           </div>
         </div>
       </div>
     );
   }
+
+  const isCurator = activeAssessment?.assessmentType === "CuratorReevaluation";
+  const hasCuratorReevaluation = data.assessments.some(
+    (a) => a.assessmentType === "CuratorReevaluation"
+  );
+  const hasAssessedLines = data.lines.some((l) => !l.isSkipped);
+  const reevalStatus = submittedReevalInSession
+    ? "Pending"
+    : data.reevaluationRequestStatus ?? null;
+  const canRequestReevaluation =
+    data.attemptStatus === "Assessed" &&
+    data.assessments.length > 0 &&
+    !hasCuratorReevaluation &&
+    !reevalStatus &&
+    hasAssessedLines;
+
+  const reevalStatusLabelMap: Record<string, { label: string; className: string }> = {
+    Pending: {
+      label: "Đã gửi yêu cầu chấm lại · Chờ tiếp nhận",
+      className:
+        "bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25",
+    },
+    Investigating: {
+      label: "Curator đang thẩm định lại",
+      className:
+        "bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25",
+    },
+    Resolved: {
+      label: "Đã hoàn tất chấm lại",
+      className:
+        "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+    },
+    Dismissed: {
+      label: "Yêu cầu chấm lại đã bị từ chối",
+      className:
+        "bg-slate-500/12 text-slate-600 dark:text-slate-300 border-slate-500/25",
+    },
+  };
+  const reevalStatusInfo = reevalStatus
+    ? reevalStatusLabelMap[reevalStatus] ?? {
+        label: `Yêu cầu chấm lại: ${reevalStatus}`,
+        className:
+          "bg-slate-500/12 text-slate-600 dark:text-slate-300 border-slate-500/25",
+      }
+    : null;
+
+  const overallScore = activeAssessment?.overallScore ?? null;
+  const accuracyScore = activeAssessment?.averageAccuracyScore ?? null;
+  const pitchScore = activeAssessment?.averagePitchSimilarityScore ?? null;
+  const completedDate = new Date(data.completedAt ?? data.startedAt);
+  const completedDateText = Number.isNaN(completedDate.getTime())
+    ? ""
+    : completedDate.toLocaleDateString("vi-VN");
+
+  return (
+    <div className="min-h-screen bg-[#F5F7F9] dark:bg-[#0B0F15] text-slate-900 dark:text-slate-100 py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-5">
+        {/* BREADCRUMB & HEADER */}
+        <div className="space-y-3">
+          <Link
+            href="/analytics/shadowing"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-500 hover:text-[#5B8267] dark:hover:text-emerald-400 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Quay lại Phân tích & Lịch sử Shadowing</span>
+          </Link>
+
+          <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#5B8267]/12 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25">
+                  <Mic className="w-3.5 h-3.5" />
+                  <span>Vai: {data.roleName}</span>
+                </span>
+
+                {activeAssessment && (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border",
+                      isCurator
+                        ? "bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/25"
+                        : "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
+                    )}
+                  >
+                    {isCurator ? (
+                      <>
+                        <UserCheck className="w-3.5 h-3.5" />
+                        <span>Curator thẩm định</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>AI chấm tự động</span>
+                      </>
+                    )}
+                  </span>
+                )}
+
+                {completedDateText && (
+                  <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{completedDateText} · {formatDuration(data.totalRecordedSeconds)}</span>
+                  </span>
+                )}
+              </div>
+
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
+                {data.materialName}
+              </h1>
+              {data.materialJapaneseName && (
+                <p className="text-sm text-slate-500 dark:text-slate-400 font-japanese">
+                  {data.materialJapaneseName}
+                </p>
+              )}
+
+              {/* Learner Re-evaluation Request CTA / Status */}
+              <div className="pt-1 flex flex-wrap items-center gap-2">
+                {canRequestReevaluation && (
+                  <button
+                    type="button"
+                    onClick={() => setIsReevalModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#E8A33D]/14 hover:bg-[#E8A33D]/22 text-amber-800 dark:text-amber-300 border border-[#E8A33D]/35 transition-colors cursor-pointer"
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    <span>Yêu cầu Curator đánh giá lại</span>
+                  </button>
+                )}
+
+                {reevalStatusInfo && !hasCuratorReevaluation && (
+                  <Link
+                    href="/issues"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors hover:opacity-90",
+                      reevalStatusInfo.className
+                    )}
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    <span>{reevalStatusInfo.label}</span>
+                    <ExternalLink className="w-3 h-3 opacity-75" />
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* KPI SUMMARY */}
+            <div className="grid grid-cols-3 gap-3 shrink-0 tabular-nums">
+              <div className="px-4 py-3 rounded-xl bg-slate-50 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800 text-center">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  Tổng điểm
+                </p>
+                <p className="text-xl font-extrabold text-[#5B8267] dark:text-emerald-400 mt-0.5">
+                  {overallScore !== null ? `${overallScore.toFixed(1)}đ` : "—"}
+                </p>
+              </div>
+
+              <div className="px-4 py-3 rounded-xl bg-slate-50 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800 text-center">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  Phát âm (Acc)
+                </p>
+                <p className="text-xl font-extrabold text-sky-600 dark:text-sky-400 mt-0.5">
+                  {accuracyScore !== null ? `${accuracyScore.toFixed(1)}đ` : "—"}
+                </p>
+              </div>
+
+              <div className="px-4 py-3 rounded-xl bg-slate-50 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800 text-center">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  Ngữ điệu (Pitch)
+                </p>
+                <p className="text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">
+                  {pitchScore !== null ? `${pitchScore.toFixed(1)}đ` : "—"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Assessment Switcher if both AI & Curator exist */}
+          {data.assessments.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Chọn kết quả đánh giá:
+              </span>
+              {data.assessments.map((item) => {
+                const selected = activeAssessment?.assessmentId === item.assessmentId;
+                return (
+                  <button
+                    key={item.assessmentId}
+                    type="button"
+                    onClick={() => {
+                      stopAudio();
+                      setSelectedAssessmentId(item.assessmentId);
+                    }}
+                    className={cn(
+                      "px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer",
+                      selected
+                        ? "bg-[#5B8267] text-white border-[#5B8267]"
+                        : "bg-white dark:bg-[#111923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
+                    )}
+                  >
+                    {item.assessmentType === "CuratorReevaluation"
+                      ? "Curator thẩm định"
+                      : "AI chấm tự động"}{" "}
+                    ({item.overallScore !== null && item.overallScore !== undefined ? `${item.overallScore.toFixed(1)}đ` : "—"})
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {activeAssessment?.overallFeedback && (
+            <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/60 p-4 flex items-start gap-2.5">
+              <MessageSquareText className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0 mt-0.5" />
+              <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200">
+                <strong className="font-bold block mb-0.5">Nhận xét tổng thể:</strong>
+                <p>{activeAssessment.overallFeedback}</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* MAIN SPLIT VIEW */}
+        {displayedLines.length === 0 ? (
+          <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-10 text-center space-y-2">
+            <Award className="w-8 h-8 text-slate-400 mx-auto" />
+            <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">
+              Chưa có câu thoại nào được ghi nhận
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Lượt luyện tập này chưa có bản thu chi tiết.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* LEFT: DIALOGUE LINES LIST */}
+            <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Headphones className="w-4 h-4 text-[#5B8267]" />
+                  <span>Danh sách câu thoại ({displayedLines.length})</span>
+                </h2>
+                <span className="text-[11px] text-slate-400 tabular-nums">
+                  {data.completedLinesCount} thu · {data.skippedLinesCount} bỏ qua
+                </span>
+              </div>
+
+              <div className="space-y-2 max-h-[560px] overflow-y-auto pr-1">
+                {displayedLines.map((line, index) => {
+                  const isSelected = activeSentence?.attemptDetailId === line.attemptDetailId;
+                  const lineOverall =
+                    line.accuracyScore !== null &&
+                    line.accuracyScore !== undefined &&
+                    line.pitchSimilarityScore !== null &&
+                    line.pitchSimilarityScore !== undefined
+                      ? (line.accuracyScore + line.pitchSimilarityScore) / 2
+                      : line.accuracyScore ?? line.pitchSimilarityScore ?? null;
+
+                  return (
+                    <button
+                      key={line.attemptDetailId}
+                      type="button"
+                      onClick={() => {
+                        stopAudio();
+                        setActiveDetailId(line.attemptDetailId);
+                      }}
+                      className={cn(
+                        "w-full text-left p-3 rounded-xl border transition-all cursor-pointer space-y-1.5",
+                        isSelected
+                          ? "bg-[#5B8267]/8 dark:bg-emerald-950/30 border-[#5B8267] shadow-2xs"
+                          : "bg-slate-50/70 dark:bg-slate-900/50 border-slate-200/70 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                          Câu #{index + 1} · {formatTimeSpan(line.startTime)} - {formatTimeSpan(line.endTime)}
+                        </span>
+                        {line.isSkipped ? (
+                          <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
+                            Đã bỏ qua
+                          </span>
+                        ) : lineOverall !== null ? (
+                          <span
+                            className={cn(
+                              "px-2 py-0.5 rounded font-bold tabular-nums",
+                              lineOverall >= 80
+                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                : lineOverall >= 60
+                                ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                                : "bg-rose-500/15 text-rose-700 dark:text-rose-400"
+                            )}
+                          >
+                            {lineOverall.toFixed(1)}đ
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold">
+                            Chờ chấm
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-sm font-bold text-slate-900 dark:text-white font-japanese">
+                        {line.lineText}
+                      </p>
+                      {line.vietnameseMeaning && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+                          {line.vietnameseMeaning}
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* RIGHT: ACTIVE LINE BREAKDOWN & AUDIO COMPARISON */}
+            {activeSentence && (
+              <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-5">
+                <div className="space-y-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+                      Phân tích chi tiết từng câu
+                    </span>
+                    <div className="flex items-center gap-3 text-xs tabular-nums">
+                      <span>
+                        Phát âm:{" "}
+                        <strong className="text-sky-600 dark:text-sky-400">
+                          {activeSentence.accuracyScore !== null && activeSentence.accuracyScore !== undefined
+                            ? `${activeSentence.accuracyScore.toFixed(1)}đ`
+                            : "—"}
+                        </strong>
+                      </span>
+                      <span>
+                        Pitch:{" "}
+                        <strong className="text-amber-600 dark:text-amber-400">
+                          {activeSentence.pitchSimilarityScore !== null && activeSentence.pitchSimilarityScore !== undefined
+                            ? `${activeSentence.pitchSimilarityScore.toFixed(1)}đ`
+                            : "—"}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white font-japanese leading-snug">
+                    {activeSentence.lineText}
+                  </h3>
+                  {activeSentence.vietnameseMeaning && (
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                      {activeSentence.vietnameseMeaning}
+                    </p>
+                  )}
+                </div>
+
+                {/* AUDIO COMPARISON PLAYER */}
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Volume2 className="w-4 h-4 text-[#5B8267]" />
+                    <span>Đối chiếu phát âm trực tiếp</span>
+                  </span>
+
+                  {/* Native Reference Audio */}
+                  <div className="p-2.5 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Giọng bản xứ (Mẫu chuẩn)
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {activeSentence.referenceAudioUrl ? "Audio tham chiếu gốc" : "Chưa có URL audio"}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!activeSentence.referenceAudioUrl}
+                      onClick={() =>
+                        handleTogglePlay(
+                          activeSentence.attemptDetailId,
+                          "native",
+                          activeSentence.referenceAudioUrl
+                        )
+                      }
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all min-h-[36px] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer",
+                        playingAudio?.lineId === activeSentence.attemptDetailId &&
+                          playingAudio.type === "native"
+                          ? "bg-[#5B8267] text-white shadow-xs"
+                          : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
+                      )}
+                    >
+                      {playingAudio?.lineId === activeSentence.attemptDetailId &&
+                      playingAudio.type === "native" ? (
+                        <>
+                          <Pause className="w-3.5 h-3.5" />
+                          <span>Dừng</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>Nghe mẫu chuẩn</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* User Audio */}
+                  <div className="p-2.5 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Giọng của bạn (Thu âm)
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {activeSentence.isSkipped
+                          ? "Câu này đã bỏ qua"
+                          : activeSentence.userAudioUrl
+                          ? activeSentence.durationMs
+                            ? `Thời lượng ${(activeSentence.durationMs / 1000).toFixed(1)}s`
+                            : "Bản thu học viên"
+                          : "Chưa có URL audio"}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!activeSentence.userAudioUrl || activeSentence.isSkipped}
+                      onClick={() =>
+                        handleTogglePlay(
+                          activeSentence.attemptDetailId,
+                          "user",
+                          activeSentence.userAudioUrl
+                        )
+                      }
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all min-h-[36px] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer",
+                        playingAudio?.lineId === activeSentence.attemptDetailId &&
+                          playingAudio.type === "user"
+                          ? "bg-[#2E90D9] text-white shadow-xs"
+                          : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
+                      )}
+                    >
+                      {playingAudio?.lineId === activeSentence.attemptDetailId &&
+                      playingAudio.type === "user" ? (
+                        <>
+                          <Pause className="w-3.5 h-3.5" />
+                          <span>Dừng</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>Nghe giọng bạn</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {audioError && (
+                    <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400 pt-1">
+                      {audioError}
+                    </p>
+                  )}
+                </div>
+
+                {/* WORD-LEVEL AZURE SPEECH BREAKDOWN */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#5B8267]" />
+                      <span>Độ chính xác từng từ (Azure Speech Breakdown)</span>
+                    </span>
+                  </div>
+
+                  {activeSentence.words.length === 0 ? (
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 text-center">
+                      {activeSentence.isSkipped
+                        ? "Câu thoại này đã được bỏ qua nên không có phân tích từ."
+                        : "Chưa có dữ liệu phân tích cấp độ từ cho câu thoại này."}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {activeSentence.words.map((w, idx) => (
+                        <div
+                          key={`${activeSentence.attemptDetailId}-w-${idx}`}
+                          className={cn(
+                            "px-3 py-1.5 rounded-xl border flex flex-col items-center gap-0.5",
+                            w.status === "good"
+                              ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300"
+                              : w.status === "warning"
+                              ? "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/70 text-amber-700 dark:text-amber-300"
+                              : "bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300"
+                          )}
+                        >
+                          <span className="text-sm font-bold font-japanese">{w.text}</span>
+                          <span className="text-[10px] font-semibold tabular-nums">
+                            {w.score.toFixed(0)}đ{w.tag ? ` · ${w.tag}` : ""}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* LINE FEEDBACK */}
+                {activeSentence.feedback && (
+                  <div className="p-3.5 rounded-xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-200/80 dark:border-sky-900/60 space-y-1">
+                    <span className="text-xs font-bold text-sky-700 dark:text-sky-300">
+                      Nhận xét câu thoại
+                    </span>
+                    <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                      {activeSentence.feedback}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <LearnerReportModal
+        isOpen={isReevalModalOpen}
+        onClose={() => setIsReevalModalOpen(false)}
+        targetType="shadowing_attempt"
+        shadowingAttempt={{
+          attemptId: data.attemptId,
+          sessionId: data.sessionId,
+          materialName: data.materialName,
+          roleName: data.roleName,
+          overallScore,
+          accuracyScore,
+          pitchScore,
+        }}
+        onSubmitSuccess={() => {
+          setSubmittedReevalInSession(true);
+        }}
+      />
+    </div>
+  );
+}

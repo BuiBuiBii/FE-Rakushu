@@ -1518,6 +1518,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           {/* Right Section: Contextual Learning Panel (Ẩn khi bật chế độ rạp chiếu phim Cinematic) */}
           <ContextualPanel
             videoId={params.videoId}
+            isCurated={isCurated}
             subtitles={activeSubtitles}
             activeSubtitleId={activeSubtitleId}
             currentTime={currentTime}
@@ -1564,10 +1565,12 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             isOpen={!!viewingLearningUnit}
             onClose={() => setViewingLearningUnit(null)}
             videoId={params.videoId}
+            isCurated={isCurated}
             segmentId={viewingLearningUnit.segmentId}
             learningUnitId={viewingLearningUnit.learningUnitId}
             sentenceJp={matchedSub?.japanese}
             subtitleVn={matchedSub?.vietnamese}
+            speaker={matchedSub?.speaker}
             onSavedStateChange={() => setSavedItemsSyncKey((prev) => prev + 1)}
             timestampStr={timestampStr}
           />

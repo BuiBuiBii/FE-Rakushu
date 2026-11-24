@@ -16,7 +16,7 @@ export interface QuestionTypeSummary {
 export interface QuestionTypeWordEvidence {
   savedItemId: string; // ID dùng để điều hướng sang /srs/detail/[savedItemId]
   expression: string;  // Ví dụ: 週末
-  reading: string;     // Ví dụ: しゅうまつ
+  reading?: string | null;     // Ví dụ: しゅうまつ
   meaning: string;     // Ví dụ: cuối tuần
   totalTimesTested: number;
   correctCount: number;
@@ -26,5 +26,6 @@ export interface QuestionTypeWordEvidence {
 
 export interface QuestionTypeDetailResponse {
   typesOverview: QuestionTypeSummary[];
+  wordsByType?: Record<string, QuestionTypeWordEvidence[]>;
   selectedTypeWords: QuestionTypeWordEvidence[];
 }

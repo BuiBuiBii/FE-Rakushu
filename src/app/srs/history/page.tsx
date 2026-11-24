@@ -52,6 +52,7 @@ import type {
   QuizAttemptResultDto,
   QuizAttemptSummaryDto,
   QuizChoiceDto,
+  SrsHistorySummaryDto,
   SrsItemDto,
   SrsSessionStatus,
 } from "@/types/srs-api";
@@ -1622,9 +1623,27 @@ function SrsHistoryPageContent() {
   const [quizData, setQuizData] = useState<QuizAttemptPaginatedList | null>(null);
   const [flashcardData, setFlashcardData] =
     useState<FlashcardSessionPaginatedList | null>(null);
+  const [historySummary, setHistorySummary] =
+    useState<SrsHistorySummaryDto | null>(null);
+  const [isSummaryLoading, setIsSummaryLoading] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<HistoryUiError | null>(null);
   const [userSavedItems, setUserSavedItems] = useState<SrsItemDto[]>([]);
+
+  const fetchHistorySummary = useCallback(async () => {
+    try {
+      const summaryRes = await srsApi.getHistorySummary();
+      setHistorySummary(summaryRes);
+    } catch (err) {
+      console.warn("Không thể tải tổng hợp lịch sử ôn tập SRS:", err);
+    } finally {
+      setIsSummaryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchHistorySummary();
+  }, [fetchHistorySummary]);
 
   useEffect(() => {
     let isSubscribed = true;
@@ -2244,6 +2263,7 @@ function SrsHistoryPageContent() {
                     type="button"
                     onClick={() => {
                       void fetchHistory();
+                      void fetchHistorySummary();
                     }}
                     disabled={isLoading}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer"
@@ -2261,9 +2281,15 @@ function SrsHistoryPageContent() {
           {/* Cột phải: Chart của lịch sử quiz hoặc flash card */}
           <div className="lg:col-span-5 xl:col-span-4">
             {activeTab === "quiz" ? (
-              <SrsHistoryQuizChart />
+              <SrsHistoryQuizChart
+                summary={historySummary?.quiz ?? null}
+                isLoading={isSummaryLoading}
+              />
             ) : (
-              <SrsHistoryFlashcardChart />
+              <SrsHistoryFlashcardChart
+                summary={historySummary?.flashcard ?? null}
+                isLoading={isSummaryLoading}
+              />
             )}
           </div>
         </div>
