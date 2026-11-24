@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, AlertCircle, Loader2 } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 import { authApi, profileApi, getAccessToken, clearAuthTokens } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
@@ -115,6 +115,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMessage(null);
 
     if (!email.trim()) {
@@ -135,7 +136,7 @@ export default function LoginPage() {
         password,
       });
 
-      // Đăng nhập thành công -> chuyển sang phân hệ tương ứng với vai trò của tài khoản
+      // Đăng nhập thành công -> giữ trạng thái loading trong lúc điều hướng sang phân hệ tương ứng
       const targetUrl = await determineRedirectUrl(loginRes);
       router.push(targetUrl);
     } catch (err: unknown) {
@@ -144,7 +145,6 @@ export default function LoginPage() {
         "Email hoặc mật khẩu không chính xác. Vui lòng thử lại!"
       );
       setErrorMessage(msg);
-    } finally {
       setIsLoading(false);
     }
   };
@@ -165,43 +165,6 @@ export default function LoginPage() {
               Chào mừng đến với Rakushu
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 font-normal">
-              Vui lòng chọn phương thức đăng nhập
-            </p>
-          </div>
-
-          {/* Social Buttons Group */}
-          <div className="space-y-3 mb-8">
-            {/* Google Button */}
-            <button
-              type="button"
-              onClick={() => alert("[Xem trước UI] Đăng nhập bằng Google")}
-              className="w-full py-3.5 px-5 rounded-2xl bg-[#2E90D9] hover:bg-[#257bbb] text-white font-medium text-sm transition-all flex items-center justify-center gap-3 shadow-sm hover:shadow active:scale-[0.99]"
-            >
-              <svg className="w-5 h-5 bg-white rounded-full p-0.5 flex-shrink-0" viewBox="0 0 24 24">
-                <path
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  fill="#4285F4"
-                />
-                <path
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  fill="#34A853"
-                />
-                <path
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                  fill="#FBBC05"
-                />
-                <path
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  fill="#EA4335"
-                />
-              </svg>
-              <span>Đăng nhập bằng Google</span>
-            </button>
-          </div>
-
-          {/* Divider Note */}
-          <div className="mb-6">
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-normal">
               Đăng nhập bằng tài khoản của bạn
             </p>
           </div>
@@ -225,8 +188,9 @@ export default function LoginPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                disabled={isLoading}
                 placeholder="Email"
-                className="w-full px-4 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#1DBBB4]/30 focus:bg-white dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 outline-none"
+                className="w-full px-4 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#1DBBB4]/30 focus:bg-white dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -241,13 +205,15 @@ export default function LoginPage() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  disabled={isLoading}
                   placeholder="Mật khẩu"
-                  className="w-full pl-4 pr-11 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#1DBBB4]/30 focus:bg-white dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 outline-none"
+                  className="w-full pl-4 pr-11 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#1DBBB4]/30 focus:bg-white dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
                 />
                 <button
                   type="button"
+                  disabled={isLoading}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-1"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-1 disabled:opacity-50"
                   aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -269,11 +235,12 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] disabled:opacity-60 disabled:cursor-not-allowed text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+              aria-busy={isLoading}
+              className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] disabled:opacity-75 disabled:cursor-not-allowed text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
             >
               {isLoading ? (
                 <>
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                   <span>Đang đăng nhập...</span>
                 </>
               ) : (

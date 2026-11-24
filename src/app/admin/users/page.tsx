@@ -10,6 +10,7 @@ import { AccountStatusTable } from "@/components/admin/account-status-table";
 import { AccountStatusModal } from "@/components/admin/account-status-modal";
 import { CreateUserModal } from "@/components/admin/create-user-modal";
 import { EditRoleModal } from "@/components/admin/edit-role-modal";
+import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 
 const mapApiUserToAccount = (item: UserItemResponse): AdminUserAccount => {
   const roleCode = item.role?.code?.toLowerCase() || item.role?.name?.toLowerCase() || "";
@@ -141,40 +142,29 @@ export default function AdminAccountStatusPage() {
         </div>
       )}
 
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
-              <Users className="w-6 h-6" />
-            </div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Quản lý trạng thái tài khoản
-            </h1>
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Theo dõi, kiểm tra và thay đổi trạng thái hoạt động của thành viên trên hệ thống Rakushu.
-          </p>
-        </div>
+      {/* Breadcrumb & Actions */}
+      <AdminBreadcrumb
+        items={[{ label: "Quản lý trạng thái tài khoản" }]}
+        rightSlot={
+          <>
+            <button
+              onClick={() => setIsEditRoleModalOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4 text-[#5B8267] dark:text-emerald-400" />
+              <span>Quản lý vai trò</span>
+            </button>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto flex-wrap">
-          <button
-            onClick={() => setIsEditRoleModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-semibold shadow-xs transition-all cursor-pointer"
-          >
-            <ShieldCheck className="w-4 h-4 text-[#5B8267] dark:text-emerald-400" />
-            <span>Quản lý vai trò</span>
-          </button>
-
-          <button
-            onClick={() => setIsCreateModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#496B53] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Thêm người dùng</span>
-          </button>
-        </div>
-      </div>
+            <button
+              onClick={() => setIsCreateModalOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#496B53] text-white text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md transition-all cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Thêm người dùng</span>
+            </button>
+          </>
+        }
+      />
 
       {/* 4 Stats Cards */}
       <AccountStatsCards

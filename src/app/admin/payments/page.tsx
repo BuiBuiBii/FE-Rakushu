@@ -33,6 +33,7 @@ import {
   TransactionItem,
 } from "@/types/payment";
 import { paymentApi } from "@/api/payment.api";
+import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 
 export default function AdminPaymentsPage() {
   const [mounted, setMounted] = useState<boolean>(false);
@@ -274,45 +275,32 @@ export default function AdminPaymentsPage() {
 
   return (
     <div className="space-y-6 pb-12 animate-fadeIn max-w-[1400px] mx-auto">
-      {/* 1. Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-sm">
-              <Receipt className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Lịch sử thanh toán & Đơn hàng
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                Quản lý toàn bộ giao dịch thanh toán của học viên qua cổng VNPay
-              </p>
-            </div>
-          </div>
-        </div>
+      {/* 1. Breadcrumb & Actions */}
+      <AdminBreadcrumb
+        items={[{ label: "Lịch sử thanh toán" }]}
+        rightSlot={
+          <>
+            <button
+              type="button"
+              onClick={fetchPayments}
+              disabled={isLoading}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[#5B8267]" : ""}`} />
+              <span>Làm mới</span>
+            </button>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            type="button"
-            onClick={fetchPayments}
-            disabled={isLoading}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[#5B8267]" : ""}`} />
-            <span>Làm mới</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
-            <span>Xuất CSV</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-500" />
+              <span>Xuất CSV</span>
+            </button>
+          </>
+        }
+      />
 
       {/* 2. Top Metric KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

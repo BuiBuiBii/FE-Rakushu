@@ -798,93 +798,97 @@ export default function CuratorShadowingDetailPage() {
         </span>
       </nav>
 
-      {/* Session Header Card */}
-      <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs">
-        <div className="space-y-2.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            {renderSessionStatusBadge(session.status)}
+      {/* Main 2-Column Split: Left (Compact Session Header + Tabs + Attempt List) | Right (Attempt Detail / Members) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        {/* Left Column: Compact Session Header Card + Tabs + Attempt List */}
+        <div className="xl:col-span-4 space-y-4 min-w-0">
+          {/* Compact Session Header Card */}
+          <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-2.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {renderSessionStatusBadge(session.status)}
 
-            <span
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap",
+                  isPrivate
+                    ? "bg-purple-500/10 text-purple-700 border-purple-500/25 dark:bg-purple-500/15 dark:text-purple-300"
+                    : "bg-sky-500/10 text-sky-700 border-sky-500/25 dark:bg-sky-500/15 dark:text-sky-300"
+                )}
+              >
+                {isPrivate ? (
+                  <Lock className="w-3 h-3" />
+                ) : (
+                  <Globe className="w-3 h-3" />
+                )}
+                <span>{isPrivate ? "Riêng tư" : "Công khai"}</span>
+              </span>
+            </div>
+
+            <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug">
+              {sessionTitle}
+            </h1>
+
+            <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400 pt-0.5">
+              <div className="flex items-start gap-1.5 min-w-0">
+                <Film className="w-3.5 h-3.5 text-[#5B8267] shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <strong className="text-slate-700 dark:text-slate-200 break-words">
+                    {session.material?.name || "Trích đoạn"}
+                  </strong>
+                  {session.material?.video?.title && (
+                    <span className="block text-[11px] text-slate-400 truncate" title={session.material.video.title}>
+                      Video: {session.material.video.title}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span className="truncate">
+                  Chủ phòng:{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    {session.host?.fullName || session.host?.email || "—"}
+                  </strong>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Navigation Tabs */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("attempts")}
               className={cn(
-                "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap",
-                isPrivate
-                  ? "bg-purple-500/10 text-purple-700 border-purple-500/25 dark:bg-purple-500/15 dark:text-purple-300"
-                  : "bg-sky-500/10 text-sky-700 border-sky-500/25 dark:bg-sky-500/15 dark:text-sky-300"
+                "flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                activeTab === "attempts"
+                  ? "bg-[#5B8267] text-white shadow-sm"
+                  : "bg-white dark:bg-[#151f28] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-[#5B8267]/50"
               )}
             >
-              {isPrivate ? (
-                <Lock className="w-3 h-3" />
-              ) : (
-                <Globe className="w-3 h-3" />
+              <FileAudio className="w-3.5 h-3.5 shrink-0" />
+              <span>Quản lý Attempt ({attempts.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("members")}
+              className={cn(
+                "flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                activeTab === "members"
+                  ? "bg-[#5B8267] text-white shadow-sm"
+                  : "bg-white dark:bg-[#151f28] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-[#5B8267]/50"
               )}
-              <span>{isPrivate ? "Riêng tư" : "Công khai"}</span>
-            </span>
+            >
+              <Users2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Thành viên ({members.length})</span>
+            </button>
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            {sessionTitle}
-          </h1>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-            <span className="inline-flex items-center gap-1.5">
-              <Film className="w-3.5 h-3.5 text-[#5B8267]" />
-              <strong className="text-slate-700 dark:text-slate-200">
-                {session.material?.name || "Trích đoạn"}
-              </strong>
-              {session.material?.video?.title && (
-                <span>• Video: {session.material.video.title}</span>
-              )}
-            </span>
-
-            <span className="inline-flex items-center gap-1.5">
-              <Crown className="w-3.5 h-3.5 text-amber-500" />
-              <span>
-                Chủ phòng:{" "}
-                <strong className="text-slate-700 dark:text-slate-200">
-                  {session.host?.fullName || session.host?.email || "—"}
-                </strong>
-              </span>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab("attempts")}
-          className={cn(
-            "inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer",
-            activeTab === "attempts"
-              ? "bg-[#5B8267] text-white shadow-sm"
-              : "bg-white dark:bg-[#151f28] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-[#5B8267]/50"
-          )}
-        >
-          <FileAudio className="w-4 h-4" />
-          <span>Quản lý Attempt ({attempts.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("members")}
-          className={cn(
-            "inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer",
-            activeTab === "members"
-              ? "bg-[#5B8267] text-white shadow-sm"
-              : "bg-white dark:bg-[#151f28] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-[#5B8267]/50"
-          )}
-        >
-          <Users2 className="w-4 h-4" />
-          <span>Thành viên &amp; Vai diễn ({members.length})</span>
-        </button>
-      </div>
-
-      {/* Tab 1: Attempts Management */}
-      {activeTab === "attempts" && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* Left: Attempt List */}
-          <div className="xl:col-span-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          {/* Left: Attempt List (when Attempts tab is active) */}
+          {activeTab === "attempts" && (
+            <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -1023,10 +1027,14 @@ export default function CuratorShadowingDetailPage() {
                 })}
               </div>
             )}
-          </div>
+            </div>
+          )}
+        </div>
 
-          {/* Right: Selected Attempt Details & Missing Lines */}
-          <div className="xl:col-span-8 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+        {/* Right Column: Selected Attempt Details & Missing Lines OR Members Table */}
+        <div className="xl:col-span-8 min-w-0">
+          {activeTab === "attempts" ? (
+          <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
             {!selectedAttemptSummary ? (
               <div className="p-12 text-center space-y-2">
                 <FileAudio className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
@@ -1626,12 +1634,9 @@ export default function CuratorShadowingDetailPage() {
               </div>
             )}
           </div>
-        </div>
-      )}
-
-      {/* Tab 2: Members & Roles */}
-      {activeTab === "members" && (
-        <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          ) : (
+          /* Tab 2: Members & Roles */
+          <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Thành viên trong phòng ({members.length})
@@ -1769,8 +1774,10 @@ export default function CuratorShadowingDetailPage() {
               </table>
             </div>
           )}
+          </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
 import { authApi, clearAuthTokens } from "@/api";
 import { clearStoredUserRole } from "@/lib/role-auth";
+import { SidebarUserCard } from "@/components/layout/sidebar-user-card";
 
 export function AdminSidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
@@ -247,33 +248,7 @@ export function AdminSidebar() {
           </button>
 
           {/* Admin user preview */}
-          <div
-            className={cn(
-              "flex items-center rounded-2xl transition-all duration-300 ease-out overflow-hidden",
-              isExpanded
-                ? "p-2 bg-slate-900/60 border border-slate-800"
-                : "p-0 bg-transparent border-transparent"
-            )}
-          >
-            <div
-              className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-md ring-2 ring-slate-800/80 mx-0.5"
-              title="Admin Portal (admin@rakushu.io)"
-            >
-              AD
-            </div>
-
-            <div
-              className={cn(
-                "flex flex-col min-w-0 whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
-                isExpanded
-                  ? "opacity-100 max-w-[160px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
-                  : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
-              )}
-            >
-              <p className="text-xs font-bold text-white truncate">Admin Portal</p>
-              <p className="text-[11px] text-slate-400 truncate">admin@rakushu.io</p>
-            </div>
-          </div>
+          <SidebarUserCard isExpanded={isExpanded} variant="admin" />
         </div>
       </aside>
     </div>

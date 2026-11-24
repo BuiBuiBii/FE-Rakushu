@@ -44,6 +44,7 @@ import {
   CustomFilterSelect,
 } from "@/components/curator/processing-logs/custom-filter-select";
 import {
+  getLogState,
   JOB_TYPE_LABELS,
   JOB_TYPES_BY_TARGET_TYPE,
   PROCESSING_JOB_TYPES,
@@ -56,6 +57,7 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type VideoOwnerFilter = "all" | "learner" | "curator";
+type JobStatusFilter = "all" | "running" | "success" | "failed";
 
 function isCuratorVideo(item: LearnerVideoItem): boolean {
   return (
@@ -120,9 +122,7 @@ export function ProcessingLogsWorkspace({
   const [jobTypeFilter, setJobTypeFilter] = useState<ProcessingJobType | "">(
     ""
   );
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "success" | "failed"
-  >("all");
+  const [statusFilter, setStatusFilter] = useState<JobStatusFilter>("all");
 
   // Level Drill-down State: Material & Assessment (ShadowingAttemptDetail)
   const [materials, setMaterials] = useState<ShadowingMaterialDto[]>([]);
@@ -699,6 +699,9 @@ export function ProcessingLogsWorkspace({
     if (!hasRequiredFilters) return [];
     return logs.filter((log) => {
       if (jobTypeFilter && log.jobType !== jobTypeFilter) return false;
+      if (statusFilter !== "all" && getLogState(log) !== statusFilter) {
+        return false;
+      }
       if (videoOwnerFilter !== "all" && log.targetType === "Video") {
         const video = videosById[log.targetId];
         if (!video) return false;
@@ -708,7 +711,35 @@ export function ProcessingLogsWorkspace({
       }
       return true;
     });
-  }, [logs, hasRequiredFilters, jobTypeFilter, videoOwnerFilter, videosById]);
+  }, [
+    logs,
+    hasRequiredFilters,
+    jobTypeFilter,
+    statusFilter,
+    videoOwnerFilter,
+    videosById,
+  ]);
+
+  const hasRunningLogs = useMemo(
+    () => visibleLogs.some((log) => getLogState(log) === "running"),
+    [visibleLogs]
+  );
+  const [liveNowMs, setLiveNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!hasRunningLogs) return;
+    setLiveNowMs(Date.now());
+    const timer = window.setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+      setLiveNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [hasRunningLogs]);
 
   useEffect(() => {
     setSelectedLogId((prev) => {
@@ -907,6 +938,11 @@ export function ProcessingLogsWorkspace({
   const statusOptions = useMemo<CustomFilterOption[]>(
     () => [
       { value: "all", label: "Mọi kết quả" },
+      {
+        value: "running",
+        label: "Đang chạy",
+        dotClassName: "bg-sky-500",
+      },
       {
         value: "success",
         label: "Thành công",
@@ -1158,9 +1194,7 @@ export function ProcessingLogsWorkspace({
           <CustomFilterSelect
             value={statusFilter}
             options={statusOptions}
-            onChange={(val) =>
-              setStatusFilter(val as "all" | "success" | "failed")
-            }
+            onChange={(val) => setStatusFilter(val as JobStatusFilter)}
             icon={<Activity className="w-3.5 h-3.5" />}
             menuAlign="right"
             className="w-full lg:w-[152px] shrink-0"
@@ -1387,6 +1421,7 @@ export function ProcessingLogsWorkspace({
                 }
                 emptyTitle={emptyTitle}
                 emptyDescription={emptyDescription}
+                nowMs={liveNowMs}
               />
             );
           })()}
@@ -1468,6 +1503,7 @@ export function ProcessingLogsWorkspace({
                   selectedVideoId={resolvedVideoId}
                   selectedMaterialId={resolvedMaterialId}
                   selectedAttemptDetail={activeAttemptDetail}
+                  nowMs={liveNowMs}
                 />
               );
             })()}

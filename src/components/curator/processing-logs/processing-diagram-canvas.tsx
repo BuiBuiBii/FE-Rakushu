@@ -36,6 +36,7 @@ interface ProcessingDiagramCanvasProps {
   requiresFilterSelection?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
+  nowMs?: number;
 }
 
 const NODE_WIDTH = 216;
@@ -53,7 +54,9 @@ export function ProcessingDiagramCanvas({
   requiresFilterSelection = false,
   emptyTitle,
   emptyDescription,
+  nowMs,
 }: ProcessingDiagramCanvasProps) {
+  const effectiveNowMs = nowMs ?? Date.now();
   const [viewMode, setViewMode] = useState<DiagramViewMode>("dag");
   const [zoom, setZoom] = useState<number>(1);
   const [expandedChunkChains, setExpandedChunkChains] = useState<
@@ -87,10 +90,11 @@ export function ProcessingDiagramCanvas({
     if (logs.length === 0) return { minStart: 0, maxEnd: 1 };
     let minStart = Infinity;
     let maxEnd = -Infinity;
-    const now = Date.now();
     for (const log of logs) {
       const s = new Date(log.startAt).getTime();
-      const e = log.endAt ? new Date(log.endAt).getTime() : Math.max(s + 1000, now);
+      const e = log.endAt
+        ? new Date(log.endAt).getTime()
+        : Math.max(s + 1000, effectiveNowMs);
       if (!Number.isNaN(s) && s < minStart) minStart = s;
       if (!Number.isNaN(e) && e > maxEnd) maxEnd = e;
     }
@@ -98,7 +102,7 @@ export function ProcessingDiagramCanvas({
       return { minStart: 0, maxEnd: 1000 };
     }
     return { minStart, maxEnd };
-  }, [logs]);
+  }, [logs, effectiveNowMs]);
 
   // Gom nhóm theo jobType cho sơ đồ Matrix
   const matrixByJobType = useMemo(() => {
@@ -358,18 +362,25 @@ export function ProcessingDiagramCanvas({
                 : null;
 
               const chunkTotalDurationMs = hasMultiChunks
-                ? translationLogs.some(
-                  (l) => getDurationMs(l.startAt, l.endAt) === null
-                )
-                  ? null
-                  : translationLogs.reduce((acc, l) => {
-                    const d = getDurationMs(l.startAt, l.endAt);
-                    return d !== null ? acc + d : acc;
-                  }, 0)
+                ? translationLogs.reduce((acc, l) => {
+                  const d = getDurationMs(
+                    l.startAt,
+                    l.endAt,
+                    getLogState(l) === "running" ? effectiveNowMs : undefined
+                  );
+                  return d !== null ? acc + d : acc;
+                }, 0)
                 : null;
 
+              const chainHasRunning = chain.logs.some(
+                (l) => getLogState(l) === "running"
+              );
               const chainTotalTasksMs = chain.logs.reduce((acc, l) => {
-                const d = getDurationMs(l.startAt, l.endAt);
+                const d = getDurationMs(
+                  l.startAt,
+                  l.endAt,
+                  getLogState(l) === "running" ? effectiveNowMs : undefined
+                );
                 return d !== null ? acc + d : acc;
               }, 0);
 
@@ -441,8 +452,14 @@ export function ProcessingDiagramCanvas({
                     </div>
                     <span className="text-[11px] font-mono text-slate-400">
                       {chain.logs.length} bước · Tổng tác vụ:{" "}
-                      <strong className="text-slate-700 dark:text-slate-200">
-                        {formatDuration(chainTotalTasksMs)}
+                      <strong
+                        className={
+                          chainHasRunning
+                            ? "text-sky-600 dark:text-sky-400"
+                            : "text-slate-700 dark:text-slate-200"
+                        }
+                      >
+                        {formatDuration(chainTotalTasksMs, chainHasRunning)}
                       </strong>
                     </span>
                   </div>
@@ -744,7 +761,11 @@ export function ProcessingDiagramCanvas({
                       const isSelected = selectedLogId === log.id;
                       const durationMs = isCollapsedChunkSummary
                         ? chunkTotalDurationMs
-                        : getDurationMs(log.startAt, log.endAt);
+                        : getDurationMs(
+                          log.startAt,
+                          log.endAt,
+                          state === "running" ? effectiveNowMs : undefined
+                        );
 
                       const stackBorderClass =
                         state === "failed"
@@ -869,8 +890,13 @@ export function ProcessingDiagramCanvas({
                                   Đang chạy
                                 </span>
                               )}
-                              <span className="text-[10px] font-mono text-slate-400">
-                                {formatDuration(durationMs)}
+                              <span
+                                className={`text-[10px] font-mono ${state === "running"
+                                  ? "text-sky-600 dark:text-sky-400 font-semibold"
+                                  : "text-slate-400"
+                                  }`}
+                              >
+                                {formatDuration(durationMs, state === "running")}
                               </span>
                             </div>
                           </button>
@@ -890,8 +916,15 @@ export function ProcessingDiagramCanvas({
                 1,
                 timelineRange.maxEnd - timelineRange.minStart
               );
+              const chainHasRunning = chain.logs.some(
+                (l) => getLogState(l) === "running"
+              );
               const chainTotalTasksMs = chain.logs.reduce((acc, l) => {
-                const d = getDurationMs(l.startAt, l.endAt);
+                const d = getDurationMs(
+                  l.startAt,
+                  l.endAt,
+                  getLogState(l) === "running" ? effectiveNowMs : undefined
+                );
                 return d !== null ? acc + d : acc;
               }, 0);
 
@@ -911,8 +944,14 @@ export function ProcessingDiagramCanvas({
                     </div>
                     <span className="text-[11px] font-mono text-slate-400">
                       {chain.logs.length} bước · Tổng tác vụ:{" "}
-                      <strong className="text-slate-700 dark:text-slate-200">
-                        {formatDuration(chainTotalTasksMs)}
+                      <strong
+                        className={
+                          chainHasRunning
+                            ? "text-sky-600 dark:text-sky-400"
+                            : "text-slate-700 dark:text-slate-200"
+                        }
+                      >
+                        {formatDuration(chainTotalTasksMs, chainHasRunning)}
                       </strong>
                     </span>
                   </div>
@@ -938,7 +977,11 @@ export function ProcessingDiagramCanvas({
                           ((Math.max(s, e) - s) / totalSpan) * 100
                         )
                       );
-                      const durationMs = getDurationMs(log.startAt, log.endAt);
+                      const durationMs = getDurationMs(
+                        log.startAt,
+                        log.endAt,
+                        state === "running" ? effectiveNowMs : undefined
+                      );
                       const isSelected = selectedLogId === log.id;
 
                       return (
@@ -979,8 +1022,13 @@ export function ProcessingDiagramCanvas({
                             />
                           </div>
 
-                          <div className="col-span-2 text-right font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                            {formatDuration(durationMs)}
+                          <div
+                            className={`col-span-2 text-right font-mono text-[11px] font-semibold ${state === "running"
+                              ? "text-sky-600 dark:text-sky-400"
+                              : "text-slate-600 dark:text-slate-300"
+                              }`}
+                          >
+                            {formatDuration(durationMs, state === "running")}
                           </div>
                         </button>
                       );
