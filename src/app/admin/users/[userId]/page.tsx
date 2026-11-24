@@ -350,6 +350,12 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
   };
 
   const { learningStats } = userDetail;
+  const effectiveBreadcrumbTab =
+    userDetail.role === "curator"
+      ? selectedTab === "videos"
+        ? "videos"
+        : null
+      : selectedTab;
 
   return (
     <div className="space-y-6 pb-16 animate-fadeIn">
@@ -367,12 +373,14 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
           { label: "Quản lý trạng thái tài khoản", href: "/admin/users" },
           {
             label: userDetail.name,
-            onClick: selectedTab ? () => handleSelectTab(null) : undefined,
+            onClick: effectiveBreadcrumbTab
+              ? () => handleSelectTab(null)
+              : undefined,
           },
-          ...(selectedTab
+          ...(effectiveBreadcrumbTab
             ? [
                 {
-                  label: USER_DETAIL_TAB_LABELS[selectedTab],
+                  label: USER_DETAIL_TAB_LABELS[effectiveBreadcrumbTab],
                   onClick:
                     tabSubBreadcrumbs.length > 0
                       ? () => setTabResetSignal((n) => n + 1)
@@ -420,7 +428,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                   {userDetail.name}
                 </h1>
                 <AccountStatusBadge status={userDetail.status} />
-                {renderPlanBadges()}
+                {userDetail.role !== "curator" && renderPlanBadges()}
               </div>
 
               <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
@@ -478,6 +486,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
         userId={userDetail.id}
         userName={userDetail.name}
         userEmail={userDetail.email}
+        userRole={userDetail.role}
         activeTab={selectedTab}
         onSelectTab={(tab) => handleSelectTab(tab)}
         onSubBreadcrumbChange={handleSubBreadcrumbChange}

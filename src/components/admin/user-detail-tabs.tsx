@@ -13,6 +13,7 @@ import { UserConversationsTab } from "./user-conversations-tab";
 import { UserShadowingMaterialsTab } from "./user-shadowing-materials-tab";
 import { UserSubscriptionHistoryTab } from "./user-subscription-history-tab";
 import type { AdminBreadcrumbItem } from "./admin-breadcrumb";
+import type { UserRole } from "@/types/admin";
 
 export type AdminUserDetailTabKey =
   | "overview"
@@ -33,6 +34,7 @@ interface UserDetailTabsProps {
   userId: string;
   userName?: string;
   userEmail?: string;
+  userRole?: UserRole;
   overviewContent: React.ReactNode;
   activeTab: AdminUserDetailTabKey | null;
   onSelectTab: (tab: AdminUserDetailTabKey) => void;
@@ -56,29 +58,38 @@ export function UserDetailTabs({
   userId,
   userName,
   userEmail,
+  userRole,
   overviewContent,
   activeTab,
   onSelectTab,
   onSubBreadcrumbChange,
   subResetSignal,
 }: UserDetailTabsProps) {
+  const isCurator = userRole === "curator";
+  const visibleTabs = isCurator
+    ? TAB_ITEMS.filter((tab) => tab.id === "videos")
+    : TAB_ITEMS;
+  const resolvedTab: AdminUserDetailTabKey = isCurator
+    ? "videos"
+    : activeTab ?? "overview";
+
   return (
     <div className="space-y-5">
-      {/* Hiển thị thanh chọn tab ở màn hình tổng quan; khi đã chọn 1 tab thì ẩn các tab còn lại */}
-      {activeTab === null && (
+      {/* Hiển thị thanh chọn tab ở màn hình tổng quan (hoặc với curator chỉ có tab Video đã tải lên) */}
+      {(activeTab === null || isCurator) && (
         <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-1.5 shadow-sm overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-1 min-w-max">
-            {TAB_ITEMS.map((tab) => {
+            {visibleTabs.map((tab) => {
               const Icon = tab.icon;
-              const isDefaultOverview = activeTab === null && tab.id === "overview";
+              const isActiveTab = resolvedTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
-                  aria-current={isDefaultOverview ? "page" : undefined}
+                  aria-current={isActiveTab ? "page" : undefined}
                   onClick={() => onSelectTab(tab.id)}
                   className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                    isDefaultOverview
+                    isActiveTab
                       ? "bg-[#5B8267] text-white shadow-sm"
                       : "text-slate-600 dark:text-slate-300 hover:text-white hover:bg-[#5B8267] dark:hover:bg-[#5B8267]"
                   }`}
@@ -92,15 +103,15 @@ export function UserDetailTabs({
         </div>
       )}
 
-      {/* Nội dung tab: mặc định hiển thị tổng quan; khi chọn tab nào chỉ hiển thị đúng tab đó */}
-      {(activeTab === null || activeTab === "overview") && overviewContent}
-      {activeTab === "videos" && (
+      {/* Nội dung tab: mặc định hiển thị tổng quan; với curator chỉ hiển thị Video đã tải lên */}
+      {resolvedTab === "overview" && overviewContent}
+      {resolvedTab === "videos" && (
         <UserUploadedVideosTab userId={userId} userName={userName} />
       )}
-      {activeTab === "conversations" && (
+      {resolvedTab === "conversations" && (
         <UserConversationsTab userId={userId} userName={userName} />
       )}
-      {activeTab === "shadowing" && (
+      {resolvedTab === "shadowing" && (
         <UserShadowingMaterialsTab
           userId={userId}
           userName={userName}
@@ -108,7 +119,7 @@ export function UserDetailTabs({
           resetNavigationSignal={subResetSignal}
         />
       )}
-      {activeTab === "subscriptions" && (
+      {resolvedTab === "subscriptions" && (
         <UserSubscriptionHistoryTab
           userId={userId}
           userName={userName}

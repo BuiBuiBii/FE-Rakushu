@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Home, ChevronRight } from "lucide-react";
@@ -100,21 +100,52 @@ export default function CreateShadowingSessionPage() {
   }, []);
 
   // Fetch Materials for Selected Video
-  const fetchMaterials = useCallback(async (videoId: string) => {
-    try {
-      setIsLoadingMaterials(true);
-      const res = await shadowingApi.getShadowingMaterials(videoId, {
-        pageSize: 50,
-        linePageSize: 1,
-      });
-      const items = res.items || [];
-      setMaterials(items);
-    } catch {
-      setMaterials([]);
-    } finally {
-      setIsLoadingMaterials(false);
-    }
-  }, []);
+  const isPollingMaterialsRef = useRef(false);
+
+  const fetchMaterials = useCallback(
+    async (videoId: string, options?: { silent?: boolean }) => {
+      const silent = options?.silent ?? false;
+      if (silent && isPollingMaterialsRef.current) return;
+
+      try {
+        if (silent) {
+          isPollingMaterialsRef.current = true;
+        } else {
+          setIsLoadingMaterials(true);
+        }
+        const res = await shadowingApi.getShadowingMaterials(videoId, {
+          pageSize: 50,
+          linePageSize: 1,
+        });
+        const items = res.items || [];
+        setMaterials(items);
+      } catch {
+        if (!silent) {
+          setMaterials([]);
+        }
+      } finally {
+        if (silent) {
+          isPollingMaterialsRef.current = false;
+        } else {
+          setIsLoadingMaterials(false);
+        }
+      }
+    },
+    []
+  );
+
+  // Auto-polling danh sách trích đoạn của video đang chọn mỗi 3 giây
+  useEffect(() => {
+    const videoId = selectedVideo?.id;
+    if (!videoId) return;
+
+    const intervalId = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void fetchMaterials(videoId, { silent: true });
+    }, 3000);
+
+    return () => clearInterval(intervalId);
+  }, [selectedVideo?.id, fetchMaterials]);
 
   // Handle Video Selection
   const handleSelectVideo = async (video: LearnerVideoItem | null) => {
