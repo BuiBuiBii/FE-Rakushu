@@ -19,6 +19,7 @@ import {
   Layers,
   Archive,
   Loader2,
+  Workflow,
 } from "lucide-react";
 import { StudioVideo } from "./types";
 import { CuratorVideoStatusBadge } from "../curator-video-status-badge";
@@ -108,7 +109,20 @@ export function VideoHeaderBanner({
           </nav>
         </div>
 
-
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href={
+              video.id
+                ? `/curator/processing-logs?targetId=${encodeURIComponent(video.id)}&targetType=Video`
+                : "/curator/processing-logs"
+            }
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700/80 hover:border-[#5B8267]/60 hover:bg-[#5B8267]/5 text-sm font-bold text-slate-700 dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shadow-xs shrink-0"
+            title="Xem nhật ký xử lý Job của video này"
+          >
+            <Workflow className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+            <span>Log</span>
+          </Link>
+        </div>
       </div>
     </div>
   );
