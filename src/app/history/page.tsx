@@ -204,6 +204,20 @@ export default function WatchHistoryPage() {
     watchHistoryService.deleteItem(videoId);
     setHistoryItems((prev) => prev.filter((item) => item.videoId !== videoId));
     showToast(`Đã xóa video "${title}" khỏi lịch sử!`);
+
+    // Đồng bộ lại Độ phủ JLPT, Danh sách từ đã chạm và Gợi ý video ngay lập tức sau khi xóa
+    Promise.allSettled([
+      videoTrackingApi.getVocabularyCoverage(),
+      videoTrackingApi.getVideoRecommendations({ limit: 4 }),
+    ]).then(([coverageRes, recRes]) => {
+      if (coverageRes.status === "fulfilled") {
+        setCoverageOverview(coverageRes.value);
+        setSavedMeaningOverrides({});
+      }
+      if (recRes.status === "fulfilled") {
+        setRecommendations(recRes.value || []);
+      }
+    });
   };
 
   // Toggle Lưu / Gỡ một từ vựng đã chạm với Sổ tay SRS (thống nhất cùng hành vi với modal Xem từ vựng & trang Xem video)
@@ -301,11 +315,11 @@ export default function WatchHistoryPage() {
   const filteredItems = useMemo(() => {
     return historyItems
       .filter((item) => {
-        // Tab lọc mức độ hoàn thành
+        // Tab lọc mức độ hoàn thành (đồng bộ mốc >= 90% với BE isCompleted)
         if (activeTab === "in_progress" && item.watchCoveragePercent >= 80) return false;
-        if (activeTab === "high_progress" && (item.watchCoveragePercent < 80 || item.watchCoveragePercent >= 100))
+        if (activeTab === "high_progress" && (item.watchCoveragePercent < 80 || item.watchCoveragePercent >= 90))
           return false;
-        if (activeTab === "completed" && item.watchCoveragePercent < 100) return false;
+        if (activeTab === "completed" && item.watchCoveragePercent < 90) return false;
 
         // Tìm kiếm
         if (searchQuery.trim()) {
@@ -478,12 +492,7 @@ export default function WatchHistoryPage() {
           )}
 
           {/* Hàng 2 cột cân xứng: Trái — Danh sách từ đã chạm khớp bộ lọc N5–N1 | Phải — Gợi ý video theo năng lực */}
-          <div
-            className={cn(
-              "grid grid-cols-1 gap-4",
-              recommendations.length > 0 ? "lg:grid-cols-2" : "lg:grid-cols-1"
-            )}
-          >
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Cột trái: Danh sách từ vựng đã chạm qua video (lọc trực tiếp theo N5..N1) */}
             {coverageOverview && (() => {
               const savedCount = visibleEncounteredItems.filter((w) => w.isSavedToSrs).length;
@@ -640,8 +649,8 @@ export default function WatchHistoryPage() {
             })()}
 
             {/* Case 3: Krashen i+1 Recommended Next Videos */}
-            {recommendations.length > 0 && (
-              <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121924] p-5 shadow-xs space-y-3">
+            <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121924] p-5 shadow-xs space-y-3 flex flex-col justify-between">
+              <div className="space-y-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-emerald-500" />
@@ -652,55 +661,75 @@ export default function WatchHistoryPage() {
                   </p>
                 </div>
 
-                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                  {recommendations.map((rec) => (
-                    <div
-                      key={rec.videoId}
-                      className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0d141d] border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span
-                            className={cn(
-                              "px-2 py-0.5 rounded-full text-[10px] font-bold",
-                              rec.difficultyLabel === "Ideal"
-                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
-                                : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
-                            )}
-                          >
-                            Đã biết {Math.round(rec.knownRatio * 100)}% từ vựng
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989]">
-                            Phù hợp: {rec.comprehensibilityScore}%
-                          </span>
-                          {rec.categoryName && (
-                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                              {rec.categoryName}
-                            </span>
-                          )}
-                          <span className="text-[11px] text-slate-500">
-                            ({rec.knownVocabularyCount}/{rec.totalVocabularyCount} từ • +{rec.newVocabularyCount} từ mới)
-                          </span>
-                        </div>
-                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                          {rec.title}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {rec.recommendationReason}
-                        </p>
-                      </div>
-
-                      <Link
-                        href={`/watch/${rec.videoId}`}
-                        className="px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[11px] font-bold shrink-0 transition-colors"
+                {recommendations.length > 0 ? (
+                  <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                    {recommendations.map((rec) => (
+                      <div
+                        key={rec.videoId}
+                        className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0d141d] border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3"
                       >
-                        ▶ Xem ngay
-                      </Link>
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={cn(
+                                "px-2 py-0.5 rounded-full text-[10px] font-bold",
+                                rec.difficultyLabel === "Ideal"
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                                  : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                              )}
+                            >
+                              Đã biết {Math.round(rec.knownRatio * 100)}% từ vựng
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989]">
+                              Phù hợp: {rec.comprehensibilityScore}%
+                            </span>
+                            {rec.categoryName && (
+                              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                {rec.categoryName}
+                              </span>
+                            )}
+                            <span className="text-[11px] text-slate-500">
+                              ({rec.knownVocabularyCount}/{rec.totalVocabularyCount} từ • +{rec.newVocabularyCount} từ mới)
+                            </span>
+                          </div>
+                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {rec.title}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {rec.recommendationReason}
+                          </p>
+                        </div>
+
+                        <Link
+                          href={`/watch/${rec.videoId}`}
+                          className="px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[11px] font-bold shrink-0 transition-colors"
+                        >
+                          ▶ Xem ngay
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-10 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0d141d]/60 flex flex-col items-center justify-center text-center space-y-2.5">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center">
+                      <Sparkles className="w-5 h-5" />
                     </div>
-                  ))}
-                </div>
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                      Chưa đủ dữ liệu vốn từ để gợi ý theo năng lực
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed">
+                      Hãy xem video (chạm lặp từ vựng ≥ 3 lần) hoặc ôn tập SRS để hệ thống phân tích độ hiểu và đề xuất bài học phù hợp nhất cho bạn.
+                    </p>
+                    <Link
+                      href="/video_library"
+                      className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-colors"
+                    >
+                      <span>Khám phá Kho video</span>
+                    </Link>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </div>
       )}
@@ -743,7 +772,7 @@ export default function WatchHistoryPage() {
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             )}
           >
-            Gần hoàn tất (&gt;80%)
+            Gần hoàn tất (80–89%)
           </button>
           <button
             type="button"
@@ -755,7 +784,7 @@ export default function WatchHistoryPage() {
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             )}
           >
-            Hoàn tất 100%
+            Đã hoàn thành (≥90%)
           </button>
         </div>
 

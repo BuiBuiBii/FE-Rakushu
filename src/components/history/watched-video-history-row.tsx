@@ -23,7 +23,7 @@ export function WatchedVideoHistoryRow({
   onOpenUnitsModal,
   onDeleteItem,
 }: WatchedVideoHistoryRowProps) {
-  const isCompleted = item.watchCoveragePercent >= 100;
+  const isCompleted = item.watchCoveragePercent >= 90;
 
   return (
     <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121924] p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-[#5B8267]/40 transition-all flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-5 group">
@@ -61,7 +61,11 @@ export function WatchedVideoHistoryRow({
                 : "bg-slate-900/90 text-amber-300 border border-amber-500/30"
             )}
           >
-            {isCompleted ? "Đã xem 100%" : `Đã phát ${item.watchCoveragePercent}%`}
+            {item.watchCoveragePercent >= 100
+              ? "Đã xem 100%"
+              : isCompleted
+              ? `Đã hoàn thành (${item.watchCoveragePercent}%)`
+              : `Đã phát ${item.watchCoveragePercent}%`}
           </span>
         </div>
       </div>

@@ -50,6 +50,7 @@ interface VideoPlayerProps {
   durationStr?: string;
   currentTime?: number;
   duration?: number;
+  initialSeekTime?: number | null;
   isPlaying: boolean;
   onTogglePlay: () => void;
   onTimeUpdate?: (currentTime: number, duration: number) => void;
@@ -76,6 +77,7 @@ export function VideoPlayer({
   durationStr,
   currentTime: controlledCurrentTime,
   duration: controlledDuration,
+  initialSeekTime,
   isPlaying,
   onTogglePlay,
   onTimeUpdate,
@@ -115,6 +117,9 @@ export function VideoPlayer({
   const ytReadyRef = useRef(false);
   const pendingYtPlayRef = useRef(false);
   const pendingYtSeekRef = useRef<number | null>(null);
+  const pendingHtmlSeekRef = useRef<number | null>(null);
+  const prevVideoSrcRef = useRef<string>(videoUrl || "");
+  const appliedInitialSeekKeyRef = useRef<string>("");
   const ytTimeAnchorRef = useRef<{ baseTime: number; updatedAt: number }>({
     baseTime: 0,
     updatedAt: 0,
@@ -144,15 +149,26 @@ export function VideoPlayer({
   const youtubeId = useMemo(() => getYouTubeVideoId(videoSrc), [videoSrc]);
 
   useEffect(() => {
+    const prevSrc = prevVideoSrcRef.current;
+    prevVideoSrcRef.current = videoSrc;
+    const isSwitchingBetweenRealVideos = prevSrc !== "" && prevSrc !== videoSrc;
+
     setYtBuffering(false);
     setYtHasStarted(false);
     setYtEnded(false);
     ytReadyRef.current = false;
     pendingYtPlayRef.current = false;
-    pendingYtSeekRef.current = null;
-    ytTimeAnchorRef.current = { baseTime: 0, updatedAt: 0 };
     seekGuardRef.current = null;
     playIntentGuardRef.current = null;
+
+    // Chỉ xóa pending seek khi chuyển từ video này sang video khác;
+    // không xóa khi vừa tải URL lần đầu ("" -> url) để tránh mất mốc ?t= hoặc Resume.
+    if (isSwitchingBetweenRealVideos) {
+      pendingYtSeekRef.current = null;
+      pendingHtmlSeekRef.current = null;
+      appliedInitialSeekKeyRef.current = "";
+      ytTimeAnchorRef.current = { baseTime: 0, updatedAt: 0 };
+    }
   }, [videoSrc]);
 
   const playbackRateNumber = useMemo(
@@ -233,6 +249,76 @@ export function VideoPlayer({
     sendYouTubeCommand("unloadModule", ["cc"]);
   };
 
+  const applyHtmlSeek = (targetSeconds: number) => {
+    const safeTarget = Math.max(0, targetSeconds);
+    const el = videoRef.current;
+    if (el && el.readyState >= 1) {
+      const dur = el.duration;
+      const clamped =
+        dur && !isNaN(dur) && isFinite(dur) && dur > 0
+          ? Math.max(0, Math.min(dur, safeTarget))
+          : safeTarget;
+      pendingHtmlSeekRef.current = null;
+      el.currentTime = clamped;
+      setInternalCurrentTime(clamped);
+      callbacksRef.current.onTimeUpdate?.(clamped, dur || durationRef.current);
+    } else {
+      pendingHtmlSeekRef.current = safeTarget;
+      setInternalCurrentTime(safeTarget);
+      callbacksRef.current.onTimeUpdate?.(safeTarget, durationRef.current);
+    }
+  };
+
+  const flushPendingHtmlSeek = (): boolean => {
+    const el = videoRef.current;
+    if (!el || pendingHtmlSeekRef.current === null || el.readyState < 1) {
+      return false;
+    }
+    const target = pendingHtmlSeekRef.current;
+    pendingHtmlSeekRef.current = null;
+    const dur = el.duration;
+    const clamped =
+      dur && !isNaN(dur) && isFinite(dur) && dur > 0
+        ? Math.max(0, Math.min(dur, target))
+        : Math.max(0, target);
+    el.currentTime = clamped;
+    setInternalCurrentTime(clamped);
+    callbacksRef.current.onTimeUpdate?.(clamped, dur || durationRef.current);
+    return true;
+  };
+
+  // Tự động áp dụng mốc thời gian khởi đầu (?t=...) sau khi videoSrc sẵn sàng (cả HTML5 và YouTube)
+  useEffect(() => {
+    if (!videoSrc || !initialSeekTime || isNaN(initialSeekTime) || initialSeekTime <= 0) {
+      return;
+    }
+    const seekKey = `${videoSrc}::${initialSeekTime}`;
+    if (appliedInitialSeekKeyRef.current === seekKey) {
+      return;
+    }
+    appliedInitialSeekKeyRef.current = seekKey;
+
+    if (youtubeId) {
+      seekGuardRef.current = {
+        target: initialSeekTime,
+        expiresAt: performance.now() + 2000,
+      };
+      ytTimeAnchorRef.current = {
+        baseTime: initialSeekTime,
+        updatedAt: 0,
+      };
+      setInternalCurrentTime(initialSeekTime);
+      callbacksRef.current.onTimeUpdate?.(initialSeekTime, durationRef.current);
+      if (ytReadyRef.current) {
+        sendYouTubeCommand("seekTo", [initialSeekTime, true]);
+      } else {
+        pendingYtSeekRef.current = initialSeekTime;
+      }
+    } else {
+      applyHtmlSeek(initialSeekTime);
+    }
+  }, [videoSrc, initialSeekTime, youtubeId]);
+
   // Expose unified player controller cho cả HTML5 <video> và YouTube iframe
   useEffect(() => {
     if (!playerControllerRef) return;
@@ -250,6 +336,10 @@ export function VideoPlayer({
           disableYouTubeCaptions();
           if (!ytReadyRef.current) {
             pendingYtPlayRef.current = true;
+          } else if (pendingYtSeekRef.current !== null) {
+            const target = pendingYtSeekRef.current;
+            pendingYtSeekRef.current = null;
+            sendYouTubeCommand("seekTo", [target, true]);
           }
           sendYouTubeCommand("playVideo");
         },
@@ -299,16 +389,14 @@ export function VideoPlayer({
     } else {
       playerControllerRef.current = {
         play: () => {
+          flushPendingHtmlSeek();
           void videoRef.current?.play().catch(() => {});
         },
         pause: () => {
           videoRef.current?.pause();
         },
         seekTo: (seconds: number) => {
-          if (videoRef.current) {
-            videoRef.current.currentTime = seconds;
-          }
-          setInternalCurrentTime(seconds);
+          applyHtmlSeek(seconds);
         },
         setVolume: (vol: number) => {
           setVolume(vol);
@@ -517,8 +605,11 @@ export function VideoPlayer({
     if (origin) {
       params.set("origin", origin);
     }
+    if (initialSeekTime && !isNaN(initialSeekTime) && initialSeekTime > 0) {
+      params.set("start", String(Math.floor(initialSeekTime)));
+    }
     return `https://www.youtube.com/embed/${youtubeId}?${params.toString()}`;
-  }, [youtubeId, origin]);
+  }, [youtubeId, origin, initialSeekTime]);
 
   const SPEEDS = ["0.75x", "1.0x", "1.25x", "1.5x", "2.0x"];
 
@@ -574,6 +665,7 @@ export function VideoPlayer({
     if (!el) return;
 
     if (isPlaying && el.paused) {
+      flushPendingHtmlSeek();
       el.play().catch(() => {});
     } else if (!isPlaying && !el.paused) {
       el.pause();
@@ -611,6 +703,10 @@ export function VideoPlayer({
 
   const handleTimeUpdateInternal = () => {
     if (!videoRef.current) return;
+    if (pendingHtmlSeekRef.current !== null) {
+      flushPendingHtmlSeek();
+      return;
+    }
     const cur = videoRef.current.currentTime;
     const dur =
       videoRef.current.duration || internalDuration || controlledDuration || 0;
@@ -624,6 +720,11 @@ export function VideoPlayer({
     if (dur && !isNaN(dur) && dur > 0) {
       setInternalDuration(dur);
     }
+    flushPendingHtmlSeek();
+  };
+
+  const handleCanPlay = () => {
+    flushPendingHtmlSeek();
   };
 
   const handleVideoError = () => {
@@ -664,12 +765,13 @@ export function VideoPlayer({
         }
         sendYouTubeCommand("seekTo", [targetSeconds, true]);
       }
-    } else if (videoRef.current) {
-      videoRef.current.currentTime = targetSeconds;
+      setInternalCurrentTime(targetSeconds);
+      onSeek?.(targetSeconds);
+      onTimeUpdate?.(targetSeconds, durTime);
+    } else {
+      applyHtmlSeek(targetSeconds);
+      onSeek?.(targetSeconds);
     }
-    setInternalCurrentTime(targetSeconds);
-    onSeek?.(targetSeconds);
-    onTimeUpdate?.(targetSeconds, durTime);
   };
 
   const getScrubSecondsFromPointer = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -810,6 +912,7 @@ export function VideoPlayer({
           onTimeUpdate={handleTimeUpdateInternal}
           onEnded={onEnded}
           onLoadedMetadata={handleLoadedMetadata}
+          onCanPlay={handleCanPlay}
           onError={handleVideoError}
           className="w-full h-full object-contain bg-black cursor-pointer select-none"
         />

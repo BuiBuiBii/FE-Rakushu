@@ -73,7 +73,11 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
   const searchParams = useSearchParams();
   const initialTimeParam = searchParams?.get("t");
-  const hasAppliedInitialTime = useRef<boolean>(false);
+  const initialSeekTime = useMemo(() => {
+    if (!initialTimeParam) return null;
+    const parsed = parseFloat(initialTimeParam);
+    return !isNaN(parsed) && parsed > 0 ? parsed : null;
+  }, [initialTimeParam]);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playerControllerRef = useRef<VideoPlayerController | null>(null);
@@ -100,7 +104,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       .catch(() => {
         // Fallback to localStorage watchHistoryService if offline
         const localItem = watchHistoryService.getByVideoId(params.videoId);
-        if (isMounted && localItem && localItem.lastPosition >= 3 && localItem.watchCoveragePercent < 95) {
+        if (isMounted && localItem && localItem.lastPosition >= 3 && localItem.watchCoveragePercent < 90) {
           setResumePromptSecond(localItem.lastPosition);
           setResumeCoveragePercent(localItem.watchCoveragePercent);
         }
@@ -419,8 +423,21 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         });
 
         setTranscriptSubtitles(enriched);
-        if (enriched[0]) {
-          setActiveSubtitleId(enriched[0].id);
+        if (enriched.length > 0) {
+          const targetSec = initialSeekTime ?? 0;
+          if (targetSec > 0) {
+            const matched =
+              enriched.find((sub) => {
+                const start = sub.timeInSeconds;
+                const end = sub.timeInSeconds + (sub.durationInSeconds || 5);
+                return targetSec >= start && targetSec < end;
+              }) ||
+              [...enriched].reverse().find((sub) => sub.timeInSeconds <= targetSec) ||
+              enriched[0];
+            setActiveSubtitleId(matched.id);
+          } else {
+            setActiveSubtitleId(enriched[0].id);
+          }
         }
       } else {
         setTranscriptSubtitles([]);
@@ -491,26 +508,12 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     return `${baseUrl}/${rawKey.replace(/^\/+/, "")}`;
   }, [realVideo]);
 
-  // Jump to initial timestamp if provided via ?t=... (from History page)
+  // Sync initial display currentTime from ?t=... (actual media seek is applied safely inside VideoPlayer once metadata/iframe is ready)
   useEffect(() => {
-    if (
-      initialTimeParam &&
-      !hasAppliedInitialTime.current &&
-      !isLoading &&
-      resolvedVideoUrl
-    ) {
-      const parsedTime = parseFloat(initialTimeParam);
-      if (!isNaN(parsedTime) && parsedTime > 0) {
-        hasAppliedInitialTime.current = true;
-        setCurrentTime(parsedTime);
-        if (playerControllerRef.current) {
-          playerControllerRef.current.seekTo(parsedTime);
-        } else if (videoRef.current) {
-          videoRef.current.currentTime = parsedTime;
-        }
-      }
+    if (initialSeekTime !== null) {
+      setCurrentTime(initialSeekTime);
     }
-  }, [initialTimeParam, isLoading, resolvedVideoUrl]);
+  }, [initialSeekTime]);
 
   const video = useMemo(() => {
     const thumbAsset = realVideo?.mediaAssets?.find(
@@ -1452,6 +1455,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 durationStr={formatTime(duration || totalDurationSeconds)}
                 currentTime={currentTime}
                 duration={duration || totalDurationSeconds}
+                initialSeekTime={initialSeekTime}
                 isPlaying={isPlaying}
                 onTogglePlay={handleTogglePlay}
                 onTimeUpdate={handleTimeUpdate}
@@ -1461,9 +1465,6 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                   const matchedSub = resolveSubtitleAtTime(activeSubtitles, seconds);
                   if (matchedSub && matchedSub.id !== activeSubtitleId) {
                     setActiveSubtitleId(matchedSub.id);
-                  }
-                  if (videoRef.current) {
-                    videoRef.current.currentTime = seconds;
                   }
                 }}
                 onPlayStateChange={setIsPlaying}
