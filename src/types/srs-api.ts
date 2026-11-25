@@ -954,6 +954,7 @@ export interface SubmitFlashcardSessionResponse {
 
 export type BankQuestionMediaType = "NONE" | "AUDIO" | "IMAGE" | "VIDEO" | string;
 export type BankQuestionStatus = "Draft" | "Published";
+export type BankQuestionSourceType = "Curator" | "Ai";
 
 /**
  * (SRS 2.0) Phương án lựa chọn trong ngân hàng câu hỏi (2-6 lựa chọn, ID không trùng)
@@ -977,6 +978,7 @@ export interface BankQuestionSummaryDto {
   question?: string | null;
   difficulty?: string | null;
   status?: BankQuestionStatus | string | null;
+  sourceType?: BankQuestionSourceType | string | null;
   isActive: boolean;
   createdAt: string;
   mediaType?: BankQuestionMediaType | null;
@@ -1001,6 +1003,8 @@ export interface BankQuestionDetailDto {
   explanation?: string | null;
   difficulty?: string | null;
   status?: BankQuestionStatus | string | null;
+  sourceType?: BankQuestionSourceType | string | null;
+  reviewedAt?: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -1049,6 +1053,7 @@ export interface GetBankQuestionsParams {
   questionTypeId?: string;
   difficulty?: string | number;
   status?: BankQuestionStatus | string;
+  sourceType?: BankQuestionSourceType | string;
   isActive?: boolean;
   page?: number;
   pageSize?: number;
@@ -1067,6 +1072,7 @@ export interface BankQuestionReviewItemDto {
   question: string;
   isActive: boolean;
   status: BankQuestionStatus | number | string;
+  sourceType?: BankQuestionSourceType | number | string | null;
   mediaType: string;
   createdAt: string;
 }
@@ -1081,6 +1087,7 @@ export interface BankQuestionReviewQueueResponseDto {
 
 export interface GetBankQuestionReviewQueueParams {
   status?: BankQuestionStatus | string;
+  sourceType?: BankQuestionSourceType | string;
   level?: string;
   questionTypeCode?: string;
   mediaType?: string;

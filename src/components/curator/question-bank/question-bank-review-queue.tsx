@@ -19,9 +19,13 @@ import {
   Headphones,
 } from "lucide-react";
 import { srsApi } from "@/api/srs.api";
-import { BankQuestionReviewQueueResponseDto } from "@/types/srs-api";
+import {
+  BankQuestionReviewQueueResponseDto,
+  BankQuestionSourceType,
+} from "@/types/srs-api";
 import { SRS_QUESTION_TYPES } from "@/types/question-bank";
 import { cn } from "@/lib/utils";
+import { QuestionSourceBadge } from "./question-source-badge";
 
 interface QuestionBankReviewQueueProps {
   onStatsRefresh?: () => void;
@@ -34,6 +38,12 @@ const MEDIA_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "NONE", label: "Chỉ văn bản (Text)" },
   { value: "VIDEO", label: "Có Video" },
   { value: "AUDIO", label: "Có Audio" },
+];
+
+const SOURCE_TYPE_OPTIONS: Array<{ value: "ALL" | BankQuestionSourceType; label: string }> = [
+  { value: "ALL", label: "Tất cả nguồn" },
+  { value: "Ai", label: "AI tạo" },
+  { value: "Curator", label: "Curator" },
 ];
 
 const QUESTION_TYPE_LABELS: Record<string, string> = {
@@ -74,6 +84,14 @@ function parseMediaType(raw: string | null): string {
   if (!raw) return "ALL";
   const upper = raw.trim().toUpperCase();
   return MEDIA_TYPE_OPTIONS.some((x) => x.value === upper) ? upper : "ALL";
+}
+
+function parseSourceType(raw: string | null): "ALL" | BankQuestionSourceType {
+  if (!raw) return "ALL";
+  const lower = raw.trim().toLowerCase();
+  if (lower === "ai") return "Ai";
+  if (lower === "curator") return "Curator";
+  return "ALL";
 }
 
 function parsePage(raw: string | null): number {
@@ -135,6 +153,7 @@ export function QuestionBankReviewQueue({
   const level = parseLevel(searchParams.get("level"));
   const questionTypeCode = searchParams.get("questionTypeCode")?.trim() || "ALL";
   const mediaType = parseMediaType(searchParams.get("mediaType"));
+  const sourceType = parseSourceType(searchParams.get("sourceType"));
   const urlSearch = searchParams.get("search") ?? "";
   const page = parsePage(searchParams.get("page"));
 
@@ -232,6 +251,7 @@ export function QuestionBankReviewQueue({
       try {
         const res = await srsApi.getQuestionReviewQueue({
           status: "Draft",
+          sourceType: sourceType === "ALL" ? undefined : sourceType,
           level: level === "ALL" ? undefined : level,
           questionTypeCode: questionTypeCode === "ALL" ? undefined : questionTypeCode,
           mediaType: mediaType === "ALL" ? undefined : mediaType,
@@ -253,7 +273,7 @@ export function QuestionBankReviewQueue({
         }
       }
     },
-    [level, questionTypeCode, mediaType, urlSearch, page]
+    [level, questionTypeCode, mediaType, sourceType, urlSearch, page]
   );
 
   useEffect(() => {
@@ -270,6 +290,7 @@ export function QuestionBankReviewQueue({
     level !== "ALL" ||
     questionTypeCode !== "ALL" ||
     mediaType !== "ALL" ||
+    sourceType !== "ALL" ||
     urlSearch.trim().length > 0;
 
   const handleResetFilters = () => {
@@ -279,6 +300,7 @@ export function QuestionBankReviewQueue({
         level: null,
         questionTypeCode: null,
         mediaType: null,
+        sourceType: null,
         search: null,
       },
       true
@@ -389,7 +411,7 @@ export function QuestionBankReviewQueue({
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
           {/* Ô tìm kiếm */}
-          <div className="md:col-span-6 relative">
+          <div className="md:col-span-5 relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -437,7 +459,7 @@ export function QuestionBankReviewQueue({
           </div>
 
           {/* Loại media */}
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
             <select
               aria-label="Lọc theo định dạng media"
               value={mediaType}
@@ -445,6 +467,22 @@ export function QuestionBankReviewQueue({
               className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] transition-colors cursor-pointer"
             >
               {MEDIA_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Nguồn tạo (AI / Curator) */}
+          <div className="md:col-span-2">
+            <select
+              aria-label="Lọc theo nguồn tạo câu hỏi"
+              value={sourceType}
+              onChange={(e) => updateQueryParams({ sourceType: e.target.value }, true)}
+              className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] transition-colors cursor-pointer"
+            >
+              {SOURCE_TYPE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -542,6 +580,12 @@ export function QuestionBankReviewQueue({
                           <Clock className="w-3 h-3" />
                           <span>Chờ duyệt</span>
                         </span>
+
+                        <QuestionSourceBadge
+                          sourceType={q.sourceType}
+                          fallbackStatus={q.status}
+                          size="sm"
+                        />
 
                         {lvlCode && (
                           <span

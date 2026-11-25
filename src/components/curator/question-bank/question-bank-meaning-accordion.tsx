@@ -23,11 +23,12 @@ import {
 import toast from "react-hot-toast";
 import { KnowledgeUnitDto } from "@/types/knowledge-unit";
 import { KnowledgeMeaningDto } from "@/types/knowledge-meaning";
-import { BankQuestionDto } from "@/types/srs-api";
+import { BankQuestionDto, BankQuestionSourceType } from "@/types/srs-api";
 import { SRS_QUESTION_TYPES, resolveQuestionType } from "@/types/question-bank";
 import { knowledgeMeaningApi } from "@/api/knowledge-meaning.api";
-import { srsApi } from "@/api/srs.api";
+import { srsApi, normalizeBankQuestionSourceType } from "@/api/srs.api";
 import { QuestionDeleteModal } from "./question-delete-modal";
+import { QuestionSourceBadge } from "./question-source-badge";
 
 interface QuestionBankMeaningAccordionProps {
   unit: KnowledgeUnitDto | null;
@@ -51,6 +52,7 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
 
   // Question Delete Modal state
   const [deletingQuestion, setDeletingQuestion] = useState<BankQuestionDto | null>(null);
+  const [sourceFilter, setSourceFilter] = useState<"ALL" | BankQuestionSourceType>("ALL");
 
   // Load Meanings when selected unit changes
   const loadMeanings = useCallback(async () => {
@@ -89,6 +91,7 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
   }, [unit]);
 
   useEffect(() => {
+    setSourceFilter("ALL");
     loadMeanings();
   }, [loadMeanings]);
 
@@ -202,6 +205,42 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
             <span>Thêm câu hỏi cho từ này</span>
           </Link>
         </div>
+
+        {/* Source filter pills (Tất cả / AI tạo / Curator) */}
+        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            Nguồn tạo câu hỏi:
+          </span>
+          <div className="inline-flex items-center gap-1.5">
+            {(
+              [
+                { value: "ALL", label: "Tất cả" },
+                { value: "Ai", label: "AI tạo" },
+                { value: "Curator", label: "Curator" },
+              ] as const
+            ).map((opt) => {
+              const active = sourceFilter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setSourceFilter(opt.value)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                    active
+                      ? opt.value === "Ai"
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : opt.value === "Curator"
+                        ? "bg-sky-600 text-white border-sky-600"
+                        : "bg-[#5B8267] text-white border-[#5B8267]"
+                      : "bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-[#5B8267]/60"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* ── 2. Meanings Accordion List ─────────────────────────────────── */}
@@ -230,7 +269,14 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
         <div className="space-y-3">
           {meanings.map((meaning, index) => {
             const isExpanded = !!expandedMeanings[meaning.id];
-            const questions = meaningQuestions[meaning.id] || [];
+            const allQuestions = meaningQuestions[meaning.id] || [];
+            const questions =
+              sourceFilter === "ALL"
+                ? allQuestions
+                : allQuestions.filter(
+                    (q) =>
+                      normalizeBankQuestionSourceType(q.sourceType, q.status) === sourceFilter
+                  );
             const isQuestionsLoading = !!loadingQuestions[meaning.id];
 
             return (
@@ -293,14 +339,22 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
                     ) : questions.length === 0 ? (
                       <div className="py-8 text-center text-xs text-slate-400 space-y-3">
                         <HelpCircle className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                        <p>Chưa có câu hỏi trắc nghiệm nào cho tầng ý nghĩa này.</p>
-                        <Link
-                          href={`/curator/question-bank/create?unitId=${unit.id}&meaningId=${meaning.id}`}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-lg shadow-xs transition-colors cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Tạo câu hỏi đầu tiên</span>
-                        </Link>
+                        <p>
+                          {sourceFilter !== "ALL" && allQuestions.length > 0
+                            ? `Không có câu hỏi nào do ${
+                                sourceFilter === "Ai" ? "AI tạo" : "Curator soạn"
+                              } cho tầng ý nghĩa này.`
+                            : "Chưa có câu hỏi trắc nghiệm nào cho tầng ý nghĩa này."}
+                        </p>
+                        {sourceFilter === "ALL" && (
+                          <Link
+                            href={`/curator/question-bank/create?unitId=${unit.id}&meaningId=${meaning.id}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-lg shadow-xs transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Tạo câu hỏi đầu tiên</span>
+                          </Link>
+                        )}
                       </div>
                     ) : (
                       <div className="space-y-2">
@@ -334,6 +388,11 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
                                         Đã phê duyệt
                                       </span>
                                     )}
+                                    <QuestionSourceBadge
+                                      sourceType={q.sourceType}
+                                      fallbackStatus={q.status}
+                                      size="sm"
+                                    />
                                     {q.mediaType && q.mediaType !== "NONE" && (
                                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-mono">
                                         {q.mediaType}

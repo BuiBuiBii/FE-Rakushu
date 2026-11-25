@@ -45,6 +45,7 @@ import {
   SubmitFlashcardSessionResponse,
   BankQuestionDto,
   BankQuestionStatus,
+  BankQuestionSourceType,
   CreateBankQuestionPayload,
   UpdateBankQuestionPayload,
   GetBankQuestionsParams,
@@ -438,6 +439,27 @@ function normalizeQuizAttemptResult(raw: any): QuizAttemptResultDto {
 }
 
 /**
+ * Chuẩn hóa nguồn tạo câu hỏi Ngân hàng (Curator | Ai)
+ */
+export function normalizeBankQuestionSourceType(
+  rawSourceType: unknown,
+  fallbackStatus?: BankQuestionStatus | string | number | null
+): BankQuestionSourceType {
+  if (typeof rawSourceType === "string") {
+    const normalized = rawSourceType.trim().toLowerCase();
+    if (normalized === "ai" || normalized === "2") return "Ai";
+    if (normalized === "curator" || normalized === "1") return "Curator";
+  } else if (typeof rawSourceType === "number") {
+    if (rawSourceType === 2) return "Ai";
+    if (rawSourceType === 1) return "Curator";
+  }
+
+  return fallbackStatus === "Draft" || fallbackStatus === 1 || fallbackStatus === "1"
+    ? "Ai"
+    : "Curator";
+}
+
+/**
  * Chuẩn hóa câu hỏi Ngân hàng (BankQuestionSummaryDto / BankQuestionDetailDto) sang BankQuestionDto
  */
 function normalizeBankQuestion(raw: any): BankQuestionDto {
@@ -450,6 +472,11 @@ function normalizeBankQuestion(raw: any): BankQuestionDto {
       : raw?.isActive === false
       ? "Draft"
       : "Published";
+
+  const normalizedSourceType = normalizeBankQuestionSourceType(
+    raw?.sourceType,
+    normalizedStatus
+  );
 
   return {
     id: raw?.id ?? "",
@@ -464,6 +491,8 @@ function normalizeBankQuestion(raw: any): BankQuestionDto {
     explanation: raw?.explanation ?? null,
     difficulty: raw?.difficulty != null ? String(raw.difficulty) : null,
     status: normalizedStatus,
+    sourceType: normalizedSourceType,
+    reviewedAt: raw?.reviewedAt ?? null,
     isActive: typeof raw?.isActive === "boolean" ? raw.isActive : true,
     createdAt: raw?.createdAt ?? "",
     updatedAt: raw?.updatedAt ?? raw?.createdAt ?? "",
@@ -1263,6 +1292,9 @@ export const srsApi = {
       query.difficulty = String(params.difficulty);
     }
     if (params?.status) query.status = params.status;
+    if (params?.sourceType && params.sourceType !== "ALL") {
+      query.sourceType = params.sourceType;
+    }
     if (params?.isActive !== undefined) query.isActive = params.isActive;
     if (params?.page !== undefined) query.page = params.page;
     if (params?.pageSize !== undefined) query.pageSize = params.pageSize;
@@ -1288,6 +1320,9 @@ export const srsApi = {
   ): Promise<BankQuestionReviewQueueResponseDto> => {
     const query: Record<string, string | number> = {};
     if (params.status) query.status = params.status;
+    if (params.sourceType && params.sourceType !== "ALL") {
+      query.sourceType = params.sourceType;
+    }
     if (params.level && params.level !== "ALL") query.level = params.level;
     if (params.questionTypeCode && params.questionTypeCode !== "ALL") {
       query.questionTypeCode = params.questionTypeCode;
@@ -1305,7 +1340,16 @@ export const srsApi = {
       "/api/srs/questions/review-queue",
       { params: query }
     );
-    return response.data;
+    const data = response.data;
+    return {
+      ...data,
+      items: Array.isArray(data?.items)
+        ? data.items.map((item) => ({
+            ...item,
+            sourceType: normalizeBankQuestionSourceType(item.sourceType, item.status),
+          }))
+        : [],
+    };
   },
 
   /**
