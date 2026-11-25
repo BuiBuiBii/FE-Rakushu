@@ -27,6 +27,7 @@ import {
   PlayCircle,
   Play,
   HelpCircle,
+  Home,
   ShieldCheck,
   Compass,
   ChevronDown,
@@ -1945,10 +1946,28 @@ export default function SrsUnifiedHubPage() {
   return (
     <div
       className={cn(
-        "space-y-6 pt-1 animate-in fade-in duration-300 w-full flex-1 flex flex-col",
+        "space-y-4 sm:space-y-5 pt-1 animate-in fade-in duration-300 w-full flex-1 flex flex-col",
         selectedWordIds.length > 0 ? "pb-24 sm:pb-28" : "pb-4"
       )}
     >
+      {/* ── Breadcrumb Root chuẩn Learner (2 cấp: Kho video › Ôn tập) ── */}
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
+      >
+        <Link
+          href="/video_library"
+          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors font-medium"
+        >
+          <Home className="w-3.5 h-3.5 shrink-0" />
+          <span>Kho video</span>
+        </Link>
+        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
+          Ôn tập
+        </span>
+      </nav>
+
       {/* ── Khu vực Phía Trên: Tỉ lệ 5/12 Trái (Trọng tâm ôn tập) | 7/12 Phải (Tổng quan chỉ số) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-4">
         {/* BƯỚC 4 — CỘT TRÁI: Hero Section 1 Thẻ Spotlight + Tự động chuyển 5s & Nút chuyển qua lại (Vòng lặp tuần hoàn) */}
