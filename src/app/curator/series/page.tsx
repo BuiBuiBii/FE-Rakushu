@@ -702,7 +702,7 @@ export default function CuratorSeriesPage() {
               className={cn(
                 "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 activeTab === "active"
-                  ? "bg-white dark:bg-[#151f28] text-emerald-600 dark:text-emerald-400 shadow-xs"
+                  ? "bg-white dark:bg-[#151f28] text-[#3d654a] dark:text-[#b5dec0] shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               )}
             >
@@ -1022,7 +1022,7 @@ export default function CuratorSeriesPage() {
                           className={cn(
                             "inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold cursor-pointer transition-colors",
                             series.isActive
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
+                              ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] hover:bg-[#5B8267]/20 dark:hover:bg-[#5B8267]/35 border border-[#5B8267]/25 dark:border-[#7da78c]/45"
                               : "bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200"
                           )}
                         >

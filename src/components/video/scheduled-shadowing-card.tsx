@@ -204,12 +204,12 @@ export function ScheduledShadowingCard({
       {/* 1. Header: Tiêu đề bên trái + Nút vào luyện nói ở góc trên bên phải */}
       <div className="flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <CalendarClock className="w-4 h-4 text-[#5B8267] shrink-0" />
+          <CalendarClock className="w-4 h-4 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
           <h3 className="text-base font-extrabold text-[#2d3436] dark:text-white tracking-tight truncate">
             Lịch luyện nói
           </h3>
           {!showSkeleton && sessions.length > 0 && (
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 shrink-0">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/40 shrink-0">
               {sessions.length}
             </span>
           )}
@@ -246,7 +246,7 @@ export function ScheduledShadowingCard({
           </div>
         ) : sessions.length === 0 ? (
           <div className="h-full min-h-[210px] py-8 px-4 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col items-center justify-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center">
               <CalendarClock className="w-5 h-5" />
             </div>
             <div className="space-y-1">
@@ -259,7 +259,7 @@ export function ScheduledShadowingCard({
             </div>
             <Link
               href="/shadowing/create"
-              className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 transition-colors"
+              className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 hover:bg-[#5B8267]/20 dark:hover:bg-[#5B8267]/35 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Lên lịch phòng mới</span>
@@ -288,14 +288,14 @@ export function ScheduledShadowingCard({
                 className={cn(
                   "group p-3.5 rounded-2xl border transition-all flex flex-col gap-2",
                   isMember && isInProgress
-                    ? "border-emerald-500/40 bg-emerald-500/5 dark:bg-emerald-500/10 hover:border-emerald-500/60"
-                    : "border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-[#5B8267]/40 hover:shadow-xs"
+                    ? "border-[#5B8267]/40 dark:border-[#7da78c]/55 bg-[#5B8267]/5 dark:bg-[#5B8267]/20 hover:border-[#5B8267]/60 dark:hover:border-[#a3c4ad]/70"
+                    : "border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-[#5B8267]/40 dark:hover:border-[#7da78c]/50 hover:shadow-xs"
                 )}
               >
                 {/* Hàng 1: Tên phòng + Badge trạng thái */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors truncate">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors truncate">
                       {session.title || "Phòng luyện nói"}
                     </h4>
                     <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
@@ -310,14 +310,14 @@ export function ScheduledShadowingCard({
                     className={cn(
                       "inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0",
                       isInProgress
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                        ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/30 text-[#395342] dark:text-[#c7dccd] border-[#5B8267]/30 dark:border-[#7da78c]/55"
                         : badge.variant === "warning"
                           ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
-                          : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+                          : "bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/20 dark:border-[#7da78c]/45"
                     )}
                   >
                     {isInProgress && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] dark:bg-[#a3c4ad] animate-pulse" />
                     )}
                     <span>{badge.label}</span>
                   </span>
@@ -341,7 +341,7 @@ export function ScheduledShadowingCard({
                     </span>
 
                     {isHost ? (
-                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-semibold text-[10px]">
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-semibold text-[10px]">
                         <ShieldCheck className="w-2.5 h-2.5" />
                         <span>Chủ phòng</span>
                       </span>
@@ -366,8 +366,8 @@ export function ScheduledShadowingCard({
                       className={cn(
                         "px-3 py-1.5 rounded-xl text-xs font-bold text-white transition-all inline-flex items-center gap-1 shadow-2xs shrink-0",
                         isInProgress
-                          ? "bg-emerald-600 hover:bg-emerald-700"
-                          : "bg-[#5B8267] hover:bg-[#476952]"
+                          ? "bg-[#5B8267] hover:bg-[#476952] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] dark:ring-1 dark:ring-[#a3c4ad]/45"
+                          : "bg-[#5B8267] hover:bg-[#476952] dark:bg-[#5B8267] dark:hover:bg-[#6b9678]"
                       )}
                     >
                       <span>{isInProgress ? "Vào luyện" : "Vào phòng"}</span>

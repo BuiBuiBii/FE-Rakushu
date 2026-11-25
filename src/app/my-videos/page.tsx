@@ -631,8 +631,8 @@ export default function MyVideosPage() {
             type="button"
             onClick={() => setStatusFilter("approved")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "approved"
-              ? "bg-[#5B8267] text-white shadow-2xs shadow-[#5B8267]/25"
-              : "bg-emerald-50 dark:bg-emerald-950/30 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/30 hover:bg-emerald-100"
+              ? "bg-[#5B8267] text-white shadow-2xs shadow-[#5B8267]/25 dark:ring-1 dark:ring-[#a3c4ad]/45"
+              : "bg-[#f3f7f4] dark:bg-[#5B8267]/20 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/45 hover:bg-[#e2ede5] dark:hover:bg-[#5B8267]/30"
               }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -747,7 +747,7 @@ export default function MyVideosPage() {
       ) : (
         /* Empty State */
         <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 text-[#5B8267] flex items-center justify-center mx-auto shadow-inner">
+          <div className="w-14 h-14 rounded-2xl bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] border border-transparent dark:border-[#7da78c]/40 flex items-center justify-center mx-auto shadow-inner">
             <Video className="w-7 h-7" />
           </div>
           <div className="space-y-1">

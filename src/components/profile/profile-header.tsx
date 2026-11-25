@@ -219,7 +219,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                   className="absolute inset-0 bg-black/50 hover:bg-black/65 text-white flex flex-col items-center justify-center gap-1 transition-all cursor-pointer backdrop-blur-[1px]"
                   title="Bấm để tải ảnh đại diện từ máy tính"
                 >
-                  <Upload className="w-5 h-5 text-emerald-300" />
+                  <Upload className="w-5 h-5 text-[#b5dec0]" />
                   <span className="text-[10px] font-extrabold tracking-wide">Tải ảnh</span>
                 </button>
               )}
@@ -251,7 +251,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                 <button
                   type="button"
                   onClick={onAvatarChange}
-                  className="text-[10px] text-slate-500 dark:text-slate-400 hover:text-[#5B8267] dark:hover:text-emerald-400 underline font-medium transition-colors cursor-pointer"
+                  className="text-[10px] text-slate-500 dark:text-slate-400 hover:text-[#5B8267] dark:hover:text-[#b5dec0] underline font-medium transition-colors cursor-pointer"
                   title="Chọn ảnh mẫu ngẫu nhiên"
                 >
                   Chọn ảnh mẫu

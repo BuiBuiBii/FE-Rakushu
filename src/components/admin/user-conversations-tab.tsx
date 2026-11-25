@@ -199,7 +199,7 @@ export function UserConversationsTab({
         </div>
 
         <div className="flex items-center gap-2.5">
-          <span className="px-2.5 py-1 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 text-xs font-bold font-mono">
+          <span className="px-2.5 py-1 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45 text-xs font-bold font-mono">
             {convTotalCount} hội thoại
           </span>
         </div>
@@ -387,7 +387,7 @@ export function UserConversationsTab({
                             ) : (
                               <>
                                 <Bot className="w-3.5 h-3.5 text-[#5B8267]" />
-                                <span className="font-semibold text-[#5B8267] dark:text-emerald-400">
+                                <span className="font-semibold text-[#5B8267] dark:text-[#b5dec0]">
                                   Trợ lý AI Rakushu
                                 </span>
                               </>
@@ -406,7 +406,7 @@ export function UserConversationsTab({
                             }`}
                           >
                             {msg.learningUnitId && (
-                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono">
+                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45 text-[10px] font-mono">
                                 <BookOpen className="w-2.5 h-2.5" />
                                 <span>Unit: {msg.learningUnitId}</span>
                               </div>

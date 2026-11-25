@@ -142,7 +142,7 @@ export function CategoryFilterBar({
             className={cn(
               "inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium border transition-all duration-200 cursor-pointer shadow-2xs whitespace-nowrap",
               isFiltered
-                ? "bg-emerald-50 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-300 border-[#5B8267]/50 font-bold ring-1 ring-[#5B8267]/20"
+                ? "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/50 dark:border-[#7da78c]/55 font-bold ring-1 ring-[#5B8267]/25 dark:ring-[#7da78c]/35"
                 : "bg-slate-100/90 dark:bg-slate-900/90 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800"
             )}
             title="Chọn 1 thể loại để lọc"
@@ -150,7 +150,7 @@ export function CategoryFilterBar({
             <ActiveIcon
               className={cn(
                 "w-3.5 h-3.5 shrink-0",
-                isFiltered ? "text-[#5B8267] dark:text-emerald-400" : "opacity-70"
+                isFiltered ? "text-[#5B8267] dark:text-[#a3c4ad]" : "opacity-70"
               )}
             />
             <span className="truncate max-w-[130px] sm:max-w-[160px]">
@@ -212,7 +212,7 @@ export function CategoryFilterBar({
                         className={cn(
                           "w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-xs transition-colors cursor-pointer text-left",
                           isSelected
-                            ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#143d22] dark:text-emerald-200 font-bold"
+                            ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/30 text-[#143d22] dark:text-[#c7dccd] font-bold"
                             : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                         )}
                       >
@@ -220,14 +220,14 @@ export function CategoryFilterBar({
                           <Icon
                             className={cn(
                               "w-3.5 h-3.5 shrink-0",
-                              isSelected ? "text-[#5B8267] dark:text-emerald-400" : "text-slate-400"
+                              isSelected ? "text-[#5B8267] dark:text-[#a3c4ad]" : "text-slate-400"
                             )}
                           />
                           <span className="truncate">{cat.label}</span>
                         </div>
 
                         {isSelected && (
-                          <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                          <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                         )}
                       </button>
                     );

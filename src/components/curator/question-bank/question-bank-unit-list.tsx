@@ -98,7 +98,7 @@ export const QuestionBankUnitList: React.FC<QuestionBankUnitListProps> = ({
       <div className="space-y-3 pb-3 border-b border-slate-100 dark:border-slate-800/80">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#8cb898] flex items-center justify-center shrink-0">
+            <div className="w-6 h-6 rounded-md bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] flex items-center justify-center shrink-0">
               <Languages className="w-3.5 h-3.5" />
             </div>
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">

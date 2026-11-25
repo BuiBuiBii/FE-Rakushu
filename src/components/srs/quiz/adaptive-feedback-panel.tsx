@@ -134,7 +134,7 @@ export function AdaptiveFeedbackPanel({
       className={cn(
         "rounded-2xl border p-3.5 sm:p-4 shadow-xs transition-colors duration-200 flex flex-col justify-between",
         isCorrect
-          ? "border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/40 dark:bg-emerald-950/20"
+          ? "border-[#c7dccd] dark:border-[#7da78c]/55 bg-[#f3f7f4]/50 dark:bg-[#5B8267]/15"
           : "border-amber-200 dark:border-amber-800/80 bg-amber-50/40 dark:bg-amber-950/20",
         className
       )}
@@ -157,7 +157,7 @@ export function AdaptiveFeedbackPanel({
             <h4
               className={`text-sm font-black tracking-tight ${
                 isCorrect
-                  ? "text-emerald-900 dark:text-emerald-300"
+                  ? "text-[#27372e] dark:text-[#c7dccd]"
                   : "text-amber-900 dark:text-amber-300"
               }`}
             >
@@ -170,7 +170,7 @@ export function AdaptiveFeedbackPanel({
         </div>
 
         {/* Badge Phản hồi AI thích ứng */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20 self-start sm:self-auto shadow-2xs">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/50 self-start sm:self-auto shadow-2xs">
           <Sparkles className="w-3.5 h-3.5" />
           <span>Adaptive Feedback</span>
         </div>
@@ -188,7 +188,7 @@ export function AdaptiveFeedbackPanel({
                 <span
                   className={`font-bold text-right ${
                     isCorrect
-                      ? "text-emerald-600 dark:text-emerald-400"
+                      ? "text-[#5B8267] dark:text-[#b5dec0]"
                       : "text-rose-600 dark:text-rose-400"
                   }`}
                 >
@@ -198,7 +198,7 @@ export function AdaptiveFeedbackPanel({
               {!isCorrect && (
                 <div className="flex items-center justify-between gap-3 text-xs pt-1.5 border-t border-slate-100 dark:border-slate-800">
                   <span className="text-slate-500 font-medium shrink-0">Đáp án chính xác:</span>
-                  <span className="font-bold text-right text-emerald-600 dark:text-emerald-400">
+                  <span className="font-bold text-right text-[#5B8267] dark:text-[#b5dec0]">
                     {correctAnswerDisplay}
                   </span>
                 </div>
@@ -229,7 +229,7 @@ export function AdaptiveFeedbackPanel({
               <span
                 className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
                   isCorrect
-                    ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+                    ? "bg-[#e2ede5] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45"
                     : "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
                 }`}
               >
@@ -240,7 +240,7 @@ export function AdaptiveFeedbackPanel({
             <h3
               className={`text-sm sm:text-base font-extrabold ${
                 isCorrect
-                  ? "text-emerald-900 dark:text-emerald-300"
+                  ? "text-[#27372e] dark:text-[#c7dccd]"
                   : "text-amber-900 dark:text-amber-300"
               }`}
             >
@@ -261,7 +261,7 @@ export function AdaptiveFeedbackPanel({
             <div className="rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 p-4 space-y-2.5">
               {showSeparateExplanation && (
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#5B8267] dark:text-emerald-400">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#5B8267] dark:text-[#a3c4ad]">
                     <Lightbulb className="w-4 h-4" />
                     <span>Giải thích chi tiết đáp án</span>
                   </div>
@@ -281,7 +281,7 @@ export function AdaptiveFeedbackPanel({
                       : "space-y-1"
                   }
                 >
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#5B8267] dark:text-emerald-400">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#5B8267] dark:text-[#a3c4ad]">
                     <Lightbulb className="w-4 h-4" />
                     <span>Mẹo từ người bản xứ (Native Pro-tip)</span>
                   </div>
@@ -334,7 +334,7 @@ export function AdaptiveFeedbackPanel({
             <div
               className={`rounded-2xl border p-4 sm:p-5 space-y-2 transition-all ${
                 isCorrect
-                  ? "bg-gradient-to-r from-emerald-50 to-teal-50/60 dark:from-emerald-950/30 dark:to-teal-950/20 border-emerald-200/80 dark:border-emerald-800/60"
+                  ? "bg-gradient-to-r from-[#f3f7f4] to-[#e2ede5]/60 dark:from-[#5B8267]/20 dark:to-[#27372e]/30 border-[#c7dccd] dark:border-[#7da78c]/50"
                   : "bg-gradient-to-r from-amber-50 to-orange-50/60 dark:from-amber-950/30 dark:to-orange-950/20 border-amber-200/90 dark:border-amber-800/70"
               }`}
             >
@@ -343,7 +343,7 @@ export function AdaptiveFeedbackPanel({
                   <div
                     className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
                       isCorrect
-                        ? "bg-emerald-600 text-white"
+                        ? "bg-[#5B8267] text-white"
                         : "bg-amber-600 text-white"
                     }`}
                   >
@@ -352,7 +352,7 @@ export function AdaptiveFeedbackPanel({
                   <span
                     className={`text-xs font-black tracking-tight ${
                       isCorrect
-                        ? "text-emerald-900 dark:text-emerald-200"
+                        ? "text-[#27372e] dark:text-[#c7dccd]"
                         : "text-amber-900 dark:text-amber-200"
                     }`}
                   >

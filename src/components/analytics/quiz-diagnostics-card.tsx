@@ -651,7 +651,7 @@ export function QuizDiagnosticsCard({
               onClick={() => bestSkill && handleToggleType(bestSkill.questionTypeCode)}
               className={cn(
                 "pt-2 sm:pt-0 sm:px-3.5 cursor-pointer group transition-colors flex flex-col justify-between rounded-lg sm:rounded-none",
-                selectedTypeCode === bestSkill?.questionTypeCode && "bg-[#5B8267]/10 dark:bg-emerald-950/30"
+                selectedTypeCode === bestSkill?.questionTypeCode && "bg-[#5B8267]/10 dark:bg-[#5B8267]/25"
               )}
               title="Bấm để xem chi tiết kỹ năng này"
             >
@@ -665,7 +665,7 @@ export function QuizDiagnosticsCard({
                   </span>
                 </div>
               </div>
-              <span className="text-[10.5px] text-[#5B8267] dark:text-emerald-400 font-semibold block mt-0.5">
+              <span className="text-[10.5px] text-[#5B8267] dark:text-[#a3c4ad] font-semibold block mt-0.5">
                 Đúng {bestSkill ? `${bestSkill.accuracyRate.toFixed(1)}%` : "—"} · Phản xạ {bestSkill ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"}
               </span>
             </div>
@@ -767,7 +767,7 @@ export function QuizDiagnosticsCard({
                         className={cn(
                           "text-[11px] select-none transition-colors",
                           isSelected
-                            ? "fill-[#5B8267] dark:fill-emerald-400 font-bold"
+                            ? "fill-[#5B8267] dark:fill-[#a3c4ad] font-bold"
                             : isDefaultActive
                             ? "fill-slate-800 dark:fill-slate-200 font-semibold"
                             : "fill-slate-500 dark:fill-slate-400 hover:fill-slate-800 dark:hover:fill-slate-200"
@@ -915,7 +915,7 @@ export function QuizDiagnosticsCard({
           <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <ActiveIcon className="w-5 h-5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                <ActiveIcon className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                 <h3 className="text-base font-bold text-[#2D3436] dark:text-slate-100 truncate">
                   {activeItem.questionTypeName}
                 </h3>
@@ -930,7 +930,7 @@ export function QuizDiagnosticsCard({
                 "px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0",
                 activeItem.hasWarning
                   ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
-                  : "bg-emerald-50 dark:bg-emerald-950/60 text-[#476852] dark:text-emerald-300 border border-[#5B8267]/25"
+                  : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
               )}
             >
               {activeItem.hasWarning ? "Cần rèn luyện" : "Đạt chuẩn"}
@@ -940,11 +940,11 @@ export function QuizDiagnosticsCard({
           {/* 2 Khối Dữ Liệu Chứng Minh Thực Tế: Thu nhỏ nằm ngang nhau */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {/* Thẻ 1: Tỷ lệ đúng thực tế */}
-            <div className="p-2 sm:p-2.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 flex flex-col justify-between gap-1">
+            <div className="p-2 sm:p-2.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 dark:border-[#7da78c]/40 flex flex-col justify-between gap-1">
               <div>
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
                     <span>Tỷ lệ đúng thực tế</span>
                   </span>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
@@ -957,7 +957,7 @@ export function QuizDiagnosticsCard({
                     className={cn(
                       "text-lg sm:text-xl font-bold tabular-nums tracking-tight",
                       activeItem.accuracyRate >= 90
-                        ? "text-emerald-600 dark:text-emerald-400"
+                        ? "text-[#5B8267] dark:text-[#a3c4ad]"
                         : activeItem.accuracyRate >= 80
                         ? "text-sky-600 dark:text-sky-400"
                         : activeItem.accuracyRate >= 70
@@ -1031,7 +1031,7 @@ export function QuizDiagnosticsCard({
                   className={cn(
                     "font-bold px-1.5 py-0.5 rounded-xs",
                     isFasterThanStandard
-                      ? "bg-emerald-100 dark:bg-emerald-950/60 text-[#476852] dark:text-emerald-300"
+                      ? "bg-[#e2ede5] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0]"
                       : "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
                   )}
                 >
@@ -1086,7 +1086,7 @@ export function QuizDiagnosticsCard({
 
                       <div className="min-w-0">
                         <div className="flex items-baseline gap-1.5 flex-wrap">
-                          <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 font-japanese leading-tight">
+                          <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] font-japanese leading-tight">
                             {item.expression}
                           </span>
                           {item.reading && (
@@ -1118,7 +1118,7 @@ export function QuizDiagnosticsCard({
           className="w-full py-2 px-3.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-1.5 group shadow-xs shrink-0 mt-auto cursor-pointer"
         >
           <span>Chi tiết Hiệu suất Quiz theo 7 dạng câu hỏi</span>
-          <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform" />
+          <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] group-hover:translate-x-0.5 transition-transform" />
         </Link>
       </section>
     </div>

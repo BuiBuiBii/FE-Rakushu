@@ -21,7 +21,7 @@ export function RevenueByTierTable({
     <div className="p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f2b] shadow-sm space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
+          <div className="p-2 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45">
             <Layers className="w-5 h-5" />
           </div>
           <div>
@@ -86,7 +86,7 @@ export function RevenueByTierTable({
                         {tier.tierName}
                       </span>
                       {tier.badge && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 dark:border-emerald-500/30">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50">
                           {tier.badge}
                         </span>
                       )}
@@ -115,7 +115,7 @@ export function RevenueByTierTable({
                     <div className="flex items-center gap-2.5">
                       <div className="w-20 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-[#5B8267] dark:bg-emerald-600 rounded-full"
+                          className="h-full bg-[#5B8267] dark:bg-[#7da78c] rounded-full"
                           style={{ width: `${tier.percentageOfTotal}%` }}
                         />
                       </div>

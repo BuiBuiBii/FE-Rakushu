@@ -59,9 +59,9 @@ export function AccountStatusModal({
         title: "Hoạt động (Active)",
         description: "Cho phép người dùng đăng nhập và sử dụng toàn bộ tính năng bình thường.",
         icon: CheckCircle2,
-        activeBorder: "border-emerald-500 ring-2 ring-emerald-500/20",
-        activeBg: "bg-emerald-50/50 dark:bg-emerald-950/20",
-        iconColor: "text-emerald-500",
+        activeBorder: "border-[#5B8267] dark:border-[#7da78c] ring-2 ring-[#5B8267]/25 dark:ring-[#7da78c]/35",
+        activeBg: "bg-[#5B8267]/10 dark:bg-[#5B8267]/20",
+        iconColor: "text-[#5B8267] dark:text-[#b5dec0]",
       },
       {
         status: "suspended",
@@ -96,7 +96,7 @@ export function AccountStatusModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800/80">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
+            <div className="p-2 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0]">
               <ShieldAlert className="w-5 h-5" />
             </div>
             <div>
@@ -187,7 +187,7 @@ export function AccountStatusModal({
                     className={cn(
                       "text-xs px-2.5 py-1 rounded-lg border transition-colors text-left",
                       reason === p
-                        ? "bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border-[#5B8267]/30 dark:border-emerald-500/30 font-medium"
+                        ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border-[#5B8267]/30 dark:border-[#7da78c]/55 font-medium"
                         : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600"
                     )}
                   >
@@ -202,7 +202,7 @@ export function AccountStatusModal({
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Nhập chi tiết lý do khóa hoặc ghi chú quản trị..."
                 rows={3}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#16212e] text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] dark:focus:ring-emerald-500/40 dark:focus:border-emerald-500 transition-all resize-none"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#16212e] text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] dark:focus:ring-[#7da78c]/45 dark:focus:border-[#7da78c] transition-all resize-none"
               />
             </div>
           )}
@@ -221,7 +221,7 @@ export function AccountStatusModal({
               className={cn(
                 "px-5 py-2 text-sm font-semibold rounded-xl text-white shadow-sm transition-all",
                 selectedStatus === "active"
-                  ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20"
+                  ? "bg-[#5B8267] hover:bg-[#4b6d55] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] shadow-[#5B8267]/25"
                   : selectedStatus === "suspended"
                     ? "bg-amber-600 hover:bg-amber-700 shadow-amber-500/20"
                     : "bg-rose-600 hover:bg-rose-700 shadow-rose-500/20"

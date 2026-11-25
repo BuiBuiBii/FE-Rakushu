@@ -1328,8 +1328,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
             {/* Badge trạng thái chuẩn Curator dạng capsule đặt ngay trên cùng hàng breadcrumb */}
             {isCurated ? (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 flex items-center gap-1 shrink-0 ml-1.5">
-                <CheckCircle2 className="w-3 h-3 text-[#5B8267]" />
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50 flex items-center gap-1 shrink-0 ml-1.5">
+                <CheckCircle2 className="w-3 h-3 text-[#5B8267] dark:text-[#a3c4ad]" />
                 <span>Tuyển chọn</span>
               </span>
             ) : (
@@ -1436,8 +1436,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
                   {/* Badge Tuyển chọn (Chỉ hiển thị khi là video Curator Tuyển Chọn) */}
                   {isCurated && (
-                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 flex items-center gap-1 shrink-0">
-                      <CheckCircle2 className="w-3 h-3 text-[#5B8267]" />
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50 flex items-center gap-1 shrink-0">
+                      <CheckCircle2 className="w-3 h-3 text-[#5B8267] dark:text-[#a3c4ad]" />
                       <span>Nội dung Tuyển chọn (Curated)</span>
                     </span>
                   )}

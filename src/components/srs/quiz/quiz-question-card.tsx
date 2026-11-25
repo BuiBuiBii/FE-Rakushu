@@ -252,7 +252,7 @@ export function QuizQuestionCard({
       <div className="shrink-0 w-full px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs z-10">
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 border border-[#5B8267]/20 shrink-0">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#5B8267] dark:text-[#b5dec0] bg-[#5B8267]/10 dark:bg-[#5B8267]/25 border border-[#5B8267]/20 dark:border-[#7da78c]/45 shrink-0">
               {question.title}
             </span>
 
@@ -309,7 +309,7 @@ export function QuizQuestionCard({
                     {typingMeta.label}
                   </label>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
-                    <Keyboard className="w-3 h-3 text-[#5B8267] dark:text-emerald-400" />
+                    <Keyboard className="w-3 h-3 text-[#5B8267] dark:text-[#a3c4ad]" />
                     <span>{typingMeta.modeChip}</span>
                   </span>
                 </div>
@@ -373,7 +373,7 @@ export function QuizQuestionCard({
                     if (isAnswered) {
                       if (isCorrect) {
                         optionStyle =
-                          "border-emerald-500 bg-emerald-50/85 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100 ring-2 ring-emerald-500/20";
+                          "border-[#5B8267] dark:border-[#7da78c] bg-[#f3f7f4]/85 dark:bg-[#5B8267]/25 text-[#27372e] dark:text-[#e2ede5] ring-2 ring-[#5B8267]/20 dark:ring-[#a3c4ad]/30";
                       } else if (isSelected && !isCorrect) {
                         optionStyle =
                           "border-rose-400 bg-rose-50/85 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100 ring-2 ring-rose-400/20";
@@ -383,7 +383,7 @@ export function QuizQuestionCard({
                       }
                     } else if (isSelected) {
                       optionStyle =
-                        "border-[#5B8267] bg-[#5B8267]/[0.08] dark:bg-emerald-950/40 text-slate-900 dark:text-emerald-100 ring-2 ring-[#5B8267]/20";
+                        "border-[#5B8267] dark:border-[#7da78c] bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#27372e] dark:text-[#b5dec0] ring-2 ring-[#5B8267]/20 dark:ring-[#a3c4ad]/30";
                     }
 
                     return (
@@ -406,12 +406,12 @@ export function QuizQuestionCard({
                             "w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center text-xs sm:text-sm font-black shrink-0 transition-colors",
                             !useTwoColumnOptions && "mt-0.5",
                             isAnswered && isCorrect
-                              ? "bg-emerald-500 text-white"
+                              ? "bg-[#5B8267] text-white"
                               : isAnswered && isSelected && !isCorrect
                               ? "bg-rose-500 text-white"
                               : isSelected
                               ? "bg-[#5B8267] text-white"
-                              : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/90 dark:border-slate-700 group-hover:border-[#5B8267] group-hover:text-[#5B8267] dark:group-hover:text-emerald-400"
+                              : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/90 dark:border-slate-700 group-hover:border-[#5B8267] group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0]"
                           )}
                         >
                           {letterLabels[idx] || option.id}
@@ -440,7 +440,7 @@ export function QuizQuestionCard({
                         {isAnswered ? (
                           <div className="shrink-0 self-center">
                             {isCorrect ? (
-                              <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                              <CheckCircle2 className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad]" />
                             ) : isSelected ? (
                               <XCircle className="w-5 h-5 text-rose-500" />
                             ) : null}

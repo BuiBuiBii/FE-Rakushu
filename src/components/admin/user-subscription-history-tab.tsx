@@ -45,7 +45,7 @@ function getSubscriptionStatusDisplay(status?: string | null): {
     return {
       label: "Đang hoạt động",
       className:
-        "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+        "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50",
       icon: "active",
     };
   }
@@ -313,7 +313,7 @@ export function UserSubscriptionHistoryTab({
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <Package className="w-4 h-4 text-[#5B8267] shrink-0" />
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors">
                         {sub.plan?.name || "Gói đăng ký"}
                       </h4>
                       {sub.plan?.code && (
@@ -357,7 +357,7 @@ export function UserSubscriptionHistoryTab({
 
                   <div className="flex items-center gap-3 shrink-0 self-start sm:self-center">
                     <div className="text-left sm:text-right">
-                      <span className="text-sm font-black font-mono text-[#5B8267] dark:text-emerald-400 block">
+                      <span className="text-sm font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block">
                         {formatMoney(price, currency)}
                       </span>
                       {sub.payment?.status && (

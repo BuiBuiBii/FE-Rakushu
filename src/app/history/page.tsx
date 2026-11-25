@@ -414,7 +414,7 @@ export default function WatchHistoryPage() {
                             className={cn(
                               "text-xs font-extrabold",
                               isSelected
-                                ? "text-[#5B8267] dark:text-emerald-300"
+                                ? "text-[#5B8267] dark:text-[#b5dec0]"
                                 : "text-slate-800 dark:text-slate-100"
                             )}
                           >
@@ -478,11 +478,11 @@ export default function WatchHistoryPage() {
                       {coverageOverview.exposureBuckets.activeInSrsCount}
                     </div>
                   </div>
-                  <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/40 flex flex-col justify-between gap-2">
-                    <div className="text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300 leading-snug">
+                  <div className="p-3 rounded-2xl bg-[#f3f7f4]/80 dark:bg-[#5B8267]/18 border border-[#c7dccd]/70 dark:border-[#7da78c]/45 flex flex-col justify-between gap-2">
+                    <div className="text-[10.5px] font-medium text-[#395342] dark:text-[#b5dec0] leading-snug">
                       Đã làm chủ
                     </div>
-                    <div className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                    <div className="text-lg font-extrabold text-[#395342] dark:text-[#b5dec0] tabular-nums">
                       {coverageOverview.exposureBuckets.masteredCount}
                     </div>
                   </div>
@@ -516,13 +516,13 @@ export default function WatchHistoryPage() {
                             ? `Từ vựng ${selectedJlptLevel} đã chạm qua video`
                             : "Từ vựng đã chạm qua video"}
                         </h3>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300 tabular-nums">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45 tabular-nums">
                           {visibleEncounteredItems.length} từ
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
                         Đã lưu SRS:{" "}
-                        <strong className="text-emerald-600 dark:text-emerald-400">{savedCount}</strong>{" "}
+                        <strong className="text-[#5B8267] dark:text-[#b5dec0]">{savedCount}</strong>{" "}
                         · Chưa lưu:{" "}
                         <strong className="text-slate-700 dark:text-slate-200">{unsavedCount}</strong>
                       </p>
@@ -569,7 +569,7 @@ export default function WatchHistoryPage() {
                                   <Link
                                     href={`/srs/detail/${word.savedItemId}`}
                                     title="Xem chi tiết thẻ trong sổ tay SRS"
-                                    className="font-bold text-sm text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-emerald-400 transition-colors"
+                                    className="font-bold text-sm text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#a3c4ad] transition-colors"
                                   >
                                     {word.expression}
                                   </Link>
@@ -622,7 +622,7 @@ export default function WatchHistoryPage() {
                                   "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border disabled:opacity-50",
                                   word.isSavedToSrs
                                     ? "bg-[#5B8267] hover:bg-rose-600 text-white border-[#5B8267] hover:border-rose-600 shadow-xs"
-                                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#5B8267] hover:text-[#5B8267] dark:hover:text-emerald-400"
+                                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#5B8267] hover:text-[#5B8267] dark:hover:border-[#7da78c] dark:hover:text-[#b5dec0]"
                                 )}
                               >
                                 <Bookmark
@@ -653,7 +653,7 @@ export default function WatchHistoryPage() {
               <div className="space-y-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-emerald-500" />
+                    <Sparkles className="w-4 h-4 text-[#5B8267] dark:text-[#a3c4ad]" />
                     <span>Gợi ý video theo năng lực hiện tại</span>
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -674,7 +674,7 @@ export default function WatchHistoryPage() {
                               className={cn(
                                 "px-2 py-0.5 rounded-full text-[10px] font-bold",
                                 rec.difficultyLabel === "Ideal"
-                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                                  ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50"
                                   : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
                               )}
                             >
@@ -711,7 +711,7 @@ export default function WatchHistoryPage() {
                   </div>
                 ) : (
                   <div className="py-10 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0d141d]/60 flex flex-col items-center justify-center text-center space-y-2.5">
-                    <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center">
                       <Sparkles className="w-5 h-5" />
                     </div>
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -780,7 +780,7 @@ export default function WatchHistoryPage() {
             className={cn(
               "px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap",
               activeTab === "completed"
-                ? "bg-white dark:bg-[#1a2533] text-emerald-600 dark:text-emerald-400 shadow-xs font-bold"
+                ? "bg-white dark:bg-[#27372e] text-[#5B8267] dark:text-[#b5dec0] dark:ring-1 dark:ring-[#7da78c]/45 shadow-xs font-bold"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             )}
           >

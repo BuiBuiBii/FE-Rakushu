@@ -92,7 +92,7 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                   className="p-3.5 rounded-xl border-2 border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/10 cursor-pointer shadow-xs transition-all text-left"
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#b5dec0]">
                       THẺ {card.cardIndex} · ĐANG HỌC
                     </span>
                     <div className="w-5 h-5 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-xs shrink-0">
@@ -113,13 +113,13 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                     <div className="flex items-center gap-1.5 min-w-0 truncate">
                       <span className="truncate">{card.clipInterval}</span>
                       {clipsCount > 1 && (
-                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center gap-0.5 shrink-0">
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] flex items-center gap-0.5 shrink-0">
                           <Film className="w-2.5 h-2.5" />
                           {clipsCount} clips
                         </span>
                       )}
                     </div>
-                    <span className="inline-flex items-center gap-1 font-medium text-[#5B8267] dark:text-emerald-400 shrink-0">
+                    <span className="inline-flex items-center gap-1 font-medium text-[#5B8267] dark:text-[#b5dec0] shrink-0">
                       <Check className="w-3 h-3 stroke-[2.5]" />
                       <span>Đã chọn</span>
                     </span>

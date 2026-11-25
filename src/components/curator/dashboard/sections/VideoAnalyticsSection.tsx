@@ -34,7 +34,7 @@ const VIDEO_STATUS_META: Record<
 > = {
   Ready: {
     label: "Sẵn sàng",
-    color: "#10B981",
+    color: "#6b9678",
     description: "Đã hoàn tất bóc tách & kiểm duyệt, học viên có thể học ngay",
   },
   Reviewing: {
@@ -145,7 +145,7 @@ export function VideoAnalyticsSection({
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex-wrap">
               <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                <BarChart3 className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                   Tổng quan tiến độ kho video
                 </h3>
@@ -182,7 +182,7 @@ export function VideoAnalyticsSection({
                     +{analytics.periodAddedCount} mới • {analytics.periodReadyCount} sẵn sàng ({periodDays}n)
                   </span>
                 </div>
-                <span className="text-base sm:text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 shrink-0">
+                <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-[#b5dec0] shrink-0">
                   {readyPercentage}%
                 </span>
               </div>
@@ -192,7 +192,7 @@ export function VideoAnalyticsSection({
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã sẵn sàng</span>
-                <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400 block my-0.5">
+                <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5">
                   {analytics.readyCount}
                 </span>
                 <span className="text-[11px] text-slate-400">sẵn sàng học</span>
@@ -330,7 +330,7 @@ export function VideoAnalyticsSection({
 
             {attentionVideos.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center text-center p-3">
-                <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-2">
+                <div className="w-9 h-9 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-transparent dark:border-[#7da78c]/45 flex items-center justify-center text-[#5B8267] dark:text-[#b5dec0] mb-2">
                   <Inbox className="w-4.5 h-4.5" />
                 </div>
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-400">

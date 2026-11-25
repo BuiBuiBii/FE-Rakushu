@@ -150,7 +150,7 @@ export const QuestionBankCollectionSelector: React.FC<QuestionBankCollectionSele
                           }}
                           className={`pt-1.5 pb-1.5 px-2.5 rounded-lg flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
                             isSelected
-                              ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-[#8cb898] font-semibold"
+                              ? "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] font-semibold"
                               : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1c2936]"
                           }`}
                         >

@@ -392,7 +392,7 @@ export function RoomHeader({
                   : isInProgress
                     ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#78A885] border-[#5B8267]/30"
                     : isCompleted
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                      ? "bg-[#5B8267]/15 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/30 dark:border-[#7da78c]/50"
                       : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
                   }`}
               >
@@ -423,7 +423,7 @@ export function RoomHeader({
               {/* Realtime Hub Status Pill */}
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${hubStatus === "connected"
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                  ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50"
                   : hubStatus === "reconnecting"
                     ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 animate-pulse"
                     : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"

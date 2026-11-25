@@ -61,7 +61,7 @@ function renderHighlightedText(
       return (
         <span
           key={idx}
-          className={`inline-flex items-center px-1.5 py-0.5 rounded-md border border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold mx-0.5 align-middle ${
+          className={`inline-flex items-center px-1.5 py-0.5 rounded-md border border-[#5B8267] dark:border-[#7da78c]/65 bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-bold mx-0.5 align-middle ${
             extraHighlightClass || ""
           }`}
         >
@@ -880,7 +880,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                   return (
                     <span
                       key={idx}
-                      className="font-bold mx-1 px-1.5 py-0.5 rounded text-emerald-400 underline underline-offset-4 decoration-2 bg-emerald-500/20"
+                      className="font-bold mx-1 px-1.5 py-0.5 rounded text-[#c7dccd] underline underline-offset-4 decoration-2 bg-[#5B8267]/30 ring-1 ring-[#7da78c]/40"
                     >
                       {token.kanji || token.text || token.ruby}
                     </span>
@@ -981,7 +981,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               title="Bật/Tắt lặp lại video"
             >
               Loop:{" "}
-              <span className={isLoopEnabled ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-500 dark:text-slate-400"}>
+              <span className={isLoopEnabled ? "text-[#5B8267] dark:text-[#b5dec0] font-bold" : "text-slate-500 dark:text-slate-400"}>
                 {isLoopEnabled ? "ON" : "OFF"}
               </span>
             </button>
@@ -1013,12 +1013,12 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                   return (
                     <span
                       key={idx}
-                      className="inline-flex items-center px-2 py-0.5 rounded-md border border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold mx-0.5"
+                      className="inline-flex items-center px-2 py-0.5 rounded-md border border-[#5B8267] dark:border-[#7da78c]/70 bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-bold mx-0.5"
                     >
                       {token.ruby ? (
                         <ruby className="ruby-align">
                           {token.kanji || token.text}
-                          <rt className="text-[10px] font-bold text-[#5B8267] dark:text-emerald-300">
+                          <rt className="text-[10px] font-bold text-[#5B8267] dark:text-[#c7dccd]">
                             {token.ruby}
                           </rt>
                         </ruby>
@@ -1093,8 +1093,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               title="Đánh giá: Dễ (Phím tắt: Space)"
               className={`px-5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] shadow-xs ${
                 card.rating === "Easy"
-                  ? "border-[#5B8267] bg-[#5B8267] text-white shadow-md ring-2 ring-[#5B8267]/25"
-                  : "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+                  ? "border-[#5B8267] dark:border-[#a3c4ad]/60 bg-[#5B8267] text-white shadow-md ring-2 ring-[#5B8267]/25 dark:ring-[#a3c4ad]/40"
+                  : "border-[#c7dccd] dark:border-[#7da78c]/55 bg-[#f3f7f4] dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#b5dec0] hover:bg-[#e2ede5] dark:hover:bg-[#5B8267]/35"
               }`}
             >
               <span>Dễ (Space)</span>
@@ -1113,7 +1113,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
                 {showGrammarTip && (
                   <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl border border-slate-700 z-20 space-y-1 text-left">
-                    <p className="font-bold text-emerald-400">
+                    <p className="font-bold text-[#b5dec0]">
                       Ngữ pháp: {activeClip.grammarPoint}
                     </p>
                     <p className="text-slate-300 text-[11px]">
@@ -1142,7 +1142,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             <span>{card.cardIndex}</span>
             <span className="text-slate-400">/</span>
             <span>{String(totalCards).padStart(2, "0")}</span>
-            <span className="px-1.5 py-0.5 rounded bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 text-[10px] font-bold">
+            <span className="px-1.5 py-0.5 rounded bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] text-[10px] font-bold">
               ✓ {completedCount}
             </span>
           </div>
@@ -1165,14 +1165,14 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         <div className="pb-2.5 border-b border-slate-100 dark:border-slate-800 space-y-1.5 shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center shrink-0">
                 <Film className="w-3.5 h-3.5" />
               </div>
               <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
                 Bộ sưu tập video ngữ cảnh
               </span>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] shrink-0">
               {clips.length} video
             </span>
           </div>
@@ -1251,13 +1251,13 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                         Cảnh {idx + 1}
                       </span>
                       {clip.characterSpeaker && (
-                        <span className="text-[11px] font-medium text-[#5B8267] dark:text-emerald-400 truncate max-w-[140px]">
+                        <span className="text-[11px] font-medium text-[#5B8267] dark:text-[#a3c4ad] truncate max-w-[140px]">
                           {clip.characterSpeaker}
                         </span>
                       )}
                     </div>
 
-                    <h4 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                    <h4 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors">
                       {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
                     </h4>
 

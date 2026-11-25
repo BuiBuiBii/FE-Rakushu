@@ -669,7 +669,7 @@ export default function SeriesDetailPage() {
 
                 {/* Japanese Name */}
                 {series.japaneseName && (
-                  <h3 className="font-japanese text-sm sm:text-base font-bold text-emerald-400 drop-shadow-md">
+                  <h3 className="font-japanese text-sm sm:text-base font-bold text-[#b5dec0] drop-shadow-md">
                     {series.japaneseName}
                   </h3>
                 )}
@@ -788,7 +788,7 @@ export default function SeriesDetailPage() {
 
                             {/* Episode Title & Description */}
                             <div className="space-y-1">
-                              <h4 className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                              <h4 className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors">
                                 {globalIdx + 1}. {video.title}
                               </h4>
                               <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-3 leading-relaxed">

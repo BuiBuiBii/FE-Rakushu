@@ -120,7 +120,7 @@ export function CustomFilterSelect({
             <span
               className={`shrink-0 ${
                 isActive
-                  ? "text-[#5B8267] dark:text-emerald-400"
+                  ? "text-[#5B8267] dark:text-[#b5dec0]"
                   : "text-slate-400"
               }`}
             >
@@ -183,7 +183,7 @@ export function CustomFilterSelect({
                     }}
                     className={`w-full text-left flex items-start justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300 font-semibold"
+                        ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-semibold"
                         : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70"
                     }`}
                   >
@@ -208,7 +208,7 @@ export function CustomFilterSelect({
                       )}
                     </div>
                     {isSelected && (
-                      <Check className="w-3.5 h-3.5 shrink-0 text-[#5B8267] dark:text-emerald-400 mt-0.5" />
+                      <Check className="w-3.5 h-3.5 shrink-0 text-[#5B8267] dark:text-[#b5dec0] mt-0.5" />
                     )}
                   </button>
                 );

@@ -531,7 +531,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                 Đang ở cấp độ này
               </span>
             ) : selectedData.status === "completed" ? (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#f3f7f4] text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50">
                 Đã đạt chuẩn
               </span>
             ) : null}

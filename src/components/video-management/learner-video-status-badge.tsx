@@ -55,12 +55,12 @@ export function LearnerVideoStatusBadge({
   ) {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-emerald-700 dark:text-emerald-400 font-semibold shrink-0 select-none ${size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
+        className={`inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-[#5B8267]/20 border border-slate-200/80 dark:border-[#7da78c]/45 text-[#395342] dark:text-[#b5dec0] font-semibold shrink-0 select-none ${size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
           } ${className}`}
       >
         <span
           className={`${size === "sm" ? "w-3 h-3" : "w-3.5 h-3.5"
-            } rounded-full bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center shrink-0`}
+            } rounded-full bg-[#5B8267] dark:bg-[#5B8267] flex items-center justify-center shrink-0`}
         >
           <Check
             className={`${size === "sm" ? "w-2 h-2" : "w-2.5 h-2.5"} text-white stroke-[3.5]`}

@@ -1100,7 +1100,7 @@ export function VideoPlayer({
                 className={cn(
                   "px-2 py-1 rounded-lg text-[10px] font-bold tracking-wider transition-colors flex items-center space-x-1 cursor-pointer border",
                   showTranslation
-                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+                    ? "bg-[#5B8267]/35 text-[#c7dccd] border-[#a3c4ad]/50"
                     : "bg-white/10 text-white/70 border-white/20 hover:text-white"
                 )}
                 title="Bật/Tắt dịch nghĩa tiếng Việt"

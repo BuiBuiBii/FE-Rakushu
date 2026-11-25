@@ -51,13 +51,13 @@ export function GrowthGaugeCard({
 
     if (isActive) {
       if (ratio < 0.3) {
-        color = "var(--gauge-stop-1)"; // deep matcha green (light) / emerald-600 (dark)
+        color = "var(--gauge-stop-1)";
       } else if (ratio < 0.6) {
-        color = "var(--gauge-stop-2)"; // forest emerald (light) / emerald-500 (dark)
+        color = "var(--gauge-stop-2)";
       } else if (ratio < 0.85) {
-        color = "#34D399"; // bright emerald
+        color = "var(--gauge-stop-3)";
       } else {
-        color = "#6EE7B7"; // mint green
+        color = "var(--gauge-stop-4)";
       }
     }
 
@@ -84,7 +84,7 @@ export function GrowthGaugeCard({
             Tiến độ hoàn thành chỉ tiêu doanh thu tháng
           </p>
         </div>
-        <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400">
+        <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45">
           <Target className="w-3.5 h-3.5" />
           <span>Tháng này</span>
         </div>
@@ -94,7 +94,7 @@ export function GrowthGaugeCard({
       <div className="relative flex flex-col items-center justify-center my-3">
         <svg
           viewBox="0 0 280 155"
-          className="w-full max-w-[260px] h-auto overflow-visible select-none [--gauge-stop-1:#5B8267] dark:[--gauge-stop-1:#059669] [--gauge-stop-2:#459368] dark:[--gauge-stop-2:#10B981]"
+          className="w-full max-w-[260px] h-auto overflow-visible select-none [--gauge-stop-1:#5B8267] dark:[--gauge-stop-1:#5B8267] [--gauge-stop-2:#459368] dark:[--gauge-stop-2:#7da78c] [--gauge-stop-3:#6b9678] dark:[--gauge-stop-3:#a3c4ad] [--gauge-stop-4:#89b395] dark:[--gauge-stop-4:#b5dec0]"
         >
           {ticks.map((t) => (
             <line
@@ -125,7 +125,7 @@ export function GrowthGaugeCard({
           <span className="text-xs text-slate-400 dark:text-slate-500 font-medium mt-0.5">
             {label}
           </span>
-          <div className="mt-1 flex items-center gap-1 text-[11px] text-[#5B8267] dark:text-emerald-400 font-semibold">
+          <div className="mt-1 flex items-center gap-1 text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold">
             <Sparkles className="w-3 h-3" />
             <span>Mục tiêu: {targetRevenue}</span>
           </div>
@@ -167,7 +167,7 @@ export function GrowthGaugeCard({
                 {totalRevenue}
               </span>
             )}
-            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45">
               {revenueChange}
               <ArrowUpRight className="w-2.5 h-2.5" />
             </span>

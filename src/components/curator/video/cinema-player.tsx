@@ -528,7 +528,7 @@ export function CinemaPlayer({
       {/* Đang tự động làm mới đường dẫn video hết hạn */}
       {!youtubeVideoId && isRecovering && !hasError && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/75 backdrop-blur-xs p-6 text-center text-white select-none">
-          <Loader2 className="w-8 h-8 animate-spin text-[#7ba989] mb-2.5" />
+          <Loader2 className="w-8 h-8 animate-spin text-[#b5dec0] mb-2.5" />
           <p className="text-xs font-semibold text-slate-200">
             Đang làm mới đường dẫn video...
           </p>
@@ -626,7 +626,7 @@ export function CinemaPlayer({
               className={`min-h-[44px] px-3 flex items-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
                 singleReplayCueId
                   ? "bg-[#5B8267] text-white"
-                  : "bg-white/10 hover:bg-[#5B8267]/20 text-neutral-200 hover:text-[#7ba989]"
+                  : "bg-white/10 hover:bg-[#5B8267]/20 text-neutral-200 hover:text-[#b5dec0]"
               }`}
               title="Phát lại câu hiện tại 1 lần rồi dừng (R)"
             >

@@ -552,7 +552,7 @@ export default function SrsWordDetailPage() {
                     <button
                       type="button"
                       onClick={handleSpeak}
-                      className="w-6 h-6 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-emerald-500/20 dark:text-emerald-400 dark:hover:bg-emerald-600 dark:hover:text-white flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0"
+                      className="w-6 h-6 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:ring-1 dark:ring-[#7da78c]/45 dark:hover:bg-[#5B8267] dark:hover:text-white flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0"
                       title="Nghe phát âm tiếng Nhật chuẩn"
                     >
                       <Volume2 className="w-3 h-3" />
@@ -577,7 +577,7 @@ export default function SrsWordDetailPage() {
                           <span>Cần củng cố ({intervalDays} ngày)</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#e2ede5] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50 whitespace-nowrap">
                           <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
                           <span>{word.dueText || `Đang học (${reps} lần đúng • ${intervalDays} ngày)`}</span>
                         </span>
@@ -610,7 +610,7 @@ export default function SrsWordDetailPage() {
                           }}
                           className={`px-2.5 py-1.5 rounded-xl border text-xs transition-all cursor-pointer flex items-center justify-between gap-2 ${
                             isSelected
-                              ? "bg-[#5B8267]/10 dark:bg-emerald-950/30 border-[#5B8267] ring-1 ring-[#5B8267]"
+                              ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/25 border-[#5B8267] dark:border-[#7da78c] ring-1 ring-[#5B8267] dark:ring-[#a3c4ad]/45"
                               : "bg-slate-50/80 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/50"
                           }`}
                         >
@@ -686,7 +686,7 @@ export default function SrsWordDetailPage() {
             <div className="flex-1 min-h-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center shrink-0">
                     <TrendingUp className="w-3.5 h-3.5" />
                   </div>
                   <div>
@@ -707,7 +707,7 @@ export default function SrsWordDetailPage() {
                     className={cn(
                       "px-2.5 py-1 rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap",
                       chartMetric === "interval"
-                        ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
+                        ? "bg-white dark:bg-[#27372e] text-[#5B8267] dark:text-[#b5dec0] dark:ring-1 dark:ring-[#7da78c]/45 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                     )}
                     title="Khoảng cách ngày đến lần ôn tập tiếp theo"
@@ -720,7 +720,7 @@ export default function SrsWordDetailPage() {
                     className={cn(
                       "px-2.5 py-1 rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap",
                       chartMetric === "quality"
-                        ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
+                        ? "bg-white dark:bg-[#27372e] text-[#5B8267] dark:text-[#b5dec0] dark:ring-1 dark:ring-[#7da78c]/45 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                     )}
                     title="Đánh giá chất lượng nhớ (Quên, Do dự, Nhớ tốt, Xuất sắc)"
@@ -733,7 +733,7 @@ export default function SrsWordDetailPage() {
                     className={cn(
                       "px-2.5 py-1 rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap",
                       chartMetric === "repetition"
-                        ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
+                        ? "bg-white dark:bg-[#27372e] text-[#5B8267] dark:text-[#b5dec0] dark:ring-1 dark:ring-[#7da78c]/45 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                     )}
                     title="Chuỗi số lần ghi nhớ chính xác liên tiếp"
@@ -823,7 +823,7 @@ export default function SrsWordDetailPage() {
                           <div
                             className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-2xs mt-0.5 ${
                               isQuiz
-                                ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400"
+                                ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0]"
                                 : isFlashcard
                                 ? "bg-sky-500/15 text-sky-600 dark:text-sky-400"
                                 : "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
@@ -856,7 +856,7 @@ export default function SrsWordDetailPage() {
                                 {/* Chip 1: Kết quả nhớ */}
                                 {isQuiz ? (
                                   (ev.quality ?? (ev.isPositive ? 4 : 1)) >= 5 ? (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50">
                                       <Sparkles className="w-2.5 h-2.5" />
                                       <span>Phản xạ xuất sắc</span>
                                     </span>
@@ -878,7 +878,7 @@ export default function SrsWordDetailPage() {
                                   )
                                 ) : isFlashcard ? (
                                   (ev.quality ?? 3) >= 5 ? (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50">
                                       <Sparkles className="w-2.5 h-2.5" />
                                       <span>Phản xạ xuất sắc</span>
                                     </span>
@@ -929,7 +929,7 @@ export default function SrsWordDetailPage() {
                           </div>
 
                           {ev.newIntervalDays > ev.prevIntervalDays ? (
-                            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-[9.5px] bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.2 rounded border border-emerald-200/60 dark:border-emerald-800/60">
+                            <span className="font-mono font-bold text-[#395342] dark:text-[#b5dec0] text-[9.5px] bg-[#f3f7f4] dark:bg-[#5B8267]/25 px-1.5 py-0.2 rounded border border-[#c7dccd] dark:border-[#7da78c]/50">
                               ▲ Tăng +{ev.newIntervalDays - ev.prevIntervalDays} ngày
                             </span>
                           ) : ev.newIntervalDays < ev.prevIntervalDays ? (
@@ -959,7 +959,7 @@ export default function SrsWordDetailPage() {
                             {isQuiz ? (
                               ev.isPositive ? (
                                 <>
-                                  Bạn đã <b className="text-emerald-600 dark:text-emerald-400">trả lời đúng</b> câu hỏi trắc nghiệm! Khoảng cách ôn tập được tăng lên <b>{ev.newIntervalDays} ngày</b> để rèn luyện trí nhớ dài hạn.
+                                  Bạn đã <b className="text-[#5B8267] dark:text-[#b5dec0]">trả lời đúng</b> câu hỏi trắc nghiệm! Khoảng cách ôn tập được tăng lên <b>{ev.newIntervalDays} ngày</b> để rèn luyện trí nhớ dài hạn.
                                 </>
                               ) : (
                                 <>
@@ -969,7 +969,7 @@ export default function SrsWordDetailPage() {
                             ) : isFlashcard ? (
                               (ev.quality ?? 3) >= 4 ? (
                                 <>
-                                  Bạn <b className="text-emerald-600 dark:text-emerald-400">ghi nhớ tốt</b> từ vựng này trên Flashcard. Lần ôn tập tiếp theo được giãn cách sau <b>{ev.newIntervalDays} ngày</b>.
+                                  Bạn <b className="text-[#5B8267] dark:text-[#b5dec0]">ghi nhớ tốt</b> từ vựng này trên Flashcard. Lần ôn tập tiếp theo được giãn cách sau <b>{ev.newIntervalDays} ngày</b>.
                                 </>
                               ) : (ev.quality ?? 3) === 3 ? (
                                 <>
@@ -1007,7 +1007,7 @@ export default function SrsWordDetailPage() {
                             </div>
                             <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
                               <span className="text-[10px] text-slate-400 block">Nhớ liên tiếp</span>
-                              <span className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                              <span className="text-xs font-bold font-mono text-[#5B8267] dark:text-[#b5dec0]">
                                 {ev.repetitions ?? 0} lần
                               </span>
                             </div>
@@ -1045,7 +1045,7 @@ export default function SrsWordDetailPage() {
                                       )}`
                                 }
                                 onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-white dark:bg-slate-900 border border-[#5B8267]/35 text-[#5B8267] dark:text-emerald-400 hover:bg-[#5B8267] hover:text-white transition-colors ml-auto"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-white dark:bg-slate-900 border border-[#5B8267]/35 dark:border-[#7da78c]/50 text-[#5B8267] dark:text-[#b5dec0] hover:bg-[#5B8267] hover:text-white transition-colors ml-auto"
                               >
                                 {isQuiz ? "Xem bài Quiz" : "Xem phiên Flashcard"}
                                 <ChevronRight className="w-3 h-3" />

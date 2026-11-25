@@ -85,7 +85,7 @@ export function AccountStatusTable({
         );
       case "basic":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45">
             Cơ bản
           </span>
         );
@@ -117,7 +117,7 @@ export function AccountStatusTable({
             placeholder="Tìm theo tên, email hoặc mã người dùng..."
             value={filterState.search}
             onChange={(e) => onFilterChange({ search: e.target.value })}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700/80 rounded-xl text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] dark:focus:ring-emerald-500/40 dark:focus:border-emerald-500 transition-all"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700/80 rounded-xl text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] dark:focus:ring-[#7da78c]/45 dark:focus:border-[#7da78c] transition-all"
           />
         </div>
 
@@ -132,7 +132,7 @@ export function AccountStatusTable({
                 className={cn(
                   "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap",
                   filterState.status === tab.value
-                    ? "bg-white dark:bg-[#1e2a3b] text-[#5B8267] dark:text-emerald-400 font-bold shadow-sm"
+                    ? "bg-white dark:bg-[#24322b] text-[#5B8267] dark:text-[#c7dccd] dark:border dark:border-[#7da78c]/45 font-bold shadow-sm"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 )}
               >
@@ -205,11 +205,11 @@ export function AccountStatusTable({
                     {/* User info */}
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold flex items-center justify-center text-sm uppercase shrink-0 group-hover:scale-105 group-hover:bg-[#5B8267]/15 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-all">
+                        <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold flex items-center justify-center text-sm uppercase shrink-0 group-hover:scale-105 group-hover:bg-[#5B8267]/15 dark:group-hover:bg-[#5B8267]/25 group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-all">
                           {acc.name.charAt(0)}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 dark:text-white truncate group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                          <p className="font-semibold text-slate-900 dark:text-white truncate group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors">
                             {acc.name}
                           </p>
                           <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
@@ -260,7 +260,7 @@ export function AccountStatusTable({
                             e.stopPropagation();
                             onSelectUserForStatusChange(acc);
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-[#5B8267]/20 dark:text-emerald-400 dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-xs cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45 dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-xs cursor-pointer"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                           <span>Đổi trạng thái</span>

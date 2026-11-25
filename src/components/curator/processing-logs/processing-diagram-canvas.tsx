@@ -162,8 +162,8 @@ export function ProcessingDiagramCanvas({
 
         {/* Legend Pills */}
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
+            <span className="w-2 h-2 rounded-full bg-[#5B8267] dark:bg-[#7da78c]" />
             Thành công
           </span>
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20">
@@ -683,7 +683,7 @@ export function ProcessingDiagramCanvas({
                         width: TERMINAL_SIZE,
                         height: TERMINAL_SIZE,
                       }}
-                      className="absolute rounded-full bg-[#5B8267] dark:bg-emerald-500 ring-4 ring-[#5B8267]/20 dark:ring-emerald-500/20 shadow-xs"
+                      className="absolute rounded-full bg-[#5B8267] dark:bg-[#6b9678] ring-4 ring-[#5B8267]/20 dark:ring-[#7da78c]/25 shadow-xs"
                       title="Bắt đầu"
                       aria-label="Bắt đầu"
                     />
@@ -700,7 +700,7 @@ export function ProcessingDiagramCanvas({
                         ? "border-rose-500/80 ring-4 ring-rose-500/15"
                         : endState === "running"
                           ? "border-sky-400/80 ring-4 ring-sky-400/15"
-                          : "border-[#5B8267] dark:border-emerald-500 ring-4 ring-[#5B8267]/15 dark:ring-emerald-500/15"
+                          : "border-[#5B8267] dark:border-[#7da78c] ring-4 ring-[#5B8267]/15 dark:ring-[#7da78c]/20"
                         }`}
                       title="Kết thúc"
                       aria-label="Kết thúc"
@@ -710,7 +710,7 @@ export function ProcessingDiagramCanvas({
                           ? "bg-rose-500"
                           : endState === "running"
                             ? "bg-sky-400 animate-pulse"
-                            : "bg-[#5B8267] dark:bg-emerald-500"
+                            : "bg-[#5B8267] dark:bg-[#6b9678]"
                           }`}
                       />
                     </div>
@@ -724,10 +724,10 @@ export function ProcessingDiagramCanvas({
                           width: chunkGroupBox.width,
                           height: chunkGroupBox.height,
                         }}
-                        className="absolute rounded-2xl border-2 border-dashed border-[#5B8267]/55 dark:border-emerald-500/45 bg-[#5B8267]/[0.04] dark:bg-emerald-500/[0.04] pointer-events-none z-0"
+                        className="absolute rounded-2xl border-2 border-dashed border-[#5B8267]/55 dark:border-[#7da78c]/55 bg-[#5B8267]/[0.04] dark:bg-[#5B8267]/[0.08] pointer-events-none z-0"
                       >
                         <div className="flex items-center justify-between px-3 pt-1">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#5B8267] dark:text-emerald-400">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#5B8267] dark:text-[#b5dec0]">
                             <Layers className="w-3 h-3" />
                             <span>
                               Nhóm Dịch nghĩa ({translationLogs.length} phân đoạn)
@@ -771,7 +771,7 @@ export function ProcessingDiagramCanvas({
                         state === "failed"
                           ? "border-rose-500/45"
                           : state === "success"
-                            ? "border-[#5B8267]/50 dark:border-emerald-500/40"
+                            ? "border-[#5B8267]/50 dark:border-[#7da78c]/50"
                             : "border-sky-400/50";
 
                       return (
@@ -837,7 +837,7 @@ export function ProcessingDiagramCanvas({
                               : `${state === "failed"
                                 ? "border-rose-500/75"
                                 : state === "success"
-                                  ? "border-[#5B8267]/80 dark:border-emerald-500/70"
+                                  ? "border-[#5B8267]/80 dark:border-[#7da78c]/75"
                                   : "border-sky-400/80"
                               } bg-white dark:bg-[#151f28] shadow-xs hover:shadow-md z-10 ${selectedLogId ? "opacity-80 hover:opacity-100" : ""
                               }`
@@ -852,7 +852,7 @@ export function ProcessingDiagramCanvas({
                                   {JOB_TYPE_LABELS[log.jobType] || log.jobType}
                                 </span>
                                 {isCollapsedChunkSummary ? (
-                                  <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 shrink-0">
+                                  <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 shrink-0">
                                     <Layers className="w-2.5 h-2.5" />
                                     <span>{translationLogs.length} phân đoạn</span>
                                     <ChevronRight className="w-2.5 h-2.5" />
@@ -875,7 +875,7 @@ export function ProcessingDiagramCanvas({
 
                             <div className="flex items-center justify-between gap-1.5 pt-1">
                               {state === "success" ? (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0]">
                                   <CheckCircle2 className="w-2.5 h-2.5" />
                                   Thành công
                                 </span>
@@ -935,7 +935,7 @@ export function ProcessingDiagramCanvas({
                 >
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-800">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0]">
                         {TARGET_TYPE_LABELS[chain.targetType] || chain.targetType}
                       </span>
                       <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
@@ -1016,7 +1016,7 @@ export function ProcessingDiagramCanvas({
                               className={`absolute top-1 bottom-1 rounded-sm ${state === "failed"
                                 ? "bg-rose-500"
                                 : state === "success"
-                                  ? "bg-[#5B8267] dark:bg-emerald-500"
+                                  ? "bg-[#5B8267] dark:bg-[#6b9678]"
                                   : "bg-sky-500 animate-pulse"
                                 }`}
                             />
@@ -1060,7 +1060,7 @@ export function ProcessingDiagramCanvas({
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold shrink-0">
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                      <span className="px-1.5 py-0.5 rounded bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0]">
                         {successCount} OK
                       </span>
                       {failedCount > 0 && (
@@ -1089,7 +1089,7 @@ export function ProcessingDiagramCanvas({
                             : state === "failed"
                               ? "bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300"
                               : state === "success"
-                                ? "bg-[#5B8267]/15 border-[#5B8267]/40 text-[#5B8267] dark:text-emerald-300"
+                                ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 border-[#5B8267]/40 dark:border-[#7da78c]/50 text-[#5B8267] dark:text-[#b5dec0]"
                                 : "bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300"
                             }`}
                         >
@@ -1166,7 +1166,7 @@ export function ProcessingDiagramCanvas({
                     : state === "failed"
                       ? "bg-rose-500"
                       : state === "success"
-                        ? "bg-[#5B8267] dark:bg-emerald-500"
+                        ? "bg-[#5B8267] dark:bg-[#6b9678]"
                         : "bg-sky-400"
                     }`}
                   title={`#${log.sequence} ${log.jobType}`}

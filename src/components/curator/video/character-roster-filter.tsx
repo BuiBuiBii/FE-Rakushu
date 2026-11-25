@@ -250,10 +250,10 @@ export function CharacterRosterFilter({
               disabled={isMarkingReviewed || isTranscriptReviewed || isCreatingTranscript}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                 isTranscriptReviewed
-                  ? "bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300 cursor-not-allowed opacity-90 select-none shadow-none pointer-events-none"
+                  ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 border-[#5B8267]/40 dark:border-[#7da78c]/50 text-[#3d654a] dark:text-[#b5dec0] cursor-not-allowed opacity-90 select-none shadow-none pointer-events-none"
                   : isCreatingTranscript
-                  ? "bg-teal-600/40 text-white/70 border-transparent cursor-not-allowed opacity-50 shadow-none"
-                  : "bg-teal-600 hover:bg-teal-700 text-white border-transparent shadow-xs active:scale-[0.98] cursor-pointer"
+                  ? "bg-[#5B8267]/40 text-white/70 border-transparent cursor-not-allowed opacity-50 shadow-none"
+                  : "bg-[#5B8267] hover:bg-[#4a6b54] dark:hover:bg-[#6b9678] text-white border-transparent shadow-xs active:scale-[0.98] cursor-pointer"
               }`}
               title={
                 isCreatingTranscript

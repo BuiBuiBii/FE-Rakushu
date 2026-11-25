@@ -44,7 +44,7 @@ const QUESTION_TYPE_LABELS: Record<string, string> = {
 const JLPT_BADGE_STYLES: Record<string, string> = {
   N5: "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/70",
   N4: "bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/70",
-  N3: "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70",
+  N3: "bg-[#5B8267]/12 text-[#3d654a] border-[#5B8267]/25 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/50",
   N2: "bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70",
   N1: "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70",
 };
@@ -57,7 +57,7 @@ function getQuestionTypeLabel(code?: string | null, fallbackName?: string | null
 
 function getAccuracyBarColor(accuracy: number, answeredCount: number): string {
   if (answeredCount === 0) return "#94A3B8";
-  if (accuracy >= 80) return "#10B981";
+  if (accuracy >= 80) return "#6b9678";
   if (accuracy >= 65) return "#F59E0B";
   return "#F43F5E";
 }
@@ -157,7 +157,7 @@ export function LearnerSubmissionsAnalyticsSection({
       {/* Tiêu đề Phần 5: Không mô tả phụ */}
       <div className="flex items-center justify-between gap-2 pb-0.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center font-bold shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-transparent dark:border-[#7da78c]/45 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center font-bold shrink-0">
             <GraduationCap className="w-4.5 h-4.5" />
           </div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
@@ -173,7 +173,7 @@ export function LearnerSubmissionsAnalyticsSection({
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex-wrap">
               <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                <BarChart3 className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                   Hiệu suất làm bài theo cấp độ JLPT
                 </h3>
@@ -189,7 +189,7 @@ export function LearnerSubmissionsAnalyticsSection({
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">
                   Bài làm Quiz
                 </span>
-                <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 block my-0.5 tabular-nums">
+                <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5 tabular-nums">
                   {safeData.completedQuizAttempts}
                 </span>
                 <span className="text-[11px] text-slate-400 tabular-nums">
@@ -213,7 +213,7 @@ export function LearnerSubmissionsAnalyticsSection({
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">
                   Tỷ lệ đúng TB
                 </span>
-                <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400 block my-0.5 tabular-nums">
+                <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5 tabular-nums">
                   {safeData.totalAnsweredItems > 0 ? `${safeData.avgQuizAccuracyPercent}%` : "—"}
                 </span>
                 <span className="text-[11px] text-slate-400">
@@ -238,14 +238,14 @@ export function LearnerSubmissionsAnalyticsSection({
             <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                  <Layers className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     Tỷ lệ trả lời đúng theo cấp độ JLPT (N5 → N1)
                   </span>
                 </div>
                 <div className="flex items-center gap-2.5 text-[10.5px]">
-                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#b5dec0] font-medium">
+                    <span className="w-2 h-2 rounded-full bg-[#6b9678]" />
                     <span>≥ 80%</span>
                   </span>
                   <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
@@ -400,7 +400,7 @@ export function LearnerSubmissionsAnalyticsSection({
 
             {filteredHighErrorQuestions.length === 0 ? (
               <div className="py-10 flex flex-col items-center justify-center text-center p-3">
-                <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-2">
+                <div className="w-9 h-9 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-transparent dark:border-[#7da78c]/45 flex items-center justify-center text-[#5B8267] dark:text-[#b5dec0] mb-2">
                   <Inbox className="w-4.5 h-4.5" />
                 </div>
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
@@ -452,7 +452,7 @@ export function LearnerSubmissionsAnalyticsSection({
                             {getQuestionTypeLabel(q.questionTypeCode, q.questionTypeName)}
                           </span>
                           {q.knowledgeUnitExpression && (
-                            <span className="font-japanese text-[11px] text-[#5B8267] dark:text-emerald-400 font-semibold truncate">
+                            <span className="font-japanese text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold truncate">
                               {q.knowledgeUnitExpression}
                             </span>
                           )}

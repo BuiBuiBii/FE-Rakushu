@@ -172,7 +172,7 @@ export function QuizSummary({
         <div className="lg:col-span-5 xl:col-span-5 flex flex-col gap-2.5 h-full min-h-0">
           {/* 1. KHỐI THÔNG BÁO TỔNG KẾT & ĐỘ CHÍNH XÁC SIÊU GỌN */}
           <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 sm:p-3 shadow-xs relative overflow-hidden space-y-2 shrink-0">
-            <div className="absolute inset-0 bg-gradient-to-br from-[#5B8267]/8 via-transparent to-emerald-500/5 pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#5B8267]/10 via-transparent to-[#7da78c]/10 pointer-events-none" />
 
             {/* Header: Icon cúp nhỏ + Tiêu đề */}
             <div className="relative flex items-center justify-between gap-2">
@@ -192,7 +192,7 @@ export function QuizSummary({
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                   Độ chính xác:
                 </span>
-                <span className="text-lg sm:text-xl font-black text-[#5B8267] dark:text-emerald-400 font-mono leading-none">
+                <span className="text-lg sm:text-xl font-black text-[#5B8267] dark:text-[#b5dec0] font-mono leading-none">
                   {animatedPercent}%
                 </span>
               </div>
@@ -200,7 +200,7 @@ export function QuizSummary({
               {/* Progress Bar */}
               <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800/80 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#5B8267] via-emerald-500 to-teal-400 rounded-full transition-all duration-1000 ease-out"
+                  className="h-full bg-gradient-to-r from-[#5B8267] via-[#7da78c] to-[#a3c4ad] rounded-full transition-all duration-1000 ease-out"
                   style={{ width: `${Math.max(barPercent > 0 ? 3 : 0, barPercent)}%` }}
                 />
               </div>
@@ -217,8 +217,8 @@ export function QuizSummary({
                 </h3>
               </div>
               <div className="flex items-center gap-1.5 text-[10px] font-semibold">
-                <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span className="flex items-center gap-1 text-[#5B8267] dark:text-[#b5dec0]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] dark:bg-[#a3c4ad]" />
                   {correctCount} đúng
                 </span>
                 <span className="text-slate-300 dark:text-slate-700">•</span>
@@ -243,10 +243,10 @@ export function QuizSummary({
                         "w-9.5 h-9.5 sm:w-10 sm:h-10 aspect-square rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all duration-150 cursor-pointer shadow-2xs group relative select-none shrink-0",
                         isCurrent
                           ? item.isCorrect
-                            ? "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-100 border-2 border-emerald-600 dark:border-emerald-400 shadow-xs font-black ring-2 ring-emerald-500/25"
+                            ? "bg-[#e2ede5] dark:bg-[#5B8267]/40 text-[#27372e] dark:text-[#f3f7f4] border-2 border-[#5B8267] dark:border-[#a3c4ad] shadow-xs font-black ring-2 ring-[#5B8267]/25 dark:ring-[#a3c4ad]/30"
                             : "bg-rose-100 dark:bg-rose-900/60 text-rose-900 dark:text-rose-100 border-2 border-rose-600 dark:border-rose-400 shadow-xs font-black ring-2 ring-rose-500/25"
                           : item.isCorrect
-                          ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+                          ? "bg-[#f3f7f4] dark:bg-[#5B8267]/20 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/50 dark:border-[#7da78c]/55 hover:bg-[#e2ede5] dark:hover:bg-[#5B8267]/35"
                           : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-500/60 hover:bg-rose-100 dark:hover:bg-rose-900/60"
                       )}
                       title={`Câu ${idx + 1}: ${item.isCorrect ? "Đúng" : "Chưa đúng"} - Nhấn để xem giải thích`}
@@ -276,7 +276,7 @@ export function QuizSummary({
                     className={cn(
                       "w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0 border",
                       currentItem.isCorrect
-                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-500"
+                        ? "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267] dark:border-[#7da78c]"
                         : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-500"
                     )}
                   >
@@ -291,7 +291,7 @@ export function QuizSummary({
                         className={cn(
                           "text-[9px] font-extrabold px-1.5 py-0.2 rounded-full",
                           currentItem.isCorrect
-                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/50"
+                            ? "bg-[#f3f7f4] text-[#395342] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50"
                             : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/50"
                         )}
                       >
@@ -445,7 +445,7 @@ export function QuizSummary({
                       className={cn(
                         "p-2.5 rounded-xl border flex flex-col justify-between text-xs min-h-[56px]",
                         currentItem.isCorrect
-                          ? "border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200"
+                          ? "border-[#5B8267] dark:border-[#7da78c] bg-[#f3f7f4]/80 dark:bg-[#5B8267]/20 text-[#27372e] dark:text-[#e2ede5]"
                           : "border-rose-400 bg-rose-50/80 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200"
                       )}
                     >
@@ -457,7 +457,7 @@ export function QuizSummary({
                         <span
                           className={cn(
                             "font-extrabold text-[9px]",
-                            currentItem.isCorrect ? "text-emerald-600" : "text-rose-600"
+                            currentItem.isCorrect ? "text-[#5B8267] dark:text-[#b5dec0]" : "text-rose-600"
                           )}
                         >
                           {currentItem.isCorrect ? "Chính xác" : "Chưa đúng"}
@@ -469,10 +469,10 @@ export function QuizSummary({
                     </div>
 
                     {/* Cột 2: Đáp án chuẩn xác */}
-                    <div className="p-2.5 rounded-xl border border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 flex flex-col justify-between text-xs min-h-[56px]">
-                      <div className="text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider flex items-center justify-between">
+                    <div className="p-2.5 rounded-xl border border-[#5B8267] dark:border-[#7da78c] bg-[#f3f7f4]/80 dark:bg-[#5B8267]/20 text-[#27372e] dark:text-[#e2ede5] flex flex-col justify-between text-xs min-h-[56px]">
+                      <div className="text-[9.5px] font-bold text-[#395342] dark:text-[#b5dec0] uppercase tracking-wider flex items-center justify-between">
                         <span>Đáp án chuẩn xác:</span>
-                        <span className="font-extrabold text-[9px] text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 px-1 py-0.2 rounded border border-emerald-300/40">
+                        <span className="font-extrabold text-[9px] text-[#395342] dark:text-[#b5dec0] bg-[#e2ede5] dark:bg-[#5B8267]/35 px-1 py-0.2 rounded border border-[#a3c4ad]/50 dark:border-[#7da78c]/50">
                           Chuẩn
                         </span>
                       </div>
@@ -496,7 +496,7 @@ export function QuizSummary({
                           className={cn(
                             "px-2.5 py-1.5 sm:py-2 rounded-xl border transition-all text-xs flex items-center gap-2 relative min-h-[44px]",
                             isCorrect
-                              ? "border-emerald-500 bg-emerald-50/85 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-100 font-semibold ring-1 ring-emerald-500/30 shadow-2xs"
+                              ? "border-[#5B8267] dark:border-[#7da78c] bg-[#f3f7f4]/85 dark:bg-[#5B8267]/25 text-[#27372e] dark:text-[#e2ede5] font-semibold ring-1 ring-[#5B8267]/30 dark:ring-[#a3c4ad]/30 shadow-2xs"
                               : isSelected && !isCorrect
                               ? "border-rose-400 bg-rose-50/85 dark:bg-rose-950/50 text-rose-900 dark:text-rose-100 ring-1 ring-rose-400/30 shadow-2xs"
                               : "border-slate-200 dark:border-slate-800 opacity-60 bg-slate-50/60 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400"
@@ -506,7 +506,7 @@ export function QuizSummary({
                             className={cn(
                               "w-5 h-5 rounded-md flex items-center justify-center text-[10.5px] font-black shrink-0",
                               isCorrect
-                                ? "bg-emerald-500 text-white"
+                                ? "bg-[#5B8267] text-white"
                                 : isSelected && !isCorrect
                                 ? "bg-rose-500 text-white"
                                 : "bg-white dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700"
@@ -527,7 +527,7 @@ export function QuizSummary({
                           </div>
 
                           {isCorrect && (
-                            <span className="shrink-0 text-[8.5px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/70 px-1.5 py-0.5 rounded border border-emerald-300/50">
+                            <span className="shrink-0 text-[8.5px] font-bold text-[#395342] dark:text-[#b5dec0] bg-[#e2ede5] dark:bg-[#5B8267]/35 px-1.5 py-0.5 rounded border border-[#a3c4ad]/60 dark:border-[#7da78c]/55">
                               {isSelected ? "Đúng" : "Đáp án đúng"}
                             </span>
                           )}
@@ -557,7 +557,7 @@ export function QuizSummary({
           {/* THANH HÀNH ĐỘNG TRÊN CÙNG CỦA CỘT PHẢI */}
           <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 sm:p-3 shadow-xs flex flex-wrap items-center justify-between gap-2.5 shrink-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20 shrink-0 whitespace-nowrap">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45 shrink-0 whitespace-nowrap">
                 {correctCount} / {totalQuestions} câu đúng
                 {result.totalAttemptQuestions && result.totalAttemptQuestions > totalQuestions
                   ? ` (làm ${totalQuestions}/${result.totalAttemptQuestions} câu)`
@@ -667,7 +667,7 @@ export function QuizSummary({
                   </p>
                 </div>
                 <div className="flex items-center justify-center gap-3 pt-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#f3f7f4] text-[#395342] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     {correctCount} câu đúng
                   </span>

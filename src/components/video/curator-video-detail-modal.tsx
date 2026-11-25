@@ -79,8 +79,8 @@ export function CuratorVideoDetailModal({
         {/* Header với Huy hiệu Curator & Nút đóng */}
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/70 text-[#5B8267] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800 shadow-2xs">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50 shadow-2xs">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
               <span>Video Tuyển Chọn Bởi Curator</span>
             </span>
           </div>
@@ -118,7 +118,7 @@ export function CuratorVideoDetailModal({
             {/* Vocabulary stats badge */}
             {video.knownWordsCount !== undefined && video.newWordsCount !== undefined && (
               <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10">
-                <span className="px-2 py-0.5 rounded-md bg-emerald-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
+                <span className="px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs ring-1 ring-[#a3c4ad]/40">
                   {video.knownWordsCount} từ đã biết
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-sky-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
@@ -130,7 +130,7 @@ export function CuratorVideoDetailModal({
             {/* Thời lượng */}
             {video.duration && (
               <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-md bg-black/80 backdrop-blur-sm text-white text-xs font-mono font-medium flex items-center gap-1 shadow-sm">
-                <Clock className="w-3 h-3 text-emerald-400" />
+                <Clock className="w-3 h-3 text-[#a3c4ad]" />
                 <span>{video.duration}</span>
               </div>
             )}
@@ -154,7 +154,7 @@ export function CuratorVideoDetailModal({
           </div>
 
           {video.recommendationReason && (
-            <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-800 dark:text-emerald-300 font-medium">
+            <div className="p-3 rounded-2xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-[#5B8267]/30 dark:border-[#7da78c]/45 text-xs text-[#395342] dark:text-[#c7dccd] font-medium">
               {video.recommendationReason}
             </div>
           )}

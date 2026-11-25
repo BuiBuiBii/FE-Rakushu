@@ -325,7 +325,7 @@ export function ProcessingLogPanel({
             <span
               className={`font-mono font-semibold ${stats.running > 0
                 ? "text-sky-600 dark:text-sky-400"
-                : "text-[#5B8267] dark:text-emerald-400"
+                : "text-[#5B8267] dark:text-[#b5dec0]"
                 }`}
             >
               {stats.spanMs !== null
@@ -338,7 +338,7 @@ export function ProcessingLogPanel({
             <span
               className={`font-mono font-semibold ${stats.running > 0
                 ? "text-sky-600 dark:text-sky-400"
-                : "text-[#5B8267] dark:text-emerald-400"
+                : "text-[#5B8267] dark:text-[#b5dec0]"
                 }`}
               title={`Cộng thời gian của ${stats.total} tác vụ`}
             >
@@ -355,7 +355,7 @@ export function ProcessingLogPanel({
             type="button"
             onClick={() => onChangeSubTab("list")}
             className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${activeSubTab === "list"
-              ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
+              ? "border-[#5B8267] dark:border-[#7da78c] text-[#5B8267] dark:text-[#b5dec0]"
               : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
               }`}
           >
@@ -367,7 +367,7 @@ export function ProcessingLogPanel({
             type="button"
             onClick={() => onChangeSubTab("detail")}
             className={`inline-flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${activeSubTab === "detail"
-              ? "border-[#5B8267] text-[#5B8267] dark:text-emerald-400"
+              ? "border-[#5B8267] dark:border-[#7da78c] text-[#5B8267] dark:text-[#b5dec0]"
               : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
               }`}
           >
@@ -476,7 +476,7 @@ export function ProcessingLogPanel({
                         </td>
                         <td className="py-2.5 px-2 align-middle whitespace-nowrap">
                           {state === "success" ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0]">
                               <CheckCircle2 className="w-3 h-3" />
                               Thành công
                             </span>
@@ -563,7 +563,7 @@ export function ProcessingLogPanel({
                       </div>
 
                       {state === "success" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0]">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           Thành công
                         </span>
@@ -690,7 +690,7 @@ export function ProcessingLogPanel({
                           >
                             {copiedField === "input" ? (
                               <>
-                                <Check className="w-3 h-3 text-emerald-500" />
+                                <Check className="w-3 h-3 text-[#5B8267] dark:text-[#b5dec0]" />
                                 <span>Đã chép</span>
                               </>
                             ) : (
@@ -789,7 +789,7 @@ export function ProcessingLogPanel({
                           >
                             {copiedField === "output" ? (
                               <>
-                                <Check className="w-3 h-3 text-emerald-500" />
+                                <Check className="w-3 h-3 text-[#5B8267] dark:text-[#b5dec0]" />
                                 <span>Đã chép</span>
                               </>
                             ) : (

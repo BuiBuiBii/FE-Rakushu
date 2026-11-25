@@ -74,14 +74,14 @@ export function CuratorReportStatusBadge({
   ) {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 font-semibold shrink-0 select-none ${
+        className={`inline-flex items-center gap-1.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-[#3d654a] dark:text-[#b5dec0] font-semibold shrink-0 select-none ${
           size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
         } ${className}`}
       >
         <span
           className={`${
             size === "sm" ? "w-3 h-3" : "w-3.5 h-3.5"
-          } rounded-full bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center shrink-0`}
+          } rounded-full bg-[#5B8267] dark:bg-[#6b9678] flex items-center justify-center shrink-0`}
         >
           <Check
             className={`${size === "sm" ? "w-2 h-2" : "w-2.5 h-2.5"} text-white stroke-[3.5]`}

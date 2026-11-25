@@ -170,7 +170,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
       onClick={() => onToggleSelect(word.id)}
       className={`relative w-full h-[150px] select-none rounded-2xl border-2 p-2.5 sm:p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition-all cursor-pointer ${
         isSelected
-          ? "!border-[#5B8267] dark:!border-emerald-500 bg-[#5B8267]/5 dark:bg-emerald-950/20 shadow-xs"
+          ? "!border-[#5B8267] dark:!border-[#7da78c] bg-[#5B8267]/5 dark:bg-[#5B8267]/20 shadow-xs"
           : borderTheme
       }`}
     >
@@ -198,7 +198,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
         <div className="flex items-center gap-1 shrink-0">
           {typeof word.recentEncounterCount === "number" && word.recentEncounterCount > 0 && (
             <span
-              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50 whitespace-nowrap shrink-0"
               title={
                 word.recentEncounterCount >= 3
                   ? `Đã nghe ${word.recentEncounterCount} lần trong video 7 ngày qua — Hệ thống tự động củng cố/dời lịch ôn SRS`
@@ -229,7 +229,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
                 e.stopPropagation();
                 handleSpeak(e);
               }}
-              className="w-5 h-5 rounded-md bg-[#5B8267]/12 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-emerald-500/20 dark:text-emerald-400 dark:hover:bg-emerald-600 dark:hover:text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
+              className="w-5 h-5 rounded-md bg-[#5B8267]/12 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-[#5B8267]/25 dark:text-[#a3c4ad] dark:hover:bg-[#5B8267] dark:hover:text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
               title="Nghe phát âm tiếng Nhật"
             >
               <Volume2 className="w-3 h-3" />
@@ -282,7 +282,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
       <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
         <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
           <span
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 whitespace-nowrap shrink-0"
             title={`Số lần làm đúng liên tiếp: ${reps} • Số lần làm sai: ${lapses}`}
           >
             <span>Đúng liên tiếp: {reps}</span>

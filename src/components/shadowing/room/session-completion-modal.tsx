@@ -378,14 +378,14 @@ export function SessionCompletionModal({
           className="relative w-full max-w-xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
         >
           {/* Celebration Header Banner */}
-          <div className="relative px-6 pt-6 pb-5 bg-gradient-to-br from-[#5B8267]/15 via-emerald-500/10 to-amber-500/10 border-b border-slate-200/80 dark:border-slate-800">
+          <div className="relative px-6 pt-6 pb-5 bg-gradient-to-br from-[#5B8267]/15 via-[#7da78c]/12 to-amber-500/10 border-b border-slate-200/80 dark:border-slate-800">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="w-12 h-12 rounded-2xl bg-[#5B8267] text-white flex items-center justify-center shadow-lg shadow-[#5B8267]/30 shrink-0">
                   <Trophy className="w-6 h-6" />
                 </div>
                 <div className="min-w-0">
-                  <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#476952] dark:text-emerald-300">
+                  <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#476952] dark:text-[#b5dec0]">
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Chúc mừng hoàn thành buổi luyện tập</span>
                   </div>
@@ -524,7 +524,7 @@ export function SessionCompletionModal({
 
                     <div className="flex items-center justify-between gap-2 text-[11px] flex-wrap">
                       <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                         <span>
                           Hoàn thành <strong>{item.completionPct}%</strong>
                           {noteParts.length > 0 && (
