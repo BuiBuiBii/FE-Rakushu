@@ -2018,7 +2018,7 @@ export default function SrsUnifiedHubPage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 text-[11px] font-bold shrink-0">
+                  <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e2ede5] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45 text-[11px] font-bold shrink-0">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>Đã hoàn thành</span>
                   </div>
@@ -2081,7 +2081,7 @@ export default function SrsUnifiedHubPage() {
         <div className="lg:col-span-7 w-full min-w-0 lg:h-[316px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-xs flex flex-col justify-between gap-2.5 overflow-visible">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center">
+              <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center">
                 <BarChart3 className="w-3.5 h-3.5" />
               </div>
               <span className="text-xs sm:text-sm font-black text-slate-800 dark:text-slate-100">
@@ -2091,7 +2091,7 @@ export default function SrsUnifiedHubPage() {
             <div className="flex items-center gap-1.5">
               <Link
                 href="/srs/history"
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 dark:bg-[#5B8267]/25 dark:hover:bg-[#5B8267]/35 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50 transition-colors"
                 title="Xem lịch sử làm Quiz và phiên Flashcard"
               >
                 <Clock className="w-3 h-3" />
@@ -2110,7 +2110,7 @@ export default function SrsUnifiedHubPage() {
                 className={cn(
                   "px-2 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer transition-colors",
                   activeFilter === "all"
-                    ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border-[#5B8267]"
+                    ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border-[#5B8267] dark:border-[#7da78c]/65"
                     : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
                 )}
                 title="Bấm để xem tất cả từ vựng"
@@ -2184,11 +2184,11 @@ export default function SrsUnifiedHubPage() {
                       (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0)) ? (
                       <span
                         className={cn(
-                          "px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 inline-flex items-center gap-0.5",
+                          "px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-[#e2ede5] dark:bg-[#5B8267]/30 text-[#395342] dark:text-[#b5dec0] border border-[#a3c4ad] dark:border-[#7da78c]/55 inline-flex items-center gap-0.5",
                           isCountAnimating && "animate-bounce"
                         )}
                       >
-                        <ArrowDown className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                        <ArrowDown className="w-2.5 h-2.5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                         -{todayDueReviewedCount || quizCompletedInfo?.dueReviewed}
                       </span>
                     ) : null}
@@ -2221,8 +2221,8 @@ export default function SrsUnifiedHubPage() {
                     {animatedAvgRetention}%
                   </span>
                   {deltas.retentionDiff > 0 ? (
-                    <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 inline-flex items-center gap-0.5">
-                      <ArrowUp className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                    <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-[#e2ede5] dark:bg-[#5B8267]/30 text-[#395342] dark:text-[#b5dec0] border border-[#a3c4ad] dark:border-[#7da78c]/55 inline-flex items-center gap-0.5">
+                      <ArrowUp className="w-2.5 h-2.5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                       +{deltas.retentionDiff}%
                     </span>
                   ) : deltas.retentionDiff < 0 ? (
@@ -2231,7 +2231,7 @@ export default function SrsUnifiedHubPage() {
                       {deltas.retentionDiff}%
                     </span>
                   ) : (
-                    <span className="text-[10px] font-semibold text-[#5B8267] dark:text-emerald-400">
+                    <span className="text-[10px] font-semibold text-[#5B8267] dark:text-[#a3c4ad]">
                       {animatedAvgRetention >= 80 ? "Rất tốt" : animatedAvgRetention >= 50 ? "Khá" : "Cần rèn"}
                     </span>
                   )}
@@ -2315,7 +2315,7 @@ export default function SrsUnifiedHubPage() {
                           Cảnh báo
                         </span>
                       ) : (
-                        <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                        <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#e2ede5] dark:bg-[#5B8267]/30 text-[#395342] dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45">
                           Tối ưu
                         </span>
                       )}
@@ -2363,24 +2363,24 @@ export default function SrsUnifiedHubPage() {
               className={cn(
                 "relative group min-w-0 rounded-2xl border px-3 py-2.5 flex items-stretch justify-between gap-2 transition-all duration-200 cursor-pointer shadow-xs hover:shadow-md hover:-translate-y-0.5",
                 activeFilter === "mastered"
-                  ? "ring-2 ring-[#5B8267] shadow-md bg-emerald-50 dark:bg-emerald-950/40 border-[#5B8267]/50 dark:border-emerald-700"
-                  : "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/60 hover:border-emerald-300 dark:hover:border-emerald-700 hover:bg-emerald-100/40 dark:hover:bg-emerald-950/40"
+                  ? "ring-2 ring-[#5B8267] dark:ring-[#7da78c] shadow-md bg-[#f3f7f4] dark:bg-[#5B8267]/25 border-[#5B8267]/50 dark:border-[#7da78c]/65"
+                  : "bg-[#f3f7f4]/70 dark:bg-[#5B8267]/15 border-[#c7dccd]/80 dark:border-[#7da78c]/45 hover:border-[#7da78c] dark:hover:border-[#a3c4ad]/70 hover:bg-[#e2ede5]/60 dark:hover:bg-[#5B8267]/25"
               )}
             >
               <div className="min-w-0 flex-1 flex flex-col justify-between gap-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
-                  <span className="text-[11px] font-bold text-[#5B8267] dark:text-emerald-300 uppercase tracking-wide truncate">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
+                  <span className="text-[11px] font-bold text-[#5B8267] dark:text-[#b5dec0] uppercase tracking-wide truncate">
                     Thành thạo
                   </span>
                 </div>
 
                 <div className="flex items-baseline gap-1.5 flex-wrap my-auto">
-                  <span className="text-2xl sm:text-[26px] font-black font-mono leading-none text-[#5B8267] dark:text-emerald-400">
+                  <span className="text-2xl sm:text-[26px] font-black font-mono leading-none text-[#5B8267] dark:text-[#b5dec0]">
                     {animatedMasteryRate}%
                   </span>
                   {deltas.masteredDiff > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 inline-flex items-center">
+                    <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-[#e2ede5] dark:bg-[#5B8267]/35 text-[#395342] dark:text-[#b5dec0] inline-flex items-center">
                       +{deltas.masteredDiff}
                     </span>
                   )}
@@ -2430,7 +2430,7 @@ export default function SrsUnifiedHubPage() {
           {/* Bên trái: Tiêu đề + Tổng số từ + Bộ lọc dueOnly & Chọn nhanh */}
           <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0">
             <div className="flex items-center gap-3 sm:shrink-0 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-xs">
+              <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#a3c4ad] flex items-center justify-center shrink-0 shadow-xs">
                 <Layers className="w-5 h-5" />
               </div>
               <div className="flex items-center gap-2.5 flex-wrap min-w-0">
@@ -2452,7 +2452,7 @@ export default function SrsUnifiedHubPage() {
                   className={cn(
                     "inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs border select-none",
                     isCategoryDropdownOpen
-                      ? "bg-white dark:bg-slate-800 border-[#5B8267] ring-2 ring-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400"
+                      ? "bg-white dark:bg-slate-800 border-[#5B8267] ring-2 ring-[#5B8267]/20 text-[#5B8267] dark:text-[#b5dec0]"
                       : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-600"
                   )}
                   title="Chọn danh mục và kiểu sắp xếp từ vựng"
@@ -2460,7 +2460,7 @@ export default function SrsUnifiedHubPage() {
                   <div className="flex items-center gap-1.5">
                     {sortBy === "saved" && (
                       <>
-                        <Calendar className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                        <Calendar className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
                         <span>Ngày lưu</span>
                       </>
                     )}
@@ -2478,8 +2478,8 @@ export default function SrsUnifiedHubPage() {
                     )}
                     {sortBy === "mastered" && (
                       <>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
-                        <span className="text-[#5B8267] dark:text-emerald-300">Thành thạo</span>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
+                        <span className="text-[#5B8267] dark:text-[#b5dec0]">Thành thạo</span>
                       </>
                     )}
                     {sortBy === "alphabetical" && (
@@ -2511,13 +2511,13 @@ export default function SrsUnifiedHubPage() {
                       className={cn(
                         "w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer",
                         sortBy === "saved"
-                          ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 font-bold"
+                          ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-bold"
                           : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70"
                       )}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
-                          <Calendar className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                        <div className="w-7 h-7 rounded-lg bg-[#f3f7f4] dark:bg-[#5B8267]/20 flex items-center justify-center shrink-0">
+                          <Calendar className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-xs font-bold">Ngày lưu</div>
@@ -2527,7 +2527,7 @@ export default function SrsUnifiedHubPage() {
                         </div>
                       </div>
                       {sortBy === "saved" && (
-                        <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                        <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                       )}
                     </button>
 
@@ -2592,13 +2592,13 @@ export default function SrsUnifiedHubPage() {
                       className={cn(
                         "w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer",
                         sortBy === "mastered"
-                          ? "bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-300 font-bold"
+                          ? "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-bold"
                           : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70"
                       )}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                        <div className="w-7 h-7 rounded-lg bg-[#f3f7f4] dark:bg-[#5B8267]/20 flex items-center justify-center shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-xs font-bold">Mức độ thành thạo</div>
@@ -2608,7 +2608,7 @@ export default function SrsUnifiedHubPage() {
                         </div>
                       </div>
                       {sortBy === "mastered" && (
-                        <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                        <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                       )}
                     </button>
 
@@ -2676,7 +2676,7 @@ export default function SrsUnifiedHubPage() {
 
           {/* Bên phải: Đang chọn (màn hình rộng) + Tìm kiếm */}
           <div className="flex flex-wrap items-center gap-2.5 shrink-0 xl:ml-auto xl:justify-end">
-            <span className="hidden min-[1600px]:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 text-xs font-bold shrink-0 tabular-nums">
+            <span className="hidden min-[1600px]:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45 text-xs font-bold shrink-0 tabular-nums">
               Đang chọn: {selectedWordIds.length} từ
             </span>
 
@@ -2762,7 +2762,7 @@ export default function SrsUnifiedHubPage() {
                 </div>
               ) : words.length === 0 ? (
                 <div className="text-center py-20 bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl space-y-4 p-8 max-w-lg mx-auto shadow-2xs">
-                  <div className="w-16 h-16 mx-auto rounded-3xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center text-[#5B8267]">
+                  <div className="w-16 h-16 mx-auto rounded-3xl bg-[#f3f7f4] dark:bg-[#5B8267]/20 border border-[#c7dccd]/70 dark:border-[#7da78c]/50 flex items-center justify-center text-[#5B8267] dark:text-[#a3c4ad]">
                     <BookOpen className="w-8 h-8" />
                   </div>
                   <div className="space-y-1.5">
@@ -2910,7 +2910,7 @@ export default function SrsUnifiedHubPage() {
                     <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
                       Trích đoạn video ngữ cảnh Anime
                     </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50 shrink-0">
                       Video {currentClipIndex + 1}/{activeClips.length}
                     </span>
                     {isLoadingPreviewVideo && (
@@ -2969,7 +2969,7 @@ export default function SrsUnifiedHubPage() {
                         {previewWord.word}
                       </span>
                       {previewWord.reading && previewWord.reading !== previewWord.word && (
-                        <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400">
+                        <span className="text-xs font-semibold text-[#5B8267] dark:text-[#a3c4ad]">
                           ({previewWord.reading})
                         </span>
                       )}
@@ -3003,14 +3003,14 @@ export default function SrsUnifiedHubPage() {
                   <div className="pb-2.5 border-b border-slate-200/70 dark:border-slate-800 space-y-1.5 shrink-0">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center shrink-0">
                           <Video className="w-3.5 h-3.5" />
                         </div>
                         <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
                           Bộ sưu tập video ngữ cảnh
                         </span>
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] shrink-0">
                         {activeClips.length} video
                       </span>
                     </div>
@@ -3084,7 +3084,7 @@ export default function SrsUnifiedHubPage() {
                               </span>
                             </div>
 
-                            <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                            <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors">
                               {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
                             </h4>
 
@@ -3264,7 +3264,7 @@ export default function SrsUnifiedHubPage() {
             "!inline-flex !items-center !gap-2 !px-5 !py-2.5 !rounded-full !text-sm !font-bold !font-sans !shadow-2xl !backdrop-blur-md !border !bg-white/98 !text-slate-800 !border-slate-200/90 dark:!bg-[#151f28]/98 dark:!text-slate-100 dark:!border-slate-700/90 dark:!shadow-black/70",
           success: {
             className:
-              "!border-2 !border-[#5B8267] dark:!border-emerald-500/80 !shadow-emerald-500/15 dark:!shadow-emerald-950/40",
+              "!border-2 !border-[#5B8267] dark:!border-[#7da78c]/85 !shadow-[#5B8267]/20 dark:!shadow-[#27372e]/60",
             iconTheme: {
               primary: "#5B8267",
               secondary: "#ffffff",
@@ -3317,7 +3317,7 @@ export default function SrsUnifiedHubPage() {
                       "border-rose-400 text-rose-950 dark:text-rose-200 dark:border-rose-500/80 shadow-rose-500/15 dark:shadow-rose-950/40",
                     activeFilterToast.isActivating &&
                       activeFilterToast.filter === "mastered" &&
-                      "border-[#5B8267] text-[#5B8267] dark:text-emerald-300 dark:border-emerald-500/80 shadow-emerald-500/15 dark:shadow-emerald-950/40"
+                      "border-[#5B8267] text-[#5B8267] dark:text-[#b5dec0] dark:border-[#7da78c]/85 shadow-[#5B8267]/15 dark:shadow-[#27372e]/50"
                   )}
                 >
                   {/* Icon tương ứng */}
@@ -3326,9 +3326,9 @@ export default function SrsUnifiedHubPage() {
                   ) : activeFilterToast.isActivating && activeFilterToast.filter === "leech" ? (
                     <AlertTriangle className="w-4.5 h-4.5 text-rose-500 shrink-0" />
                   ) : activeFilterToast.isActivating && activeFilterToast.filter === "mastered" ? (
-                    <CheckCircle2 className="w-4.5 h-4.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-4.5 h-4.5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                   ) : (
-                    <Layers className="w-4.5 h-4.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                    <Layers className="w-4.5 h-4.5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                   )}
 
                   {/* Nội dung thông báo */}
@@ -3371,8 +3371,8 @@ export default function SrsUnifiedHubPage() {
                   }}
                   className={cn(
                     "inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full border-2 text-sm font-bold shadow-2xl pointer-events-auto",
-                    "bg-white/95 text-slate-800 border-[#5B8267] shadow-emerald-500/15 ring-1 ring-slate-900/5",
-                    "dark:bg-[#151f28]/95 dark:text-slate-100 dark:border-emerald-500/80 dark:shadow-emerald-950/60 dark:ring-white/10",
+                    "bg-white/95 text-slate-800 border-[#5B8267] shadow-[#5B8267]/15 ring-1 ring-slate-900/5",
+                    "dark:bg-[#151f28]/95 dark:text-slate-100 dark:border-[#7da78c]/85 dark:shadow-[#27372e]/60 dark:ring-white/10",
                     "backdrop-blur-md"
                   )}
                 >

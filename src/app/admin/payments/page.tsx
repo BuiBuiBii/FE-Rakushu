@@ -161,7 +161,7 @@ export default function AdminPaymentsPage() {
     const s = (status || "").toLowerCase();
     if (s === "completed" || s === "success" || s === "paid" || s === "successful") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
           <CheckCircle2 className="w-3.5 h-3.5" />
           Thành công
         </span>
@@ -347,12 +347,12 @@ export default function AdminPaymentsPage() {
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Đơn thành công</span>
-            <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45 flex items-center justify-center">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
           <div className="my-3">
-            <div className="text-2xl font-black text-[#5B8267] dark:text-emerald-400">
+            <div className="text-2xl font-black text-[#5B8267] dark:text-[#b5dec0]">
               {completedCount}
             </div>
           </div>
@@ -570,11 +570,11 @@ export default function AdminPaymentsPage() {
                       {/* Plan */}
                       <td className="py-4 px-6 font-semibold text-slate-900 dark:text-white">
                         <div className="flex items-center gap-2">
-                          <span className="group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                          <span className="group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors">
                             {planName}
                           </span>
                           {payment.plan?.code && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 uppercase">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45 uppercase">
                               {payment.plan.code}
                             </span>
                           )}
@@ -611,7 +611,7 @@ export default function AdminPaymentsPage() {
                       {/* Learner */}
                       <td className="py-4 px-4">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center font-bold text-[10px]">
+                          <div className="w-7 h-7 rounded-full bg-[#e2ede5] text-[#395342] dark:bg-[#27372e] dark:text-[#c7dccd] ring-1 ring-[#a3c4ad] dark:ring-[#7da78c]/65 flex items-center justify-center font-bold text-[10px]">
                             {customerName.charAt(0).toUpperCase()}
                           </div>
                           <div>

@@ -55,7 +55,7 @@ export function AuthPreviewPanel() {
   return (
     <div className="hidden lg:flex lg:w-1/2 bg-[#F9FAFB] dark:bg-slate-950 flex-col items-center justify-center p-8 lg:p-12 relative overflow-hidden border-l border-slate-100 dark:border-slate-800">
       {/* Background soft ambient blur */}
-      <div className="absolute top-12 right-12 w-96 h-96 bg-[#5B8267]/10 dark:bg-[#5B8267]/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-12 right-12 w-96 h-96 bg-[#5B8267]/10 dark:bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-12 left-12 w-80 h-80 bg-[#E8A33D]/10 dark:bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Main Preview Container Card */}
@@ -63,10 +63,10 @@ export function AuthPreviewPanel() {
         {/* Top Header Mockup */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-[#5B8267] flex items-center justify-center text-white text-[11px] font-bold">
+            <div className="w-6 h-6 rounded-lg bg-[#5B8267] dark:bg-emerald-600 flex items-center justify-center text-white text-[11px] font-bold">
               e楽
             </div>
-            <span className="font-extrabold text-xs text-[#5B8267] tracking-tight">
+            <span className="font-extrabold text-xs text-[#5B8267] dark:text-emerald-400 tracking-tight">
               Rakushu
             </span>
           </div>
@@ -105,7 +105,7 @@ export function AuthPreviewPanel() {
               <span className="text-red-500 font-bold text-[11px]">YouTube</span>
               <span>Dán link YouTube để bắt đầu</span>
             </div>
-            <div className="px-3 py-1.5 rounded-xl bg-[#5B8267] text-white text-[11px] font-medium flex items-center gap-1 flex-shrink-0 shadow-sm">
+            <div className="px-3 py-1.5 rounded-xl bg-[#5B8267] dark:bg-emerald-600 text-white text-[11px] font-medium flex items-center gap-1 flex-shrink-0 shadow-sm">
               <Plus className="w-3 h-3" />
               <span>Tạo video</span>
             </div>
@@ -119,7 +119,7 @@ export function AuthPreviewPanel() {
               key={idx}
               className={`px-2.5 py-1 rounded-full text-[10px] font-medium whitespace-nowrap transition-colors ${
                 t.active
-                  ? "bg-[#5B8267] text-white shadow-sm"
+                  ? "bg-[#5B8267] dark:bg-emerald-600 text-white shadow-sm"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
               }`}
             >
@@ -187,7 +187,7 @@ export function AuthPreviewPanel() {
 
           <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-600 dark:text-slate-300">
             <div className="flex items-center gap-1.5">
-              <Volume2 className="w-3 h-3 text-[#5B8267]" />
+              <Volume2 className="w-3 h-3 text-[#5B8267] dark:text-emerald-400" />
               <span>Luyện Shadowing</span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -199,7 +199,7 @@ export function AuthPreviewPanel() {
               <span>Luyện nói với Rakushu AI</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <TrendingUp className="w-3 h-3 text-[#5B8267]" />
+              <TrendingUp className="w-3 h-3 text-[#5B8267] dark:text-emerald-400" />
               <span>Lộ trình học JLPT</span>
             </div>
           </div>
@@ -219,7 +219,7 @@ export function AuthPreviewPanel() {
                 +10.000 bài học miễn phí
               </span>
             </div>
-            <div className="px-3.5 py-1.5 rounded-xl bg-[#5B8267] text-white text-[11px] font-semibold">
+            <div className="px-3.5 py-1.5 rounded-xl bg-[#5B8267] dark:bg-emerald-600 text-white text-[11px] font-semibold">
               Bắt đầu
             </div>
           </div>

@@ -1546,7 +1546,7 @@ function UploadContent() {
                     "w-full sm:w-48 aspect-video rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden shrink-0 transition-all group relative",
                     isReadOnly ? "cursor-not-allowed opacity-80" : "cursor-pointer",
                     thumbnailPreviewUrl
-                      ? "border-emerald-500/40 bg-black/5"
+                      ? "border-[#5B8267]/50 dark:border-[#7da78c]/65 bg-black/5"
                       : "border-slate-300 dark:border-slate-700 hover:border-[#5B8267] bg-slate-50 dark:bg-slate-800/40"
                   )}
                 >

@@ -86,7 +86,7 @@ function getAttemptStatusBadge(status?: string | null): {
     return {
       label: "Đã chấm điểm",
       className:
-        "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+        "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50",
     };
   }
   if (norm === "Completed") {
@@ -144,7 +144,7 @@ function renderSessionStatusBadge(status?: string | null) {
 
   if (norm === "inprogress") {
     badgeClass =
-      "bg-emerald-500/10 text-emerald-700 border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30";
+      "bg-[#5B8267]/12 text-[#3d654a] border-[#5B8267]/25 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/45";
     Icon = PlayCircle;
   } else if (norm === "scheduled") {
     badgeClass =
@@ -744,9 +744,9 @@ export default function CuratorShadowingDetailPage() {
         >
           <div className="flex items-center gap-2 text-xs">
             {justReevaluated ? (
-              <CheckCircle2 className="w-4 h-4 text-[#476852] dark:text-[#84b291] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-[#476852] dark:text-[#b5dec0] shrink-0" />
             ) : (
-              <ArrowLeft className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+              <ArrowLeft className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
             )}
             <span className="font-semibold text-slate-800 dark:text-slate-100">
               {justReevaluated
@@ -760,7 +760,7 @@ export default function CuratorShadowingDetailPage() {
               "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors",
               justReevaluated
                 ? "bg-[#5B8267] hover:bg-[#476952] text-white shadow-xs"
-                : "border border-[#5B8267]/35 bg-[#5B8267]/10 hover:bg-[#5B8267]/18 text-[#395342] dark:text-[#84b291]"
+                : "border border-[#5B8267]/35 dark:border-[#7da78c]/45 bg-[#5B8267]/10 dark:bg-[#5B8267]/25 hover:bg-[#5B8267]/18 text-[#395342] dark:text-[#b5dec0]"
             )}
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -779,7 +779,7 @@ export default function CuratorShadowingDetailPage() {
       >
         <Link
           href="/curator/videos"
-          className="inline-flex items-center gap-1.5 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          className="inline-flex items-center gap-1.5 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
         >
           <Home className="w-3.5 h-3.5" />
           <span>Curator Portal</span>
@@ -787,7 +787,7 @@ export default function CuratorShadowingDetailPage() {
         <ChevronRight className="w-3.5 h-3.5 opacity-60" />
         <Link
           href="/curator/shadowing"
-          className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
         >
           Quản lý phòng luyện nói
         </Link>
@@ -966,7 +966,7 @@ export default function CuratorShadowingDetailPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] flex items-center justify-center shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-[#e2ede5] text-[#395342] dark:bg-[#27372e] dark:text-[#c7dccd] ring-1 ring-[#a3c4ad] dark:ring-[#7da78c]/65 font-bold text-[11px] flex items-center justify-center shrink-0">
                             {getUserInitials(member?.user?.fullName)}
                           </div>
                           <div className="min-w-0">
@@ -1101,7 +1101,7 @@ export default function CuratorShadowingDetailPage() {
                           className={cn(
                             "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
                             skippedFilter === opt.value
-                              ? "bg-white dark:bg-[#151f28] text-[#5B8267] dark:text-[#7ba989] shadow-2xs"
+                              ? "bg-white dark:bg-[#151f28] text-[#5B8267] dark:text-[#b5dec0] shadow-2xs"
                               : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                           )}
                         >
@@ -1350,7 +1350,7 @@ export default function CuratorShadowingDetailPage() {
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#3d654a] dark:text-[#7ba989] text-xs font-bold flex items-center justify-center">
+                                      <span className="w-6 h-6 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] text-xs font-bold flex items-center justify-center">
                                         {itemIndex}
                                       </span>
                                       {detail.isSkipped ? (
@@ -1359,7 +1359,7 @@ export default function CuratorShadowingDetailPage() {
                                           <span>Đã bỏ qua</span>
                                         </span>
                                       ) : (
-                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
                                           <Volume2 className="w-3 h-3" />
                                           <span>Đã thu âm</span>
                                         </span>
@@ -1373,7 +1373,7 @@ export default function CuratorShadowingDetailPage() {
 
                                       {detailScores &&
                                         isNum(detailScores.totalScore) && (
-                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#5B8267]/15 text-[#3d654a] dark:text-[#7ba989] border border-[#5B8267]/25 tabular-nums">
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 tabular-nums">
                                             <Sparkles className="w-3 h-3" />
                                             <span>
                                               {detailScores.totalScore} / 100
@@ -1434,7 +1434,7 @@ export default function CuratorShadowingDetailPage() {
                                               })
                                             )
                                           }
-                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/5 transition-colors cursor-pointer"
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 text-[#5B8267] dark:text-[#b5dec0] hover:bg-[#5B8267]/5 transition-colors cursor-pointer"
                                         >
                                           <span>
                                             {isAssessmentExpanded
@@ -1677,7 +1677,7 @@ export default function CuratorShadowingDetailPage() {
                       >
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] flex items-center justify-center shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-[#e2ede5] text-[#395342] dark:bg-[#27372e] dark:text-[#c7dccd] ring-1 ring-[#a3c4ad] dark:ring-[#7da78c]/65 font-bold text-[11px] flex items-center justify-center shrink-0">
                               {getUserInitials(member.user?.fullName)}
                             </div>
                             <div>
@@ -1757,7 +1757,7 @@ export default function CuratorShadowingDetailPage() {
                                 setDetailPage(1);
                                 setActiveTab("attempts");
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#3d654a] dark:bg-[#5B8267]/20 dark:text-[#7ba989] border border-[#5B8267]/25 hover:bg-[#5B8267] hover:text-white transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 hover:bg-[#5B8267] hover:text-white transition-colors cursor-pointer"
                             >
                               <FileAudio className="w-3.5 h-3.5" />
                               <span>Xem Attempt</span>

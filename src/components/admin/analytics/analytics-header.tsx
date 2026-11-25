@@ -62,12 +62,12 @@ export function AnalyticsHeader({
                     onClick={() => handleSelectPeriod(p)}
                     className={`w-full text-left px-3.5 py-2 text-xs flex items-center justify-between transition-colors ${
                       selectedPeriod === p
-                        ? "font-semibold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10"
+                        ? "font-semibold text-[#5B8267] dark:text-[#b5dec0] bg-[#5B8267]/10 dark:bg-[#5B8267]/25"
                         : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                     }`}
                   >
                     <span>{p}</span>
-                    {selectedPeriod === p && <Check className="w-3.5 h-3.5 text-[#5B8267]" />}
+                    {selectedPeriod === p && <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />}
                   </button>
                 ))}
               </div>
@@ -83,7 +83,7 @@ export function AnalyticsHeader({
               className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
               title="Tải lại dữ liệu doanh thu mới nhất"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[#5B8267]" : "text-slate-500"}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[#5B8267] dark:text-[#b5dec0]" : "text-slate-500"}`} />
               <span>Làm mới</span>
             </button>
           )}

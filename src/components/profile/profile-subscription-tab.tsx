@@ -686,7 +686,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                     className={cn(
                       "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full border",
                       activeSubscription.status === "Active"
-                        ? "bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800"
+                        ? "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border-[#c7dccd] dark:border-[#7da78c]/50"
                         : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700"
                     )}
                   >
@@ -803,7 +803,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                               isSelected
                                 ? "bg-white/20 text-white"
                                 : group.isToday
-                                  ? "bg-emerald-100 text-[#5B8267] dark:bg-emerald-950/80 dark:text-emerald-300"
+                                  ? "bg-[#e2ede5] text-[#5B8267] dark:bg-[#5B8267]/30 dark:text-[#b5dec0]"
                                   : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
                             )}
                           >
@@ -872,7 +872,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                                     className={cn(
                                       "w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors flex items-center justify-between cursor-pointer",
                                       isSelected
-                                        ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-emerald-300 font-semibold"
+                                        ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] font-semibold"
                                         : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                                     )}
                                   >
@@ -922,7 +922,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                           {group.dateLabel}
                         </span>
                         {group.isToday ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-[#5B8267] dark:bg-emerald-950/80 dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#e2ede5] text-[#5B8267] dark:bg-[#5B8267]/30 dark:text-[#b5dec0]">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267]" />
                             <span>Hôm nay (Đang áp dụng)</span>
                           </span>
@@ -1012,7 +1012,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                       {currentDayGroup.dateLabel}
                     </span>
                     {currentDayGroup.isToday ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/70 text-[#5B8267] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267]" />
                         <span>Hôm nay (Đang áp dụng)</span>
                       </span>

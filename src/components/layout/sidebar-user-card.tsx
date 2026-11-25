@@ -158,8 +158,8 @@ export function SidebarUserCard({ isExpanded, variant }: SidebarUserCardProps) {
           className={cn(
             "w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shrink-0 mx-0.5",
             variant === "curator"
-              ? "bg-[#5B8267]/15 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#7da78c] shadow-sm ring-2 ring-slate-200 dark:ring-slate-800/80"
-              : "bg-gradient-to-tr from-purple-600 to-indigo-500 text-white shadow-md ring-2 ring-slate-200 dark:ring-slate-800/80"
+              ? "bg-[#e2ede5] text-[#395342] dark:bg-[#27372e] dark:text-[#c7dccd] shadow-sm ring-2 ring-[#a3c4ad] dark:ring-[#7da78c]/65"
+              : "bg-gradient-to-tr from-[#5B8267] to-[#466850] text-white shadow-md ring-2 ring-[#a3c4ad] dark:ring-[#7da78c]/65"
           )}
           title={tooltipText}
         >

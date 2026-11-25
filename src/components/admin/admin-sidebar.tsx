@@ -156,7 +156,7 @@ export function AdminSidebar() {
                 Rakushu Admin
               </span>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 dark:bg-emerald-500/15 text-[#3d654a] dark:text-emerald-400 border border-[#5B8267]/25 dark:border-emerald-500/20 whitespace-nowrap shrink-0">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50 whitespace-nowrap shrink-0">
                   <ShieldCheck className="w-2.5 h-2.5" />
                   Quản trị viên
                 </span>
@@ -190,7 +190,7 @@ export function AdminSidebar() {
                   className={cn(
                     "group relative flex items-center h-11 rounded-2xl transition-colors duration-200 overflow-hidden",
                     item.isActive
-                      ? "bg-[#5B8267] dark:bg-emerald-600 text-white shadow-md shadow-[#5B8267]/25 dark:shadow-emerald-600/25"
+                      ? "bg-[#5B8267] dark:bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/25 dark:shadow-[#5B8267]/35 dark:ring-1 dark:ring-[#a3c4ad]/45"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/60"
                   )}
                   title={!isExpanded ? item.label : undefined}

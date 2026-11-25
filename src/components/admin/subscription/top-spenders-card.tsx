@@ -30,7 +30,7 @@ export function TopSpendersCard({
         );
       case 2:
         return (
-          <div className="w-6 h-6 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-emerald-400 flex items-center justify-center text-xs font-black shrink-0 border border-[#5B8267]/30">
+          <div className="w-6 h-6 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] flex items-center justify-center text-xs font-black shrink-0 border border-[#5B8267]/30 dark:border-[#7da78c]/45">
             3
           </div>
         );
@@ -111,7 +111,7 @@ export function TopSpendersCard({
                       {user.name.charAt(0)}
                     </div>
                   )}
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151f2b]" />
+                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#5B8267] dark:bg-[#7da78c] ring-2 ring-white dark:ring-[#151f2b]" />
                 </div>
 
                 {/* User details */}
@@ -122,7 +122,7 @@ export function TopSpendersCard({
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="text-[10px] font-medium text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-1.5 py-0.2 rounded font-sans truncate">
+                    <span className="text-[10px] font-medium text-[#5B8267] dark:text-[#b5dec0] bg-[#5B8267]/10 dark:bg-[#5B8267]/25 px-1.5 py-0.2 rounded font-sans truncate">
                       {user.tierName}
                     </span>
                     <span className="text-[10px] text-slate-400 truncate">

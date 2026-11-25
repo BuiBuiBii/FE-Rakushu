@@ -112,7 +112,7 @@ export function CuratorTriageRail({
       label: "Đã khắc phục",
       count: statusCounts?.Resolved ?? null,
       icon: CheckCircle2,
-      dotClass: "text-emerald-600 dark:text-emerald-400",
+      dotClass: "text-[#5B8267] dark:text-[#b5dec0]",
       barClass: "bg-[#5B8267]",
     },
     {

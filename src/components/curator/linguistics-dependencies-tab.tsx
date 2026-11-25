@@ -1308,7 +1308,7 @@ export const LinguisticsDependenciesTab: React.FC = () => {
                       }`}
                     >
                       <td className="py-3.5 px-4 font-mono">
-                        <span className="px-2 py-0.5 rounded font-bold font-mono text-xs bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                        <span className="px-2 py-0.5 rounded font-bold font-mono text-xs bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
                           {r.depRel}
                         </span>
                       </td>

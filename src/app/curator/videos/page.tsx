@@ -1006,7 +1006,7 @@ export default function CuratorVideosPage() {
                               <div className="flex items-center justify-center gap-1.5">
                                 <Link
                                   href={`/curator/videos/${req.id}`}
-                                  className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98] transition-all shadow-xs"
+                                  className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] text-white active:scale-[0.98] transition-all shadow-xs"
                                   title="Vào xem thông tin chi tiết và phụ đề video bên trong"
                                 >
                                   <span>Chi tiết</span>
@@ -1047,7 +1047,7 @@ export default function CuratorVideosPage() {
                                     handleReviewStatus(req.id, req.title, "Ready")
                                   }
                                   disabled={actionLoadingId === req.id}
-                                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98] transition-all shadow-xs disabled:opacity-60 cursor-pointer"
+                                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#5B8267] bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] text-white active:scale-[0.98] transition-all shadow-xs disabled:opacity-60 cursor-pointer"
                                   title="Phê duyệt sang Sẵn sàng"
                                 >
                                   {actionLoadingId === req.id ? (
@@ -1153,7 +1153,7 @@ export default function CuratorVideosPage() {
                             )}
                             <Link
                               href={`/curator/processing-logs?targetId=${encodeURIComponent(req.id)}&targetType=Video`}
-                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-400/50 hover:bg-emerald-500/10 transition-colors shrink-0"
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#b5dec0] hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/55 hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 transition-colors shrink-0"
                               title="Xem chi tiết Processing Job Log của video này"
                             >
                               <Workflow className="w-3 h-3" />
@@ -1294,7 +1294,7 @@ export default function CuratorVideosPage() {
                         <div className="flex items-center gap-1.5 w-full">
                           <Link
                             href={`/curator/videos/${req.id}`}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] text-white shadow-xs transition-colors"
                             title="Vào xem thông tin chi tiết và phụ đề video bên trong"
                           >
                             <span>Chi tiết</span>
@@ -1335,7 +1335,7 @@ export default function CuratorVideosPage() {
                               handleReviewStatus(req.id, req.title, "Ready")
                             }
                             disabled={actionLoadingId === req.id}
-                            className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60 cursor-pointer"
+                            className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] text-white shadow-xs disabled:opacity-60 cursor-pointer"
                             title="Phê duyệt sang Sẵn sàng"
                           >
                             {actionLoadingId === req.id ? (
@@ -1442,7 +1442,7 @@ export default function CuratorVideosPage() {
                       )}
                       <Link
                         href={`/curator/processing-logs?targetId=${encodeURIComponent(req.id)}&targetType=Video`}
-                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-400/50 hover:bg-emerald-500/10 transition-colors shrink-0"
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#b5dec0] hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/55 hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 transition-colors shrink-0"
                         title="Xem chi tiết Processing Job Log của video này"
                       >
                         <Workflow className="w-3.5 h-3.5" />

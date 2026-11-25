@@ -224,7 +224,7 @@ export function FeatureEditModal({
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
               <div className="flex items-center gap-2.5">
-                <ShieldCheck className={cn("w-5 h-5", isActive ? "text-emerald-500" : "text-slate-400")} />
+                <ShieldCheck className={cn("w-5 h-5", isActive ? "text-[#5B8267] dark:text-[#b5dec0]" : "text-slate-400")} />
                 <div>
                   <div className="text-xs font-bold text-slate-900 dark:text-white">
                     Kích hoạt tính năng

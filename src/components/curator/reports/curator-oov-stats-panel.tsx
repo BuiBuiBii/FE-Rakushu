@@ -127,7 +127,7 @@ export function CuratorOovStatsPanel({
                 <Flame className="w-4 h-4 text-amber-500 shrink-0" />
                 <span>Bảng xếp hạng ưu tiên từ mới (OOV) theo vị trí ký tự</span>
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/20 text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-[11px] font-bold">
                 <Sparkles className="w-3 h-3" />
                 <span>Chỉ thống kê Video Tuyển chọn (Curated)</span>
               </span>
@@ -189,7 +189,7 @@ export function CuratorOovStatsPanel({
             })}
           </div>
 
-          <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#18232e] border border-slate-200/80 dark:border-slate-700 text-[#5B8267] dark:text-[#84b291]">
+          <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#18232e] border border-slate-200/80 dark:border-slate-700 text-[#5B8267] dark:text-[#b5dec0]">
             {totalCount} cụm OOV
           </span>
         </div>
@@ -340,10 +340,10 @@ export function CuratorOovStatsPanel({
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-center gap-2.5 flex-wrap text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200 truncate max-w-xs sm:max-w-md">
-                      <Video className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+                      <Video className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                       <span className="truncate">{item.videoTitle}</span>
                     </span>
-                    <span className="font-mono font-bold text-[#5B8267] dark:text-[#84b291] px-2 py-0.5 rounded bg-[#5B8267]/10">
+                    <span className="font-mono font-bold text-[#5B8267] dark:text-[#b5dec0] px-2 py-0.5 rounded bg-[#5B8267]/10 dark:bg-[#5B8267]/20">
                       {item.timestampFormatted}
                     </span>
                     <span className="font-mono">
@@ -356,7 +356,7 @@ export function CuratorOovStatsPanel({
                       href={studioHref}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#18232e] hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors"
                     >
-                      <ExternalLink className="w-3 h-3 text-[#5B8267] dark:text-[#7ba989]" />
+                      <ExternalLink className="w-3 h-3 text-[#5B8267] dark:text-[#b5dec0]" />
                       <span>Mở Video Studio</span>
                     </Link>
 
@@ -367,7 +367,7 @@ export function CuratorOovStatsPanel({
                           onClick={() => onQuickInspect(item.activeReportId!)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#18232e] hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
                         >
-                          <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989]" />
+                          <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
                           <span>Xem nhanh vé</span>
                         </button>
                         <Link

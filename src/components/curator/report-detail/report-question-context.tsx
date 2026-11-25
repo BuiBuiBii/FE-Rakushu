@@ -105,10 +105,10 @@ export function ReportQuestionContext({
     <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs space-y-4 p-5 sm:p-6">
       <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-slate-100 dark:border-slate-800">
         <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-          <HelpCircle className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989]" />
+          <HelpCircle className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
           <span>Câu hỏi kiểm tra</span>
         </h2>
-        <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#84b291] border border-[#5B8267]/20">
+        <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
           {activeTypeCode}
         </span>
       </div>
@@ -117,7 +117,7 @@ export function ReportQuestionContext({
       {hasSnapshotDiff && (
         <div className="flex items-center justify-between gap-2 flex-wrap px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#18232e] border border-slate-200/80 dark:border-slate-700/80">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-            <History className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989]" />
+            <History className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
             <span>Chế độ đối chiếu lịch sử chỉnh sửa:</span>
           </span>
           <div className="inline-flex items-center rounded-lg bg-white dark:bg-[#151f28] p-0.5 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold">
@@ -162,7 +162,7 @@ export function ReportQuestionContext({
       {(vocabExpression || vocabMeaning) && (
         <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-3 flex-wrap text-xs">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 font-bold text-[#5B8267] dark:text-[#7ba989]">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[#5B8267] dark:text-[#b5dec0]">
               <BookOpen className="w-4 h-4 shrink-0" />
               <span>Từ vựng mục tiêu:</span>
             </span>
@@ -202,11 +202,11 @@ export function ReportQuestionContext({
                     {snapQ?.questionTitle || "—"}
                   </div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+                <div className="p-3.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
                     Sau (Hiện tại)
                   </span>
-                  <div className="text-sm font-semibold text-emerald-950 dark:text-emerald-100 font-japanese leading-relaxed">
+                  <div className="text-sm font-semibold text-[#233b2b] dark:text-[#d9ebe0] font-japanese leading-relaxed">
                     {liveQ?.question || "—"}
                   </div>
                 </div>
@@ -252,8 +252,8 @@ export function ReportQuestionContext({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60 space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+              <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/18 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
                   Sau (Hiện tại) — Đáp án: {liveQ?.correctAnswer || "—"}
                 </span>
                 <div className="space-y-1.5">
@@ -268,7 +268,7 @@ export function ReportQuestionContext({
                         key={i}
                         className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-2 ${
                           isLiveCorrect
-                            ? "bg-emerald-100/80 dark:bg-emerald-900/40 border-emerald-300 dark:border-emerald-700 font-bold text-emerald-950 dark:text-emerald-100"
+                            ? "bg-[#5B8267]/18 dark:bg-[#5B8267]/30 border-[#5B8267]/45 dark:border-[#7da78c]/65 font-bold text-[#233b2b] dark:text-[#d9ebe0]"
                             : "bg-white dark:bg-[#18232e] border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300"
                         }`}
                       >
@@ -298,11 +298,11 @@ export function ReportQuestionContext({
                       {snapExplanation || "(Trống)"}
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+                  <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
                       Sau (Hiện tại)
                     </span>
-                    <p className="text-emerald-950 dark:text-emerald-100 whitespace-pre-line leading-relaxed">
+                    <p className="text-[#233b2b] dark:text-[#d9ebe0] whitespace-pre-line leading-relaxed">
                       {liveExplanation || "(Trống)"}
                     </p>
                   </div>
@@ -380,7 +380,7 @@ export function ReportQuestionContext({
                         </span>
                       )}
                       {isCorrect && (
-                        <span className="text-[11px] font-semibold text-[#476852] dark:text-[#84b291] bg-[#5B8267]/15 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 px-2 py-0.5 rounded-md">
+                        <span className="text-[11px] font-semibold text-[#3d654a] dark:text-[#b5dec0] bg-[#5B8267]/15 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45 px-2 py-0.5 rounded-md">
                           Đáp án hệ thống
                         </span>
                       )}

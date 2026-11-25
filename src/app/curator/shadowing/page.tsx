@@ -59,7 +59,7 @@ function renderStatusBadge(status?: string | null) {
 
   if (norm === "inprogress") {
     badgeClass =
-      "bg-emerald-500/10 text-emerald-700 border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30";
+      "bg-[#5B8267]/12 text-[#3d654a] border-[#5B8267]/25 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/50";
     Icon = PlayCircle;
   } else if (norm === "scheduled") {
     badgeClass =
@@ -294,7 +294,7 @@ export default function CuratorShadowingSessionsPage() {
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               Đang lọc theo chủ phòng:
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#5B8267]/15 text-[#3d654a] dark:text-[#7ba989] border border-[#5B8267]/30">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
               <span>{hostFilter.label || hostFilter.id}</span>
               <button
                 type="button"
@@ -459,7 +459,7 @@ export default function CuratorShadowingSessionsPage() {
                       <td className="py-3.5 px-4 text-right">
                         <Link
                           href={`/curator/shadowing/${session.id}`}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#3d654a] dark:bg-[#5B8267]/20 dark:text-[#7ba989] border border-[#5B8267]/25 hover:bg-[#5B8267] hover:text-white dark:hover:bg-[#5B8267] dark:hover:text-white transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 hover:bg-[#5B8267] hover:text-white dark:hover:bg-[#5B8267] dark:hover:text-white transition-colors whitespace-nowrap"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Chi tiết &amp; Attempt</span>

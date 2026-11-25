@@ -38,7 +38,7 @@ function SpeakerBadgeInline({
     tone === "before"
       ? "bg-white/90 dark:bg-[#151f28] border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-100"
       : tone === "after"
-      ? "bg-white/90 dark:bg-[#151f28] border-emerald-200 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-100"
+      ? "bg-white/90 dark:bg-[#151f28] border-[#5B8267]/30 dark:border-[#7da78c]/50 text-[#3d654a] dark:text-[#b5dec0]"
       : ui.isUnassigned
       ? "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"
       : "";
@@ -351,7 +351,7 @@ export function ReportVideoContext({
             </span>
           </div>
         </div>
-        <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/20">
+        <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45">
           {activeTsFormatted}
         </span>
       </div>
@@ -382,7 +382,7 @@ export function ReportVideoContext({
       <div className="flex items-start justify-between gap-3 flex-wrap pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="space-y-1">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-            <Video className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989]" />
+            <Video className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
             <span>Ngữ cảnh Video bài học &amp; Phụ đề</span>
           </h2>
           <div className="flex items-center gap-2 flex-wrap">
@@ -400,7 +400,7 @@ export function ReportVideoContext({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/20">
+          <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45">
             <Clock className="w-3.5 h-3.5" />
             <span>
               {formatSecondsPrecise(activeStart)} → {formatSecondsPrecise(activeEnd)}
@@ -422,7 +422,7 @@ export function ReportVideoContext({
       {hasVideoDiff && (
         <div className="flex items-center justify-between gap-2 flex-wrap px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#18232e] border border-slate-200/80 dark:border-slate-700/80">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-            <History className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989]" />
+            <History className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
             <span>Chế độ đối chiếu lịch sử chỉnh sửa:</span>
           </span>
           <div className="inline-flex items-center rounded-lg bg-white dark:bg-[#151f28] p-0.5 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold">
@@ -483,8 +483,8 @@ export function ReportVideoContext({
                       <SpeakerBadgeInline speaker={snapV} tone="before" />
                     </div>
                   </div>
-                  <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+                  <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
                       Sau (Hiện tại)
                     </span>
                     <div>
@@ -499,7 +499,7 @@ export function ReportVideoContext({
               )}
               {isWrongSpeaker && (
                 <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#18232e] border border-slate-200/80 dark:border-slate-700/70 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  <Info className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#84b291] shrink-0 mt-0.5" />
+                  <Info className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0 mt-0.5" />
                   <span>
                     Lưu ý: Việc đổi nhân vật sẽ áp dụng cho các trích đoạn Shadowing tạo mới; các trích đoạn Shadowing đã tạo trước đó không tự động thay đổi.
                   </span>
@@ -523,11 +523,11 @@ export function ReportVideoContext({
                     {Math.max(0, snapEnd - snapStart).toFixed(1)}s)
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+                <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
                     Sau (Hiện tại)
                   </span>
-                  <div className="font-mono font-bold text-emerald-950 dark:text-emerald-100">
+                  <div className="font-mono font-bold text-[#233b2b] dark:text-[#d9ebe0]">
                     {liveStart.toFixed(2)}s → {liveEnd.toFixed(2)}s (
                     {Math.max(0, liveEnd - liveStart).toFixed(1)}s)
                   </div>
@@ -563,11 +563,11 @@ export function ReportVideoContext({
                       : "—"}
                   </p>
                 </div>
-                <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+                <div className="p-3.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
                     Sau (Hiện tại)
                   </span>
-                  <p className="font-japanese text-sm font-bold text-emerald-950 dark:text-emerald-100 leading-relaxed">
+                  <p className="font-japanese text-sm font-bold text-[#233b2b] dark:text-[#d9ebe0] leading-relaxed">
                     {liveJp
                       ? showTargetUnitHighlight
                         ? renderHighlightedSentence(
@@ -612,11 +612,11 @@ export function ReportVideoContext({
                       {snapVn || "(Trống)"}
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+                  <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
                       Sau (Hiện tại)
                     </span>
-                    <p className="text-emerald-950 dark:text-emerald-100 leading-relaxed font-medium">
+                    <p className="text-[#233b2b] dark:text-[#d9ebe0] leading-relaxed font-medium">
                       {liveVn || "(Trống)"}
                     </p>
                   </div>
@@ -654,20 +654,20 @@ export function ReportVideoContext({
                       </p>
                     )}
                   </div>
-                  <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+                  <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
                       Sau (Hiện tại)
                     </span>
-                    <div className="font-japanese font-bold text-emerald-950 dark:text-emerald-100">
+                    <div className="font-japanese font-bold text-[#233b2b] dark:text-[#d9ebe0]">
                       {liveExpr || "—"}
                       {liveReading && (
-                        <span className="ml-1.5 font-normal text-emerald-800 dark:text-emerald-200">
+                        <span className="ml-1.5 font-normal text-[#3d654a] dark:text-[#b5dec0]">
                           ({liveReading})
                         </span>
                       )}
                     </div>
                     {liveMeaning && (
-                      <p className="text-emerald-900/90 dark:text-emerald-200 italic">
+                      <p className="text-[#3d654a] dark:text-[#c7dccd] italic">
                         Nghĩa: {liveMeaning}
                       </p>
                     )}
@@ -675,10 +675,10 @@ export function ReportVideoContext({
                 </div>
               ) : (
                 activeExpr && (
-                  <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
+                  <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/18 border border-[#5B8267]/25 dark:border-[#7da78c]/40 flex items-center justify-between gap-2 flex-wrap text-xs">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
-                      <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+                      <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
+                      <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">
                         Từ vựng mục tiêu:
                       </span>
                       <span className="font-japanese font-bold text-[#2D3436] dark:text-white px-2 py-0.5 rounded-lg bg-white dark:bg-[#151f28] border border-[#5B8267]/25">
@@ -735,39 +735,39 @@ export function ReportVideoContext({
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0]">
                         Sau (Hiện tại)
                       </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#5B8267]/18 dark:bg-[#5B8267]/30 text-[#3d654a] dark:text-[#c7dccd]">
                         Đã bổ sung vào câu thoại
                       </span>
                     </div>
-                    <div className="font-japanese text-sm font-bold text-emerald-950 dark:text-emerald-100">
+                    <div className="font-japanese text-sm font-bold text-[#233b2b] dark:text-[#d9ebe0]">
                       {liveOovExpr || oovText || "—"}
                       {liveOovReading && (
-                        <span className="ml-1.5 text-xs font-normal text-emerald-800 dark:text-emerald-200">
+                        <span className="ml-1.5 text-xs font-normal text-[#3d654a] dark:text-[#b5dec0]">
                           ({liveOovReading})
                         </span>
                       )}
                     </div>
                     {liveOovMeaning ? (
-                      <p className="text-emerald-900/90 dark:text-emerald-200 font-medium">
-                        Nghĩa: <strong className="text-emerald-950 dark:text-white">{liveOovMeaning}</strong>
+                      <p className="text-[#3d654a] dark:text-[#c7dccd] font-medium">
+                        Nghĩa: <strong className="text-[#233b2b] dark:text-white">{liveOovMeaning}</strong>
                       </p>
                     ) : (
-                      <p className="text-emerald-900/80 dark:text-emerald-200 italic">
+                      <p className="text-[#3d654a]/80 dark:text-[#b5dec0] italic">
                         Chưa gắn từ vựng.
                       </p>
                     )}
                   </div>
                 </div>
               ) : (
-                <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
+                <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/18 border border-[#5B8267]/25 dark:border-[#7da78c]/40 flex items-center justify-between gap-2 flex-wrap text-xs">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
-                    <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+                    <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
+                    <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">
                       Từ mới (OOV) khoanh vùng:
                     </span>
                     {oovText && (
@@ -777,7 +777,7 @@ export function ReportVideoContext({
                     )}
                   </div>
                   {oovStartIdx != null && oovEndIdx != null && (
-                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
                       Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
                     </span>
                   )}
@@ -859,8 +859,8 @@ export function ReportVideoContext({
                 <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
-                      <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+                      <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
+                      <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">
                         {hasMappedVocab
                           ? "Từ mới (OOV) đã bổ sung"
                           : "Từ mới (OOV) khoanh vùng"}
@@ -878,7 +878,7 @@ export function ReportVideoContext({
                       )}
                     </div>
                     {oovStartIdx != null && oovEndIdx != null && (
-                      <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+                      <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
                         Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
                       </span>
                     )}
@@ -902,8 +902,8 @@ export function ReportVideoContext({
             {!isOov && showTargetUnitHighlight && activeExpr && (
               <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 space-y-1.5 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
-                  <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+                  <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
+                  <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">
                     Từ vựng mục tiêu
                     {effectiveVideoMode === "snapshot" ? " (Lúc báo cáo)" : ""}:
                   </span>

@@ -41,7 +41,7 @@ interface Step3SessionCreatorProps {
 }
 
 const AVATAR_TONES = [
-  "bg-[#5B8267]/15 text-[#476952] dark:text-emerald-300 border-[#5B8267]/30",
+  "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#476952] dark:text-[#b5dec0] border-[#5B8267]/30 dark:border-[#7da78c]/50",
   "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30",
   "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
   "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
@@ -475,7 +475,7 @@ export function Step3SessionCreator({
                               {member.fullName || member.email}
                             </p>
                             {member.jlptLevel && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#5B8267]/12 text-[#3d654a] dark:text-emerald-300 border border-[#5B8267]/25">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50">
                                 {member.jlptLevel}
                               </span>
                             )}

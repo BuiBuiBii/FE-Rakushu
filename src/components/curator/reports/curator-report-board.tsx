@@ -248,7 +248,7 @@ export function CuratorReportBoard({
                       onClick={() => onQuickInspect(rawId)}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#18232e] hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
                     >
-                      <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989]" />
+                      <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
                       <span>Xem nhanh</span>
                     </button>
 
@@ -354,7 +354,7 @@ export function CuratorReportBoard({
                             title="Xem nhanh"
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#18232e] hover:border-[#5B8267]/50 text-slate-600 dark:text-slate-300 cursor-pointer"
                           >
-                            <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989]" />
+                            <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
                           </button>
                           <Link
                             href={`/curator/reports/${rawId}`}

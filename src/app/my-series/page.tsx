@@ -685,7 +685,7 @@ export default function MySeriesPage() {
               className={cn(
                 "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 activeTab === "active"
-                  ? "bg-white dark:bg-[#151f28] text-emerald-600 dark:text-emerald-400 shadow-xs"
+                  ? "bg-white dark:bg-[#27372e] text-[#5B8267] dark:text-[#b5dec0] dark:ring-1 dark:ring-[#7da78c]/45 shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               )}
             >
@@ -1002,7 +1002,7 @@ export default function MySeriesPage() {
                           className={cn(
                             "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold",
                             series.isActive
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                              ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50"
                               : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
                           )}
                         >
@@ -1056,7 +1056,7 @@ export default function MySeriesPage() {
                             {isToggling ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             ) : series.isActive ? (
-                              <ToggleRight className="w-3.5 h-3.5 text-emerald-600" />
+                              <ToggleRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
                             ) : (
                               <ToggleLeft className="w-3.5 h-3.5 text-slate-400" />
                             )}

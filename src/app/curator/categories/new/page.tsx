@@ -674,13 +674,13 @@ export default function NewCategoryPage() {
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
                         status === "active"
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                          ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45"
                           : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
                       }`}
                     >
                       <span
                         className={`w-1.5 h-1.5 rounded-full ${
-                          status === "active" ? "bg-emerald-500" : "bg-amber-500"
+                          status === "active" ? "bg-[#5B8267] dark:bg-[#7da78c]" : "bg-amber-500"
                         }`}
                       />
                       <span>{status === "active" ? "Hoạt động" : "Bản nháp"}</span>

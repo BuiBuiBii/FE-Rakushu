@@ -69,7 +69,7 @@ export function OovQueueTable({
         );
       case "approved":
         return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7da78c] border border-[#5B8267]/20 whitespace-nowrap">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 whitespace-nowrap">
             ✓ Đã nạp từ điển
           </span>
         );
@@ -88,7 +88,7 @@ export function OovQueueTable({
     if (score >= 0.85) {
       return (
         <span
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7da78c] border border-[#5B8267]/25 whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 whitespace-nowrap"
           title={`Độ tin cậy cao: ${percent}%`}
         >
           <Sparkles className="w-2.5 h-2.5" />
@@ -322,7 +322,7 @@ export function OovQueueTable({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-baseline gap-2">
-                        <h3 className="font-japanese font-black text-2xl text-slate-900 dark:text-white tracking-normal leading-tight group-hover:text-[#5B8267] dark:group-hover:text-[#7da78c] transition-colors">
+                        <h3 className="font-japanese font-black text-2xl text-slate-900 dark:text-white tracking-normal leading-tight group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors">
                           {item.token}
                         </h3>
                         {item.reading && item.reading !== item.token && (
@@ -390,7 +390,7 @@ export function OovQueueTable({
                         <Video className="w-3 h-3 text-[#5B8267] shrink-0" />
                         <span className="truncate">{item.videoTitle}</span>
                       </div>
-                      <span className="font-mono text-[#5B8267] dark:text-[#7da78c] font-bold shrink-0">
+                      <span className="font-mono text-[#5B8267] dark:text-[#b5dec0] font-bold shrink-0">
                         {item.context.timestamp}
                       </span>
                     </div>
@@ -466,7 +466,7 @@ export function OovQueueTable({
                       <td className="px-4 py-3 align-middle">
                         <div className="flex flex-col">
                           <div className="flex items-baseline gap-2">
-                            <span className="font-japanese font-black text-sm sm:text-base text-slate-900 dark:text-white leading-tight group-hover:text-[#5B8267] dark:group-hover:text-[#7da78c] transition-colors">
+                            <span className="font-japanese font-black text-sm sm:text-base text-slate-900 dark:text-white leading-tight group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors">
                               {item.token}
                             </span>
                             {item.reading && item.reading !== item.token && (
@@ -523,7 +523,7 @@ export function OovQueueTable({
                             <span className="font-medium text-slate-500 dark:text-slate-400 truncate max-w-[200px]" title={item.videoTitle}>
                               {item.videoTitle}
                             </span>
-                            <span className="font-mono text-[#5B8267] dark:text-[#7da78c] font-semibold shrink-0">
+                            <span className="font-mono text-[#5B8267] dark:text-[#b5dec0] font-semibold shrink-0">
                               [{item.context.timestamp}]
                             </span>
                           </div>

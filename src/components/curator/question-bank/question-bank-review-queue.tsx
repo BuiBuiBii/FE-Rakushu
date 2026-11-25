@@ -57,7 +57,7 @@ const DEFAULT_QUESTION_TYPE_OPTIONS: Array<{ code: string; label: string }> = [
 const JLPT_BADGE_STYLES: Record<string, string> = {
   N5: "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/70",
   N4: "bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/70",
-  N3: "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70",
+  N3: "bg-[#5B8267]/12 text-[#3d654a] border-[#5B8267]/25 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/50",
   N2: "bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70",
   N1: "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70",
 };
@@ -497,7 +497,7 @@ export function QuestionBankReviewQueue({
           </div>
         ) : items.length === 0 ? (
           <div className="py-16 px-4 flex flex-col items-center justify-center text-center space-y-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-transparent dark:border-[#7da78c]/45 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center">
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <p className="text-sm font-bold text-slate-700 dark:text-slate-200">

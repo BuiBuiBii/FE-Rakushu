@@ -302,7 +302,7 @@ export default function CuratorLearnerLevelsPage() {
       >
         <Link
           href="/curator/videos"
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
         >
           <Home className="w-3.5 h-3.5 shrink-0" />
           <span>Curator</span>
@@ -318,7 +318,7 @@ export default function CuratorLearnerLevelsPage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
             Giám sát &amp; Định mức Level Người dùng
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
               Learner Progression Hub
             </span>
           </h1>
@@ -355,7 +355,7 @@ export default function CuratorLearnerLevelsPage() {
             <Users className="w-3.5 h-3.5 text-[#5B8267]" />
             Tổng học viên hoạt động
           </span>
-          <div className="text-2xl font-black font-mono text-[#5B8267] dark:text-[#7ba989]">
+          <div className="text-2xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0]">
             {totalLearners.toLocaleString()}
           </div>
           <span className="text-[11px] text-slate-400 block">+12.4% so với tháng trước</span>
@@ -451,7 +451,7 @@ export default function CuratorLearnerLevelsPage() {
                         {item.milestoneJa}
                       </span>
                     </td>
-                    <td className="py-3.5 px-3 font-mono text-[#5B8267] dark:text-[#7ba989] font-bold">
+                    <td className="py-3.5 px-3 font-mono text-[#5B8267] dark:text-[#b5dec0] font-bold">
                       {item.targetVocab.toLocaleString()} từ
                     </td>
                     <td className="py-3.5 px-3 font-mono font-semibold">
@@ -463,7 +463,7 @@ export default function CuratorLearnerLevelsPage() {
                     <td className="py-3.5 px-3 font-mono">
                       {item.audioWpm} WPM
                     </td>
-                    <td className="py-3.5 px-3 font-mono font-bold text-[#5B8267] dark:text-[#7ba989]">
+                    <td className="py-3.5 px-3 font-mono font-bold text-[#5B8267] dark:text-[#b5dec0]">
                       {item.requiredHours} giờ
                     </td>
                     <td className="py-3.5 px-3 font-mono font-semibold text-amber-600 dark:text-amber-400">
@@ -504,7 +504,7 @@ export default function CuratorLearnerLevelsPage() {
             <div className="text-[11px] text-slate-500 font-sans font-semibold">
               • Tỷ lệ từ vựng = min(1, totalVocabLearned / vocabCount)
             </div>
-            <div className="pt-1.5 border-t border-slate-200 dark:border-slate-800 text-[#5B8267] dark:text-[#7ba989] font-bold text-xs sm:text-sm">
+            <div className="pt-1.5 border-t border-slate-200 dark:border-slate-800 text-[#5B8267] dark:text-[#b5dec0] font-bold text-xs sm:text-sm">
               Độ hoàn thành (%) = Round((Tỷ lệ giờ học × 0.5 + Tỷ lệ từ vựng × 0.5) × 100%)
             </div>
           </div>
@@ -760,7 +760,7 @@ export default function CuratorLearnerLevelsPage() {
                     <td className="py-3 px-3">
                       <div className="space-y-1 w-28">
                         <div className="flex items-center justify-between text-[11px] font-mono">
-                          <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+                          <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">
                             {progressPercent}%
                           </span>
                         </div>

@@ -1526,7 +1526,7 @@ export function CueWorkflowStepper({
                     : isCurrent
                       ? "bg-[#5B8267] text-white shadow-xs cursor-pointer"
                       : isCompleted
-                        ? "bg-white dark:bg-[#16202a] text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/25 hover:bg-[#5B8267]/10 cursor-pointer"
+                        ? "bg-white dark:bg-[#16202a] text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 hover:bg-[#5B8267]/10 cursor-pointer"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/40 cursor-pointer"
                 }`}
                 title={isLockedInProcessing ? `${s.label} (Không khả dụng khi video ở trạng thái Processing)` : s.label}
@@ -1771,7 +1771,7 @@ export function CueWorkflowStepper({
 
 
             {tokenizeSuccessMsg && (
-              <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-1.5">
+              <div className="p-2.5 rounded-lg bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-[#3d654a] dark:text-[#b5dec0] text-xs flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span>{tokenizeSuccessMsg}</span>
               </div>
@@ -1833,7 +1833,7 @@ export function CueWorkflowStepper({
             )}
 
             {tokenizeSuccessMsg && (
-              <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-1.5">
+              <div className="p-2.5 rounded-lg bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-[#3d654a] dark:text-[#b5dec0] text-xs flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span>{tokenizeSuccessMsg}</span>
               </div>
@@ -1866,7 +1866,7 @@ export function CueWorkflowStepper({
                   <button
                     type="button"
                     onClick={() => setIsDependencyModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 transition-colors shadow-2xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 hover:bg-[#5B8267]/20 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 transition-colors shadow-2xs cursor-pointer"
                     title="Xem sơ đồ cây quan hệ cú pháp phụ thuộc 係り受け (Interactive Syntax Tree)"
                   >
                     <Network className="w-3.5 h-3.5" />
@@ -1942,8 +1942,8 @@ export function CueWorkflowStepper({
             </div>
 
             {/* Bilingual preview card */}
-            <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 dark:bg-emerald-500/10 space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#7ba989]">
+            <div className="p-3.5 rounded-xl border border-[#5B8267]/25 dark:border-[#7da78c]/45 bg-[#5B8267]/8 dark:bg-[#5B8267]/20 space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0]">
                 Xem trước song ngữ hoàn chỉnh:
               </span>
               <p className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
@@ -1970,7 +1970,7 @@ export function CueWorkflowStepper({
                   <button
                     type="button"
                     onClick={onOpenAddCharacterModal}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#5B8267]/12 hover:bg-[#5B8267]/20 text-[#395342] dark:text-[#84b291] border border-[#5B8267]/30 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 hover:bg-[#5B8267]/20 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Thêm / Phân vai nhân vật</span>
@@ -2538,7 +2538,7 @@ export function CueWorkflowStepper({
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30">
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
                                     {ku.knowledgeType}
                                   </span>
                                 </div>
@@ -2549,21 +2549,21 @@ export function CueWorkflowStepper({
                       </div>
                     ) : (
                       /* Selected Knowledge Unit Banner */
-                      <div className="p-3 rounded-xl border border-[#5B8267]/40 bg-[#5B8267]/10 flex items-center justify-between gap-3">
+                      <div className="p-3 rounded-xl border border-[#5B8267]/40 dark:border-[#7da78c]/45 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-between gap-3">
                         <div className="flex items-baseline gap-2">
                           <span className="font-japanese font-bold text-base text-slate-900 dark:text-white">
                             {selectedKu.expression}
                           </span>
                           {selectedKu.reading && (
-                            <span className="font-japanese text-xs text-[#5B8267] font-semibold">
+                            <span className="font-japanese text-xs text-[#5B8267] dark:text-[#b5dec0] font-semibold">
                               【{selectedKu.reading}】
                             </span>
                           )}
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/20 text-[#5B8267]">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/20 dark:bg-[#5B8267]/30 text-[#3d654a] dark:text-[#b5dec0]">
                             {selectedKu.knowledgeType}
                           </span>
                         </div>
-                        <span className="text-[11px] font-semibold text-[#5B8267]">
+                        <span className="text-[11px] font-semibold text-[#5B8267] dark:text-[#b5dec0]">
                           ✓ Đã chọn
                         </span>
                       </div>
@@ -2723,7 +2723,7 @@ export function CueWorkflowStepper({
                       typeBadgeClass = "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20";
                     } else if (kType === "Word") {
                       typeLabel = "Từ vựng (Word)";
-                      typeBadgeClass = "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20";
+                      typeBadgeClass = "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/45";
                     }
 
                     return (
@@ -2735,7 +2735,7 @@ export function CueWorkflowStepper({
                         <div className="space-y-1.5 min-w-0 flex-1">
                           {/* Badges */}
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/25">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
                               {jlpt}
                             </span>
                             <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${typeBadgeClass}`}>
@@ -2754,7 +2754,7 @@ export function CueWorkflowStepper({
                               {expr}
                             </span>
                             {read && read !== expr && (
-                              <span className="font-japanese text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                              <span className="font-japanese text-xs text-[#5B8267] dark:text-[#b5dec0] font-medium">
                                 [{read}]
                               </span>
                             )}
@@ -2991,7 +2991,7 @@ export function CueWorkflowStepper({
                   {getLuExpression(confirmDeleteLu)}
                 </span>
                 {getLuReading(confirmDeleteLu) && getLuReading(confirmDeleteLu) !== getLuExpression(confirmDeleteLu) && (
-                  <span className="font-japanese text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                  <span className="font-japanese text-xs text-[#5B8267] dark:text-[#b5dec0] font-medium">
                     [{getLuReading(confirmDeleteLu)}]
                   </span>
                 )}

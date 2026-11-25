@@ -217,7 +217,7 @@ export function SubscriptionTierCards({
                     className={cn(
                       "mt-0.5 p-1.5 rounded-xl border transition-colors shrink-0 flex items-center justify-center",
                       isExpanded
-                        ? "bg-[#5B8267]/10 text-[#5B8267] border-[#5B8267]/30 dark:bg-[#5B8267]/20 dark:text-emerald-400"
+                        ? "bg-[#5B8267]/10 text-[#5B8267] border-[#5B8267]/30 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/45"
                         : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
                     )}
                     title={isExpanded ? "Thu gọn quyền lợi" : "Xem chi tiết quyền lợi & hạn mức"}
@@ -234,13 +234,13 @@ export function SubscriptionTierCards({
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3
                         onClick={() => toggleExpand(tier.id)}
-                        className="text-base sm:text-lg font-bold text-slate-900 dark:text-white cursor-pointer hover:text-[#5B8267] dark:hover:text-emerald-400 transition-colors"
+                        className="text-base sm:text-lg font-bold text-slate-900 dark:text-white cursor-pointer hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
                       >
                         {tier.name}
                       </h3>
 
                       {tier.badge && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50">
                           {tier.badge}
                         </span>
                       )}
@@ -291,11 +291,11 @@ export function SubscriptionTierCards({
                     {yearlyCycle ? (
                       <div className="flex items-baseline gap-1 font-mono">
                         <span className="text-slate-500 dark:text-slate-400 font-sans text-[11px]">Năm:</span>
-                        <span className="font-bold text-[#5B8267] dark:text-emerald-400">
+                        <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">
                           {formatPrice(yearlyCycle.price, tier.currency)}
                         </span>
                         {yearlyCycle.discountPercentage ? (
-                          <span className="px-1 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
+                          <span className="px-1 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0]">
                             -{yearlyCycle.discountPercentage}%
                           </span>
                         ) : null}
@@ -310,7 +310,7 @@ export function SubscriptionTierCards({
                     className={cn(
                       "p-2 rounded-xl border transition-colors shrink-0",
                       tier.isActive
-                        ? "bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/60 hover:bg-emerald-100"
+                        ? "bg-[#5B8267]/12 text-[#3d654a] border-[#5B8267]/25 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/50 hover:bg-[#5B8267]/20"
                         : "bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800 dark:text-slate-500 hover:bg-slate-200"
                     )}
                   >
@@ -363,7 +363,7 @@ export function SubscriptionTierCards({
                       </>
                     ) : (
                       <>
-                        <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                        <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
                         <span>Quyền lợi ({totalEntitlements})</span>
                       </>
                     )}
@@ -386,7 +386,7 @@ export function SubscriptionTierCards({
                     {/* Header bar of the table */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
                       <div className="flex items-center gap-2">
-                        <Sliders className="w-4 h-4 text-[#5B8267] dark:text-emerald-400" />
+                        <Sliders className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
                         <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
                           Quyền lợi & Hạn mức tính năng (Entitlements)
                         </h4>
@@ -439,7 +439,7 @@ export function SubscriptionTierCards({
                           </div>
                           <button
                             onClick={() => handleOpenAddEntitlement(tier)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#5B8267] dark:text-[#b5dec0] bg-[#5B8267]/10 dark:bg-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Thêm quyền lợi đầu tiên</span>
@@ -466,7 +466,7 @@ export function SubscriptionTierCards({
                                     className={cn(
                                       "w-6 h-6 rounded-md flex items-center justify-center shrink-0 mt-0.5",
                                       ent.isEnabled
-                                        ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-emerald-400"
+                                        ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0]"
                                         : "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
                                     )}
                                   >
@@ -479,7 +479,7 @@ export function SubscriptionTierCards({
                                         {ent.feature?.name || "Tính năng"}
                                       </span>
                                       {ent.feature?.code && (
-                                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20">
+                                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45">
                                           {ent.feature.code}
                                         </span>
                                       )}
@@ -499,7 +499,7 @@ export function SubscriptionTierCards({
                                     className={cn(
                                       "inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono font-semibold",
                                       isUnlimited
-                                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50"
+                                        ? "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45"
                                         : "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50"
                                     )}
                                   >
@@ -516,14 +516,14 @@ export function SubscriptionTierCards({
                                     className={cn(
                                       "inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold transition-all border",
                                       ent.isEnabled
-                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50 hover:bg-emerald-100"
+                                        ? "bg-[#5B8267]/12 text-[#3d654a] border-[#5B8267]/25 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/50 hover:bg-[#5B8267]/20"
                                         : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 hover:bg-slate-200"
                                     )}
                                   >
                                     {isToggling ? (
                                       <Loader2 className="w-3 h-3 animate-spin text-slate-500" />
                                     ) : ent.isEnabled ? (
-                                      <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                      <ShieldCheck className="w-3 h-3 text-[#5B8267] dark:text-[#b5dec0]" />
                                     ) : (
                                       <ShieldAlert className="w-3 h-3 text-slate-400" />
                                     )}
@@ -536,7 +536,7 @@ export function SubscriptionTierCards({
                                   <button
                                     onClick={() => handleOpenEditEntitlement(tier, ent)}
                                     title="Chỉnh sửa hạn mức quyền lợi"
-                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#b5dec0] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                   >
                                     <Edit2 className="w-3.5 h-3.5" />
                                   </button>

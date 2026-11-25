@@ -435,14 +435,14 @@ export default function LearnerSeriesDetailPage() {
           {/* Badges: Đã bỏ slug và badge đang hoạt động theo yêu cầu */}
           <div className="flex items-center gap-2 flex-wrap">
             <span className="px-3 py-1 rounded-full text-xs font-semibold text-slate-200 bg-black/50 backdrop-blur-md border border-white/10 shadow-sm flex items-center gap-1.5">
-              <Film className="w-3.5 h-3.5 text-emerald-400" />
+              <Film className="w-3.5 h-3.5 text-[#a3c4ad]" />
               <span>{approvedVideos.length} bài học đã phát hành</span>
             </span>
           </div>
 
           {/* Japanese Name */}
           {series.japaneseName && (
-            <h3 className="font-japanese text-sm sm:text-base font-bold text-emerald-400 drop-shadow-md">
+            <h3 className="font-japanese text-sm sm:text-base font-bold text-[#b5dec0] drop-shadow-md">
               {series.japaneseName}
             </h3>
           )}
@@ -571,7 +571,7 @@ export default function LearnerSeriesDetailPage() {
                     className={cn(
                       "w-full rounded-2xl border p-3 sm:p-3.5 flex flex-col justify-between space-y-3 transition-all cursor-pointer group",
                       isSelected
-                        ? "border-[#5B8267] ring-2 ring-[#5B8267]/70 shadow-xl bg-emerald-50/20 dark:bg-emerald-950/30"
+                        ? "border-[#5B8267] dark:border-[#7da78c] ring-2 ring-[#5B8267]/70 dark:ring-[#a3c4ad]/50 shadow-xl bg-[#f3f7f4]/50 dark:bg-[#5B8267]/20"
                         : "border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl"
                     )}
                   >
@@ -597,7 +597,7 @@ export default function LearnerSeriesDetailPage() {
                           className={cn(
                             "absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10.5px] font-bold backdrop-blur-xs shadow-xs",
                             isSelected
-                              ? "bg-emerald-600 text-white ring-1 ring-white/30"
+                              ? "bg-[#5B8267] text-white ring-1 ring-[#c7dccd]/60"
                               : "bg-[#5B8267]/90 text-white"
                           )}
                         >
@@ -613,7 +613,7 @@ export default function LearnerSeriesDetailPage() {
                       {/* Episode Title & Description */}
                       <div className="space-y-1">
                         <h4
-                          className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors"
+                          className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors"
                           title={video.title}
                         >
                           {episodeNum}. {video.title}

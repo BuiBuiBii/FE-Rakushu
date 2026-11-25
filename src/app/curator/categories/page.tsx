@@ -804,7 +804,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                           status === "active"
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45"
                             : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                         }`}
                       >
@@ -1206,7 +1206,7 @@ const CategoriesTable: React.FC<{
                   <span
                     className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wide uppercase whitespace-nowrap ${
                       cat.status === "active"
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                        ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45"
                         : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
                     }`}
                   >
@@ -1562,7 +1562,7 @@ function CategoriesContent() {
       >
         <Link
           href="/curator/videos"
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
         >
           <Home className="w-3.5 h-3.5 shrink-0" />
           <span>Curator</span>

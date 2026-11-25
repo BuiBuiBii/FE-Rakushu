@@ -114,13 +114,13 @@ export function LobbyHeader({
           className={cn(
             "text-[11px] font-semibold px-2 py-0.5 rounded-full border flex items-center gap-1 shrink-0 ml-1",
             activeFilter === "public"
-              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
+              ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50"
               : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25"
           )}
         >
           {activeFilter === "public" ? (
             <>
-              <Users className="w-3 h-3 text-[#5B8267] dark:text-emerald-400" />
+              <Users className="w-3 h-3 text-[#5B8267] dark:text-[#a3c4ad]" />
               <span>Phòng công khai</span>
             </>
           ) : (
@@ -237,7 +237,7 @@ export function LobbyHeader({
             className={cn(
               "relative p-2 rounded-xl border transition-all inline-flex items-center justify-center shrink-0",
               isBellOpen
-                ? "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400"
+                ? "border-[#5B8267] dark:border-[#7da78c] bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad]"
                 : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
             )}
             title="Lời mời tham gia phòng"
@@ -257,7 +257,7 @@ export function LobbyHeader({
             <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl z-50 overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-800/50">
                 <div className="flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-[#5B8267] dark:text-emerald-400" />
+                  <Mail className="w-4 h-4 text-[#5B8267] dark:text-[#a3c4ad]" />
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     Lời mời nhận được
                   </h3>

@@ -31,7 +31,7 @@ export function PackageDistributionChart({
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
+          <div className="p-1.5 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0]">
             <PieChart className="w-4 h-4" />
           </div>
           <div>

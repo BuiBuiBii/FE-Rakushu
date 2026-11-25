@@ -117,7 +117,7 @@ export function ReportAnalyticsSection({
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex-wrap">
               <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                <BarChart3 className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                   Tổng quan xử lý báo cáo
                 </h3>
@@ -138,7 +138,7 @@ export function ReportAnalyticsSection({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã giải quyết</span>
-                <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400 block my-0.5">
+                <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5">
                   {analytics.resolvedCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
@@ -181,7 +181,7 @@ export function ReportAnalyticsSection({
             <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
-                  <TrendingUp className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                  <TrendingUp className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     Xu hướng tiếp nhận &amp; giải quyết ({periodDays} ngày qua)
                   </span>
@@ -191,8 +191,8 @@ export function ReportAnalyticsSection({
                     <span className="w-2 h-2 rounded-full bg-rose-500" />
                     <span>Mới nhận</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#b5dec0] font-medium">
+                    <span className="w-2 h-2 rounded-full bg-[#6b9678]" />
                     <span>Đã xử lý</span>
                   </span>
                 </div>
@@ -211,8 +211,8 @@ export function ReportAnalyticsSection({
                           <stop offset="95%" stopColor="#F43F5E" stopOpacity={0.0} />
                         </linearGradient>
                         <linearGradient id="colorResolvedReports" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#10B981" stopOpacity={0.25} />
-                          <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
+                          <stop offset="5%" stopColor="#6b9678" stopOpacity={0.28} />
+                          <stop offset="95%" stopColor="#6b9678" stopOpacity={0.0} />
                         </linearGradient>
                       </defs>
 
@@ -258,9 +258,9 @@ export function ReportAnalyticsSection({
                                   </span>
                                   <span className="font-mono font-bold">{newCount}</span>
                                 </div>
-                                <div className="flex items-center justify-between gap-3 text-emerald-600 dark:text-emerald-400">
+                                <div className="flex items-center justify-between gap-3 text-[#5B8267] dark:text-[#b5dec0]">
                                   <span className="flex items-center gap-1.5">
-                                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                    <span className="w-2 h-2 rounded-full bg-[#6b9678]" />
                                     <span>Đã xử lý:</span>
                                   </span>
                                   <span className="font-mono font-bold">{resolvedCount}</span>
@@ -288,12 +288,12 @@ export function ReportAnalyticsSection({
                         type="monotone"
                         dataKey="resolvedCount"
                         name="Đã xử lý"
-                        stroke="#10B981"
+                        stroke="#6b9678"
                         strokeWidth={2}
                         fillOpacity={1}
                         fill="url(#colorResolvedReports)"
-                        dot={periodDays <= 14 ? { r: 2.5, fill: "#10B981", strokeWidth: 1, stroke: "#ffffff" } : false}
-                        activeDot={{ r: 4.5, fill: "#10B981", stroke: "#ffffff", strokeWidth: 2 }}
+                        dot={periodDays <= 14 ? { r: 2.5, fill: "#6b9678", strokeWidth: 1, stroke: "#ffffff" } : false}
+                        activeDot={{ r: 4.5, fill: "#6b9678", stroke: "#ffffff", strokeWidth: 2 }}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
@@ -322,7 +322,7 @@ export function ReportAnalyticsSection({
 
             {priorityReports.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center text-center p-3">
-                <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-2">
+                <div className="w-9 h-9 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-transparent dark:border-[#7da78c]/45 flex items-center justify-center text-[#5B8267] dark:text-[#b5dec0] mb-2">
                   <Inbox className="w-4.5 h-4.5" />
                 </div>
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
