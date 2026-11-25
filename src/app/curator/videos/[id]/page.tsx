@@ -2378,18 +2378,21 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handlePublishApprove = async () => {
-    const check = evaluateVideoStepCompletion(video, cues);
-    if (!check.isFullyComplete) {
-      showToast(
-        `⚠️ Chưa thể duyệt video: Video vẫn còn thiếu thông tin các bước (${check.missingDetails.join("; ")}). Trạng thái hiện tại: Processing.`
-      );
+    if (
+      video?.status === "reviewing" &&
+      (cues.length === 0 || cues.some((cue) => isCueSpeakerUnassigned(cue, characters)))
+    ) {
+      showTopToast("Bạn chưa gán vai trong hội thoại", "error");
       return;
     }
-    if (false) {
-      showToast(
-        `⚠️ Chưa thể duyệt video: Video vẫn còn thiếu thông tin các bước (${check.missingDetails.join("; ")}). Trạng thái hiện tại: Processing.`
-      );
 
+    const check = evaluateVideoStepCompletion(video, cues);
+    if (!check.isFullyComplete) {
+      showTopToast(
+        `Chưa thể duyệt xuất bản: ${check.missingDetails.join("; ")}`,
+        "warning"
+      );
+      return;
     }
 
     if (videoId && videoId !== "v1" && videoId !== "vid-01") {
@@ -2467,10 +2470,6 @@ function CuratorStudioWorkspaceContent() {
   const handleOpenMarkReviewedModal = () => {
     if (video?.status === "draft" || video?.status === "pending") {
       showTopToast("Video đang ở trạng thái Bản nháp hoặc Chờ kiểm định. Cần tạo văn bản trước khi kiểm định!", "warning");
-      return;
-    }
-    if (cues.length === 0 || cues.some((cue) => isCueSpeakerUnassigned(cue, characters))) {
-      showTopToast("Bạn chưa gán vai trong hội thoại", "error");
       return;
     }
     setIsConfirmReviewedModalOpen(true);
