@@ -182,8 +182,21 @@ function CuratorReportsContent() {
     return rawItems.filter((item) => {
       const matchId = (item.id || item.reportId || "").toLowerCase().includes(q);
       const matchTitle = item.targetTitle?.toLowerCase().includes(q) || false;
+      const matchHeadline = item.targetHeadline?.toLowerCase().includes(q) || false;
+      const matchSubline = item.targetSubline?.toLowerCase().includes(q) || false;
+      const matchHighlight =
+        item.targetHighlightText?.toLowerCase().includes(q) ||
+        item.selectedOovText?.toLowerCase().includes(q) ||
+        false;
       const matchCat = item.category.toLowerCase().includes(q);
-      return matchId || matchTitle || matchCat;
+      return (
+        matchId ||
+        matchTitle ||
+        matchHeadline ||
+        matchSubline ||
+        matchHighlight ||
+        matchCat
+      );
     });
   }, [reportsData, filterState.searchQuery]);
 

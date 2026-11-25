@@ -32,6 +32,10 @@ export interface CuratorReportSummaryDto {
   endCharIndex?: number | null;
   selectedOovText?: string | null;
   videoSourceType?: string | null;
+  targetHeadline?: string | null;
+  targetSubline?: string | null;
+  targetHighlightText?: string | null;
+  isHeadlineJapanese?: boolean;
 }
 
 export interface LearnerReportFeedbackDto {

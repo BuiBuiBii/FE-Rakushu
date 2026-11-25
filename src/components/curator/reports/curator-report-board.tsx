@@ -19,7 +19,93 @@ import {
   formatDateTimeVi,
   formatTargetType,
   formatVideoSourceBadge,
+  renderHighlightedSentence,
 } from "@/lib/curation-helpers";
+
+function getCuratorReportDisplay(
+  report: CuratorReportSummaryDto,
+  fallbackId: string
+): {
+  headline: string;
+  subline: string | null;
+  highlightText: string | null;
+  isJapanese: boolean;
+} {
+  if (report.targetHeadline && report.targetHeadline.trim()) {
+    return {
+      headline: report.targetHeadline.trim(),
+      subline: report.targetSubline?.trim() || null,
+      highlightText: report.targetHighlightText?.trim() || null,
+      isJapanese: Boolean(report.isHeadlineJapanese),
+    };
+  }
+
+  // Graceful fallback for payloads without structured preview fields:
+  // strip redundant target prefixes already shown in the badge above.
+  const raw = (report.targetTitle || "").trim();
+  if (!raw) {
+    return {
+      headline: `Mục tiêu #${(report.targetId || fallbackId).slice(0, 8)}`,
+      subline: null,
+      highlightText: null,
+      isJapanese: false,
+    };
+  }
+
+  if (report.targetType === "BankQuestion") {
+    return {
+      headline: raw.replace(/^Câu hỏi:\s*/i, "").trim() || raw,
+      subline: null,
+      highlightText: null,
+      isJapanese: false,
+    };
+  }
+
+  if (report.targetType === "ShadowingAttempt") {
+    const cleaned = raw.replace(/^Shadowing:\s*/i, "").trim();
+    return {
+      headline: cleaned || "Luyện Shadowing",
+      subline: null,
+      highlightText: null,
+      isJapanese: false,
+    };
+  }
+
+  if (report.targetType === "LearningUnit") {
+    const match = raw.match(/^Video:\s*(.+?)\s*-\s*Cụm\s*「(.+?)」$/);
+    if (match) {
+      return {
+        headline: match[2],
+        subline: match[1],
+        highlightText: null,
+        isJapanese: true,
+      };
+    }
+    return {
+      headline: raw.replace(/^(Video|Đơn vị học):\s*/i, "").trim(),
+      subline: null,
+      highlightText: null,
+      isJapanese: false,
+    };
+  }
+
+  const segMatch = raw.match(/^Video:\s*(.+?)\s*\((\d{2}:\d{2})\)(?:\s*-\s*OOV\s*「(.+?)」)?$/);
+  if (segMatch) {
+    return {
+      headline: segMatch[1],
+      subline: segMatch[2],
+      highlightText: null,
+      isJapanese: false,
+    };
+  }
+
+  return {
+    headline: raw.replace(/^Video:\s*/i, "").trim(),
+    subline: null,
+    highlightText: null,
+    isJapanese: false,
+  };
+}
 
 export type CuratorBoardViewMode = "grid" | "table";
 
@@ -177,6 +263,13 @@ export function CuratorReportBoard({
               report.status === "Resolved" || report.status === "Dismissed";
             const sourceBadge = formatVideoSourceBadge(report.videoSourceType);
             const isOov = report.category === "Oov";
+            const display = getCuratorReportDisplay(report, rawId);
+            const showInlineHighlight = Boolean(
+              display.highlightText && display.isJapanese
+            );
+            const showOovChip = Boolean(
+              isOov && report.selectedOovText && !showInlineHighlight
+            );
 
             return (
               <article
@@ -187,19 +280,31 @@ export function CuratorReportBoard({
                     : "border-slate-200/90 dark:border-slate-800 hover:border-[#5B8267]/50"
                 }`}
               >
-                <div className="space-y-3">
-                  {/* Top: Mã vé + Status */}
+                <div className="space-y-2.5">
+                  {/* Top: Mã vé + Nguồn video nhẹ + Status */}
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <Link
-                      href={`/curator/reports/${rawId}`}
-                      className="font-mono text-xs font-bold text-[#5B8267] dark:text-[#84b291] hover:underline"
-                    >
-                      {ticketCode}
-                    </Link>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Link
+                        href={`/curator/reports/${rawId}`}
+                        className="font-mono text-xs font-bold text-[#5B8267] dark:text-[#84b291] hover:underline shrink-0"
+                      >
+                        {ticketCode}
+                      </Link>
+                      {sourceBadge && (
+                        <>
+                          <span className="text-slate-300 dark:text-slate-700 text-[10px]">
+                            •
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                            {sourceBadge.label}
+                          </span>
+                        </>
+                      )}
+                    </div>
                     <CuratorReportStatusBadge status={report.status} size="sm" />
                   </div>
 
-                  {/* Tags: Đối tượng + Loại lỗi + Nguồn video + OOV */}
+                  {/* Tags cốt lõi: Đối tượng + Loại lỗi (tối giản tối đa 2 nhãn chính) */}
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
                       <TargetIcon className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
@@ -208,27 +313,39 @@ export function CuratorReportBoard({
                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900">
                       {categoryLabel}
                     </span>
-                    {sourceBadge && (
-                      <span
-                        className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-md ${sourceBadge.className}`}
-                      >
-                        {sourceBadge.label}
-                      </span>
-                    )}
-                    {isOov && report.selectedOovText && (
+                    {showOovChip && (
                       <span className="font-japanese text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#3f5e48] dark:text-[#98c6a6] border border-[#5B8267]/25">
                         「{report.selectedOovText}」
-                        {report.startCharIndex != null && report.endCharIndex != null
-                          ? ` [${report.startCharIndex}–${report.endCharIndex}]`
-                          : ""}
                       </span>
                     )}
                   </div>
 
-                  {/* Nội dung mục tiêu đầy đủ */}
-                  <p className="text-xs sm:text-[13px] font-bold text-[#2D3436] dark:text-slate-100 leading-relaxed break-words">
-                    {report.targetTitle || `Mục tiêu: ${report.targetId || rawId}`}
-                  </p>
+                  {/* Ngữ cảnh mục tiêu 2 tầng: Nội dung chính (tối đa 2 dòng) + Nguồn phụ (1 dòng mờ) */}
+                  <div className="space-y-1">
+                    <p
+                      title={display.headline}
+                      className={`text-[13px] font-bold text-[#2D3436] dark:text-slate-100 leading-snug line-clamp-2 break-words ${
+                        display.isJapanese ? "font-japanese" : ""
+                      }`}
+                    >
+                      {showInlineHighlight
+                        ? renderHighlightedSentence(
+                            display.headline,
+                            display.highlightText,
+                            isOov ? report.startCharIndex : null,
+                            isOov ? report.endCharIndex : null
+                          )
+                        : display.headline}
+                    </p>
+                    {display.subline && (
+                      <p
+                        title={display.subline}
+                        className="text-[11px] text-slate-500 dark:text-slate-400 truncate"
+                      >
+                        {display.subline}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 {/* Footer hành động gắn đáy */}
@@ -293,6 +410,13 @@ export function CuratorReportBoard({
                     report.status === "Resolved" || report.status === "Dismissed";
                   const sourceBadge = formatVideoSourceBadge(report.videoSourceType);
                   const isOov = report.category === "Oov";
+                  const display = getCuratorReportDisplay(report, rawId);
+                  const showInlineHighlight = Boolean(
+                    display.highlightText && display.isJapanese
+                  );
+                  const showOovChip = Boolean(
+                    isOov && report.selectedOovText && !showInlineHighlight
+                  );
 
                   return (
                     <tr
@@ -308,28 +432,46 @@ export function CuratorReportBoard({
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-4 align-top space-y-1 max-w-[380px]">
+                      <td className="py-3.5 px-4 align-top space-y-1 max-w-[400px]">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                             <TargetIcon className="w-3 h-3 shrink-0" />
                             <span>{targetInfo.label}</span>
                           </span>
                           {sourceBadge && (
-                            <span
-                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${sourceBadge.className}`}
-                            >
-                              {sourceBadge.label}
+                            <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                              • {sourceBadge.label}
                             </span>
                           )}
-                          {isOov && report.selectedOovText && (
+                          {showOovChip && (
                             <span className="font-japanese text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#3f5e48] dark:text-[#98c6a6] border border-[#5B8267]/25">
                               「{report.selectedOovText}」
                             </span>
                           )}
                         </div>
-                        <p className="font-bold text-[#2D3436] dark:text-slate-100 leading-snug break-words">
-                          {report.targetTitle || `Mục tiêu: ${report.targetId || rawId}`}
+                        <p
+                          title={display.headline}
+                          className={`font-bold text-[#2D3436] dark:text-slate-100 leading-snug line-clamp-2 break-words ${
+                            display.isJapanese ? "font-japanese" : ""
+                          }`}
+                        >
+                          {showInlineHighlight
+                            ? renderHighlightedSentence(
+                                display.headline,
+                                display.highlightText,
+                                isOov ? report.startCharIndex : null,
+                                isOov ? report.endCharIndex : null
+                              )
+                            : display.headline}
                         </p>
+                        {display.subline && (
+                          <p
+                            title={display.subline}
+                            className="text-[11px] text-slate-500 dark:text-slate-400 truncate"
+                          >
+                            {display.subline}
+                          </p>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap align-top">

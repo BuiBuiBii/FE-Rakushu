@@ -327,6 +327,10 @@ export const curationApi = {
         endCharIndex: item.endCharIndex ?? null,
         selectedOovText: item.selectedOovText ?? null,
         videoSourceType: item.videoSourceType ?? null,
+        targetHeadline: item.targetHeadline ?? null,
+        targetSubline: item.targetSubline ?? null,
+        targetHighlightText: item.targetHighlightText ?? null,
+        isHeadlineJapanese: Boolean(item.isHeadlineJapanese),
       };
     });
 
