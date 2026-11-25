@@ -557,13 +557,13 @@ export function ContextualPanel({
       {/* 2. Tab Content Areas */}
       <div className="flex-1 min-h-0 flex flex-col">
         {/* TAB 1: GIẢI THÍCH & GHI CHÚ (Tra cứu tức thì) */}
-        {activeTab === "notes" && (
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs text-slate-700 dark:text-slate-300">
-            {!currentToken ? (
-              <div className="p-8 text-center bg-slate-50 dark:bg-[#16202c] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 space-y-2.5">
-                <div className="w-10 h-10 rounded-xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center mx-auto">
-                  <BookOpen className="w-5 h-5" />
-                </div>
+                {activeTab === "notes" && (
+                  <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs text-slate-700 dark:text-slate-300">
+                    {!currentToken ? (
+                      <div className="p-8 text-center bg-slate-50 dark:bg-[#16202c] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 space-y-2.5">
+                        <div className="w-10 h-10 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center mx-auto">
+                          <BookOpen className="w-5 h-5" />
+                        </div>
                 <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">Tra cứu từ vựng &amp; Ngữ pháp</h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
                   Nhấp vào bất kỳ từ vựng hoặc đơn vị học tập nào trên câu phụ đề bên dưới video để tra cứu ý nghĩa chi tiết và lưu Flashcard SRS.
@@ -575,7 +575,7 @@ export function ContextualPanel({
                 {/* Header Card: Tag đang chọn */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] bg-[#5B8267]/10 px-2 py-0.5 rounded-md border border-[#5B8267]/30 inline-block">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#b5dec0] bg-[#5B8267]/10 dark:bg-[#5B8267]/25 px-2 py-0.5 rounded-md border border-[#5B8267]/30 dark:border-[#7da78c]/50 inline-block">
                       {currentToken.collection || "Từ vựng / Thuật ngữ"}
                     </span>
                     {currentToken.jlpt && (
@@ -594,7 +594,7 @@ export function ContextualPanel({
                 {/* Kanji & Furigana chuẩn Noto Sans JP */}
                 <div className="pt-0.5">
                   {currentToken.furigana && (
-                    <p className="font-japanese text-xs text-[#5B8267] font-semibold leading-none mb-1">
+                    <p className="font-japanese text-xs text-[#5B8267] dark:text-[#a3c4ad] font-semibold leading-none mb-1">
                       {currentToken.furigana}
                     </p>
                   )}
@@ -768,7 +768,7 @@ export function ContextualPanel({
                           <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                             {lu.collection}
                           </span>
-                          <span className="text-[9px] text-[#5B8267] font-semibold flex items-center gap-0.5 group-hover:underline">
+                          <span className="text-[9px] text-[#5B8267] dark:text-[#a3c4ad] font-semibold flex items-center gap-0.5 group-hover:underline">
                             <span>Chi tiết</span>
                             <span>→</span>
                           </span>
@@ -1316,7 +1316,7 @@ export function ContextualPanel({
                                 );
                                 handleTabChange("notes");
                               }}
-                              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 hover:bg-[#5B8267]/20 dark:hover:bg-[#5B8267]/35 transition-colors cursor-pointer"
                               title={`Xem chi tiết Đơn vị học tập: ${lu.expression} (${lu.meaning})`}
                             >
                               <span className="font-japanese font-bold">{lu.expression}</span>

@@ -245,7 +245,7 @@ export default function ShadowingAttemptDetailPage() {
     Resolved: {
       label: "Đã hoàn tất chấm lại",
       className:
-        "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+        "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50",
     },
     Dismissed: {
       label: "Yêu cầu chấm lại đã bị từ chối",
@@ -276,7 +276,7 @@ export default function ShadowingAttemptDetailPage() {
         <div className="space-y-3">
           <Link
             href="/analytics/shadowing"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-500 hover:text-[#5B8267] dark:hover:text-emerald-400 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#a3c4ad] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Quay lại Phân tích & Lịch sử Shadowing</span>
@@ -285,7 +285,7 @@ export default function ShadowingAttemptDetailPage() {
           <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
             <div className="space-y-2 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#5B8267]/12 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50">
                   <Mic className="w-3.5 h-3.5" />
                   <span>Vai: {data.roleName}</span>
                 </span>
@@ -296,7 +296,7 @@ export default function ShadowingAttemptDetailPage() {
                       "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border",
                       isCurator
                         ? "bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/25"
-                        : "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
+                        : "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50"
                     )}
                   >
                     {isCurator ? (
@@ -365,7 +365,7 @@ export default function ShadowingAttemptDetailPage() {
                 <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                   Tổng điểm
                 </p>
-                <p className="text-xl font-extrabold text-[#5B8267] dark:text-emerald-400 mt-0.5">
+                <p className="text-xl font-extrabold text-[#5B8267] dark:text-[#a3c4ad] mt-0.5">
                   {overallScore !== null ? `${overallScore.toFixed(1)}đ` : "—"}
                 </p>
               </div>
@@ -424,8 +424,8 @@ export default function ShadowingAttemptDetailPage() {
           )}
 
           {activeAssessment?.overallFeedback && (
-            <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/60 p-4 flex items-start gap-2.5">
-              <MessageSquareText className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div className="rounded-xl bg-[#f3f7f4] dark:bg-[#5B8267]/20 border border-[#c7dccd] dark:border-[#7da78c]/45 p-4 flex items-start gap-2.5">
+              <MessageSquareText className="w-4 h-4 text-[#5B8267] dark:text-[#a3c4ad] shrink-0 mt-0.5" />
               <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200">
                 <strong className="font-bold block mb-0.5">Nhận xét tổng thể:</strong>
                 <p>{activeAssessment.overallFeedback}</p>
@@ -481,7 +481,7 @@ export default function ShadowingAttemptDetailPage() {
                       className={cn(
                         "w-full text-left p-3 rounded-xl border transition-all cursor-pointer space-y-1.5",
                         isSelected
-                          ? "bg-[#5B8267]/8 dark:bg-emerald-950/30 border-[#5B8267] shadow-2xs"
+                          ? "bg-[#5B8267]/8 dark:bg-[#5B8267]/25 border-[#5B8267] dark:border-[#7da78c] shadow-2xs"
                           : "bg-slate-50/70 dark:bg-slate-900/50 border-slate-200/70 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
                       )}
                     >
@@ -498,7 +498,7 @@ export default function ShadowingAttemptDetailPage() {
                             className={cn(
                               "px-2 py-0.5 rounded font-bold tabular-nums",
                               lineOverall >= 80
-                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/30 text-[#395342] dark:text-[#b5dec0]"
                                 : lineOverall >= 60
                                 ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
                                 : "bg-rose-500/15 text-rose-700 dark:text-rose-400"
@@ -532,7 +532,7 @@ export default function ShadowingAttemptDetailPage() {
               <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-5">
                 <div className="space-y-2 pb-4 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#a3c4ad]">
                       Phân tích chi tiết từng câu
                     </span>
                     <div className="flex items-center gap-3 text-xs tabular-nums">
@@ -696,7 +696,7 @@ export default function ShadowingAttemptDetailPage() {
                           className={cn(
                             "px-3 py-1.5 rounded-xl border flex flex-col items-center gap-0.5",
                             w.status === "good"
-                              ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300"
+                              ? "bg-[#f3f7f4] dark:bg-[#5B8267]/25 border-[#c7dccd] dark:border-[#7da78c]/55 text-[#395342] dark:text-[#b5dec0]"
                               : w.status === "warning"
                               ? "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/70 text-amber-700 dark:text-amber-300"
                               : "bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300"

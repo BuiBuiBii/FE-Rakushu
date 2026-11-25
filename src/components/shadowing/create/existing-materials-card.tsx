@@ -290,7 +290,7 @@ export function ExistingMaterialsCard({
                         className={cn(
                           "px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all inline-flex items-center gap-1 shadow-2xs shrink-0",
                           isSelected
-                            ? "bg-emerald-600 text-white"
+                            ? "bg-[#5B8267] text-white ring-1 ring-[#a3c4ad]/45"
                             : "bg-[#5B8267] hover:bg-[#476952] text-white"
                         )}
                       >

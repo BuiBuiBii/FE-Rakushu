@@ -2803,7 +2803,7 @@ function SrsQuizContent() {
               className={cn(
                 "text-[11px] font-bold flex items-center gap-1.5 uppercase tracking-wider",
                 isActiveAttempt
-                  ? "text-emerald-800 dark:text-emerald-300"
+                  ? "text-[#395342] dark:text-[#b5dec0]"
                   : "text-amber-800 dark:text-amber-300"
               )}
             >
@@ -2813,7 +2813,7 @@ function SrsQuizContent() {
               className={cn(
                 "text-xs leading-relaxed font-medium",
                 isActiveAttempt
-                  ? "text-emerald-900/90 dark:text-emerald-200"
+                  ? "text-[#27372e]/90 dark:text-[#c7dccd]"
                   : "text-amber-900/90 dark:text-amber-200"
               )}
             >
@@ -3016,7 +3016,7 @@ function SrsQuizContent() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45">
                       {progressPercent}%
                     </span>
                   </div>
@@ -3060,7 +3060,7 @@ function SrsQuizContent() {
                             : isSkipped
                             ? "border border-dashed border-amber-300 dark:border-amber-700/60 bg-amber-50/40 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100/50 dark:hover:bg-amber-900/30"
                             : isAnswered
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+                            ? "bg-[#f3f7f4] text-[#395342] border-[#a3c4ad] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/55 hover:bg-[#e2ede5] dark:hover:bg-[#5B8267]/35"
                             : "bg-slate-50 text-slate-600 border border-slate-200/80 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300"
                         )}
                       >
@@ -3077,7 +3077,7 @@ function SrsQuizContent() {
                     <span>Đang làm</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-md bg-emerald-500" />
+                    <span className="w-2.5 h-2.5 rounded-md bg-[#7da78c]" />
                     <span>Đã chọn</span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -3132,7 +3132,7 @@ function SrsQuizContent() {
                       Từ vựng đang chờ biên soạn
                     </span>
                   ) : currentAnswer ? (
-                    <span className="text-[#5B8267] dark:text-emerald-400 font-bold inline-flex items-center gap-1.5 justify-center">
+                    <span className="text-[#5B8267] dark:text-[#b5dec0] font-bold inline-flex items-center gap-1.5 justify-center">
                       <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse shrink-0" />
                       Đã chọn đáp án (Nhấn Enter để tiếp tục)
                     </span>
@@ -3494,7 +3494,7 @@ function SrsQuizContent() {
             "!inline-flex !items-center !gap-2 !px-5 !py-2.5 !rounded-full !text-sm !font-bold !font-sans !shadow-2xl !backdrop-blur-md !border !bg-white/98 !text-slate-800 !border-slate-200/90 dark:!bg-[#151f28]/98 dark:!text-slate-100 dark:!border-slate-700/90 dark:!shadow-black/70",
           success: {
             className:
-              "!border-2 !border-[#5B8267] dark:!border-emerald-500/80 !shadow-emerald-500/15 dark:!shadow-emerald-950/40",
+              "!border-2 !border-[#5B8267] dark:!border-[#7da78c]/85 !shadow-[#5B8267]/20 dark:!shadow-[#27372e]/60",
             iconTheme: {
               primary: "#5B8267",
               secondary: "#ffffff",

@@ -167,7 +167,7 @@ function SrsHistoryStatusDropdown({
                 }}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
                   isSelected
-                    ? "bg-[#5B8267]/10 text-[#476852] dark:text-emerald-300 font-extrabold"
+                    ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#476852] dark:text-[#b5dec0] font-extrabold"
                     : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
@@ -176,7 +176,7 @@ function SrsHistoryStatusDropdown({
                     <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
                   )}
                   {f.id === "Completed" && (
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                    <span className="w-2 h-2 rounded-full bg-[#5B8267] dark:bg-[#a3c4ad] shrink-0" />
                   )}
                   {f.id === "Expired" && (
                     <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
@@ -249,9 +249,9 @@ function getStatusBadge(status?: SrsSessionStatus | string | null) {
       return {
         label: "Hoàn thành",
         className:
-          "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70",
+          "bg-[#f3f7f4] text-[#395342] border-[#c7dccd] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/55",
         cardClassName:
-          "border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/15 dark:bg-emerald-950/10 hover:border-emerald-400 dark:hover:border-emerald-700",
+          "border-[#c7dccd]/90 dark:border-[#7da78c]/45 bg-[#f3f7f4]/25 dark:bg-[#5B8267]/10 hover:border-[#7da78c] dark:hover:border-[#a3c4ad]/70",
         icon: <CheckCircle2 className="w-3 h-3" />,
       };
     case "InProgress":
@@ -322,7 +322,7 @@ function getQuizModeBadge(mode?: string | null) {
     shortLabel: "Kiểm tra",
     description: "Tính điểm & cập nhật SM-2",
     className:
-      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70",
+      "bg-[#f3f7f4] text-[#395342] border-[#c7dccd] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/55",
   };
 }
 
@@ -2178,7 +2178,7 @@ function SrsHistoryPageContent() {
                   {activePagination && !isLoading && (
                     <span className="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300">
                       Tổng:{" "}
-                      <span className="text-[#5B8267] dark:text-emerald-400 font-black">
+                      <span className="text-[#5B8267] dark:text-[#b5dec0] font-black">
                         {displayTotalCount}
                       </span>{" "}
                       {activeTab === "quiz" ? "lượt Quiz" : "phiên Flashcard"}
@@ -2375,7 +2375,7 @@ function SrsHistoryPageContent() {
                           )}
                         </div>
 
-                        <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
+                        <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-[#b5dec0] leading-none shrink-0">
                           {item.score != null ? Math.round(item.score) : progressPct}%
                         </span>
                       </div>
@@ -2448,7 +2448,7 @@ function SrsHistoryPageContent() {
                             className={
                               isCompleted
                                 ? "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white transition-colors cursor-pointer shrink-0"
-                                : "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B8267]/50 hover:text-[#5B8267] dark:hover:text-emerald-400 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+                                : "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B8267]/50 hover:text-[#5B8267] dark:hover:text-[#b5dec0] text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
                             }
                           >
                             <Eye className="w-3 h-3" />
@@ -2511,7 +2511,7 @@ function SrsHistoryPageContent() {
                         </span>
                       </div>
 
-                      <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
+                      <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-[#b5dec0] leading-none shrink-0">
                         {progressPct}%
                       </span>
                     </div>
@@ -2577,7 +2577,7 @@ function SrsHistoryPageContent() {
                           className={
                             isCompleted
                               ? "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white transition-colors cursor-pointer shrink-0"
-                              : "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B8267]/50 hover:text-[#5B8267] dark:hover:text-emerald-400 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+                              : "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B8267]/50 hover:text-[#5B8267] dark:hover:text-[#b5dec0] text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
                           }
                         >
                           <Eye className="w-3 h-3" />
@@ -2616,7 +2616,7 @@ function SrsHistoryPageContent() {
             {/* Modal Header */}
             <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center">
                   {detailKind === "quiz" ? (
                     <Trophy className="w-4 h-4" />
                   ) : (
@@ -2743,7 +2743,7 @@ function SrsHistoryPageContent() {
                           <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             Điểm số
                           </p>
-                          <p className="text-lg sm:text-xl font-black text-[#5B8267] dark:text-emerald-400">
+                          <p className="text-lg sm:text-xl font-black text-[#5B8267] dark:text-[#b5dec0]">
                             {Math.round(quizDetail.score)}%
                           </p>
                         </div>
@@ -2773,7 +2773,7 @@ function SrsHistoryPageContent() {
                                 Không khả dụng
                               </span>
                             ) : quizDetail.isEvaluated ? (
-                              <span className="text-emerald-600 dark:text-emerald-400">
+                              <span className="text-[#5B8267] dark:text-[#b5dec0]">
                                 Đã hoàn tất
                               </span>
                             ) : quizEvalTimedOut ? (
@@ -2825,7 +2825,7 @@ function SrsHistoryPageContent() {
                           const cardBorderClass = ans.isUnanswered
                             ? "border-slate-200/90 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40"
                             : ans.isCorrect
-                            ? "border-emerald-200/90 bg-emerald-50/40 dark:border-emerald-900/50 dark:bg-emerald-950/15"
+                            ? "border-[#c7dccd] bg-[#f3f7f4]/50 dark:border-[#7da78c]/50 dark:bg-[#5B8267]/15"
                             : "border-rose-200/90 bg-rose-50/40 dark:border-rose-900/50 dark:bg-rose-950/15";
 
                           return (
@@ -2863,7 +2863,7 @@ function SrsHistoryPageContent() {
                                         <Link
                                           href={detailHref}
                                           onClick={pauseAllModalMedia}
-                                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:text-emerald-400 dark:hover:text-white border border-[#5B8267]/30 transition-all cursor-pointer shadow-2xs"
+                                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:text-[#b5dec0] dark:hover:text-white border border-[#5B8267]/30 dark:border-[#7da78c]/50 transition-all cursor-pointer shadow-2xs"
                                           title="Xem biểu đồ và lịch sử ghi nhớ của từ vựng này"
                                         >
                                           <Activity className="w-3 h-3" />
@@ -2882,7 +2882,7 @@ function SrsHistoryPageContent() {
                                     Chưa trả lời
                                   </span>
                                 ) : ans.isCorrect ? (
-                                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                                  <CheckCircle2 className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                                 ) : (
                                   <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
                                 )}
@@ -2907,7 +2907,7 @@ function SrsHistoryPageContent() {
                                         "bg-white/80 dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300";
                                       if (isCorrectOption) {
                                         choiceStyle =
-                                          "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 font-bold";
+                                          "bg-[#f3f7f4] dark:bg-[#5B8267]/25 border-[#5B8267] dark:border-[#7da78c] text-[#27372e] dark:text-[#e2ede5] font-bold";
                                       } else if (isUserChoice && !ans.isCorrect) {
                                         choiceStyle =
                                           "bg-rose-50 dark:bg-rose-950/40 border-rose-400 dark:border-rose-700 text-rose-800 dark:text-rose-200 font-bold";
@@ -2928,7 +2928,7 @@ function SrsHistoryPageContent() {
                                               </span>
                                             )}
                                             {isCorrectOption && (
-                                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                              <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
                                             )}
                                           </div>
                                         </div>
@@ -2961,7 +2961,7 @@ function SrsHistoryPageContent() {
                                       <span className="text-slate-500 block text-[11px]">
                                         Đáp án chuẩn:
                                       </span>
-                                      <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                                      <span className="font-bold text-[#395342] dark:text-[#b5dec0]">
                                         {resolveChoiceLabel(
                                           ans.correctAnswer,
                                           ans.choices
@@ -2979,8 +2979,8 @@ function SrsHistoryPageContent() {
                                 </p>
                               )}
                               {ans.feedback && (
-                                <div className="text-xs text-slate-800 dark:text-slate-200 bg-[#5B8267]/10 dark:bg-emerald-950/40 border border-[#5B8267]/20 rounded-xl px-3.5 py-2.5 space-y-1">
-                                  <span className="font-bold text-[#5B8267] dark:text-emerald-400 block">
+                                <div className="text-xs text-slate-800 dark:text-slate-200 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 dark:border-[#7da78c]/45 rounded-xl px-3.5 py-2.5 space-y-1">
+                                  <span className="font-bold text-[#5B8267] dark:text-[#b5dec0] block">
                                     Nhận xét của hệ thống:
                                   </span>
                                   <p className="leading-relaxed">{ans.feedback}</p>
@@ -3094,7 +3094,7 @@ function SrsHistoryPageContent() {
                                     <Link
                                       href={detailHref}
                                       onClick={pauseAllModalMedia}
-                                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:text-emerald-400 dark:hover:text-white border border-[#5B8267]/30 transition-all cursor-pointer shadow-2xs"
+                                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:text-[#b5dec0] dark:hover:text-white border border-[#5B8267]/30 dark:border-[#7da78c]/50 transition-all cursor-pointer shadow-2xs"
                                       title="Xem biểu đồ và lịch sử ghi nhớ của từ vựng này"
                                     >
                                       <Activity className="w-3 h-3" />
@@ -3225,11 +3225,11 @@ function SrsHistoryPageContent() {
                       {completedItems > 0 && (
                         <>
                           <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                            <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 p-2 sm:p-3">
-                              <p className="text-[10px] sm:text-[11px] font-bold text-emerald-700 dark:text-emerald-300 truncate">
+                            <div className="rounded-2xl bg-[#f3f7f4]/80 dark:bg-[#5B8267]/20 border border-[#c7dccd] dark:border-[#7da78c]/50 p-2 sm:p-3">
+                              <p className="text-[10px] sm:text-[11px] font-bold text-[#395342] dark:text-[#b5dec0] truncate">
                                 Nhớ dễ (Easy)
                               </p>
-                              <p className="text-lg sm:text-xl font-black text-emerald-700 dark:text-emerald-300">
+                              <p className="text-lg sm:text-xl font-black text-[#395342] dark:text-[#b5dec0]">
                                 {easyCount}
                               </p>
                             </div>
@@ -3255,7 +3255,7 @@ function SrsHistoryPageContent() {
                             <div className="w-full h-2.5 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex">
                               {easyCount > 0 && (
                                 <div
-                                  className="h-full bg-emerald-500 transition-all"
+                                  className="h-full bg-[#5B8267] transition-all"
                                   style={{
                                     width: `${(easyCount / totalRated) * 100}%`,
                                   }}
@@ -3282,7 +3282,7 @@ function SrsHistoryPageContent() {
                               )}
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                              <span className="text-emerald-700 dark:text-emerald-300">
+                              <span className="text-[#395342] dark:text-[#b5dec0]">
                                 Dễ: {easyPct}%
                               </span>
                               <span className="text-amber-700 dark:text-amber-300">
@@ -3309,7 +3309,7 @@ function SrsHistoryPageContent() {
                               <>
                                 <div className="space-y-0.5">
                                   <div className="flex items-baseline gap-2">
-                                    <span className="text-base font-black text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                                    <span className="text-base font-black text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors">
                                       {card.expression || "--"}
                                     </span>
                                     {card.reading && (

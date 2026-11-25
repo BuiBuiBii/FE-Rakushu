@@ -81,7 +81,7 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
           {/* Vocabulary stats badge on top-right of thumbnail */}
           {video.knownWordsCount !== undefined && video.newWordsCount !== undefined && (
             <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
-              <span className="px-2 py-0.5 rounded-md bg-emerald-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
+              <span className="px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs ring-1 ring-[#a3c4ad]/40">
                 {video.knownWordsCount} từ đã biết
               </span>
               <span className="px-2 py-0.5 rounded-md bg-sky-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">

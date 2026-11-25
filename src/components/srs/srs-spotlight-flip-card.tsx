@@ -187,7 +187,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
           className={cn(
             "relative w-full h-full min-w-0 rounded-2xl border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer shadow-2xs hover:shadow-md group overflow-hidden select-none",
             isSelected
-              ? "!border-[#5B8267] dark:!border-emerald-500 bg-[#5B8267]/5 dark:bg-emerald-950/20 shadow-xs"
+              ? "!border-[#5B8267] dark:!border-[#7da78c] bg-[#5B8267]/5 dark:bg-[#5B8267]/20 shadow-xs"
               : borderTheme,
             isFlipped ? "pointer-events-none" : "pointer-events-auto"
           )}
@@ -203,7 +203,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
               className={cn(
                 "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border transition-all cursor-pointer group/chk",
                 isSelected
-                  ? "bg-[#5B8267]/15 border-[#5B8267]/60 text-[#5B8267] dark:text-emerald-400 font-bold shadow-2xs"
+                  ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 border-[#5B8267]/60 dark:border-[#7da78c]/65 text-[#5B8267] dark:text-[#b5dec0] font-bold shadow-2xs"
                   : "bg-white/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-[#5B8267]"
               )}
               title={isSelected ? "Bỏ chọn từ này" : "Bấm vào ô này để chọn ôn từ vựng"}
@@ -226,7 +226,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
             <div className="flex items-center gap-1 shrink-0">
               {typeof item.recentEncounterCount === "number" && item.recentEncounterCount > 0 && (
                 <span
-                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50 whitespace-nowrap shrink-0"
                   title={
                     item.recentEncounterCount >= 3
                       ? `Đã nghe ${item.recentEncounterCount} lần trong video 7 ngày qua — Hệ thống tự động củng cố/dời lịch ôn SRS`
@@ -245,7 +245,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="space-y-0.5">
                 {showReading && (
-                  <p className="text-xs font-semibold font-japanese text-[#5B8267] dark:text-emerald-400 truncate">
+                  <p className="text-xs font-semibold font-japanese text-[#5B8267] dark:text-[#a3c4ad] truncate">
                     {item.reading}
                   </p>
                 )}
@@ -268,7 +268,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                         window.speechSynthesis.speak(u);
                       }
                     }}
-                    className="w-7 h-7 rounded-lg bg-[#5B8267]/12 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-emerald-500/20 dark:text-emerald-400 dark:hover:bg-emerald-600 dark:hover:text-white flex items-center justify-center transition-all shrink-0 cursor-pointer"
+                    className="w-7 h-7 rounded-lg bg-[#5B8267]/12 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:ring-1 dark:ring-[#7da78c]/45 dark:hover:bg-[#5B8267] dark:hover:text-white flex items-center justify-center transition-all shrink-0 cursor-pointer"
                     title="Nghe phát âm"
                   >
                     <Volume2 className="w-3.5 h-3.5" />
@@ -332,7 +332,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
           <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
             <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
               <span
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#5B8267]/10 dark:bg-emerald-500/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 whitespace-nowrap shrink-0"
                 title={`Số lần làm đúng liên tiếp: ${item.sm2State?.repetitions ?? 0} • Số lần làm sai: ${item.sm2State?.lapses ?? 0}`}
               >
                 <span>Đúng liên tiếp: {item.sm2State?.repetitions ?? 0}</span>
@@ -345,7 +345,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
               <button
                 type="button"
                 onClick={handleFlipToChart}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/40 text-[10.5px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] border border-[#5B8267]/40 dark:border-[#7da78c]/50 text-[10.5px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
                 title="Lật thẻ xem biểu đồ tiến trình ghi nhớ"
               >
                 <TrendingUp className="w-3 h-3" />
@@ -377,14 +377,14 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
             transform: "rotateY(180deg)",
           }}
           className={cn(
-            "absolute inset-0 w-full h-full min-w-0 rounded-2xl border-2 border-[#5B8267]/50 dark:border-emerald-700/80 bg-white dark:bg-slate-900 p-3 flex flex-col justify-between gap-2 overflow-hidden shadow-sm cursor-pointer select-none",
+            "absolute inset-0 w-full h-full min-w-0 rounded-2xl border-2 border-[#5B8267]/50 dark:border-[#7da78c]/65 bg-white dark:bg-slate-900 p-3 flex flex-col justify-between gap-2 overflow-hidden shadow-sm cursor-pointer select-none",
             isFlipped ? "pointer-events-auto" : "pointer-events-none"
           )}
         >
           {/* Header mặt sau: Từ vựng + 3 tab metric + Nút Chi tiết */}
           <div className="flex items-center justify-between gap-1.5 shrink-0 flex-wrap">
             <div className="flex items-center gap-1.5 min-w-0">
-              <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center shrink-0">
                 <TrendingUp className="w-3.5 h-3.5" />
               </div>
               <span
@@ -406,7 +406,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                   className={cn(
                     "px-2 py-0.5 rounded-md transition-all cursor-pointer",
                     chartMetric === "interval"
-                      ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
+                      ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-[#a3c4ad] shadow-2xs font-extrabold"
                       : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                   )}
                   title="Khoảng cách ôn (ngày)"
@@ -419,7 +419,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                   className={cn(
                     "px-2 py-0.5 rounded-md transition-all cursor-pointer",
                     chartMetric === "quality"
-                      ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
+                      ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-[#a3c4ad] shadow-2xs font-extrabold"
                       : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                   )}
                   title="Đánh giá chất lượng"
@@ -432,7 +432,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                   className={cn(
                     "px-2 py-0.5 rounded-md transition-all cursor-pointer",
                     chartMetric === "repetition"
-                      ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-2xs font-extrabold"
+                      ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-[#a3c4ad] shadow-2xs font-extrabold"
                       : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                   )}
                   title="Độ nhớ liên tiếp"

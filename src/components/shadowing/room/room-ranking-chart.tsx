@@ -251,7 +251,7 @@ export function RoomRankingChart({
       </div>
 
       {isPlayingGroupVideo && playbackText && (
-        <div className="px-4 py-2 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border-b border-[#5B8267]/20 flex items-center justify-between gap-2 text-xs text-[#476952] dark:text-emerald-300 font-medium">
+        <div className="px-4 py-2 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border-b border-[#5B8267]/20 dark:border-[#7da78c]/45 flex items-center justify-between gap-2 text-xs text-[#476952] dark:text-[#b5dec0] font-medium">
           <span className="truncate">Đang phát bản nhóm: {playbackText}</span>
         </div>
       )}

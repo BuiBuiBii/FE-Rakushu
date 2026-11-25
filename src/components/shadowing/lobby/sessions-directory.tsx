@@ -136,7 +136,7 @@ export function SessionsDirectory({
               "w-9 h-9 rounded-xl flex items-center justify-center shrink-0",
               isPublic
                 ? "bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400"
-                : "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400"
+                : "bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad]"
             )}
           >
             {isPublic ? (
@@ -299,7 +299,7 @@ export function SessionsDirectory({
 
             const badgeStyles = {
               success:
-                "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+                "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50",
               warning:
                 "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
               danger:
@@ -327,7 +327,7 @@ export function SessionsDirectory({
                 {/* Col 1: Session Title, Visibility Badge, Video, Material & Schedule */}
                 <div className="md:col-span-4 min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors truncate max-w-full">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors truncate max-w-full">
                       {session.title || "Phòng luyện nói"}
                     </h3>
 
@@ -377,7 +377,7 @@ export function SessionsDirectory({
 
                 {/* Col 2: Host */}
                 <div className="md:col-span-2 flex items-center gap-2 min-w-0">
-                  <span className="w-7 h-7 rounded-full bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-emerald-300 text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-full bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] text-[11px] font-bold flex items-center justify-center shrink-0">
                     {getUserInitials(session.host?.fullName)}
                   </span>
                   <div className="min-w-0">
@@ -385,7 +385,7 @@ export function SessionsDirectory({
                       {session.host?.fullName || "Ẩn danh"}
                     </p>
                     {isHost && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#5B8267] dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#5B8267] dark:text-[#a3c4ad]">
                         <ShieldCheck className="w-3 h-3 shrink-0" />
                         <span>Chủ phòng</span>
                       </span>

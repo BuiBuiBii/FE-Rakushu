@@ -162,7 +162,7 @@ export function QuizQuestionCard({
       <div className="shrink-0 w-full p-3.5 sm:p-4 lg:px-6 pb-2.5 sm:pb-3 border-b border-slate-100 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs z-10">
         <div className="flex items-center justify-between gap-2.5 flex-wrap pr-10">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-[#5B8267]/15">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#b5dec0] bg-[#5B8267]/10 dark:bg-[#5B8267]/25 px-3 py-1 rounded-full border border-[#5B8267]/15 dark:border-[#7da78c]/45">
               {question.title}
             </span>
           </div>
@@ -232,7 +232,7 @@ export function QuizQuestionCard({
           <div className="space-y-2">
             {targetWord && (!isAudioDictation || isAnswered) ? (
               <div className="space-y-2">
-                <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+                <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#a3c4ad]">
                   {isTypeMeaning
                     ? "Hãy nhập ý nghĩa tiếng Việt của từ/ngữ pháp:"
                     : isTypeReading
@@ -315,7 +315,7 @@ export function QuizQuestionCard({
             if (isAnswered) {
               if (isCorrect) {
                 optionStyle =
-                  "border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold ring-2 ring-emerald-500/20";
+                  "border-[#5B8267] dark:border-[#7da78c] bg-[#f3f7f4]/80 dark:bg-[#5B8267]/25 text-[#27372e] dark:text-[#e2ede5] font-bold ring-2 ring-[#5B8267]/20 dark:ring-[#a3c4ad]/30";
               } else if (isSelected && !isCorrect) {
                 optionStyle =
                   "border-rose-400 bg-rose-50/80 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 ring-2 ring-rose-400/20";
@@ -325,7 +325,7 @@ export function QuizQuestionCard({
               }
             } else if (isSelected) {
               optionStyle =
-                "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-300 font-semibold ring-2 ring-[#5B8267]/20";
+                "border-[#5B8267] dark:border-[#7da78c] bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-semibold ring-2 ring-[#5B8267]/20 dark:ring-[#a3c4ad]/30";
             }
 
             return (
@@ -344,7 +344,7 @@ export function QuizQuestionCard({
                   className={cn(
                     "w-7 h-7 sm:w-7.5 sm:h-7.5 rounded-xl flex items-center justify-center text-xs sm:text-sm font-black shrink-0 transition-colors mt-0.5",
                     isAnswered && isCorrect
-                      ? "bg-emerald-500 text-white"
+                      ? "bg-[#5B8267] text-white"
                       : isAnswered && isSelected && !isCorrect
                       ? "bg-rose-500 text-white"
                       : isSelected
@@ -371,7 +371,7 @@ export function QuizQuestionCard({
                 {isAnswered && (
                   <div className="shrink-0 self-center">
                     {isCorrect ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                      <CheckCircle2 className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad]" />
                     ) : isSelected ? (
                       <XCircle className="w-5 h-5 text-rose-500" />
                     ) : null}

@@ -113,7 +113,7 @@ function ShadowingTooltip({
               "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border",
               isCurator
                 ? "bg-sky-50 dark:bg-sky-950/60 text-[#2E90D9] dark:text-sky-300 border-sky-200/70 dark:border-sky-800/60"
-                : "bg-emerald-50 dark:bg-emerald-950/60 text-[#476852] dark:text-emerald-300 border-[#5B8267]/25"
+                : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/45"
             )}
           >
             {isCurator ? (
@@ -228,8 +228,8 @@ export function ShadowingProgressCard({
         </div>
 
         <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800">
-          <div className="w-12 h-12 rounded-full bg-[#5B8267]/10 dark:bg-emerald-950/60 flex items-center justify-center mb-3.5">
-            <Mic className="w-5 h-5 text-[#5B8267] dark:text-emerald-400" />
+          <div className="w-12 h-12 rounded-full bg-[#5B8267]/10 dark:bg-[#5B8267]/25 flex items-center justify-center mb-3.5">
+            <Mic className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad]" />
           </div>
           <h3 className="text-sm font-bold text-[#2D3436] dark:text-slate-100">
             Chưa có phiên Shadowing nào được chấm điểm
@@ -292,7 +292,7 @@ export function ShadowingProgressCard({
                 Tổng thời gian luyện tập
               </span>
               <div className="mt-0.5">
-                <span className="font-extrabold text-base text-[#5B8267] dark:text-emerald-400">
+                <span className="font-extrabold text-base text-[#5B8267] dark:text-[#a3c4ad]">
                   {formatRecordedDuration(shadowing.totalRecordedSeconds)}
                 </span>
               </div>
@@ -535,7 +535,7 @@ export function ShadowingProgressCard({
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <Volume2 className="w-5 h-5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                  <Volume2 className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                   <h3 className="text-base font-bold text-[#2D3436] dark:text-slate-100">
                     Chi tiết phiên luyện nói
                   </h3>
@@ -565,14 +565,14 @@ export function ShadowingProgressCard({
               <div className="p-2 sm:p-2.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 flex flex-col justify-between gap-1.5 min-h-[58px]">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                     <span>Tổng điểm phát âm</span>
                   </span>
                   <span
                     className={cn(
                       "text-base sm:text-lg font-bold tabular-nums tracking-tight",
                       activeItem.overallScore >= 80
-                        ? "text-[#5B8267] dark:text-emerald-400"
+                        ? "text-[#5B8267] dark:text-[#a3c4ad]"
                         : "text-rose-600 dark:text-rose-400"
                     )}
                   >
@@ -590,7 +590,7 @@ export function ShadowingProgressCard({
                       style={{ width: `${Math.min(100, activeItem.overallScore)}%` }}
                     />
                   </div>
-                  <span className="text-[10.5px] font-semibold text-[#5B8267] dark:text-emerald-400 shrink-0">
+                  <span className="text-[10.5px] font-semibold text-[#5B8267] dark:text-[#a3c4ad] shrink-0">
                     {activeItem.overallScore >= 85
                       ? "Rất xuất sắc"
                       : activeItem.overallScore >= 75
@@ -624,7 +624,7 @@ export function ShadowingProgressCard({
                     className={cn(
                       "font-bold px-1.5 py-0.5 rounded text-[10px] tabular-nums",
                       pitchDelta >= 0
-                        ? "bg-emerald-100 dark:bg-emerald-950/60 text-[#476852] dark:text-emerald-300"
+                        ? "bg-[#e2ede5] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0]"
                         : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
                     )}
                   >
@@ -716,7 +716,7 @@ export function ShadowingProgressCard({
             className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-2 group shadow-xs shrink-0 mt-auto cursor-pointer"
           >
             <span>Xem thống kê chi tiết tiến độ Shadowing & Luyện phát âm</span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] group-hover:translate-x-0.5 transition-transform" />
           </Link>
         </section>
       )}

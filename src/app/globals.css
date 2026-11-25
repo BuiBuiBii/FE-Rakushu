@@ -269,17 +269,37 @@ html:not(.dark) :is(.curator-portal, .learner-portal, .admin-portal) a.bg-teal-6
   background-color: #4a6b54;
 }
 
-/* Dark mode: Đồng bộ tất cả nút chính (#5B8267 / teal-600) trong phân hệ Curator, Learner & Admin sang xanh ngọc đậm (emerald-600/700) */
-.dark :is(.curator-portal, .learner-portal, .admin-portal) button.bg-\[\#5B8267\],
-.dark :is(.curator-portal, .learner-portal, .admin-portal) a.bg-\[\#5B8267\],
-.dark :is(.curator-portal, .learner-portal, .admin-portal) button.bg-teal-600,
-.dark :is(.curator-portal, .learner-portal, .admin-portal) a.bg-teal-600 {
+/* Dark mode: Đồng bộ tất cả nút chính (#5B8267 / teal-600) trong phân hệ Curator & Admin sang xanh ngọc đậm (emerald-600/700) */
+.dark :is(.curator-portal, .admin-portal) button.bg-\[\#5B8267\],
+.dark :is(.curator-portal, .admin-portal) a.bg-\[\#5B8267\],
+.dark :is(.curator-portal, .admin-portal) button.bg-teal-600,
+.dark :is(.curator-portal, .admin-portal) a.bg-teal-600 {
   background-color: #059669;
 }
 
-.dark :is(.curator-portal, .learner-portal, .admin-portal) button.bg-\[\#5B8267\]:hover:not(:disabled),
-.dark :is(.curator-portal, .learner-portal, .admin-portal) a.bg-\[\#5B8267\]:hover,
-.dark :is(.curator-portal, .learner-portal, .admin-portal) button.bg-teal-600:hover:not(:disabled),
-.dark :is(.curator-portal, .learner-portal, .admin-portal) a.bg-teal-600:hover {
+.dark :is(.curator-portal, .admin-portal) button.bg-\[\#5B8267\]:hover:not(:disabled),
+.dark :is(.curator-portal, .admin-portal) a.bg-\[\#5B8267\]:hover,
+.dark :is(.curator-portal, .admin-portal) button.bg-teal-600:hover:not(:disabled),
+.dark :is(.curator-portal, .admin-portal) a.bg-teal-600:hover {
   background-color: #047857;
+}
+
+/* Dark mode (Learner): Dùng màu xanh rêu #5B8267 kèm viền sáng #a3c4ad tăng độ tương phản */
+.dark .learner-portal button.bg-\[\#5B8267\],
+.dark .learner-portal a.bg-\[\#5B8267\],
+.dark .learner-portal button.bg-emerald-600,
+.dark .learner-portal a.bg-emerald-600,
+.dark .learner-portal button.bg-teal-600,
+.dark .learner-portal a.bg-teal-600 {
+  background-color: #5b8267;
+  box-shadow: inset 0 0 0 1px rgba(163, 196, 173, 0.38), 0 4px 14px rgba(91, 130, 103, 0.25);
+}
+
+.dark .learner-portal button.bg-\[\#5B8267\]:hover:not(:disabled),
+.dark .learner-portal a.bg-\[\#5B8267\]:hover,
+.dark .learner-portal button.bg-emerald-600:hover:not(:disabled),
+.dark .learner-portal a.bg-emerald-600:hover,
+.dark .learner-portal button.bg-teal-600:hover:not(:disabled),
+.dark .learner-portal a.bg-teal-600:hover {
+  background-color: #6b9678;
 }

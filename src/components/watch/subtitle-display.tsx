@@ -137,8 +137,8 @@ export function SubtitleDisplay({
                       "inline-block font-japanese cursor-pointer focus:outline-none transition-all align-baseline mx-0 px-0.5",
                       "border-b-2 border-dashed",
                       isSelected
-                        ? "text-white border-[#5B8267] bg-[#5B8267]/25 rounded-xs"
-                        : "text-white border-emerald-400/90 hover:border-emerald-300 hover:bg-emerald-500/20 rounded-xs"
+                        ? "text-white border-[#7da78c] bg-[#5B8267]/30 rounded-xs"
+                        : "text-white border-[#7da78c]/90 hover:border-[#a3c4ad] hover:bg-[#5B8267]/25 rounded-xs"
                     )}
                   >
                     {hasRuby ? (
@@ -149,7 +149,7 @@ export function SubtitleDisplay({
                             "text-[10px] sm:text-[11px] font-medium font-japanese select-none leading-none pb-0.5",
                             isSelected
                               ? "text-[#c7dccd] font-semibold"
-                              : "text-emerald-300 font-semibold"
+                              : "text-[#a3c4ad] font-semibold"
                           )}
                         >
                           {displayFurigana}
@@ -175,8 +175,8 @@ export function SubtitleDisplay({
 
                       {/* 1. Header: Tag Collection/Type & Cấp độ JLPT */}
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#476852] dark:text-emerald-300 border border-[#5B8267]/25 flex items-center gap-1">
-                          <Sparkles className="w-2.5 h-2.5 text-[#5B8267]" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 flex items-center gap-1">
+                          <Sparkles className="w-2.5 h-2.5 text-[#5B8267] dark:text-[#a3c4ad]" />
                           <span>
                             {enrichedToken.collection ||
                               enrichedToken.type ||
@@ -198,7 +198,7 @@ export function SubtitleDisplay({
                           </span>
                           {enrichedToken.furigana &&
                             enrichedToken.furigana !== enrichedToken.kanji && (
-                              <span className="font-japanese text-xs font-semibold text-[#5B8267] dark:text-emerald-400">
+                              <span className="font-japanese text-xs font-semibold text-[#5B8267] dark:text-[#a3c4ad]">
                                 【{enrichedToken.furigana}】
                               </span>
                             )}
@@ -221,8 +221,8 @@ export function SubtitleDisplay({
                       </div>
 
                       {/* 3. Nghĩa tiếng Việt (Vietnamese Meaning) nổi bật */}
-                      <div className="p-2.5 rounded-xl bg-[#5B8267]/5 dark:bg-slate-800/60 border border-[#5B8267]/20 dark:border-slate-700 space-y-0.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 block">
+                      <div className="p-2.5 rounded-xl bg-[#5B8267]/5 dark:bg-slate-800/60 border border-[#5B8267]/20 dark:border-[#7da78c]/35 space-y-0.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#a3c4ad] block">
                           Ý nghĩa chi tiết:
                         </span>
                         <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
@@ -262,13 +262,13 @@ export function SubtitleDisplay({
                                 matchedUnit?.id || enrichedToken.id
                               );
                             }}
-                            className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
+                            className="flex items-center gap-1 text-[#5B8267] dark:text-[#a3c4ad] font-semibold hover:underline cursor-pointer"
                           >
-                            <Sparkles className="w-3 h-3 text-[#5B8267]" />
+                            <Sparkles className="w-3 h-3 text-[#5B8267] dark:text-[#a3c4ad]" />
                             <span>Chi tiết Learning Unit</span>
                           </button>
                         ) : (
-                          <span className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold">
+                          <span className="flex items-center gap-1 text-[#5B8267] dark:text-[#a3c4ad] font-semibold">
                             <BookOpen className="w-3 h-3" />
                             <span>Nhấp để mở ghi chú</span>
                           </span>
