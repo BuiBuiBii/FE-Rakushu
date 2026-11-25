@@ -252,11 +252,11 @@ export function CuratorSubtitleDisplay({
     ? speaker
     : currentCue.speakerName
       ? {
-          id: currentCue.speakerId || "cue-speaker",
-          name: currentCue.speakerName,
-          badgeColor: "#5B8267",
-          gender: "male" as const,
-        }
+        id: currentCue.speakerId || "cue-speaker",
+        name: currentCue.speakerName,
+        badgeColor: "#5B8267",
+        gender: "male" as const,
+      }
       : undefined;
 
   return (
@@ -283,197 +283,197 @@ export function CuratorSubtitleDisplay({
             "bg-slate-900/90 dark:bg-[#121920]/95 backdrop-blur-xl border border-slate-700/60 max-w-3xl relative z-40"
           )}
         >
-        {/* Japanese text with Furigana & interactive hover cards */}
-        <div className="font-japanese text-xl sm:text-2xl font-bold tracking-normal inline-block text-center leading-[2.6]">
-          {tokens.map((token) => {
-            const hasMeaning = token.hasMeaning && !!token.meaning;
-            const hasKanji = /[\u4e00-\u9faf]/.test(token.kanji);
-            const hasRuby =
-              hasKanji &&
-              !!token.furigana &&
-              token.furigana !== token.kanji;
+          {/* Japanese text with Furigana & interactive hover cards */}
+          <div className="font-japanese text-xl sm:text-2xl font-bold tracking-normal inline-block text-center leading-[2.6]">
+            {tokens.map((token) => {
+              const hasMeaning = token.hasMeaning && !!token.meaning;
+              const hasKanji = /[\u4e00-\u9faf]/.test(token.kanji);
+              const hasRuby =
+                hasKanji &&
+                !!token.furigana &&
+                token.furigana !== token.kanji;
 
-            if (hasMeaning) {
-              return (
-                <div
-                  key={token.id}
-                  className="relative inline-block group/token align-baseline"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (currentCue && token.id) {
-                        onViewLearningUnitDetail?.(currentCue, token.id);
-                      }
-                    }}
-                    className={cn(
-                      "inline-block font-japanese cursor-pointer focus:outline-none transition-all align-baseline mx-0 px-0.5",
-                      "border-b-2 border-dashed",
-                      "text-white border-emerald-400/90 hover:border-emerald-300 hover:bg-emerald-500/20 rounded-xs"
-                    )}
-                    title={`Xem chi tiết Đơn vị học tập: ${token.kanji}`}
-                  >
-                    {hasRuby ? (
-                      <ruby className="font-japanese">
-                        {token.kanji}
-                        <rt className="text-[10px] sm:text-[11px] font-medium font-japanese select-none leading-none pb-0.5 text-emerald-300 font-semibold">
-                          {token.furigana}
-                        </rt>
-                      </ruby>
-                    ) : (
-                      token.kanji
-                    )}
-                  </button>
-
-                  {/* Rich Detail Hover Card Popover khi hover lên từ (Hiển thị ở phía TRÊN từ) */}
+              if (hasMeaning) {
+                return (
                   <div
-                    className={cn(
-                      "absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 z-[100] pointer-events-none",
-                      "opacity-0 scale-95 translate-y-1 group-hover/token:opacity-100 group-hover/token:scale-100 group-hover/token:translate-y-0",
-                      "group-hover/token:pointer-events-auto transition-all duration-200 ease-out",
-                      "w-72 sm:w-80 cursor-default select-text"
-                    )}
+                    key={token.id}
+                    className="relative inline-block group/token align-baseline"
                   >
-                    <div className="relative bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-2xl p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.3)] text-left space-y-2 text-slate-800 dark:text-slate-100 ring-1 ring-black/5">
-                      {/* Mũi tên tam giác hướng XUỐNG dưới trỏ về từ đang hover */}
-                      <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-slate-900 border-r border-b border-slate-200/90 dark:border-slate-700 rotate-45 z-10" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (currentCue && token.id) {
+                          onViewLearningUnitDetail?.(currentCue, token.id);
+                        }
+                      }}
+                      className={cn(
+                        "inline-block font-japanese cursor-pointer focus:outline-none transition-all align-baseline mx-0 px-0.5",
+                        "border-b-2 border-dashed",
+                        "text-white border-emerald-400/90 hover:border-emerald-300 hover:bg-emerald-500/20 rounded-xs"
+                      )}
+                      title={`Xem chi tiết Đơn vị học tập: ${token.kanji}`}
+                    >
+                      {hasRuby ? (
+                        <ruby className="font-japanese">
+                          {token.kanji}
+                          <rt className="text-[10px] sm:text-[11px] font-medium font-japanese select-none leading-none pb-0.5 text-emerald-300 font-semibold">
+                            {token.furigana}
+                          </rt>
+                        </ruby>
+                      ) : (
+                        token.kanji
+                      )}
+                    </button>
 
-                      {/* 1. Header: Tag Collection / Type & Cấp độ JLPT */}
-                      <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#476852] dark:text-emerald-300 border border-[#5B8267]/25 flex items-center gap-1">
-                          <Sparkles className="w-2.5 h-2.5 text-[#5B8267]" />
-                          <span>
-                            {token.collection || token.type || "Từ vựng trọng tâm"}
-                          </span>
-                        </span>
-                        {token.jlpt && (
-                          <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/35">
-                            {token.jlpt}
-                          </span>
-                        )}
-                      </div>
+                    {/* Rich Detail Hover Card Popover khi hover lên từ (Hiển thị ở phía TRÊN từ) */}
+                    <div
+                      className={cn(
+                        "absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 z-[100] pointer-events-none",
+                        "opacity-0 scale-95 translate-y-1 group-hover/token:opacity-100 group-hover/token:scale-100 group-hover/token:translate-y-0",
+                        "group-hover/token:pointer-events-auto transition-all duration-200 ease-out",
+                        "w-72 sm:w-80 cursor-default select-text"
+                      )}
+                    >
+                      <div className="relative bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-2xl p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.3)] text-left space-y-2 text-slate-800 dark:text-slate-100 ring-1 ring-black/5">
+                        {/* Mũi tên tam giác hướng XUỐNG dưới trỏ về từ đang hover */}
+                        <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-slate-900 border-r border-b border-slate-200/90 dark:border-slate-700 rotate-45 z-10" />
 
-                      {/* 2. Từ Kanji, Furigana & Romaji */}
-                      <div className="pt-0.5">
-                        <div className="flex items-baseline gap-2 flex-wrap">
-                          <span className="font-japanese text-xl font-bold text-slate-900 dark:text-white tracking-wide">
-                            {token.kanji}
+                        {/* 1. Header: Tag Collection / Type & Cấp độ JLPT */}
+                        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#476852] dark:text-emerald-300 border border-[#5B8267]/25 flex items-center gap-1">
+                            <Sparkles className="w-2.5 h-2.5 text-[#5B8267]" />
+                            <span>
+                              {token.collection || token.type || "Từ vựng trọng tâm"}
+                            </span>
                           </span>
-                          {token.furigana && token.furigana !== token.kanji && (
-                            <span className="font-japanese text-xs font-semibold text-[#5B8267] dark:text-emerald-400">
-                              【{token.furigana}】
+                          {token.jlpt && (
+                            <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/35">
+                              {token.jlpt}
                             </span>
                           )}
                         </div>
 
-                        {(token.sinoVietnamese || token.romaji) && (
-                          <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500 dark:text-slate-300 flex-wrap">
-                            {token.sinoVietnamese && (
-                              <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded text-[10px] font-bold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                                Hán-Việt: {token.sinoVietnamese}
-                              </span>
-                            )}
-                            {token.romaji && (
-                              <span className="font-mono text-slate-400 italic text-[10px]">
-                                {token.romaji}
+                        {/* 2. Từ Kanji, Furigana & Romaji */}
+                        <div className="pt-0.5">
+                          <div className="flex items-baseline gap-2 flex-wrap">
+                            <span className="font-japanese text-xl font-bold text-slate-900 dark:text-white tracking-wide">
+                              {token.kanji}
+                            </span>
+                            {token.furigana && token.furigana !== token.kanji && (
+                              <span className="font-japanese text-xs font-semibold text-[#5B8267] dark:text-[#b5dec0]">
+                                【{token.furigana}】
                               </span>
                             )}
                           </div>
-                        )}
-                      </div>
 
-                      {/* 3. Nghĩa tiếng Việt (Vietnamese Meaning) nổi bật */}
-                      <div className="p-2.5 rounded-xl bg-[#5B8267]/5 dark:bg-slate-800/60 border border-[#5B8267]/20 dark:border-slate-700 space-y-0.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 block">
-                          Ý nghĩa chi tiết:
-                        </span>
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                          {token.meaning}
-                        </p>
-                      </div>
+                          {(token.sinoVietnamese || token.romaji) && (
+                            <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500 dark:text-slate-300 flex-wrap">
+                              {token.sinoVietnamese && (
+                                <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded text-[10px] font-bold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                                  Hán-Việt: {token.sinoVietnamese}
+                                </span>
+                              )}
+                              {token.romaji && (
+                                <span className="font-mono text-slate-400 italic text-[10px]">
+                                  {token.romaji}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
 
-                      {/* 4. Định nghĩa tiếng Nhật gốc (nếu có) */}
-                      {token.japaneseMeaning && (
-                        <div className="p-2 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/5 space-y-0.5">
-                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block">
-                            Định nghĩa Nhật-Nhật:
+                        {/* 3. Nghĩa tiếng Việt (Vietnamese Meaning) nổi bật */}
+                        <div className="p-2.5 rounded-xl bg-[#5B8267]/5 dark:bg-slate-800/60 border border-[#5B8267]/20 dark:border-slate-700 space-y-0.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#b5dec0] block">
+                            Ý nghĩa chi tiết:
                           </span>
-                          <p className="font-japanese text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed">
-                            {token.japaneseMeaning}
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                            {token.meaning}
                           </p>
                         </div>
-                      )}
 
-                      {/* 5. Ngữ cảnh & câu ví dụ chi tiết (nếu có) */}
-                      {token.description && (
-                        <div className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed italic border-l-2 border-[#5B8267] pl-2 py-0.5">
-                          {token.description}
-                        </div>
-                      )}
-
-                      {/* 6. Footer ghi chú & Xem chi tiết */}
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                        {currentCue && token.id ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onViewLearningUnitDetail?.(currentCue, token.id);
-                            }}
-                            className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
-                          >
-                            <Sparkles className="w-3 h-3 text-[#5B8267]" />
-                            <span>Chi tiết Learning Unit</span>
-                          </button>
-                        ) : (
-                          <span className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold">
-                            <BookOpen className="w-3 h-3" />
-                            <span>Đơn vị học tập video</span>
-                          </span>
+                        {/* 4. Định nghĩa tiếng Nhật gốc (nếu có) */}
+                        {token.japaneseMeaning && (
+                          <div className="p-2 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/5 space-y-0.5">
+                            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block">
+                              Định nghĩa Nhật-Nhật:
+                            </span>
+                            <p className="font-japanese text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed">
+                              {token.japaneseMeaning}
+                            </p>
+                          </div>
                         )}
-                        <span className="text-[9px] text-slate-400 font-mono">
-                          Flashcard SRS
-                        </span>
+
+                        {/* 5. Ngữ cảnh & câu ví dụ chi tiết (nếu có) */}
+                        {token.description && (
+                          <div className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed italic border-l-2 border-[#5B8267] pl-2 py-0.5">
+                            {token.description}
+                          </div>
+                        )}
+
+                        {/* 6. Footer ghi chú & Xem chi tiết */}
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                          {currentCue && token.id ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onViewLearningUnitDetail?.(currentCue, token.id);
+                              }}
+                              className="flex items-center gap-1 text-[#5B8267] dark:text-[#b5dec0] font-semibold hover:underline cursor-pointer"
+                            >
+                              <Sparkles className="w-3 h-3 text-[#5B8267] dark:text-[#b5dec0]" />
+                              <span>Chi tiết Learning Unit</span>
+                            </button>
+                          ) : (
+                            <span className="flex items-center gap-1 text-[#5B8267] dark:text-[#b5dec0] font-semibold">
+                              <BookOpen className="w-3 h-3" />
+                              <span>Đơn vị học tập video</span>
+                            </span>
+                          )}
+                          <span className="text-[9px] text-slate-400 font-mono">
+                            Flashcard SRS
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              );
-            }
+                );
+              }
 
-            // Từ / trợ từ / dấu câu thông thường
-            if (hasRuby) {
+              // Từ / trợ từ / dấu câu thông thường
+              if (hasRuby) {
+                return (
+                  <ruby
+                    key={token.id}
+                    className="font-japanese text-white/95 align-baseline"
+                  >
+                    {token.kanji}
+                    <rt className="text-[10px] sm:text-[11px] font-medium font-japanese text-slate-300/80 leading-none pb-0.5 select-none">
+                      {token.furigana}
+                    </rt>
+                  </ruby>
+                );
+              }
+
               return (
-                <ruby
+                <span
                   key={token.id}
                   className="font-japanese text-white/95 align-baseline"
                 >
                   {token.kanji}
-                  <rt className="text-[10px] sm:text-[11px] font-medium font-japanese text-slate-300/80 leading-none pb-0.5 select-none">
-                    {token.furigana}
-                  </rt>
-                </ruby>
+                </span>
               );
-            }
-
-            return (
-              <span
-                key={token.id}
-                className="font-japanese text-white/95 align-baseline"
-              >
-                {token.kanji}
-              </span>
-            );
-          })}
+            })}
+          </div>
         </div>
-      </div>
 
-      {/* Vietnamese Translation Text (Learner style) */}
-      {currentCue.vietnameseMeaning && (
-        <p className="text-sm sm:text-base font-medium transition-colors duration-300 text-center max-w-2xl px-4 mt-0.5 text-slate-700 dark:text-slate-200 leading-snug">
-          {currentCue.vietnameseMeaning}
-        </p>
-      )}
+        {/* Vietnamese Translation Text (Learner style) */}
+        {currentCue.vietnameseMeaning && (
+          <p className="text-sm sm:text-base font-medium transition-colors duration-300 text-center max-w-2xl px-4 mt-0.5 text-slate-700 dark:text-slate-200 leading-snug">
+            {currentCue.vietnameseMeaning}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -710,10 +710,10 @@ export function CueStudioList({
                     {/* Hiển thị nhãn Đã kiểm định khi video đang ở Processing và đã được kiểm định */}
                     {isReviewed && (
                       <span
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-500/15 border border-teal-500/30 select-none"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0] bg-[#5B8267]/15 dark:bg-[#5B8267]/25 border border-[#5B8267]/30 dark:border-[#7da78c]/45 select-none"
                         title="Đã xác nhận kiểm định – Không thể chỉnh sửa câu trong trạng thái Processing"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
                         <span>Đã kiểm định</span>
                       </span>
                     )}

@@ -137,7 +137,7 @@ export default function AdminAccountStatusPage() {
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-2xl shadow-xl border border-slate-700/50 dark:border-slate-200 animate-fadeIn">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 dark:text-emerald-600 shrink-0" />
+          <CheckCircle2 className="w-5 h-5 text-[#a3c4ad] dark:text-[#5B8267] shrink-0" />
           <p className="text-sm font-medium">{toastMessage}</p>
         </div>
       )}
@@ -151,7 +151,7 @@ export default function AdminAccountStatusPage() {
               onClick={() => setIsEditRoleModalOpen(true)}
               className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4 text-[#5B8267] dark:text-emerald-400" />
+              <ShieldCheck className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
               <span>Quản lý vai trò</span>
             </button>
 

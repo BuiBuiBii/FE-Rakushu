@@ -716,7 +716,7 @@ export function UserShadowingSessionDetail({
                           className={`inline-flex items-center gap-1 font-bold ${
                             isCurator
                               ? "text-sky-600 dark:text-sky-400"
-                              : "text-[#5B8267] dark:text-emerald-400"
+                              : "text-[#5B8267] dark:text-[#b5dec0]"
                           }`}
                         >
                           {isCurator ? (
@@ -811,7 +811,7 @@ export function UserShadowingSessionDetail({
                         {/* Hệ thống đánh giá (AI) */}
                         <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-[#111923]/60 p-3 space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#b5dec0]">
                               <Sparkles className="w-3.5 h-3.5" />
                               <span>Hệ thống đánh giá</span>
                             </span>
@@ -925,14 +925,14 @@ export function UserShadowingSessionDetail({
                                         Đã bỏ qua
                                       </span>
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                      <span className="inline-flex items-center gap-1 text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-medium">
                                         <CheckCircle2 className="w-3 h-3" />
                                         Đã thu âm
                                       </span>
                                     )}
                                   </div>
                                   {lineText && (
-                                    <p className="font-japanese text-sm font-medium text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors leading-relaxed">
+                                    <p className="font-japanese text-sm font-medium text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors leading-relaxed">
                                       {lineText}
                                     </p>
                                   )}
@@ -946,7 +946,7 @@ export function UserShadowingSessionDetail({
                                       Tổng: {scores.totalScore}
                                     </span>
                                   )}
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-sans font-semibold bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700 text-[#5B8267] dark:text-emerald-400">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-sans font-semibold bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700 text-[#5B8267] dark:text-[#b5dec0]">
                                     <span>
                                       {isDetailExpanded
                                         ? "Ẩn chi tiết"
@@ -964,7 +964,7 @@ export function UserShadowingSessionDetail({
                               {/* Audio Players (Speaker & Reference if available) */}
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#111923] border border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5B8267] dark:text-emerald-400">
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5B8267] dark:text-[#b5dec0]">
                                     <Volume2 className="w-3.5 h-3.5" />
                                     <span>Audio người nói ({speakerName})</span>
                                   </span>

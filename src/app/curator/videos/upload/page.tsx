@@ -998,7 +998,7 @@ export default function CuratorUploadVideoPage() {
                             <span>•</span>
                             <span>{duration || "00:00:00"}</span>
                             <span>•</span>
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Đã sẵn sàng</span>
+                            <span className="text-[#3d654a] dark:text-[#b5dec0] font-semibold">Đã sẵn sàng</span>
                           </div>
                         </div>
                       </div>
@@ -1333,7 +1333,7 @@ export default function CuratorUploadVideoPage() {
                     <Link
                       href="/curator/series"
                       target="_blank"
-                      className="text-[11px] text-[#5B8267] dark:text-[#7ba989] hover:underline font-semibold inline-flex items-center gap-0.5"
+                      className="text-[11px] text-[#5B8267] dark:text-[#b5dec0] hover:underline font-semibold inline-flex items-center gap-0.5"
                     >
                       <span>Quản lý series</span>
                       <ExternalLink className="w-2.5 h-2.5" />
@@ -1495,7 +1495,7 @@ export default function CuratorUploadVideoPage() {
                     "w-full sm:w-48 aspect-video rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden shrink-0 transition-all group relative",
                     isReadOnly ? "cursor-not-allowed opacity-80" : "cursor-pointer",
                     thumbnailPreviewUrl
-                      ? "border-emerald-500/40 bg-black/5"
+                      ? "border-[#5B8267]/50 dark:border-[#7da78c]/60 bg-black/5"
                       : "border-slate-300 dark:border-slate-700 hover:border-[#5B8267] bg-slate-50 dark:bg-slate-800/40"
                   )}
                 >
@@ -1544,7 +1544,7 @@ export default function CuratorUploadVideoPage() {
                         onClick={() => {
                           if (!isReadOnly) handleCaptureFrame();
                         }}
-                        className="px-3 py-1.5 rounded-lg border border-[#5B8267]/40 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 font-semibold text-[#5B8267] dark:text-[#7ba989] text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-[#5B8267]/40 dark:border-[#7da78c]/45 bg-[#5B8267]/10 dark:bg-[#5B8267]/25 hover:bg-[#5B8267]/20 dark:hover:bg-[#5B8267]/35 font-semibold text-[#5B8267] dark:text-[#b5dec0] text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
                         {isCapturingThumbnail ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1655,7 +1655,7 @@ export default function CuratorUploadVideoPage() {
                     Tóm tắt nạp video
                   </span>
                 </div>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
                   Curated (Tuyển chọn)
                 </span>
               </div>

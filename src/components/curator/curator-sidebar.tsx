@@ -351,7 +351,7 @@ export function CuratorSidebar() {
               Rakushu Curator
             </span>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 dark:bg-[#5B8267]/20 text-[#3d654a] dark:text-[#7da78c] border border-[#5B8267]/25 dark:border-[#5B8267]/30 whitespace-nowrap shrink-0">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50 whitespace-nowrap shrink-0">
                 <ShieldCheck className="w-2.5 h-2.5" />
                 Chuyên viên ngôn ngữ
               </span>
@@ -390,7 +390,7 @@ export function CuratorSidebar() {
                   className={cn(
                     "group relative flex items-center h-11 rounded-2xl transition-colors duration-200 overflow-hidden",
                     item.isActive
-                      ? "bg-[#5B8267] dark:bg-emerald-600 text-white shadow-md shadow-[#5B8267]/25 dark:shadow-emerald-600/25"
+                      ? "bg-[#5B8267] dark:bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/25 dark:shadow-[#5B8267]/35 dark:ring-1 dark:ring-[#a3c4ad]/45"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/60"
                   )}
                   title={!isExpanded ? item.label : undefined}
@@ -478,7 +478,7 @@ export function CuratorSidebar() {
             )}
           >
             <div
-              className="w-10 h-10 rounded-full bg-[#5B8267]/15 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#7da78c] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-slate-200 dark:ring-slate-800/80 mx-0.5"
+              className="w-10 h-10 rounded-full bg-[#e2ede5] dark:bg-[#27372e] text-[#395342] dark:text-[#c7dccd] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-[#a3c4ad] dark:ring-[#7da78c]/65 mx-0.5"
               title={
                 currentUser.email
                   ? `${currentUser.displayName} (${currentUser.email})`

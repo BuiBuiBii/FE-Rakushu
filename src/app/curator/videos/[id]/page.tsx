@@ -3727,7 +3727,7 @@ function CuratorStudioWorkspaceContent() {
                 : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40"
                 }`}
             >
-              <Users className="w-3.5 h-3.5 text-[#5B8267]" />
+              <Users className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
               <span>Nhân vật &amp; Phân đoạn</span>
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
                 {cues.length}
@@ -3763,7 +3763,7 @@ function CuratorStudioWorkspaceContent() {
                 (video?.status === "processing" && Boolean(video?.isTranscriptReviewed))
                 ? "opacity-50 cursor-not-allowed text-slate-400"
                 : activeStudioTab === "edit-stepper"
-                  ? "bg-white dark:bg-[#1c2630] text-[#5B8267] shadow-xs border border-[#5B8267]/30 cursor-pointer"
+                  ? "bg-white dark:bg-[#1c2630] text-[#5B8267] dark:text-[#b5dec0] shadow-xs border border-[#5B8267]/30 dark:border-[#7da78c]/45 cursor-pointer"
                   : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40 cursor-pointer"
                 }`}
               title={
@@ -3774,10 +3774,10 @@ function CuratorStudioWorkspaceContent() {
                     : "Chỉnh sửa từng bước"
               }
             >
-              <Edit3 className="w-3.5 h-3.5 text-[#5B8267]" />
+              <Edit3 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
               <span>Chỉnh sửa từng bước</span>
               {stepEditingCue ? (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30">
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
                   #{stepEditingCueIndex}
                 </span>
               ) : (
@@ -4159,8 +4159,8 @@ function CuratorStudioWorkspaceContent() {
               <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug">
                 Xác nhận kiểm duyệt nội dung hội thoại
               </h3>
-              <div className="p-3 rounded-2xl bg-teal-50/80 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-900/40">
-                <p className="text-xs font-bold text-teal-900 dark:text-teal-200 leading-relaxed">
+              <div className="p-3 rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45">
+                <p className="text-xs font-bold text-[#3d654a] dark:text-[#c7dccd] leading-relaxed">
                   &ldquo;Bạn ấn nút này đồng nghĩa với việc tất cả thông tin ở đây đã đúng hết&rdquo;
                 </p>
               </div>
@@ -4183,7 +4183,7 @@ function CuratorStudioWorkspaceContent() {
                 type="button"
                 disabled={isMarkingReviewed}
                 onClick={handleConfirmMarkReviewed}
-                className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-teal-600/25 inline-flex items-center gap-2 transition-all cursor-pointer active:scale-98"
+                className="px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-2 transition-all cursor-pointer active:scale-98"
               >
                 {isMarkingReviewed ? (
                   <>

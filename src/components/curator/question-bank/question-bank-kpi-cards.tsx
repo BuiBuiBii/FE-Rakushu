@@ -30,7 +30,7 @@ const KpiCard: React.FC<{
             amberAccent
               ? "bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400"
               : accent
-              ? "bg-[#5B8267]/10 text-[#5B8267]"
+              ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0]"
               : "bg-slate-100 dark:bg-slate-800 text-slate-400"
           }`}
         >
@@ -41,7 +41,7 @@ const KpiCard: React.FC<{
         className={`text-2xl font-bold font-mono tracking-tight ${
           amberAccent
             ? "text-amber-600 dark:text-amber-400"
-            : "text-[#5B8267] dark:text-[#7ba989]"
+            : "text-[#5B8267] dark:text-[#b5dec0]"
         }`}
       >
         {value}

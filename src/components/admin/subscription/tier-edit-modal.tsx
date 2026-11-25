@@ -171,7 +171,7 @@ export function TierEditModal({
         {/* Modal Header */}
         <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/15 flex items-center justify-center text-[#5B8267] dark:text-emerald-400">
+            <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 flex items-center justify-center text-[#5B8267] dark:text-[#b5dec0]">
               <CreditCard className="w-5 h-5" />
             </div>
             <div>
@@ -280,7 +280,7 @@ export function TierEditModal({
                   {currency}
                 </span>
               </div>
-              <p className="text-[11px] font-semibold text-[#5B8267] dark:text-emerald-400 mt-1.5">
+              <p className="text-[11px] font-semibold text-[#5B8267] dark:text-[#b5dec0] mt-1.5">
                 {price === 0 ? "Gói miễn phí (0 VND)" : `Bằng chữ: ${formatPriceVND(price)}`}
               </p>
             </div>
@@ -317,7 +317,7 @@ export function TierEditModal({
                       className={cn(
                         "p-3 rounded-xl border text-left transition-all",
                         isSelected
-                          ? "border-[#5B8267] bg-emerald-50/50 dark:bg-emerald-950/30 ring-2 ring-[#5B8267]/20"
+                          ? "border-[#5B8267] dark:border-[#7da78c] bg-[#5B8267]/10 dark:bg-[#5B8267]/25 ring-2 ring-[#5B8267]/20 dark:ring-[#7da78c]/30"
                           : "border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16212e] hover:border-slate-300"
                       )}
                     >
@@ -325,7 +325,7 @@ export function TierEditModal({
                         <span className="text-xs font-bold text-slate-800 dark:text-white">
                           {opt.label}
                         </span>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-[#5B8267]" />}
+                        {isSelected && <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />}
                       </div>
                       <p className="text-[10px] text-slate-400 mt-1">{opt.desc}</p>
                     </button>

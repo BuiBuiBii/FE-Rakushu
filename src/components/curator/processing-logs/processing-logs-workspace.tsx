@@ -991,7 +991,7 @@ export function ProcessingLogsWorkspace({
       {
         value: "success",
         label: "Thành công",
-        dotClassName: "bg-emerald-500",
+        dotClassName: "bg-[#5B8267] dark:bg-[#7da78c]",
       },
       {
         value: "failed",
@@ -1011,7 +1011,7 @@ export function ProcessingLogsWorkspace({
         description: `ID: ${m.id.slice(0, 8)}...`,
         dotClassName:
           m.status === "Ready"
-            ? "bg-emerald-500"
+            ? "bg-[#5B8267] dark:bg-[#7da78c]"
             : m.status === "Failed"
               ? "bg-rose-500"
               : "bg-sky-500",
@@ -1043,7 +1043,7 @@ export function ProcessingLogsWorkspace({
         description: new Date(a.startedAt).toLocaleString("vi-VN"),
         dotClassName:
           a.status === "Assessed" || a.status === "Completed"
-            ? "bg-emerald-500"
+            ? "bg-[#5B8267] dark:bg-[#7da78c]"
             : a.status === "Cancelled"
               ? "bg-rose-500"
               : "bg-sky-500",
@@ -1225,7 +1225,7 @@ export function ProcessingLogsWorkspace({
                 <span
                   className={`text-[10px] font-mono px-1 rounded ${showVideoSidebar && !isVideoListCollapsed
                     ? "bg-white/20 text-white"
-                    : "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
+                    : "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0]"
                     }`}
                 >
                   {videoTotalCount}

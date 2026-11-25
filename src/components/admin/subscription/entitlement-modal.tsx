@@ -230,7 +230,7 @@ export function EntitlementModal({
         {/* Modal Header */}
         <div className="px-6 py-4.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#111923]/60">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/20 flex items-center justify-center text-[#5B8267] dark:text-emerald-400">
+            <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 flex items-center justify-center text-[#5B8267] dark:text-[#b5dec0]">
               <Sliders className="w-5 h-5" />
             </div>
             <div>
@@ -274,7 +274,7 @@ export function EntitlementModal({
                       {selectedFeature?.name || "Tính năng"}
                     </span>
                     {selectedFeature?.code && (
-                      <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
+                      <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0]">
                         {selectedFeature.code}
                       </span>
                     )}
@@ -411,7 +411,7 @@ export function EntitlementModal({
                     className={cn(
                       "p-3 rounded-xl border text-xs font-medium text-left transition-all",
                       isSelected
-                        ? "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-emerald-400 font-bold ring-1 ring-[#5B8267]"
+                        ? "border-[#5B8267] dark:border-[#7da78c] bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] font-bold ring-1 ring-[#5B8267] dark:ring-[#7da78c]"
                         : "border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-[#111923] text-slate-600 dark:text-slate-300 hover:border-slate-300"
                     )}
                   >
@@ -434,7 +434,7 @@ export function EntitlementModal({
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
               <div className="flex items-center gap-2.5">
-                <ShieldCheck className={cn("w-5 h-5", isEnabled ? "text-emerald-500" : "text-slate-400")} />
+                <ShieldCheck className={cn("w-5 h-5", isEnabled ? "text-[#5B8267] dark:text-[#b5dec0]" : "text-slate-400")} />
                 <div>
                   <div className="text-xs font-bold text-slate-900 dark:text-white">
                     Kích hoạt quyền lợi này

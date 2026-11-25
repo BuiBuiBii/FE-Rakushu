@@ -429,7 +429,7 @@ export default function CuratorQuestionDetailPage() {
               Ngân hàng Câu hỏi SRS
             </Link>
             <span>/</span>
-            <span className="text-[#5B8267] dark:text-[#7ba989] font-medium">
+            <span className="text-[#5B8267] dark:text-[#b5dec0] font-medium">
               {isArchived ? "Bản lưu trữ (Chỉ đọc)" : "Chi tiết & Biên tập"}
             </span>
           </nav>
@@ -444,7 +444,7 @@ export default function CuratorQuestionDetailPage() {
                 ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
                 : isDraft
                 ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-                : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                : "bg-[#5B8267]/12 text-[#3d654a] border-[#5B8267]/25 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/45"
             }`}
           >
             {isArchived ? (
@@ -459,7 +459,7 @@ export default function CuratorQuestionDetailPage() {
               </>
             ) : (
               <>
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
                 <span>Đã duyệt (Chính thức)</span>
               </>
             )}
@@ -488,7 +488,7 @@ export default function CuratorQuestionDetailPage() {
                   type="button"
                   disabled={isApproving || isPending}
                   onClick={handleApprove}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] dark:hover:bg-[#6b9678] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
                 >
                   {isApproving ? (
                     <>

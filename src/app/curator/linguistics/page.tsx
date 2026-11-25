@@ -104,7 +104,7 @@ function LinguisticsContent() {
       >
         <Link
           href="/curator/videos"
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
         >
           <Home className="w-3.5 h-3.5 shrink-0" />
           <span>Curator</span>
@@ -112,7 +112,7 @@ function LinguisticsContent() {
         <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
         <Link
           href="/curator/linguistics"
-          className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
         >
           Tiêu chuẩn Ngôn ngữ Master Data
         </Link>
@@ -127,7 +127,7 @@ function LinguisticsContent() {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
             Tiêu chuẩn Ngôn ngữ Master Data
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
               Linguistic Standards Hub
             </span>
           </h1>
@@ -139,9 +139,9 @@ function LinguisticsContent() {
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <Link
             href="/curator/learner-levels"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-[#5B8267]/10 hover:text-[#5B8267] dark:hover:text-[#7ba989] border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-[#5B8267]/10 hover:text-[#5B8267] dark:hover:text-[#b5dec0] border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
           >
-            <Users className="w-3.5 h-3.5 text-[#5B8267]" />
+            <Users className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
             <span>Xem Level Người Dùng ➔</span>
           </Link>
         </div>
@@ -159,7 +159,7 @@ function LinguisticsContent() {
               onClick={() => setActiveTab(tab.id)}
               className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-2 ${
                 isActive
-                  ? "text-[#5B8267] font-semibold"
+                  ? "text-[#5B8267] dark:text-[#b5dec0] font-semibold"
                   : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               }`}
             >
@@ -169,7 +169,7 @@ function LinguisticsContent() {
                 <span
                   className={`px-1.5 py-0.5 text-[10px] font-mono font-medium rounded-full border ${
                     isActive
-                      ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
+                      ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border-[#5B8267]/30 dark:border-[#7da78c]/45"
                       : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700"
                   }`}
                 >

@@ -213,7 +213,7 @@ function KnowledgeContent() {
                 <button
                   key={tab.id}
                   className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-2 ${activeTab === tab.id
-                      ? "text-[#5B8267] font-semibold"
+                      ? "text-[#5B8267] dark:text-[#b5dec0] font-semibold"
                       : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
                     }`}
                   onClick={() => setActiveTab(tab.id)}
@@ -226,7 +226,7 @@ function KnowledgeContent() {
                     </span>
                   )}
                   {activeTab === tab.id && (
-                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267] dark:bg-[#7da78c]" />
                   )}
                 </button>
               );

@@ -38,7 +38,7 @@ export function getSessionStatusDisplay(status?: string | null): {
     return {
       label: "Hoàn thành",
       className:
-        "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+        "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50",
     };
   }
   if (s === "inprogress") {
