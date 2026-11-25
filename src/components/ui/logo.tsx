@@ -130,7 +130,7 @@ export function Logo({
           <div className="flex items-center gap-1.5">
             <span
               className={cn(
-                "font-extrabold text-[#5B8267] tracking-tight leading-tight",
+                "font-extrabold text-[#5B8267] dark:text-emerald-400 tracking-tight leading-tight",
                 currentSize.title
               )}
             >

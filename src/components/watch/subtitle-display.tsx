@@ -4,6 +4,7 @@ import React from "react";
 import { Sparkles, BookOpen } from "lucide-react";
 import { WordToken, SubtitleItem } from "@/types/watch";
 import { cn } from "@/lib/utils";
+import { SubtitleSpeakerBadge } from "@/components/video/subtitle-speaker-badge";
 
 interface SubtitleDisplayProps {
   currentSubtitle: SubtitleItem;
@@ -36,15 +37,29 @@ export function SubtitleDisplay({
   }
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center text-center mt-2.5 gap-2 w-full max-w-4xl mx-auto px-2 pb-2 select-none relative z-40">
-      {/* Active Subtitle Furigana Pill (Nối liền các chữ thành câu tiếng Nhật tự nhiên, không bị rời rạc) */}
-      <div
-        className={cn(
-          "rounded-2xl px-6 py-3.5 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300 relative z-40 mx-auto",
-          "bg-slate-900/85 backdrop-blur-xl border border-slate-700/60 max-w-3xl",
-          isCinematic ? "shadow-2xl border-slate-600/70" : ""
-        )}
-      >
+    <div className="flex-1 flex flex-col sm:flex-row items-center sm:items-start justify-between mt-2.5 gap-3 w-full px-1 pb-2 select-none relative z-40">
+      {currentSubtitle.speaker && (
+        <SubtitleSpeakerBadge
+          name={currentSubtitle.speaker.name}
+          japaneseName={currentSubtitle.speaker.japaneseName}
+          avatarUrl={
+            currentSubtitle.speaker.avatarUrl ||
+            currentSubtitle.speaker.avatarKey
+          }
+          themeColor={currentSubtitle.speaker.themeColor}
+          isCinematic={isCinematic}
+        />
+      )}
+
+      <div className="flex-1 min-w-0 w-full flex flex-col items-center gap-2 text-center">
+        {/* Active Subtitle Furigana Pill (Nối liền các chữ thành câu tiếng Nhật tự nhiên, không bị rời rạc) */}
+        <div
+          className={cn(
+            "w-full rounded-2xl px-6 py-3.5 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300 relative z-40 mx-auto",
+            "bg-slate-900/85 backdrop-blur-xl border border-slate-700/60 max-w-3xl",
+            isCinematic ? "shadow-2xl border-slate-600/70" : ""
+          )}
+        >
         <div className="font-japanese text-xl sm:text-2xl font-bold tracking-normal inline-block text-center leading-[2.6]">
           {currentSubtitle.tokens.map((token) => {
             const isSelected = selectedTokenId ? token.id === selectedTokenId : false;
@@ -292,6 +307,7 @@ export function SubtitleDisplay({
           {currentSubtitle.vietnamese}
         </p>
       )}
+      </div>
     </div>
   );
 }

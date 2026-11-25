@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import { SubtitleCue, CharacterSpeaker } from "./types";
 import { cn } from "@/lib/utils";
 import { Sparkles, BookOpen } from "lucide-react";
+import { SubtitleSpeakerBadge } from "@/components/video/subtitle-speaker-badge";
 
 interface CuratorSubtitleDisplayProps {
   currentCue: SubtitleCue | null;
@@ -247,15 +248,41 @@ export function CuratorSubtitleDisplay({
     );
   }
 
+  const resolvedSpeaker = speaker
+    ? speaker
+    : currentCue.speakerName
+      ? {
+          id: currentCue.speakerId || "cue-speaker",
+          name: currentCue.speakerName,
+          badgeColor: "#5B8267",
+          gender: "male" as const,
+        }
+      : undefined;
+
   return (
-    <div className={cn("w-full flex flex-col items-center gap-1.5 select-none py-1 relative z-40", className)}>
-      {/* Active Subtitle Furigana Pill (Learner style: Dark glassmorphic, inline natural flow, interactive hover popover) */}
-      <div
-        className={cn(
-          "w-full rounded-2xl px-6 py-3.5 sm:py-4 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300",
-          "bg-slate-900/90 dark:bg-[#121920]/95 backdrop-blur-xl border border-slate-700/60 max-w-3xl relative z-40"
-        )}
-      >
+    <div
+      className={cn(
+        "w-full flex flex-col sm:flex-row items-center sm:items-start justify-center gap-3 select-none py-1 relative z-40",
+        className
+      )}
+    >
+      {resolvedSpeaker && (
+        <SubtitleSpeakerBadge
+          name={resolvedSpeaker.name}
+          japaneseName={resolvedSpeaker.japaneseName}
+          avatarUrl={resolvedSpeaker.avatarUrl}
+          themeColor={resolvedSpeaker.badgeColor}
+        />
+      )}
+
+      <div className="flex-1 min-w-0 w-full flex flex-col items-center gap-1.5">
+        {/* Active Subtitle Furigana Pill (Learner style: Dark glassmorphic, inline natural flow, interactive hover popover) */}
+        <div
+          className={cn(
+            "w-full rounded-2xl px-6 py-3.5 sm:py-4 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300",
+            "bg-slate-900/90 dark:bg-[#121920]/95 backdrop-blur-xl border border-slate-700/60 max-w-3xl relative z-40"
+          )}
+        >
         {/* Japanese text with Furigana & interactive hover cards */}
         <div className="font-japanese text-xl sm:text-2xl font-bold tracking-normal inline-block text-center leading-[2.6]">
           {tokens.map((token) => {
@@ -447,6 +474,7 @@ export function CuratorSubtitleDisplay({
           {currentCue.vietnameseMeaning}
         </p>
       )}
+      </div>
     </div>
   );
 }
