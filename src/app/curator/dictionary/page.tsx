@@ -201,7 +201,7 @@ export default function CuratorDictionaryPage() {
       {/* Page Header (Japanese Typography & Clean Minimalism) */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#5B8267] dark:text-[#7da78c]">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#5B8267] dark:text-[#b5dec0]">
             <span className="font-japanese tracking-normal">「追加辞書ナレッジベース」</span>
             <span className="text-slate-300 dark:text-slate-700">•</span>
             <span>Flow 2 &amp; Flow 4 Integration</span>

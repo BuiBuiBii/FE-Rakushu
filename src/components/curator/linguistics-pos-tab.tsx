@@ -967,7 +967,7 @@ const ImportPosModal: React.FC<ImportPosModalProps> = ({ isOpen, onClose, onImpo
             Nạp mẫu 15 thẻ từ loại cơ bản
           </button>
           {previewCount !== null && (
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+            <span className="text-xs font-bold text-[#3d654a] dark:text-[#b5dec0]">
               ✓ Hợp lệ ({previewCount} thẻ)
             </span>
           )}
@@ -1235,7 +1235,7 @@ export const LinguisticsPosTab: React.FC = () => {
               <Tag className="w-5 h-5 text-[#5B8267]" />
               Chuẩn hóa Danh mục Từ loại (Part of Speech)
             </h2>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 font-medium">
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 font-medium">
               Japanese &amp; UPOS
             </span>
           </div>
@@ -1435,7 +1435,7 @@ export const LinguisticsPosTab: React.FC = () => {
                       )}
                     </div>
 
-                    <span className="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                    <span className="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
                       {item.uposEquivalent}
                     </span>
                   </div>
@@ -1518,7 +1518,7 @@ export const LinguisticsPosTab: React.FC = () => {
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-1 rounded-md text-sm font-black font-mono bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                    <span className="px-2.5 py-1 rounded-md text-sm font-black font-mono bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
                       {item.tag}
                     </span>
                     <span className="text-xs font-bold text-slate-700 dark:text-slate-300">

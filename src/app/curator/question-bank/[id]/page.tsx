@@ -617,7 +617,7 @@ export default function CuratorQuestionDetailPage() {
                         <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
                           {typeInfo.name}
                         </span>
-                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/20">
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45">
                           {typeInfo.code}
                         </span>
                       </div>

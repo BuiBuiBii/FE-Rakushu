@@ -219,7 +219,7 @@ export function DictionaryEntriesList({
                           Đã lưu trữ
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7da78c] border border-[#5B8267]/20">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
                           ● Hoạt động
                         </span>
                       )}
@@ -297,7 +297,7 @@ export function DictionaryEntriesList({
                             <span className="truncate">{item.examples[0].sourceTitle}</span>
                           </div>
                           {item.examples[0].timestamp && (
-                            <span className="font-mono text-[#5B8267] dark:text-[#7da78c] font-bold shrink-0">
+                            <span className="font-mono text-[#5B8267] dark:text-[#b5dec0] font-bold shrink-0">
                               {item.examples[0].timestamp}
                             </span>
                           )}
@@ -329,7 +329,7 @@ export function DictionaryEntriesList({
                       e.stopPropagation();
                       onViewDetail ? onViewDetail(item) : onEdit?.(item);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-bold transition-colors min-h-[34px] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 hover:bg-[#5B8267] text-[#3d654a] dark:text-[#b5dec0] hover:text-white text-xs font-bold transition-colors min-h-[34px] cursor-pointer"
                     title="Xem chi tiết mục từ này"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -468,7 +468,7 @@ export function DictionaryEntriesList({
                             Đã lưu trữ
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7da78c] border border-[#5B8267]/20">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
                             ● Hoạt động
                           </span>
                         )}
@@ -482,7 +482,7 @@ export function DictionaryEntriesList({
                             e.stopPropagation();
                             onViewDetail ? onViewDetail(item) : onEdit?.(item);
                           }}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 hover:bg-[#5B8267] text-[#3d654a] dark:text-[#b5dec0] hover:text-white text-[11px] font-semibold transition-colors cursor-pointer"
                           title="Xem chi tiết mục từ này"
                         >
                           <Eye className="w-3.5 h-3.5" />

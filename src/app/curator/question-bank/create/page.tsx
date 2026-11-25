@@ -394,7 +394,7 @@ function CreateQuestionContent() {
             Ngân hàng Câu hỏi SRS
           </Link>
           <span>/</span>
-          <span className="text-[#5B8267] dark:text-[#7ba989] font-medium">
+          <span className="text-[#5B8267] dark:text-[#b5dec0] font-medium">
             Tạo câu hỏi mới
           </span>
         </nav>
@@ -514,9 +514,9 @@ function CreateQuestionContent() {
 
                 {/* Thẻ từ vựng đã chọn & Dropdown chọn nghĩa */}
                 {selectedUnit && (
-                  <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 space-y-2 mt-2">
+                  <div className="p-3.5 rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-2 mt-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase">
+                      <span className="text-[11px] font-bold text-[#3d654a] dark:text-[#b5dec0] uppercase">
                         ✓ Từ mục tiêu đã chọn:
                       </span>
                       <span className="text-xs font-japanese font-bold text-slate-900 dark:text-slate-100">
@@ -530,7 +530,7 @@ function CreateQuestionContent() {
                         <span>Đang tải danh sách nghĩa tiếng Việt...</span>
                       </div>
                     ) : meanings.length > 0 ? (
-                      <div className="space-y-1 pt-1 border-t border-emerald-200/60 dark:border-emerald-800/40">
+                      <div className="space-y-1 pt-1 border-t border-[#5B8267]/20 dark:border-[#7da78c]/35">
                         <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                           Chọn Nghĩa tiếng Việt <span className="text-rose-500">*</span>:
                         </label>

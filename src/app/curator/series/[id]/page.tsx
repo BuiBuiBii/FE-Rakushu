@@ -502,12 +502,12 @@ export default function CuratorSeriesDetailPage() {
           className={cn(
             "fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-xs font-semibold shadow-2xl border animate-in fade-in slide-in-from-bottom-3 duration-200",
             toastMessage.type === "success"
-              ? "bg-slate-900 dark:bg-[#151f28] text-white border-emerald-500/40"
+              ? "bg-slate-900 dark:bg-[#151f28] text-white border-[#5B8267]/50 dark:border-[#7da78c]/55"
               : "bg-red-950 text-white border-red-500/40"
           )}
         >
           {toastMessage.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#b5dec0] shrink-0" />
           ) : (
             <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
           )}
@@ -530,7 +530,7 @@ export default function CuratorSeriesDetailPage() {
         >
           <Link
             href="/curator"
-            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
+            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors shrink-0 font-medium"
           >
             <Home className="w-3.5 h-3.5 shrink-0" />
             <span>Curator</span>
@@ -538,7 +538,7 @@ export default function CuratorSeriesDetailPage() {
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <Link
             href="/curator/series"
-            className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
+            className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors shrink-0 font-medium"
           >
             Chuỗi bài học
           </Link>
@@ -606,7 +606,7 @@ export default function CuratorSeriesDetailPage() {
 
           {/* Japanese Name */}
           {series.japaneseName && (
-            <h3 className="font-japanese text-sm sm:text-base font-bold text-emerald-400 drop-shadow-md">
+            <h3 className="font-japanese text-sm sm:text-base font-bold text-[#b5dec0] drop-shadow-md">
               {series.japaneseName}
             </h3>
           )}
@@ -725,7 +725,7 @@ export default function CuratorSeriesDetailPage() {
 
                       {/* Episode Title & Description */}
                       <div className="space-y-1">
-                        <h4 className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                        <h4 className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors">
                           {globalIdx + 1}. {video.title}
                         </h4>
                         <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-3 leading-relaxed">
