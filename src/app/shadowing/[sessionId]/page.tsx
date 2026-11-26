@@ -1094,8 +1094,9 @@ export default function ShadowingRoomPage() {
       if (step.url) {
         setPlaybackText(`${step.who}: ${step.label}`);
         videoRef.current?.setMuted(true);
-        videoRef.current?.seekTo(item.start);
-        videoRef.current?.play();
+        // Pause video once it reaches the end of the original segment (item.end),
+        // even if the learner's recorded audio continues playing past that mark.
+        videoRef.current?.playUntil(item.start, item.end);
         await playStep(step, currentToken);
         if (currentToken !== playerTokenRef.current) return;
         videoRef.current?.pause();
