@@ -21,6 +21,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   // 1. Phân loại Route
+  const isLandingPage = pathname === "/";
   const isAdminRoute = pathname.startsWith("/admin");
   const isCuratorRoute = pathname.startsWith("/curator");
   const isAuthPage =
@@ -51,6 +52,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     const token = getAccessToken();
 
+    // Trang Landing Page (/) công khai cho mọi đối tượng truy cập
+    if (isLandingPage) {
+      setAuthStatus("authorized");
+      if (!token) {
+        setUserRole(null);
+      } else {
+        setUserRole(getStoredUserRole());
+      }
+      return;
+    }
+
     // Trường hợp 1: Người dùng CHƯA ĐĂNG NHẬP
     if (!token) {
       if (isAuthPage) {
@@ -58,9 +70,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setUserRole(null);
         return;
       }
-      // Chưa đăng nhập mà truy cập admin, curator hoặc learner pages -> chuyển về login
+      // Chưa đăng nhập mà truy cập các trang nội bộ -> chuyển về trang Landing Page (/)
       setAuthStatus("redirecting");
-      router.replace("/login");
+      router.replace("/");
       return;
     }
 
@@ -118,11 +130,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
 
     enforceRolePermission();
-  }, [pathname, isAuthPage, isAdminRoute, isCuratorRoute, router]);
+  }, [pathname, isLandingPage, isAuthPage, isAdminRoute, isCuratorRoute, router]);
 
   // Kiểm tra trạng thái hồ sơ học viên (chỉ áp dụng cho Learner đã đăng nhập)
   useEffect(() => {
-    if (authStatus !== "authorized" || userRole !== "learner" || isCreateProfilePage) return;
+    if (isLandingPage || authStatus !== "authorized" || userRole !== "learner" || isCreateProfilePage) return;
 
     let isSubscribed = true;
 
@@ -150,6 +162,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("rakushu_profile_updated", handleProfileUpdated);
     };
   }, [authStatus, userRole, isCreateProfilePage, pathname]);
+
+  // 0. Trang Landing Page công khai (/)
+  if (isLandingPage) {
+    return (
+      <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-[#2d3436] dark:text-slate-100">
+        {children}
+        <ThemeToggle />
+        <Toaster position="bottom-left" containerStyle={{ zIndex: 10000 }} />
+      </div>
+    );
+  }
 
   // Chưa mount hoặc đang xác thực / chuyển hướng -> Hiển thị màn hình chờ bảo vệ
   if (!isMounted || authStatus !== "authorized") {
