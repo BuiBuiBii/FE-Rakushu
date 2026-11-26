@@ -83,7 +83,7 @@ export function AmbientVideoWall({
       aria-hidden="true"
       className={`absolute inset-0 z-0 overflow-hidden pointer-events-none select-none transition-all duration-700 ${toneFilter}`}
     >
-      <div className="flex flex-col gap-4 -rotate-3 scale-110 opacity-[0.55] dark:opacity-[0.30]">
+      <div className="flex flex-col gap-4 -rotate-3 scale-110 opacity-[0.45] dark:opacity-[0.38]">
         {rows.map((row, rowIdx) => {
           const shifted = [
             ...AMBIENT_FRAMES.slice(row.offset),
@@ -98,7 +98,7 @@ export function AmbientVideoWall({
               {doubled.map((src, i) => (
                 <div
                   key={`${rowIdx}-${i}`}
-                  className="w-48 sm:w-64 aspect-video rounded-2xl overflow-hidden shrink-0 bg-slate-900/15 dark:bg-slate-900/50 border border-white/35 dark:border-white/10 shadow-sm"
+                  className="w-48 sm:w-64 aspect-video rounded-2xl overflow-hidden shrink-0 bg-slate-900/15 dark:bg-slate-900/50 border border-white/25 dark:border-white/10 shadow-sm"
                 >
                   <img
                     src={src}
@@ -113,9 +113,8 @@ export function AmbientVideoWall({
         })}
       </div>
 
-      {/* Vertical & radial scrims keeping the hero headline crisp in both light and dark modes */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#f8fafc]/75 via-[#f3f7f4]/55 to-[#f8fafc]/92 dark:from-slate-950/82 dark:via-[#0e161e]/68 dark:to-slate-950/95" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(248,250,252,0.52)_0%,rgba(243,247,244,0.84)_85%)] dark:bg-[radial-gradient(circle_at_center,rgba(14,22,30,0.45)_0%,rgba(2,6,23,0.9)_85%)]" />
+      {/* Subtle top/bottom edge fade only (no white haze over the center) */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#f8fafc]/70 via-transparent to-[#f8fafc]/85 dark:from-[#091017]/85 dark:via-transparent dark:to-slate-950/95" />
     </div>
   );
 }

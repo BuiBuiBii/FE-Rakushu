@@ -2,24 +2,52 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronDown, Play } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ChevronDown, Play } from "lucide-react";
 import toast from "react-hot-toast";
 import { Logo, LogoIcon } from "@/components/ui/logo";
-import { AmbientVideoWall, type WallTone } from "./ambient-video-wall";
+import { AmbientVideoWall } from "./ambient-video-wall";
 import {
-  HOW_IT_WORKS_STEPS,
   REAL_LIFE_CONTEXTS,
   ROTATING_JP_GREETINGS,
 } from "./landing-data";
+import { LandingStepsSection } from "./landing-steps-section";
 import { LandingInteractiveDemo } from "./landing-interactive-demo";
 import { LandingShadowingSection } from "./landing-shadowing-section";
 import { LandingReviewSection } from "./landing-review-section";
 import { LandingPricingSection } from "./landing-pricing-section";
 import { AboutModal, VideoImportModal } from "./landing-modals";
 
+function JapanFlag({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-label="Cờ Nhật Bản"
+      className={`${className} rounded-full shrink-0 shadow-xs ring-1 ring-slate-200/80 dark:ring-white/20`}
+    >
+      <circle cx="12" cy="12" r="12" fill="#FFFFFF" />
+      <circle cx="12" cy="12" r="5.2" fill="#BC002D" />
+    </svg>
+  );
+}
+
+function VietnamFlag({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-label="Cờ Việt Nam"
+      className={`${className} rounded-full shrink-0 shadow-xs ring-1 ring-slate-200/50 dark:ring-white/20`}
+    >
+      <circle cx="12" cy="12" r="12" fill="#DA251D" />
+      <polygon
+        points="12,5.6 13.55,10.25 18.45,10.25 14.5,13.15 16,17.85 12,14.95 8,17.85 9.5,13.15 5.55,10.25 10.45,10.25"
+        fill="#FFCD00"
+      />
+    </svg>
+  );
+}
+
 export function LandingPageClient() {
   const [isScrolled, setIsScrolled] = useState(false);
-  const [wallTone, setWallTone] = useState<WallTone>("soft");
   const [greetingIdx, setGreetingIdx] = useState(0);
   const [greetingVisible, setGreetingVisible] = useState(true);
 
@@ -32,23 +60,36 @@ export function LandingPageClient() {
 
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const heroContentRef = useRef<HTMLDivElement | null>(null);
+  const greetingSwapTimerRef = useRef<number | undefined>(undefined);
 
-  // Rotating Japanese greeting pill in Hero
+  // Rotating Japanese <-> Vietnamese greeting pill in Hero
   useEffect(() => {
-    let fadeTimer: number | undefined;
-    const interval = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       setGreetingVisible(false);
-      fadeTimer = window.setTimeout(() => {
+      greetingSwapTimerRef.current = window.setTimeout(() => {
         setGreetingIdx((prev) => (prev + 1) % ROTATING_JP_GREETINGS.length);
         setGreetingVisible(true);
-      }, 260);
-    }, 3200);
+      }, 280);
+    }, 3800);
 
     return () => {
-      window.clearInterval(interval);
-      if (fadeTimer) window.clearTimeout(fadeTimer);
+      window.clearTimeout(timer);
+      if (greetingSwapTimerRef.current) {
+        window.clearTimeout(greetingSwapTimerRef.current);
+      }
     };
-  }, []);
+  }, [greetingIdx]);
+
+  const handleCycleGreeting = () => {
+    if (greetingSwapTimerRef.current) {
+      window.clearTimeout(greetingSwapTimerRef.current);
+    }
+    setGreetingVisible(false);
+    greetingSwapTimerRef.current = window.setTimeout(() => {
+      setGreetingIdx((prev) => (prev + 1) % ROTATING_JP_GREETINGS.length);
+      setGreetingVisible(true);
+    }, 180);
+  };
 
   // Scroll progress bar, frosted navbar state, and gentle hero parallax
   useEffect(() => {
@@ -222,23 +263,48 @@ export function LandingPageClient() {
         id="hero"
         className="relative min-h-screen flex flex-col justify-between pt-24 pb-8 overflow-hidden bg-[#f8fafc] dark:bg-slate-950"
       >
-        <AmbientVideoWall variant="hero" tone={wallTone} />
+        <AmbientVideoWall variant="hero" />
 
         {/* Centered Hero Content */}
         <div
           ref={heroContentRef}
           className="relative z-10 max-w-3xl w-full mx-auto px-5 sm:px-8 my-auto text-center space-y-7 will-change-transform"
         >
-          {/* Rotating Japanese Greeting Pill */}
-          <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/90 dark:bg-[#151f28]/90 backdrop-blur-md border border-slate-200/90 dark:border-[#7da78c]/35 shadow-sm">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] dark:bg-[#b5dec0]" />
-            <span
-              className={`font-japanese text-xs sm:text-sm font-medium text-[#2D3436] dark:text-slate-100 transition-opacity duration-300 ${greetingVisible ? "opacity-100" : "opacity-0"
+          {/* Rotating Japanese <-> Vietnamese Translation Pill */}
+          <button
+            type="button"
+            onClick={handleCycleGreeting}
+            title="Nhấn để chuyển mẫu câu Nhật - Việt tiếp theo"
+            className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-4 py-2 rounded-2xl sm:rounded-full bg-white/90 dark:bg-[#151f28]/90 hover:bg-white dark:hover:bg-[#192632] backdrop-blur-md border border-slate-200/90 dark:border-[#7da78c]/40 shadow-sm transition-all cursor-pointer active:scale-[0.99]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <JapanFlag className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span
+                className={`font-japanese text-xs sm:text-sm font-semibold text-[#2D3436] dark:text-white transition-all duration-300 ${
+                  greetingVisible
+                    ? "opacity-100 translate-y-0"
+                    : "opacity-0 -translate-y-1.5"
                 }`}
-            >
-              {ROTATING_JP_GREETINGS[greetingIdx]}
+              >
+                {ROTATING_JP_GREETINGS[greetingIdx].jp}
+              </span>
             </span>
-          </div>
+
+            <ArrowLeftRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
+
+            <span className="inline-flex items-center gap-2">
+              <VietnamFlag className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span
+                className={`text-xs sm:text-sm font-medium text-[#3d654a] dark:text-[#b5dec0] transition-all duration-300 delay-75 ${
+                  greetingVisible
+                    ? "opacity-100 translate-y-0"
+                    : "opacity-0 translate-y-1.5"
+                }`}
+              >
+                {ROTATING_JP_GREETINGS[greetingIdx].vi}
+              </span>
+            </span>
+          </button>
 
           {/* Main Headline */}
           <h1 className="text-5xl sm:text-6xl lg:text-7xl font-extrabold text-[#2D3436] dark:text-white leading-[1.08] tracking-tight">
@@ -277,7 +343,7 @@ export function LandingPageClient() {
 
         {/* Minimal Hero Footer */}
         <div className="relative z-10 max-w-[1280px] w-full mx-auto px-5 sm:px-8 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
-          <span className="hidden sm:inline font-semibold text-[#2D3436]/80 dark:text-slate-300">
+          <span className="hidden sm:inline font-semibold text-[#2D3436]/80 dark:text-slate-300 w-28">
             Rakushu • 楽習
           </span>
           <a
@@ -287,74 +353,12 @@ export function LandingPageClient() {
             <span>Cuộn xuống</span>
             <ChevronDown className="w-4 h-4 animate-bounce" />
           </a>
-          <div className="hidden sm:flex items-center gap-2 bg-white/85 dark:bg-[#151f28]/85 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700">
-            <span className="text-[10px] font-semibold text-[#2D3436] dark:text-slate-200">
-              {wallTone === "soft" ? "Tự nhiên" : "Điện ảnh"}
-            </span>
-            <button
-              type="button"
-              onClick={() => setWallTone("soft")}
-              title="Tông Tự nhiên"
-              aria-label="Chọn tông nền Tự nhiên"
-              className={`w-4 h-4 rounded-full bg-gradient-to-br from-[#89b096] to-[#5B8267] border-2 transition-opacity ${wallTone === "soft"
-                ? "border-[#2D3436] dark:border-white opacity-100"
-                : "border-transparent opacity-65 hover:opacity-100"
-                }`}
-            />
-            <button
-              type="button"
-              onClick={() => setWallTone("cinema")}
-              title="Tông Điện ảnh"
-              aria-label="Chọn tông nền Điện ảnh"
-              className={`w-4 h-4 rounded-full bg-gradient-to-br from-[#2E90D9] to-[#1d2d3b] border-2 transition-opacity ${wallTone === "cinema"
-                ? "border-[#2D3436] dark:border-white opacity-100"
-                : "border-transparent opacity-65 hover:opacity-100"
-                }`}
-            />
-          </div>
+          <span className="hidden sm:inline w-28" aria-hidden="true" />
         </div>
       </section>
 
-      {/* ==================== SECTION 2: 4 STEPS ==================== */}
-      <section
-        id="steps"
-        className="bg-white dark:bg-[#0e161e] py-20 lg:py-24 border-t border-slate-200/80 dark:border-slate-800/80 overflow-hidden"
-      >
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-8">
-          <div data-landing-motion="blur" className="text-center mb-14">
-            <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#2D3436] dark:text-white">
-              Bốn bước để{" "}
-              <span className="italic font-semibold text-[#5B8267] dark:text-[#b5dec0]">
-                hiểu trọn video Nhật
-              </span>
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {HOW_IT_WORKS_STEPS.map((step, idx) => (
-              <div
-                key={step.number}
-                data-landing-motion="up"
-                data-delay={String(idx * 120)}
-                className={`rounded-3xl bg-[#f8fafc] dark:bg-[#151f28] p-7 space-y-3 hover:shadow-lg hover:-translate-y-1 transition-all ${step.highlighted
-                  ? "border border-[#5B8267]/50 dark:border-[#7da78c]/55 shadow-sm"
-                  : "border border-slate-200 dark:border-slate-800"
-                  }`}
-              >
-                <span className="block text-3xl font-extrabold text-[#5B8267] dark:text-[#b5dec0]">
-                  {step.number}
-                </span>
-                <h3 className="text-xl font-bold text-[#2D3436] dark:text-white">
-                  {step.title}
-                </h3>
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {step.description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* ==================== SECTION 2: 3 STEPS ==================== */}
+      <LandingStepsSection />
 
       {/* ==================== SECTION 3: INTERACTIVE SUBTITLE DEMO ==================== */}
       <LandingInteractiveDemo

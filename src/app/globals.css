@@ -406,6 +406,25 @@ html:not(.dark) :is(.curator-portal, .learner-portal, .admin-portal) a.bg-teal-6
   transition: stroke-dashoffset 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
 }
 
+.landing-ambient-wave-bar {
+  transform-origin: center;
+  animation: landingWavePulse 1.5s ease-in-out infinite;
+}
+
+@keyframes landingFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.landing-float-slow {
+  animation: landingFloatSlow 3.6s ease-in-out infinite;
+}
+
 .is-visible .landing-svg-path {
   stroke-dashoffset: 0;
 }
@@ -414,6 +433,10 @@ html:not(.dark) :is(.curator-portal, .learner-portal, .admin-portal) a.bg-teal-6
   .animate-landing-marquee-left,
   .animate-landing-marquee-right {
     animation-play-state: paused;
+  }
+  .landing-ambient-wave-bar,
+  .landing-float-slow {
+    animation: none;
   }
   [data-landing-motion] {
     opacity: 1;

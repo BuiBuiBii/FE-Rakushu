@@ -18,6 +18,9 @@ export interface DemoToken {
 export interface DemoSentence {
   time: string;
   progress: string;
+  speaker: string;
+  speakerInitial: string;
+  speakerBadgeClass: string;
   image: string;
   vi: string;
   plainJp: string;
@@ -56,35 +59,46 @@ export const AMBIENT_FRAMES: string[] = [
   "https://images.unsplash.com/photo-1545569341-9eb8b30979d9?auto=format&fit=crop&w=500&q=75",
 ];
 
-export const ROTATING_JP_GREETINGS: string[] = [
-  "ちょっとだけ話せます。",
-  "アニメで日本語を学ぼう！",
-  "毎日5分、自然に聞き取れる。",
-  "渋谷を散歩しましょうか。",
+export interface GreetingPair {
+  jp: string;
+  vi: string;
+}
+
+export const ROTATING_JP_GREETINGS: GreetingPair[] = [
+  {
+    jp: "ちょっとだけ話せます。",
+    vi: "Mình nói được một chút tiếng Nhật.",
+  },
+  {
+    jp: "アニメで日本語を学ぼう！",
+    vi: "Cùng học tiếng Nhật qua anime nhé!",
+  },
+  {
+    jp: "毎日5分、自然に聞き取れる。",
+    vi: "Mỗi ngày 5 phút, nghe hiểu tự nhiên.",
+  },
+  {
+    jp: "渋谷を散歩しましょうか。",
+    vi: "Chúng ta cùng đi dạo quanh Shibuya nhé?",
+  },
 ];
 
 export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
   {
     number: "01",
-    title: "Nhập bất kỳ video nào",
+    title: "Nhập video & chạm hiểu ngữ cảnh",
     description:
-      "Dán liên kết YouTube hoặc tải video cá nhân. AI tự tạo phụ đề tách cụm tự nhiên kèm phiên âm cách đọc.",
-  },
-  {
-    number: "02",
-    title: "Chạm để hiểu ngữ cảnh",
-    description:
-      "Bấm vào bất kỳ cụm từ nào trên màn hình để tra nghĩa tức thì và hỏi trợ lý AI giải thích kính ngữ, sắc thái.",
+      "Dán liên kết YouTube hoặc tải video cá nhân để AI tạo phụ đề tách cụm kèm phiên âm, rồi chạm vào từ bất kỳ để tra nghĩa tức thì và hỏi trợ lý AI giải thích sắc thái.",
     highlighted: true,
   },
   {
-    number: "03",
+    number: "02",
     title: "Ôn lại đúng phân cảnh",
     description:
       "Lưu thẻ từ vựng kèm ảnh cắt cảnh và đoạn âm thanh 4 giây, sau đó ôn tập theo lịch nhắc thông minh.",
   },
   {
-    number: "04",
+    number: "03",
     title: "Luyện nói theo giọng mẫu",
     description:
       "Tạo bộ luyện nói từ video, phân vai luyện tập cùng bạn học và so sánh điểm phát âm, nhịp nói, ngữ điệu.",
@@ -95,6 +109,9 @@ export const DEMO_SENTENCES: DemoSentence[] = [
   {
     time: "00:14",
     progress: "33%",
+    speaker: "An",
+    speakerInitial: "A",
+    speakerBadgeClass: "bg-[#E8A33D] text-slate-950",
     image:
       "https://images.unsplash.com/photo-1542051841857-5f90071e7989?auto=format&fit=crop&w=1200&q=85",
     vi: '"Hôm nay trời đẹp quá, chúng ta cùng đi dạo quanh Shibuya nhé."',
@@ -159,6 +176,9 @@ export const DEMO_SENTENCES: DemoSentence[] = [
   {
     time: "01:08",
     progress: "66%",
+    speaker: "Haru",
+    speakerInitial: "H",
+    speakerBadgeClass: "bg-[#5B8267] text-white",
     image:
       "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=1200&q=85",
     vi: '"Nghe nói quán cà phê cổ kia có bánh matcha cực kỳ ngon đấy!"',
@@ -227,6 +247,9 @@ export const DEMO_SENTENCES: DemoSentence[] = [
   {
     time: "02:45",
     progress: "100%",
+    speaker: "Minh",
+    speakerInitial: "M",
+    speakerBadgeClass: "bg-[#2E90D9] text-white",
     image:
       "https://images.unsplash.com/photo-1528360983277-13d401cdc186?auto=format&fit=crop&w=1200&q=85",
     vi: '"Xin lỗi đã để quý khách chờ lâu. Xin mời dùng trà ạ."',
