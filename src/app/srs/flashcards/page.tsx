@@ -33,6 +33,7 @@ import {
   SrsItemDto,
 } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { getLocalDateKey } from "@/lib/srs-mapper";
 import {
   estimateRetentionScore,
   mapFlashcardRatingToQuality,
@@ -372,6 +373,7 @@ function SrsFlashcardsContent() {
   const [isCancellingSession, setIsCancellingSession] = useState<boolean>(false);
   const [showCancelModal, setShowCancelModal] = useState<boolean>(false);
   const [showSubmitWarningModal, setShowSubmitWarningModal] = useState<boolean>(false);
+  const [showConfirmSubmitModal, setShowConfirmSubmitModal] = useState<boolean>(false);
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   // Đồng hồ đếm ngược 24 giờ của phiên Flashcard
@@ -991,7 +993,7 @@ function SrsFlashcardsContent() {
       if (ratedIds.length === 0) return;
 
       try {
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayStr = getLocalDateKey();
         const dailyKey = `srs_daily_stats_${todayStr}`;
         const rawDaily = localStorage.getItem(dailyKey);
         const parsedDaily = rawDaily ? JSON.parse(rawDaily) : {};
@@ -1298,14 +1300,15 @@ function SrsFlashcardsContent() {
     ]
   );
 
-  // Xử lý khi bấm nút "Nộp bài / Hoàn tất" ở header:
+  // Xử lý khi bấm nút "Nộp bài / Hoàn tất" ở header (đồng bộ hoàn toàn với Quiz):
   const handleRequestSubmitSession = () => {
+    if (isSubmittingSession) return;
     if (completedCount === 0) {
       setShowSubmitWarningModal(true);
       return;
     }
 
-    handleSubmitFlashcardSession();
+    setShowConfirmSubmitModal(true);
   };
 
   // Nộp kết quả phiên học Flashcard lên Backend (PATCH /api/srs/flashcard-sessions/{id}/submit)
@@ -1463,6 +1466,14 @@ function SrsFlashcardsContent() {
           handleDismissCancelModal();
           return;
         }
+        if (showConfirmSubmitModal) {
+          setShowConfirmSubmitModal(false);
+          return;
+        }
+        if (showSubmitWarningModal) {
+          setShowSubmitWarningModal(false);
+          return;
+        }
       }
 
       // Ignore if typing in input
@@ -1475,6 +1486,8 @@ function SrsFlashcardsContent() {
 
       if (
         showCancelModal ||
+        showConfirmSubmitModal ||
+        showSubmitWarningModal ||
         isExpired ||
         (typeof document !== "undefined" && Boolean(document.querySelector('[role="dialog"]')))
       ) {
@@ -1506,7 +1519,10 @@ function SrsFlashcardsContent() {
     handleRate,
     handlePrevious,
     handleNext,
+    handleDismissCancelModal,
     showCancelModal,
+    showConfirmSubmitModal,
+    showSubmitWarningModal,
     isExpired,
   ]);
 
@@ -1559,10 +1575,6 @@ function SrsFlashcardsContent() {
               <span className="hidden sm:inline">Trung tâm Ôn tập SRS</span>
               <span className="sm:hidden">SRS Hub</span>
             </Link>
-            <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
-            <span className="hidden sm:inline text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Immersion Flashcard Studio
-            </span>
 
             {/* Active Status Badge if selected */}
             {titleParam && (
@@ -1850,6 +1862,93 @@ function SrsFlashcardsContent() {
                   className="w-full py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-xs transition-colors cursor-pointer active:scale-95"
                 >
                   Tiếp tục ôn tập
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ── POPUP XÁC NHẬN NỘP BÀI (ĐỒNG BỘ HOÀN TOÀN VỚI QUIZ) ── */}
+      {isMounted &&
+        showConfirmSubmitModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={() => !isSubmittingSession && setShowConfirmSubmitModal(false)}
+            className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+            >
+              {/* Nút tắt X ở góc trên bên phải popup */}
+              <button
+                type="button"
+                disabled={isSubmittingSession}
+                onClick={() => setShowConfirmSubmitModal(false)}
+                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+                title="Đóng popup (Esc)"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="space-y-1.5 pt-1">
+                <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+                  {completedCount < deck.length
+                    ? "Xác nhận nộp bài sớm?"
+                    : "Hoàn tất phiên ôn tập!"}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                  {completedCount < deck.length ? (
+                    <>
+                      Bạn đã đánh giá{" "}
+                      <strong className="text-[#5B8267] font-bold">
+                        {completedCount}/{deck.length}
+                      </strong>{" "}
+                      thẻ từ vựng. Hệ thống sẽ chỉ cập nhật lịch ôn tập trên{" "}
+                      <strong>{completedCount} thẻ đã đánh giá</strong>. Bạn có muốn nộp luôn không?
+                    </>
+                  ) : (
+                    <>
+                      Tuyệt vời! Bạn đã đánh giá đủ{" "}
+                      <strong className="text-[#5B8267] font-bold">
+                        {deck.length}/{deck.length}
+                      </strong>{" "}
+                      thẻ từ vựng. Bạn có muốn nộp bài để cập nhật ngay lịch ôn tập không?
+                    </>
+                  )}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={isSubmittingSession}
+                  onClick={() => setShowConfirmSubmitModal(false)}
+                  className="w-1/2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Xem lại bài
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmittingSession}
+                  onClick={() => {
+                    setShowConfirmSubmitModal(false);
+                    handleSubmitFlashcardSession();
+                  }}
+                  className="w-1/2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                >
+                  {isSubmittingSession ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang nộp...</span>
+                    </>
+                  ) : (
+                    <span>Nộp bài ngay</span>
+                  )}
                 </button>
               </div>
             </div>

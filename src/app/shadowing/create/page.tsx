@@ -8,7 +8,6 @@ import toast from "react-hot-toast";
 import {
   videoApi,
   speakerApi,
-  transcriptSpeakerApi,
   shadowingApi,
   shadowingSessionApi,
   shadowingInvitationApi,
@@ -183,13 +182,11 @@ export default function CreateShadowingSessionPage() {
         segLinesRes,
         videoSpeakersRes,
         allSpeakersRes,
-        transcriptSpeakersRes,
       ] = await Promise.all([
         videoApi.getVideoById(video.id).catch(() => null),
         fetchAllSegments().catch(() => []),
         speakerApi.getVideoSpeakers(video.id).catch(() => []),
         speakerApi.getSpeakers({ pageSize: 100 }).catch(() => ({ items: [] })),
-        transcriptSpeakerApi.getTranscriptSpeakers(video.id).catch(() => []),
       ]);
 
       if (detailRes) {
@@ -232,30 +229,6 @@ export default function CreateShadowingSessionPage() {
       systemSpeakers.forEach((spk) => {
         registerSpeaker(spk.id, spk);
         registerSpeaker(spk.name, spk);
-      });
-
-      const transcriptSpeakers = Array.isArray(transcriptSpeakersRes)
-        ? transcriptSpeakersRes
-        : [];
-      transcriptSpeakers.forEach((ts) => {
-        const spk = ts.speaker;
-        const assignedName = spk?.name || ts.label;
-        if (
-          assignedName &&
-          assignedName !== "Chưa gán vai" &&
-          !assignedName.toLowerCase().startsWith("spk_")
-        ) {
-          const meta = {
-            id: spk?.id || ts.speakerId || undefined,
-            name: assignedName,
-            avatarUrl: spk?.avatarUrl || (spk as any)?.avatar || undefined,
-            themeColor: spk?.themeColor || undefined,
-          };
-          registerSpeaker(ts.id, meta);
-          registerSpeaker(ts.label, meta);
-          registerSpeaker(ts.speakerId, meta);
-          registerSpeaker(assignedName, meta);
-        }
       });
 
       const enrichedSpeakers: SpeakerDto[] = videoSpeakers.map((spk) => ({

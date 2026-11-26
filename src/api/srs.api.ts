@@ -516,9 +516,15 @@ export const srsApi = {
    * 0.1 (SRS 2.0) Lấy số liệu thống kê tổng hợp phục vụ render Dashboard / 4 thẻ Header SRS
    * Endpoint: GET /api/srs/schedules/metrics
    */
-  getScheduleMetrics: async (): Promise<SrsDashboardMetricsDto> => {
+  getScheduleMetrics: async (timeZone?: string): Promise<SrsDashboardMetricsDto> => {
+    const resolvedTz =
+      timeZone?.trim() ||
+      (typeof Intl !== "undefined"
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh"
+        : "Asia/Ho_Chi_Minh");
     const response = await axiosClient.get<SrsDashboardMetricsDto>(
-      "/api/srs/schedules/metrics"
+      "/api/srs/schedules/metrics",
+      { params: { timeZone: resolvedTz } }
     );
     return response.data;
   },
@@ -629,8 +635,12 @@ export const srsApi = {
     if (params?.dueDate && params.dueDate.trim() !== "") queryParams.dueDate = params.dueDate.trim();
     if (params?.timeZone && params.timeZone.trim() !== "") {
       queryParams.timeZone = params.timeZone.trim();
-    } else if (params?.dueDate && typeof Intl !== "undefined") {
-      queryParams.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh";
+    } else if (
+      (params?.dueDate || params?.dueOnly || queryParams.filter === "due") &&
+      typeof Intl !== "undefined"
+    ) {
+      queryParams.timeZone =
+        Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh";
     }
     if (params?.sortBy && params.sortBy.trim() !== "") queryParams.sortBy = params.sortBy.trim();
     if (params?.sortOrder) queryParams.sortOrder = params.sortOrder;

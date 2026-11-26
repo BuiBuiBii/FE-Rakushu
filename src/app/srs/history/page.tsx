@@ -35,6 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { savePendingQuizResume } from "@/lib/srs-launch";
 import {
   getVideoMediaInfo,
   resolveVideoIdFromLesson,
@@ -2317,9 +2318,10 @@ function SrsHistoryPageContent() {
             ) : (
               <QuizHistoryRowList
                 items={quizItems}
-                onResume={(attemptId) =>
-                  router.push(`/srs/quiz?attemptId=${attemptId}`)
-                }
+                onResume={(attemptId) => {
+                  savePendingQuizResume(attemptId);
+                  router.push("/srs/quiz");
+                }}
                 onOpenDetail={(item) => {
                   if (item.status === "Completed" || item.status === "Expired") {
                     openQuizResultModal(item.id);

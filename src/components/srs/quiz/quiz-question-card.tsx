@@ -388,7 +388,7 @@ export function QuizQuestionCard({
 
                     return (
                       <button
-                        key={option.id}
+                        key={`${question.id}-${option.id}`}
                         type="button"
                         disabled={isAnswered}
                         onClick={() => onSelectOption(option.id)}

@@ -45,6 +45,7 @@ import {
 import {
   savePendingFlashcardLaunch,
   savePendingQuizLaunch,
+  savePendingQuizResume,
 } from "@/lib/srs-launch";
 import {
   batchGetVideoThumbnails,
@@ -66,8 +67,7 @@ import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
 import { SrsDashboardMetricsDto, SrsItemDto } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { calculateSm2WithDailyGuard } from "@/lib/sm2-engine";
-import { mapSrsCardToSavedWord, evaluateWordDueStatus } from "@/lib/srs-mapper";
+import { mapSrsCardToSavedWord, evaluateWordDueStatus, getLocalDateKey } from "@/lib/srs-mapper";
 import {
   DEFAULT_SRS_PAGE_SIZE,
   getCachedSrsPageSize,
@@ -475,7 +475,7 @@ export default function SrsUnifiedHubPage() {
     } catch {}
 
     // 1. Tải dữ liệu ôn tập trong ngày hôm nay từ localStorage (lưu giữ suốt 24h của ngày đó)
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getLocalDateKey();
     const dailyKey = `srs_daily_stats_${todayStr}`;
     let dailyReviewed = 0;
     let dailyDueReviewed = 0;
@@ -635,15 +635,14 @@ export default function SrsUnifiedHubPage() {
     }
   }, []);
 
-  // Tiếp tục làm tiếp bài thi dở dang (Chuyển vào trang quiz)
+  // Tiếp tục làm tiếp bài thi dở dang (Chuyển vào trang quiz với URL sạch /srs/quiz)
   const handleResumeActiveQuiz = () => {
     setActiveModalKind(null);
     markSrsInternalNavigation();
     if (activeQuizAttemptId) {
-      router.push(`/srs/quiz?attemptId=${activeQuizAttemptId}`);
-    } else {
-      router.push("/srs/quiz");
+      savePendingQuizResume(activeQuizAttemptId);
     }
+    router.push("/srs/quiz");
   };
 
   // Hủy bài thi dở dang để giải phóng khóa (SRS 2.0: DELETE /api/srs/attempts/{attemptId})
@@ -1063,27 +1062,10 @@ export default function SrsUnifiedHubPage() {
     setIsLoading(true);
     setLoadError(null);
     const now = new Date();
-    const todayStr = now.toISOString().slice(0, 10);
-    const startOfToday = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate()
-    ).getTime();
-    const endOfToday = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      23,
-      59,
-      59,
-      999
-    ).getTime();
+    const todayStr = getLocalDateKey(now);
 
-    // Lấy danh sách ID thẻ đã ôn tập hôm nay từ localStorage và sessionStorage
+    // Lấy danh sách ID thẻ đã ôn tập hôm nay từ localStorage và sessionStorage (phục vụ delta thống kê trong ngày)
     let reviewedCardIds: string[] = [];
-    let correctCardIds: string[] = [];
-    let wrongCardIds: string[] = [];
-    let cardQualities: Record<string, number> = {};
     let dailyDueReviewed = 0;
 
     if (typeof window !== "undefined") {
@@ -1092,11 +1074,6 @@ export default function SrsUnifiedHubPage() {
         if (rawDaily) {
           const parsedDaily = JSON.parse(rawDaily);
           if (Array.isArray(parsedDaily?.reviewedCardIds)) reviewedCardIds.push(...parsedDaily.reviewedCardIds);
-          if (Array.isArray(parsedDaily?.correctCardIds)) correctCardIds.push(...parsedDaily.correctCardIds);
-          if (Array.isArray(parsedDaily?.wrongCardIds)) wrongCardIds.push(...parsedDaily.wrongCardIds);
-          if (parsedDaily?.cardQualities && typeof parsedDaily.cardQualities === "object") {
-            cardQualities = { ...cardQualities, ...parsedDaily.cardQualities };
-          }
           if (parsedDaily?.dueReviewed !== undefined) {
             dailyDueReviewed = parsedDaily.dueReviewed;
           } else if (Array.isArray(parsedDaily?.dueReviewedCardIds)) {
@@ -1110,11 +1087,6 @@ export default function SrsUnifiedHubPage() {
           const parsedSession = JSON.parse(rawSession);
           if (Array.isArray(parsedSession?.reviewedCardIds)) reviewedCardIds.push(...parsedSession.reviewedCardIds);
           if (Array.isArray(parsedSession?.reviewedIds)) reviewedCardIds.push(...parsedSession.reviewedIds);
-          if (Array.isArray(parsedSession?.correctCardIds)) correctCardIds.push(...parsedSession.correctCardIds);
-          if (Array.isArray(parsedSession?.wrongCardIds)) wrongCardIds.push(...parsedSession.wrongCardIds);
-          if (parsedSession?.cardQualities && typeof parsedSession.cardQualities === "object") {
-            cardQualities = { ...cardQualities, ...parsedSession.cardQualities };
-          }
           if (dailyDueReviewed === 0 && parsedSession?.dueReviewed !== undefined) {
             dailyDueReviewed = parsedSession.dueReviewed;
           }
@@ -1124,77 +1096,6 @@ export default function SrsUnifiedHubPage() {
     reviewedCardIds = Array.from(new Set(reviewedCardIds)).filter(
       (id) => typeof id === "string" && id.trim().length > 0
     );
-
-    const applyReviewUpdates = (item: SavedSrsWord): SavedSrsWord => {
-      // 1. Nếu từ vựng có hạn ôn thực tế từ server nằm trong quá khứ (dueAt < startOfToday):
-      // TUYỆT ĐỐI KHÔNG ghi đè từ thống kê localStorage cũ -> giữ nguyên trạng thái Quá hạn từ Backend Database
-      const rawDueAt = item.dueAt || item.sm2State?.nextReviewDate;
-      const dueDate = rawDueAt ? new Date(rawDueAt) : null;
-      const dueTime = dueDate && !isNaN(dueDate.getTime()) ? dueDate.getTime() : null;
-      const isServerOverdue = dueTime !== null && dueTime < startOfToday;
-      if (isServerOverdue) {
-        return item;
-      }
-
-      // 2. Chỉ áp dụng cho đúng ID thẻ từ vựng này
-      const isReviewed = reviewedCardIds.some((rid) => rid === item.id);
-      if (!isReviewed) return item;
-
-      const isWrong = wrongCardIds.some(
-        (wid) => wid === item.id || wid === item.word || wid === item.reading
-      );
-      const recordedQuality = cardQualities[item.id];
-      const quality =
-        typeof recordedQuality === "number"
-          ? recordedQuality
-          : isWrong
-          ? 2
-          : 4;
-
-      // Kiểm tra xem Backend đã cộng ngày cho từ này trong ngày hôm nay chưa:
-      // Nếu từ vựng đã không còn hạn hôm nay (!item.isDue), khóa bảo vệ SM-2 sẽ ngăn cộng dồn lần 2 trong cùng 1 ngày
-      const alreadyAdvancedByBackend =
-        !item.isDue && item.dueStatus !== "due_today" && item.dueStatus !== "overdue";
-
-      const sm2Next = calculateSm2WithDailyGuard({
-        lastRepetitions: item.sm2State.repetitions,
-        lastInterval: item.sm2State.intervalDays,
-        lastFactor: item.sm2State.easeFactor || 2.5,
-        lastLapses: item.sm2State.lapses ?? 0,
-        quality,
-        alreadyAdvancedToday: alreadyAdvancedByBackend,
-      });
-
-      const isSolid = sm2Next.newStatus === "Review" || sm2Next.repetitions >= 3;
-      const daysLeft = Math.max(1, sm2Next.intervalDays || 1);
-      const dueText = `Chưa tới hạn (${daysLeft} ngày)`;
-
-      const nextTags = Array.from(
-        new Set([
-          ...(item.tags || ["SRS"]).filter((t) => t !== "Chưa ôn lần nào" && !t.startsWith("Ôn ")),
-          `Ôn ${sm2Next.repetitions} lần`,
-        ])
-      );
-
-      return {
-        ...item,
-        dueAt: sm2Next.dueAt,
-        isDue: false,
-        dueStatus: isSolid ? ("solidified" as const) : ("learning" as const),
-        dueText,
-        tags: nextTags,
-        status: sm2Next.newStatus,
-        sm2State: {
-          ...item.sm2State,
-          repetitions: item.sm2State.repetitions,
-          easeFactor: item.sm2State.easeFactor,
-          lapses: item.sm2State.lapses,
-          retentionScore: item.sm2State.retentionScore,
-          intervalDays: item.sm2State.intervalDays,
-          nextReviewDate: sm2Next.dueAt,
-        },
-      };
-    };
 
     try {
       const [items, metrics, dueItems] = await Promise.all([
@@ -1229,7 +1130,6 @@ export default function SrsUnifiedHubPage() {
 
       // Lưu trữ daily baseline mốc ban đầu (khi chưa áp dụng ôn tập hôm nay)
       if (typeof window !== "undefined") {
-        const todayStr = new Date().toISOString().slice(0, 10);
         const baselineKey = `srs_daily_baseline_${todayStr}`;
         if (!localStorage.getItem(baselineKey) && rawWords.length > 0) {
           const baseDueWords = rawWords.filter(
@@ -1261,9 +1161,10 @@ export default function SrsUnifiedHubPage() {
         }
       }
 
-      let mappedWords = rawWords;
+      // Luôn tin cậy dữ liệu dueAt / trạng thái hạn ôn mới nhất từ Backend Database,
+      // không ghi đè trạng thái hạn ôn của thẻ bằng thống kê localStorage để tránh lệch KPI với bộ lọc Hạn ôn.
+      const mappedWords = rawWords;
       if (reviewedCardIds.length > 0) {
-        mappedWords = mappedWords.map(applyReviewUpdates);
         setTodayReviewedCount((prev) => Math.max(prev, reviewedCardIds.length));
 
         // Lấy danh sách ID các từ thực sự là Cần ôn (DUE) lúc đầu ngày
@@ -1492,7 +1393,7 @@ export default function SrsUnifiedHubPage() {
   // Lưu trữ và duy trì Baseline của ngày hôm nay để so sánh tăng / giảm cho cả 4 thẻ
   const dailyBaseline = useMemo(() => {
     if (typeof window === "undefined" || activeWords.length === 0) return null;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getLocalDateKey();
     const baselineKey = `srs_daily_baseline_${todayStr}`;
     try {
       const raw = localStorage.getItem(baselineKey);

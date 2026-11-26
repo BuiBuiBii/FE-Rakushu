@@ -356,8 +356,11 @@ export function QuizHistoryRowList({
                       : `${item.answeredItems}/${item.totalItems} câu`}
                   </span>
                   {hasGradedScore && item.answeredItems < item.totalItems && (
-                    <span className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
-                      Làm {item.answeredItems}
+                    <span
+                      className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500 tabular-nums shrink-0"
+                      title={`Đã trả lời ${item.answeredItems}/${item.totalItems} câu (bỏ trống ${Math.max(0, item.totalItems - item.answeredItems)} câu)`}
+                    >
+                      Đã làm {item.answeredItems}/{item.totalItems} câu
                     </span>
                   )}
                 </div>

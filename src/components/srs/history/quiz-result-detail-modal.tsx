@@ -27,6 +27,7 @@ import {
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 import type {
   QuestionMediaMetadataDto,
   QuizAttemptDto,
@@ -1081,9 +1082,12 @@ export function QuizResultDetailBody({
                               <Sparkles className="w-3.5 h-3.5" />
                               <span>Nhận xét AI</span>
                             </span>
-                            <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
-                              {ans.feedback}
-                            </p>
+                            <RichTextViewer
+                              content={ans.feedback}
+                              compact
+                              stripLinks
+                              className="text-slate-700 dark:text-slate-200 leading-relaxed"
+                            />
                           </div>
                         )}
 
@@ -1100,12 +1104,17 @@ export function QuizResultDetailBody({
                               </div>
                             )}
                             {ans.explanation && (
-                              <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                                <span className="font-bold text-slate-900 dark:text-slate-100 mr-1">
+                              <div className="space-y-1 text-slate-700 dark:text-slate-300 leading-relaxed">
+                                <span className="block font-bold text-slate-900 dark:text-slate-100">
                                   Giải thích:
                                 </span>
-                                {ans.explanation}
-                              </p>
+                                <RichTextViewer
+                                  content={ans.explanation}
+                                  compact
+                                  stripLinks
+                                  className="text-slate-700 dark:text-slate-300 leading-relaxed"
+                                />
+                              </div>
                             )}
                           </div>
                         )}

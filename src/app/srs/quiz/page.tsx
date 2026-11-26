@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { getLocalDateKey } from "@/lib/srs-mapper";
 import {
   QuizAttemptDetailDto,
   QuizAttemptResultDto,
@@ -20,10 +21,14 @@ import {
 } from "@/lib/sm2-engine";
 import { appendWordHistoryEvents, SrsWordHistoryEvent } from "@/lib/srs-word-history";
 import {
+  clearLastCompletedQuizAttemptId,
   clearPendingQuizLaunch,
+  consumePendingQuizResume,
   PendingQuizLaunch,
+  readLastCompletedQuizAttemptId,
   readPendingQuizLaunch,
   sanitizeSrsQuizUrl,
+  saveLastCompletedQuizAttemptId,
 } from "@/lib/srs-launch";
 import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
@@ -424,7 +429,7 @@ function collectKnownDueWordIds(dueWordsParamStr: string | null): string[] {
         const parsed = JSON.parse(rawSessionDue);
         if (Array.isArray(parsed)) knownDueIds.push(...parsed);
       }
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = getLocalDateKey();
       const rawBase = localStorage.getItem(`srs_daily_baseline_${todayStr}`);
       if (rawBase) {
         const parsed = JSON.parse(rawBase);
@@ -893,6 +898,10 @@ function SrsQuizContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const attemptIdParam = searchParams.get("attemptId");
+  const attemptIdParamRef = useRef<string | null>(attemptIdParam);
+  if (attemptIdParam) {
+    attemptIdParamRef.current = attemptIdParam;
+  }
   const wordsParam = searchParams.get("words");
   const statusParam = searchParams.get("status");
   const titleParam = searchParams.get("title");
@@ -1206,6 +1215,8 @@ function SrsQuizContent() {
             if (typeof window !== "undefined") {
               localStorage.removeItem("srs_active_attempt_id");
               sessionStorage.removeItem("srs_active_attempt_id");
+              saveLastCompletedQuizAttemptId(idToResume);
+              sanitizeSrsQuizUrl();
             }
             return true;
           }
@@ -1238,9 +1249,8 @@ function SrsQuizContent() {
           sessionStorage.removeItem("srs_active_attempt_id");
           localStorage.removeItem("srs_active_quiz_snapshot");
           localStorage.removeItem("srs_active_quiz_answers");
-          const url = new URL(window.location.href);
-          url.searchParams.delete("attemptId");
-          window.history.replaceState({}, "", url.toString());
+          clearLastCompletedQuizAttemptId();
+          sanitizeSrsQuizUrl();
         }
         if (res?.status === "InProgress" && isPastDue) {
           try {
@@ -1312,7 +1322,8 @@ function SrsQuizContent() {
 
       activeAttemptIdRef.current = activeId;
       clearPendingQuizLaunch();
-      sanitizeSrsQuizUrl(activeId);
+      clearLastCompletedQuizAttemptId();
+      sanitizeSrsQuizUrl();
       setAttemptId(activeId);
       setStuckAttemptId(activeId);
       setQuestions(restoredQuestions);
@@ -1413,18 +1424,29 @@ function SrsQuizContent() {
           }
         }
 
+        const requestedAttemptId = attemptIdParamRef.current;
+        attemptIdParamRef.current = null;
+        const pendingResumeId = consumePendingQuizResume();
+
         const hasPendingItems = Boolean(
           (overrideCardIds && overrideCardIds.length > 0) ||
           (pendingLaunch?.itemIds && pendingLaunch.itemIds.length > 0)
         );
 
+        if (hasPendingItems || forceNew) {
+          clearLastCompletedQuizAttemptId();
+        }
+
         if (!forceNew && !hasPendingItems) {
-          // Nếu có attemptId được chỉ định rõ hoặc còn lưu phiên làm dở, ưu tiên khôi phục ngay
+          // Ưu tiên khôi phục theo: deep-link (?attemptId=...) -> pendingResume (từ /srs hoặc /srs/history)
+          // -> phiên đang dở (localStorage/sessionStorage) -> kết quả vừa nộp (F5 trên Quiz Result)
+          const explicitResumeId = requestedAttemptId || pendingResumeId;
           const targetResumeId =
-            attemptIdParam ||
+            explicitResumeId ||
             (typeof window !== "undefined"
               ? localStorage.getItem("srs_active_attempt_id") ||
-                sessionStorage.getItem("srs_active_attempt_id")
+                sessionStorage.getItem("srs_active_attempt_id") ||
+                readLastCompletedQuizAttemptId()
               : null);
 
           if (targetResumeId) {
@@ -1433,14 +1455,23 @@ function SrsQuizContent() {
               setIsLoadingQuiz(false);
               return;
             }
+            if (explicitResumeId) {
+              sanitizeSrsQuizUrl();
+              router.replace("/srs");
+              return;
+            }
+            clearLastCompletedQuizAttemptId();
           }
-        } else if (attemptIdParam) {
-          // Người dùng bấm trực tiếp vào liên kết tiếp tục làm bài có ?attemptId=...
-          const resumed = await resumeAttemptById(attemptIdParam);
+        } else if (requestedAttemptId) {
+          // Người dùng bấm trực tiếp vào deep-link có ?attemptId=...
+          const resumed = await resumeAttemptById(requestedAttemptId);
           if (resumed) {
             setIsLoadingQuiz(false);
             return;
           }
+          sanitizeSrsQuizUrl();
+          router.replace("/srs");
+          return;
         }
 
       let cardIds: string[] = [];
@@ -1599,7 +1630,8 @@ function SrsQuizContent() {
 
       activeAttemptIdRef.current = newAttemptId;
       clearPendingQuizLaunch();
-      sanitizeSrsQuizUrl(newAttemptId);
+      clearLastCompletedQuizAttemptId();
+      sanitizeSrsQuizUrl();
       setAttemptId(newAttemptId);
       if (typeof window !== "undefined") {
         localStorage.setItem("srs_active_attempt_id", newAttemptId);
@@ -1714,8 +1746,8 @@ function SrsQuizContent() {
 
       const parsed = parseQuizApiError(err);
       setQuizLoadError(parsed);
-      if (typeof window !== "undefined" && wordsParam) {
-        sanitizeSrsQuizUrl(attemptIdParam);
+      if (typeof window !== "undefined" && (wordsParam || attemptIdParam)) {
+        sanitizeSrsQuizUrl();
       }
     } finally {
       isInitializingRef.current = false;
@@ -2135,7 +2167,7 @@ function SrsQuizContent() {
 
         // Lưu trữ tổng số từ và kết quả ôn trong ngày hôm nay vào localStorage
         try {
-          const todayStr = new Date().toISOString().slice(0, 10);
+          const todayStr = getLocalDateKey();
           const dailyKey = `srs_daily_stats_${todayStr}`;
           let currentDailyTotal = totalQ;
           let prevCardIds: string[] = [];
@@ -2200,17 +2232,15 @@ function SrsQuizContent() {
         );
       }
 
-      // Dọn dẹp storage phiên làm dở & cập nhật URL giữ attemptId với cờ completed=true để tránh re-trigger
+      // Dọn dẹp storage phiên làm dở & giữ thanh địa chỉ sạch /srs/quiz (lưu lastCompletedAttemptId vào sessionStorage để F5 vẫn xem lại được)
       if (typeof window !== "undefined") {
         localStorage.removeItem(`srs_attempt_details_${attemptId}`);
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
         localStorage.removeItem("srs_active_quiz_snapshot");
         localStorage.removeItem("srs_active_quiz_answers");
-        const url = new URL(window.location.href);
-        url.searchParams.set("attemptId", attemptId);
-        url.searchParams.set("completed", "true");
-        window.history.replaceState({}, "", url.toString());
+        saveLastCompletedQuizAttemptId(attemptId);
+        sanitizeSrsQuizUrl();
       }
 
       hasSubmittedRef.current = true;
@@ -2238,10 +2268,8 @@ function SrsQuizContent() {
               sessionStorage.removeItem("srs_active_attempt_id");
               localStorage.removeItem("srs_active_quiz_snapshot");
               localStorage.removeItem("srs_active_quiz_answers");
-              const url = new URL(window.location.href);
-              url.searchParams.set("attemptId", attemptId);
-              url.searchParams.set("completed", "true");
-              window.history.replaceState({}, "", url.toString());
+              saveLastCompletedQuizAttemptId(attemptId);
+              sanitizeSrsQuizUrl();
             }
 
             applySubmittedResult(finishedResult, finalAnswers);
@@ -2347,6 +2375,12 @@ function SrsQuizContent() {
 
     // Chuyển sang câu tiếp theo
     if (currentIndex + 1 < questions.length) {
+      if (
+        typeof document !== "undefined" &&
+        document.activeElement instanceof HTMLButtonElement
+      ) {
+        document.activeElement.blur();
+      }
       const nextIndex = currentIndex + 1;
       setCurrentIndex(nextIndex);
       setSelectedOptionId(updatedAnswers[nextIndex] || null);
@@ -2390,6 +2424,13 @@ function SrsQuizContent() {
         !showSkippedNoticeModal &&
         !(typeof document !== "undefined" && Boolean(document.querySelector('[role="dialog"]')))
       ) {
+        e.preventDefault();
+        if (
+          typeof document !== "undefined" &&
+          document.activeElement instanceof HTMLElement
+        ) {
+          document.activeElement.blur();
+        }
         handleConfirmAndNext();
       }
     };
@@ -2466,7 +2507,8 @@ function SrsQuizContent() {
       activeAttemptIdRef.current = retryAttemptId;
       hasInitiatedRef.current = `${wordsParam || ""}_${modeParam || ""}_${retryAttemptId}`;
       clearPendingQuizLaunch();
-      sanitizeSrsQuizUrl(retryAttemptId);
+      clearLastCompletedQuizAttemptId();
+      sanitizeSrsQuizUrl();
       setAttemptId(retryAttemptId);
       if (typeof window !== "undefined") {
         if (attemptId) {
@@ -2476,14 +2518,7 @@ function SrsQuizContent() {
         localStorage.setItem("srs_active_attempt_id", retryAttemptId);
         sessionStorage.setItem("srs_active_attempt_id", retryAttemptId);
         localStorage.setItem("srs_active_quiz_snapshot", JSON.stringify(newAttempt));
-        const url = new URL(window.location.href);
-        url.searchParams.delete("completed");
-        url.searchParams.set("attemptId", retryAttemptId);
-        window.history.replaceState({}, "", url.toString());
       }
-      try {
-        router.replace(`/srs/quiz?attemptId=${retryAttemptId}`);
-      } catch {}
 
       const candidateIds = (newAttempt.questions || [])
         .map((q: any) => q.savedItemId || q.itemId)
@@ -2565,6 +2600,7 @@ function SrsQuizContent() {
           (pendingQuizConfigRef.current?.itemIds || []).join(",") || wordsParam || ""
         );
         clearPendingQuizLaunch();
+        clearLastCompletedQuizAttemptId();
         pendingQuizConfigRef.current = null;
         activeAttemptIdRef.current = null;
         sessionStorage.removeItem("srs_quiz_session_started");
@@ -2644,11 +2680,10 @@ function SrsQuizContent() {
         }
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
+        clearLastCompletedQuizAttemptId();
         localStorage.removeItem("srs_active_quiz_snapshot");
         localStorage.removeItem("srs_active_quiz_answers");
-        const url = new URL(window.location.href);
-        url.searchParams.delete("attemptId");
-        window.history.replaceState({}, "", url.toString());
+        sanitizeSrsQuizUrl();
       }
       setStuckAttemptId(null);
       setShowResumePromptModal(false);
@@ -2921,7 +2956,7 @@ function SrsQuizContent() {
   }
 
   return (
-    <div className="h-full flex flex-col space-y-2 sm:space-y-2.5 pt-0.5 animate-in fade-in duration-300 min-h-0">
+    <div className="flex flex-col space-y-2 sm:space-y-2.5 h-full min-h-0 pt-0.5 animate-in fade-in duration-300">
       {/* 1. Header Navigation */}
       {!isCompleted && currentQuestion && (
         <div className="shrink-0">

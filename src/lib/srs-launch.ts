@@ -16,6 +16,8 @@ export interface PendingFlashcardLaunch {
 }
 
 const PENDING_QUIZ_LAUNCH_KEY = "srs_pending_quiz_launch";
+const PENDING_QUIZ_RESUME_KEY = "srs_pending_quiz_resume_id";
+const LAST_COMPLETED_QUIZ_ATTEMPT_KEY = "srs_last_completed_quiz_attempt_id";
 const PENDING_FLASHCARD_LAUNCH_KEY = "srs_pending_flashcard_launch";
 const LAUNCH_TTL_MS = 30 * 60 * 1000;
 
@@ -47,6 +49,63 @@ export function savePendingQuizLaunch(config: {
     sessionStorage.setItem("srs_quiz_session_started", String(Date.now()));
     sessionStorage.removeItem("srs_quiz_cancelled_at");
     sessionStorage.removeItem("srs_quiz_cancelled_words");
+    sessionStorage.removeItem(PENDING_QUIZ_RESUME_KEY);
+    sessionStorage.removeItem(LAST_COMPLETED_QUIZ_ATTEMPT_KEY);
+  } catch {}
+}
+
+/**
+ * Lưu attemptId cần tiếp tục làm bài vào sessionStorage để giữ URL /srs/quiz sạch (không lộ ?attemptId=...).
+ */
+export function savePendingQuizResume(attemptId: string): void {
+  if (typeof window === "undefined" || !attemptId) return;
+  try {
+    sessionStorage.setItem(PENDING_QUIZ_RESUME_KEY, attemptId);
+    sessionStorage.removeItem(LAST_COMPLETED_QUIZ_ATTEMPT_KEY);
+  } catch {}
+}
+
+/**
+ * Đọc và xóa attemptId chờ khôi phục từ sessionStorage.
+ */
+export function consumePendingQuizResume(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const id = sessionStorage.getItem(PENDING_QUIZ_RESUME_KEY);
+    if (id) {
+      sessionStorage.removeItem(PENDING_QUIZ_RESUME_KEY);
+      return id;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lưu attemptId của bài Quiz vừa hoàn tất trong phiên tab hiện tại để F5 ngay trên màn Quiz Result
+ * vẫn khôi phục đúng kết quả mà không cần đưa ?attemptId=...&completed=true lên thanh địa chỉ.
+ */
+export function saveLastCompletedQuizAttemptId(attemptId: string): void {
+  if (typeof window === "undefined" || !attemptId) return;
+  try {
+    sessionStorage.setItem(LAST_COMPLETED_QUIZ_ATTEMPT_KEY, attemptId);
+  } catch {}
+}
+
+export function readLastCompletedQuizAttemptId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return sessionStorage.getItem(LAST_COMPLETED_QUIZ_ATTEMPT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearLastCompletedQuizAttemptId(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(LAST_COMPLETED_QUIZ_ATTEMPT_KEY);
   } catch {}
 }
 
@@ -138,16 +197,15 @@ export function clearPendingFlashcardLaunch(): void {
 }
 
 /**
- * Dọn thanh địa chỉ Quiz khỏi các query nhạy cảm (?words=..., ?dueWords=...),
- * chỉ giữ lại ?attemptId=<uuid> (khi đang có phiên) hoặc URL sạch /srs/quiz.
+ * Dọn sạch thanh địa chỉ Quiz về /srs/quiz (không lộ ?attemptId=..., ?words=..., ?completed=true),
+ * đồng bộ với /srs/flashcards.
  */
-export function sanitizeSrsQuizUrl(attemptId?: string | null): void {
+export function sanitizeSrsQuizUrl(_attemptId?: string | null): void {
   if (typeof window === "undefined") return;
   try {
-    const nextUrl = attemptId
-      ? `/srs/quiz?attemptId=${encodeURIComponent(attemptId)}`
-      : "/srs/quiz";
-    window.history.replaceState(window.history.state, "", nextUrl);
+    if (window.location.search) {
+      window.history.replaceState(window.history.state, "", "/srs/quiz");
+    }
   } catch {}
 }
 
