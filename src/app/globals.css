@@ -292,3 +292,160 @@ html:not(.dark) :is(.curator-portal, .learner-portal, .admin-portal) a.bg-teal-6
 .dark :is(.learner-portal, .curator-portal, .admin-portal) a.bg-teal-600:hover {
   background-color: #6b9678;
 }
+
+/* ==================== LANDING PAGE MOTION & UTILITIES ==================== */
+@keyframes landingMarqueeLeft {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes landingMarqueeRight {
+  0% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.animate-landing-marquee-left {
+  animation: landingMarqueeLeft 48s linear infinite;
+}
+
+.animate-landing-marquee-right {
+  animation: landingMarqueeRight 54s linear infinite;
+}
+
+@keyframes landingWavePulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.landing-wave-bar {
+  transform-origin: center;
+  transition: transform 0.2s ease;
+}
+
+.landing-is-recording .landing-wave-bar {
+  animation: landingWavePulse 0.7s ease-in-out infinite;
+}
+
+.landing-hide-furigana rt {
+  opacity: 0;
+  font-size: 0;
+  transition: all 0.2s ease;
+}
+
+.landing-ruby-dark rt {
+  font-size: 0.62em;
+  color: #b5dec0;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.landing-ruby-light rt {
+  font-size: 0.62em;
+  color: #476852;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.dark .landing-ruby-light rt {
+  color: #b5dec0;
+}
+
+/* Scroll reveal (Framer Motion-style spring transitions) */
+[data-landing-motion] {
+  opacity: 0;
+  will-change: transform, opacity, filter;
+  transition:
+    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-landing-motion="up"] {
+  transform: translate3d(0, 40px, 0) scale(0.98);
+}
+
+[data-landing-motion="left"] {
+  transform: translate3d(-40px, 0, 0);
+}
+
+[data-landing-motion="right"] {
+  transform: translate3d(40px, 0, 0);
+}
+
+[data-landing-motion="scale"] {
+  transform: translate3d(0, 26px, 0) scale(0.93);
+}
+
+[data-landing-motion="blur"] {
+  transform: translate3d(0, 26px, 0);
+  filter: blur(8px);
+}
+
+[data-landing-motion].is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0);
+}
+
+.landing-svg-path {
+  stroke-dasharray: 900;
+  stroke-dashoffset: 900;
+  transition: stroke-dashoffset 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
+}
+
+.landing-ambient-wave-bar {
+  transform-origin: center;
+  animation: landingWavePulse 1.5s ease-in-out infinite;
+}
+
+@keyframes landingFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.landing-float-slow {
+  animation: landingFloatSlow 3.6s ease-in-out infinite;
+}
+
+.is-visible .landing-svg-path {
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-landing-marquee-left,
+  .animate-landing-marquee-right {
+    animation-play-state: paused;
+  }
+  .landing-ambient-wave-bar,
+  .landing-float-slow {
+    animation: none;
+  }
+  [data-landing-motion] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+  .landing-svg-path {
+    stroke-dashoffset: 0;
+    transition: none;
+  }
+}

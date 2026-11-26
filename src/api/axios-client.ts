@@ -51,14 +51,15 @@ export const redirectToLogin = (): void => {
   if (isRedirecting) return;
 
   const pathname = window.location.pathname;
-  const isAuthPage =
+  const isPublicPage =
+    pathname === "/" ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/verify-email") ||
     pathname.startsWith("/reset-password");
 
-  if (!isAuthPage) {
+  if (!isPublicPage) {
     isRedirecting = true;
     const search = window.location.search;
     const returnUrl = encodeURIComponent(pathname + search);
