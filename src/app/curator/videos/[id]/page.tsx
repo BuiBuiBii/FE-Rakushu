@@ -1444,6 +1444,127 @@ function CuratorStudioWorkspaceContent() {
     }
   };
 
+  // Shared helper: persist segment updates (including speaker-only reassignments) via PUT /api/videos/{videoId}/transcript/segments/{segmentId}
+  const persistSegmentViaPut = async ({
+    segmentId,
+    cueData,
+    sequence,
+    candidateSpeakerIds,
+    allowSpeakerFallback = true,
+  }: {
+    segmentId: string;
+    cueData: SubtitleCue;
+    sequence: number;
+    candidateSpeakerIds: (string | null | undefined)[];
+    allowSpeakerFallback?: boolean;
+  }): Promise<string | null> => {
+    const itemsPayload: CreateTranscriptItemDto[] = (
+      cueData.transcriptItems || []
+    ).map((it, idx) => ({
+      text: it.surface || it.text || "",
+      type:
+        it.type?.toLowerCase() === "punctuation" ||
+          it.surface === "。" ||
+          it.surface === "、"
+          ? "Punctuation"
+          : "Pronunciation",
+      startTime: it.startTime || secondsToTimeSpan(cueData.startTime),
+      endTime: it.endTime || secondsToTimeSpan(cueData.endTime),
+      confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
+      sequence: it.sequence ?? idx + 1,
+    }));
+
+    const basePayload = {
+      text: cueData.japaneseText,
+      subtitle: cueData.vietnameseMeaning
+        ? {
+          text: cueData.vietnameseMeaning,
+          languageCode: "VN",
+        }
+        : null,
+      items: itemsPayload.length > 0 ? itemsPayload : undefined,
+      startTime: secondsToTimeSpan(cueData.startTime),
+      endTime: secondsToTimeSpan(cueData.endTime),
+      sequence,
+    };
+
+    let putSuccess = false;
+    let lastErr: any = null;
+
+    for (let i = 0; i < candidateSpeakerIds.length; i++) {
+      const candidateSpkId = candidateSpeakerIds[i];
+      const hasMoreCandidates = i < candidateSpeakerIds.length - 1;
+      try {
+        await videoApi.updateTranscriptSegment(videoId, segmentId, {
+          ...basePayload,
+          speakerId: candidateSpkId === undefined ? undefined : candidateSpkId,
+        });
+        putSuccess = true;
+        break;
+      } catch (err: any) {
+        lastErr = err;
+        const statusCode = err?.response?.status;
+        const errMsg =
+          err?.response?.data?.message ||
+          err?.response?.data?.title ||
+          err?.message ||
+          "";
+        console.warn(
+          `[persistSegmentViaPut] Thử speakerId ${candidateSpkId} thất bại (${errMsg}), thử ứng viên tiếp theo...`
+        );
+        const lowerMsg = errMsg.toLowerCase();
+        const isSpeakerMismatch =
+          (lowerMsg.includes("speaker") &&
+            (lowerMsg.includes("not found") ||
+              lowerMsg.includes("không tìm thấy") ||
+              lowerMsg.includes("exist"))) ||
+          (statusCode === 404 && hasMoreCandidates);
+        if (isSpeakerMismatch && hasMoreCandidates) {
+          continue;
+        }
+        break;
+      }
+    }
+
+    // Nếu không bắt buộc giữ thao tác đổi speaker và tất cả speaker candidate đều báo không tìm thấy, thử lưu với speakerId: undefined để bảo toàn nội dung
+    if (allowSpeakerFallback && !putSuccess && lastErr) {
+      const errMsg =
+        lastErr?.response?.data?.message ||
+        lastErr?.response?.data?.title ||
+        lastErr?.message ||
+        "";
+      if (
+        errMsg.toLowerCase().includes("speaker") &&
+        errMsg.toLowerCase().includes("not found")
+      ) {
+        try {
+          console.warn(
+            "[persistSegmentViaPut] Thử lưu segment với speakerId: undefined để bảo toàn nội dung..."
+          );
+          await videoApi.updateTranscriptSegment(videoId, segmentId, {
+            ...basePayload,
+            speakerId: undefined,
+          });
+          putSuccess = true;
+        } catch (fallbackErr) {
+          console.warn("[persistSegmentViaPut] Lỗi fallback:", fallbackErr);
+        }
+      }
+    }
+
+    if (!putSuccess && lastErr) {
+      return (
+        lastErr?.response?.data?.message ||
+        lastErr?.response?.data?.detail ||
+        lastErr?.response?.data?.title ||
+        lastErr?.message ||
+        "Lỗi máy chủ"
+      );
+    }
+
+    return null;
+  };
+
   const handleSaveStepEditCue = async (updatedCue: SubtitleCue) => {
     // Tìm nhân vật tương ứng từ danh sách characters và transcriptSpeakers
     const rawSpeakerId = updatedCue.speakerId;
@@ -1588,132 +1709,13 @@ function CuratorStudioWorkspaceContent() {
 
     if (videoId && videoId !== "v1" && videoId !== "vid-01") {
       const segmentId = updatedCue.originalSegment?.id || updatedCue.id;
-
-      if (isSpeakerOnlyChange) {
-        // Speaker-only change: use lightweight PATCH .../speaker so Items and NLP are untouched
-        try {
-          const patchPayload =
-            matchedTs?.id && UUID_REGEX.test(matchedTs.id)
-              ? { transcriptSpeakerId: matchedTs.id }
-              : sysSpkId && UUID_REGEX.test(sysSpkId)
-              ? { speakerId: sysSpkId }
-              : { speakerId: null, transcriptSpeakerId: null };
-          await videoApi.updateTranscriptSegmentSpeaker(
-            videoId,
-            segmentId,
-            patchPayload
-          );
-        } catch (err: any) {
-          saveErrorMessage =
-            err?.response?.data?.message ||
-            err?.response?.data?.detail ||
-            err?.response?.data?.title ||
-            err?.message ||
-            "Lỗi máy chủ";
-        }
-      } else {
-        const itemsPayload: CreateTranscriptItemDto[] = (
-          updatedCue.transcriptItems || []
-        ).map((it, idx) => ({
-          text: it.surface || it.text || "",
-          type:
-            it.type?.toLowerCase() === "punctuation" ||
-              it.surface === "。" ||
-              it.surface === "、"
-              ? "Punctuation"
-              : "Pronunciation",
-          startTime: it.startTime || secondsToTimeSpan(updatedCue.startTime),
-          endTime: it.endTime || secondsToTimeSpan(updatedCue.endTime),
-          confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
-          sequence: it.sequence ?? idx + 1,
-        }));
-
-        let putSuccess = false;
-        let lastErr: any = null;
-
-        for (const candidateSpkId of candidateSpeakerIds) {
-          try {
-            await videoApi.updateTranscriptSegment(videoId, segmentId, {
-              text: updatedCue.japaneseText,
-              subtitle: updatedCue.vietnameseMeaning
-                ? {
-                  text: updatedCue.vietnameseMeaning,
-                  languageCode: "VN",
-                }
-                : null,
-              items: itemsPayload.length > 0 ? itemsPayload : undefined,
-              speakerId: candidateSpkId || undefined,
-              startTime: secondsToTimeSpan(updatedCue.startTime),
-              endTime: secondsToTimeSpan(updatedCue.endTime),
-              sequence: newIndex,
-            });
-            putSuccess = true;
-            break;
-          } catch (err: any) {
-            lastErr = err;
-            const errMsg =
-              err?.response?.data?.message ||
-              err?.response?.data?.title ||
-              err?.message ||
-              "";
-            console.warn(
-              `[handleSaveStepEditCue] Thử speakerId ${candidateSpkId} thất bại (${errMsg}), thử ứng viên tiếp theo...`
-            );
-            if (
-              errMsg.toLowerCase().includes("speaker") &&
-              errMsg.toLowerCase().includes("not found")
-            ) {
-              continue;
-            }
-            break;
-          }
-        }
-
-        // Nếu tất cả candidate có ID đều báo "speaker not found", thử lưu với speakerId: undefined để bảo tồn nội dung
-        if (!putSuccess && lastErr) {
-          const errMsg =
-            lastErr?.response?.data?.message ||
-            lastErr?.response?.data?.title ||
-            lastErr?.message ||
-            "";
-          if (
-            errMsg.toLowerCase().includes("speaker") &&
-            errMsg.toLowerCase().includes("not found")
-          ) {
-            try {
-              console.warn(
-                "[handleSaveStepEditCue] Thử lưu segment với speakerId: undefined để bảo toàn nội dung..."
-              );
-              await videoApi.updateTranscriptSegment(videoId, segmentId, {
-                text: updatedCue.japaneseText,
-                subtitle: updatedCue.vietnameseMeaning
-                  ? {
-                    text: updatedCue.vietnameseMeaning,
-                    languageCode: "VN",
-                  }
-                  : null,
-                items: itemsPayload.length > 0 ? itemsPayload : undefined,
-                speakerId: undefined,
-                startTime: secondsToTimeSpan(updatedCue.startTime),
-                endTime: secondsToTimeSpan(updatedCue.endTime),
-                sequence: newIndex,
-              });
-              putSuccess = true;
-            } catch (fallbackErr) {
-              console.warn("[handleSaveStepEditCue] Lỗi fallback:", fallbackErr);
-            }
-          }
-        }
-
-        if (!putSuccess && lastErr) {
-          saveErrorMessage =
-            lastErr?.response?.data?.message ||
-            lastErr?.response?.data?.detail ||
-            lastErr?.response?.data?.title ||
-            lastErr?.message ||
-            "Lỗi máy chủ";
-        }
-      }
+      saveErrorMessage = await persistSegmentViaPut({
+        segmentId,
+        cueData: updatedCueWithSpeaker,
+        sequence: newIndex,
+        candidateSpeakerIds,
+        allowSpeakerFallback: !isSpeakerOnlyChange,
+      });
     }
 
     if (saveErrorMessage) {
@@ -3396,14 +3398,15 @@ function CuratorStudioWorkspaceContent() {
 
     setHasUnsavedChanges(true);
 
-    const targetCue = cues.find((c) => c.id === cueId);
+    const targetIndex = cues.findIndex((c) => c.id === cueId);
+    const targetCue = targetIndex !== -1 ? cues[targetIndex] : undefined;
     if (assignedChar) {
       showToast(`✓ Đã gán vai câu này cho "${assignedChar.name}"!`);
     } else {
       showToast("Đã chuyển câu thoại về trạng thái 'Chưa gán vai'.");
     }
 
-    // Gọi API PATCH /api/videos/{videoId}/transcript/segments/{id}/speaker để chỉ cập nhật người nói mà không ảnh hưởng Items/NLP
+    // Cập nhật nhân vật của segment qua PUT /api/videos/{videoId}/transcript/segments/{segmentId}
     if (videoId && videoId !== "v1" && videoId !== "vid-01" && targetCue) {
       const segmentId = targetCue.originalSegment?.id || cueId;
       const matchedTs = transcriptSpeakers.find(
@@ -3414,29 +3417,32 @@ function CuratorStudioWorkspaceContent() {
             (assignedChar as any).speakerId &&
             ts.speakerId === (assignedChar as any).speakerId)
       );
-      const sysId = (assignedChar as any)?.speakerId || matchedTs?.speakerId;
-      const patchPayload =
-        matchedTs?.id && UUID_REGEX.test(matchedTs.id)
-          ? { transcriptSpeakerId: matchedTs.id }
-          : sysId && UUID_REGEX.test(sysId)
-          ? { speakerId: sysId }
-          : { speakerId: null, transcriptSpeakerId: null };
+      const sysId = (assignedChar as any)?.speakerId || matchedTs?.speakerId || matchedTs?.speaker?.id;
+      const tsId = matchedTs?.id || assignedChar?.id;
 
-      try {
-        await videoApi.updateTranscriptSegmentSpeaker(
-          videoId,
-          segmentId,
-          patchPayload
-        );
-      } catch (err: any) {
-        const errMsg =
-          err?.response?.data?.message ||
-          err?.response?.data?.detail ||
-          err?.response?.data?.title ||
-          err?.message ||
-          "Lỗi máy chủ";
-        console.warn("[handleAssignSpeaker] Lỗi cập nhật speaker segment:", err);
-        showToast(`⚠️ Không thể lưu nhân vật: ${errMsg}`);
+      const candidateIds: (string | null)[] = [];
+      if (sysId && UUID_REGEX.test(sysId)) candidateIds.push(sysId);
+      if (tsId && UUID_REGEX.test(tsId) && !candidateIds.includes(tsId)) {
+        candidateIds.push(tsId);
+      }
+      if (speakerId && UUID_REGEX.test(speakerId) && !candidateIds.includes(speakerId)) {
+        candidateIds.push(speakerId);
+      }
+      if (candidateIds.length === 0) {
+        candidateIds.push(null);
+      }
+
+      const saveErr = await persistSegmentViaPut({
+        segmentId,
+        cueData: { ...targetCue, speakerId },
+        sequence: targetCue.originalSegment?.sequence || targetIndex + 1,
+        candidateSpeakerIds: candidateIds,
+        allowSpeakerFallback: false,
+      });
+
+      if (saveErr) {
+        console.warn("[handleAssignSpeaker] Lỗi cập nhật speaker segment:", saveErr);
+        showToast(`⚠️ Không thể lưu nhân vật: ${saveErr}`);
       }
     }
   };
