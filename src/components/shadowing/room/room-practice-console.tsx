@@ -111,7 +111,8 @@ export function RoomPracticeConsole({
     if (!currentLine) return 0;
     const startSec = parseSeconds(currentLine.startTime);
     const endSec = parseSeconds(currentLine.endTime);
-    return Math.max(0, Math.round((endSec - startSec) * 1000));
+    // Allow 50% extra recording buffer over the original line duration (e.g. 10s -> 15s)
+    return Math.max(0, Math.round((endSec - startSec) * 1000 * 1.5));
   }, [currentLine]);
 
   const resetRecording = useCallback(() => {
@@ -543,7 +544,7 @@ export function RoomPracticeConsole({
           <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
             <span className="inline-flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
-              <span>Thời lượng tối đa cho phép theo câu thoại</span>
+              <span>Thời lượng tối đa cho phép </span>
             </span>
             <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
               {(lineMaxDurationMs / 1000).toFixed(2)}s
