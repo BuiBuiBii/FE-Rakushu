@@ -27,6 +27,7 @@ import {
   Loader2,
   Calendar,
   PlayCircle,
+  Headphones,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import toast, { Toaster } from "react-hot-toast";
@@ -72,6 +73,33 @@ function formatHistoryDate(dateStr: string): string {
     const mo = String(d.getMonth() + 1).padStart(2, "0");
     const yyyy = d.getFullYear();
     return `${dd}/${mo}/${yyyy} ${hh}:${mm}`;
+  } catch {
+    return dateStr;
+  }
+}
+
+function formatShortDayMonth(dateStr?: string): string {
+  if (!dateStr) return "—";
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mo = String(d.getMonth() + 1).padStart(2, "0");
+    return `${dd}/${mo}`;
+  } catch {
+    return dateStr;
+  }
+}
+
+function formatDateOnly(dateStr?: string): string {
+  if (!dateStr) return "—";
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mo = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}/${mo}/${yyyy}`;
   } catch {
     return dateStr;
   }
@@ -353,10 +381,12 @@ export default function SrsWordDetailPage() {
     };
   }, [activeClip?.videoId, activeClip?.videoUrl]);
 
-  // Chuẩn bị dữ liệu cho biểu đồ đường (sắp xếp từ quá khứ đến hiện tại)
+  // Chuẩn bị dữ liệu cho biểu đồ đường (chỉ lấy các phiên ôn Quiz/Flashcard, sắp xếp từ quá khứ đến hiện tại)
   const graphPoints = useMemo(() => {
     if (!word) return [];
-    const list = [...variation.events].reverse();
+    const list = variation.events
+      .filter((ev) => ev.source !== "immersion")
+      .reverse();
     if (list.length === 0) {
       return [];
     }
@@ -694,7 +724,7 @@ export default function SrsWordDetailPage() {
                       Tiến trình ghi nhớ từ vựng
                     </h2>
                     <p className="text-[10px] text-slate-400">
-                      Theo dõi mức độ nhớ và thời gian giãn cách ôn tập qua từng lần học
+                      Theo dõi mức độ nhớ và mốc ôn lại sau mỗi lượt Quiz/Flashcard
                     </p>
                   </div>
                 </div>
@@ -710,9 +740,9 @@ export default function SrsWordDetailPage() {
                         ? "bg-white dark:bg-[#27372e] text-[#5B8267] dark:text-[#b5dec0] dark:ring-1 dark:ring-[#7da78c]/45 shadow-2xs font-extrabold"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                     )}
-                    title="Khoảng cách ngày đến lần ôn tập tiếp theo"
+                    title="Số ngày hẹn ôn lại sau mỗi lượt làm Quiz/Flashcard"
                   >
-                    Khoảng cách ôn (ngày)
+                    Mốc ôn lại (ngày)
                   </button>
                   <button
                     type="button"
@@ -799,7 +829,10 @@ export default function SrsWordDetailPage() {
                   const isExpanded = expandedHistoryId === eventKey;
                   const isQuiz = ev.source === "quiz";
                   const isFlashcard = ev.source === "flashcard";
-                  const isSaved = ev.source === "saved";
+                  const isImmersion = ev.source === "immersion";
+                  const boostNum = ev.boostNumber ?? 1;
+                  const boostCap = ev.maxBoosts ?? 2;
+                  const isBoostCapped = isImmersion && boostNum >= boostCap;
 
                   return (
                     <div
@@ -813,7 +846,11 @@ export default function SrsWordDetailPage() {
                       className={cn(
                         "p-2.5 sm:p-3 rounded-xl border transition-all cursor-pointer select-none",
                         isExpanded
-                          ? "bg-slate-50 dark:bg-slate-800/80 border-[#5B8267]/60 shadow-2xs ring-2 ring-[#5B8267]/30"
+                          ? isBoostCapped
+                            ? "bg-amber-50/70 dark:bg-amber-950/30 border-amber-400/60 shadow-2xs ring-2 ring-amber-400/25"
+                            : "bg-slate-50 dark:bg-slate-800/80 border-[#5B8267]/60 shadow-2xs ring-2 ring-[#5B8267]/30"
+                          : isBoostCapped
+                          ? "bg-amber-50/40 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-800/50 hover:border-amber-400/60"
                           : "bg-slate-50/90 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/40"
                       )}
                       title={isExpanded ? "Bấm để thu gọn" : "Bấm để xem đầy đủ thông tin"}
@@ -826,6 +863,10 @@ export default function SrsWordDetailPage() {
                                 ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0]"
                                 : isFlashcard
                                 ? "bg-sky-500/15 text-sky-600 dark:text-sky-400"
+                                : isImmersion
+                                ? isBoostCapped
+                                  ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                  : "bg-teal-500/15 text-teal-600 dark:text-teal-300"
                                 : "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
                             }`}
                           >
@@ -833,6 +874,8 @@ export default function SrsWordDetailPage() {
                               <BrainCircuit className="w-4 h-4" />
                             ) : isFlashcard ? (
                               <BookOpen className="w-4 h-4" />
+                            ) : isImmersion ? (
+                              <Headphones className="w-4 h-4" />
                             ) : (
                               <Video className="w-4 h-4" />
                             )}
@@ -846,15 +889,26 @@ export default function SrsWordDetailPage() {
                                     ? "Bài kiểm tra Quiz"
                                     : isFlashcard
                                     ? "Ôn Flashcard"
+                                    : isImmersion
+                                    ? "Dời lịch ôn từ video"
                                     : "Khởi tạo từ Video")}
                               </span>
                             </div>
 
-                            {/* Hàng chip thông tin trực quan, dễ hiểu cho người học thay vì dòng chữ nén bí hiểm */}
+                            {/* Hàng chip thông tin trực quan, dễ hiểu cho người học */}
                             {!isExpanded && (
                               <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                                {/* Chip 1: Kết quả nhớ */}
-                                {isQuiz ? (
+                                {isImmersion ? (
+                                  isBoostCapped ? (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">
+                                      <span>Đã dời {boostNum}/{boostCap} lần liên tiếp</span>
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/60">
+                                      <span>Nghe lặp lại • {boostNum}/{boostCap}</span>
+                                    </span>
+                                  )
+                                ) : isQuiz ? (
                                   (ev.quality ?? (ev.isPositive ? 4 : 1)) >= 5 ? (
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50">
                                       <Sparkles className="w-2.5 h-2.5" />
@@ -911,14 +965,32 @@ export default function SrsWordDetailPage() {
                         {/* Điểm số & Delta thay đổi + Mũi tên chỉ thị xổ xuống */}
                         <div className="flex items-center gap-2 sm:flex-col sm:items-end shrink-0 pl-10 sm:pl-0">
                           <div className="flex items-center gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] font-medium text-slate-400">
-                                Ôn lại sau:
-                              </span>
-                              <span className="text-xs font-mono font-black text-slate-800 dark:text-slate-100">
-                                {ev.newIntervalDays} ngày
-                              </span>
-                            </div>
+                            {isImmersion ? (
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[11px] font-medium text-slate-400">
+                                  Dời:
+                                </span>
+                                <span
+                                  className={cn(
+                                    "text-xs font-mono font-black",
+                                    isBoostCapped
+                                      ? "text-amber-600 dark:text-amber-300"
+                                      : "text-teal-700 dark:text-teal-300"
+                                  )}
+                                >
+                                  +{ev.bonusDays ?? 0} ngày
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[11px] font-medium text-slate-400">
+                                  Ôn lại sau:
+                                </span>
+                                <span className="text-xs font-mono font-black text-slate-800 dark:text-slate-100">
+                                  {ev.newIntervalDays} ngày
+                                </span>
+                              </div>
+                            )}
 
                             <ChevronDown
                               className={cn(
@@ -928,7 +1000,18 @@ export default function SrsWordDetailPage() {
                             />
                           </div>
 
-                          {ev.newIntervalDays > ev.prevIntervalDays ? (
+                          {isImmersion ? (
+                            <span
+                              className={cn(
+                                "font-mono font-bold text-[9.5px] px-1.5 py-0.2 rounded border",
+                                isBoostCapped
+                                  ? "text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200/70 dark:border-amber-800/60"
+                                  : "text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border-teal-200/70 dark:border-teal-800/60"
+                              )}
+                            >
+                              {formatShortDayMonth(ev.previousDueAt)} → {formatShortDayMonth(ev.newDueAt)}
+                            </span>
+                          ) : ev.newIntervalDays > ev.prevIntervalDays ? (
                             <span className="font-mono font-bold text-[#395342] dark:text-[#b5dec0] text-[9.5px] bg-[#f3f7f4] dark:bg-[#5B8267]/25 px-1.5 py-0.2 rounded border border-[#c7dccd] dark:border-[#7da78c]/50">
                               ▲ Tăng +{ev.newIntervalDays - ev.prevIntervalDays} ngày
                             </span>
@@ -956,10 +1039,24 @@ export default function SrsWordDetailPage() {
                         <div className="overflow-hidden space-y-2">
                           {/* Câu giải thích ngữ cảnh tự nhiên */}
                           <p className="text-[11.5px] text-slate-800 dark:text-slate-100 leading-relaxed font-medium">
-                            {isQuiz ? (
+                            {isImmersion ? (
+                              isBoostCapped ? (
+                                <>
+                                  Bạn đã nghe lặp lại từ này <b>{ev.encounterCountInWindow ?? 3} lần</b> trong video nên hạn ôn được dời thêm <b>{ev.bonusDays ?? 4} ngày</b>. Đây là <b className="text-amber-600 dark:text-amber-300">lần dời tự động thứ {boostNum}/{boostCap} liên tiếp</b> — đến hạn tới, hãy làm <b>Quiz hoặc Flashcard</b> để tự kiểm tra trí nhớ trước khi hệ thống tiếp tục tự dời lịch.
+                                </>
+                              ) : ev.adjustmentType === "OverdueRescue" ? (
+                                <>
+                                  Bạn đã nghe lặp lại từ này <b>{ev.encounterCountInWindow ?? 3} lần</b> trong video gần đây, nên hệ thống <b className="text-teal-700 dark:text-teal-300">gia hạn thêm {ev.bonusDays ?? 2} ngày</b> để bạn đỡ dồn bài quá hạn.
+                                </>
+                              ) : (
+                                <>
+                                  Bạn đã nghe lặp lại từ này <b>{ev.encounterCountInWindow ?? 3} lần</b> trong video gần đây, nên hệ thống <b className="text-teal-700 dark:text-teal-300">tự dời hạn ôn thêm {ev.bonusDays ?? 4} ngày</b> để giảm tải bài ôn hôm nay.
+                                </>
+                              )
+                            ) : isQuiz ? (
                               ev.isPositive ? (
                                 <>
-                                  Bạn đã <b className="text-[#5B8267] dark:text-[#b5dec0]">trả lời đúng</b> câu hỏi trắc nghiệm! Khoảng cách ôn tập được tăng lên <b>{ev.newIntervalDays} ngày</b> để rèn luyện trí nhớ dài hạn.
+                                  Bạn đã <b className="text-[#5B8267] dark:text-[#b5dec0]">trả lời đúng</b> câu hỏi trắc nghiệm! Mốc ôn lại tiếp theo được {ev.newIntervalDays > ev.prevIntervalDays ? "nâng lên" : "đặt sau"} <b>{ev.newIntervalDays} ngày</b> để củng cố trí nhớ dài hạn.
                                 </>
                               ) : (
                                 <>
@@ -969,11 +1066,11 @@ export default function SrsWordDetailPage() {
                             ) : isFlashcard ? (
                               (ev.quality ?? 3) >= 4 ? (
                                 <>
-                                  Bạn <b className="text-[#5B8267] dark:text-[#b5dec0]">ghi nhớ tốt</b> từ vựng này trên Flashcard. Lần ôn tập tiếp theo được giãn cách sau <b>{ev.newIntervalDays} ngày</b>.
+                                  Bạn <b className="text-[#5B8267] dark:text-[#b5dec0]">ghi nhớ tốt</b> từ vựng này trên Flashcard. Lần ôn tiếp theo được hẹn sau <b>{ev.newIntervalDays} ngày</b>.
                                 </>
                               ) : (ev.quality ?? 3) === 3 ? (
                                 <>
-                                  Bạn đánh giá từ này <b className="text-amber-600 dark:text-amber-400">khá khó nhớ</b>. Hệ thống ghi nhận bạn vẫn nhớ được từ nên chuyển sang mốc ôn tiếp theo (<b>{ev.newIntervalDays} ngày</b>), đồng thời hạ hệ số giãn cách để các lần sau bạn được ôn lại gần hơn.
+                                  Bạn đánh giá từ này <b className="text-amber-600 dark:text-amber-400">khá khó nhớ</b>. Hệ thống ghi nhận bạn vẫn nhớ được từ nên hẹn ôn lại sau <b>{ev.newIntervalDays} ngày</b>, đồng thời rút ngắn tốc độ tăng mốc để các lần sau bạn được ôn sớm hơn.
                                 </>
                               ) : (
                                 <>
@@ -986,32 +1083,62 @@ export default function SrsWordDetailPage() {
                           </p>
 
                           {/* Bảng chỉ số tóm tắt thân thiện */}
-                          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-                            <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
-                              <span className="text-[10px] text-slate-400 block">Đánh giá nhớ</span>
-                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                                {(ev.quality ?? 3) >= 5
-                                  ? "Xuất sắc"
-                                  : (ev.quality ?? 3) === 4
-                                  ? "Nhớ tốt"
-                                  : (ev.quality ?? 3) === 3
-                                  ? "Do dự / Khó"
-                                  : "Quên"}
-                              </span>
+                          {isImmersion ? (
+                            <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                              <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                                <span className="text-[10px] text-slate-400 block">Hạn cũ</span>
+                                <span className="text-xs font-bold font-mono text-slate-800 dark:text-slate-200">
+                                  {formatDateOnly(ev.previousDueAt)}
+                                </span>
+                              </div>
+                              <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                                <span className="text-[10px] text-slate-400 block">Hạn mới</span>
+                                <span className="text-xs font-bold font-mono text-teal-700 dark:text-teal-300">
+                                  {formatDateOnly(ev.newDueAt)}
+                                </span>
+                              </div>
+                              <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                                <span className="text-[10px] text-slate-400 block">Lần dời</span>
+                                <span
+                                  className={cn(
+                                    "text-xs font-bold font-mono",
+                                    isBoostCapped
+                                      ? "text-amber-600 dark:text-amber-300"
+                                      : "text-[#5B8267] dark:text-[#b5dec0]"
+                                  )}
+                                >
+                                  {boostNum}/{boostCap}
+                                </span>
+                              </div>
                             </div>
-                            <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
-                              <span className="text-[10px] text-slate-400 block">Giãn cách ôn</span>
-                              <span className="text-xs font-bold font-mono text-slate-800 dark:text-slate-200">
-                                {ev.newIntervalDays} ngày
-                              </span>
+                          ) : (
+                            <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                              <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                                <span className="text-[10px] text-slate-400 block">Đánh giá nhớ</span>
+                                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                  {(ev.quality ?? 3) >= 5
+                                    ? "Xuất sắc"
+                                    : (ev.quality ?? 3) === 4
+                                    ? "Nhớ tốt"
+                                    : (ev.quality ?? 3) === 3
+                                    ? "Do dự / Khó"
+                                    : "Quên"}
+                                </span>
+                              </div>
+                              <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                                <span className="text-[10px] text-slate-400 block">Ôn lại sau</span>
+                                <span className="text-xs font-bold font-mono text-slate-800 dark:text-slate-200">
+                                  {ev.newIntervalDays} ngày
+                                </span>
+                              </div>
+                              <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                                <span className="text-[10px] text-slate-400 block">Nhớ liên tiếp</span>
+                                <span className="text-xs font-bold font-mono text-[#5B8267] dark:text-[#b5dec0]">
+                                  {ev.repetitions ?? 0} lần
+                                </span>
+                              </div>
                             </div>
-                            <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
-                              <span className="text-[10px] text-slate-400 block">Nhớ liên tiếp</span>
-                              <span className="text-xs font-bold font-mono text-[#5B8267] dark:text-[#b5dec0]">
-                                {ev.repetitions ?? 0} lần
-                              </span>
-                            </div>
-                          </div>
+                          )}
 
                           <div className="flex items-center justify-between text-[10px] text-slate-400 flex-wrap gap-2 pt-1">
                             <div className="flex items-center gap-3">
@@ -1022,11 +1149,17 @@ export default function SrsWordDetailPage() {
                                     ? "Bài kiểm tra Quiz"
                                     : isFlashcard
                                     ? "Flashcard ngữ cảnh"
+                                    : isImmersion
+                                    ? "Nghe lặp lại trong video"
                                     : "Lưu từ video bài học"}
                                 </b>
                               </span>
                               <span>
-                                Thời điểm:{" "}
+                                {isQuiz || isFlashcard
+                                  ? "Đã ôn lúc:"
+                                  : isImmersion
+                                  ? "Dời lịch lúc:"
+                                  : "Đã lưu lúc:"}{" "}
                                 <b className="text-slate-600 dark:text-slate-300 font-mono">
                                   {formatHistoryDate(ev.timestamp)}
                                 </b>

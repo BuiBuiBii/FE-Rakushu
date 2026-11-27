@@ -50,6 +50,21 @@ export interface ScheduleDetailHistoryDto {
 }
 
 /**
+ * Nhật ký từng lần tự động dời hạn ôn nhờ nghe lặp lại trong video
+ * Backend Swagger: ImmersionBoostHistoryDto
+ */
+export interface ImmersionBoostHistoryDto {
+  id: string;
+  adjustmentType: "OverdueRescue" | "DueTodayBonus" | string;
+  bonusDays: number;
+  previousDueAt: string;
+  newDueAt: string;
+  boostNumber: number;
+  encounterCountInWindow: number;
+  boostedAt: string;
+}
+
+/**
  * Thông số lịch trình SM-2 hiện tại & lịch sử ôn tập của 1 từ vựng
  * Trả về từ GET /api/srs/schedules/{savedItemId} (Backend Swagger: SavedItemScheduleDto)
  */
@@ -61,6 +76,10 @@ export interface SavedItemScheduleDto {
   currentRepetitions: number;
   currentLapses: number;
   reviewHistory?: ScheduleDetailHistoryDto[] | null;
+  lastImmersionBoostAt?: string | null;
+  consecutivePassiveBoosts?: number;
+  maxConsecutivePassiveBoosts?: number;
+  boostHistory?: ImmersionBoostHistoryDto[] | null;
 }
 
 /**
