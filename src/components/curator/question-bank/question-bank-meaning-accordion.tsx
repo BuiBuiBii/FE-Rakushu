@@ -100,7 +100,11 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
     setLoadingQuestions((prev) => ({ ...prev, [meaningId]: true }));
     try {
       const questions = await srsApi.getQuestions({ meaningId, pageSize: 50 });
-      setMeaningQuestions((prev) => ({ ...prev, [meaningId]: questions }));
+      // Loại trừ câu hỏi đã bị xóa mềm (Status === Published nhưng isActive === false)
+      const visibleQuestions = questions.filter(
+        (q) => !(q.status !== "Draft" && String(q.status) !== "1" && q.isActive === false)
+      );
+      setMeaningQuestions((prev) => ({ ...prev, [meaningId]: visibleQuestions }));
     } catch (err) {
       console.error(`Lỗi khi tải câu hỏi cho tầng ý nghĩa ${meaningId}:`, err);
     } finally {
@@ -124,13 +128,13 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
     try {
       await srsApi.approveQuestion(questionId);
       toast.success("✓ Đã phê duyệt câu hỏi thành công");
-      // Update local state to Published
+      // Update local state to Published & active
       setMeaningQuestions((prev) => {
         const list = prev[meaningId] || [];
         return {
           ...prev,
           [meaningId]: list.map((q) =>
-            q.id === questionId ? { ...q, status: "Published" } : q
+            q.id === questionId ? { ...q, status: "Published", isActive: true } : q
           ),
         };
       });
