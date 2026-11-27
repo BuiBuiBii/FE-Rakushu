@@ -6,6 +6,8 @@ import {
   LoginRequest,
   RefreshTokenRequest,
   ChangePasswordRequest,
+  SendPasswordResetCodeRequest,
+  ResetPasswordRequest,
   AuthResponse,
 } from "@/types/auth";
 
@@ -126,6 +128,36 @@ export const authApi = {
     const response = await axiosClient.post<T>(
       "/api/auth/change-password",
       data
+    );
+    return response.data;
+  },
+
+  /**
+   * 8. POST /api/auth/password-reset-code
+   * Gửi mã xác thực 6 chữ số (hiệu lực 15 phút) về email để đặt lại mật khẩu
+   */
+  sendPasswordResetCode: async <T = AuthResponse>(
+    data: SendPasswordResetCodeRequest
+  ): Promise<T> => {
+    const response = await axiosClient.post<T>(
+      "/api/auth/password-reset-code",
+      data
+    );
+    return response.data;
+  },
+
+  /**
+   * 9. POST /api/auth/reset-password?code=...
+   * Đặt lại mật khẩu mới bằng mã xác thực 6 chữ số (query string) gửi qua email
+   */
+  resetPassword: async <T = AuthResponse>(
+    data: ResetPasswordRequest
+  ): Promise<T> => {
+    const { code, email, newPassword } = data;
+    const response = await axiosClient.post<T>(
+      "/api/auth/reset-password",
+      { email, newPassword },
+      { params: { code } }
     );
     return response.data;
   },

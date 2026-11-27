@@ -4,6 +4,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 import { LogoIcon } from "@/components/ui/logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 interface SidebarHeaderProps {
   isCollapsed: boolean;
@@ -32,7 +33,7 @@ export function SidebarHeader({
         className={cn(
           "flex flex-col whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
           !isCollapsed
-            ? "opacity-100 max-w-[170px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
+            ? "opacity-100 max-w-[140px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
             : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
         )}
       >
@@ -42,6 +43,18 @@ export function SidebarHeader({
         <span className="text-[10px] font-bold tracking-widest text-slate-400 dark:text-slate-500 uppercase truncate">
           JAPANESE VIDEO
         </span>
+      </div>
+
+      {/* Light / Dark Mode Switch */}
+      <div
+        className={cn(
+          "ml-auto shrink-0 overflow-hidden transition-all duration-300 ease-out flex items-center",
+          !isCollapsed
+            ? "opacity-100 max-w-[56px] p-0.5 translate-x-0 pointer-events-auto delay-75"
+            : "opacity-0 max-w-0 p-0 -translate-x-1 pointer-events-none"
+        )}
+      >
+        <ThemeToggle variant="inline" />
       </div>
     </div>
   );
