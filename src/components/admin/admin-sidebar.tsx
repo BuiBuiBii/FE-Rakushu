@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { authApi, clearAuthTokens } from "@/api";
 import { clearStoredUserRole } from "@/lib/role-auth";
 import { SidebarUserCard } from "@/components/layout/sidebar-user-card";
@@ -121,7 +122,7 @@ export function AdminSidebar() {
         className={cn(
           "fixed top-0 left-0 h-screen flex flex-col justify-between bg-white dark:bg-[#0e161e] border-r border-slate-200/90 dark:border-slate-800/80 transition-[width,box-shadow] duration-300 ease-out z-50 overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden px-[18px] py-3.5",
           isExpanded
-            ? "w-[272px] shadow-xl shadow-slate-300/40 dark:shadow-2xl dark:shadow-black/80 ring-1 ring-slate-200/80 dark:ring-slate-800/90 translate-x-0"
+            ? "w-[280px] shadow-xl shadow-slate-300/40 dark:shadow-2xl dark:shadow-black/80 ring-1 ring-slate-200/80 dark:ring-slate-800/90 translate-x-0"
             : "w-20 shadow-none -translate-x-full md:translate-x-0"
         )}
       >
@@ -148,7 +149,7 @@ export function AdminSidebar() {
               className={cn(
                 "flex flex-col whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
                 isExpanded
-                  ? "opacity-100 max-w-[200px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
+                  ? "opacity-100 max-w-[150px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
                   : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
               )}
             >
@@ -161,6 +162,18 @@ export function AdminSidebar() {
                   Quản trị viên
                 </span>
               </div>
+            </div>
+
+            {/* Light / Dark Mode Switch */}
+            <div
+              className={cn(
+                "ml-auto shrink-0 overflow-hidden transition-all duration-300 ease-out flex items-center",
+                isExpanded
+                  ? "opacity-100 max-w-[56px] p-0.5 translate-x-0 pointer-events-auto delay-75"
+                  : "opacity-0 max-w-0 p-0 -translate-x-1 pointer-events-none"
+              )}
+            >
+              <ThemeToggle variant="inline" />
             </div>
           </div>
 

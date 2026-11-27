@@ -223,7 +223,14 @@ export default function LoginPage() {
 
             {/* Link Row: Forgot & Register */}
             <div className="flex items-center justify-between pt-1 pb-1">
-              <Link href="/forgot-password" className="text-xs font-semibold text-[#2E90D9] hover:underline">
+              <Link
+                href={
+                  email.trim()
+                    ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
+                    : "/forgot-password"
+                }
+                className="text-xs font-semibold text-[#2E90D9] hover:underline"
+              >
                 Quên mật khẩu?
               </Link>
               <Link href="/register" className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline">
