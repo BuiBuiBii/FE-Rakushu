@@ -24,7 +24,7 @@ export function AdminBreadcrumb({ items, rightSlot }: AdminBreadcrumbProps) {
       >
         <Link
           href="/admin"
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0"
+          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors shrink-0"
         >
           <Home className="w-3.5 h-3.5 shrink-0" />
           <span>Admin</span>
@@ -39,19 +39,19 @@ export function AdminBreadcrumb({ items, rightSlot }: AdminBreadcrumbProps) {
                 <button
                   type="button"
                   onClick={item.onClick}
-                  className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 cursor-pointer"
+                  className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors shrink-0 cursor-pointer"
                 >
                   {item.label}
                 </button>
               ) : item.href && !isLast ? (
                 <Link
                   href={item.href}
-                  className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0"
+                  className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors shrink-0"
                 >
                   {item.label}
                 </Link>
               ) : (
-                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                <span className="font-bold text-[#5B8267] dark:text-[#b5dec0] truncate">
                   {item.label}
                 </span>
               )}

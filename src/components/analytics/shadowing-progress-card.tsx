@@ -540,11 +540,15 @@ export function ShadowingProgressCard({
                     Chi tiết phiên luyện nói
                   </h3>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed truncate">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200 font-japanese">{jpTitle}</span>
-                  {viSubtitle && <span> ({viSubtitle})</span>}
-                  <span className="text-slate-400"> · Hoàn thành: {formatFullTimestamp(activeItem.completedAt)}</span>
-                </p>
+                <div className="mt-1 space-y-0.5">
+                  <p className="text-xs text-slate-700 dark:text-slate-200 font-semibold font-japanese leading-relaxed truncate" title={jpTitle}>
+                    <span>{jpTitle}</span>
+                    {viSubtitle && <span className="font-normal font-sans text-slate-500 dark:text-slate-400"> ({viSubtitle})</span>}
+                  </p>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums leading-tight">
+                    Hoàn thành: {formatFullTimestamp(activeItem.completedAt)}
+                  </p>
+                </div>
               </div>
 
               <span

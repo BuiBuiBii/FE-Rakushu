@@ -147,6 +147,24 @@ export const videoApi = {
   },
 
   /**
+   * 8b. Nâng cấp video học viên thành video Hệ thống (Curated)
+   * source_type = 1 (Curated), learner_id = null
+   */
+  promoteToCurated: async (id: string): Promise<LearnerVideoItem> => {
+    try {
+      const response = await axiosClient.patch<LearnerVideoItem>(`/api/videos/${id}/promote`);
+      return response.data;
+    } catch {
+      const response = await axiosClient.put<LearnerVideoItem>(`/api/videos/${id}`, {
+        sourceType: "Curated",
+        sourceTypeNumber: 1,
+        learnerId: null,
+      });
+      return response.data;
+    }
+  },
+
+  /**
    * 9. GET /api/videos/{videoId}/transcript/learning (Learner - Allow Anonymous)
    * Retrieves a transcript with its segments for learning purposes.
    */

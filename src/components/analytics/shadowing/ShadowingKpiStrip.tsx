@@ -6,11 +6,8 @@ import {
   Mic,
   Clock,
   Target,
-  MessageSquare,
   ArrowLeft,
   CheckCircle2,
-  AlertCircle,
-  Sparkles,
 } from "lucide-react";
 import { ShadowingAnalyticsDetailResponse } from "@/types/shadowing-analytics";
 import { cn } from "@/lib/utils";
@@ -32,17 +29,7 @@ function parseRecordedDuration(totalSeconds: number): { mins: number; secs: numb
 export function ShadowingKpiStrip({
   data,
 }: ShadowingKpiStripProps) {
-  const cancelledAttempts = Math.max(0, data.totalAttempts - data.completedAttempts);
   const duration = parseRecordedDuration(data.totalRecordedSeconds);
-  const completedLines = data.completedLinesCount ?? 0;
-  const skippedLines = data.skippedLinesCount ?? 0;
-  const hasLineActivity =
-    typeof data.completedLinesCount === "number" || typeof data.skippedLinesCount === "number"
-      ? completedLines + skippedLines > 0
-      : data.totalAttempts > 0;
-  const completionRate = hasLineActivity
-    ? Math.max(0, Math.min(100, Math.round((100 - data.skipRatePercentage) * 10) / 10))
-    : 0;
 
   // Determine grade badge based on overall average matching F3 getScoreTier
   const getGradeBadge = (score: number) => {
@@ -102,8 +89,8 @@ export function ShadowingKpiStrip({
         </div>
       </div>
 
-      {/* 4 HERO STAT CARDS: GỌN GÀNG, ĐỒNG BỘ 100% & KHẮC PHỤC KHOẢNG TRỐNG THỪA */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* 3 HERO STAT CARDS: GỌN GÀNG, ĐỒNG BỘ 100% & KHẮC PHỤC KHOẢNG TRỐNG THỪA */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {/* CARD 1: Tổng số bài đã luyện */}
         <div className="p-3 sm:px-3.5 sm:py-3 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between transition-all hover:border-slate-300 dark:hover:border-slate-700">
           <div className="flex items-center justify-between gap-2">
@@ -122,14 +109,8 @@ export function ShadowingKpiStrip({
             <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">bài</span>
           </div>
 
-          <div className="mt-1 h-5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-              {data.completedAttempts} hoàn thành
-            </span>
-            <span>·</span>
-            <span className="text-slate-400 dark:text-slate-500">
-              {cancelledAttempts} bài hủy
-            </span>
+          <div className="mt-1 h-5 flex items-center text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <span>Phiên luyện tập đã ghi nhận</span>
           </div>
         </div>
 
@@ -204,34 +185,6 @@ export function ShadowingKpiStrip({
             >
               <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
               <span>{gradeBadge.label}</span>
-            </span>
-          </div>
-        </div>
-
-        {/* CARD 4: Tỷ lệ hoàn thành câu thoại */}
-        <div className="p-3 sm:px-3.5 sm:py-3 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between transition-all hover:border-slate-300 dark:hover:border-slate-700">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
-              Tỷ lệ hoàn thành câu thoại
-            </span>
-            <div className="w-6 h-6 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-500 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <MessageSquare className="w-3 h-3" />
-            </div>
-          </div>
-
-          <div className="mt-1 flex items-baseline gap-1">
-            <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight">
-              {completionRate.toFixed(1)}%
-            </span>
-          </div>
-
-          <div className="mt-1 h-5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            <span className="text-slate-700 dark:text-slate-300 font-medium">
-              {completedLines} câu đã đọc
-            </span>
-            <span>·</span>
-            <span className="text-rose-500 dark:text-rose-400 font-medium">
-              {skippedLines} câu bỏ qua
             </span>
           </div>
         </div>

@@ -41,15 +41,6 @@ interface QuizDiagnosticsCardProps {
   byQuestionType: QuestionTypeDiagnosticDto[];
 }
 
-interface WeakWordExample {
-  word: string;
-  reading?: string;
-  meaning: string;
-  statsTag: string;
-  isSlow?: boolean;
-  issueNote: string;
-}
-
 interface QuestionTypeMetadata {
   icon: React.ComponentType<{ className?: string }>;
   shortLabel: string;
@@ -57,7 +48,6 @@ interface QuestionTypeMetadata {
   skillTested: string;
   pedagogicalInsight: string;
   recommendation: string;
-  weakWords: WeakWordExample[];
 }
 
 const QUESTION_TYPE_METADATA: Record<QuizQuestionTypeCode, QuestionTypeMetadata> = {
@@ -68,313 +58,54 @@ const QUESTION_TYPE_METADATA: Record<QuizQuestionTypeCode, QuestionTypeMetadata>
     skillTested: "Truy xuất ngữ nghĩa từ vựng tiếng Nhật sang tiếng Việt",
     pedagogicalInsight: "Kỹ năng nền tảng kiểm tra độ ghi nhớ từ vựng tức thời và liên kết ngữ nghĩa.",
     recommendation: "Duy trì tần suất ôn tập flashcard đúng chu kỳ SM-2 để củng cố trí nhớ dài hạn.",
-    weakWords: [
-      {
-        word: "微妙",
-        reading: "びみょう",
-        meaning: "tinh tế, khó nói",
-        statsTag: "Sai 3 lần",
-        issueNote: "Dễ nhầm lẫn với nghĩa 'kỳ lạ / phức tạp' trong ngữ cảnh giao tiếp xã giao.",
-      },
-      {
-        word: "遠慮",
-        reading: "えんりょ",
-        meaning: "khách khí, ngại ngần",
-        statsTag: "Sai 2 lần",
-        issueNote: "Dễ nhầm với 'từ chối' hoặc 'cách ly' khi đứng một mình.",
-      },
-      {
-        word: "油断",
-        reading: "ゆだん",
-        meaning: "lơ là, bất cẩn",
-        statsTag: "Sai 2 lần",
-        issueNote: "Dễ nhầm sang nghĩa 'tiết kiệm / bền bỉ' do suy diễn từ mặt chữ Hán.",
-      },
-      {
-        word: "適当",
-        reading: "てきとう",
-        meaning: "thích hợp / qua loa",
-        statsTag: "Sai 2 lần",
-        issueNote: "Dễ nhầm giữa 2 nghĩa: vừa là 'thích hợp', vừa là 'qua loa / đối phó'.",
-      },
-      {
-        word: "曖昧",
-        reading: "あいまい",
-        meaning: "mơ hồ, mập mờ",
-        statsTag: "Sai 1 lần",
-        issueNote: "Dễ nhầm với nghĩa 'bối rối / khó hiểu' thay vì nghĩa chuẩn là 'không rõ ràng'.",
-      },
-    ],
   },
   KANJI_TO_READING: {
     icon: Languages,
     shortLabel: "Kanji→Đọc",
     formatDesc: "Chọn cách đọc Hiragana của chữ Hán",
-    skillTested: "Nhận diện mặt chữ Hán và liên kết cách đọc Hiragana (Furigana)",
-    pedagogicalInsight: "Đánh giá mức độ nắm vững âm On/Kun và các biến âm đặc biệt (Rendaku) của chữ Hán.",
+    skillTested: "Nhận diện mặt chữ Hán và liên kết cách đọc Hiragana",
+    pedagogicalInsight: "Đánh giá mức độ nắm vững âm On/Kun và các biến âm đặc biệt của chữ Hán.",
     recommendation: "Chú ý các từ ghép Kanji đồng âm và ghi nhớ cách đọc theo ngữ cảnh thực tế.",
-    weakWords: [
-      {
-        word: "丁寧",
-        reading: "ていねい",
-        meaning: "lịch sự, cẩn thận",
-        statsTag: "Sai 3 lần",
-        issueNote: "Hay chọn nhầm âm đọc 'ていれい' thay vì âm chuẩn 'ていねい'.",
-      },
-      {
-        word: "市場",
-        reading: "いちば",
-        meaning: "chợ truyền thống",
-        statsTag: "Sai 2 lần",
-        issueNote: "Nhầm giữa âm Kun (いちば - chợ dân sinh) và âm On (しじょう - thị trường).",
-      },
-      {
-        word: "重複",
-        reading: "ちょうふく",
-        meaning: "trùng lặp, lặp lại",
-        statsTag: "Sai 2 lần",
-        issueNote: "Nhầm âm đọc chuẩn 'ちょうふく' với cách đọc quen miệng 'じゅうふく'.",
-      },
-      {
-        word: "雨傘",
-        reading: "あまがさ",
-        meaning: "chiếc ô đi mưa",
-        statsTag: "Sai 1 lần",
-        issueNote: "Nhầm biến âm Rendaku giữa 'あまがさ' và 'あめかさ'.",
-      },
-      {
-        word: "素顔",
-        reading: "すがお",
-        meaning: "mặt mộc, con người thật",
-        statsTag: "Sai 1 lần",
-        issueNote: "Nhầm âm On 'そがん' thay vì cách đọc Kun đặc biệt 'すがお'.",
-      },
-    ],
   },
   READING_TO_KANJI: {
-    icon: FileText,
+    icon: PenLine,
     shortLabel: "Đọc→Kanji",
-    formatDesc: "Chọn chữ Hán đúng theo cách đọc",
-    skillTested: "Phản xạ chuyển đổi âm đọc sang chữ Hán chính xác trong ngữ cảnh",
-    pedagogicalInsight: "Dạng câu hỏi dễ nhầm lẫn do hiện tượng đồng âm khác nghĩa (Homophone) rất phổ biến trong tiếng Nhật.",
-    recommendation: "Quan sát kỹ ngữ cảnh câu xung quanh để phân biệt chính xác chữ Hán đúng.",
-    weakWords: [
-      {
-        word: "考証",
-        reading: "こうしょう",
-        meaning: "khảo chứng, kiểm chứng",
-        statsTag: "Sai 3 lần",
-        issueNote: "Chọn nhầm chữ Hán đồng âm rất phổ biến '交渉' (giao thiệp, đàm phán).",
-      },
-      {
-        word: "機関",
-        reading: "きかん",
-        meaning: "cơ quan, tổ chức",
-        statsTag: "Sai 2 lần",
-        issueNote: "Dễ nhầm với các chữ Hán đồng âm '期間' (kỳ hạn) hoặc '器官' (khí quan).",
-      },
-      {
-        word: "対象",
-        reading: "たいしょう",
-        meaning: "đối tượng",
-        statsTag: "Sai 2 lần",
-        issueNote: "Chọn nhầm chữ Hán đồng âm '対照' (đối chiếu) hoặc '対称' (đối xứng).",
-      },
-      {
-        word: "移動",
-        reading: "いどう",
-        meaning: "di chuyển, chuyển động",
-        statsTag: "Sai 2 lần",
-        issueNote: "Chọn nhầm chữ Hán đồng âm '異動' (thay đổi nhân sự).",
-      },
-      {
-        word: "関心",
-        reading: "かんしん",
-        meaning: "quan tâm, để ý",
-        statsTag: "Sai 1 lần",
-        issueNote: "Dễ chọn nhầm chữ Hán đồng âm '感心' (khâm phục, ngưỡng mộ).",
-      },
-    ],
+    formatDesc: "Chọn chữ Hán đúng từ cách đọc",
+    skillTested: "Phân biệt chữ Hán đồng âm khác nghĩa và độ chính xác tự hình",
+    pedagogicalInsight: "Rèn luyện khả năng liên tưởng từ âm thanh sang chữ viết chữ Hán trong văn cảnh cụ thể.",
+    recommendation: "Ôn tập theo bộ thủ và phân biệt các chữ Hán có cấu tạo tương tự nhau.",
   },
   TYPE_READING: {
     icon: Keyboard,
-    shortLabel: "Gõ Kana",
-    formatDesc: "Gõ âm đọc Hiragana từ bàn phím",
-    skillTested: "Phản xạ gõ bàn phím tiếng Nhật (Romaji → Hiragana)",
-    pedagogicalInsight: "Rèn luyện trí nhớ vận động (motor memory), loại bỏ hoàn toàn hiện tượng đoán mò trắc nghiệm.",
-    recommendation: "Luyện gõ từ vựng thường xuyên để tăng tốc độ phản hồi đạt dưới chuẩn quy định.",
-    weakWords: [
-      {
-        word: "宿題",
-        reading: "しゅくだい",
-        meaning: "bài tập về nhà",
-        statsTag: "Sai 3 lần",
-        issueNote: "Gõ sai âm ghép Romaji (syukudai thay vì shukudai) hoặc thiếu trường âm.",
-      },
-      {
-        word: "切手",
-        reading: "きって",
-        meaning: "tem thư",
-        statsTag: "Sai 2 lần",
-        issueNote: "Gõ thiếu phụ âm kép của âm ngắt (nhập 'kite' thay vì 'kitte').",
-      },
-      {
-        word: "旅行",
-        reading: "りょこう",
-        meaning: "du lịch, chuyến đi",
-        statsTag: "Sai 2 lần",
-        issueNote: "Quên gõ trường âm 'う' ở cuối từ (nhập 'ryoko' thay vì 'ryokou').",
-      },
-      {
-        word: "案内",
-        reading: "あんない",
-        meaning: "hướng dẫn, chỉ dẫn",
-        statsTag: "Sai 2 lần",
-        issueNote: "Gõ thiếu chữ 'n' kép cho âm 'ん' trước nguyên âm (annai).",
-      },
-      {
-        word: "東京",
-        reading: "とうきょう",
-        meaning: "Tokyo",
-        statsTag: "Sai 1 lần",
-        issueNote: "Gõ thiếu trường âm 'う' ở cả 2 âm tiết (nhập 'tokyo' thay vì 'toukyou').",
-      },
-    ],
+    shortLabel: "Gõ đọc",
+    formatDesc: "Gõ cách đọc Hiragana của từ",
+    skillTested: "Ghi nhớ chủ động và độ chính xác phát âm",
+    pedagogicalInsight: "Dạng bài khó nhất trong nhóm nhận diện từ vì đòi hỏi trí nhớ chủ động tuyệt đối mà không có gợi ý trắc nghiệm.",
+    recommendation: "Chú ý trường âm (ou/uu), âm ngắt (tsu nhỏ) và âm ghép khi gõ.",
   },
   TEXT_CLOZE: {
-    icon: PenLine,
+    icon: FileText,
     shortLabel: "Điền câu",
-    formatDesc: "Điền từ đúng vào chỗ trống của câu",
-    skillTested: "Vận dụng từ vựng và ngữ pháp chính xác vào ngữ cảnh câu hoàn chỉnh",
-    pedagogicalInsight: "Đo lường năng lực hiểu cấu trúc câu, trợ từ và sự kết hợp tự nhiên (collocation).",
-    recommendation: "Đọc to toàn bộ câu mẫu và chú ý trợ từ đi kèm thay vì chỉ nhìn vào vị trí ô trống.",
-    weakWords: [
-      {
-        word: "〜に対して",
-        reading: "〜にたいして",
-        meaning: "đối với / trái lại",
-        statsTag: "Sai 3 lần",
-        issueNote: "Nhầm lẫn với cấu trúc '〜にとって' (đứng trên góc độ/lập trường của ai đó).",
-      },
-      {
-        word: "〜わけにはいかない",
-        reading: "〜わけにはいかない",
-        meaning: "không thể (về mặt đạo lý)",
-        statsTag: "Sai 2 lần",
-        issueNote: "Dễ nhầm sang '〜はずがない' (chắc chắn không thể) trong câu tình huống.",
-      },
-      {
-        word: "〜に伴って",
-        reading: "〜にともなって",
-        meaning: "cùng với, đi kèm",
-        statsTag: "Sai 2 lần",
-        issueNote: "Nhầm với cấu trúc '〜に従って' (biến đổi kéo theo tỉ lệ thuận).",
-      },
-      {
-        word: "〜にかけては",
-        reading: "〜にかけては",
-        meaning: "riêng về mặt / nếu nói về",
-        statsTag: "Sai 1 lần",
-        issueNote: "Dễ nhầm sang cấu trúc chỉ phạm vi '〜から〜にかけて'.",
-      },
-      {
-        word: "〜をはじめ",
-        reading: "〜をはじめ",
-        meaning: "trước tiên phải kể đến",
-        statsTag: "Sai 1 lần",
-        issueNote: "Dễ nhầm sang cấu trúc bắt đầu '〜を契機に / 〜を皮切りに'.",
-      },
-    ],
+    formatDesc: "Điền từ vào chỗ trống trong câu",
+    skillTested: "Vận dụng ngữ pháp, kết hợp từ và ngữ cảnh",
+    pedagogicalInsight: "Đánh giá khả năng hiểu nghĩa câu trọn vẹn và chọn từ đúng sắc thái ngữ dụng.",
+    recommendation: "Đọc kỹ câu văn trước và sau chỗ trống để xác định từ loại và trợ từ tương ứng.",
   },
   VIDEO_CLOZE: {
     icon: Video,
-    shortLabel: "Video",
-    formatDesc: "Nghe hội thoại video và điền từ",
-    skillTested: "Khớp từ vựng theo video khẩu hình, giọng nói bản xứ và phụ đề",
-    pedagogicalInsight: "Mô phỏng giao tiếp thực tế nơi từ vựng xuất hiện tự nhiên với tốc độ nói bản ngữ.",
-    recommendation: "Xem lại video trích đoạn 1-2 lần để bắt trọn khẩu hình miệng và âm điệu câu thoại.",
-    weakWords: [
-      {
-        word: "なるほど",
-        reading: "なるほど",
-        meaning: "hóa ra là vậy",
-        statsTag: "Sai 3 lần",
-        issueNote: "Diễn viên nói lướt nhanh trong phân đoạn hội thoại, dẫn đến bắt sót âm đầu.",
-      },
-      {
-        word: "やっぱり",
-        reading: "やっぱり",
-        meaning: "quả nhiên là",
-        statsTag: "Sai 2 lần",
-        issueNote: "Nuốt âm ngắt 'っ' khi nhân vật nói với ngữ điệu suồng sã trong Anime.",
-      },
-      {
-        word: "とりあえず",
-        reading: "とりあえず",
-        meaning: "trước mắt, tạm thời",
-        statsTag: "Sai 2 lần",
-        issueNote: "Nhầm lẫn với 'とりあえずは' do ngữ điệu hạ giọng cuối câu của nhân vật.",
-      },
-      {
-        word: "さすがに",
-        reading: "さすがに",
-        meaning: "quả thực là / đúng là",
-        statsTag: "Sai 1 lần",
-        issueNote: "Nhân vật nói lướt nhanh âm 'す' trong cảnh phim kịch tính.",
-      },
-      {
-        word: "まさか",
-        reading: "まさか",
-        meaning: "chẳng lẽ nào / không đời nào",
-        statsTag: "Sai 1 lần",
-        issueNote: "Nhân vật thốt lên với ngữ điệu bất ngờ, nuốt âm cuối 'か'.",
-      },
-    ],
+    shortLabel: "Video Cloze",
+    formatDesc: "Điền từ qua video hội thoại thực tế",
+    skillTested: "Kết hợp nghe hiểu video và nhận diện từ vựng theo tốc độ nói tự nhiên",
+    pedagogicalInsight: "Kỹ năng cao cấp mô phỏng phản xạ giao tiếp thực chiến trong môi trường đa phương tiện.",
+    recommendation: "Nghe bắt từ khóa chính và quan sát biểu cảm nhân vật trong video.",
   },
   AUDIO_DICTATION: {
     icon: Headphones,
-    shortLabel: "Chính tả",
-    formatDesc: "Nghe phát âm và chép chính tả câu",
-    skillTested: "Phản xạ âm vị, nhận diện từ trong chuỗi lời thoại và chép chính tả",
-    pedagogicalInsight: "Dạng bài thử thách cao nhất, đòi hỏi tai nghe nhạy bén với nuốt âm, nối âm và ngữ điệu Pitch.",
-    recommendation: "Tập trung lắng nghe điểm nhấn trọng âm và bật phụ đề sau khi nghe để đối chiếu.",
-    weakWords: [
-      {
-        word: "雨",
-        reading: "あめ",
-        meaning: "cơn mưa",
-        statsTag: "Sai 3 lần",
-        issueNote: "Nhầm cao độ Pitch Accent (Cao → Thấp) với từ '飴' (Kẹo - Thấp → Cao).",
-      },
-      {
-        word: "箸",
-        reading: "はし",
-        meaning: "đôi đũa",
-        statsTag: "Sai 2 lần",
-        issueNote: "Nhầm lẫn ngữ điệu thanh điệu với từ '橋' (Cây cầu) và '端' (Rìa mép).",
-      },
-      {
-        word: "今",
-        reading: "いま",
-        meaning: "bây giờ, hiện tại",
-        statsTag: "Sai 2 lần",
-        issueNote: "Dễ nghe nhầm sang '居間' (phòng khách) trong ngữ cảnh câu dài có tiếng ồn.",
-      },
-      {
-        word: "橋",
-        reading: "はし",
-        meaning: "cây cầu",
-        statsTag: "Sai 1 lần",
-        issueNote: "Nhầm cao độ Pitch Accent (Thấp → Cao) với từ '箸' (Đôi đũa).",
-      },
-      {
-        word: "牡蠣",
-        reading: "かき",
-        meaning: "con hàu",
-        statsTag: "Sai 1 lần",
-        issueNote: "Nhầm trọng âm Pitch Accent với '柿' (quả hồng) và '夏期' (kỳ nghỉ hè).",
-      },
-    ],
+    shortLabel: "Nghe chép",
+    formatDesc: "Nghe audio câu thoại và gõ lại",
+    skillTested: "Nghe phân biệt âm vị, ngữ điệu và tốc độ gõ phím",
+    pedagogicalInsight: "Đo lường năng lực thính giác ngôn ngữ và chuyển đổi trực tiếp từ âm thanh sang chữ viết.",
+    recommendation: "Luyện nghe lặp lại nhiều lần và chú ý ngữ điệu lên xuống của câu thoại.",
   },
 };
 
@@ -506,6 +237,7 @@ export function QuizDiagnosticsCard({
   }, [flaggedItems, chartData]);
 
   const [selectedTypeCode, setSelectedTypeCode] = useState<string | null>(null);
+  const [topLimit, setTopLimit] = useState<number>(5);
   const lastClickTimeRef = useRef<{ code: string; time: number }>({ code: "", time: 0 });
 
   // Xử lý toggle chọn dạng câu hỏi (chống double-trigger do event bubbling giữa Bar & Chart container trong cùng 350ms)
@@ -536,8 +268,7 @@ export function QuizDiagnosticsCard({
       skillTested: "Đo lường độ chính xác và tốc độ phản xạ",
       pedagogicalInsight: "Dữ liệu tổng hợp từ các bài luyện Quiz thực tế.",
       recommendation: "Tiếp tục luyện tập đều đặn để cải thiện độ chính xác.",
-      weakWords: [],
-    };
+      };
   const ActiveIcon = activeMeta.icon;
 
   const srsMode = quizSummary.byMode.find((m) => m.mode === "SrsReview");
@@ -646,51 +377,44 @@ export function QuizDiagnosticsCard({
               </span>
             </div>
 
-            {/* 2. Kỹ năng mạnh nhất (Best Skill) */}
+            {/* 2. Điểm trung bình Quiz */}
+            <div className="pt-2 sm:pt-0 sm:px-3.5 flex flex-col justify-between">
+              <div>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
+                  Điểm trung bình Quiz
+                </span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
+                    {quizSummary.averageScore.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10.5px] text-slate-400 font-medium block mt-0.5">
+                SRS: {srsMode?.averageScore.toFixed(1) ?? "—"}% · Luyện tự do: {practiceMode?.averageScore.toFixed(1) ?? "—"}%
+              </span>
+            </div>
+
+            {/* 3. Kỹ năng xuất sắc nhất ⭐ */}
             <div
               onClick={() => bestSkill && handleToggleType(bestSkill.questionTypeCode)}
               className={cn(
-                "pt-2 sm:pt-0 sm:px-3.5 cursor-pointer group transition-colors flex flex-col justify-between rounded-lg sm:rounded-none",
+                "pt-2 sm:pt-0 sm:pl-3.5 cursor-pointer group transition-colors flex flex-col justify-between rounded-lg sm:rounded-none",
                 selectedTypeCode === bestSkill?.questionTypeCode && "bg-[#5B8267]/10 dark:bg-emerald-950/30"
               )}
               title="Bấm để xem chi tiết kỹ năng này"
             >
               <div>
                 <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate group-hover:text-slate-700 dark:group-hover:text-slate-200">
-                  Kỹ năng mạnh nhất ⭐
+                  Kỹ năng xuất sắc nhất ⭐
                 </span>
                 <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="font-extrabold text-xs text-[#2D3436] dark:text-white truncate">
+                  <span className="font-extrabold text-xs text-[#5B8267] dark:text-emerald-400 truncate">
                     {bestSkill?.questionTypeName || "—"}
                   </span>
                 </div>
               </div>
               <span className="text-[10.5px] text-[#5B8267] dark:text-emerald-400 font-semibold block mt-0.5">
                 Đúng {bestSkill ? `${bestSkill.accuracyRate.toFixed(1)}%` : "—"} · Phản xạ {bestSkill ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"}
-              </span>
-            </div>
-
-            {/* 3. Kỹ năng cần cải thiện (Weakest Skill) */}
-            <div
-              onClick={() => weakestSkill && handleToggleType(weakestSkill.questionTypeCode)}
-              className={cn(
-                "pt-2.5 sm:pt-0 sm:pl-4 cursor-pointer group transition-colors flex flex-col justify-between rounded-lg sm:rounded-none",
-                selectedTypeCode === weakestSkill?.questionTypeCode && "bg-rose-50 dark:bg-rose-950/30"
-              )}
-              title="Bấm để xem chi tiết kỹ năng này"
-            >
-              <div>
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate group-hover:text-slate-700 dark:group-hover:text-slate-200">
-                  Cần cải thiện ⚠️
-                </span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="font-extrabold text-xs text-rose-600 dark:text-rose-400 truncate">
-                    {weakestSkill?.questionTypeName || "—"}
-                  </span>
-                </div>
-              </div>
-              <span className="text-[10.5px] text-rose-600 dark:text-rose-400 font-semibold block mt-0.5">
-                Đúng {weakestSkill ? `${weakestSkill.accuracyRate.toFixed(1)}%` : "—"} · Phản xạ {weakestSkill ? `${weakestSkill.avgTimeSpentSeconds.toFixed(1)}s / ${weakestSkill.expectedDurationSeconds}s` : "—"}
               </span>
             </div>
           </div>
@@ -876,36 +600,7 @@ export function QuizDiagnosticsCard({
           </ChartContainer>
         </div>
 
-        {/* Actionable Diagnostic Callout dưới chân Thẻ 1 */}
-        {flaggedItems.length > 0 && (
-          <div className="rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/60 px-3 py-2 flex items-center gap-2 text-xs text-rose-800 dark:text-rose-200 leading-relaxed flex-wrap">
-            <span className="inline-flex items-center gap-1.5 font-bold shrink-0">
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-              <span>Cần cải thiện:</span>
-            </span>
-            <div className="inline-flex flex-wrap items-center gap-1.5">
-              {flaggedItems.map((item) => {
-                const isCurrent = selectedTypeCode === item.questionTypeCode;
-                return (
-                  <button
-                    key={item.questionTypeCode}
-                    type="button"
-                    onClick={() => handleToggleType(item.questionTypeCode)}
-                    className={cn(
-                      "px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1",
-                      isCurrent
-                        ? "bg-rose-600 text-white shadow-xs"
-                        : "bg-rose-100 hover:bg-rose-200/80 dark:bg-rose-900/50 dark:hover:bg-rose-800/60 text-rose-800 dark:text-rose-200 border border-rose-300/70 dark:border-rose-800"
-                    )}
-                  >
-                    <span>{item.questionTypeName}</span>
-                    <span className="text-[10px] opacity-80">({item.accuracyRate.toFixed(0)}%)</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+
       </section>
 
       {/* THẺ 2: CỘT PHẢI (5 phần) - Dữ liệu chứng minh & Phân tích chuyên sâu */}
@@ -942,12 +637,12 @@ export function QuizDiagnosticsCard({
             {/* Thẻ 1: Tỷ lệ đúng thực tế */}
             <div className="p-2 sm:p-2.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 flex flex-col justify-between gap-1">
               <div>
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
-                    <span>Tỷ lệ đúng thực tế</span>
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                    <span className="truncate">Tỷ lệ đúng thực tế</span>
                   </span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal shrink-0">
                     {activeItem.answeredCount} câu đã làm
                   </span>
                 </div>
@@ -1001,12 +696,12 @@ export function QuizDiagnosticsCard({
             {/* Thẻ 2: Tốc độ phản xạ vs Chuẩn đề thi */}
             <div className="p-2 sm:p-2.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/40 flex flex-col justify-between gap-1">
               <div>
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  <span className="flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#6366F1] dark:text-indigo-400" />
-                    <span>Tốc độ phản xạ TB</span>
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <Clock className="w-3.5 h-3.5 text-[#6366F1] dark:text-indigo-400 shrink-0" />
+                    <span className="truncate">Tốc độ phản xạ TB</span>
                   </span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal shrink-0">
                     Chuẩn: {activeItem.expectedDurationSeconds}s/câu
                   </span>
                 </div>
@@ -1046,22 +741,36 @@ export function QuizDiagnosticsCard({
             </div>
           </div>
 
-          {/* Khối Top 5 từ hay làm sai */}
+          {/* Khối Top từ hay làm sai */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
               <span className="flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                <span>Top 5 từ hay làm sai</span>
+                <span>Top từ hay làm sai</span>
               </span>
+
+              {/* Sổ chọn lọc 5 / 10 / 20 */}
+              <div className="flex items-center gap-1.5 text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                <span>Hiển thị:</span>
+                <select
+                  value={topLimit}
+                  onChange={(e) => setTopLimit(Number(e.target.value))}
+                  className="px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111923] text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#5B8267]"
+                >
+                  <option value={5}>Top 5</option>
+                  <option value={10}>Top 10</option>
+                  <option value={20}>Top 20</option>
+                </select>
+              </div>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 max-h-[220px] overflow-y-auto pr-1">
               {(activeItem.weakWords ?? []).length === 0 ? (
                 <div className="py-5 px-3 rounded-lg bg-slate-50/80 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
                   Chưa ghi nhận lỗi sai nổi bật ở dạng câu hỏi này.
                 </div>
               ) : (
-                (activeItem.weakWords ?? []).slice(0, 5).map((item, idx) => (
+                (activeItem.weakWords ?? []).slice(0, topLimit).map((item, idx) => (
                   <Link
                     key={`${activeItem.questionTypeCode}-${item.savedItemId || idx}`}
                     href={item.savedItemId ? `/srs/detail/${item.savedItemId}` : "/srs"}
@@ -1087,7 +796,7 @@ export function QuizDiagnosticsCard({
                       <div className="min-w-0">
                         <div className="flex items-baseline gap-1.5 flex-wrap">
                           <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 font-japanese leading-tight">
-                            {item.expression}
+                            {(item as any).word || item.expression || "—"}
                           </span>
                           {item.reading && (
                             <span className="text-[11px] text-slate-400 font-japanese leading-tight">

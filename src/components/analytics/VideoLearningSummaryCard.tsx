@@ -467,7 +467,7 @@ export function F1VideoTopicsCard({
             </div>
 
             <span className="text-[11px] font-bold text-[#10B981] bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200/70 dark:border-emerald-800/60">
-              {data.totalTopicsCount ?? 6} chủ đề
+              {data.totalTopicsCount ?? (data.topicDistribution?.length ?? 0)} chủ đề
             </span>
           </div>
 
@@ -634,7 +634,7 @@ export function F1TopHarvestVideosCard({
                           <TooltipTrigger asChild>
                             <span
                               className={cn(
-                                "inline-flex items-center px-2 py-0.5 rounded-md text-[11px]",
+                                "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] max-w-[120px] sm:max-w-[140px] truncate",
                                 "bg-white dark:bg-slate-800",
                                 "border border-slate-200/80 dark:border-slate-700/80",
                                 "hover:border-indigo-400 dark:hover:border-indigo-500",
