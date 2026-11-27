@@ -189,7 +189,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {children}
-        <ThemeToggle />
         <Toaster position="top-right" />
       </div>
     );
@@ -200,7 +199,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="h-screen w-full overflow-hidden bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-slate-100">
         {children}
-        <ThemeToggle />
         <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
@@ -285,7 +283,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </main>
         </div>
-        <ThemeToggle />
       </div>
     );
   }
@@ -331,7 +328,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </main>
         </div>
-        <ThemeToggle />
         <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
@@ -348,7 +344,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </main>
         </div>
-        <ThemeToggle />
         <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
@@ -366,7 +361,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </main>
       </div>
-      <ThemeToggle />
       {!pathname.startsWith("/srs") && <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />}
     </div>
   );
