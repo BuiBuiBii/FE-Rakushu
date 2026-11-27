@@ -405,7 +405,7 @@ export default function WatchHistoryPage() {
                         className={cn(
                           "p-3 rounded-2xl border text-left space-y-1.5 transition-all cursor-pointer",
                           isSelected
-                            ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/20 border-[#5B8267] ring-1 ring-[#5B8267]/40 shadow-xs"
+                            ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/20 border-[#5B8267] ring-1 ring-[#5B8267]/40 shadow-xs"
                             : "bg-slate-50 dark:bg-[#0d141d] border-slate-200/70 dark:border-slate-800 hover:border-[#5B8267]/60 hover:bg-[#5B8267]/5 dark:hover:bg-[#5B8267]/10"
                         )}
                       >
@@ -478,7 +478,7 @@ export default function WatchHistoryPage() {
                       {coverageOverview.exposureBuckets.activeInSrsCount}
                     </div>
                   </div>
-                  <div className="p-3 rounded-2xl bg-[#f3f7f4]/80 dark:bg-[#5B8267]/18 border border-[#c7dccd]/70 dark:border-[#7da78c]/45 flex flex-col justify-between gap-2">
+                  <div className="p-3 rounded-2xl bg-[#f3f7f4]/80 dark:bg-[#5B8267]/20 border border-[#c7dccd]/70 dark:border-[#7da78c]/40 flex flex-col justify-between gap-2">
                     <div className="text-[10.5px] font-medium text-[#395342] dark:text-[#b5dec0] leading-snug">
                       Đã làm chủ
                     </div>
