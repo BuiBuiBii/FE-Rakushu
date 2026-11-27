@@ -642,7 +642,6 @@ export function QuizDiagnosticsCard({
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
                     <span className="truncate">Tỷ lệ đúng thực tế</span>
                   </span>
-                  </span>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal shrink-0">
                     {activeItem.answeredCount} câu đã làm
                   </span>
