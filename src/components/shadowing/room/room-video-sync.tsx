@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 export interface RoomVideoRef {
   seekTo: (timeSeconds: number) => void;
   playSegment: (start: number, end: number) => Promise<void>;
+  playUntil: (start: number, end: number) => void;
   play: () => void;
   pause: () => void;
   setMuted: (muted: boolean) => void;
@@ -44,6 +45,8 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
     const containerRef = useRef<HTMLDivElement | null>(null);
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const segmentIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const stopAtTimeRef = useRef<number | null>(null);
+    const onSegmentCompleteRef = useRef<(() => void) | null>(null);
 
     const [activeVideoSrc, setActiveVideoSrc] = useState("");
 
@@ -119,14 +122,17 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       }
     };
 
-    // Clip playback to material end timestamp
+    // Clip playback to active segment boundary or material end timestamp
     const handleTimeUpdate = () => {
       const el = videoRef.current;
       if (!el) return;
       const t = el.currentTime;
       setCurrentTime(t);
 
-      if (materialRange && t >= materialRange.end && !el.paused) {
+      if (stopAtTimeRef.current !== null && t >= stopAtTimeRef.current && !el.paused) {
+        el.pause();
+        clearSegmentWatcher();
+      } else if (materialRange && t >= materialRange.end && !el.paused) {
         el.pause();
       }
 
@@ -188,8 +194,53 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       }
     };
 
+    const clearSegmentWatcher = () => {
+      stopAtTimeRef.current = null;
+      if (segmentIntervalRef.current) {
+        clearInterval(segmentIntervalRef.current);
+        segmentIntervalRef.current = null;
+      }
+      const done = onSegmentCompleteRef.current;
+      onSegmentCompleteRef.current = null;
+      done?.();
+    };
+
+    const startBoundedPlayback = (
+      start: number,
+      end: number,
+      onComplete?: () => void
+    ) => {
+      const el = videoRef.current;
+      if (!el) {
+        onComplete?.();
+        return;
+      }
+
+      clearSegmentWatcher();
+      stopAtTimeRef.current = end;
+      onSegmentCompleteRef.current = onComplete || null;
+      el.currentTime = start;
+      setCurrentTime(start);
+
+      el.play()
+        .then(() => {
+          segmentIntervalRef.current = setInterval(() => {
+            if (!el || el.currentTime >= end || el.paused || el.ended) {
+              if (el && !el.paused) {
+                el.pause();
+              }
+              clearSegmentWatcher();
+            }
+          }, 30);
+        })
+        .catch(() => {
+          clearSegmentWatcher();
+        });
+    };
+
     useImperativeHandle(ref, () => ({
       seekTo: (timeSeconds: number) => {
+        clearSegmentWatcher();
         if (videoRef.current) {
           videoRef.current.currentTime = timeSeconds;
           setCurrentTime(timeSeconds);
@@ -197,40 +248,17 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       },
       playSegment: (start: number, end: number) => {
         return new Promise<void>((resolve) => {
-          const el = videoRef.current;
-          if (!el) {
-            resolve();
-            return;
-          }
-
-          if (segmentIntervalRef.current) {
-            clearInterval(segmentIntervalRef.current);
-          }
-
-          el.currentTime = start;
-          setCurrentTime(start);
-          el.play()
-            .then(() => {
-              segmentIntervalRef.current = setInterval(() => {
-                if (!el || el.currentTime >= end || el.paused || el.ended) {
-                  if (segmentIntervalRef.current) clearInterval(segmentIntervalRef.current);
-                  el?.pause();
-                  resolve();
-                }
-              }, 60);
-            })
-            .catch(() => {
-              resolve();
-            });
+          startBoundedPlayback(start, end, resolve);
         });
+      },
+      playUntil: (start: number, end: number) => {
+        startBoundedPlayback(start, end);
       },
       play: () => {
         videoRef.current?.play().catch(() => {});
       },
       pause: () => {
-        if (segmentIntervalRef.current) {
-          clearInterval(segmentIntervalRef.current);
-        }
+        clearSegmentWatcher();
         videoRef.current?.pause();
       },
       setMuted: (muted: boolean) => {
