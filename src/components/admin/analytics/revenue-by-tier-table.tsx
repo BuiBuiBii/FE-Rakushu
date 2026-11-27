@@ -1,7 +1,6 @@
 import React from "react";
-import { Layers, CheckCircle2, TrendingUp } from "lucide-react";
+import { Layers } from "lucide-react";
 import { TierRevenueBreakdown } from "@/types/admin-analytics";
-import { cn } from "@/lib/utils";
 
 interface RevenueByTierTableProps {
   tiersBreakdown: TierRevenueBreakdown[];
@@ -17,13 +16,12 @@ export function RevenueByTierTable({
   };
 
   const totalSubscribers = tiersBreakdown.reduce((sum, t) => sum + t.activeSubscribers, 0);
-  const totalRevenue = tiersBreakdown.reduce((sum, t) => sum + t.monthlyRevenue, 0);
 
   return (
     <div className="p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f2b] shadow-sm space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
+          <div className="p-2 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45">
             <Layers className="w-5 h-5" />
           </div>
           <div>
@@ -31,7 +29,7 @@ export function RevenueByTierTable({
               Cơ cấu doanh thu & Hiệu quả từng gói đăng ký
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Phân bổ số lượng thuê bao, đóng góp doanh thu và tỷ lệ gia hạn theo gói
+              Phân bổ số lượng thuê bao và đóng góp doanh thu theo gói
             </p>
           </div>
         </div>
@@ -46,7 +44,6 @@ export function RevenueByTierTable({
               <th className="px-4 py-3">Doanh thu / tháng</th>
               <th className="px-4 py-3">Tỷ trọng</th>
               <th className="px-4 py-3">ARPU bình quân</th>
-              <th className="px-4 py-3 text-right">Tỷ lệ gia hạn</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-sm">
@@ -68,14 +65,11 @@ export function RevenueByTierTable({
                   <td className="px-4 py-4">
                     <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
                   </td>
-                  <td className="px-4 py-4 text-right">
-                    <div className="h-4 w-12 bg-slate-200 dark:bg-slate-700 rounded ml-auto" />
-                  </td>
                 </tr>
               ))
             ) : tiersBreakdown.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-400">
+                <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-400">
                   Chưa có dữ liệu phân bổ gói học.
                 </td>
               </tr>
@@ -92,7 +86,7 @@ export function RevenueByTierTable({
                         {tier.tierName}
                       </span>
                       {tier.badge && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50">
                           {tier.badge}
                         </span>
                       )}
@@ -121,7 +115,7 @@ export function RevenueByTierTable({
                     <div className="flex items-center gap-2.5">
                       <div className="w-20 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-[#5B8267] rounded-full"
+                          className="h-full bg-[#5B8267] dark:bg-[#7da78c] rounded-full"
                           style={{ width: `${tier.percentageOfTotal}%` }}
                         />
                       </div>
@@ -134,14 +128,6 @@ export function RevenueByTierTable({
                   {/* ARPU */}
                   <td className="px-4 py-3.5 whitespace-nowrap font-mono text-xs text-slate-600 dark:text-slate-300">
                     {formatVnd(tier.arpu)} / th
-                  </td>
-
-                  {/* Renewal Rate */}
-                  <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 font-mono text-xs bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-lg">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {tier.renewalRate}%
-                    </span>
                   </td>
                 </tr>
               ))

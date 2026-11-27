@@ -113,13 +113,15 @@ export function VideoHeaderBanner({
           <Link
             href={
               video.id
-                ? `/curator/processing-logs?targetId=${encodeURIComponent(video.id)}&targetType=Video`
+                ? `/curator/processing-logs?targetId=${encodeURIComponent(video.id)}&targetType=Video&from=video&videoType=${encodeURIComponent(
+                    video.videoType === "Curated" ? "Video Tuyển chọn" : "Video Học viên"
+                  )}&videoTitle=${encodeURIComponent(video.title || "")}`
                 : "/curator/processing-logs"
             }
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700/80 hover:border-[#5B8267]/60 hover:bg-[#5B8267]/5 text-sm font-bold text-slate-700 dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shadow-xs shrink-0"
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700/80 hover:border-[#5B8267]/60 hover:bg-[#5B8267]/5 text-sm font-bold text-slate-700 dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors shadow-xs shrink-0"
             title="Xem nhật ký xử lý Job của video này"
           >
-            <Workflow className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+            <Workflow className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
             <span>Log</span>
           </Link>
         </div>

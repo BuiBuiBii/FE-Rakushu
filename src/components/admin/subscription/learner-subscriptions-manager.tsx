@@ -141,7 +141,7 @@ export function LearnerSubscriptionsManager({
     const s = (status || "").toLowerCase();
     if (s === "active" || s === "paid" || s === "success" || s === "completed") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
           <CheckCircle2 className="w-3.5 h-3.5" />
           Đang hoạt động
         </span>
@@ -199,7 +199,7 @@ export function LearnerSubscriptionsManager({
       );
     }
     return (
-      <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+      <span className="text-[10px] font-mono text-[#5B8267] dark:text-[#b5dec0] font-semibold">
         Còn {diffDays} ngày
       </span>
     );
@@ -253,7 +253,7 @@ export function LearnerSubscriptionsManager({
               {totalCount}
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center">
             <Users className="w-5 h-5" />
           </div>
         </div>
@@ -263,11 +263,11 @@ export function LearnerSubscriptionsManager({
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Đang hoạt động (Trang này)
             </div>
-            <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+            <div className="text-2xl font-bold text-[#5B8267] dark:text-[#b5dec0] mt-1">
               {activeCount}
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center">
             <CheckCircle2 className="w-5 h-5" />
           </div>
         </div>
@@ -279,13 +279,13 @@ export function LearnerSubscriptionsManager({
             </div>
             <Link
               href="/admin/payments"
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-[#5B8267] hover:underline mt-1.5"
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-[#5B8267] dark:text-[#b5dec0] hover:underline mt-1.5"
             >
               <span>Xem sổ quỹ thanh toán</span>
               <ArrowUpRight className="w-4 h-4" />
             </Link>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center">
             <CreditCard className="w-5 h-5" />
           </div>
         </div>
@@ -439,7 +439,7 @@ export function LearnerSubscriptionsManager({
                       {/* Learner info */}
                       <td className="py-4 px-5">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0 group-hover:scale-105 transition-transform">
+                          <div className="w-8 h-8 rounded-full bg-[#e2ede5] text-[#395342] dark:bg-[#27372e] dark:text-[#c7dccd] ring-1 ring-[#a3c4ad] dark:ring-[#7da78c]/65 flex items-center justify-center font-bold text-xs shrink-0 group-hover:scale-105 transition-transform">
                             {customerName.charAt(0).toUpperCase()}
                           </div>
                           <div>
@@ -447,7 +447,7 @@ export function LearnerSubscriptionsManager({
                               <Link
                                 href={`/admin/users/${sub.user.id}`}
                                 onClick={(e) => e.stopPropagation()}
-                                className="font-semibold text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-emerald-400 transition-colors block max-w-[160px] truncate"
+                                className="font-semibold text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors block max-w-[160px] truncate"
                                 title="Xem hồ sơ học viên"
                               >
                                 {customerName}
@@ -467,16 +467,16 @@ export function LearnerSubscriptionsManager({
                       {/* Plan details */}
                       <td className="py-4 px-4 font-semibold text-slate-900 dark:text-white">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                          <span className="group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors">
                             {planName}
                           </span>
                           {sub.plan?.japaneseName && (
-                            <span className="text-[11px] text-[#5B8267] font-semibold">
+                            <span className="text-[11px] text-[#5B8267] dark:text-[#a3c4ad] font-semibold">
                               ({sub.plan.japaneseName})
                             </span>
                           )}
                           {sub.plan?.code && (
-                            <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 uppercase">
+                            <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] uppercase">
                               {sub.plan.code}
                             </span>
                           )}
@@ -527,7 +527,7 @@ export function LearnerSubscriptionsManager({
                           <Link
                             href={`/admin/users/${sub.user.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-emerald-400 hover:border-[#5B8267]/40 text-xs font-semibold shadow-xs transition-colors"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#b5dec0] hover:border-[#5B8267]/40 dark:hover:border-[#7da78c]/55 text-xs font-semibold shadow-xs transition-colors"
                           >
                             <span>Hồ sơ</span>
                             <ExternalLink className="w-3 h-3" />

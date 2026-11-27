@@ -72,7 +72,7 @@ const DEFAULT_QUESTION_TYPE_OPTIONS: Array<{ code: string; label: string }> = [
 const JLPT_BADGE_STYLES: Record<string, string> = {
   N5: "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/70",
   N4: "bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/70",
-  N3: "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70",
+  N3: "bg-[#5B8267]/12 text-[#3d654a] border-[#5B8267]/25 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/50",
   N2: "bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70",
   N1: "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70",
 };
@@ -376,7 +376,7 @@ export function HighErrorQuestionsClient() {
         >
           <Link
             href="/curator/videos"
-            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors font-medium"
+            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors font-medium"
           >
             <Home className="w-3.5 h-3.5 shrink-0" />
             <span>Curator</span>
@@ -384,12 +384,12 @@ export function HighErrorQuestionsClient() {
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <Link
             href="/curator/dashboard"
-            className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors font-medium"
+            className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors font-medium"
           >
             Thống kê số liệu
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
+          <span className="font-semibold text-[#5B8267] dark:text-[#b5dec0]">
             Câu hỏi hay làm sai
           </span>
         </nav>
@@ -623,7 +623,7 @@ export function HighErrorQuestionsClient() {
 
         {items.length === 0 ? (
           <div className="py-16 px-4 flex flex-col items-center justify-center text-center space-y-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45 flex items-center justify-center">
               <Inbox className="w-5 h-5" />
             </div>
             <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
@@ -678,7 +678,7 @@ export function HighErrorQuestionsClient() {
                           {getQuestionTypeLabel(q.questionTypeCode, q.questionTypeName)}
                         </span>
                         {q.knowledgeUnitExpression && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-900/50 text-[11px] font-japanese font-semibold text-[#5B8267] dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-[11px] font-japanese font-semibold text-[#3d654a] dark:text-[#b5dec0]">
                             <span>{q.knowledgeUnitExpression}</span>
                             {q.knowledgeUnitReading &&
                               q.knowledgeUnitReading !== q.knowledgeUnitExpression && (

@@ -107,6 +107,11 @@ export function ProcessingLogsWorkspace({
   const [debouncedVideoSearch, setDebouncedVideoSearch] = useState<string>("");
   const [pinnedTargetId, setPinnedTargetId] = useState<string | null>(null);
   const [pinnedVideoTitle, setPinnedVideoTitle] = useState<string | null>(null);
+  const [sourceVideoBreadcrumb, setSourceVideoBreadcrumb] = useState<{
+    videoId: string;
+    sectionLabel: string;
+    videoTitle: string;
+  } | null>(null);
   const [manualTargetId, setManualTargetId] = useState<string | null>(null);
   const [videoOwnerFilter, setVideoOwnerFilter] =
     useState<VideoOwnerFilter>("all");
@@ -341,6 +346,9 @@ export function ProcessingLogsWorkspace({
     const targetIdParam = searchParams.get("targetId")?.trim() ?? "";
     const targetTypeParam = searchParams.get("targetType")?.trim() ?? "";
     const jobTypeParam = searchParams.get("jobType")?.trim() ?? "";
+    const fromParam = searchParams.get("from")?.trim() ?? "";
+    const videoTypeParam = searchParams.get("videoType")?.trim() ?? "";
+    const videoTitleParam = searchParams.get("videoTitle")?.trim() ?? "";
 
     if (targetIdParam) {
       setIsVideoListCollapsed(true);
@@ -359,8 +367,22 @@ export function ProcessingLogsWorkspace({
         setDebouncedVideoSearch(targetIdParam);
       } else {
         setPinnedTargetId(targetIdParam);
-        setVideoSearchQuery(targetIdParam);
-        setDebouncedVideoSearch(targetIdParam);
+        setVideoSearchQuery(videoTitleParam || targetIdParam);
+        setDebouncedVideoSearch(videoTitleParam || targetIdParam);
+        if (videoTitleParam) {
+          setPinnedVideoTitle(videoTitleParam);
+        }
+
+        if (
+          portalLabel === "Curator" &&
+          (fromParam === "video" || targetTypeParam === "Video")
+        ) {
+          setSourceVideoBreadcrumb({
+            videoId: targetIdParam,
+            sectionLabel: videoTypeParam || "Video & Phụ đề",
+            videoTitle: videoTitleParam || targetIdParam,
+          });
+        }
 
         videoApi
           .getVideoById(targetIdParam)
@@ -374,6 +396,18 @@ export function ProcessingLogsWorkspace({
                 setPinnedVideoTitle(item.title);
                 setVideoSearchQuery(item.title);
                 setDebouncedVideoSearch(item.title);
+              }
+              if (
+                portalLabel === "Curator" &&
+                (fromParam === "video" || targetTypeParam === "Video")
+              ) {
+                setSourceVideoBreadcrumb({
+                  videoId: targetIdParam,
+                  sectionLabel:
+                    videoTypeParam ||
+                    (isCuratorVideo(item) ? "Video Tuyển chọn" : "Video Học viên"),
+                  videoTitle: item.title || videoTitleParam || targetIdParam,
+                });
               }
             }
           })
@@ -823,6 +857,15 @@ export function ProcessingLogsWorkspace({
     (videoId: string, videoTitle: string) => {
       setPinnedTargetId(videoId);
       setPinnedVideoTitle(videoTitle);
+      setSourceVideoBreadcrumb((prev) =>
+        prev
+          ? {
+              videoId,
+              sectionLabel: prev.sectionLabel,
+              videoTitle,
+            }
+          : null
+      );
       setManualTargetId(null);
       setSelectedMaterialId(null);
       setSelectedSessionId(null);
@@ -858,6 +901,7 @@ export function ProcessingLogsWorkspace({
     setDebouncedVideoSearch("");
     setPinnedTargetId(null);
     setPinnedVideoTitle(null);
+    setSourceVideoBreadcrumb(null);
     setManualTargetId(null);
     setSelectedMaterialId(null);
     setSelectedSessionId(null);
@@ -870,6 +914,7 @@ export function ProcessingLogsWorkspace({
     setDebouncedVideoSearch("");
     setPinnedTargetId(null);
     setPinnedVideoTitle(null);
+    setSourceVideoBreadcrumb(null);
     setManualTargetId(null);
     setSelectedMaterialId(null);
     setSelectedSessionId(null);
@@ -946,7 +991,7 @@ export function ProcessingLogsWorkspace({
       {
         value: "success",
         label: "Thành công",
-        dotClassName: "bg-emerald-500",
+        dotClassName: "bg-[#5B8267] dark:bg-[#7da78c]",
       },
       {
         value: "failed",
@@ -966,7 +1011,7 @@ export function ProcessingLogsWorkspace({
         description: `ID: ${m.id.slice(0, 8)}...`,
         dotClassName:
           m.status === "Ready"
-            ? "bg-emerald-500"
+            ? "bg-[#5B8267] dark:bg-[#7da78c]"
             : m.status === "Failed"
               ? "bg-rose-500"
               : "bg-sky-500",
@@ -998,7 +1043,7 @@ export function ProcessingLogsWorkspace({
         description: new Date(a.startedAt).toLocaleString("vi-VN"),
         dotClassName:
           a.status === "Assessed" || a.status === "Completed"
-            ? "bg-emerald-500"
+            ? "bg-[#5B8267] dark:bg-[#7da78c]"
             : a.status === "Cancelled"
               ? "bg-rose-500"
               : "bg-sky-500",
@@ -1029,6 +1074,14 @@ export function ProcessingLogsWorkspace({
     targetTypeFilter === "ShadowingMaterial" ||
     targetTypeFilter === "ShadowingAttemptDetail";
 
+  const hasSourceVideoBreadcrumb = Boolean(
+    sourceVideoBreadcrumb && pinnedTargetId === sourceVideoBreadcrumb.videoId
+  );
+
+  const activeBreadcrumbVideoTitle = pinnedTargetId
+    ? pinnedVideoTitle || videosById[pinnedTargetId]?.title || null
+    : null;
+
   return (
     <div className="w-full space-y-4 pb-6">
       {/* ── Breadcrumb Navigation ── */}
@@ -1038,15 +1091,53 @@ export function ProcessingLogsWorkspace({
       >
         <Link
           href={portalHref}
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0"
         >
           <Home className="w-3.5 h-3.5 shrink-0" />
           <span>{portalLabel}</span>
         </Link>
+        {hasSourceVideoBreadcrumb && sourceVideoBreadcrumb && (
+          <>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <Link
+              href="/curator/videos"
+              className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0"
+            >
+              {sourceVideoBreadcrumb.sectionLabel}
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <Link
+              href={`/curator/videos/${encodeURIComponent(sourceVideoBreadcrumb.videoId)}`}
+              className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors truncate max-w-[240px] sm:max-w-[360px] shrink-0"
+              title={sourceVideoBreadcrumb.videoTitle}
+            >
+              {sourceVideoBreadcrumb.videoTitle}
+            </Link>
+          </>
+        )}
         <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <span className="font-semibold text-slate-800 dark:text-slate-200">
-          Nhật ký xử lý Job
-        </span>
+        {!hasSourceVideoBreadcrumb && activeBreadcrumbVideoTitle ? (
+          <>
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 cursor-pointer"
+            >
+              Nhật ký xử lý Job
+            </button>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span
+              className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[260px] sm:max-w-[420px] shrink-0"
+              title={activeBreadcrumbVideoTitle}
+            >
+              {activeBreadcrumbVideoTitle}
+            </span>
+          </>
+        ) : (
+          <span className="font-semibold text-slate-800 dark:text-slate-200 shrink-0">
+            Nhật ký xử lý Job
+          </span>
+        )}
       </nav>
 
       {/* API Query Filter Bar + Level Drill-down + Top Collapsible Video Directory */}
@@ -1134,7 +1225,7 @@ export function ProcessingLogsWorkspace({
                 <span
                   className={`text-[10px] font-mono px-1 rounded ${showVideoSidebar && !isVideoListCollapsed
                     ? "bg-white/20 text-white"
-                    : "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
+                    : "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0]"
                     }`}
                 >
                   {videoTotalCount}

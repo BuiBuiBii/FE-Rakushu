@@ -35,17 +35,17 @@ const VIDEO_STATUS_MAP: Record<string, { label: string; className: string }> = {
   ready: {
     label: "Sẵn sàng",
     className:
-      "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+      "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50",
   },
   approved: {
     label: "Đã duyệt",
     className:
-      "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+      "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50",
   },
   published: {
     label: "Đã xuất bản",
     className:
-      "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+      "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50",
   },
   processing: {
     label: "Đang xử lý",
@@ -389,7 +389,7 @@ export function UserUploadedVideosTab({
                           {getSourceTypeLabel(video.sourceType)}
                         </span>
                         {video.contentCategory?.name && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-medium">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-medium">
                             <Tag className="w-3 h-3" />
                             {video.contentCategory.name}
                           </span>
@@ -467,7 +467,7 @@ export function UserUploadedVideosTab({
                             href={video.sourceUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 hover:underline break-all"
+                            className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#b5dec0] hover:underline break-all"
                           >
                             <Link2 className="w-3 h-3 shrink-0" />
                             <span>{video.sourceUrl}</span>

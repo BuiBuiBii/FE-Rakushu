@@ -325,8 +325,8 @@ export function HeroFeaturedSection({
               /* Trạng thái khi dừng sau 5 hoặc 10 phân đoạn */
               <div className="flex items-center justify-between gap-3 animate-in fade-in duration-300">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="text-xs sm:text-sm font-bold text-emerald-300 whitespace-nowrap">
+                  <CheckCircle2 className="w-4 h-4 text-[#a3c4ad] shrink-0" />
+                  <span className="text-xs sm:text-sm font-bold text-[#c7dccd] whitespace-nowrap">
                     Đã xem xong
                   </span>
                 </div>
@@ -335,7 +335,7 @@ export function HeroFeaturedSection({
                   onClick={handleReplay}
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition-all cursor-pointer shadow-xs whitespace-nowrap"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-emerald-400" />
+                  <RotateCcw className="w-3.5 h-3.5 text-[#a3c4ad]" />
                   <span>Phát lại</span>
                 </button>
               </div>
@@ -349,7 +349,7 @@ export function HeroFeaturedSection({
                         {token.furigana ? (
                           <ruby className="text-xs sm:text-sm font-bold text-white">
                             {token.kanji}
-                            <rt className="text-[9px] text-emerald-300 font-medium select-none">
+                            <rt className="text-[9px] text-[#c7dccd] font-medium select-none">
                               {token.furigana}
                             </rt>
                           </ruby>
@@ -384,7 +384,7 @@ export function HeroFeaturedSection({
                           className={cn(
                             "text-xs sm:text-sm font-bold",
                             token.isHighlighted
-                              ? "text-emerald-300 font-extrabold underline decoration-2 decoration-emerald-400 underline-offset-4"
+                              ? "text-[#c7dccd] font-extrabold underline decoration-2 decoration-[#7da78c] underline-offset-4"
                               : "text-white"
                           )}
                         >
@@ -398,7 +398,7 @@ export function HeroFeaturedSection({
                           className={cn(
                             "text-xs sm:text-sm font-bold",
                             token.isHighlighted
-                              ? "text-emerald-300 font-extrabold underline decoration-2 decoration-emerald-400 underline-offset-4"
+                              ? "text-[#c7dccd] font-extrabold underline decoration-2 decoration-[#7da78c] underline-offset-4"
                               : "text-white"
                           )}
                         >
@@ -441,11 +441,11 @@ export function HeroFeaturedSection({
             {heroVideo.id ? (
               <Link
                 href={`/watch/${heroVideo.id}`}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#1c3f24] hover:bg-[#255230] text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] dark:ring-1 dark:ring-[#a3c4ad]/40 text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap"
               >
                 {isStopped ? (
                   <>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#c7dccd] shrink-0" />
                     <span>Đã xem xong</span>
                   </>
                 ) : (
@@ -458,7 +458,7 @@ export function HeroFeaturedSection({
             ) : (
               <Link
                 href="/upload"
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#1c3f24] hover:bg-[#255230] text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] dark:ring-1 dark:ring-[#a3c4ad]/40 text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-4 h-4 fill-current shrink-0" />
                 <span>Nhập video đầu tiên</span>
@@ -500,7 +500,7 @@ export function HeroFeaturedSection({
                   ?.scrollIntoView({ behavior: "smooth" });
               }
             }}
-            className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+            className="text-xs font-semibold text-[#5B8267] dark:text-[#a3c4ad] hover:underline cursor-pointer"
           >
             {canExpand
               ? showAllRecommended

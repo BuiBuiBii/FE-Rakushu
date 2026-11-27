@@ -96,7 +96,7 @@ export function SubscriptionDetailModal({
     const s = (status || "").toLowerCase();
     if (s === "active" || s === "paid" || s === "success" || s === "completed") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50">
           <CheckCircle2 className="w-3.5 h-3.5" />
           Đang hoạt động
         </span>
@@ -154,7 +154,7 @@ export function SubscriptionDetailModal({
       );
     }
     return (
-      <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+      <span className="text-xs font-mono text-[#5B8267] dark:text-[#b5dec0] font-semibold">
         Còn {diffDays} ngày hiệu lực
       </span>
     );
@@ -494,7 +494,7 @@ export function SubscriptionDetailModal({
                     <span className="font-medium text-slate-700 dark:text-slate-300">
                       {ent.feature?.name || ent.feature?.code || "Quyền lợi"}
                     </span>
-                    <span className="font-semibold font-mono text-[#5B8267] dark:text-emerald-400">
+                    <span className="font-semibold font-mono text-[#5B8267] dark:text-[#b5dec0]">
                       {ent.limitValue <= 0
                         ? "Không giới hạn"
                         : `${ent.limitValue} ${ent.limitUnit || ""} / ${ent.limitPeriod || ""}`}

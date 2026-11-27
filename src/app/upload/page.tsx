@@ -33,6 +33,7 @@ import { ContentCategoryItem } from "@/types/profile";
 import { CreateVideoRequest } from "@/types/video-api";
 import { SeriesResponse } from "@/types/series";
 import { cn } from "@/lib/utils";
+import { showTopToast } from "@/lib/toast-helper";
 import { toSlug, cleanInputSlug } from "@/lib/slug";
 import {
   captureUploadPreviewFrame,
@@ -192,9 +193,6 @@ function UploadContent() {
   const ytPreviewRef = useRef<YouTubePreviewPlayerHandle | null>(null);
   const [isCapturingThumbnail, setIsCapturingThumbnail] = useState<boolean>(false);
 
-  // Toast
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   // Dropdown categories & series
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState<boolean>(false);
   const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -241,8 +239,7 @@ function UploadContent() {
   }, []);
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    showTopToast(msg);
   };
 
   // Load Content Categories từ API
@@ -838,17 +835,11 @@ function UploadContent() {
         storageKeyOfThumbnail: finalThumbnailKey || undefined,
       };
 
-      const createdVideo = await videoApi.createVideo(payload);
-      const createdStatus = String(createdVideo?.status || "").toLowerCase();
+      await videoApi.createVideo(payload);
 
       setIsCompleted(true);
-      if (sourceMode === "youtube" || createdStatus === "importing") {
-        setStatusText("Đã gửi! Video YouTube đang ở trạng thái Importing → Moderating → Pending.");
-        showToast("🎉 Đã gửi video YouTube! Trạng thái: Importing → Moderating → Pending (nếu hợp lệ).");
-      } else {
-        setStatusText("Đã gửi! Video đang kiểm duyệt nội dung (Moderating → Pending).");
-        showToast("🎉 Đã gửi video! Trạng thái: Moderating → Pending (nếu hợp lệ).");
-      }
+      setStatusText("Video đã đăng lên thành công!");
+      showToast("Video đã đăng lên thành công!");
 
       setTimeout(() => {
         router.push("/my-videos");
@@ -873,14 +864,6 @@ function UploadContent() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b131a] text-slate-900 dark:text-slate-100 font-sans pb-16">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <Check className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* Hidden file inputs */}
       <input
         ref={fileInputRef}
@@ -1563,7 +1546,7 @@ function UploadContent() {
                     "w-full sm:w-48 aspect-video rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden shrink-0 transition-all group relative",
                     isReadOnly ? "cursor-not-allowed opacity-80" : "cursor-pointer",
                     thumbnailPreviewUrl
-                      ? "border-emerald-500/40 bg-black/5"
+                      ? "border-[#5B8267]/50 dark:border-[#7da78c]/65 bg-black/5"
                       : "border-slate-300 dark:border-slate-700 hover:border-[#5B8267] bg-slate-50 dark:bg-slate-800/40"
                   )}
                 >

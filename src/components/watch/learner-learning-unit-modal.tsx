@@ -332,7 +332,7 @@ export function LearnerLearningUnitModal({
   } else if (kType === "Word") {
     typeLabel = "Từ vựng";
     typeBadgeClass =
-      "bg-emerald-500/10 text-[#476852] dark:text-emerald-400 border-[#5B8267]/25";
+      "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#476852] dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50";
   }
 
   return (
@@ -401,7 +401,7 @@ export function LearnerLearningUnitModal({
                         {expr}
                       </span>
                       {reading && reading !== expr && (
-                        <span className="font-japanese text-sm sm:text-base text-[#5B8267] dark:text-emerald-400 font-semibold">
+                        <span className="font-japanese text-sm sm:text-base text-[#5B8267] dark:text-[#b5dec0] font-semibold">
                           【{reading}】
                         </span>
                       )}
@@ -456,7 +456,7 @@ export function LearnerLearningUnitModal({
                   )}
                 </div>
 
-                <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-500/10 space-y-1.5">
+                <div className="p-3.5 rounded-xl border border-[#5B8267]/30 dark:border-[#7da78c]/50 bg-[#5B8267]/8 dark:bg-[#5B8267]/20 space-y-1.5">
                   <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">
                     {meaningVi}
                   </div>
@@ -496,8 +496,8 @@ export function LearnerLearningUnitModal({
                   className={cn(
                     "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed",
                     isSavedFlashcard
-                      ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                      : "bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#476852] dark:text-emerald-300 border-[#5B8267]/30"
+                      ? "bg-[#5B8267] text-white border-[#5B8267] dark:border-[#a3c4ad]/60 shadow-xs"
+                      : "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 hover:bg-[#5B8267]/20 dark:hover:bg-[#5B8267]/35 text-[#476852] dark:text-[#b5dec0] border-[#5B8267]/30 dark:border-[#7da78c]/50"
                   )}
                 >
                   {isSavingFlashcard ? (

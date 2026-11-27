@@ -315,7 +315,7 @@ export function F1VideoActivityCard({
               Từ mới đã lưu (7 ngày qua)
             </span>
             <span
-              className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 tabular-nums"
+              className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50 tabular-nums"
               title={`Tăng ${data.weeklyGrowthCount ?? 4} từ so với 7 ngày trước`}
             >
               ↑ {data.weeklyGrowthCount ?? 4} từ
@@ -352,8 +352,8 @@ export function F1VideoActivityCard({
 
           {/* Tag trạng thái AI */}
           <div className="flex items-center gap-2 pt-0.5">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">
-              <CheckCircle2 className="w-3 h-3 text-[#10B981]" />
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50">
+              <CheckCircle2 className="w-3 h-3 text-[#5B8267] dark:text-[#a3c4ad]" />
               <span>{data.aiReadyCount} Sẵn sàng</span>
             </span>
 
@@ -443,8 +443,8 @@ export function F1VideoTopicsCard({
       <div className="space-y-2.5">
         {/* Header - Sử dụng FolderTree đồng bộ với trang Thể loại Video */}
         <div className="flex items-center gap-2">
-          <span className="w-7 h-7 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/20 text-[#10B981] border border-[#10B981]/20 flex items-center justify-center shrink-0">
-            <FolderTree className="w-3.5 h-3.5 text-[#10B981]" />
+          <span className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] border border-[#5B8267]/20 dark:border-[#7da78c]/45 flex items-center justify-center shrink-0">
+            <FolderTree className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
           </span>
           <h2 className="text-sm font-bold text-slate-800 dark:text-[#F8FAFC] tracking-tight">
             Chủ đề & Thể loại Video
@@ -458,7 +458,7 @@ export function F1VideoTopicsCard({
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 Tổng vốn từ:
               </span>
-              <span className="text-2xl sm:text-3xl font-black text-[#10B981] tabular-nums tracking-tight">
+              <span className="text-2xl sm:text-3xl font-black text-[#5B8267] dark:text-[#a3c4ad] tabular-nums tracking-tight">
                 {data.totalSavedWords}
               </span>
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
@@ -466,7 +466,7 @@ export function F1VideoTopicsCard({
               </span>
             </div>
 
-            <span className="text-[11px] font-bold text-[#10B981] bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200/70 dark:border-emerald-800/60">
+            <span className="text-[11px] font-bold text-[#395342] dark:text-[#b5dec0] bg-[#f3f7f4] dark:bg-[#5B8267]/25 px-2 py-0.5 rounded-md border border-[#c7dccd] dark:border-[#7da78c]/50">
               {data.totalTopicsCount ?? (data.topicDistribution?.length ?? 0)} chủ đề
             </span>
           </div>
@@ -496,8 +496,8 @@ export function F1VideoTopicsCard({
                   "w-full min-h-[44px] sm:min-h-[46px] px-3.5 py-2.5 rounded-xl border text-left",
                   "bg-slate-50/70 dark:bg-slate-900/50",
                   "border-slate-200/60 dark:border-slate-800",
-                  "hover:border-[#5B8267] dark:hover:border-emerald-500/80",
-                  "hover:bg-[#5B8267]/5 dark:hover:bg-emerald-950/20",
+                  "hover:border-[#5B8267] dark:hover:border-[#7da78c]",
+                  "hover:bg-[#5B8267]/5 dark:hover:bg-[#5B8267]/20",
                   "hover:shadow-xs",
                   "transition-all duration-150 cursor-pointer group",
                   "flex items-center justify-between gap-3 text-xs",
@@ -506,7 +506,7 @@ export function F1VideoTopicsCard({
                 title={`Khám phá video và từ vựng thể loại ${item.name}`}
               >
                 {/* Left: Tên thể loại (Không dùng icon, đồng bộ phong cách với trang thể loại video) */}
-                <span className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate min-w-0 flex-1 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                <span className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate min-w-0 flex-1 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors">
                   {item.name}
                 </span>
 
@@ -516,7 +516,7 @@ export function F1VideoTopicsCard({
                     {item.count} từ
                   </span>
 
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] group-hover:translate-x-0.5 transition-transform shrink-0" />
                 </div>
               </button>
             );
@@ -529,11 +529,11 @@ export function F1VideoTopicsCard({
         <button
           type="button"
           onClick={() => router.push("/videos/categories")}
-          className="w-full min-h-[36px] py-2 px-3 rounded-xl font-bold text-xs bg-slate-100 hover:bg-[#5B8267]/10 dark:bg-slate-800/80 dark:hover:bg-[#5B8267]/20 text-[#2D3436] hover:text-[#5B8267] dark:text-slate-100 dark:hover:text-emerald-300 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-2 group shadow-2xs cursor-pointer"
+          className="w-full min-h-[36px] py-2 px-3 rounded-xl font-bold text-xs bg-slate-100 hover:bg-[#5B8267]/10 dark:bg-slate-800/80 dark:hover:bg-[#5B8267]/25 text-[#2D3436] hover:text-[#5B8267] dark:text-slate-100 dark:hover:text-[#b5dec0] border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-2 group shadow-2xs cursor-pointer"
         >
-          <FolderTree className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+          <FolderTree className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
           <span>Chi tiết các thể loại video</span>
-          <ArrowRight className="w-3 h-3 text-slate-400 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-transform" />
+          <ArrowRight className="w-3 h-3 text-slate-400 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] group-hover:translate-x-0.5 transition-transform" />
         </button>
       </div>
     </section>
@@ -620,7 +620,7 @@ export function F1TopHarvestVideosCard({
                     </span>
 
                     {/* Badge +X từ */}
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 shrink-0 tabular-nums">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50 shrink-0 tabular-nums">
                       +{video.savedWordsCount} từ
                     </span>
                   </div>
@@ -650,7 +650,7 @@ export function F1TopHarvestVideosCard({
                             className="bg-slate-900 dark:bg-black border border-slate-700 text-xs px-2.5 py-1.5 rounded-lg shadow-xl"
                           >
                             <div className="font-sans flex items-baseline gap-1">
-                              <span className="font-japanese font-bold text-emerald-400">
+                              <span className="font-japanese font-bold text-[#a3c4ad]">
                                 {word.reading}
                               </span>
                               <span className="text-slate-300">: {word.meaning}</span>

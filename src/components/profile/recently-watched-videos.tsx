@@ -83,7 +83,7 @@ export const RecentlyWatchedVideos: React.FC<RecentlyWatchedVideosProps> = ({
 
         <Link
           href="/history"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B8267] dark:text-emerald-400 hover:underline transition-colors shrink-0"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B8267] dark:text-[#a3c4ad] hover:underline transition-colors shrink-0"
         >
           <span>Xem tất cả</span>
           <ArrowRight className="w-3.5 h-3.5" />

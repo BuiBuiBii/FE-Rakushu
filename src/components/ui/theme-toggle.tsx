@@ -3,7 +3,15 @@
 import React, { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
-export function ThemeToggle({ className = "" }: { className?: string }) {
+interface ThemeToggleProps {
+  className?: string;
+  variant?: "floating" | "inline";
+}
+
+export function ThemeToggle({
+  className = "",
+  variant = "floating",
+}: ThemeToggleProps) {
   const [isDark, setIsDark] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -46,7 +54,55 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   };
 
   if (!mounted) {
+    if (variant === "inline") {
+      return <span className={`w-11 h-6 shrink-0 inline-block ${className}`} aria-hidden="true" />;
+    }
     return null;
+  }
+
+  if (variant === "inline") {
+    return (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isDark}
+        aria-label="Chuyển đổi giao diện sáng tối"
+        title={isDark ? "Đang bật chế độ tối — Bấm để chuyển sáng" : "Đang bật chế độ sáng — Bấm để chuyển tối"}
+        onClick={(e) => {
+          e.stopPropagation();
+          toggleDarkMode();
+        }}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B8267]/50 ${
+          isDark
+            ? "bg-[#5B8267]/25 border-[#7da78c]/45 hover:bg-[#5B8267]/35"
+            : "bg-slate-200/85 border-slate-300/80 hover:bg-slate-200"
+        } ${className}`}
+      >
+        <Sun
+          className={`pointer-events-none absolute left-1.5 w-2.5 h-2.5 transition-opacity duration-200 ${
+            isDark ? "text-amber-300/55 opacity-100" : "opacity-0"
+          }`}
+        />
+        <Moon
+          className={`pointer-events-none absolute right-1.5 w-2.5 h-2.5 transition-opacity duration-200 ${
+            isDark ? "opacity-0" : "text-slate-500/70 opacity-100"
+          }`}
+        />
+        <span
+          className={`pointer-events-none flex h-[18px] w-[18px] items-center justify-center rounded-full shadow-sm transition-transform duration-200 ${
+            isDark
+              ? "translate-x-[22px] bg-[#16222e] border border-[#7da78c]/45"
+              : "translate-x-[2px] bg-white border border-slate-200/70"
+          }`}
+        >
+          {isDark ? (
+            <Moon className="w-2.5 h-2.5 text-amber-300" />
+          ) : (
+            <Sun className="w-2.5 h-2.5 text-amber-500" />
+          )}
+        </span>
+      </button>
+    );
   }
 
   return (

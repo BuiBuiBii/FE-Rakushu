@@ -36,9 +36,9 @@ export function PerformanceOverviewChart({
 
   // Chart configuration for CSS variables and tooltips
   const chartConfig = {
-    revenue: {
+      revenue: {
       label: "Doanh thu (VND)",
-      color: "#5B8267", // Matcha green primary
+      color: "var(--revenue-bar-color)", // Synced light (#5B8267) / dark (#6b9678)
     },
     sales: {
       label: "Lượt đăng ký (đơn)",
@@ -100,7 +100,7 @@ export function PerformanceOverviewChart({
             <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
               Hiệu suất tăng trưởng & Doanh thu
             </h2>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45">
               <TrendingUp className="w-3 h-3" />
               <span>Realtime</span>
             </span>
@@ -117,7 +117,7 @@ export function PerformanceOverviewChart({
             onClick={() => setViewMode("both")}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all ${
               viewMode === "both"
-                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
+                ? "bg-white dark:bg-[#24322b] text-[#5B8267] dark:text-[#c7dccd] shadow-xs"
                 : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
@@ -129,7 +129,7 @@ export function PerformanceOverviewChart({
             onClick={() => setViewMode("revenue")}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all ${
               viewMode === "revenue"
-                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
+                ? "bg-white dark:bg-[#24322b] text-[#5B8267] dark:text-[#c7dccd] shadow-xs"
                 : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
@@ -165,7 +165,7 @@ export function PerformanceOverviewChart({
           <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold block">
             Trung bình / tháng
           </span>
-          <span className="text-sm font-black text-[#5B8267] dark:text-emerald-400 tabular-nums">
+          <span className="text-sm font-black text-[#5B8267] dark:text-[#b5dec0] tabular-nums">
             {insights.avgMonthlyRevenueText}
           </span>
         </div>
@@ -206,7 +206,10 @@ export function PerformanceOverviewChart({
         </div>
       ) : (
         <div className="w-full h-72">
-          <ChartContainer config={chartConfig} className="h-full w-full">
+          <ChartContainer
+            config={chartConfig}
+            className="h-full w-full [--revenue-bar-color:#5B8267] dark:[--revenue-bar-color:#6b9678]"
+          >
             <ComposedChart
               data={chartData}
               margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
@@ -295,7 +298,7 @@ export function PerformanceOverviewChart({
         <div className="flex items-center gap-4">
           {(viewMode === "both" || viewMode === "revenue") && (
             <span className="flex items-center gap-1.5 font-medium">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#5B8267]" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#5B8267] dark:bg-[#6b9678]" />
               <span className="text-slate-600 dark:text-slate-300">Doanh thu (Cột xanh)</span>
             </span>
           )}

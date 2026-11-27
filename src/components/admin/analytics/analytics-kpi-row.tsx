@@ -62,7 +62,7 @@ export function AnalyticsKpiRow({
       <span
         className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
           isPositive
-            ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400"
+            ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45"
             : "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400"
         }`}
       >
@@ -73,14 +73,14 @@ export function AnalyticsKpiRow({
   };
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+    <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-3 gap-4 sm:gap-5">
       {/* Card 1: Featured Primary Card with Brand Green Gradient */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#5B8267] via-[#4d7258] to-[#3a5843] p-5 sm:p-6 text-white shadow-lg shadow-[#5B8267]/20 flex flex-col justify-between min-h-[160px] transition-transform hover:-translate-y-0.5">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#5B8267] via-[#4d7258] to-[#3a5843] dark:from-[#5B8267] dark:via-[#496d54] dark:to-[#35513e] p-5 sm:p-6 text-white shadow-lg shadow-[#5B8267]/20 dark:shadow-[#5B8267]/25 border border-transparent dark:border-[#7da78c]/40 flex flex-col justify-between min-h-[160px] transition-transform hover:-translate-y-0.5">
         <div className="flex items-center justify-between">
           <span className="text-xs sm:text-sm font-medium text-white/80">
             Học viên trả phí
           </span>
-          <div className="w-10 h-10 rounded-full bg-white text-[#5B8267] flex items-center justify-center shadow-md">
+          <div className="w-10 h-10 rounded-full bg-white text-[#5B8267] dark:text-[#3d654a] flex items-center justify-center shadow-md">
             <ShoppingCart className="w-5 h-5" />
           </div>
         </div>
@@ -138,7 +138,7 @@ export function AnalyticsKpiRow({
           <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
             Doanh thu định kỳ (MRR)
           </span>
-          <div className="w-10 h-10 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-md shadow-[#5B8267]/20">
+          <div className="w-10 h-10 rounded-full bg-[#5B8267] dark:bg-[#5B8267] text-white flex items-center justify-center shadow-md shadow-[#5B8267]/20 dark:shadow-[#5B8267]/30 dark:ring-1 dark:ring-[#a3c4ad]/40">
             <CircleDollarSign className="w-5 h-5" />
           </div>
         </div>
@@ -158,38 +158,6 @@ export function AnalyticsKpiRow({
 
         <div className="text-xs text-slate-400 dark:text-slate-500 font-medium">
           Tháng trước: {formatVnd(lastMonthRevenue)}
-        </div>
-      </div>
-
-      {/* Card 4: Retention & Churn Rate */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between min-h-[160px] transition-transform hover:-translate-y-0.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-            Tỷ lệ gia hạn & Duy trì
-          </span>
-          <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-950/40 text-[#2E90D9] flex items-center justify-center shadow-sm">
-            <ShieldCheck className="w-5 h-5 text-[#2E90D9]" />
-          </div>
-        </div>
-
-        <div className="my-2">
-          {isLoading ? (
-            <div className="h-9 w-28 bg-slate-100 dark:bg-slate-800 rounded-xl animate-pulse" />
-          ) : (
-            <div className="flex items-baseline gap-2.5">
-              <span className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-                {retentionRate.toFixed(1)}%
-              </span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400">
-                Top EdTech
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="text-xs text-slate-400 dark:text-slate-500 font-medium flex items-center justify-between">
-          <span>Churn rời bỏ: <strong className="text-slate-700 dark:text-slate-300 font-bold">{churnRate.toFixed(1)}%</strong></span>
-          <span className="text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold">Tối ưu</span>
         </div>
       </div>
     </div>

@@ -55,7 +55,7 @@ export function WatchedVideoHistoryRow({
             className={cn(
               "px-2 py-0.5 rounded-md text-[10px] font-bold backdrop-blur-xs shadow-xs",
               isCompleted
-                ? "bg-emerald-600 text-white"
+                ? "bg-[#5B8267] text-white ring-1 ring-[#a3c4ad]/45"
                 : item.watchCoveragePercent >= 80
                 ? "bg-[#5B8267] text-white"
                 : "bg-slate-900/90 text-amber-300 border border-amber-500/30"
@@ -123,10 +123,10 @@ export function WatchedVideoHistoryRow({
         {/* Numerical Chips */}
         <div className="flex items-center gap-3 flex-wrap text-xs">
           <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-            <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
+            <BookOpen className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
             <span>
               Từ vựng đã chạm:{" "}
-              <strong className="text-emerald-600 dark:text-emerald-400">
+              <strong className="text-[#5B8267] dark:text-[#b5dec0]">
                 {item.encounteredUnitsCount} / {item.totalLearningUnitsCount}
               </strong>{" "}
               ({item.absorptionRatePercent}%)

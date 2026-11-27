@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { authApi, clearAuthTokens, getAccessToken, profileApi } from "@/api";
 import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
 import { clearStoredUserRole, decodeJwtPayload } from "@/lib/role-auth";
@@ -321,7 +322,7 @@ export function CuratorSidebar() {
         className={cn(
           "fixed top-0 left-0 h-screen flex flex-col justify-between bg-white dark:bg-[#0e161e] border-r border-slate-200/90 dark:border-slate-800/80 transition-[width,box-shadow] duration-300 ease-out z-50 overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden px-[18px] py-3.5",
           isExpanded
-            ? "w-[272px] shadow-xl shadow-slate-300/40 dark:shadow-2xl dark:shadow-black/80 ring-1 ring-slate-200/80 dark:ring-slate-800/90 translate-x-0"
+            ? "w-[320px] shadow-xl shadow-slate-300/40 dark:shadow-2xl dark:shadow-black/80 ring-1 ring-slate-200/80 dark:ring-slate-800/90 translate-x-0"
             : "w-20 shadow-none -translate-x-full md:translate-x-0"
         )}
       >
@@ -343,19 +344,31 @@ export function CuratorSidebar() {
             className={cn(
               "flex flex-col whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
               isExpanded
-                ? "opacity-100 max-w-[200px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
-                : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
+                ? "opacity-100 max-w-[190px] translate-x-0 ml-2.5 mr-1.5 pointer-events-auto delay-75"
+                : "opacity-0 max-w-0 -translate-x-2 ml-0 mr-0 pointer-events-none"
             )}
           >
             <span className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug truncate">
               Rakushu Curator
             </span>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 dark:bg-[#5B8267]/20 text-[#3d654a] dark:text-[#7da78c] border border-[#5B8267]/25 dark:border-[#5B8267]/30 whitespace-nowrap shrink-0">
-                <ShieldCheck className="w-2.5 h-2.5" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wide bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50 whitespace-nowrap shrink-0">
+                <ShieldCheck className="w-2.5 h-2.5 shrink-0" />
                 Chuyên viên ngôn ngữ
               </span>
             </div>
+          </div>
+
+          {/* Light / Dark Mode Switch */}
+          <div
+            className={cn(
+              "ml-auto shrink-0 overflow-hidden transition-all duration-300 ease-out flex items-center",
+              isExpanded
+                ? "opacity-100 max-w-[56px] p-0.5 translate-x-0 pointer-events-auto delay-75"
+                : "opacity-0 max-w-0 p-0 -translate-x-1 pointer-events-none"
+            )}
+          >
+            <ThemeToggle variant="inline" />
           </div>
         </div>
 
@@ -390,7 +403,7 @@ export function CuratorSidebar() {
                   className={cn(
                     "group relative flex items-center h-11 rounded-2xl transition-colors duration-200 overflow-hidden",
                     item.isActive
-                      ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/25"
+                      ? "bg-[#5B8267] dark:bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/25 dark:shadow-[#5B8267]/35 dark:ring-1 dark:ring-[#a3c4ad]/45"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/60"
                   )}
                   title={!isExpanded ? item.label : undefined}
@@ -478,7 +491,7 @@ export function CuratorSidebar() {
             )}
           >
             <div
-              className="w-10 h-10 rounded-full bg-[#5B8267]/15 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#7da78c] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-slate-200 dark:ring-slate-800/80 mx-0.5"
+              className="w-10 h-10 rounded-full bg-[#e2ede5] dark:bg-[#27372e] text-[#395342] dark:text-[#c7dccd] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-[#a3c4ad] dark:ring-[#7da78c]/65 mx-0.5"
               title={
                 currentUser.email
                   ? `${currentUser.displayName} (${currentUser.email})`

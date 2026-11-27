@@ -1524,7 +1524,7 @@ function SrsFlashcardsContent() {
             "!inline-flex !items-center !gap-2 !px-5 !py-2.5 !rounded-full !text-sm !font-bold !font-sans !shadow-2xl !backdrop-blur-md !border !bg-white/98 !text-slate-800 !border-slate-200/90 dark:!bg-[#151f28]/98 dark:!text-slate-100 dark:!border-slate-700/90 dark:!shadow-black/70",
           success: {
             className:
-              "!border-2 !border-[#5B8267] dark:!border-emerald-500/80 !shadow-emerald-500/15 dark:!shadow-emerald-950/40",
+              "!border-2 !border-[#5B8267] dark:!border-[#7da78c]/85 !shadow-[#5B8267]/20 dark:!shadow-[#27372e]/60",
             iconTheme: {
               primary: "#5B8267",
               secondary: "#ffffff",
@@ -1577,7 +1577,7 @@ function SrsFlashcardsContent() {
                     : statusParam === "learning"
                     ? "bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
                     : statusParam === "mastered"
-                    ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                    ? "bg-[#e2ede5] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/55"
                     : "bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800"
                 }`}
               >

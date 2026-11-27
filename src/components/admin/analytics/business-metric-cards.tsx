@@ -51,7 +51,7 @@ export function BusinessMetricCards({ metrics }: BusinessMetricCardsProps) {
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 line-clamp-1">
                   {m.label}
                 </span>
-                <div className="p-1.5 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 shrink-0">
+                <div className="p-1.5 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45 shrink-0">
                   <Icon className="w-3.5 h-3.5" />
                 </div>
               </div>
@@ -66,7 +66,7 @@ export function BusinessMetricCards({ metrics }: BusinessMetricCardsProps) {
                 className={cn(
                   "inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-bold",
                   m.isPositive
-                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                    ? "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45"
                     : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400"
                 )}
               >

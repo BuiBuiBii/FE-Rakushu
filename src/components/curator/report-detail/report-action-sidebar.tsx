@@ -263,8 +263,8 @@ export function ReportActionSidebar({
                 </p>
               </div>
             )}
-            <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 text-xs text-emerald-700 dark:text-emerald-400 font-semibold text-center space-y-1">
-              <CheckCircle2 className="w-5 h-5 mx-auto text-emerald-600 dark:text-emerald-400" />
+            <div className="p-3.5 rounded-xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-xs text-[#3d654a] dark:text-[#b5dec0] font-semibold text-center space-y-1">
+              <CheckCircle2 className="w-5 h-5 mx-auto text-[#5B8267] dark:text-[#b5dec0]" />
               <p>Báo cáo này đã được xử lý hoàn tất</p>
             </div>
           </div>

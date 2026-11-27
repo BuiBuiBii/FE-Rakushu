@@ -152,81 +152,85 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
   };
 
   return (
-    <div className="w-full">
+    <div className="w-full h-full">
       {/* Card: THÔNG TIN ĐĂNG NHẬP & BẢO MẬT */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-xs space-y-5 transition-all">
-        {/* Header của bảng */}
-        <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <Lock className="w-4 h-4 text-[#5B8267]" />
-            <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
-              Thông tin đăng nhập & Bảo mật
-            </h3>
-          </div>
-          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" /> Đã xác thực
-          </span>
-        </div>
-
-        <div className="space-y-4">
-          {/* Hàng 1: Địa chỉ Email liên kết */}
-          <div>
-            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">
-              Địa chỉ Email liên kết
-            </label>
-            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <span>{profile.email || "minhhanh.nihon@rakushu.app"}</span>
-              <span className="text-[11px] font-bold text-[#5B8267]">Email chính</span>
+      <div className="h-full bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-xs flex flex-col justify-between gap-5 transition-all">
+        <div className="space-y-5">
+          {/* Header của bảng */}
+          <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-2.5">
+              <Lock className="w-4 h-4 text-[#5B8267]" />
+              <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                Thông tin đăng nhập & Bảo mật
+              </h3>
             </div>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50 flex items-center gap-1 shrink-0">
+              <CheckCircle2 className="w-3 h-3" /> Đã xác thực
+            </span>
           </div>
 
-          {/* Hàng 2: Mật khẩu */}
-          <div>
-            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">
-              Mật khẩu tài khoản
-            </label>
-
-            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <div className="flex items-center gap-2.5">
-                <span className="font-mono text-sm tracking-widest text-slate-700 dark:text-slate-300 select-none">
-                  ••••••••••••
-                </span>
-                <span className="text-[11px] text-slate-400 font-medium">
-                  (Đã mã hóa an toàn)
+          <div className="space-y-4">
+            {/* Hàng 1: Email */}
+            <div>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">
+                Địa chỉ Email liên kết
+              </label>
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <span className="truncate">{profile.email || "minhhanh.nihon@rakushu.app"}</span>
+                <span className="text-[11px] font-bold text-[#5B8267] dark:text-[#b5dec0] shrink-0">
+                  Email chính
                 </span>
               </div>
-
-              <button
-                type="button"
-                onClick={handleOpenChangePasswordModal}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-200/60 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors shadow-2xs"
-              >
-                <KeyRound className="w-3.5 h-3.5 text-[#5B8267]" />
-                Thay đổi
-              </button>
             </div>
-          </div>
 
-          {/* Hàng 3: Tính năng Đăng xuất tài khoản */}
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* Hàng 2: Placeholder Password & Reset Password */}
             <div>
-              <span className="text-xs font-black text-slate-800 dark:text-slate-200 block">
-                Phiên đăng nhập tài khoản
-              </span>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                Đăng xuất để đảm bảo an toàn nếu bạn đang sử dụng thiết bị công cộng.
-              </p>
-            </div>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">
+                Mật khẩu tài khoản
+              </label>
 
-            <button
-              type="button"
-              onClick={() => setShowLogoutConfirm(true)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border-2 border-rose-300 dark:border-rose-900/60 bg-rose-50/70 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 font-bold text-xs transition-all active:scale-98 cursor-pointer shadow-2xs hover:shadow-xs self-start sm:self-auto"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Đăng xuất tài khoản</span>
-            </button>
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="font-mono text-sm tracking-widest text-slate-700 dark:text-slate-300 select-none">
+                    {currentPassword}
+                  </span>
+                  <span className="text-[11px] text-slate-400 font-medium truncate">
+                    (Đã mã hóa an toàn)
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleOpenChangePasswordModal}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-200/60 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors shadow-2xs shrink-0"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
+                  Đặt lại mật khẩu
+                </button>
+              </div>
+            </div>
           </div>
+        </div>
+
+        {/* Hàng 3: Tính năng Đăng xuất tài khoản */}
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span className="text-xs font-black text-slate-800 dark:text-slate-200 block">
+              Phiên đăng nhập tài khoản
+            </span>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              Đăng xuất để đảm bảo an toàn nếu bạn đang sử dụng thiết bị công cộng.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowLogoutConfirm(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border-2 border-rose-300 dark:border-rose-900/60 bg-rose-50/70 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 font-bold text-xs transition-all active:scale-98 cursor-pointer shadow-2xs hover:shadow-xs self-start sm:self-auto shrink-0"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Đăng xuất tài khoản</span>
+          </button>
         </div>
       </div>
 

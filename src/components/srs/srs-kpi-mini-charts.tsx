@@ -227,7 +227,7 @@ export const SrsDonutChart: React.FC<DonutChartProps> = ({
   value,
   total,
   activeColor,
-  trackColorClass = "stroke-emerald-200/80 dark:stroke-slate-700/80",
+  trackColorClass = "stroke-[#c7dccd]/80 dark:stroke-[#2f4337]/90",
   centerLabel,
   centerSubLabel,
   tooltip,

@@ -106,7 +106,7 @@ export function FeaturesManager({
               {totalFeatures}
             </p>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center">
+          <div className="w-11 h-11 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center">
             <Layers className="w-5 h-5" />
           </div>
         </div>
@@ -117,11 +117,11 @@ export function FeaturesManager({
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Đang hoạt động
             </p>
-            <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+            <p className="text-2xl font-black text-[#5B8267] dark:text-[#b5dec0] mt-1">
               {activeFeaturesCount}
             </p>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-200/60 dark:border-emerald-800/40">
+          <div className="w-11 h-11 rounded-xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center border border-[#5B8267]/25 dark:border-[#7da78c]/45">
             <ShieldCheck className="w-5 h-5" />
           </div>
         </div>
@@ -171,7 +171,7 @@ export function FeaturesManager({
               className={cn(
                 "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap",
                 statusFilter === tab.value
-                  ? "bg-white dark:bg-[#1e2a3b] text-[#5B8267] dark:text-emerald-400 font-bold shadow-sm"
+                  ? "bg-white dark:bg-[#24322b] text-[#5B8267] dark:text-[#c7dccd] dark:border dark:border-[#7da78c]/45 font-bold shadow-sm"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               )}
             >
@@ -246,7 +246,7 @@ export function FeaturesManager({
                 >
                   {/* Code */}
                   <div className="col-span-12 sm:col-span-3 flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center shrink-0">
                       <Code2 className="w-4 h-4" />
                     </div>
                     <span className="font-mono font-bold text-xs px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
@@ -279,14 +279,14 @@ export function FeaturesManager({
                       className={cn(
                         "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border",
                         f.isActive
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50 hover:bg-emerald-100"
+                          ? "bg-[#5B8267]/12 text-[#3d654a] border-[#5B8267]/25 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/50 hover:bg-[#5B8267]/20"
                           : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 hover:bg-slate-200"
                       )}
                     >
                       {isToggling ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
                       ) : f.isActive ? (
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
                       ) : (
                         <ShieldAlert className="w-3.5 h-3.5 text-slate-400" />
                       )}
@@ -299,7 +299,7 @@ export function FeaturesManager({
                     <button
                       onClick={() => handleOpenEditModal(f)}
                       title="Chỉnh sửa tính năng"
-                      className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#b5dec0] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>

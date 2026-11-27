@@ -30,6 +30,7 @@ import {
   resolveAvatarSrc,
 } from "@/lib/avatar";
 import { Loader2 } from "lucide-react";
+import { showTopToast } from "@/lib/toast-helper";
 
 const INITIAL_EMPTY_PROFILE: UserProfile = {
   name: "",
@@ -75,14 +76,9 @@ export default function ProfilePage() {
   const [draftPassword, setDraftPassword] = useState("");
   const [draftConfirmPassword, setDraftConfirmPassword] = useState("");
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   // Hiển thị thông báo toast
   const triggerToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3000);
+    showTopToast(msg);
   };
 
   // Tải danh sách video đã xem gần đây thực tế từ Backend API
@@ -241,7 +237,11 @@ export default function ProfilePage() {
           totalVocabLearned: (data.profile?.totalVocabLearned as number) || 0,
           totalShadowingCount: (data.profile?.totalShadowingCount as number) || 0,
           joinedDate: data.createdAt
-            ? new Date(data.createdAt).toLocaleDateString("vi-VN", { month: "2-digit", year: "numeric" })
+            ? new Date(data.createdAt).toLocaleDateString("vi-VN", {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+              })
             : "Mới tham gia",
           interests: realInterests,
           subscriptionPlan: (data.profile?.subscriptionPlan as string) || "Tài khoản Tiêu chuẩn",
@@ -634,49 +634,48 @@ export default function ProfilePage() {
       )}
 
       {activeTab === "privacy" && (
-        <div className="space-y-6">
-          {/* Profile Header Banner: Chỉ hiển thị ở tab Privacy */}
-          <ProfileHeader
-            isLoading={isLoading}
-            isSaving={isSaving}
-            profile={profile}
-            activeSubscription={activeSubscription}
-            isEditing={isEditing}
-            draftName={draftProfile.name}
-            draftBio={draftProfile.bio}
-            draftAvatar={draftProfile.avatar}
-            selectedInterests={isEditing ? draftProfile.interests : profile.interests}
-            onDraftNameChange={handleDraftNameChange}
-            onDraftBioChange={handleDraftBioChange}
-            onAvatarChange={handleCycleAvatar}
-            onAvatarFileSelect={handleAvatarFileSelect}
-            onStartEdit={handleStartEdit}
-            onSaveEdit={handleSaveEdit}
-            onCancelEdit={handleCancelEdit}
-            onOpenEditModal={() => setIsEditModalOpen(true)}
-            onSelectSubscriptionTab={() => setActiveTab("subscription")}
-          />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Cột trái: Avatar, Tên, Trình độ (Level), Thể loại đã thích */}
+          <div className="lg:col-span-5 flex flex-col">
+            <ProfileHeader
+              isLoading={isLoading}
+              isSaving={isSaving}
+              profile={profile}
+              activeSubscription={activeSubscription}
+              isEditing={isEditing}
+              draftName={draftProfile.name}
+              draftBio={draftProfile.bio}
+              draftAvatar={draftProfile.avatar}
+              selectedInterests={isEditing ? draftProfile.interests : profile.interests}
+              onDraftNameChange={handleDraftNameChange}
+              onDraftBioChange={handleDraftBioChange}
+              onAvatarChange={handleCycleAvatar}
+              onAvatarFileSelect={handleAvatarFileSelect}
+              onStartEdit={handleStartEdit}
+              onSaveEdit={handleSaveEdit}
+              onCancelEdit={handleCancelEdit}
+              onOpenEditModal={() => setIsEditModalOpen(true)}
+              onSelectSubscriptionTab={() => setActiveTab("subscription")}
+            />
+          </div>
 
-          <ProfilePrivacyTab
-            profile={profile}
-            isEditing={isEditing}
-            currentPassword={currentPassword}
-            draftPassword={draftPassword}
-            draftConfirmPassword={draftConfirmPassword}
-            onDraftPasswordChange={setDraftPassword}
-            onDraftConfirmPasswordChange={setDraftConfirmPassword}
-            onToast={triggerToast}
-          />
+          {/* Cột phải: Email, Placeholder Password, Reset Password, Logout */}
+          <div className="lg:col-span-7 flex flex-col">
+            <ProfilePrivacyTab
+              profile={profile}
+              isEditing={isEditing}
+              currentPassword={currentPassword}
+              draftPassword={draftPassword}
+              draftConfirmPassword={draftConfirmPassword}
+              onDraftPasswordChange={setDraftPassword}
+              onDraftConfirmPasswordChange={setDraftConfirmPassword}
+              onToast={triggerToast}
+            />
+          </div>
         </div>
       )}
 
-      {/* Transient Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {/* Profile Edit Modal */}
 
       {/* Edit Profile Modal hỗ trợ tải file ảnh từ máy */}
       <EditProfileModal

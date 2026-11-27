@@ -43,6 +43,7 @@ import {
 import { profileApi, storageApi, getAccessToken } from "@/api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
+import { showTopToast } from "@/lib/toast-helper";
 import { toSlug } from "@/lib/slug";
 import {
   DEFAULT_AVATAR_URL,
@@ -240,13 +241,9 @@ function CreateProfileContent() {
 
   // Trạng thái lưu & hoàn tất
   const [isCompleting, setIsCompleting] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3000);
+    showTopToast(msg);
   };
 
   // Kích hoạt hộp thoại chọn file ảnh từ máy tính
@@ -709,14 +706,6 @@ function CreateProfileContent() {
           </button>
         </div>
       </div>
-
-      {/* Toast thông báo */}
-      {toastMessage && (
-        <div className="fixed bottom-20 right-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
     </div>
   );
 }

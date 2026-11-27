@@ -80,7 +80,7 @@ export function ReportShadowingContext({
       <div className="space-y-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#5B8267]/12 dark:bg-[#5B8267]/20 text-[#395342] dark:text-[#84b291] border border-[#5B8267]/25 text-xs font-bold">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-xs font-bold">
               <Mic className="w-3.5 h-3.5" />
               <span>Luyện Shadowing</span>
             </span>
@@ -124,10 +124,10 @@ export function ReportShadowingContext({
 
       {/* Re-evaluation Status Banner */}
       {hasCuratorReevaluation ? (
-        <div className="rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/18 border border-[#5B8267]/30 px-4 py-3 flex items-start gap-2.5 text-xs">
-          <CheckCircle2 className="w-4 h-4 text-[#476852] dark:text-[#84b291] shrink-0 mt-0.5" />
+        <div className="rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/22 border border-[#5B8267]/30 dark:border-[#7da78c]/45 px-4 py-3 flex items-start gap-2.5 text-xs">
+          <CheckCircle2 className="w-4 h-4 text-[#476852] dark:text-[#b5dec0] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
-            <p className="font-bold text-[#395342] dark:text-[#9fd0ad]">
+            <p className="font-bold text-[#395342] dark:text-[#c7dccd]">
               Đã hoàn tất đánh giá lại (CuratorReevaluation)
               {curatorAsm?.createdAt
                 ? ` lúc ${formatDateTimeVi(curatorAsm.createdAt)}`
@@ -218,12 +218,12 @@ export function ReportShadowingContext({
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#395342] dark:text-[#84b291]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#395342] dark:text-[#b5dec0]">
               <UserCheck className="w-3.5 h-3.5" />
               <span>Sau: Curator thẩm định</span>
             </span>
             {scoreDelta !== null && (
-              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-white dark:bg-[#121920] text-[#395342] dark:text-[#84b291] border border-[#5B8267]/30 tabular-nums">
+              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-white dark:bg-[#121920] text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 tabular-nums">
                 <ArrowRight className="w-3 h-3" />
                 {scoreDelta >= 0
                   ? `+${scoreDelta.toFixed(1)}đ`
@@ -239,7 +239,7 @@ export function ReportShadowingContext({
                   <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
                     Tổng điểm
                   </div>
-                  <div className="text-base font-extrabold text-[#395342] dark:text-[#84b291] mt-0.5">
+                  <div className="text-base font-extrabold text-[#395342] dark:text-[#b5dec0] mt-0.5">
                     {typeof curatorOverall === "number"
                       ? `${curatorOverall.toFixed(1)}đ`
                       : "—"}
@@ -269,7 +269,7 @@ export function ReportShadowingContext({
 
               {curatorFeedback && (
                 <div className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed pt-2 border-t border-[#5B8267]/20">
-                  <span className="font-semibold text-[#395342] dark:text-[#9fd0ad]">
+                  <span className="font-semibold text-[#395342] dark:text-[#c7dccd]">
                     Nhận xét Curator:{" "}
                   </span>
                   {curatorFeedback}

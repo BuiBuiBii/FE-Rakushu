@@ -99,7 +99,7 @@ export function CuratorReportPreviewPane({
           <button
             type="button"
             onClick={onRetryDetail}
-            className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#18232e] text-xs font-semibold text-[#5B8267] dark:text-[#84b291] cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#18232e] text-xs font-semibold text-[#5B8267] dark:text-[#b5dec0] cursor-pointer"
           >
             Tải lại
           </button>
@@ -208,7 +208,7 @@ export function CuratorReportPreviewPane({
       <div className="space-y-3 pb-4 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-start justify-between gap-2.5 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#84b291] border border-[#5B8267]/20 font-mono text-xs font-bold whitespace-nowrap shrink-0">
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 font-mono text-xs font-bold whitespace-nowrap shrink-0">
               {ticketCode}
             </span>
 
@@ -277,7 +277,7 @@ export function CuratorReportPreviewPane({
             detail.status === "InReview" ? (
               <Link
                 href={studioHref}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#5B8267]/35 bg-[#5B8267]/10 hover:bg-[#5B8267]/15 text-[#476852] dark:text-[#84b291] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#5B8267]/35 dark:border-[#7da78c]/45 bg-[#5B8267]/10 dark:bg-[#5B8267]/25 hover:bg-[#5B8267]/15 dark:hover:bg-[#5B8267]/35 text-[#3d654a] dark:text-[#b5dec0] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                 <span>{studioLabel}</span>
@@ -322,7 +322,7 @@ export function CuratorReportPreviewPane({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-            <MessageSquare className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989]" />
+            <MessageSquare className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
             <span>Phản hồi từ học viên ({feedbacks.length} lượt)</span>
           </h3>
         </div>
@@ -372,11 +372,11 @@ export function CuratorReportPreviewPane({
         >
           <div className="flex items-center gap-1.5 font-bold">
             {detail.status === "Resolved" ? (
-              <CheckCircle2 className="w-4 h-4 text-[#5B8267] dark:text-[#84b291]" />
+              <CheckCircle2 className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
             ) : detail.status === "Dismissed" ? (
               <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
             ) : (
-              <Clock className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989]" />
+              <Clock className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
             )}
             <span>
               {detail.status === "Dismissed"
@@ -415,8 +415,8 @@ function PreviewQuestionBlock({ detail }: { detail: CuratorReportDetailDto }) {
       {(expr || meaning) && (
         <div className="p-3 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
           <div className="flex items-center gap-2 flex-wrap">
-            <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
-            <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+            <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
+            <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">
               Từ vựng mục tiêu:
             </span>
             {expr && (
@@ -443,7 +443,7 @@ function PreviewQuestionBlock({ detail }: { detail: CuratorReportDetailDto }) {
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Câu hỏi kiểm tra
           </span>
-          <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#84b291] border border-[#5B8267]/20">
+          <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45">
             {typeCode}
           </span>
         </div>
@@ -483,7 +483,7 @@ function PreviewQuestionBlock({ detail }: { detail: CuratorReportDetailDto }) {
                     <span className="font-japanese break-words">{ansText}</span>
                   </div>
                   {isCorrect && (
-                    <span className="text-[10px] font-bold text-[#5B8267] dark:text-[#84b291] shrink-0">
+                    <span className="text-[10px] font-bold text-[#5B8267] dark:text-[#b5dec0] shrink-0">
                       Đáp án
                     </span>
                   )}
@@ -553,10 +553,10 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
       <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#18232e] border border-slate-200/80 dark:border-slate-700/80 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b border-slate-200/80 dark:border-slate-700/70">
           <div className="flex items-center gap-2 text-xs font-bold text-[#2D3436] dark:text-slate-100 min-w-0">
-            <Video className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
+            <Video className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
             <span className="truncate">{videoTitle}</span>
           </div>
-          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/20 shrink-0">
+          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45 shrink-0">
             <Clock className="w-3 h-3" />
             <span>
               {formatSecondsPrecise(start)} → {formatSecondsPrecise(end)}
@@ -601,7 +601,7 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium line-through opacity-75 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60">
                         {snapUi.label}
                       </span>
-                      <ArrowRight className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                     </>
                   )}
                   <span
@@ -652,8 +652,8 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
         <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 space-y-2 text-xs">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
-              <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
-              <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+              <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
+              <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">
                 {liveV?.meaning || liveV?.expression
                   ? "Từ mới (OOV) đã bổ sung:"
                   : "Từ mới (OOV) khoanh vùng:"}
@@ -670,7 +670,7 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
               )}
             </div>
             {oovStartIdx != null && oovEndIdx != null && (
-              <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#476852] dark:text-[#84b291] border border-[#5B8267]/25">
+              <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
                 Index {oovStartIdx}–{oovEndIdx} ({Math.max(0, oovEndIdx - oovStartIdx)} ký tự)
               </span>
             )}
@@ -686,8 +686,8 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
       {!isOov && showHighlight && (expr || meaning) && (
         <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 dark:border-[#5B8267]/35 flex items-center justify-between gap-2 flex-wrap text-xs">
           <div className="flex items-center gap-2 flex-wrap">
-            <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
-            <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
+            <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
+            <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">
               Từ vựng mục tiêu:
             </span>
             {expr && (
@@ -747,7 +747,7 @@ function PreviewShadowingBlock({
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/12 text-[#395342] dark:text-[#84b291] font-bold">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] font-bold">
               <Mic className="w-3 h-3" />
               <span>Shadowing Attempt</span>
             </span>
@@ -775,7 +775,7 @@ function PreviewShadowingBlock({
         <span
           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
             hasCurator
-              ? "bg-[#5B8267]/12 text-[#395342] dark:text-[#84b291] border-[#5B8267]/30"
+              ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/30 dark:border-[#7da78c]/45"
               : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
           }`}
         >
@@ -797,7 +797,7 @@ function PreviewShadowingBlock({
           <span className="text-[10.5px] text-slate-500 dark:text-slate-400 block">
             Điểm Curator
           </span>
-          <span className="text-sm font-extrabold text-[#395342] dark:text-[#84b291]">
+          <span className="text-sm font-extrabold text-[#395342] dark:text-[#b5dec0]">
             {typeof curatorScore === "number" ? `${curatorScore.toFixed(1)}đ` : "Chưa chấm"}
           </span>
         </div>

@@ -450,7 +450,7 @@ export default function AdminSystemPage() {
                   <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
                     {selectedService.label}
                   </h2>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45">
                     {selectedService.configurations.length} cấu hình
                   </span>
                 </div>
@@ -503,7 +503,7 @@ export default function AdminSystemPage() {
                   >
                     <div className="space-y-1 pb-2 border-b border-slate-100 dark:border-slate-800/80">
                       <div className="flex items-center gap-2">
-                        <SectionIcon className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                        <SectionIcon className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                         <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                           {section.title}
                         </h3>
@@ -610,12 +610,12 @@ export default function AdminSystemPage() {
                     className="group w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] hover:border-[#5B8267]/60 hover:ring-1 hover:ring-[#5B8267]/20 hover:shadow-sm px-5 py-4 flex items-center justify-between gap-4 text-left transition-all cursor-pointer shadow-2xs"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 group-hover:bg-[#5B8267] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                      <div className="w-10 h-10 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] group-hover:bg-[#5B8267] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
                         <Icon className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                          <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors">
                             {service.label}
                           </h2>
                           <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
@@ -631,7 +631,7 @@ export default function AdminSystemPage() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="hidden sm:inline text-[11px] font-semibold text-slate-400 dark:text-slate-500 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                      <span className="hidden sm:inline text-[11px] font-semibold text-slate-400 dark:text-slate-500 group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors">
                         Xem chi tiết
                       </span>
                       <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-[#5B8267] group-hover:translate-x-0.5 transition-all" />

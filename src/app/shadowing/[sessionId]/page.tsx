@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Loader2, AlertCircle, ListOrdered, FileText } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { HubConnectionBuilder, HubConnection, HubConnectionState } from "@microsoft/signalr";
 
 import {
@@ -1094,8 +1094,9 @@ export default function ShadowingRoomPage() {
       if (step.url) {
         setPlaybackText(`${step.who}: ${step.label}`);
         videoRef.current?.setMuted(true);
-        videoRef.current?.seekTo(item.start);
-        videoRef.current?.play();
+        // Pause video once it reaches the end of the original segment (item.end),
+        // even if the learner's recorded audio continues playing past that mark.
+        videoRef.current?.playUntil(item.start, item.end);
         await playStep(step, currentToken);
         if (currentToken !== playerTokenRef.current) return;
         videoRef.current?.pause();
@@ -1507,7 +1508,6 @@ export default function ShadowingRoomPage() {
 
   return (
     <div className="min-h-full lg:h-full flex flex-col text-slate-900 dark:text-slate-100">
-      <Toaster position="top-right" />
       {/* 1. Header */}
       <RoomHeader
         session={session}

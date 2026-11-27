@@ -341,7 +341,7 @@ export default function CategoryDetailPage() {
       >
         <Link
           href="/curator/videos"
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
         >
           <Home className="w-3.5 h-3.5 shrink-0" />
           <span>Curator</span>
@@ -349,7 +349,7 @@ export default function CategoryDetailPage() {
         <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
         <Link
           href="/curator/categories"
-          className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
         >
           Thể loại nội dung
         </Link>
@@ -396,7 +396,7 @@ export default function CategoryDetailPage() {
               <span
                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                   status === "active"
-                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                    ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45"
                     : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                 }`}
               >
@@ -709,7 +709,7 @@ export default function CategoryDetailPage() {
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-slate-500">Tổng số video liên kết:</span>
-                <span className="font-bold text-[#5B8267]">{category.totalVideosCount || 0} video</span>
+                <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">{category.totalVideosCount || 0} video</span>
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-slate-500">Khởi tạo:</span>
@@ -728,7 +728,7 @@ export default function CategoryDetailPage() {
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
               <Link
                 href={`/curator/videos?category=${code}`}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-[#5B8267]/30 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-[#5B8267]/30 dark:border-[#7da78c]/45 text-[#5B8267] dark:text-[#b5dec0] hover:bg-[#5B8267]/10 transition-colors"
               >
                 <Film className="w-3.5 h-3.5" />
                 <span>Xem các video thuộc thể loại này</span>

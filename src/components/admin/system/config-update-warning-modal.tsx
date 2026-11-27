@@ -134,7 +134,7 @@ export function ConfigUpdateWarningModal({
             {mode === "version" ? (
               <div className="pt-1 border-t border-slate-200 dark:border-slate-800 text-xs">
                 <span className="text-slate-500 dark:text-slate-400">Hành động: </span>
-                <span className="font-bold text-[#5B8267] dark:text-emerald-400">
+                <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">
                   Kích hoạt lại phiên bản v{targetVersion}
                 </span>
               </div>
@@ -174,7 +174,7 @@ export function ConfigUpdateWarningModal({
                 để xác nhận thay đổi...
               </span>
             ) : (
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+              <span className="text-[#5B8267] dark:text-[#b5dec0] font-semibold">
                 Đã sẵn sàng xác nhận cập nhật.
               </span>
             )}

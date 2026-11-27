@@ -176,7 +176,7 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 Bước 3: Tầng Ý nghĩa & Câu hỏi kiểm tra SRS
               </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-[#8cb898] border border-[#5B8267]/20">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45">
                 {unit.knowledgeType || "Word"}
               </span>
             </div>
@@ -270,7 +270,7 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
                   <div className="flex items-center gap-2.5 shrink-0">
                     <span className={`text-[11px] font-mono font-medium px-2.5 py-0.5 rounded-full ${
                       questions.length > 0
-                        ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-[#8cb898] border border-[#5B8267]/20"
+                        ? "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45"
                         : "bg-slate-100 dark:bg-slate-800 text-slate-400"
                     }`}>
                       {isQuestionsLoading ? "..." : `${questions.length} câu hỏi`}
@@ -329,7 +329,7 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
                                         Chờ duyệt (Nháp)
                                       </span>
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40">
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
                                         <CheckCircle2 className="w-2.5 h-2.5" />
                                         Đã phê duyệt
                                       </span>
@@ -348,7 +348,7 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
                                   {q.correctAnswer && (
                                     <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                                       <span className="font-semibold text-slate-600 dark:text-slate-300">Đáp án đúng:</span>
-                                      <span className="font-japanese font-bold text-[#5B8267] dark:text-[#8cb898]">
+                                      <span className="font-japanese font-bold text-[#5B8267] dark:text-[#b5dec0]">
                                         {q.correctAnswer}
                                       </span>
                                     </div>
@@ -362,7 +362,7 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
                                     <button
                                       type="button"
                                       onClick={() => handleApprove(q.id, meaning.id)}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800 rounded-lg transition-colors cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0] bg-[#5B8267]/12 dark:bg-[#5B8267]/25 hover:bg-[#5B8267]/20 dark:hover:bg-[#5B8267]/35 border border-[#5B8267]/25 dark:border-[#7da78c]/45 rounded-lg transition-colors cursor-pointer"
                                       title="Phê duyệt câu hỏi nháp"
                                     >
                                       <Check className="w-3.5 h-3.5" />
@@ -398,7 +398,7 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
                         <div className="flex items-center justify-end pt-1">
                           <Link
                             href={`/curator/question-bank/create?unitId=${unit.id}&meaningId=${meaning.id}`}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#5B8267] hover:text-[#4a6b54] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 rounded-lg transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0] hover:text-[#233b2b] dark:hover:text-[#d9ebe0] bg-[#5B8267]/12 dark:bg-[#5B8267]/25 hover:bg-[#5B8267]/20 dark:hover:bg-[#5B8267]/35 rounded-lg transition-colors cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Thêm câu hỏi cho nghĩa #{meaning.sortOrder || index + 1} này</span>

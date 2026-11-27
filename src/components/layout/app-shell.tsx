@@ -21,6 +21,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   // 1. Phân loại Route
+  const isLandingPage = pathname === "/";
   const isAdminRoute = pathname.startsWith("/admin");
   const isCuratorRoute = pathname.startsWith("/curator");
   const isAuthPage =
@@ -51,6 +52,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     const token = getAccessToken();
 
+    // Trang Landing Page (/) công khai cho mọi đối tượng truy cập
+    if (isLandingPage) {
+      setAuthStatus("authorized");
+      if (!token) {
+        setUserRole(null);
+      } else {
+        setUserRole(getStoredUserRole());
+      }
+      return;
+    }
+
     // Trường hợp 1: Người dùng CHƯA ĐĂNG NHẬP
     if (!token) {
       if (isAuthPage) {
@@ -58,9 +70,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setUserRole(null);
         return;
       }
-      // Chưa đăng nhập mà truy cập admin, curator hoặc learner pages -> chuyển về login
+      // Chưa đăng nhập mà truy cập các trang nội bộ -> chuyển về trang Landing Page (/)
       setAuthStatus("redirecting");
-      router.replace("/login");
+      router.replace("/");
       return;
     }
 
@@ -118,11 +130,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
 
     enforceRolePermission();
-  }, [pathname, isAuthPage, isAdminRoute, isCuratorRoute, router]);
+  }, [pathname, isLandingPage, isAuthPage, isAdminRoute, isCuratorRoute, router]);
 
   // Kiểm tra trạng thái hồ sơ học viên (chỉ áp dụng cho Learner đã đăng nhập)
   useEffect(() => {
-    if (authStatus !== "authorized" || userRole !== "learner" || isCreateProfilePage) return;
+    if (isLandingPage || authStatus !== "authorized" || userRole !== "learner" || isCreateProfilePage) return;
 
     let isSubscribed = true;
 
@@ -151,6 +163,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [authStatus, userRole, isCreateProfilePage, pathname]);
 
+  // 0. Trang Landing Page công khai (/)
+  if (isLandingPage) {
+    return (
+      <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-[#2d3436] dark:text-slate-100">
+        {children}
+        <ThemeToggle />
+        <Toaster position="bottom-left" containerStyle={{ zIndex: 10000 }} />
+      </div>
+    );
+  }
+
   // Chưa mount hoặc đang xác thực / chuyển hướng -> Hiển thị màn hình chờ bảo vệ
   if (!isMounted || authStatus !== "authorized") {
     return (
@@ -166,7 +189,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {children}
-        <ThemeToggle />
         <Toaster position="top-right" />
       </div>
     );
@@ -177,8 +199,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="h-screen w-full overflow-hidden bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-slate-100">
         {children}
-        <ThemeToggle />
-        <Toaster position="top-right" />
+        <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
   }
@@ -196,10 +217,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (isCreateProfilePage) {
     return (
       <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-        <main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
+        <main className="learner-portal w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
           {children}
         </main>
         <ThemeToggle />
+        <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
   }
@@ -257,11 +279,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {renderIncompleteProfileBanner()}
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
           <Sidebar />
-          <main className="flex-1 min-w-0 h-full overflow-hidden p-0 bg-[#f8fafc] dark:bg-slate-950">
+          <main className="learner-portal flex-1 min-w-0 h-full overflow-hidden p-0 bg-[#f8fafc] dark:bg-slate-950">
             {children}
           </main>
         </div>
-        <ThemeToggle />
       </div>
     );
   }
@@ -271,7 +292,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <div className="flex flex-1 min-h-0 overflow-hidden bg-slate-100/70 dark:bg-slate-950">
-          <main className="flex-1 min-w-0 h-full overflow-hidden p-0 bg-slate-100/70 dark:bg-slate-950">
+          <main className="learner-portal flex-1 min-w-0 h-full overflow-hidden p-0 bg-slate-100/70 dark:bg-slate-950">
             {children}
           </main>
         </div>
@@ -286,7 +307,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
-          <main className="flex-1 min-w-0 h-full overflow-y-auto px-2 sm:px-3 lg:px-4 py-2 bg-[#f8fafc] dark:bg-slate-950">
+          <main className="learner-portal flex-1 min-w-0 h-full overflow-y-auto px-2 sm:px-3 lg:px-4 py-2 bg-[#f8fafc] dark:bg-slate-950">
             <div className="w-full h-full flex flex-col min-h-0">
               {children}
             </div>
@@ -303,11 +324,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {renderIncompleteProfileBanner()}
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
           <Sidebar />
-          <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc] dark:bg-slate-950">
+          <main className="learner-portal flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc] dark:bg-slate-950">
             {children}
           </main>
         </div>
-        <ThemeToggle />
+        <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
   }
@@ -319,11 +340,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {renderIncompleteProfileBanner()}
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
           <Sidebar />
-          <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc] dark:bg-slate-950">
+          <main className="learner-portal flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc] dark:bg-slate-950">
             {children}
           </main>
         </div>
-        <ThemeToggle />
+        <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
   }
@@ -334,14 +355,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {renderIncompleteProfileBanner()}
       <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
         <Sidebar />
-        <main className="flex-1 min-w-0 w-full h-full px-4 sm:px-6 lg:px-8 xl:px-10 py-3 overflow-y-auto scroll-smooth bg-[#f8fafc] dark:bg-slate-950 flex flex-col">
+        <main className="learner-portal flex-1 min-w-0 w-full h-full px-4 sm:px-6 lg:px-8 xl:px-10 py-3 overflow-y-auto scroll-smooth bg-[#f8fafc] dark:bg-slate-950 flex flex-col">
           <div className="w-full flex-1 flex flex-col min-h-0">
             {children}
           </div>
         </main>
       </div>
-      <ThemeToggle />
-      {!pathname.startsWith("/srs") && <Toaster position="top-right" />}
+      {!pathname.startsWith("/srs") && <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />}
     </div>
   );
 }

@@ -41,6 +41,7 @@ import { CreateVideoRequest } from "@/types/video-api";
 import { toSlug, cleanInputSlug } from "@/lib/slug";
 import { parseApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
+import { showTopToast } from "@/lib/toast-helper";
 import {
   captureUploadPreviewFrame,
   ensurePositiveDurationTimeSpan,
@@ -209,9 +210,6 @@ export default function CuratorUploadVideoPage() {
   const ytPreviewRef = useRef<YouTubePreviewPlayerHandle | null>(null);
   const [isCapturingThumbnail, setIsCapturingThumbnail] = useState<boolean>(false);
 
-  // Toast message
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   // Dropdowns state
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState<boolean>(false);
   const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -255,8 +253,7 @@ export default function CuratorUploadVideoPage() {
   }, []);
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    showTopToast(msg);
   };
 
   // 1. Tải Categories & Series từ API
@@ -796,8 +793,8 @@ export default function CuratorUploadVideoPage() {
 
       await videoApi.createVideo(payload);
 
-      setStatusText("Hoàn tất đăng tải video!");
-      showToast("🎉 Đăng tải video tuyển chọn thành công!");
+      setStatusText("Video đã đăng lên thành công!");
+      showToast("Video đã đăng lên thành công!");
 
       setTimeout(() => {
         router.push("/curator/videos");
@@ -820,14 +817,6 @@ export default function CuratorUploadVideoPage() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b131a] text-slate-900 dark:text-slate-100 font-sans pb-16">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <Check className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* Hidden file inputs */}
       <input
         ref={fileInputRef}
@@ -1009,7 +998,7 @@ export default function CuratorUploadVideoPage() {
                             <span>•</span>
                             <span>{duration || "00:00:00"}</span>
                             <span>•</span>
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Đã sẵn sàng</span>
+                            <span className="text-[#3d654a] dark:text-[#b5dec0] font-semibold">Đã sẵn sàng</span>
                           </div>
                         </div>
                       </div>
@@ -1344,7 +1333,7 @@ export default function CuratorUploadVideoPage() {
                     <Link
                       href="/curator/series"
                       target="_blank"
-                      className="text-[11px] text-[#5B8267] dark:text-[#7ba989] hover:underline font-semibold inline-flex items-center gap-0.5"
+                      className="text-[11px] text-[#5B8267] dark:text-[#b5dec0] hover:underline font-semibold inline-flex items-center gap-0.5"
                     >
                       <span>Quản lý series</span>
                       <ExternalLink className="w-2.5 h-2.5" />
@@ -1506,7 +1495,7 @@ export default function CuratorUploadVideoPage() {
                     "w-full sm:w-48 aspect-video rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden shrink-0 transition-all group relative",
                     isReadOnly ? "cursor-not-allowed opacity-80" : "cursor-pointer",
                     thumbnailPreviewUrl
-                      ? "border-emerald-500/40 bg-black/5"
+                      ? "border-[#5B8267]/50 dark:border-[#7da78c]/60 bg-black/5"
                       : "border-slate-300 dark:border-slate-700 hover:border-[#5B8267] bg-slate-50 dark:bg-slate-800/40"
                   )}
                 >
@@ -1555,7 +1544,7 @@ export default function CuratorUploadVideoPage() {
                         onClick={() => {
                           if (!isReadOnly) handleCaptureFrame();
                         }}
-                        className="px-3 py-1.5 rounded-lg border border-[#5B8267]/40 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 font-semibold text-[#5B8267] dark:text-[#7ba989] text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-[#5B8267]/40 dark:border-[#7da78c]/45 bg-[#5B8267]/10 dark:bg-[#5B8267]/25 hover:bg-[#5B8267]/20 dark:hover:bg-[#5B8267]/35 font-semibold text-[#5B8267] dark:text-[#b5dec0] text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
                         {isCapturingThumbnail ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1666,7 +1655,7 @@ export default function CuratorUploadVideoPage() {
                     Tóm tắt nạp video
                   </span>
                 </div>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
                   Curated (Tuyển chọn)
                 </span>
               </div>

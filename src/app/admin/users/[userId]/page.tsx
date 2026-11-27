@@ -304,13 +304,13 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
     switch (tier) {
       case "pro":
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
             Gói Immersion Pro (VIP)
           </span>
         );
       case "basic":
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
             Gói Cơ Bản
           </span>
         );
@@ -338,7 +338,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
         return (
           <span
             key={sub.id}
-            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25"
+            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45"
           >
             Gói: {planName}
           </span>
@@ -350,13 +350,19 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
   };
 
   const { learningStats } = userDetail;
+  const effectiveBreadcrumbTab =
+    userDetail.role === "curator"
+      ? selectedTab === "videos"
+        ? "videos"
+        : null
+      : selectedTab;
 
   return (
     <div className="space-y-6 pb-16 animate-fadeIn">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-2xl shadow-xl border border-slate-700/50 dark:border-slate-200 animate-fadeIn">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 dark:text-emerald-600 shrink-0" />
+          <CheckCircle2 className="w-5 h-5 text-[#a3c4ad] dark:text-[#5B8267] shrink-0" />
           <p className="text-sm font-medium">{toastMessage}</p>
         </div>
       )}
@@ -367,12 +373,14 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
           { label: "Quản lý trạng thái tài khoản", href: "/admin/users" },
           {
             label: userDetail.name,
-            onClick: selectedTab ? () => handleSelectTab(null) : undefined,
+            onClick: effectiveBreadcrumbTab
+              ? () => handleSelectTab(null)
+              : undefined,
           },
-          ...(selectedTab
+          ...(effectiveBreadcrumbTab
             ? [
                 {
-                  label: USER_DETAIL_TAB_LABELS[selectedTab],
+                  label: USER_DETAIL_TAB_LABELS[effectiveBreadcrumbTab],
                   onClick:
                     tabSubBreadcrumbs.length > 0
                       ? () => setTabResetSignal((n) => n + 1)
@@ -399,14 +407,14 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
           {/* Avatar and Primary Identity */}
           <div className="flex items-start sm:items-center gap-4">
             <div className="relative">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[#5B8267]/20 to-[#2E90D9]/20 text-[#5B8267] dark:text-emerald-400 font-black text-2xl sm:text-3xl flex items-center justify-center border border-slate-200 dark:border-slate-700 shadow-sm">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[#5B8267]/20 to-[#2E90D9]/20 dark:from-[#27372e] dark:to-[#1d2e3a] text-[#5B8267] dark:text-[#c7dccd] font-black text-2xl sm:text-3xl flex items-center justify-center border border-slate-200 dark:border-[#7da78c]/45 shadow-sm">
                 {userDetail.name.charAt(0)}
               </div>
               <span
                 className={cn(
                   "absolute -bottom-1 -right-1 w-4 h-4 rounded-full ring-4 ring-white dark:ring-[#151f2b]",
                   userDetail.status === "active"
-                    ? "bg-emerald-500"
+                    ? "bg-[#5B8267] dark:bg-[#7da78c]"
                     : userDetail.status === "suspended"
                       ? "bg-amber-500"
                       : "bg-rose-500"
@@ -420,7 +428,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                   {userDetail.name}
                 </h1>
                 <AccountStatusBadge status={userDetail.status} />
-                {renderPlanBadges()}
+                {userDetail.role !== "curator" && renderPlanBadges()}
               </div>
 
               <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
@@ -478,6 +486,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
         userId={userDetail.id}
         userName={userDetail.name}
         userEmail={userDetail.email}
+        userRole={userDetail.role}
         activeTab={selectedTab}
         onSelectTab={(tab) => handleSelectTab(tab)}
         onSubBreadcrumbChange={handleSubBreadcrumbChange}
@@ -500,7 +509,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                   </div>
                   <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
                     <span className="text-slate-400 block font-medium mb-1">Mục tiêu học hàng ngày</span>
-                    <span className="font-bold text-sm text-[#5B8267] dark:text-emerald-400">
+                    <span className="font-bold text-sm text-[#5B8267] dark:text-[#b5dec0]">
                       {userApiData.profile.dailyLearningMinutes || 0} phút/ngày
                     </span>
                   </div>
@@ -518,7 +527,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                       {userApiData.profile.interests.map((interest, idx) => (
                         <span
                           key={interest.id || idx}
-                          className="px-3 py-1 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-emerald-400 border border-[#5B8267]/20"
+                          className="px-3 py-1 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45"
                         >
                           {interest.content?.name || interest.content?.code || "Chủ đề"}
                         </span>
@@ -533,7 +542,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Metric 1: Videos Watched */}
               <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-                <div className="p-2.5 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 shrink-0">
+                <div className="p-2.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] shrink-0">
                   <PlayCircle className="w-5 h-5" />
                 </div>
                 <div>
@@ -784,10 +793,10 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="font-bold font-mono text-[#5B8267] dark:text-emerald-400">
+                          <p className="font-bold font-mono text-[#5B8267] dark:text-[#b5dec0]">
                             {bill.formattedAmount}
                           </p>
-                          <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                          <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45">
                             Thành công
                           </span>
                         </div>
@@ -886,7 +895,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                       <Bot className="w-3.5 h-3.5 text-purple-600" />
                       Làm mới lượt hỏi AI Tutor
                     </span>
-                    <span className="text-[10px] text-emerald-600 font-bold">Reset</span>
+                    <span className="text-[10px] text-[#5B8267] dark:text-[#b5dec0] font-bold">Reset</span>
                   </button>
                 </div>
               </div>

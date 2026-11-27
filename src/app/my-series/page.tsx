@@ -48,6 +48,7 @@ import {
   JAPANESE_CHARACTERS_REGEX,
 } from "@/types/series";
 import { cn } from "@/lib/utils";
+import { showTopToast } from "@/lib/toast-helper";
 
 export default function MySeriesPage() {
   const [isMounted, setIsMounted] = useState<boolean>(false);
@@ -91,12 +92,9 @@ export default function MySeriesPage() {
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // Toast State
-  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
+  // Toast
   const showToast = (text: string, type: "success" | "error" = "success") => {
-    setToastMessage({ text, type });
-    setTimeout(() => setToastMessage(null), 3500);
+    showTopToast(text, type);
   };
 
   useEffect(() => {
@@ -687,7 +685,7 @@ export default function MySeriesPage() {
               className={cn(
                 "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 activeTab === "active"
-                  ? "bg-white dark:bg-[#151f28] text-emerald-600 dark:text-emerald-400 shadow-xs"
+                  ? "bg-white dark:bg-[#27372e] text-[#5B8267] dark:text-[#b5dec0] dark:ring-1 dark:ring-[#7da78c]/45 shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               )}
             >
@@ -1004,7 +1002,7 @@ export default function MySeriesPage() {
                           className={cn(
                             "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold",
                             series.isActive
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                              ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50"
                               : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
                           )}
                         >
@@ -1058,7 +1056,7 @@ export default function MySeriesPage() {
                             {isToggling ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             ) : series.isActive ? (
-                              <ToggleRight className="w-3.5 h-3.5 text-emerald-600" />
+                              <ToggleRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
                             ) : (
                               <ToggleLeft className="w-3.5 h-3.5 text-slate-400" />
                             )}
@@ -1488,38 +1486,6 @@ export default function MySeriesPage() {
           </div>
         </div>,
         document.body
-      )}
-
-      {/* ── Thông báo Toast ở góc dưới cùng bên phải ── */}
-      {toastMessage && (
-        <div
-          role="alert"
-          className={cn(
-            "fixed bottom-6 right-6 z-[99999] px-4 py-3.5 rounded-2xl text-xs font-semibold shadow-2xl border animate-in fade-in slide-in-from-bottom-3 duration-200 flex items-center gap-2.5 max-w-md",
-            toastMessage.type === "error"
-              ? "bg-slate-900 text-white border-red-500/60 shadow-red-950/40"
-              : "bg-slate-900 text-white border-slate-700 shadow-slate-950/50"
-          )}
-        >
-          {toastMessage.type === "error" ? (
-            <div className="w-5 h-5 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
-              <AlertCircle className="w-4 h-4" />
-            </div>
-          ) : (
-            <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] animate-ping shrink-0" />
-          )}
-
-          <span className="leading-snug text-slate-100">{toastMessage.text}</span>
-
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="ml-auto text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-            title="Đóng"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
       )}
     </div>
   );

@@ -200,21 +200,6 @@ function KnowledgeContent() {
             </span>
           </nav>
 
-          {/* ── Header ── */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                Trung tâm Tri thức &amp; Kho từ điển
-                <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                  Master Knowledge
-                </span>
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Quản lý kho từ điển và bộ sưu tập tri thức cho hệ thống
-              </p>
-            </div>
-          </div>
-
           {/* ── Tab switcher ── */}
           <div className="flex border-b border-slate-200 dark:border-slate-800 gap-4 sm:gap-6 overflow-x-auto">
             {TAB_CONFIG.filter((tab) => !tab.hidden).map((tab) => {
@@ -228,7 +213,7 @@ function KnowledgeContent() {
                 <button
                   key={tab.id}
                   className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-2 ${activeTab === tab.id
-                      ? "text-[#5B8267] font-semibold"
+                      ? "text-[#5B8267] dark:text-[#b5dec0] font-semibold"
                       : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
                     }`}
                   onClick={() => setActiveTab(tab.id)}
@@ -241,7 +226,7 @@ function KnowledgeContent() {
                     </span>
                   )}
                   {activeTab === tab.id && (
-                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267] dark:bg-[#7da78c]" />
                   )}
                 </button>
               );

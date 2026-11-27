@@ -9,12 +9,12 @@ import {
   Trash2,
   Plus,
   Mic,
-  Sparkles,
   ArrowRight,
   Search,
   UserCheck,
   AlertCircle,
   HelpCircle,
+  Loader2,
 } from "lucide-react";
 import { TranscriptSpeakerDto } from "@/types/transcript-speaker";
 import { SpeakerDto } from "@/types/speaker";
@@ -61,6 +61,12 @@ export function TranscriptSpeakerModal({
   const [newLabel, setNewLabel] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [deletingSpeaker, setDeletingSpeaker] = useState<{
+    id: string;
+    label: string;
+    speakerName?: string | null;
+    cueCount: number;
+  } | null>(null);
 
   // Chọn speaker hiện tại đang được inspect
   const currentTs = useMemo(() => {
@@ -131,12 +137,18 @@ export function TranscriptSpeakerModal({
     }
   };
 
-  const handleDelete = async (tsId: string) => {
-    const target = transcriptSpeakers.find((ts) => ts.id === tsId);
-    const label = target?.label || target?.speaker?.name || "Người nói này";
-    if (!window.confirm(`Bạn có chắc muốn xóa "${label}" khỏi danh sách người nói của video? Các câu thoại đang gắn với người này sẽ tự động chuyển về 'Chưa gán vai'.`)) {
-      return;
-    }
+  const handleRequestDelete = (ts: TranscriptSpeakerDto, label: string, cueCount: number) => {
+    setDeletingSpeaker({
+      id: ts.id,
+      label,
+      speakerName: ts.speaker?.name || null,
+      cueCount,
+    });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingSpeaker) return;
+    const tsId = deletingSpeaker.id;
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
@@ -144,9 +156,15 @@ export function TranscriptSpeakerModal({
       if (selectedTsId === tsId) {
         setSelectedTsId(null);
       }
+      setDeletingSpeaker(null);
     } catch (err: any) {
-      const msg = err?.response?.data?.detail || err?.response?.data?.message || err?.message || "Không thể xóa người nói.";
+      const msg =
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "Không thể xóa người nói.";
       setErrorMessage(msg);
+      setDeletingSpeaker(null);
     } finally {
       setIsSubmitting(false);
     }
@@ -170,14 +188,14 @@ export function TranscriptSpeakerModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Phân vai &amp; Gán nhân vật cho Giọng nói (Transcript Speakers)
+                  Phân vai &amp; Gán nhân vật cho Giọng nói
                 </h3>
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/20">
                   {transcriptSpeakers.length} giọng nói
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                AWS Transcribe nhận diện các luồng giọng nói. Curator là người quyết định gán nhân vật luyện nói tương ứng cho từng giọng.
+                Hệ thống nhận diện các luồng giọng nói. Curator là người quyết định gán nhân vật luyện nói tương ứng cho từng giọng.
               </p>
             </div>
           </div>
@@ -209,7 +227,7 @@ export function TranscriptSpeakerModal({
                   Giọng nói trong video
                 </h4>
                 <p className="text-[11px] text-slate-400">
-                  Bóc tách từ AWS &amp; phân đoạn
+                  Tự động nhận diện theo phân đoạn
                 </p>
               </div>
 
@@ -323,7 +341,7 @@ export function TranscriptSpeakerModal({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleDelete(ts.id);
+                          handleRequestDelete(ts, label, cueCount);
                         }}
                         className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-all cursor-pointer"
                         title="Xóa người nói khỏi video"
@@ -334,16 +352,6 @@ export function TranscriptSpeakerModal({
                   );
                 })
               )}
-            </div>
-
-            <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 text-[11px] text-blue-800 dark:text-blue-300 space-y-1">
-              <p className="font-semibold flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Hiệu ứng gán vai tự động:</span>
-              </p>
-              <p className="leading-relaxed">
-                Khi bạn gán một nhân vật cho giọng nói (ví dụ <code>spk_0</code> thành <strong>Jiraiya</strong>), toàn bộ các câu thoại của giọng nói đó sẽ tự động hiển thị nhân vật Jiraiya trong phòng thu và bộ lọc!
-              </p>
             </div>
           </div>
 
@@ -358,7 +366,7 @@ export function TranscriptSpeakerModal({
                       Thêm người nói mới vào kịch bản video
                     </h4>
                     <p className="text-xs text-slate-500">
-                      POST <code>/api/videos/&#123;videoId&#125;/transcript/speakers</code>
+                      Chọn nhân vật và nhãn đại diện cho giọng nói mới
                     </p>
                   </div>
                   <button
@@ -373,7 +381,7 @@ export function TranscriptSpeakerModal({
                 <div className="space-y-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Nhãn giọng nói đại diện (Label tùy chọn)
+                      Nhãn giọng nói đại diện
                     </label>
                     <input
                       type="text"
@@ -516,7 +524,7 @@ export function TranscriptSpeakerModal({
                       type="text"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      placeholder="Tìm theo tên nhân vật (Jiraiya, Naruto, Sakura...)"
+                      placeholder="Tìm theo tên nhân vật..."
                       className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
                     />
                   </div>
@@ -611,6 +619,88 @@ export function TranscriptSpeakerModal({
           </button>
         </div>
       </div>
+
+      {/* ── Card xác nhận xóa người nói khỏi video ── */}
+      {deletingSpeaker && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-speaker-title"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!isSubmitting) setDeletingSpeaker(null);
+          }}
+          className="fixed inset-0 z-[100000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/50 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3
+                  id="confirm-delete-speaker-title"
+                  className="text-base font-bold text-slate-900 dark:text-white leading-snug"
+                >
+                  Xác nhận xóa người nói &ldquo;{deletingSpeaker.label}&rdquo;?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Các câu thoại đang gắn với giọng nói này sẽ tự động chuyển về
+                  trạng thái &lsquo;Chưa gán vai&rsquo;.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-mono font-bold text-sm text-slate-900 dark:text-white truncate">
+                  {deletingSpeaker.label}
+                </p>
+                <p className="text-slate-500 dark:text-slate-400 truncate">
+                  {deletingSpeaker.speakerName
+                    ? `Nhân vật đang gán: ${deletingSpeaker.speakerName}`
+                    : "Chưa gán nhân vật hệ thống"}
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                {deletingSpeaker.cueCount} câu
+              </span>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => setDeletingSpeaker(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={handleConfirmDelete}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang xóa...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Xác nhận xóa</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>,
     document.body
   );

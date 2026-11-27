@@ -15,7 +15,7 @@ import {
   MessageSquare,
   Users,
 } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { curationApi } from "@/api/curation.api";
 import { CuratorReportDetailDto } from "@/types/curation";
 import { CuratorReportStatusBadge } from "@/components/curator/curator-report-status-badge";
@@ -520,7 +520,7 @@ export default function ReportDetailPage() {
             href="/curator/reports"
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 hover:border-[#5B8267]/50 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989]" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
             <span>Quay lại</span>
           </Link>
 
@@ -530,7 +530,7 @@ export default function ReportDetailPage() {
           >
             <Link
               href="/curator"
-              className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+              className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
             >
               <Home className="w-3.5 h-3.5 shrink-0" />
               <span>Curator</span>
@@ -538,12 +538,12 @@ export default function ReportDetailPage() {
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <Link
               href="/curator/reports"
-              className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+              className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
             >
               Báo cáo
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="font-mono font-semibold text-[#5B8267] dark:text-[#7ba989]">
+            <span className="font-mono font-semibold text-[#5B8267] dark:text-[#b5dec0]">
               {ticketCode}
             </span>
           </nav>
@@ -551,7 +551,7 @@ export default function ReportDetailPage() {
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#84b291] border border-[#5B8267]/20 font-mono text-xs font-bold">
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 font-mono text-xs font-bold">
               {ticketCode}
             </span>
 
@@ -610,7 +610,7 @@ export default function ReportDetailPage() {
 
           <div className="flex items-center gap-2.5 flex-wrap shrink-0">
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 text-xs font-semibold text-[#2D3436] dark:text-slate-200">
-              <Users className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#7ba989]" />
+              <Users className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
               <span>{feedbacks.length || report.reportCount} lượt phản hồi</span>
             </div>
 
@@ -689,7 +689,7 @@ export default function ReportDetailPage() {
           <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-3.5 shadow-xs">
             <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989]" />
+                <MessageSquare className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
                 <h2 className="text-sm font-bold text-[#2D3436] dark:text-slate-100">
                   Phản hồi từ học viên ({feedbacks.length} lượt)
                 </h2>
@@ -770,8 +770,6 @@ export default function ReportDetailPage() {
           }}
         />
       </div>
-
-      <Toaster position="top-right" />
     </div>
   );
 }

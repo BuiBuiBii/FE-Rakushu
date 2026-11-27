@@ -40,7 +40,7 @@ export function VideoSection({ section, isLoading }: VideoSectionProps) {
   const getLinkColor = (accent: VideoSectionType["accentColor"]) => {
     switch (accent) {
       case "green":
-        return "text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300";
+        return "text-[#5B8267] dark:text-[#a3c4ad] hover:text-[#395342] dark:hover:text-[#c7dccd]";
       case "blue":
         return "text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300";
       case "amber":

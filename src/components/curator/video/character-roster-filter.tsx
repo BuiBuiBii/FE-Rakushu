@@ -15,6 +15,7 @@ interface CharacterRosterFilterProps {
   isTranscriptReviewed?: boolean;
   onMarkTranscriptReviewed?: () => void;
   isMarkingReviewed?: boolean;
+  isGeneratingTranscript?: boolean;
   onPublishApprove?: () => void;
   onToggleArchiveVideo?: () => void;
   isArchiving?: boolean;
@@ -32,6 +33,7 @@ export function CharacterRosterFilter({
   isTranscriptReviewed,
   onMarkTranscriptReviewed,
   isMarkingReviewed,
+  isGeneratingTranscript,
   onPublishApprove,
   onToggleArchiveVideo,
   isArchiving,
@@ -39,16 +41,20 @@ export function CharacterRosterFilter({
 }: CharacterRosterFilterProps) {
   const [isCharFilterDropdownOpen, setIsCharFilterDropdownOpen] = useState(false);
 
+  const isCreatingTranscript =
+    Boolean(isGeneratingTranscript) ||
+    (videoStatus === "processing" && totalCuesCount === 0);
+
   const activeFilteredCharacter =
     selectedSpeakerFilter === "all" || selectedSpeakerFilter === "unassigned"
       ? null
       : charactersWithCounts.find((c) => c.id === selectedSpeakerFilter) || null;
 
   return (
-    <div className="p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm shrink-0">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+    <div className="p-2.5 sm:p-3 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm shrink-0">
+      <div className="flex items-center justify-between gap-1.5 flex-wrap xl:flex-nowrap">
         {/* Filter Controls embedded directly on the character card */}
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 min-w-0">
           {/* Tab Tất cả */}
         <button
           type="button"
@@ -56,7 +62,7 @@ export function CharacterRosterFilter({
             onSelectSpeakerFilter("all");
             setIsCharFilterDropdownOpen(false);
           }}
-          className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${selectedSpeakerFilter === "all"
+          className={`px-2 py-1.5 rounded-xl text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1 border whitespace-nowrap shrink-0 ${selectedSpeakerFilter === "all"
             ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs font-bold"
             : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700/80"
             }`}
@@ -74,11 +80,11 @@ export function CharacterRosterFilter({
         </button>
 
         {/* Character Dropdown Selector */}
-        <div className="relative">
+        <div className="relative min-w-0">
           <button
             type="button"
             onClick={() => setIsCharFilterDropdownOpen((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${activeFilteredCharacter
+            className={`px-2 py-1.5 rounded-xl text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1 border whitespace-nowrap max-w-full ${activeFilteredCharacter
               ? "text-white shadow-xs font-bold border-transparent"
               : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700/80"
               }`}
@@ -107,25 +113,20 @@ export function CharacterRosterFilter({
                     {activeFilteredCharacter.name.charAt(0).toUpperCase()}
                   </span>
                 )}
-                <span className="truncate max-w-[120px]">{activeFilteredCharacter.name}</span>
-                {activeFilteredCharacter.japaneseName && (
-                  <span className="font-japanese text-[10px] hidden sm:inline truncate max-w-[80px] text-white/85">
-                    ({activeFilteredCharacter.japaneseName})
-                  </span>
-                )}
+                <span className="truncate max-w-[75px]">{activeFilteredCharacter.name}</span>
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/25 text-white font-bold">
                   {activeFilteredCharacter.linesCount}
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-white/80 shrink-0" />
+                <ChevronDown className="w-3 h-3 text-white/80 shrink-0" />
               </>
             ) : (
               <>
-                <User className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                <span>Lọc theo nhân vật</span>
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                <User className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
+                <span className="truncate">Lọc theo nhân vật</span>
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
                   {characters.length}
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                <ChevronDown className="w-3 h-3 opacity-60 shrink-0" />
               </>
             )}
           </button>
@@ -224,8 +225,8 @@ export function CharacterRosterFilter({
         </div>
       </div>
 
-      {/* Action Buttons: Kiểm duyệt nội dung hội thoại, Duyệt xuất bản, Xóa mềm */}
-      <div className="flex items-center gap-2">
+      {/* Action Buttons: Kiểm duyệt nội dung hội thoại, Duyệt xuất bản, Phân vai */}
+      <div className="flex items-center gap-1.5 shrink-0 ml-auto">
         {/* 1. Nút Kiểm duyệt nội dung hội thoại (Khi đang xử lý - Processing) */}
         {onMarkTranscriptReviewed &&
           videoStatus !== "draft" &&
@@ -236,21 +237,29 @@ export function CharacterRosterFilter({
           videoStatus !== "rejected" && (
             <button
               type="button"
-              onClick={isTranscriptReviewed ? undefined : onMarkTranscriptReviewed}
-              disabled={isMarkingReviewed || isTranscriptReviewed}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+              onClick={
+                isTranscriptReviewed || isCreatingTranscript
+                  ? undefined
+                  : onMarkTranscriptReviewed
+              }
+              disabled={isMarkingReviewed || isTranscriptReviewed || isCreatingTranscript}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap transition-all ${
                 isTranscriptReviewed
-                  ? "bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300 cursor-not-allowed opacity-90 select-none shadow-none pointer-events-none"
-                  : "bg-teal-600 hover:bg-teal-700 text-white border-transparent shadow-xs active:scale-[0.98] cursor-pointer"
+                  ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 border-[#5B8267]/40 dark:border-[#7da78c]/50 text-[#3d654a] dark:text-[#b5dec0] cursor-not-allowed opacity-90 select-none shadow-none pointer-events-none"
+                  : isCreatingTranscript
+                  ? "bg-[#5B8267]/40 text-white/70 border-transparent cursor-not-allowed opacity-50 shadow-none"
+                  : "bg-[#5B8267] hover:bg-[#4a6b54] dark:hover:bg-[#6b9678] text-white border-transparent shadow-xs active:scale-[0.98] cursor-pointer"
               }`}
               title={
-                isTranscriptReviewed
+                isCreatingTranscript
+                  ? "Đang tạo văn bản phân đoạn, vui lòng đợi hoàn tất trước khi kiểm duyệt"
+                  : isTranscriptReviewed
                   ? "Đã xác nhận kiểm duyệt toàn bộ thông tin phụ đề và học liệu"
                   : "Xác nhận kiểm duyệt toàn bộ nội dung hội thoại"
               }
             >
               {isMarkingReviewed && (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-3 h-3 animate-spin" />
               )}
               <span>{isTranscriptReviewed ? "Đã kiểm duyệt nội dung hội thoại" : "Kiểm duyệt nội dung hội thoại"}</span>
             </button>
@@ -261,7 +270,7 @@ export function CharacterRosterFilter({
           <button
             type="button"
             onClick={onPublishApprove}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs whitespace-nowrap transition-colors cursor-pointer"
             title="Phê duyệt xuất bản video sang trạng thái Sẵn sàng"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -269,15 +278,24 @@ export function CharacterRosterFilter({
           </button>
         )}
 
-        {/* 3. Nút Phân vai nhân vật (nằm ở góc phải thay thế cho nút Xóa mềm) */}
+        {/* 3. Nút Phân vai nhân vật */}
         {onOpenCharManagementModal && (
           <button
             type="button"
-            onClick={onOpenCharManagementModal}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 transition-colors shadow-2xs cursor-pointer"
-            title="Quản lý giọng nói AWS & gán nhân vật luyện nói"
+            onClick={isCreatingTranscript ? undefined : onOpenCharManagementModal}
+            disabled={isCreatingTranscript}
+            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap transition-colors shadow-2xs ${
+              isCreatingTranscript
+                ? "bg-slate-100 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700/60 opacity-50 cursor-not-allowed shadow-none"
+                : "bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 cursor-pointer"
+            }`}
+            title={
+              isCreatingTranscript
+                ? "Đang tạo văn bản phân đoạn, vui lòng đợi hoàn tất trước khi phân vai"
+                : "Quản lý giọng nói & gán nhân vật luyện nói"
+            }
           >
-            <Users className="w-3.5 h-3.5" />
+            <Users className="w-3 h-3" />
             <span>Phân vai</span>
           </button>
         )}

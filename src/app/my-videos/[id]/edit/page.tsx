@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { toSlug } from "@/lib/slug";
 import { getCategoryColor } from "@/components/profile/content-category-interests";
 import { parseApiError } from "@/lib/api-error";
+import { showTopToast } from "@/lib/toast-helper";
 
 
 export default function EditVideoPage() {
@@ -55,7 +56,6 @@ export default function EditVideoPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Dropdown states
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
@@ -64,8 +64,7 @@ export default function EditVideoPage() {
   const seriesDropdownRef = useRef<HTMLDivElement | null>(null);
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    showTopToast(msg);
   };
 
   // Close dropdowns when clicking outside
@@ -731,14 +730,6 @@ export default function EditVideoPage() {
           </div>
         </div>
       </form>
-
-      {/* Floating Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
     </div>
   );
 }

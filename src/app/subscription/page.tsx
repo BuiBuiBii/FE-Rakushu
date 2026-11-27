@@ -118,7 +118,7 @@ export default function SubscriptionPage() {
         {!isLoading && activeSubscription && (activeSubscription.status || "").toLowerCase() === "active" && (
           <div className="mb-6 p-4 md:p-5 rounded-3xl bg-white/95 dark:bg-[#151f28]/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
             <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-200/60 dark:border-emerald-800">
+              <div className="w-10 h-10 rounded-2xl bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center shrink-0 border border-[#c7dccd]/70 dark:border-[#7da78c]/50">
                 <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
               </div>
               <div>
@@ -126,7 +126,7 @@ export default function SubscriptionPage() {
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                     Gói học của bạn
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#e2ede5] text-[#395342] dark:bg-[#5B8267]/30 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/50">
                     {activeSubscription.status === "Active" ? "Đang kích hoạt" : activeSubscription.status}
                   </span>
                 </div>

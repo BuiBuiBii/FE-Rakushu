@@ -102,7 +102,7 @@ export function KnowledgeItemsShowcaseCard({
           <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100 flex items-center gap-2">
             Top 5 thẻ thành thạo
             {hasFilter && (
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#5B8267]/15 text-[#476852] dark:text-emerald-400">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#476852] dark:text-[#b5dec0]">
                 {selectedLevel !== "ALL" ? selectedLevel : ""}
                 {selectedLevel !== "ALL" && selectedType !== "ALL" ? " · " : ""}
                 {selectedType !== "ALL" ? TYPE_NAMES[selectedType] : ""}
@@ -118,7 +118,7 @@ export function KnowledgeItemsShowcaseCard({
           <button
             type="button"
             onClick={onResetFilters}
-            className="text-[11px] font-bold text-[#5B8267] dark:text-emerald-400 hover:underline flex items-center gap-1 shrink-0"
+            className="text-[11px] font-bold text-[#5B8267] dark:text-[#a3c4ad] hover:underline flex items-center gap-1 shrink-0"
             title="Đặt lại bộ lọc"
           >
             <X className="w-3 h-3" />
@@ -153,7 +153,7 @@ export function KnowledgeItemsShowcaseCard({
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="text-[11px] font-bold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer"
+                className="text-[11px] font-bold text-[#5B8267] dark:text-[#a3c4ad] hover:underline cursor-pointer"
               >
                 Xem tất cả cấp độ
               </button>
@@ -191,7 +191,7 @@ export function KnowledgeItemsShowcaseCard({
 
                   <div className="min-w-0">
                     <div className="flex items-baseline gap-1.5 flex-wrap">
-                      <span className="text-sm font-bold text-[#2D3436] dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors leading-tight">
+                      <span className="text-sm font-bold text-[#2D3436] dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors leading-tight">
                         {item.expression}
                       </span>
                       {item.reading && item.reading !== item.expression && (
@@ -221,7 +221,7 @@ export function KnowledgeItemsShowcaseCard({
                   <span
                     className={`inline-flex items-center gap-1 text-[10.5px] font-bold ${
                       isMastered
-                        ? "text-[#5B8267] dark:text-emerald-400"
+                        ? "text-[#5B8267] dark:text-[#a3c4ad]"
                         : "text-amber-600 dark:text-amber-400"
                     }`}
                   >
@@ -247,7 +247,7 @@ export function KnowledgeItemsShowcaseCard({
         className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-2 group shadow-xs shrink-0 mt-auto"
       >
         <span>Xem thống kê chi tiết độ phủ kiến thức</span>
-        <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform" />
+        <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] group-hover:translate-x-0.5 transition-transform" />
       </Link>
     </section>
   );
