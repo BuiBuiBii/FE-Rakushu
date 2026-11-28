@@ -21,6 +21,7 @@ import { authApi } from "@/api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { showTopToast } from "@/lib/toast-helper";
 
 function VerifyEmailContent() {
   const router = useRouter();
@@ -42,7 +43,6 @@ function VerifyEmailContent() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(60);
   const [canResend, setCanResend] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Đánh dấu đã gửi mã khởi tạo để tránh duplicate trong StrictMode
   const hasSentInitialCode = useRef(false);
@@ -63,7 +63,7 @@ function VerifyEmailContent() {
         await authApi.sendEmailVerificationCode({
           email: email.trim(),
         });
-        showToast(`Mã xác thực đã được gửi tới: ${email}`);
+        showToast(`Mã xác thực đã được gửi tới: ${email}`, "success");
         setResendCooldown(60);
         setCanResend(false);
       } catch (err: unknown) {
@@ -72,7 +72,7 @@ function VerifyEmailContent() {
           err,
           "Không thể gửi mã xác thực. Vui lòng bấm Gửi lại mã."
         );
-        showToast(msg);
+        showToast(msg, "error");
         setCanResend(true);
         setResendCooldown(0);
       }
@@ -93,11 +93,19 @@ function VerifyEmailContent() {
     }
   }, [resendCooldown]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3000);
+  const showToast = (
+    msg: string,
+    type?: "success" | "error" | "warning" | "info"
+  ) => {
+    if (type) {
+      showTopToast(msg, type);
+    } else {
+      const isError =
+        msg.toLowerCase().includes("lỗi") ||
+        msg.toLowerCase().includes("không thể") ||
+        msg.toLowerCase().includes("hợp lệ");
+      showTopToast(msg, isError ? "error" : "success");
+    }
   };
 
   // Xử lý thay đổi từng ô số
@@ -213,7 +221,10 @@ function VerifyEmailContent() {
       }
 
       setIsSuccess(true);
-      showToast("Xác thực email thành công! Đang chuyển đến trang tạo hồ sơ...");
+      showToast(
+        "Xác thực email thành công! Đang chuyển đến trang tạo hồ sơ...",
+        "success"
+      );
 
       // Tự động chuyển hướng sang trang tạo profile sau 1.2s
       const userName = searchParams.get("name") || "";
@@ -246,21 +257,21 @@ function VerifyEmailContent() {
         email: email.trim(),
       });
       setResendCooldown(60);
-      showToast(`Mã xác thực mới đã được gửi tới: ${email}`);
+      showToast(`Mã xác thực mới đã được gửi tới: ${email}`, "success");
     } catch (err: unknown) {
       setCanResend(true);
       const msg = getApiErrorMessage(
         err,
         "Không thể gửi lại mã xác thực. Vui lòng thử lại sau!"
       );
-      showToast(msg);
+      showToast(msg, "error");
     }
   };
 
   // Lưu email mới khi bấm Thay đổi
   const handleSaveEmail = async () => {
     if (!tempEmail || !tempEmail.includes("@")) {
-      showToast("Vui lòng nhập định dạng email hợp lệ!");
+      showToast("Vui lòng nhập định dạng email hợp lệ!", "warning");
       return;
     }
     const newEmail = tempEmail.trim();
@@ -275,14 +286,14 @@ function VerifyEmailContent() {
       await authApi.sendEmailVerificationCode({
         email: newEmail,
       });
-      showToast(`Đã gửi mã xác thực mới đến: ${newEmail}`);
+      showToast(`Đã gửi mã xác thực mới đến: ${newEmail}`, "success");
     } catch (err: unknown) {
       setCanResend(true);
       const msg = getApiErrorMessage(
         err,
         "Không thể gửi mã xác thực tới email mới."
       );
-      showToast(msg);
+      showToast(msg, "error");
     }
   };
 
@@ -513,14 +524,6 @@ function VerifyEmailContent() {
 
       {/* Nút chuyển đổi Dark/Light Mode nổi góc dưới */}
       <ThemeToggle />
-
-      {/* Toast thông báo nổi */}
-      {toastMessage && (
-        <div className="fixed bottom-6 left-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
     </div>
   );
 }

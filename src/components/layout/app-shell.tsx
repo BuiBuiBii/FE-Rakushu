@@ -169,7 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-[#2d3436] dark:text-slate-100">
         {children}
         <ThemeToggle />
-        <Toaster position="bottom-left" containerStyle={{ zIndex: 10000 }} />
+        <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
   }
@@ -189,7 +189,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {children}
-        <Toaster position="top-right" />
+        <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
   }
@@ -209,6 +209,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen w-full bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {children}
+        <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
       </div>
     );
   }
