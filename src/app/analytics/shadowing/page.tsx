@@ -146,7 +146,7 @@ export default function ShadowingAnalyticsPage() {
 
   return (
     <div className="w-full space-y-5 pb-12 pt-1 text-slate-900 dark:text-slate-100">
-      {/* KHỐI 1: HEADER & 4 THẺ CHỈ SỐ TỔNG KẾT */}
+      {/* KHỐI 1: HEADER & CÁC THẺ CHỈ SỐ TỔNG KẾT */}
       {data && (
         <ShadowingKpiStrip
           data={data}

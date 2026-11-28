@@ -360,155 +360,153 @@ export function ShadowingScoreTrendChart({
       </div>
 
       {/* BIỂU ĐỒ 2: PHÂN BỔ XẾP LOẠI KẾT QUẢ (4 CỘT) */}
-      <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
-        <div className="space-y-3.5">
-          {/* Header */}
-          <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800/80">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-500 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <Award className="w-4 h-4" />
+      <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col">
+        {/* Header */}
+        <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800/80 shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-500 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <Award className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
+              Phân bổ xếp loại
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Thống kê các cấp độ thành tích bài làm
+            </p>
+          </div>
+        </div>
+
+        {/* Donut Chart Visual */}
+        <div className="relative w-full h-[180px] sm:h-[195px] flex items-center justify-center shrink-0 my-1">
+          {gradeDistribution.totalCount === 0 ? (
+            <div className="text-center text-xs text-slate-400">Chưa có bài tập nào</div>
+          ) : (
+            <>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={gradeDistribution.chartData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={50}
+                    outerRadius={74}
+                    paddingAngle={3}
+                    dataKey="value"
+                    stroke="transparent"
+                    strokeWidth={1}
+                  >
+                    {gradeDistribution.chartData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <RechartsTooltip content={<CustomDonutTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
+
+              {/* Center metric */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight">
+                  {gradeDistribution.totalCount}
+                </span>
+                <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
+                  Bài tập
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Grade Items List (4 Tiers matching F3 getScoreTier - Kích thước mở rộng fit đều tràn xuống đáy) */}
+        <div className="flex-1 flex flex-col justify-between gap-2 sm:gap-2.5 pt-1 min-h-0">
+          {/* Tier 1: Đạt chuẩn (>= 80đ) */}
+          <div className="px-3.5 py-2.5 sm:py-3 rounded-xl bg-slate-50/80 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-3 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate">
+                  Đạt chuẩn (≥ 80đ)
+                </p>
+                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                  Pass · Chuẩn âm sắc &amp; cao độ
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
-                Phân bổ xếp loại
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Thống kê các cấp độ thành tích bài làm
+            <div className="text-right shrink-0">
+              <span className="text-xs sm:text-sm font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                {gradeDistribution.pass} bài
+              </span>
+              <p className="text-[10px] sm:text-[11px] text-slate-400 font-semibold tabular-nums">
+                {gradeDistribution.passPct}%
               </p>
             </div>
           </div>
 
-          {/* Donut Chart Visual */}
-          <div className="relative w-full h-[180px] sm:h-[195px] flex items-center justify-center">
-            {gradeDistribution.totalCount === 0 ? (
-              <div className="text-center text-xs text-slate-400">Chưa có bài tập nào</div>
-            ) : (
-              <>
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={gradeDistribution.chartData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={50}
-                      outerRadius={74}
-                      paddingAngle={3}
-                      dataKey="value"
-                      stroke="transparent"
-                      strokeWidth={1}
-                    >
-                      {gradeDistribution.chartData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <RechartsTooltip content={<CustomDonutTooltip />} />
-                  </PieChart>
-                </ResponsiveContainer>
-
-                {/* Center metric */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight">
-                    {gradeDistribution.totalCount}
-                  </span>
-                  <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
-                    Bài tập
-                  </span>
-                </div>
-              </>
-            )}
+          {/* Tier 2: Dưới 80đ (60 - 79đ) */}
+          <div className="px-3.5 py-2.5 sm:py-3 rounded-xl bg-slate-50/80 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-3 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate">
+                  Dưới 80đ (60 – 79đ)
+                </p>
+                <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium truncate">
+                  Khá · Cần luyện thêm ngữ điệu
+                </p>
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <span className="text-xs sm:text-sm font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
+                {gradeDistribution.tier60To79} bài
+              </span>
+              <p className="text-[10px] sm:text-[11px] text-slate-400 font-semibold tabular-nums">
+                {gradeDistribution.tier60To79Pct}%
+              </p>
+            </div>
           </div>
 
-          {/* Grade Items List (4 Tiers matching F3 getScoreTier - Gọn gàng, giảm kích thước theo yêu cầu) */}
-          <div className="space-y-1.5 pt-0.5">
-            {/* Tier 1: Đạt chuẩn (>= 80đ) */}
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b1017] border border-slate-200/70 dark:border-slate-800/70 flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                    Đạt chuẩn (≥ 80đ)
-                  </p>
-                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
-                    Pass · Chuẩn âm sắc &amp; cao độ
-                  </p>
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                  {gradeDistribution.pass} bài
-                </span>
-                <p className="text-[9.5px] text-slate-400 font-medium">
-                  {gradeDistribution.passPct}%
+          {/* Tier 3: Dưới 60đ (30 - 59đ) */}
+          <div className="px-3.5 py-2.5 sm:py-3 rounded-xl bg-slate-50/80 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-3 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate">
+                  Dưới 60đ (30 – 59đ)
+                </p>
+                <p className="text-[11px] text-orange-600 dark:text-orange-400 font-medium truncate">
+                  Trung bình · Lệch Mora / Nuốt âm
                 </p>
               </div>
             </div>
+            <div className="text-right shrink-0">
+              <span className="text-xs sm:text-sm font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">
+                {gradeDistribution.tier30To59} bài
+              </span>
+              <p className="text-[10px] sm:text-[11px] text-slate-400 font-semibold tabular-nums">
+                {gradeDistribution.tier30To59Pct}%
+              </p>
+            </div>
+          </div>
 
-            {/* Tier 2: Dưới 80đ (60 - 79đ) */}
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b1017] border border-slate-200/70 dark:border-slate-800/70 flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                    Dưới 80đ (60 – 79đ)
-                  </p>
-                  <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium truncate">
-                    Khá · Cần luyện thêm ngữ điệu
-                  </p>
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                <span className="text-xs font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
-                  {gradeDistribution.tier60To79} bài
-                </span>
-                <p className="text-[9.5px] text-slate-400 font-medium">
-                  {gradeDistribution.tier60To79Pct}%
+          {/* Tier 4: Dưới 30đ (< 30đ) */}
+          <div className="px-3.5 py-2.5 sm:py-3 rounded-xl bg-slate-50/80 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-3 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate">
+                  Dưới 30đ (&lt; 30đ)
+                </p>
+                <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium truncate">
+                  Cần cải thiện · Chưa đạt
                 </p>
               </div>
             </div>
-
-            {/* Tier 3: Dưới 60đ (30 - 59đ) */}
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b1017] border border-slate-200/70 dark:border-slate-800/70 flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                    Dưới 60đ (30 – 59đ)
-                  </p>
-                  <p className="text-[10px] text-orange-600 dark:text-orange-400 font-medium truncate">
-                    Trung bình · Lệch Mora / Nuốt âm
-                  </p>
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                <span className="text-xs font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">
-                  {gradeDistribution.tier30To59} bài
-                </span>
-                <p className="text-[9.5px] text-slate-400 font-medium">
-                  {gradeDistribution.tier30To59Pct}%
-                </p>
-              </div>
-            </div>
-
-            {/* Tier 4: Dưới 30đ (< 30đ) */}
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b1017] border border-slate-200/70 dark:border-slate-800/70 flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                    Dưới 30đ (&lt; 30đ)
-                  </p>
-                  <p className="text-[10px] text-rose-600 dark:text-rose-400 font-medium truncate">
-                    Cần cải thiện · Chưa đạt
-                  </p>
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                <span className="text-xs font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
-                  {gradeDistribution.under30} bài
-                </span>
-                <p className="text-[9.5px] text-slate-400 font-medium">
-                  {gradeDistribution.under30Pct}%
-                </p>
-              </div>
+            <div className="text-right shrink-0">
+              <span className="text-xs sm:text-sm font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
+                {gradeDistribution.under30} bài
+              </span>
+              <p className="text-[10px] sm:text-[11px] text-slate-400 font-semibold tabular-nums">
+                {gradeDistribution.under30Pct}%
+              </p>
             </div>
           </div>
         </div>

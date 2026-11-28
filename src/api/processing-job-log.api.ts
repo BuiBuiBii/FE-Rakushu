@@ -29,4 +29,32 @@ export const processingJobLogApi = {
     }
     return [];
   },
+
+  /**
+   * 2. POST /api/processing-job-logs/{id}/retry
+   * Chạy lại tác vụ xử lý bị lỗi từ đầu
+   */
+  retryJob: async (jobId: string): Promise<any> => {
+    try {
+      const response = await axiosClient.post(`/api/processing-job-logs/${jobId}/retry`);
+      return response.data;
+    } catch {
+      const response = await axiosClient.post(`/api/processing-jobs/${jobId}/retry`);
+      return response.data;
+    }
+  },
+
+  /**
+   * 3. POST /api/processing-job-logs/{id}/cancel
+   * Hủy tác vụ xử lý đang chạy / treo
+   */
+  cancelJob: async (jobId: string): Promise<any> => {
+    try {
+      const response = await axiosClient.post(`/api/processing-job-logs/${jobId}/cancel`);
+      return response.data;
+    } catch {
+      const response = await axiosClient.post(`/api/processing-jobs/${jobId}/cancel`);
+      return response.data;
+    }
+  },
 };

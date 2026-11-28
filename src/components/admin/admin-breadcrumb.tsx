@@ -51,7 +51,7 @@ export function AdminBreadcrumb({ items, rightSlot }: AdminBreadcrumbProps) {
                   {item.label}
                 </Link>
               ) : (
-                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                <span className="font-bold text-[#5B8267] dark:text-[#b5dec0] truncate">
                   {item.label}
                 </span>
               )}
