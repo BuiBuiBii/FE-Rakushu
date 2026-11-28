@@ -24,7 +24,7 @@ import {
   Lock,
 } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
-import { srsApi } from "@/api/srs.api";
+import { srsApi, normalizeBankQuestionSourceType } from "@/api/srs.api";
 import { BankQuestionDto, UpdateBankQuestionPayload } from "@/types/srs-api";
 import { MeaningMediaContextDto } from "@/types/knowledge-meaning";
 import {
@@ -34,6 +34,7 @@ import {
 import { QuestionDeleteModal } from "@/components/curator/question-bank/question-delete-modal";
 import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
+import { QuestionSourceBadge } from "@/components/curator/question-bank/question-source-badge";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
@@ -396,6 +397,8 @@ export default function CuratorQuestionDetailPage() {
   const isDraft =
     question.status === "Draft" || String(question.status) === "1";
   const isArchived = !isDraft && question.isActive === false;
+  const isAiSource =
+    normalizeBankQuestionSourceType(question.sourceType, question.status) === "Ai";
 
   return (
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
@@ -436,7 +439,14 @@ export default function CuratorQuestionDetailPage() {
         </div>
 
         {/* Header Actions & Trạng thái 3-state (Draft | Published | Archived) */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {/* Nguồn tạo (AI / Curator) */}
+          <QuestionSourceBadge
+            sourceType={question.sourceType}
+            fallbackStatus={question.status}
+            size="md"
+          />
+
           {/* Trạng thái */}
           <span
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
@@ -573,10 +583,14 @@ export default function CuratorQuestionDetailPage() {
               <div className="border-b border-slate-100 dark:border-slate-800/80 pb-3 flex items-center justify-between">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-slate-50">
-                    Nội dung câu hỏi {isDraft && "(Do AI tạo ra - Bản nháp)"}
+                    Nội dung câu hỏi
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Kiểm tra, hoàn thiện các trường dữ liệu và phương án trả lời.
+                    {isAiSource && isDraft
+                      ? "Bản nháp do AI khởi tạo — kiểm tra, hoàn thiện câu hỏi và đáp án trước khi phê duyệt."
+                      : isAiSource
+                      ? "Câu hỏi khởi tạo bởi AI và đã qua giám tuyển — kiểm tra hoặc chỉnh sửa nếu cần."
+                      : "Kiểm tra, hoàn thiện các trường dữ liệu và phương án trả lời."}
                   </p>
                 </div>
                 <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">

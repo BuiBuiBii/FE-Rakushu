@@ -82,7 +82,7 @@ export function RichTextViewer({
   if (isHtml || sanitized) {
     return (
       <div
-        className={`rakushu-rich-text ${
+        className={`rakushu-rich-text [&_p]:my-1.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 ${
           compact ? "text-xs" : "text-xs sm:text-sm"
         } text-slate-700 dark:text-slate-200 leading-relaxed font-sans ${className}`}
         dangerouslySetInnerHTML={{ __html: sanitized }}

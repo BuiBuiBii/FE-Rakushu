@@ -37,6 +37,8 @@ function KnowledgeCoverageContent() {
 
   const [coverageData, setCoverageData] = useState<SrsCoverageStatisticsDto | null>(null);
   const [items, setItems] = useState<SrsItemDto[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(1);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isLoadingItems, setIsLoadingItems] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,10 +48,18 @@ function KnowledgeCoverageContent() {
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [debouncedSearch, setDebouncedSearch] = useState<string>("");
 
-  // Phân trang
+  // Phân trang (Server-side pagination)
   const [page, setPage] = useState<number>(1);
   const pageSize = 10;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   // Nạp dữ liệu thống kê ma trận từ backend
   const fetchCoverage = useCallback(async () => {
@@ -66,28 +76,32 @@ function KnowledgeCoverageContent() {
     }
   }, []);
 
-  // Nạp danh sách từ vựng chi tiết từ backend theo bộ lọc
+  // Nạp danh sách từ vựng chi tiết phân trang thực (server-side filtering & pagination)
   const fetchItems = useCallback(async () => {
     setIsLoadingItems(true);
     try {
-      const data = await srsApi.getSavedItems({
-        level: selectedLevel !== "ALL" ? selectedLevel : undefined,
+      const res = await srsApi.getSavedItemsPaged({
+        jlptLevel: selectedLevel !== "ALL" ? selectedLevel : undefined,
         knowledgeType: selectedType !== "ALL" ? selectedType : undefined,
         status: selectedStatus !== "ALL" ? selectedStatus : undefined,
-        search: searchTerm.trim() !== "" ? searchTerm.trim() : undefined,
+        search: debouncedSearch !== "" ? debouncedSearch : undefined,
         sortBy: "interval",
         sortOrder: "desc",
-        page: 1,
-        pageSize: 500,
+        page,
+        pageSize,
       });
-      setItems(data);
+      setItems(res.items);
+      setTotalCount(res.totalCount);
+      setTotalPages(Math.max(1, res.totalPages));
     } catch (err: any) {
       console.error("Lỗi tải danh sách từ vựng chi tiết:", err);
       setItems([]);
+      setTotalCount(0);
+      setTotalPages(1);
     } finally {
       setIsLoadingItems(false);
     }
-  }, [selectedLevel, selectedType, selectedStatus, searchTerm]);
+  }, [selectedLevel, selectedType, selectedStatus, debouncedSearch, page, pageSize]);
 
   useEffect(() => {
     fetchCoverage();
@@ -263,6 +277,9 @@ function KnowledgeCoverageContent() {
         searchTerm={searchTerm}
         page={page}
         pageSize={pageSize}
+        totalCount={totalCount}
+        totalPages={totalPages}
+        serverPaginated
         onPageChange={setPage}
         onLevelChange={(lvl) => {
           setSelectedLevel(lvl);

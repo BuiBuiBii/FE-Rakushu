@@ -20,6 +20,7 @@ import {
   Tooltip,
   LabelList,
 } from "recharts";
+import { AdminMaterialsAnalyticsDto } from "@/types/admin-dashboard";
 import { LearnerVideoItem } from "@/types/video-api";
 import { ContentCategoryResponse } from "@/types/content-category";
 import { SeriesResponse } from "@/types/series";
@@ -33,16 +34,17 @@ import { VideoPreviewModal } from "@/components/admin/materials/materials-video-
 import { cn } from "@/lib/utils";
 
 interface MaterialsChartsSectionProps {
+  materialsAnalytics?: AdminMaterialsAnalyticsDto | null;
   categoriesList: ContentCategoryResponse[];
   seriesList?: SeriesResponse[];
   videos: LearnerVideoItem[];
-  kpis: MacroResourceKpis | null;
+  kpis?: MacroResourceKpis | null;
   isLoading?: boolean;
 }
 
 export function MaterialsChartsSection({
+  materialsAnalytics,
   categoriesList,
-  seriesList = [],
   videos,
   kpis,
   isLoading = false,
@@ -72,13 +74,22 @@ export function MaterialsChartsSection({
   // DRILL-DOWN CLICK HANDLERS
   // -------------------------------------------------------------
   const handleSourceClick = (
-    sourceType: "Curated" | "UploadedByLearner",
+    sourceType: "Curated" | "UploadedByLearner" | "ImportedFromExternal",
     label: string,
     color: string
   ) => {
-    const matched = videos.filter(
-      (v) => normalizeSourceType(v.sourceType) === sourceType
-    );
+    const matched = videos.filter((v) => {
+      const normalized = normalizeSourceType(v.sourceType);
+      if (sourceType === "UploadedByLearner") {
+        // When external count is folded into learner card or clicked directly
+        const hasExternalCard =
+          (materialsAnalytics?.sourceBreakdown.externalImportedCount ?? 0) > 0;
+        return hasExternalCard
+          ? normalized === "UploadedByLearner"
+          : normalized === "UploadedByLearner" || normalized === "ImportedFromExternal";
+      }
+      return normalized === sourceType;
+    });
     setDrillDown({
       isOpen: true,
       title: `Nguồn học liệu: ${label}`,
@@ -144,8 +155,10 @@ export function MaterialsChartsSection({
       if (statusName === "Chờ duyệt phụ đề")
         return norm === "Pending" || norm === "Reviewing";
       if (statusName === "Đang chạy AI") return norm === "Processing";
-      if (statusName === "Gặp lỗi xử lý") return norm === "Failed";
+      if (statusName === "Gặp lỗi xử lý" || statusName === "Từ chối / Lỗi")
+        return norm === "Failed";
       if (statusName === "Bản nháp") return norm === "Draft";
+      if (statusName === "Đã lưu trữ") return norm === "Archived";
       return true;
     });
     setDrillDown({
@@ -158,16 +171,65 @@ export function MaterialsChartsSection({
     });
   };
 
+  const totalVideosCount = materialsAnalytics?.kpis.totalVideos ?? videos.length;
+
   // -------------------------------------------------------------
-  // CHART 1: NGUỒN GỐC KHO BÀI GIẢNG (RECHARTS BAR CHART - CỘT ĐÔI)
+  // CHART 1: NGUỒN GỐC KHO BÀI GIẢNG (100% SERVER-AGGREGATED)
   // -------------------------------------------------------------
   const sourceChartData = useMemo(() => {
-    const curated = kpis?.curatedCount ?? 23;
-    const learner = kpis?.learnerContributionCount ?? 6;
-    const total = curated + learner || 1;
+    if (materialsAnalytics?.sourceBreakdown) {
+      const sb = materialsAnalytics.sourceBreakdown;
+      const rows: Array<{
+        name: string;
+        fullName: string;
+        sourceType: "Curated" | "UploadedByLearner" | "ImportedFromExternal";
+        count: number;
+        percentage: number;
+        fill: string;
+        subtext: string;
+      }> = [
+        {
+          name: "Web biên soạn",
+          fullName: "Web biên soạn chuẩn",
+          sourceType: "Curated",
+          count: sb.curatedCount,
+          percentage: sb.curatedPercentage,
+          fill: "#5B8267",
+          subtext: "Đội ngũ chuyên môn tuyển chọn",
+        },
+        {
+          name: "Học viên",
+          fullName: "Học viên tự đóng góp",
+          sourceType: "UploadedByLearner",
+          count: sb.learnerUploadedCount,
+          percentage: sb.learnerUploadedPercentage,
+          fill: "#F59E0B",
+          subtext: "Học viên tải lên thực hành",
+        },
+      ];
+
+      if (sb.externalImportedCount > 0) {
+        rows.push({
+          name: "Import ngoài",
+          fullName: "Nhập từ nguồn ngoài",
+          sourceType: "ImportedFromExternal",
+          count: sb.externalImportedCount,
+          percentage: sb.externalImportedPercentage,
+          fill: "#E11D48",
+          subtext: "Video nhập từ YouTube / nguồn ngoài",
+        });
+      }
+
+      return rows;
+    }
+
+    const curated = kpis?.curatedCount ?? 0;
+    const learner = kpis?.learnerContributionCount ?? 0;
+    const total = curated + learner;
     const curatedPct =
-      kpis?.curatedPercentage ?? parseFloat(((curated / total) * 100).toFixed(1));
-    const learnerPct = parseFloat((100 - curatedPct).toFixed(1));
+      total > 0 ? parseFloat(((curated / total) * 100).toFixed(1)) : 0;
+    const learnerPct =
+      total > 0 ? parseFloat(((learner / total) * 100).toFixed(1)) : 0;
 
     return [
       {
@@ -176,7 +238,7 @@ export function MaterialsChartsSection({
         sourceType: "Curated" as const,
         count: curated,
         percentage: curatedPct,
-        fill: "#5B8267", // Xanh rêu gốc chuẩn thương hiệu
+        fill: "#5B8267",
         subtext: "Đội ngũ chuyên môn tuyển chọn",
       },
       {
@@ -185,19 +247,16 @@ export function MaterialsChartsSection({
         sourceType: "UploadedByLearner" as const,
         count: learner,
         percentage: learnerPct,
-        fill: "#F59E0B", // Vàng Hổ Phách - Tương phản và khác biệt hoàn toàn với màu rêu
+        fill: "#F59E0B",
         subtext: "Học viên tải lên thực hành",
       },
     ];
-  }, [kpis]);
+  }, [materialsAnalytics?.sourceBreakdown, kpis]);
 
   // -------------------------------------------------------------
-  // CHART 2: CƠ CẤU CHỦ ĐỀ BÀI HỌC (TOP 5 THỂ LOẠI - 5 MÀU PHÂN BIỆT RÕ RÀNG)
+  // CHART 2: CƠ CẤU CHỦ ĐỀ BÀI HỌC (TOP 5 THỂ LOẠI - SERVER-AGGREGATED)
   // -------------------------------------------------------------
   const categoryChartData = useMemo(() => {
-    const totalVideos = videos.length || 1;
-
-    // 5 màu sắc khác biệt hoàn toàn giúp nhận diện dễ dàng (Tím, Hồng, Vàng, Xanh ngọc, Cam đất - Không dùng xanh dương)
     const TOP5_CATEGORY_PALETTE = [
       "#8B5CF6", // Top 1: Tím Iris
       "#EC4899", // Top 2: Hồng Rose
@@ -206,6 +265,22 @@ export function MaterialsChartsSection({
       "#EA580C", // Top 5: Cam Đất Nung Terracotta
     ];
 
+    if (materialsAnalytics?.topCategories) {
+      return materialsAnalytics.topCategories.slice(0, 5).map((cat, idx) => ({
+        id: cat.categoryId,
+        shortName:
+          cat.categoryName.length > 22
+            ? `${cat.categoryName.slice(0, 20)}…`
+            : cat.categoryName,
+        fullName: cat.categoryName,
+        japaneseName: cat.japaneseName,
+        count: cat.videoCount,
+        percentage: cat.percentage,
+        color: TOP5_CATEGORY_PALETTE[idx % TOP5_CATEGORY_PALETTE.length],
+      }));
+    }
+
+    const totalVideos = videos.length || 1;
     const mapped = categoriesList.map((cat) => {
       const count = videos.filter((v) => {
         const idMatch =
@@ -219,8 +294,6 @@ export function MaterialsChartsSection({
       }).length;
 
       const percentage = parseFloat(((count / totalVideos) * 100).toFixed(1));
-
-      // Format short display label for horizontal axis
       const shortName =
         cat.name.length > 22 ? `${cat.name.slice(0, 20)}…` : cat.name;
 
@@ -231,66 +304,111 @@ export function MaterialsChartsSection({
         japaneseName: cat.japaneseName,
         count,
         percentage,
-        color: "#5B8267", // fallback
+        color: "#5B8267",
       };
     });
 
-    // Giảm xuống cơ bản Top 5 thể loại có số bài học cao nhất và gán 5 màu phân biệt rõ ràng
-    const top5 = mapped.sort((a, b) => b.count - a.count).slice(0, 5);
-
-    return top5.map((item, idx) => ({
-      ...item,
-      color: TOP5_CATEGORY_PALETTE[idx % TOP5_CATEGORY_PALETTE.length],
-    }));
-  }, [categoriesList, videos]);
+    return mapped
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5)
+      .map((item, idx) => ({
+        ...item,
+        color: TOP5_CATEGORY_PALETTE[idx % TOP5_CATEGORY_PALETTE.length],
+      }));
+  }, [materialsAnalytics?.topCategories, categoriesList, videos]);
 
   // -------------------------------------------------------------
-  // CHART 3: TIÊU HAO Ổ CỨNG CLOUD (RECHARTS MB STORAGE BAR CHART)
+  // CHART 3: TIÊU HAO Ổ CỨNG CLOUD (100% DỮ LIỆU THẬT TỪ material.media_assets)
   // -------------------------------------------------------------
   const storageBarData = useMemo(() => {
+    const sb = materialsAnalytics?.storageBreakdown;
+    const videoMb = sb?.videoMb ?? 0;
+    const videoPercent = sb?.videoPercentage ?? 0;
+    const videoFileCount = sb?.videoFileCount ?? 0;
+
+    const audioMb = sb?.audioMb ?? 0;
+    const audioPercent = sb?.audioPercentage ?? 0;
+    const audioFileCount = sb?.audioFileCount ?? 0;
+
+    const thumbMb = sb?.thumbnailMb ?? 0;
+    const thumbPercent = sb?.thumbnailPercentage ?? 0;
+    const thumbFileCount = sb?.thumbnailFileCount ?? 0;
+
     return [
       {
         name: "Video MP4",
         fullName: "Video MP4 gốc",
-        mb: 46.1,
-        percent: 70,
-        fileCount: videos.length || 29,
-        fill: "#EA580C", // Cam đất cháy / Terracotta ấm
+        mb: videoMb,
+        percent: videoPercent,
+        fileCount: videoFileCount,
+        fill: "#EA580C",
         icon: Video,
-        subtext: "29 tệp video",
+        subtext: `${videoFileCount} tệp video`,
       },
       {
         name: "Audio MP3",
         fullName: "Audio MP3 tách rời",
-        mb: 14.5,
-        percent: 22,
-        fileCount: kpis?.audioAssetCount ?? 14,
-        fill: "#64748B", // Xám đá kim loại Slate (Phân biệt hoàn toàn với Video)
+        mb: audioMb,
+        percent: audioPercent,
+        fileCount: audioFileCount,
+        fill: "#64748B",
         icon: Music,
-        subtext: "14 tệp audio",
+        subtext: `${audioFileCount} tệp audio`,
       },
       {
         name: "Thumbnail",
         fullName: "Thumbnail đại diện",
-        mb: 5.2,
-        percent: 8,
-        fileCount: videos.length || 29,
-        fill: "#F59E0B", // Vàng Hổ Phách Gold
+        mb: thumbMb,
+        percent: thumbPercent,
+        fileCount: thumbFileCount,
+        fill: "#F59E0B",
         icon: ImageIcon,
-        subtext: "29 ảnh bìa",
+        subtext: `${thumbFileCount} ảnh bìa`,
       },
     ];
-  }, [videos.length, kpis?.audioAssetCount]);
+  }, [materialsAnalytics?.storageBreakdown]);
 
   // -------------------------------------------------------------
-  // CHART 4: TIẾN ĐỘ DUYỆT & TRẠNG THÁI BÀI HỌC (RECHARTS PIE/DONUT CHART)
+  // CHART 4: TIẾN ĐỘ DUYỆT & TRẠNG THÁI BÀI HỌC (100% SERVER-AGGREGATED)
   // -------------------------------------------------------------
   const statusBreakdown = useMemo(() => {
+    if (materialsAnalytics?.statusBreakdown) {
+      const byStatus = new Map<string, number>();
+      materialsAnalytics.statusBreakdown.forEach((s) => {
+        byStatus.set(s.status.toLowerCase(), s.count);
+      });
+
+      const ready = byStatus.get("ready") ?? 0;
+      const pending =
+        (byStatus.get("pending") ?? 0) +
+        (byStatus.get("reviewing") ?? 0) +
+        (byStatus.get("moderating") ?? 0) +
+        (byStatus.get("importing") ?? 0);
+      const processing = byStatus.get("processing") ?? 0;
+      const draft = byStatus.get("draft") ?? 0;
+      const failed = (byStatus.get("rejected") ?? 0) + (byStatus.get("failed") ?? 0);
+      const archived = byStatus.get("archived") ?? 0;
+
+      const total = materialsAnalytics.kpis.totalVideos;
+      const denom = total || 1;
+
+      return {
+        total,
+        ready: { count: ready, pct: parseFloat(((ready / denom) * 100).toFixed(1)) },
+        pending: { count: pending, pct: parseFloat(((pending / denom) * 100).toFixed(1)) },
+        processing: { count: processing, pct: parseFloat(((processing / denom) * 100).toFixed(1)) },
+        draft: { count: draft, pct: parseFloat(((draft / denom) * 100).toFixed(1)) },
+        failed: { count: failed, pct: parseFloat(((failed / denom) * 100).toFixed(1)) },
+        archived: { count: archived, pct: parseFloat(((archived / denom) * 100).toFixed(1)) },
+      };
+    }
+
     let ready = 0;
     let pending = 0;
     let processing = 0;
     let draft = 0;
     let failed = 0;
+    let archived = 0;
 
     videos.forEach((v) => {
       const norm = normalizeVideoStatus(v.status);
@@ -299,6 +417,7 @@ export function MaterialsChartsSection({
       else if (norm === "Processing") processing++;
       else if (norm === "Draft") draft++;
       else if (norm === "Failed") failed++;
+      else if (norm === "Archived") archived++;
       else ready++;
     });
 
@@ -307,21 +426,13 @@ export function MaterialsChartsSection({
     return {
       total: videos.length,
       ready: { count: ready, pct: parseFloat(((ready / total) * 100).toFixed(1)) },
-      pending: {
-        count: pending,
-        pct: parseFloat(((pending / total) * 100).toFixed(1)),
-      },
-      processing: {
-        count: processing,
-        pct: parseFloat(((processing / total) * 100).toFixed(1)),
-      },
+      pending: { count: pending, pct: parseFloat(((pending / total) * 100).toFixed(1)) },
+      processing: { count: processing, pct: parseFloat(((processing / total) * 100).toFixed(1)) },
       draft: { count: draft, pct: parseFloat(((draft / total) * 100).toFixed(1)) },
-      failed: {
-        count: failed,
-        pct: parseFloat(((failed / total) * 100).toFixed(1)),
-      },
+      failed: { count: failed, pct: parseFloat(((failed / total) * 100).toFixed(1)) },
+      archived: { count: archived, pct: parseFloat(((archived / total) * 100).toFixed(1)) },
     };
-  }, [videos]);
+  }, [materialsAnalytics, videos]);
 
   const lifecycleChartData = useMemo(() => {
     return [
@@ -344,7 +455,7 @@ export function MaterialsChartsSection({
         color: "#F59E0B",
       },
       {
-        name: "Gặp lỗi xử lý",
+        name: "Từ chối / Lỗi",
         value: statusBreakdown.failed.count,
         percentage: statusBreakdown.failed.pct,
         color: "#F43F5E",
@@ -355,10 +466,32 @@ export function MaterialsChartsSection({
         percentage: statusBreakdown.draft.pct,
         color: "#94A3B8",
       },
+      {
+        name: "Đã lưu trữ",
+        value: statusBreakdown.archived.count,
+        percentage: statusBreakdown.archived.pct,
+        color: "#64748B",
+      },
     ].filter((item) => item.value > 0);
   }, [statusBreakdown]);
 
-  const displayStorageSize = kpis?.formattedStorageSize || "65.8 MB";
+  const displayStorageSize =
+    materialsAnalytics?.kpis.formattedStorageSize ??
+    kpis?.formattedStorageSize ??
+    "0 MB";
+  const displayAudioAssets =
+    materialsAnalytics?.kpis.audioAssetCount ?? kpis?.audioAssetCount ?? 0;
+  const displayVideoAndThumbAssets =
+    materialsAnalytics?.kpis.videoAndThumbnailCount ??
+    kpis?.videoAndThumbnailCount ??
+    0;
+  const hasAiJobLogs = materialsAnalytics
+    ? materialsAnalytics.kpis.hasJobLogs
+    : (kpis?.totalJobs ?? 0) > 0;
+  const displayAiAvgSeconds =
+    materialsAnalytics?.kpis.aiAvgProcessingSeconds ??
+    kpis?.avgProcessingSeconds ??
+    0;
 
   return (
     <>
@@ -508,10 +641,11 @@ export function MaterialsChartsSection({
 
           {/* Card Footer */}
           <div className="pt-3 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
-            <span>Tổng số {videos.length} bài học</span>
+            <span>Tổng số {totalVideosCount} bài học</span>
             <span className="font-medium text-slate-700 dark:text-slate-300">
-              {sourceChartData[0]?.count ?? 23} bài Web ·{" "}
-              {sourceChartData[1]?.count ?? 6} bài Học viên
+              {sourceChartData[0]?.count ?? 0} bài Web ·{" "}
+              {sourceChartData[1]?.count ?? 0} bài Học viên
+              {sourceChartData[2] ? ` · ${sourceChartData[2].count} Import` : ""}
             </span>
           </div>
         </div>
@@ -631,11 +765,11 @@ export function MaterialsChartsSection({
             <span>Hiển thị Top 5 thể loại bài học phổ biến</span>
             {categoriesList.length > 5 ? (
               <span className="text-slate-600 dark:text-slate-300 font-medium">
-                Toàn hệ thống: {categoriesList.length} Thể loại ({videos.length} video)
+                Toàn hệ thống: {categoriesList.length} Thể loại ({totalVideosCount} video)
               </span>
             ) : (
               <span className="text-slate-600 dark:text-slate-300 font-medium">
-                Tổng cộng {videos.length} video
+                Tổng cộng {totalVideosCount} video
               </span>
             )}
           </div>
@@ -787,8 +921,8 @@ export function MaterialsChartsSection({
           {/* Card Footer */}
           <div className="pt-3 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>
-              Gồm {kpis?.audioAssetCount ?? 14} tệp âm thanh ·{" "}
-              {kpis?.videoAndThumbnailCount ?? 58} tệp video &amp; thumbnail
+              Gồm {displayAudioAssets} tệp âm thanh ·{" "}
+              {displayVideoAndThumbAssets} tệp video &amp; thumbnail
             </span>
             <span className="text-slate-600 dark:text-slate-300 font-medium">
               Tổng: {displayStorageSize}
@@ -928,7 +1062,9 @@ export function MaterialsChartsSection({
           {/* Card Footer */}
           <div className="pt-3 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>
-              Thời gian xử lý trung bình: ~{kpis?.avgProcessingSeconds ?? 18}s / mỗi video
+              {hasAiJobLogs
+                ? `Thời gian xử lý trung bình: ~${displayAiAvgSeconds}s / mỗi video`
+                : "Chưa ghi nhận nhật ký AI xử lý video"}
             </span>
             <span className="text-slate-600 dark:text-slate-300 font-medium">
               {statusBreakdown.pending.count} bài chờ duyệt phụ đề

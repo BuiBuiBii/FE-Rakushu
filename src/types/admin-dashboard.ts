@@ -140,3 +140,70 @@ export interface AdminDashboardDto {
   subscriptionsAndQuota: SubscriptionQuotaAnalyticsDto;
   contentAndStorage: ContentAndStorageAnalyticsDto;
 }
+
+// ==========================================
+// DTO THỐNG KÊ HỌC LIỆU ADMIN: GET /api/analytics/admin/materials
+// ==========================================
+export interface AdminMaterialsKpiDto {
+  totalVideos: number;
+  activeVideoCount: number;
+  totalDurationSeconds: number;
+  totalHours: number;
+  totalMinutes: number;
+  recentAddedCount: number;
+  recentDaysWindow: number;
+  avgDurationSeconds: number;
+  formattedAvgDuration: string;
+  totalStorageBytes: number;
+  formattedStorageSize: string;
+  audioAssetCount: number;
+  videoAndThumbnailCount: number;
+  aiAvgProcessingSeconds: number;
+  aiSuccessRate: number;
+  aiTotalJobs: number;
+  aiSuccessfulJobs: number;
+  hasJobLogs: boolean;
+}
+
+export interface AdminMaterialsSourceBreakdownDto {
+  curatedCount: number;
+  curatedPercentage: number;
+  learnerUploadedCount: number;
+  learnerUploadedPercentage: number;
+  externalImportedCount: number;
+  externalImportedPercentage: number;
+}
+
+export interface AdminMaterialsCategoryMetricDto {
+  categoryId: string;
+  categoryName: string;
+  japaneseName: string;
+  videoCount: number;
+  percentage: number;
+}
+
+export interface AdminMaterialsStorageBreakdownDto {
+  videoMb: number;
+  videoPercentage: number;
+  videoFileCount: number;
+  audioMb: number;
+  audioPercentage: number;
+  audioFileCount: number;
+  thumbnailMb: number;
+  thumbnailPercentage: number;
+  thumbnailFileCount: number;
+}
+
+export interface AdminMaterialsStatusMetricDto {
+  status: string;
+  count: number;
+  percentage: number;
+}
+
+export interface AdminMaterialsAnalyticsDto {
+  kpis: AdminMaterialsKpiDto;
+  sourceBreakdown: AdminMaterialsSourceBreakdownDto;
+  topCategories: AdminMaterialsCategoryMetricDto[];
+  storageBreakdown: AdminMaterialsStorageBreakdownDto;
+  statusBreakdown: AdminMaterialsStatusMetricDto[];
+}

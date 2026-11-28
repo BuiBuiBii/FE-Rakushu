@@ -162,7 +162,10 @@ export function KnowledgeItemsShowcaseCard({
         ) : (
           top5Items.map((item, idx) => {
             const intervalDays = item.intervalDays ?? 0;
-            const isMastered = intervalDays >= 21;
+            const isMastered =
+              typeof item.isMastered === "boolean"
+                ? item.isMastered
+                : intervalDays >= 21;
             const typeLabel = item.knowledgeType
               ? TYPE_NAMES[item.knowledgeType as KnowledgeUnitType] || item.knowledgeType
               : "Kiến thức";

@@ -5,11 +5,11 @@ import { AlertCircle } from "lucide-react";
 import { MaterialsHeader } from "@/components/admin/materials/materials-header";
 import { MaterialsKpiRow } from "@/components/admin/materials/materials-kpi-row";
 import { MaterialsChartsSection } from "@/components/admin/materials/materials-charts-section";
-import { videoApi, seriesApi, contentCategoryApi, processingJobLogApi } from "@/api";
+import { videoApi, contentCategoryApi } from "@/api";
+import { adminAnalyticsApi } from "@/api/admin-analytics.api";
+import { AdminMaterialsAnalyticsDto } from "@/types/admin-dashboard";
 import { LearnerVideoItem } from "@/types/video-api";
-import { SeriesResponse } from "@/types/series";
 import { ContentCategoryResponse } from "@/types/content-category";
-import { ProcessingJobLogDetail } from "@/types/processing-job-log";
 import {
   computeMacroResourceKpis,
   MacroResourceKpis,
@@ -20,28 +20,38 @@ export default function AdminMaterialsPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Raw data from backend APIs
-  const [videos, setVideos] = useState<LearnerVideoItem[]>([]);
-  const [seriesList, setSeriesList] = useState<SeriesResponse[]>([]);
-  const [categoriesList, setCategoriesList] = useState<ContentCategoryResponse[]>([]);
-  const [jobLogs, setJobLogs] = useState<ProcessingJobLogDetail[]>([]);
+  // Server-aggregated analytics (primary source of truth)
+  const [materialsAnalytics, setMaterialsAnalytics] =
+    useState<AdminMaterialsAnalyticsDto | null>(null);
 
-  // Fetch all 4 data sources in parallel
+  // Video & category lists kept for interactive chart drill-down modal & preview
+  const [videos, setVideos] = useState<LearnerVideoItem[]>([]);
+  const [categoriesList, setCategoriesList] = useState<ContentCategoryResponse[]>([]);
+
   const fetchAllMaterialsData = useCallback(async (showToast = false) => {
-    if (!videos.length && !seriesList.length) {
+    if (!materialsAnalytics && !videos.length) {
       setIsLoading(true);
     }
     setError(null);
 
     try {
-      const [videosRes, seriesRes, categoriesRes, logsRes] = await Promise.allSettled([
+      const [analyticsRes, videosRes, categoriesRes] = await Promise.allSettled([
+        adminAnalyticsApi.getMaterialsAnalytics(7),
         videoApi.getAllVideos({ pageSize: 100 }),
-        seriesApi.getAll({ pageSize: 50 }),
         contentCategoryApi.getAll(),
-        processingJobLogApi.getProcessingJobLogs({ targetType: "Video" }),
       ]);
 
-      // 1. Process Videos
+      // 1. Primary server-aggregated Admin Materials Analytics
+      if (analyticsRes.status === "fulfilled" && analyticsRes.value) {
+        setMaterialsAnalytics(analyticsRes.value);
+      } else {
+        console.warn(
+          "Could not fetch admin materials analytics:",
+          analyticsRes.status === "rejected" ? analyticsRes.reason : "empty response"
+        );
+      }
+
+      // 2. Videos (for drill-down modal & preview)
       if (videosRes.status === "fulfilled") {
         const vData: any = videosRes.value;
         if (Array.isArray(vData?.items)) {
@@ -57,23 +67,7 @@ export default function AdminMaterialsPage() {
         console.warn("Could not fetch videos:", videosRes.reason);
       }
 
-      // 2. Process Series
-      if (seriesRes.status === "fulfilled") {
-        const sData: any = seriesRes.value;
-        if (Array.isArray(sData)) {
-          setSeriesList(sData);
-        } else if (Array.isArray(sData?.items)) {
-          setSeriesList(sData.items);
-        } else if (Array.isArray(sData?.data)) {
-          setSeriesList(sData.data);
-        } else {
-          setSeriesList([]);
-        }
-      } else {
-        console.warn("Could not fetch series:", seriesRes.reason);
-      }
-
-      // 3. Process Content Categories
+      // 3. Content Categories (for total categories metadata)
       if (categoriesRes.status === "fulfilled") {
         const cData: any = categoriesRes.value;
         if (Array.isArray(cData)) {
@@ -89,22 +83,6 @@ export default function AdminMaterialsPage() {
         console.warn("Could not fetch categories:", categoriesRes.reason);
       }
 
-      // 4. Process Processing Job Logs
-      if (logsRes.status === "fulfilled") {
-        const lData: any = logsRes.value;
-        if (Array.isArray(lData)) {
-          setJobLogs(lData);
-        } else if (Array.isArray(lData?.items)) {
-          setJobLogs(lData.items);
-        } else if (Array.isArray(lData?.data)) {
-          setJobLogs(lData.data);
-        } else {
-          setJobLogs([]);
-        }
-      } else {
-        console.warn("Could not fetch processing logs:", logsRes.reason);
-      }
-
       if (showToast) {
         toast.success("Đã làm mới dữ liệu học liệu toàn sàn.");
       }
@@ -114,16 +92,17 @@ export default function AdminMaterialsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [videos.length, seriesList.length]);
+  }, [materialsAnalytics, videos.length]);
 
   useEffect(() => {
     fetchAllMaterialsData();
   }, [fetchAllMaterialsData]);
 
-  // Compute macro KPIs from current real data
-  const kpis: MacroResourceKpis = useMemo(() => {
-    return computeMacroResourceKpis(videos, jobLogs);
-  }, [videos, jobLogs]);
+  // Fallback KPIs only when dedicated backend endpoint is unreachable
+  const fallbackKpis: MacroResourceKpis | null = useMemo(() => {
+    if (materialsAnalytics) return null;
+    return computeMacroResourceKpis(videos, []);
+  }, [materialsAnalytics, videos]);
 
   return (
     <div className="space-y-6 pb-12 animate-fadeIn max-w-[1400px] mx-auto">
@@ -147,15 +126,19 @@ export default function AdminMaterialsPage() {
         </div>
       )}
 
-      {/* HÀNG 1: HÀNG 4 THẺ KPI TÀI NGUYÊN & DUNG LƯỢNG HỌC LIỆU (GIỮ NGUYÊN) */}
-      <MaterialsKpiRow kpis={kpis} isLoading={isLoading} />
+      {/* HÀNG 1: HÀNG 4 THẺ KPI TÀI NGUYÊN & DUNG LƯỢNG HỌC LIỆU */}
+      <MaterialsKpiRow
+        analyticsKpis={materialsAnalytics?.kpis ?? null}
+        kpis={fallbackKpis}
+        isLoading={isLoading}
+      />
 
       {/* HÀNG 2 & 3: LƯỚI 4 KHỐI BIỂU ĐỒ THỐNG KÊ (GRID 2x2 CÂN ĐỐI) */}
       <MaterialsChartsSection
+        materialsAnalytics={materialsAnalytics}
         categoriesList={categoriesList}
-        seriesList={seriesList}
         videos={videos}
-        kpis={kpis}
+        kpis={fallbackKpis}
         isLoading={isLoading}
       />
     </div>

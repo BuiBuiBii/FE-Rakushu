@@ -25,6 +25,7 @@ import {
   Layers,
 } from "lucide-react";
 import {
+  ScoreGradeDistribution,
   ShadowingAnalyticsPeriod,
   ShadowingHistoryItem,
   ShadowingScoreTrendPoint,
@@ -34,6 +35,7 @@ import { cn } from "@/lib/utils";
 interface ShadowingScoreTrendChartProps {
   scoreTrend: ShadowingScoreTrendPoint[];
   history: ShadowingHistoryItem[];
+  gradeDistribution?: ScoreGradeDistribution | null;
   selectedPeriod: ShadowingAnalyticsPeriod;
   onPeriodChange: (period: ShadowingAnalyticsPeriod) => void;
 }
@@ -56,6 +58,7 @@ const GRADE_COLORS = {
 export function ShadowingScoreTrendChart({
   scoreTrend,
   history,
+  gradeDistribution: serverGradeDistribution,
   selectedPeriod,
   onPeriodChange,
 }: ShadowingScoreTrendChartProps) {
@@ -73,34 +76,41 @@ export function ShadowingScoreTrendChart({
     }));
   };
 
-  // Compute 4-tier grade distribution matching F3 scoring tiers:
-  // >= 80: Đạt chuẩn (Pass) | 60 - 79: Dưới 80 | 30 - 59: Dưới 60 | < 30: Dưới 30
+  // Prefer server-computed 4-tier gradeDistribution from Backend; fallback to history loop only if absent
   const gradeDistribution = useMemo(() => {
     let pass = 0;
     let tier60To79 = 0;
     let tier30To59 = 0;
     let under30 = 0;
 
-    history.forEach((item) => {
-      if (item.overallScore >= 80) {
-        pass += 1;
-      } else if (item.overallScore >= 60) {
-        tier60To79 += 1;
-      } else if (item.overallScore >= 30) {
-        tier30To59 += 1;
-      } else {
-        under30 += 1;
-      }
-    });
+    if (serverGradeDistribution) {
+      pass = serverGradeDistribution.pass ?? 0;
+      tier60To79 = serverGradeDistribution.tier60To79 ?? 0;
+      tier30To59 = serverGradeDistribution.tier30To59 ?? 0;
+      under30 = serverGradeDistribution.under30 ?? 0;
+    } else {
+      history.forEach((item) => {
+        if (item.overallScore >= 80) {
+          pass += 1;
+        } else if (item.overallScore >= 60) {
+          tier60To79 += 1;
+        } else if (item.overallScore >= 30) {
+          tier30To59 += 1;
+        } else {
+          under30 += 1;
+        }
+      });
+    }
 
-    const total = history.length || 1;
+    const totalCount = pass + tier60To79 + tier30To59 + under30;
+    const total = totalCount || 1;
 
     return {
       pass,
       tier60To79,
       tier30To59,
       under30,
-      totalCount: history.length,
+      totalCount,
       passPct: Number(((pass / total) * 100).toFixed(1)),
       tier60To79Pct: Number(((tier60To79 / total) * 100).toFixed(1)),
       tier30To59Pct: Number(((tier30To59 / total) * 100).toFixed(1)),
@@ -112,7 +122,7 @@ export function ShadowingScoreTrendChart({
         { name: "Dưới 30đ (< 30đ)", value: under30, color: GRADE_COLORS.under30 },
       ].filter((item) => item.value > 0),
     };
-  }, [history]);
+  }, [serverGradeDistribution, history]);
 
   // Custom Tooltip for Line Chart
   const CustomLineTooltip = ({ active, payload, label }: any) => {

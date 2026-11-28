@@ -445,7 +445,9 @@ export default function CuratorVideosPage() {
     if (videoSummary) {
       return {
         total: videoSummary.totalVideos,
-        pending: videoSummary.pendingCount + videoSummary.reviewingCount,
+        pending:
+          videoSummary.pendingReviewTotal ??
+          videoSummary.pendingCount + videoSummary.reviewingCount,
         processing: videoSummary.processingCount,
         completed: videoSummary.readyCount,
         rejected: videoSummary.rejectedCount,

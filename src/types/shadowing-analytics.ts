@@ -15,6 +15,7 @@ export interface ShadowingHistoryItem {
   pitchScore: number;
   overallScore: number;
   assessmentType: "Automated" | "CuratorReevaluation" | string;
+  assessmentTier?: "PASSED" | "NEEDS_WORK" | string;
 }
 
 export interface ShadowingScoreTrendPoint {
@@ -39,6 +40,7 @@ export interface ShadowingAnalyticsDetailResponse {
   averageOverallScore: number;
   scoreTrend: ShadowingScoreTrendPoint[];
   history: ShadowingHistoryItem[];
+  gradeDistribution?: ScoreGradeDistribution | null;
 }
 
 export type ShadowingAnalyticsPeriod = "7d" | "30d" | "90d" | "all";

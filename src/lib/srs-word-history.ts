@@ -2,7 +2,7 @@ import { SavedSrsWord } from "@/types/srs";
 import { SavedItemScheduleDto } from "@/types/srs-api";
 import { estimateRetentionScore } from "@/lib/sm2-engine";
 
-export type WordHistorySource = "quiz" | "flashcard" | "saved";
+export type WordHistorySource = "quiz" | "flashcard" | "immersion" | "saved";
 
 export interface SrsWordHistoryEvent {
   id: string;
@@ -10,7 +10,7 @@ export interface SrsWordHistoryEvent {
   wordText?: string;
   source: WordHistorySource;
   timestamp: string; // ISO string or readable date
-  actionLabel: string; // VD: "Làm đúng câu hỏi Quiz", "Đánh giá Quên trên Flashcard"
+  actionLabel: string; // VD: "Làm đúng câu hỏi Quiz", "Dời lịch ôn từ video"
   detailNote: string; // Giải thích cụ thể vì sao tăng/giảm, hoặc câu hỏi/video liên quan
   prevRetention: number;
   newRetention: number;
@@ -24,6 +24,14 @@ export interface SrsWordHistoryEvent {
   easinessFactor?: number;
   repetitions?: number;
   lapses?: number;
+  // Passive immersion defer metadata (when source === "immersion")
+  adjustmentType?: string;
+  bonusDays?: number;
+  previousDueAt?: string;
+  newDueAt?: string;
+  boostNumber?: number;
+  maxBoosts?: number;
+  encounterCountInWindow?: number;
 }
 
 const WORD_HISTORY_STORAGE_KEY = "srs_word_history_logs_v1";
@@ -160,8 +168,8 @@ export function buildTimelineFromBackendSchedule(
     const deltaInterval = h.intervalDays - prevIntervalDays;
     const intervalChangeStr =
       i === 0
-        ? `Giãn cách: ${h.intervalDays} ngày`
-        : `Giãn cách: ${prevIntervalDays}d → ${h.intervalDays}d (${deltaInterval >= 0 ? "+" : ""}${deltaInterval}d)`;
+        ? `Ôn lại sau: ${h.intervalDays} ngày`
+        : `Ôn lại sau: ${prevIntervalDays}d → ${h.intervalDays}d (${deltaInterval >= 0 ? "+" : ""}${deltaInterval}d)`;
 
     const qText =
       h.quality >= 5
@@ -199,8 +207,39 @@ export function buildTimelineFromBackendSchedule(
     prevIntervalDays = h.intervalDays;
   }
 
-  // Sắp xếp mới nhất lên đầu danh sách lịch sử (đồ thị SVG phía UI sẽ reverse lại theo thứ tự thời gian)
-  const allEvents = [...chronologicalEvents.reverse()];
+  const maxBoosts = schedule.maxConsecutivePassiveBoosts ?? 2;
+  const boostEvents: SrsWordHistoryEvent[] = Array.isArray(schedule.boostHistory)
+    ? schedule.boostHistory.map((b) => ({
+        id: `boost-${b.id}`,
+        wordId: word.id,
+        wordText: word.word,
+        source: "immersion" as const,
+        timestamp: b.boostedAt,
+        actionLabel: "Dời lịch ôn từ video",
+        detailNote: `Nghe lặp lại ${b.encounterCountInWindow} lần trong video • Dời +${b.bonusDays} ngày`,
+        prevRetention: 0,
+        newRetention: 0,
+        deltaRetention: 0,
+        prevIntervalDays: 0,
+        newIntervalDays: 0,
+        isPositive: true,
+        adjustmentType: b.adjustmentType,
+        bonusDays: b.bonusDays,
+        previousDueAt: b.previousDueAt,
+        newDueAt: b.newDueAt,
+        boostNumber: b.boostNumber,
+        maxBoosts,
+        encounterCountInWindow: b.encounterCountInWindow,
+      }))
+    : [];
+
+  // Gộp chung các phiên ôn chủ động + các mốc dời lịch từ video, sắp xếp mới nhất lên đầu
+  const allEvents = [...chronologicalEvents, ...boostEvents].sort((a, b) => {
+    const timeDiff = new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+    if (timeDiff !== 0) return timeDiff;
+    return (b.reviewNumber ?? 0) - (a.reviewNumber ?? 0);
+  });
+
   return summarizeVariationEvents(allEvents);
 }
 

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { QuizSessionResult } from "@/types/srs";
 import { cn } from "@/lib/utils";
+import { clearLastCompletedQuizAttemptId } from "@/lib/srs-launch";
 import { AdaptiveFeedbackPanel } from "./adaptive-feedback-panel";
 import { QuizMediaViewer } from "./quiz-media-viewer";
 import { LearnerReportModal } from "@/components/watch/learner-report-modal";
@@ -616,6 +617,7 @@ export function QuizSummary({
                     ? `/srs?quiz_completed=true&due_reviewed=${result.dueReviewedCount ?? 0}&reviewed=${result.totalQuestions}&correct=${result.correctCount}&accuracy=${result.accuracyRate}&solidified=${result.solidifiedCount || 0}`
                     : "/srs"
                 }
+                onClick={() => clearLastCompletedQuizAttemptId()}
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs"
               >
                 <Brain className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -624,6 +626,7 @@ export function QuizSummary({
 
               <Link
                 href="/video_library"
+                onClick={() => clearLastCompletedQuizAttemptId()}
                 className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
               >
                 <Layers className="w-3.5 h-3.5" />

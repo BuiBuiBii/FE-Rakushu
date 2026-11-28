@@ -137,7 +137,7 @@ function getErrorSeverityClasses(errorRate: number): { text: string; bar: string
 
 export function HighErrorQuestionsSkeleton() {
   return (
-    <div className="w-full max-w-[1400px] mx-auto space-y-5 pb-12 pt-1 animate-pulse">
+    <div className="w-full space-y-5 pb-12 pt-1 animate-pulse">
       <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
         <div className="h-4 w-64 rounded bg-slate-200 dark:bg-slate-800" />
         <div className="h-8 w-56 rounded-xl bg-slate-200 dark:bg-slate-800" />
@@ -367,7 +367,7 @@ export function HighErrorQuestionsClient() {
   const rangeEnd = Math.min(totalCount, currentPage * pageSize);
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto space-y-5 pb-12 pt-1 text-slate-800 dark:text-slate-100 font-sans">
+    <div className="w-full space-y-5 pb-12 pt-1 text-slate-800 dark:text-slate-100 font-sans">
       {/* 1. HEADER: Breadcrumb chuẩn Curator + Bộ chọn thời gian + Làm mới */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
         <nav

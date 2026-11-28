@@ -148,6 +148,38 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "SHADOWING_SESSION_INVITATION_NOT_PENDING": "Lời mời này không còn ở trạng thái Chờ (đã được phản hồi hoặc hết hạn).",
   "SHADOWING_ATTEMPT.NOT_FOUND": "Không tìm thấy lượt luyện tập hiện tại.",
   "SHADOWING_ATTEMPT.NOT_YOUR_TURN": "Hiện chưa đến lượt đọc câu thoại của bạn.",
+
+  // Báo cáo sự cố & Kiểm định nội dung (ISSUE_DETAIL, REPORT, ISSUE_CATEGORY)
+  "ISSUE_DETAIL.NOT_FOUND": "Không tìm thấy phản ánh sự cố yêu cầu.",
+  "ISSUE_DETAIL.INVALID_USER_ID": "Thông tin người gửi báo cáo không hợp lệ.",
+  "ISSUE_DETAIL.INVALID_TARGET_ID": "Mã định danh nội dung cần báo cáo không hợp lệ.",
+  "ISSUE_DETAIL.EMPTY_CATEGORY": "Vui lòng chọn loại lỗi cần báo cáo.",
+  "ISSUE_DETAIL.ALREADY_REPORTED": "Bạn đã báo cáo lỗi này rồi và báo cáo đang chờ xử lý.",
+  "ISSUE_DETAIL.CANNOT_DELETE_UNDER_REVIEW": "Không thể rút lại báo cáo đang được thẩm định hoặc đã đóng.",
+  "ISSUE_DETAIL.INVALID_CHAR_RANGE": "Khoảng ký tự từ mới (OOV) được chọn không hợp lệ. Vui lòng chọn lại.",
+  "ISSUE_DETAIL.SHADOWING_ATTEMPT_NOT_ASSESSED": "Chỉ lượt Shadowing đã được chấm điểm mới có thể gửi yêu cầu Curator đánh giá lại.",
+  "ISSUE_DETAIL.SHADOWING_ALREADY_REEVALUATED": "Lượt Shadowing này đã được Curator đánh giá lại trước đó.",
+  "ISSUE_DETAIL.SHADOWING_NO_ASSESSED_LINES": "Không thể yêu cầu đánh giá lại vì lượt Shadowing này không có câu thoại nào đã thu âm.",
+  "ISSUE_DETAIL.SHADOWING_REEVALUATION_REQUEST_LIMIT_REACHED": "Bạn đã gửi yêu cầu Curator đánh giá lại cho lượt Shadowing này rồi.",
+  "ISSUE_CATEGORY.NOT_FOUND": "Không tìm thấy nhóm theo dõi báo cáo tương ứng.",
+  "ISSUE_CATEGORY.INVALID_TARGET_ID": "Mã định danh mục tiêu báo cáo không hợp lệ.",
+  "ISSUE_CATEGORY.EMPTY_CATEGORY": "Loại báo cáo không được để trống.",
+  "ISSUE_CATEGORY.INVALID_CHAR_RANGE": "Khoảng ký tự từ mới (OOV) không hợp lệ.",
+  "REPORT.NOT_FOUND": "Không tìm thấy vé báo cáo yêu cầu.",
+  "REPORT.INVALID_TARGET_ID": "Mã đối tượng báo cáo không hợp lệ.",
+  "REPORT.TARGET_NOT_FOUND": "Không tìm thấy nội dung tương ứng để báo cáo.",
+  "REPORT.EMPTY_CATEGORY": "Loại lỗi báo cáo không được để trống.",
+  "REPORT.INVALID_STATUS_TRANSITION": "Chuyển đổi trạng thái vé báo cáo không hợp lệ.",
+  "REPORT.ALREADY_RESOLVED": "Vé báo cáo này đã được đánh dấu khắc phục trước đó.",
+  "REPORT.ALREADY_DISMISSED": "Vé báo cáo này đã bị bác bỏ trước đó.",
+  "REPORT.EMPTY_CURATOR_NOTES": "Vui lòng nhập ghi chú giải trình của Curator trước khi hoàn tất.",
+  "REPORT.INVALID_CHAR_RANGE": "Khoảng ký tự từ mới (OOV) không hợp lệ.",
+  "REPORT.SHADOWING_REEVALUATION_REQUIRED": "Cần gửi bản đánh giá lại (CuratorReevaluation) trên Trang chấm lại Shadowing trước khi hoàn tất vé này.",
+  "REPORT.SHADOWING_ALREADY_REEVALUATED_CANNOT_DISMISS": "Lượt đọc này đã có kết quả thẩm định lại của Curator nên không thể bác bỏ báo cáo. Vui lòng chọn hoàn tất.",
+  "REPORT.WRONG_SPEAKER_ALREADY_UPDATED_CANNOT_DISMISS": "Nhân vật của câu thoại này đã được chỉnh sửa nên không thể bác bỏ báo cáo. Vui lòng chọn Tiếp thu & Đã sửa lỗi.",
+  "REPORT.BANK_QUESTION_ALREADY_UPDATED_CANNOT_DISMISS": "Nội dung câu hỏi đã được chỉnh sửa hoặc lưu trữ so với lúc báo cáo nên không thể bác bỏ. Vui lòng chọn Tiếp thu & Đã sửa lỗi.",
+  "REPORT.TRANSCRIPT_SEGMENT_ALREADY_UPDATED_CANNOT_DISMISS": "Nội dung câu thoại/phụ đề đã được chỉnh sửa so với lúc báo cáo nên không thể bác bỏ. Vui lòng chọn Tiếp thu & Đã sửa lỗi.",
+  "REPORT.LEARNING_UNIT_ALREADY_UPDATED_CANNOT_DISMISS": "Đơn vị từ vựng này đã được chỉnh sửa so với lúc báo cáo nên không thể bác bỏ. Vui lòng chọn Tiếp thu & Đã sửa lỗi.",
 };
 
 // 2. Bảng dịch các câu thông báo detail tiếng Anh chuẩn từ Backend sang tiếng Việt
@@ -244,6 +276,18 @@ const DETAIL_TRANSLATIONS: Record<string, string> = {
   "invitation already responded": "Bạn đã phản hồi lời mời này trước đó.",
   "you already host a session that is not completed yet. finish it before creating a new one":
     "Bạn đang làm chủ một phòng luyện tập chưa hoàn thành. Vui lòng hoàn thành hoặc hủy phòng đó trước khi tạo phòng mới.",
+
+  // Báo cáo sự cố & Kiểm định nội dung (thông báo tiếng Anh từ Backend)
+  "you have already reported an issue for this item that is currently pending review":
+    "Bạn đã báo cáo lỗi này rồi và báo cáo đang chờ xử lý.",
+  "cannot delete an issue report that is already under review or has been resolved":
+    "Không thể rút lại báo cáo đang được thẩm định hoặc đã đóng.",
+  "you have already submitted a curator re-evaluation request for this shadowing attempt":
+    "Bạn đã gửi yêu cầu Curator đánh giá lại cho lượt Shadowing này rồi.",
+  "this shadowing attempt has already been re-evaluated by a curator":
+    "Lượt Shadowing này đã được Curator đánh giá lại trước đó.",
+  "only assessed shadowing attempts can be requested for curator re-evaluation":
+    "Chỉ lượt Shadowing đã được chấm điểm mới có thể gửi yêu cầu Curator đánh giá lại.",
 };
 
 // 3. Các title chung chung của RFC 7807 cần bỏ qua để ưu tiên thông điệp cụ thể

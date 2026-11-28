@@ -92,7 +92,7 @@ export function CuratorDashboardClient() {
   if (!data) return null;
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto space-y-6 pb-12 pt-1 text-slate-800 dark:text-slate-100 font-sans">
+    <div className="w-full space-y-6 pb-12 pt-1 text-slate-800 dark:text-slate-100 font-sans">
       {/* 1. HEADER: Breadcrumb chuẩn Curator + Bộ chọn khoảng thời gian + Nút làm mới */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
         <nav
