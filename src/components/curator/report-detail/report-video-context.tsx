@@ -98,6 +98,11 @@ export function ReportVideoContext({
 }: ReportVideoContextProps) {
   const liveV = report.videoContext;
   const snapV = report.reportedSnapshot;
+  const isFrozenAfter =
+    (report.status === "Resolved" || report.status === "Dismissed") &&
+    Boolean(report.resolvedSnapshot);
+  const afterColumnLabel = isFrozenAfter ? "Sau (Lúc chốt vé)" : "Sau (Hiện tại)";
+  const afterToggleLabel = isFrozenAfter ? "Lúc chốt vé" : "Hiện tại (Sau sửa)";
   const hasLiveV = Boolean(liveV);
   const hasSnapV = Boolean(
     snapV &&
@@ -457,7 +462,7 @@ export function ReportVideoContext({
                   : "text-slate-600 dark:text-slate-300 hover:text-[#2D3436] dark:hover:text-white"
               }`}
             >
-              Hiện tại (Sau sửa)
+              {afterToggleLabel}
             </button>
           </div>
         </div>
@@ -485,7 +490,7 @@ export function ReportVideoContext({
                   </div>
                   <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
-                      Sau (Hiện tại)
+                      {afterColumnLabel}
                     </span>
                     <div>
                       <SpeakerBadgeInline speaker={liveV} tone="after" />
@@ -525,7 +530,7 @@ export function ReportVideoContext({
                 </div>
                 <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
-                    Sau (Hiện tại)
+                    {afterColumnLabel}
                   </span>
                   <div className="font-mono font-bold text-[#233b2b] dark:text-[#d9ebe0]">
                     {liveStart.toFixed(2)}s → {liveEnd.toFixed(2)}s (
@@ -565,7 +570,7 @@ export function ReportVideoContext({
                 </div>
                 <div className="p-3.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
-                    Sau (Hiện tại)
+                    {afterColumnLabel}
                   </span>
                   <p className="font-japanese text-sm font-bold text-[#233b2b] dark:text-[#d9ebe0] leading-relaxed">
                     {liveJp
@@ -614,7 +619,7 @@ export function ReportVideoContext({
                   </div>
                   <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
-                      Sau (Hiện tại)
+                      {afterColumnLabel}
                     </span>
                     <p className="text-[#233b2b] dark:text-[#d9ebe0] leading-relaxed font-medium">
                       {liveVn || "(Trống)"}
@@ -656,7 +661,7 @@ export function ReportVideoContext({
                   </div>
                   <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
-                      Sau (Hiện tại)
+                      {afterColumnLabel}
                     </span>
                     <div className="font-japanese font-bold text-[#233b2b] dark:text-[#d9ebe0]">
                       {liveExpr || "—"}
@@ -738,7 +743,7 @@ export function ReportVideoContext({
                   <div className="p-3.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0]">
-                        Sau (Hiện tại)
+                        {afterColumnLabel}
                       </span>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#5B8267]/18 dark:bg-[#5B8267]/30 text-[#3d654a] dark:text-[#c7dccd]">
                         Đã bổ sung vào câu thoại
