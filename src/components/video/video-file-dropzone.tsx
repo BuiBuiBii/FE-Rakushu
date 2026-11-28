@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import { UploadCloud, FileVideo, X, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { showTopToast } from "@/lib/toast-helper";
 
 interface VideoFileDropzoneProps {
   selectedFile?: File | null;
@@ -66,7 +67,7 @@ export function VideoFileDropzone({
       });
 
       if (incoming.length === 0) {
-        alert("Vui lòng tải lên định dạng file video hoặc audio hợp lệ (MP4, MKV, WebM, MOV).");
+        showTopToast("Vui lòng tải lên định dạng file video hoặc audio hợp lệ (MP4, MKV, WebM, MOV).", "error");
         return;
       }
 

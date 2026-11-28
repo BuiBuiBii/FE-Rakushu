@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { LogoIcon } from "@/components/ui/logo";
 import { storageApi } from "@/api";
+import { showTopToast } from "@/lib/toast-helper";
 
 interface ImportVideoModalProps {
   isOpen: boolean;
@@ -195,7 +196,7 @@ export function ImportVideoModal({
       if (file.type.startsWith("video/") || /\.(mp4|mkv|mov|webm|avi)$/i.test(file.name)) {
         uploadVideoFile(file);
       } else {
-        alert("Vui lòng chọn định dạng video hợp lệ (MP4, MKV, MOV, WEBM).");
+        showTopToast("Vui lòng chọn định dạng video hợp lệ (MP4, MKV, MOV, WEBM).", "error");
       }
     }
   };
