@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { Users, CheckCircle2, UserPlus, ShieldCheck } from "lucide-react";
+import { Users, UserPlus, ShieldCheck } from "lucide-react";
+import { showTopToast } from "@/lib/toast-helper";
 import { AdminUserAccount, AccountFilterState, AccountStatus, UserItemResponse, ApiUserStatus } from "@/types/admin";
 import { INITIAL_ADMIN_ACCOUNTS, calculateAccountStats } from "@/services/admin-data";
 import { adminApi } from "@/api";
@@ -51,7 +52,6 @@ export default function AdminAccountStatusPage() {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [isEditRoleModalOpen, setIsEditRoleModalOpen] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Nạp danh sách người dùng thực tế từ Backend API
   const fetchUsers = async () => {
@@ -120,28 +120,16 @@ export default function AdminAccountStatusPage() {
         banned: "Đã khóa (Banned)",
       };
       const message = `Đã cập nhật trạng thái tài khoản "${targetUser?.name || userId}" thành "${statusLabels[newStatus]}"`;
-      setToastMessage(message);
+      showTopToast(message, "success");
     } catch (err: any) {
       console.error("Lỗi cập nhật trạng thái người dùng:", err);
       const errMsg = err?.response?.data?.message || err?.message || "Không thể cập nhật trạng thái tài khoản.";
-      setToastMessage(`Lỗi: ${errMsg}`);
-    } finally {
-      setTimeout(() => {
-        setToastMessage(null);
-      }, 4000);
+      showTopToast(`Lỗi: ${errMsg}`, "error");
     }
   };
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-2xl shadow-xl border border-slate-700/50 dark:border-slate-200 animate-fadeIn">
-          <CheckCircle2 className="w-5 h-5 text-[#a3c4ad] dark:text-[#5B8267] shrink-0" />
-          <p className="text-sm font-medium">{toastMessage}</p>
-        </div>
-      )}
-
       {/* Breadcrumb & Actions */}
       <AdminBreadcrumb
         items={[{ label: "Quản lý trạng thái tài khoản" }]}
@@ -196,8 +184,7 @@ export default function AdminAccountStatusPage() {
         onClose={() => setIsCreateModalOpen(false)}
         onSuccess={(msg) => {
           fetchUsers();
-          setToastMessage(msg);
-          setTimeout(() => setToastMessage(null), 4000);
+          showTopToast(msg, "success");
         }}
       />
 
@@ -207,8 +194,7 @@ export default function AdminAccountStatusPage() {
         onClose={() => setIsEditRoleModalOpen(false)}
         onSuccess={(msg) => {
           fetchUsers();
-          setToastMessage(msg);
-          setTimeout(() => setToastMessage(null), 4000);
+          showTopToast(msg, "success");
         }}
       />
     </div>

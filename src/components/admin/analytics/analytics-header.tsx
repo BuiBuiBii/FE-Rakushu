@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
+import { showTopToast } from "@/lib/toast-helper";
 
 interface AnalyticsHeaderProps {
   onExport?: () => void;
@@ -93,7 +94,7 @@ export function AnalyticsHeader({
             type="button"
             onClick={() => {
               if (onExport) onExport();
-              else alert("Đã xuất báo cáo số liệu doanh thu định dạng CSV.");
+              else showTopToast("Đã xuất báo cáo số liệu doanh thu định dạng CSV.", "success");
             }}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >

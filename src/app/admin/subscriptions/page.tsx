@@ -5,11 +5,11 @@ import {
   CreditCard,
   Plus,
   Search,
-  CheckCircle2,
   Loader2,
   Sparkles,
   Users,
 } from "lucide-react";
+import { showTopToast } from "@/lib/toast-helper";
 import {
   AdminSubscriptionTier,
   PackageDistributionItem,
@@ -114,7 +114,6 @@ export default function AdminSubscriptionsPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [selectedTierForEdit, setSelectedTierForEdit] = useState<AdminSubscriptionTier | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
   const [subscriptionsList, setSubscriptionsList] = useState<SubscriptionItem[]>([]);
@@ -339,8 +338,8 @@ export default function AdminSubscriptionsPage() {
   });
 
   const showToast = (message: string) => {
-    setToastMessage(message);
-    setTimeout(() => setToastMessage(null), 3500);
+    const isError = message.toLowerCase().startsWith("lỗi");
+    showTopToast(message, isError ? "error" : "success");
   };
 
   // Handlers
@@ -611,14 +610,6 @@ export default function AdminSubscriptionsPage() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-2xl shadow-xl border border-slate-700/50 dark:border-slate-200 animate-fadeIn">
-          <CheckCircle2 className="w-5 h-5 text-[#a3c4ad] dark:text-[#5B8267] shrink-0" />
-          <p className="text-sm font-medium">{toastMessage}</p>
-        </div>
-      )}
-
       {/* Breadcrumb & Primary Action */}
       <AdminBreadcrumb
         items={[{ label: "Gói đăng ký & Bảng giá" }]}

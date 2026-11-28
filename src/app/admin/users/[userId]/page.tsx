@@ -16,7 +16,6 @@ import {
   Monitor,
   Globe,
   Flame,
-  CheckCircle2,
   AlertTriangle,
   PlayCircle,
   Bot,
@@ -28,6 +27,7 @@ import {
   AlertOctagon,
   TrendingUp,
 } from "lucide-react";
+import { showTopToast } from "@/lib/toast-helper";
 import { AdminUserAccount, AdminUserAccountDetail, AccountStatus, UserRole, UserDetailResponse, ApiUserStatus } from "@/types/admin";
 import { INITIAL_ADMIN_ACCOUNTS, getAdminUserDetail } from "@/services/admin-data";
 import { adminApi } from "@/api";
@@ -60,7 +60,6 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
   const [userOverride, setUserOverride] = useState<Partial<AdminUserAccountDetail> | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [activePlans, setActivePlans] = useState<SubscriptionItem[]>([]);
   const [isLoadingPlan, setIsLoadingPlan] = useState<boolean>(true);
   const [selectedTab, setSelectedTab] =
@@ -263,13 +262,11 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
         suspended: "Tạm khóa / Vô hiệu hóa (Inactive)",
         banned: "Đã khóa (Banned)",
       };
-      setToastMessage(`Đã cập nhật trạng thái của "${userDetail.name}" thành "${statusLabels[newStatus]}"`);
+      showTopToast(`Đã cập nhật trạng thái của "${userDetail.name}" thành "${statusLabels[newStatus]}"`, "success");
     } catch (err: any) {
       console.error("Lỗi cập nhật trạng thái tài khoản:", err);
       const errMsg = err?.response?.data?.message || err?.message || "Không thể cập nhật trạng thái tài khoản.";
-      setToastMessage(`Lỗi: ${errMsg}`);
-    } finally {
-      setTimeout(() => setToastMessage(null), 3500);
+      showTopToast(`Lỗi: ${errMsg}`, "error");
     }
   };
 
@@ -359,14 +356,6 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
 
   return (
     <div className="space-y-6 pb-16 animate-fadeIn">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-2xl shadow-xl border border-slate-700/50 dark:border-slate-200 animate-fadeIn">
-          <CheckCircle2 className="w-5 h-5 text-[#a3c4ad] dark:text-[#5B8267] shrink-0" />
-          <p className="text-sm font-medium">{toastMessage}</p>
-        </div>
-      )}
-
       {/* Top Breadcrumb & Action */}
       <AdminBreadcrumb
         items={[
@@ -866,7 +855,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
 
                   <button
                     onClick={() => {
-                      alert(`Đã gửi email khôi phục quyền truy cập cho ${userDetail.email}`);
+                      showTopToast(`Đã gửi email khôi phục quyền truy cập cho ${userDetail.email}`, "success");
                     }}
                     className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
                   >
@@ -886,8 +875,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                           aiQueriesUsedToday: 0,
                         },
                       });
-                      setToastMessage(`Đã làm mới lượt hỏi AI hôm nay cho ${userDetail.name}`);
-                      setTimeout(() => setToastMessage(null), 3500);
+                      showTopToast(`Đã làm mới lượt hỏi AI hôm nay cho ${userDetail.name}`, "success");
                     }}
                     className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
                   >
