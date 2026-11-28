@@ -33,6 +33,7 @@ export * from "./system-configuration.api";
 export * from "./video-tracking.api";
 export * from "./processing-job-log.api";
 export * from "./curator-analytics.api";
+export * from "./finance-analytics.api";
 export * from "./admin-analytics.api";
 
 
