@@ -91,7 +91,7 @@ export default function AdminAccountStatusPage() {
   };
 
   // Save new status via API
-  const handleSaveStatus = async (userId: string, newStatus: AccountStatus, reason?: string) => {
+  const handleSaveStatus = async (userId: string, newStatus: AccountStatus) => {
     let apiStatus: ApiUserStatus = "Active";
     if (newStatus === "suspended") apiStatus = "Inactive";
     else if (newStatus === "banned") apiStatus = "Banned";
@@ -105,7 +105,7 @@ export default function AdminAccountStatusPage() {
             return {
               ...acc,
               status: newStatus,
-              statusReason: newStatus === "active" ? undefined : reason,
+              statusReason: undefined,
               statusUpdatedAt: new Date().toISOString().split("T")[0],
             };
           }

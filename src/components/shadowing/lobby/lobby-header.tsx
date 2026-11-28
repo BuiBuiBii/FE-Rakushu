@@ -8,8 +8,6 @@ import {
   Users,
   FolderHeart,
   Plus,
-  RefreshCw,
-  ArrowRight,
   Bell,
   Clock,
   Check,
@@ -28,9 +26,6 @@ interface LobbyHeaderProps {
   onFilterChange: (filter: LobbySessionFilter) => void;
   publicCount: number;
   myCount: number;
-  onRefresh: () => void;
-  isRefreshing?: boolean;
-  onQuickEnter: (sessionId: string) => void;
   invitations: ShadowingSessionInvitationDto[];
   isLoadingInvites: boolean;
   onAcceptInvitation: (invitationId: string, sessionId: string) => void;
@@ -43,23 +38,14 @@ export function LobbyHeader({
   onFilterChange,
   publicCount,
   myCount,
-  onRefresh,
-  isRefreshing = false,
-  onQuickEnter,
   invitations,
   isLoadingInvites,
   onAcceptInvitation,
   onDeclineInvitation,
   processingInviteId,
 }: LobbyHeaderProps) {
-  const [quickCode, setQuickCode] = useState("");
   const [isBellOpen, setIsBellOpen] = useState(false);
   const bellWrapperRef = useRef<HTMLDivElement>(null);
-
-  const handleQuickSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onQuickEnter(quickCode.trim());
-  };
 
   useEffect(() => {
     if (!isBellOpen) return;
@@ -132,26 +118,8 @@ export function LobbyHeader({
         </span>
       </nav>
 
-      {/* Right: Find Room Code, Filter (Public/Mine), Refresh, Create Room, Invitation Notification Bell */}
+      {/* Right: Filter (Public/Mine), Create Room, Invitation Notification Bell */}
       <div className="flex flex-wrap items-center gap-2.5">
-        {/* Quick Room Code Form */}
-        <form onSubmit={handleQuickSubmit} className="flex items-center gap-1.5">
-          <input
-            type="text"
-            value={quickCode}
-            onChange={(e) => setQuickCode(e.target.value)}
-            placeholder="Nhập mã phòng..."
-            className="px-3 py-1.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267] focus:border-transparent transition-all w-36 sm:w-44"
-          />
-          <button
-            type="submit"
-            className="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#5B8267] hover:bg-[#476952] transition-all inline-flex items-center gap-1 shadow-2xs shrink-0"
-          >
-            <span>Vào</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </form>
-
         {/* Filter Control: Phòng công khai (Mặc định) | Phòng của tôi */}
         <div
           role="group"
@@ -206,19 +174,6 @@ export function LobbyHeader({
             </span>
           </button>
         </div>
-
-        {/* Refresh Button */}
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={isRefreshing}
-          className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all inline-flex items-center justify-center shrink-0"
-          title="Làm mới danh sách"
-        >
-          <RefreshCw
-            className={cn("w-4 h-4", isRefreshing && "animate-spin text-[#5B8267]")}
-          />
-        </button>
 
         {/* Create Room Button */}
         <Link
