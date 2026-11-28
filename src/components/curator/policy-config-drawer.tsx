@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import type { ProcessingPolicy, ContentCategory, AsrModelType, PolicyKnowledgeMapping } from "@/types/curator";
+import { showTopToast } from "@/lib/toast-helper";
 
 interface PolicyConfigDrawerProps {
   policy: ProcessingPolicy | null;
@@ -261,7 +262,7 @@ export const PolicyConfigDrawer: React.FC<PolicyConfigDrawerProps> = ({
 
   const handleSave = () => {
     if (!name.trim()) {
-      alert("Tên chính sách không được để trống.");
+      showTopToast("Tên chính sách không được để trống.", "error");
       return;
     }
     const updated: ProcessingPolicy = {

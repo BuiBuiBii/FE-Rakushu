@@ -34,6 +34,7 @@ import {
   Eye,
 } from "lucide-react";
 import { seriesApi, videoApi, storageApi } from "@/api";
+import { showTopToast } from "@/lib/toast-helper";
 import {
   SeriesResponse,
   UpdateSeriesRequest,
@@ -152,12 +153,9 @@ export default function CuratorSeriesDetailPage() {
   // 5. State gỡ video khỏi series
   const [detachingVideoId, setDetachingVideoId] = useState<string | null>(null);
 
-  // 6. Toast thông báo
-  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
+  // 6. Toast thông báo chuẩn top-center
   const showToast = (text: string, type: "success" | "error" = "success") => {
-    setToastMessage({ text, type });
-    setTimeout(() => setToastMessage(null), 3500);
+    showTopToast(text, type);
   };
 
   // 7. Tải dữ liệu Series & Video
@@ -496,32 +494,6 @@ export default function CuratorSeriesDetailPage() {
 
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
-      {/* Toast Alert */}
-      {toastMessage && (
-        <div
-          className={cn(
-            "fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-xs font-semibold shadow-2xl border animate-in fade-in slide-in-from-bottom-3 duration-200",
-            toastMessage.type === "success"
-              ? "bg-slate-900 dark:bg-[#151f28] text-white border-[#5B8267]/50 dark:border-[#7da78c]/55"
-              : "bg-red-950 text-white border-red-500/40"
-          )}
-        >
-          {toastMessage.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-[#b5dec0] shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-          )}
-          <span>{toastMessage.text}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="p-1 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white"
-          >
-            <X className="w-3 h-3" />
-          </button>
-        </div>
-      )}
-
       {/* ── 1. Breadcrumbs ── */}
       <div className="flex items-center justify-between gap-4 flex-wrap pb-2 border-b border-slate-200 dark:border-slate-800">
         <nav

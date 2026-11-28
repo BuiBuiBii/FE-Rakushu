@@ -42,6 +42,7 @@ import { ContentCategoryResponse } from "@/types/content-category";
 import { knowledgeCollectionApi } from "@/api/knowledge-collection.api";
 import { KnowledgeCollectionDto } from "@/types/knowledge-collection";
 import { knowledgeUnitApi } from "@/api/knowledge-unit.api";
+import { showTopToast } from "@/lib/toast-helper";
 import Link from "next/link";
 import {
   KnowledgeUnitView,
@@ -119,7 +120,6 @@ export function ContentKnowledgeCollectionView({
   const [detailItemId, setDetailItemId] = useState<string | null>(null);
   const [activeCollectionForUnits, setActiveCollectionForUnits] = useState<KnowledgeUnitCollectionContext | null>(null);
   const [selectedCategoryForCollections, setSelectedCategoryForCollections] = useState<ContentCategoryResponse | null>(null);
-  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Sync viewing detail state with parent (e.g. DictionaryTabContent)
   useEffect(() => {
@@ -737,7 +737,7 @@ export function ContentKnowledgeCollectionView({
             onClose={() => setIsCreateModalOpen(false)}
             onSuccess={(msg) => {
               setIsCreateModalOpen(false);
-              setToastMessage({ type: "success", text: msg });
+              showTopToast(msg, "success");
               fetchCollections();
             }}
             availableCategories={availableCategories}
@@ -752,7 +752,7 @@ export function ContentKnowledgeCollectionView({
             onClose={() => setEditingItem(null)}
             onSuccess={(msg) => {
               setEditingItem(null);
-              setToastMessage({ type: "success", text: msg });
+              showTopToast(msg, "success");
               fetchCollections();
             }}
           />
@@ -764,7 +764,7 @@ export function ContentKnowledgeCollectionView({
             onClose={() => setDeletingItem(null)}
             onSuccess={(msg) => {
               setDeletingItem(null);
-              setToastMessage({ type: "success", text: msg });
+              showTopToast(msg, "success");
               fetchCollections();
             }}
           />
@@ -901,34 +901,6 @@ export function ContentKnowledgeCollectionView({
           </div>
         </div>
       </div>
-
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div
-          className={cn(
-            "p-3.5 rounded-2xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-200",
-            toastMessage.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
-              : "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200"
-          )}
-        >
-          <div className="flex items-center gap-2">
-            {toastMessage.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
-            )}
-            <span className="font-semibold">{toastMessage.text}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-slate-500 hover:text-slate-700 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
 
       {/* ── 2. Error State (Direct API Feedback) ── */}
       {errorMessage && (
@@ -1182,7 +1154,7 @@ export function ContentKnowledgeCollectionView({
           onClose={() => setIsCreateModalOpen(false)}
           onSuccess={(msg) => {
             setIsCreateModalOpen(false);
-            setToastMessage({ type: "success", text: msg });
+            showTopToast(msg, "success");
             fetchCollections();
           }}
           availableCategories={availableCategories}
@@ -1199,7 +1171,7 @@ export function ContentKnowledgeCollectionView({
           onClose={() => setEditingItem(null)}
           onSuccess={(msg) => {
             setEditingItem(null);
-            setToastMessage({ type: "success", text: msg });
+            showTopToast(msg, "success");
             fetchCollections();
           }}
         />
@@ -1213,7 +1185,7 @@ export function ContentKnowledgeCollectionView({
           onClose={() => setDeletingItem(null)}
           onSuccess={(msg) => {
             setDeletingItem(null);
-            setToastMessage({ type: "success", text: msg });
+            showTopToast(msg, "success");
             fetchCollections();
           }}
         />

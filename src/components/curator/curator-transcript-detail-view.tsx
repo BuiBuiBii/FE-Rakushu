@@ -56,6 +56,7 @@ import {
   USE_REAL_BACKEND_API,
   API_BASE_URL,
 } from "@/services/curator-transcript-service";
+import { showTopToast } from "@/lib/toast-helper";
 import { SegmentKuromojiEditorModal } from "@/components/curator/segment-kuromoji-editor-modal";
 import { ItemTimestampEnforcerModal } from "@/components/curator/item-timestamp-enforcer-modal";
 import { CreateSegmentKuromojiModal } from "@/components/curator/create-segment-kuromoji-modal";
@@ -115,12 +116,9 @@ export function CuratorTranscriptDetailView({
   const [speakerJaNameInput, setSpeakerJaNameInput] = useState("");
   const [speakerColorInput, setSpeakerColorInput] = useState("#5B8267");
 
-  // ─── Toast Feedback ───────────────────────────────────────────────────────
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+  // ─── Toast Feedback chuẩn top-center ──────────────────────────────────────
+  const showToast = useCallback((msg: string, type?: "success" | "error" | "warning" | "info") => {
+    showTopToast(msg, type);
   }, []);
 
   // ─── Load Transcript Data ─────────────────────────────────────────────────
@@ -546,14 +544,6 @@ export function CuratorTranscriptDetailView({
 
   return (
     <div className="space-y-6">
-      {/* ── Toast Feedback Notification ── */}
-      {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900/95 dark:bg-emerald-950/90 text-white border border-emerald-500/40 shadow-xl backdrop-blur-md text-xs font-semibold animate-in fade-in slide-in-from-top-4">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* ── Top Header & KPI Summary Cards ── */}
       <div className="bg-white dark:bg-[#151f28] rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
         {/* Title & Quick Actions */}

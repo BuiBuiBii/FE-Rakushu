@@ -1391,9 +1391,9 @@ export function CueWorkflowStepper({
   const handleCompleteAndSave = () => {
     if (isInvalidStep1) {
       if (startTime >= endTime) {
-        alert("Thời điểm bắt đầu phải nhỏ hơn thời điểm kết thúc!");
+        showTopToast("Thời điểm bắt đầu phải nhỏ hơn thời điểm kết thúc!", "error");
       } else if (cueOverlapError) {
-        alert(`Không cho phép lưu: ${cueOverlapError}`);
+        showTopToast(`Không cho phép lưu: ${cueOverlapError}`, "error");
       }
       return;
     }

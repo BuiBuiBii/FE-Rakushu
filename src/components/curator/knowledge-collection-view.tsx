@@ -35,6 +35,7 @@ import {
   UpdateKnowledgeCollectionRequestDto,
 } from "@/types/knowledge-collection";
 import { knowledgeCollectionApi } from "@/api/knowledge-collection.api";
+import { showTopToast } from "@/lib/toast-helper";
 import {
   KnowledgeUnitView,
   KnowledgeUnitCollectionContext,
@@ -78,13 +79,6 @@ export function KnowledgeCollectionView({
   const [deletingItem, setDeletingItem] = useState<KnowledgeCollectionDto | null>(null);
   const [activeCollectionForUnits, setActiveCollectionForUnits] = useState<KnowledgeUnitCollectionContext | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
-  useEffect(() => {
-    if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(null), 4000);
-    return () => clearTimeout(t);
-  }, [toastMessage]);
 
   useEffect(() => {
     onViewingDetailChange?.(!!activeCollectionForUnits);
@@ -869,27 +863,6 @@ export function KnowledgeCollectionView({
         </div>
       )}
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <div
-            className={cn(
-              "px-4 py-3 rounded-xl border shadow-lg flex items-center gap-2.5 text-xs font-semibold backdrop-blur-md",
-              toastMessage.type === "success"
-                ? "bg-emerald-50/95 text-emerald-800 border-emerald-200 dark:bg-emerald-950/90 dark:text-emerald-200 dark:border-emerald-800"
-                : "bg-rose-50/95 text-rose-800 border-rose-200 dark:bg-rose-950/90 dark:text-rose-200 dark:border-rose-800"
-            )}
-          >
-            {toastMessage.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-            )}
-            <span>{toastMessage.text}</span>
-          </div>
-        </div>
-      )}
-
       {/* ── 8. Detailed Item Modal Inspector ── */}
       {selectedItem && (
         <KnowledgeCollectionDetailModal
@@ -912,7 +885,7 @@ export function KnowledgeCollectionView({
           onClose={() => setIsCreateModalOpen(false)}
           onSuccess={(msg) => {
             setIsCreateModalOpen(false);
-            setToastMessage({ type: "success", text: msg || "Tạo bộ sưu tập thành công!" });
+            showTopToast(msg || "Tạo bộ sưu tập thành công!", "success");
             fetchCollections();
           }}
         />
@@ -926,7 +899,7 @@ export function KnowledgeCollectionView({
           onClose={() => setEditingItem(null)}
           onSuccess={(msg) => {
             setEditingItem(null);
-            setToastMessage({ type: "success", text: msg || "Cập nhật bộ sưu tập thành công!" });
+            showTopToast(msg || "Cập nhật bộ sưu tập thành công!", "success");
             fetchCollections();
           }}
         />
@@ -943,7 +916,7 @@ export function KnowledgeCollectionView({
             if (selectedItem?.id === deletingItem.id) {
               setSelectedItem(null);
             }
-            setToastMessage({ type: "success", text: msg || "Đã xóa bộ sưu tập thành công!" });
+            showTopToast(msg || "Đã xóa bộ sưu tập thành công!", "success");
             fetchCollections();
           }}
         />

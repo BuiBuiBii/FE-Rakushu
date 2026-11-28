@@ -39,6 +39,7 @@ import {
   type CategoryWithPolicies,
 } from "@/services/curator-categories-data";
 import { contentCategoryApi } from "@/api";
+import { showTopToast } from "@/lib/toast-helper";
 import { validateUpdateCategory } from "@/types/content-category";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
@@ -1255,11 +1256,9 @@ function CategoriesContent() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Toast
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3800);
+  // Toast thông báo chuẩn top-center
+  const showToast = useCallback((msg: string, type?: "success" | "error" | "warning" | "info") => {
+    showTopToast(msg, type);
   }, []);
 
   // Filter state
@@ -1547,14 +1546,6 @@ function CategoriesContent() {
   return (
     <>
       <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
-      {/* ── Toast Feedback (z-60) ── */}
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-60 flex items-center gap-2 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">
-          <Check className="w-4 h-4 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
       {/* ── Breadcrumb Navigation ── */}
       <nav
         aria-label="Breadcrumb"

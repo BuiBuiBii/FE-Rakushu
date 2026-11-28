@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { LEVEL_THEMES } from "@/components/curator/linguistics-proficiency-tab";
 import type { JlptLevel } from "@/types/curator";
+import { showTopToast } from "@/lib/toast-helper";
 
 // ─── Interface Definitions ────────────────────────────────────────────────────
 
@@ -232,11 +233,9 @@ const MOCK_LEARNERS: MockLearnerRecord[] = [
 export default function CuratorLearnerLevelsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLevelFilter, setSelectedLevelFilter] = useState<string>("all");
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const showToast = useCallback((msg: string, type?: "success" | "error" | "warning" | "info") => {
+    showTopToast(msg, type);
   }, []);
 
   const totalLearners = useMemo(() => {
@@ -287,14 +286,6 @@ export default function CuratorLearnerLevelsPage() {
 
   return (
     <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
-      {/* Toast feedback */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">
-          <Check className="w-4 h-4" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* ── Breadcrumb Navigation ── */}
       <nav
         aria-label="Breadcrumb"

@@ -23,7 +23,7 @@ import {
   Archive,
   Lock,
 } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
 import { BankQuestionDto, UpdateBankQuestionPayload } from "@/types/srs-api";
 import { MeaningMediaContextDto } from "@/types/knowledge-meaning";
@@ -399,8 +399,6 @@ export default function CuratorQuestionDetailPage() {
 
   return (
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
-      <Toaster position="top-right" />
-
       {/* ── 1. Top Breadcrumbs & Header Actions ───────────────────────────── */}
       <div className="shrink-0 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 flex-wrap">

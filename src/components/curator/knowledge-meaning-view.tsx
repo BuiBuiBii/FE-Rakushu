@@ -29,6 +29,7 @@ import {
   UpdateKnowledgeMeaningRequestDto,
 } from "@/types/knowledge-meaning";
 import { knowledgeMeaningApi } from "@/api/knowledge-meaning.api";
+import { showTopToast } from "@/lib/toast-helper";
 import { KnowledgeUnitCollectionContext } from "./knowledge-unit-view";
 
 interface KnowledgeMeaningViewProps {
@@ -55,13 +56,6 @@ export function KnowledgeMeaningView({
   const [editingMeaning, setEditingMeaning] = useState<KnowledgeMeaningDto | null>(null);
   const [deletingMeaning, setDeletingMeaning] = useState<KnowledgeMeaningDto | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
-  useEffect(() => {
-    if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(null), 4000);
-    return () => clearTimeout(t);
-  }, [toastMessage]);
 
   // Debounce search input
   useEffect(() => {
@@ -385,27 +379,6 @@ export function KnowledgeMeaningView({
         </div>
       )}
 
-      {/* ── 7. Toast Floating Notification ── */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <div
-            className={cn(
-              "px-4 py-3 rounded-xl border shadow-lg flex items-center gap-2.5 text-xs font-semibold backdrop-blur-md",
-              toastMessage.type === "success"
-                ? "bg-emerald-50/95 text-emerald-800 border-emerald-200 dark:bg-emerald-950/90 dark:text-emerald-200 dark:border-emerald-800"
-                : "bg-rose-50/95 text-rose-800 border-rose-200 dark:bg-rose-950/90 dark:text-rose-200 dark:border-rose-800"
-            )}
-          >
-            {toastMessage.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-            )}
-            <span>{toastMessage.text}</span>
-          </div>
-        </div>
-      )}
-
       {/* ── 8. Modal Thêm Tầng Ý Nghĩa Mới ── */}
       {isCreateModalOpen && (
         <CreateKnowledgeMeaningModal
@@ -415,7 +388,7 @@ export function KnowledgeMeaningView({
           onClose={() => setIsCreateModalOpen(false)}
           onSuccess={(msg) => {
             setIsCreateModalOpen(false);
-            setToastMessage({ type: "success", text: msg || "Thêm tầng ý nghĩa thành công!" });
+            showTopToast(msg || "Thêm tầng ý nghĩa thành công!", "success");
             fetchMeanings();
           }}
         />
@@ -448,7 +421,7 @@ export function KnowledgeMeaningView({
           onClose={() => setEditingMeaning(null)}
           onSuccess={(msg) => {
             setEditingMeaning(null);
-            setToastMessage({ type: "success", text: msg || "Cập nhật tầng ý nghĩa thành công!" });
+            showTopToast(msg || "Cập nhật tầng ý nghĩa thành công!", "success");
             fetchMeanings();
           }}
         />
@@ -462,7 +435,7 @@ export function KnowledgeMeaningView({
           onClose={() => setDeletingMeaning(null)}
           onSuccess={(msg) => {
             setDeletingMeaning(null);
-            setToastMessage({ type: "success", text: msg || "Xóa tầng ý nghĩa thành công!" });
+            showTopToast(msg || "Xóa tầng ý nghĩa thành công!", "success");
             fetchMeanings();
           }}
         />

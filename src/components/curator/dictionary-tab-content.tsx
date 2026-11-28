@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { DictionaryFilterBar } from "@/components/curator/dictionary-filter-bar";
 import { DictionaryEntriesList } from "@/components/curator/dictionary-entries-list";
+import { showTopToast } from "@/lib/toast-helper";
 import { DictionaryWordModal } from "@/components/curator/dictionary-word-modal";
 import { DictionaryWordDetailModal } from "@/components/curator/dictionary-word-detail-modal";
 import {
@@ -51,7 +52,6 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
 }) => {
   const [entries, setEntries] = useState<CustomDictionaryEntry[]>(INITIAL_DICTIONARY_ENTRIES);
   const [isReindexing, setIsReindexing] = useState(false);
-  const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
   // Sub-navigation:
   // "knowledge-collections": Bộ sưu tập Tri thức (Master - GET /api/knowledge-collections)
@@ -93,10 +93,7 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
 
   // ── Toast notification ────────────────────────────────────────────
   const showToast = (msg: string) => {
-    setFeedbackToast(msg);
-    setTimeout(() => {
-      setFeedbackToast(null);
-    }, 4000);
+    showTopToast(msg, "success");
   };
 
   const handleFilterChange = (newState: Partial<DictionaryFilterState>) => {
@@ -277,16 +274,6 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Toast Notification */}
-      {feedbackToast && (
-        <div className="fixed bottom-6 right-6 z-[70] flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80 animate-in fade-in slide-in-from-bottom-4">
-          <div className="w-5 h-5 rounded-full bg-[#5B8267] flex items-center justify-center text-white shrink-0">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-          </div>
-          <span className="text-xs font-semibold">{feedbackToast}</span>
-        </div>
-      )}
-
       {/* ── Sub-navigation: Bộ sưu tập Tri thức (Master) vs Liên kết theo Thể loại vs Kho Từ vựng (Ẩn khi đang xem sâu vào Knowledge Collection bên trong) ── */}
       {!isViewingCollectionDetail && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-1.5 rounded-2xl bg-slate-100 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800">
