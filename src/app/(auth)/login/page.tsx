@@ -97,6 +97,13 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
+      // Đọc query param email nếu có (ví dụ chuyển từ trang đăng ký qua)
+      const params = new URLSearchParams(window.location.search);
+      const emailParam = params.get("email");
+      if (emailParam) {
+        setEmail(emailParam);
+      }
+
       // Nếu người dùng đã đăng nhập trước đó -> kiểm tra hạn token trước khi điều hướng
       const token = getAccessToken();
       if (token) {
