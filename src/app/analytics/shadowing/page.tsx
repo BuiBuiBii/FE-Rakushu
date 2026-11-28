@@ -188,6 +188,7 @@ export default function ShadowingAnalyticsPage() {
           <ShadowingScoreTrendChart
             scoreTrend={data.scoreTrend}
             history={data.history}
+            gradeDistribution={data.gradeDistribution}
             selectedPeriod={period}
             onPeriodChange={handlePeriodChange}
           />

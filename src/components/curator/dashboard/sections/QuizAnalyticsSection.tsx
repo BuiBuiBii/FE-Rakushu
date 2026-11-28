@@ -52,7 +52,9 @@ export function QuizAnalyticsSection({
   }, []);
 
   const publishedPercentage =
-    analytics.totalQuestions > 0
+    typeof analytics.publishedRatePercent === "number"
+      ? Math.round(analytics.publishedRatePercent)
+      : analytics.totalQuestions > 0
       ? Math.round((analytics.publishedCount / analytics.totalQuestions) * 100)
       : 0;
 
@@ -88,7 +90,7 @@ export function QuizAnalyticsSection({
     ];
   }, [analytics.publishedCount, analytics.draftCount]);
 
-  // Server-aggregated draft breakdown across ALL draft questions in DB
+  // Server-aggregated draft breakdown across ALL draft questions in DB (ưu tiên draftPercent từ Backend)
   const draftTypeBreakdown = useMemo(() => {
     const typesWithDrafts = (analytics.typeDistribution ?? []).filter(
       (t) => t.draftCount > 0
@@ -101,7 +103,10 @@ export function QuizAnalyticsSection({
         code: t.code,
         label: getQuestionTypeLabel(t.code, t.name),
         count: t.draftCount,
-        percent: Math.round((t.draftCount / totalDrafts) * 100),
+        percent:
+          typeof t.draftPercent === "number"
+            ? Math.round(t.draftPercent)
+            : Math.round((t.draftCount / totalDrafts) * 100),
       }))
       .sort((a, b) => b.count - a.count);
   }, [analytics.typeDistribution, analytics.draftCount]);

@@ -149,7 +149,10 @@ function KnowledgeContent() {
           oovPending: summary.knowledge.pendingOovUnitsCount,
           oovUrgent: summary.knowledge.pendingUnitsCount,
           dictionaryTotal: summary.knowledge.activeUnitsCount,
-          reportsPending: summary.reports.pendingCount + summary.reports.inReviewCount,
+          reportsPending:
+            summary.knowledge.unresolvedReportsCount ??
+            summary.reports.unresolvedReportsCount ??
+            summary.reports.pendingCount + summary.reports.inReviewCount,
           ftsLatencyMs: 0,
           ftsSynced: true,
         });

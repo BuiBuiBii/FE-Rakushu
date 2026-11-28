@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 
 interface ShadowingProgressCardProps {
   shadowing: LearnerShadowingProgressDto;
+  assessmentCompletionRate?: number;
 }
 
 const shadowingChartConfig: ChartConfig = {
@@ -166,6 +167,7 @@ function ShadowingTooltip({
 
 export function ShadowingProgressCard({
   shadowing,
+  assessmentCompletionRate,
 }: ShadowingProgressCardProps) {
   const trendData = useMemo(
     () =>
@@ -283,7 +285,11 @@ export function ShadowingProgressCard({
                 </span>
               </div>
               <span className="text-[10px] text-slate-400 block mt-0.5">
-                Tỷ lệ hoàn tất {Math.round((shadowing.assessedAttempts / Math.max(1, shadowing.totalAttempts)) * 100)}%
+                Tỷ lệ hoàn tất{" "}
+                {typeof assessmentCompletionRate === "number"
+                  ? Math.round(assessmentCompletionRate)
+                  : Math.round((shadowing.assessedAttempts / Math.max(1, shadowing.totalAttempts)) * 100)}
+                %
               </span>
             </div>
 

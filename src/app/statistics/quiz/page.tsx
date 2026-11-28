@@ -138,6 +138,7 @@ function QuizStatisticsContent() {
             typesOverview={data?.typesOverview ?? []}
             wordsByType={data?.wordsByType ?? {}}
             initialTypeCode={initialTypeCode}
+            defaultWeakestTypeCode={data?.defaultSelectedWeakestTypeId}
           />
         )}
       </div>

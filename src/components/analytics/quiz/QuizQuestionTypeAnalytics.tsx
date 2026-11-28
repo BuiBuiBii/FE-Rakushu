@@ -35,21 +35,29 @@ interface QuizQuestionTypeAnalyticsProps {
   typesOverview: QuestionTypeSummary[];
   wordsByType: Record<string, QuestionTypeWordEvidence[]>;
   initialTypeCode?: string | null;
+  defaultWeakestTypeCode?: string | null;
 }
 
 export function QuizQuestionTypeAnalytics({
   typesOverview,
   wordsByType,
   initialTypeCode,
+  defaultWeakestTypeCode,
 }: QuizQuestionTypeAnalyticsProps) {
-  // Tìm dạng câu hỏi yếu nhất để chọn mặc định khi mới vào trang
+  // Ưu tiên defaultSelectedWeakestTypeId / isWeakest do Backend tính sẵn
   const weakestType = useMemo(() => {
+    if (defaultWeakestTypeCode) {
+      const fromServer = typesOverview.find(
+        (t) => t.code.toUpperCase() === defaultWeakestTypeCode.toUpperCase()
+      );
+      if (fromServer) return fromServer;
+    }
     const explicit = typesOverview.find((t) => t.isWeakest);
     if (explicit) return explicit;
     return [...typesOverview].sort((a, b) => a.accuracyRate - b.accuracyRate)[0];
-  }, [typesOverview]);
+  }, [typesOverview, defaultWeakestTypeCode]);
 
-  // State dạng câu hỏi đang được chọn (ưu tiên query param ?type= hoặc dạng yếu nhất)
+  // State dạng câu hỏi đang được chọn (ưu tiên query param ?type= hoặc dạng yếu nhất từ Backend)
   const [selectedTypeCode, setSelectedTypeCode] = useState<string>(() => {
     if (
       initialTypeCode &&
@@ -79,11 +87,19 @@ export function QuizQuestionTypeAnalytics({
     return wordsByType[selectedTypeCode] || [];
   }, [wordsByType, selectedTypeCode]);
 
-  // Hàm hiển thị 4 trạng thái tương ứng 4 màu sắc phân biệt:
-  // 🟢 Rất tốt (≥ 90%) - Xanh lục
-  // 🔵 Khá (80 - 89.9%) - Xanh dương
-  // 🟡 Trung bình (70 - 79.9%) - Vàng cam
-  // 🔴 Yếu (< 70% hoặc dạng yếu nhất) - Đỏ hồng
+  const resolvePerformanceTier = (item: QuestionTypeSummary): "EXCELLENT" | "GOOD" | "AVERAGE" | "WEAK" => {
+    const tier = (item.performanceTier || "").toUpperCase();
+    if (tier === "EXCELLENT" || tier === "GOOD" || tier === "AVERAGE" || tier === "WEAK") {
+      return tier;
+    }
+    if (item.accuracyRate >= 90) return "EXCELLENT";
+    if (item.accuracyRate >= 80) return "GOOD";
+    if (item.accuracyRate >= 70) return "AVERAGE";
+    return "WEAK";
+  };
+
+  // Hàm hiển thị 4 trạng thái tương ứng performanceTier từ Backend:
+  // 🟢 EXCELLENT (≥ 90%) | 🔵 GOOD (80 - 89.9%) | 🟡 AVERAGE (70 - 79.9%) | 🔴 WEAK (< 70% hoặc dạng yếu nhất)
   const getStatusBadge = (item: QuestionTypeSummary) => {
     if (item.totalAnswered === 0) {
       return (
@@ -93,7 +109,8 @@ export function QuizQuestionTypeAnalytics({
         </span>
       );
     }
-    if (item.isWeakest || item.accuracyRate < 70) {
+    const tier = resolvePerformanceTier(item);
+    if (item.isWeakest || tier === "WEAK") {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-900 shadow-2xs">
           <span>🔴</span>
@@ -101,7 +118,7 @@ export function QuizQuestionTypeAnalytics({
         </span>
       );
     }
-    if (item.accuracyRate >= 90) {
+    if (tier === "EXCELLENT") {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900/60 shadow-2xs">
           <span>🟢</span>
@@ -109,7 +126,7 @@ export function QuizQuestionTypeAnalytics({
         </span>
       );
     }
-    if (item.accuracyRate >= 80) {
+    if (tier === "GOOD") {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-900/60 shadow-2xs">
           <span>🔵</span>
@@ -164,7 +181,10 @@ export function QuizQuestionTypeAnalytics({
               {typesOverview.map((item) => {
                 const isSelected = item.code === selectedTypeCode;
                 const Icon = QUESTION_TYPE_ICON_MAP[item.code] || BookOpen;
-                const isOverTime = item.avgTimeSpentSeconds > item.expectedDurationSeconds;
+                const isOverTime =
+                  typeof item.isOverTime === "boolean"
+                    ? item.isOverTime
+                    : item.avgTimeSpentSeconds > item.expectedDurationSeconds;
 
                 return (
                   <tr

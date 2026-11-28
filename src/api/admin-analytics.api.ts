@@ -1,5 +1,5 @@
 import { axiosClient } from "./axios-client";
-import { AdminDashboardDto } from "@/types/admin-dashboard";
+import { AdminDashboardDto, AdminMaterialsAnalyticsDto } from "@/types/admin-dashboard";
 
 /**
  * Standard contract fallback if backend GET /api/analytics/admin/dashboard
@@ -127,6 +127,43 @@ export const adminAnalyticsApi = {
     } catch (err: any) {
       console.warn("Backend /api/analytics/admin/dashboard returned fallback:", err?.message);
       return DEFAULT_FALLBACK_ADMIN_DASHBOARD;
+    }
+  },
+
+  /**
+   * GET /api/analytics/admin/materials?daysWindow=7
+   * Lấy toàn bộ số liệu tổng hợp học liệu (KPIs, nguồn gốc, top 5 chuyên ngành,
+   * dung lượng lưu trữ thực tế theo loại tệp và phân bổ trạng thái kiểm duyệt)
+   * được tính toán 100% ở Database/Backend.
+   */
+  getMaterialsAnalytics: async (
+    daysWindow = 7
+  ): Promise<AdminMaterialsAnalyticsDto | null> => {
+    try {
+      const response = await axiosClient.get<
+        AdminMaterialsAnalyticsDto | { data: AdminMaterialsAnalyticsDto }
+      >("/api/analytics/admin/materials", {
+        params: { daysWindow },
+      });
+      const payload = response.data;
+      if (payload && "kpis" in payload && "storageBreakdown" in payload) {
+        return payload as AdminMaterialsAnalyticsDto;
+      }
+      if (
+        payload &&
+        "data" in payload &&
+        payload.data &&
+        "kpis" in payload.data
+      ) {
+        return payload.data as AdminMaterialsAnalyticsDto;
+      }
+      return null;
+    } catch (err: any) {
+      console.warn(
+        "Backend /api/analytics/admin/materials unavailable:",
+        err?.message
+      );
+      return null;
     }
   },
 };

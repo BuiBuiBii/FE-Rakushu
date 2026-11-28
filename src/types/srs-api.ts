@@ -107,6 +107,8 @@ export interface GetSavedItemsParams {
   filter?: "all" | "due" | "leech" | "mastered" | "learning" | "paused" | string;
   /** Lọc theo cấp độ JLPT: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' */
   level?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
+  /** Alias của level theo chuẩn server-side filter: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' */
+  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
   /** Lọc theo loại kiến thức: 'Word' | 'Collocation' | 'Grammar' | 'Terminology' | 'ProperNoun' */
   knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string;
   /** Lọc theo trạng thái: 'Mastered' (Thành thạo) | 'Saved' (Đã lưu) */
@@ -125,6 +127,19 @@ export interface GetSavedItemsParams {
   page?: number;
   /** Số lượng bản ghi trên mỗi trang */
   pageSize?: number;
+}
+
+/**
+ * Phản hồi phân trang chuẩn từ GET /api/srs/saved-items (Backend: PaginatedList<SavedItemSummaryDto>)
+ */
+export interface PaginatedSavedItemsResponse {
+  items: SrsItemDto[];
+  pageNumber: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
 }
 
 /**
@@ -157,6 +172,8 @@ export interface SavedItemSummaryDto {
   repetitions?: number;
   /** Số lần tiếp xúc hiệu lực trong video 7 ngày qua (Natural Immersion Exposure - Case 2) */
   recentEncounterCount?: number;
+  /** Cờ tính sẵn từ Backend: đã thành thạo (intervalDays >= 21 hoặc status === 'Mastered') */
+  isMastered?: boolean;
 }
 
 /**
@@ -408,6 +425,9 @@ export interface SrsItemDto {
 
   /** Trạng thái tính toán SM-2: Mastered, Learning, Due, Leech, New */
   status?: "Mastered" | "Learning" | "Due" | "Leech" | "New" | string;
+
+  /** Cờ tính sẵn từ Backend: đã thành thạo (intervalDays >= 21 hoặc status === 'Mastered') */
+  isMastered?: boolean;
 
   /** Danh sách đa ngữ cảnh video thực tế nơi từ vựng xuất hiện (chỉ có trên GET /api/srs/saved-items/{id}) */
   videoContexts?: SrsVideoContextDto[];

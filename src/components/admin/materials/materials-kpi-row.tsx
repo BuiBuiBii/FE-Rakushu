@@ -7,16 +7,24 @@ import {
   HardDrive,
   Workflow,
 } from "lucide-react";
+import { AdminMaterialsKpiDto } from "@/types/admin-dashboard";
 import { MacroResourceKpis } from "@/services/admin-materials.service";
 import { cn } from "@/lib/utils";
 
 interface MaterialsKpiRowProps {
-  kpis: MacroResourceKpis | null;
+  analyticsKpis?: AdminMaterialsKpiDto | null;
+  kpis?: MacroResourceKpis | null;
   isLoading: boolean;
 }
 
-export function MaterialsKpiRow({ kpis, isLoading }: MaterialsKpiRowProps) {
-  if (isLoading || !kpis) {
+export function MaterialsKpiRow({
+  analyticsKpis,
+  kpis,
+  isLoading,
+}: MaterialsKpiRowProps) {
+  const hasData = Boolean(analyticsKpis || kpis);
+
+  if (isLoading || !hasData) {
     return (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {[1, 2, 3, 4].map((i) => (
@@ -36,6 +44,23 @@ export function MaterialsKpiRow({ kpis, isLoading }: MaterialsKpiRowProps) {
     );
   }
 
+  const activeVideoCount = analyticsKpis?.activeVideoCount ?? kpis?.activeVideoCount ?? 0;
+  const totalHours = analyticsKpis?.totalHours ?? kpis?.totalHours ?? 0;
+  const totalMinutes = analyticsKpis?.totalMinutes ?? kpis?.totalMinutes ?? 0;
+  const recentAddedCount = analyticsKpis?.recentAddedCount ?? kpis?.recentAddedCount ?? 0;
+  const recentDaysWindow = analyticsKpis?.recentDaysWindow ?? kpis?.recentDaysWindow ?? 7;
+  const formattedStorageSize =
+    analyticsKpis?.formattedStorageSize ?? kpis?.formattedStorageSize ?? "0 MB";
+  const audioAssetCount = analyticsKpis?.audioAssetCount ?? kpis?.audioAssetCount ?? 0;
+  const videoAndThumbnailCount =
+    analyticsKpis?.videoAndThumbnailCount ?? kpis?.videoAndThumbnailCount ?? 0;
+  const aiAvgProcessingSeconds =
+    analyticsKpis?.aiAvgProcessingSeconds ?? kpis?.avgProcessingSeconds ?? 0;
+  const aiSuccessRate = analyticsKpis?.aiSuccessRate ?? kpis?.aiSuccessRate ?? 0;
+  const aiTotalJobs = analyticsKpis?.aiTotalJobs ?? kpis?.totalJobs ?? 0;
+  const aiSuccessfulJobs = analyticsKpis?.aiSuccessfulJobs ?? kpis?.successfulJobs ?? 0;
+  const hasJobLogs = analyticsKpis ? analyticsKpis.hasJobLogs : aiTotalJobs > 0;
+
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       {/* Thẻ 1: Tổng số bài học (Màu rêu gốc chuẩn tương phản cao) */}
@@ -52,7 +77,7 @@ export function MaterialsKpiRow({ kpis, isLoading }: MaterialsKpiRowProps) {
         <div className="my-1">
           <div className="flex items-baseline gap-1.5">
             <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight font-sans">
-              {kpis.activeVideoCount.toLocaleString("vi-VN")}
+              {activeVideoCount.toLocaleString("vi-VN")}
             </span>
             <span className="text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0]">
               video
@@ -61,7 +86,7 @@ export function MaterialsKpiRow({ kpis, isLoading }: MaterialsKpiRowProps) {
         </div>
 
         <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-          Tổng thời lượng: <strong className="text-slate-700 dark:text-slate-300 font-semibold">{kpis.totalHours}h {kpis.totalMinutes}m</strong>
+          Tổng thời lượng: <strong className="text-slate-700 dark:text-slate-300 font-semibold">{totalHours}h {totalMinutes}m</strong>
         </div>
       </div>
 
@@ -79,7 +104,7 @@ export function MaterialsKpiRow({ kpis, isLoading }: MaterialsKpiRowProps) {
         <div className="my-1">
           <div className="flex items-baseline gap-1.5">
             <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight font-sans">
-              +{kpis.recentAddedCount > 0 ? kpis.recentAddedCount : 6}
+              +{recentAddedCount.toLocaleString("vi-VN")}
             </span>
             <span className="text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0]">
               bài mới
@@ -88,7 +113,7 @@ export function MaterialsKpiRow({ kpis, isLoading }: MaterialsKpiRowProps) {
         </div>
 
         <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-          Tải lên trong 7 ngày gần nhất
+          Tải lên trong {recentDaysWindow} ngày gần nhất
         </div>
       </div>
 
@@ -106,13 +131,13 @@ export function MaterialsKpiRow({ kpis, isLoading }: MaterialsKpiRowProps) {
         <div className="my-1">
           <div className="flex items-baseline gap-1.5">
             <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight font-sans">
-              {kpis.formattedStorageSize}
+              {formattedStorageSize}
             </span>
           </div>
         </div>
 
         <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-          {kpis.audioAssetCount} audio · {kpis.videoAndThumbnailCount} video &amp; thumb
+          {audioAssetCount} audio · {videoAndThumbnailCount} video &amp; thumb
         </div>
       </div>
 
@@ -129,26 +154,34 @@ export function MaterialsKpiRow({ kpis, isLoading }: MaterialsKpiRowProps) {
 
         <div className="my-1">
           <div className="flex items-baseline gap-1">
-            <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight font-sans">
-              ~{kpis.avgProcessingSeconds}s
-            </span>
-            <span className="text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0]">
-              / mỗi bài
-            </span>
+            {hasJobLogs ? (
+              <>
+                <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight font-sans">
+                  ~{aiAvgProcessingSeconds}s
+                </span>
+                <span className="text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0]">
+                  / mỗi bài
+                </span>
+              </>
+            ) : (
+              <span className="text-lg sm:text-xl font-bold text-slate-500 dark:text-slate-400 font-sans">
+                Chưa có dữ liệu
+              </span>
+            )}
           </div>
         </div>
 
         <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-          {kpis.totalJobs > 0 ? (
+          {hasJobLogs ? (
             <>
               Tỷ lệ thành công:{" "}
               <strong className="text-slate-700 dark:text-slate-300 font-semibold">
-                {kpis.aiSuccessRate}%
+                {aiSuccessRate}%
               </strong>{" "}
-              ({kpis.successfulJobs}/{kpis.totalJobs} tác vụ)
+              ({aiSuccessfulJobs}/{aiTotalJobs} tác vụ)
             </>
           ) : (
-            <span>Tự động bóc tách &amp; tạo phụ đề Whisper AI</span>
+            <span>Chưa ghi nhận tác vụ xử lý video nào</span>
           )}
         </div>
       </div>

@@ -176,11 +176,13 @@ export function LearnerDashboardClient() {
           <QuizDiagnosticsCard
             quizSummary={data.dashboard.practicePerformance.quizSummary}
             byQuestionType={data.dashboard.practicePerformance.byQuestionType}
+            bestPerformingSkill={data.dashboard.bestPerformingSkill}
           />
 
           {/* Row 4: Tiến độ Shadowing (Toàn chiều rộng) */}
           <ShadowingProgressCard
             shadowing={data.dashboard.shadowingProgress}
+            assessmentCompletionRate={data.dashboard.assessmentCompletionRate}
           />
         </div>
       </div>

@@ -33,6 +33,7 @@ import {
   QuizAnswerResultDto,
   CreateSavedItemRequest,
   GetSavedItemsParams,
+  PaginatedSavedItemsResponse,
   ToggleSavedItemActiveRequest,
   CreateFlashcardSessionRequest,
   GetFlashcardSessionsParams,
@@ -320,6 +321,11 @@ function normalizeSrsItem(raw: any): SrsItemDto {
         : (typeof raw.repetitions === "number" ? raw.repetitions : 0) > 0
         ? "learning"
         : "new"),
+    isMastered:
+      typeof raw.isMastered === "boolean"
+        ? raw.isMastered
+        : (typeof raw.intervalDays === "number" && raw.intervalDays >= 21) ||
+          (typeof raw.status === "string" && raw.status.toLowerCase() === "mastered"),
     videoContexts: normalizedVideoContexts,
   };
 }
@@ -615,12 +621,12 @@ export const srsApi = {
   },
 
   /**
-   * 1.1 (SRS 2.0) Lấy danh sách từ vựng đã lưu (hỗ trợ đầy đủ bộ lọc Level, KnowledgeType, Status, Search)
+   * 1.1a (SRS 2.0) Lấy danh sách từ vựng đã lưu có phân trang thực (server-side filtering & pagination)
    * Endpoint: GET /api/srs/saved-items
    */
-  getSavedItems: async (
+  getSavedItemsPaged: async (
     params?: GetSavedItemsParams
-  ): Promise<SrsItemDto[]> => {
+  ): Promise<PaginatedSavedItemsResponse> => {
     const queryParams: Record<string, any> = {};
     if (params?.isActive !== undefined) queryParams.isActive = params.isActive;
     if (params?.filter && params.filter.trim() !== "") {
@@ -628,7 +634,8 @@ export const srsApi = {
     } else if (params?.dueOnly) {
       queryParams.filter = "due";
     }
-    if (params?.level && params.level !== "ALL") queryParams.level = params.level;
+    const effectiveLevel = params?.jlptLevel ?? params?.level;
+    if (effectiveLevel && effectiveLevel !== "ALL") queryParams.level = effectiveLevel;
     if (params?.knowledgeType && params.knowledgeType !== "ALL") queryParams.knowledgeType = params.knowledgeType;
     if (params?.status && params.status !== "ALL") queryParams.status = params.status;
     if (params?.search && params.search.trim() !== "") queryParams.search = params.search.trim();
@@ -660,7 +667,48 @@ export const srsApi = {
       ? data.data
       : [];
 
-    return rawList.map(normalizeSrsItem);
+    const normalizedItems: SrsItemDto[] = rawList.map(normalizeSrsItem);
+    const resolvedPageNumber =
+      typeof data?.pageNumber === "number" ? data.pageNumber : params?.page ?? 1;
+    const resolvedPageSize =
+      typeof data?.pageSize === "number"
+        ? data.pageSize
+        : params?.pageSize ?? (normalizedItems.length || 20);
+    const resolvedTotalCount =
+      typeof data?.totalCount === "number" ? data.totalCount : normalizedItems.length;
+    const resolvedTotalPages =
+      typeof data?.totalPages === "number"
+        ? data.totalPages
+        : resolvedTotalCount > 0 && resolvedPageSize > 0
+        ? Math.ceil(resolvedTotalCount / resolvedPageSize)
+        : 0;
+
+    return {
+      items: normalizedItems,
+      pageNumber: resolvedPageNumber,
+      pageSize: resolvedPageSize,
+      totalCount: resolvedTotalCount,
+      totalPages: resolvedTotalPages,
+      hasPreviousPage:
+        typeof data?.hasPreviousPage === "boolean"
+          ? data.hasPreviousPage
+          : resolvedPageNumber > 1,
+      hasNextPage:
+        typeof data?.hasNextPage === "boolean"
+          ? data.hasNextPage
+          : resolvedPageNumber < resolvedTotalPages,
+    };
+  },
+
+  /**
+   * 1.1 (SRS 2.0) Lấy danh sách từ vựng đã lưu (hỗ trợ đầy đủ bộ lọc Level, KnowledgeType, Status, Search)
+   * Endpoint: GET /api/srs/saved-items
+   */
+  getSavedItems: async (
+    params?: GetSavedItemsParams
+  ): Promise<SrsItemDto[]> => {
+    const paged = await srsApi.getSavedItemsPaged(params);
+    return paged.items;
   },
 
   /**

@@ -28,6 +28,9 @@ interface CoverageVocabularyTableProps {
   searchTerm: string;
   page: number;
   pageSize: number;
+  totalCount?: number;
+  totalPages?: number;
+  serverPaginated?: boolean;
   onPageChange: (newPage: number) => void;
   onLevelChange: (level: string) => void;
   onTypeChange: (type: string) => void;
@@ -53,6 +56,9 @@ export function CoverageVocabularyTable({
   searchTerm,
   page,
   pageSize,
+  totalCount: serverTotalCount,
+  totalPages: serverTotalPages,
+  serverPaginated = false,
   onPageChange,
   onLevelChange,
   onTypeChange,
@@ -60,22 +66,25 @@ export function CoverageVocabularyTable({
   onSearchChange,
   onResetFilters,
 }: CoverageVocabularyTableProps) {
-  // Lọc dữ liệu client-side theo các tiêu chí (hỗ trợ phân trang)
+  // Khi serverPaginated = true, Backend đã thực hiện WHERE & SKIP/TAKE;
+  // chỉ fallback lọc client-side khi caller truyền mảng đầy đủ cũ.
   const filteredItems = useMemo(() => {
+    if (serverPaginated) {
+      return items;
+    }
     return items.filter((item) => {
-      // 1. Lọc theo Level
       if (selectedLevel !== "ALL" && item.jlptLevel !== selectedLevel) {
         return false;
       }
-      // 2. Lọc theo Type
       if (selectedType !== "ALL" && item.knowledgeType !== selectedType) {
         return false;
       }
-      // 3. Lọc theo Trạng thái (Đồng bộ chuẩn DB & Thống kê: Mastered >= 21 ngày, Saved < 21 ngày)
       if (selectedStatus !== "ALL") {
         const isMastered =
-          (item.status || "").toLowerCase() === "mastered" ||
-          (typeof item.intervalDays === "number" && item.intervalDays >= 21);
+          typeof item.isMastered === "boolean"
+            ? item.isMastered
+            : (item.status || "").toLowerCase() === "mastered" ||
+              (typeof item.intervalDays === "number" && item.intervalDays >= 21);
         if (selectedStatus.toLowerCase() === "mastered" && !isMastered) {
           return false;
         }
@@ -83,7 +92,6 @@ export function CoverageVocabularyTable({
           return false;
         }
       }
-      // 4. Lọc theo Search
       if (searchTerm.trim() !== "") {
         const q = searchTerm.trim().toLowerCase();
         const expr = (item.expression || "").toLowerCase();
@@ -95,16 +103,27 @@ export function CoverageVocabularyTable({
       }
       return true;
     });
-  }, [items, selectedLevel, selectedType, selectedStatus, searchTerm]);
+  }, [serverPaginated, items, selectedLevel, selectedType, selectedStatus, searchTerm]);
 
   // Phân trang
-  const totalCount = filteredItems.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const totalCount =
+    serverPaginated && typeof serverTotalCount === "number"
+      ? serverTotalCount
+      : filteredItems.length;
+  const totalPages = Math.max(
+    1,
+    serverPaginated && typeof serverTotalPages === "number"
+      ? serverTotalPages
+      : Math.ceil(totalCount / pageSize)
+  );
   const currentPage = Math.min(page, totalPages);
   const paginatedItems = useMemo(() => {
+    if (serverPaginated) {
+      return items;
+    }
     const start = (currentPage - 1) * pageSize;
     return filteredItems.slice(start, start + pageSize);
-  }, [filteredItems, currentPage, pageSize]);
+  }, [serverPaginated, items, filteredItems, currentPage, pageSize]);
 
   const hasFilter =
     selectedLevel !== "ALL" ||
@@ -112,11 +131,13 @@ export function CoverageVocabularyTable({
     selectedStatus !== "ALL" ||
     searchTerm.trim() !== "";
 
-  // Render badge trạng thái chuẩn DB & Biểu đồ thống kê: Thành thạo (>= 21 ngày) hoặc Đã lưu (< 21 ngày)
-  const renderStatusBadge = (status?: string | null, intervalDays?: number) => {
+  // Render badge trạng thái chuẩn DB & Biểu đồ thống kê: ưu tiên cờ isMastered từ Backend
+  const renderStatusBadge = (item: SrsItemDto) => {
     const isMastered =
-      (status || "").toLowerCase() === "mastered" ||
-      (typeof intervalDays === "number" && intervalDays >= 21);
+      typeof item.isMastered === "boolean"
+        ? item.isMastered
+        : (item.status || "").toLowerCase() === "mastered" ||
+          (typeof item.intervalDays === "number" && item.intervalDays >= 21);
 
     if (isMastered) {
       return (
@@ -366,7 +387,7 @@ export function CoverageVocabularyTable({
                     {/* Trạng thái */}
                     <td className="p-3 text-center">
                       <div className="flex items-center justify-center">
-                        {renderStatusBadge(item.status, item.intervalDays)}
+                        {renderStatusBadge(item)}
                       </div>
                     </td>
 

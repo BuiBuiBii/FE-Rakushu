@@ -11,6 +11,8 @@ export interface QuestionTypeSummary {
   accuracyRate: number; // 0 - 100%
   avgTimeSpentSeconds: number;
   isWeakest: boolean;
+  performanceTier?: "EXCELLENT" | "GOOD" | "AVERAGE" | "WEAK" | string;
+  isOverTime?: boolean;
 }
 
 export interface QuestionTypeWordEvidence {
@@ -28,4 +30,5 @@ export interface QuestionTypeDetailResponse {
   typesOverview: QuestionTypeSummary[];
   wordsByType?: Record<string, QuestionTypeWordEvidence[]>;
   selectedTypeWords: QuestionTypeWordEvidence[];
+  defaultSelectedWeakestTypeId?: string | null;
 }
