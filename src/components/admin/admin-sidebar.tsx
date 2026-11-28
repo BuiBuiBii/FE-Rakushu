@@ -13,6 +13,7 @@ import {
   Settings,
   ShieldCheck,
   LibraryBig,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
@@ -55,6 +56,14 @@ export function AdminSidebar() {
       isActive:
         pathname === "/admin" ||
         pathname.startsWith("/admin/analytics"),
+    },
+    {
+      id: "finance",
+      label: "Phân tích tài chính",
+      shortLabel: "Tài chính",
+      href: "/admin/finance",
+      icon: Wallet,
+      isActive: pathname.startsWith("/admin/finance"),
     },
     {
       id: "payments",

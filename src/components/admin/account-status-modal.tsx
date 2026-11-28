@@ -21,8 +21,6 @@ export function AccountStatusModal({
 }: AccountStatusModalProps) {
   const [mounted, setMounted] = useState<boolean>(false);
   const [selectedStatus, setSelectedStatus] = useState<AccountStatus>("active");
-  const [reason, setReason] = useState<string>("");
-  const [presetReason, setPresetReason] = useState<string>("");
 
   useEffect(() => {
     setMounted(true);
@@ -31,8 +29,6 @@ export function AccountStatusModal({
   useEffect(() => {
     if (user) {
       setSelectedStatus(user.status);
-      setReason(user.statusReason || "");
-      setPresetReason("");
     }
   }, [user, isOpen]);
 
@@ -40,8 +36,7 @@ export function AccountStatusModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const finalReason = presetReason === "custom" || !presetReason ? reason : presetReason;
-    onConfirm(user.id, selectedStatus, finalReason);
+    onConfirm(user.id, selectedStatus);
     onClose();
   };
 
@@ -82,13 +77,6 @@ export function AccountStatusModal({
         iconColor: "text-rose-500",
       },
     ];
-
-  const presets = [
-    "Vi phạm điều khoản dịch vụ nền tảng",
-    "Spam bình luận hoặc hành vi bất thường",
-    "Nghi ngờ chia sẻ tài khoản trên nhiều IP/thiết bị",
-    "Yêu cầu tạm đóng tài khoản từ người dùng",
-  ];
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] w-screen h-screen bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
@@ -163,49 +151,6 @@ export function AccountStatusModal({
               })}
             </div>
           </div>
-
-          {/* Reason Section (only when suspended or banned) */}
-          {selectedStatus !== "active" && (
-            <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 animate-fadeIn">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center justify-between">
-                <span>Lý do thay đổi trạng thái</span>
-                <span className="text-[11px] font-normal text-slate-400 lowercase">
-                  (sẽ hiển thị cho người dùng/admin)
-                </span>
-              </label>
-
-              {/* Preset buttons */}
-              <div className="flex flex-wrap gap-1.5">
-                {presets.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => {
-                      setPresetReason(p);
-                      setReason(p);
-                    }}
-                    className={cn(
-                      "text-xs px-2.5 py-1 rounded-lg border transition-colors text-left",
-                      reason === p
-                        ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border-[#5B8267]/30 dark:border-[#7da78c]/55 font-medium"
-                        : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600"
-                    )}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-
-              {/* Custom Input */}
-              <textarea
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="Nhập chi tiết lý do khóa hoặc ghi chú quản trị..."
-                rows={3}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#16212e] text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] dark:focus:ring-[#7da78c]/45 dark:focus:border-[#7da78c] transition-all resize-none"
-              />
-            </div>
-          )}
 
           {/* Action Buttons */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
