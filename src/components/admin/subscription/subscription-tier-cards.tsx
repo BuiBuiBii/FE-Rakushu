@@ -146,11 +146,6 @@ export function SubscriptionTierCards({
     entitlement: PlanEntitlement
   ) => {
     const featureName = entitlement.feature?.name || entitlement.limitUnit || "quyền lợi này";
-    const confirmed = window.confirm(
-      `Bạn có chắc chắn muốn xóa quyền lợi "${featureName}" khỏi gói dịch vụ này không?`
-    );
-    if (!confirmed) return;
-
     if (onDeleteEntitlement) {
       await onDeleteEntitlement(planId, entitlement.id, featureName);
     }

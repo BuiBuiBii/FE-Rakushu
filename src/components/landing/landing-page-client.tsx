@@ -243,15 +243,9 @@ export function LandingPageClient() {
             <div className="flex items-center gap-3">
               <Link
                 href="/login"
-                className="hidden sm:inline-block px-4 py-2 text-xs font-semibold text-[#2D3436] dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
+                className="px-5 py-2.5 rounded-full border border-slate-200/90 dark:border-white/15 bg-white/85 dark:bg-white/10 hover:border-[#5B8267] dark:hover:border-[#7da78c] text-xs font-semibold text-[#2D3436] dark:text-slate-100 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-all shadow-2xs"
               >
                 Đăng nhập
-              </Link>
-              <Link
-                href="/register"
-                className="px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] dark:hover:bg-[#6b9678] text-white text-xs font-semibold shadow-sm transition-all active:scale-95"
-              >
-                Bắt đầu miễn phí
               </Link>
             </div>
           </div>
@@ -323,14 +317,13 @@ export function LandingPageClient() {
 
           {/* Web CTAs */}
           <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
-            <button
-              type="button"
-              onClick={() => setImportOpen(true)}
+            <Link
+              href="/register"
               className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] dark:hover:bg-[#6b9678] text-white text-sm font-semibold shadow-lg hover:scale-[1.02] active:scale-95 transition-all"
             >
-              <span>Dán link YouTube / Video</span>
+              <span>Đăng ký ngay</span>
               <ArrowRight className="w-4 h-4 text-[#d8efe0]" />
-            </button>
+            </Link>
             <a
               href="#interactive-demo"
               className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/95 dark:bg-[#151f28]/95 hover:bg-white dark:hover:bg-[#1c2935] border border-slate-200 dark:border-slate-700 text-[#2D3436] dark:text-slate-100 text-sm font-semibold shadow-sm transition-all"

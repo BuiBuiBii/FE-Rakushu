@@ -22,7 +22,6 @@ import {
   Loader2,
   WifiOff,
   AlertTriangle,
-  Edit3,
 } from "lucide-react";
 import { SetupProfileLevelSelector } from "@/components/profile/setup-profile-level-selector";
 import {
@@ -273,7 +272,6 @@ function CreateProfileContent() {
     const previewUrl = URL.createObjectURL(file);
     setAvatarUrl(previewUrl);
     setAvatarKey(""); // Xóa avatarKey cũ để đảm bảo sẽ upload file này khi ấn Hoàn tất
-    showToast("Đã chọn ảnh đại diện. Ảnh sẽ được tải lên máy chủ khi bạn hoàn tất hồ sơ!");
 
     if (e.target) e.target.value = "";
   };
@@ -285,7 +283,6 @@ function CreateProfileContent() {
     if (matched) {
       setSelectedLevelId(matched.id);
     }
-    showToast(`Đã chọn trình độ khởi đầu: JLPT ${level}!`);
   };
 
   // Toggle sở thích thể loại (interestId là UUID thật từ backend)
@@ -302,11 +299,6 @@ function CreateProfileContent() {
     // Kiểm tra kết nối mạng (phòng trường hợp mất mạng)
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       showToast("⚠️ Thiết bị đang mất mạng. Vui lòng kiểm tra lại kết nối Internet!");
-      return;
-    }
-
-    if (!name.trim()) {
-      showToast("Vui lòng nhập họ và tên của bạn!");
       return;
     }
 
@@ -342,7 +334,6 @@ function CreateProfileContent() {
 
       // Bước 2 & 3: Chỉ khi người dùng ấn hoàn tất hồ sơ mới xin Presigned URL và đẩy file lên S3
       if (selectedAvatarFile) {
-        showToast("⏳ Đang xin Presigned URL và tải ảnh lên Amazon S3...");
         const { key } = await storageApi.uploadFile(selectedAvatarFile);
         finalAvatarKey = key;
         setAvatarKey(key);
@@ -613,16 +604,21 @@ function CreateProfileContent() {
           <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
             <div className="space-y-3 flex-1 w-full text-center md:text-left">
               <div className="sm:pr-24">
-                <label className="text-[11px] font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1 mb-1 justify-center md:justify-start">
-                  <Edit3 className="w-3 h-3" />
+                <label
+                  htmlFor="learner-full-name"
+                  className="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1 mb-1 justify-center md:justify-start"
+                >
+                  <User className="w-3 h-3 text-[#5B8267] dark:text-emerald-400" />
                   <span>Họ và tên học viên</span>
                 </label>
                 <input
+                  id="learner-full-name"
                   type="text"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full sm:w-80 px-3.5 py-1.5 rounded-xl border-2 border-[#5B8267] bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-black text-lg focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 shadow-xs"
-                  placeholder="Nhập họ và tên..."
+                  readOnly
+                  aria-readonly="true"
+                  className="w-full sm:w-80 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-slate-800/60 text-slate-900 dark:text-white font-black text-lg cursor-default focus:outline-none"
+                  placeholder="Tên tài khoản mặc định"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                   Tên hiển thị mặc định từ tài khoản đăng ký của bạn.

@@ -37,7 +37,7 @@ export function SubtitleDisplay({
   }
 
   return (
-    <div className="flex-1 flex flex-col sm:flex-row items-center sm:items-start justify-between mt-2.5 gap-3 w-full px-1 pb-2 select-none relative z-40">
+    <div className="flex flex-col sm:flex-row items-center justify-center mt-2.5 gap-3.5 w-full px-2 pb-2 select-none relative z-40">
       {currentSubtitle.speaker && (
         <SubtitleSpeakerBadge
           name={currentSubtitle.speaker.name}
@@ -48,15 +48,16 @@ export function SubtitleDisplay({
           }
           themeColor={currentSubtitle.speaker.themeColor}
           isCinematic={isCinematic}
+          variant="plain"
         />
       )}
 
-      <div className="flex-1 min-w-0 w-full flex flex-col items-center gap-2 text-center">
-        {/* Active Subtitle Furigana Pill (Nối liền các chữ thành câu tiếng Nhật tự nhiên, không bị rời rạc) */}
+      <div className="min-w-0 max-w-full flex flex-col items-center gap-2 text-center">
+        {/* Active Subtitle Furigana Pill (Vừa khít theo độ dài câu tiếng Nhật) */}
         <div
           className={cn(
-            "w-full rounded-2xl px-6 py-3.5 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300 relative z-40 mx-auto",
-            "bg-slate-900/85 backdrop-blur-xl border border-slate-700/60 max-w-3xl",
+            "w-fit max-w-3xl rounded-2xl px-6 py-3.5 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300 relative z-40 mx-auto",
+            "bg-slate-900/85 backdrop-blur-xl border border-slate-700/60",
             isCinematic ? "shadow-2xl border-slate-600/70" : ""
           )}
         >

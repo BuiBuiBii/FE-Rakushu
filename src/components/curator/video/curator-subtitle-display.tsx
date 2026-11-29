@@ -239,7 +239,7 @@ export function CuratorSubtitleDisplay({
   if (!currentCue) {
     return (
       <div className={cn("w-full flex flex-col items-center select-none py-2", className)}>
-        <div className="w-full rounded-2xl px-6 py-4 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] bg-slate-900/85 dark:bg-[#121920]/90 backdrop-blur-xl border border-slate-700/60 max-w-3xl">
+        <div className="w-fit max-w-3xl rounded-2xl px-6 py-4 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] bg-slate-900/85 dark:bg-[#121920]/90 backdrop-blur-xl border border-slate-700/60">
           <p className="text-slate-400 text-sm font-medium italic">
             [Khoảng lặng âm thanh / Không có phụ đề ở mốc này]
           </p>
@@ -262,7 +262,7 @@ export function CuratorSubtitleDisplay({
   return (
     <div
       className={cn(
-        "w-full flex flex-col sm:flex-row items-center sm:items-start justify-center gap-3 select-none py-1 relative z-40",
+        "w-full flex flex-col sm:flex-row items-center justify-center gap-3.5 select-none py-1 relative z-40",
         className
       )}
     >
@@ -272,15 +272,16 @@ export function CuratorSubtitleDisplay({
           japaneseName={resolvedSpeaker.japaneseName}
           avatarUrl={resolvedSpeaker.avatarUrl}
           themeColor={resolvedSpeaker.badgeColor}
+          variant="plain"
         />
       )}
 
-      <div className="flex-1 min-w-0 w-full flex flex-col items-center gap-1.5">
-        {/* Active Subtitle Furigana Pill (Learner style: Dark glassmorphic, inline natural flow, interactive hover popover) */}
+      <div className="min-w-0 max-w-full flex flex-col items-center gap-1.5">
+        {/* Active Subtitle Furigana Pill (Vừa khít theo độ dài câu tiếng Nhật) */}
         <div
           className={cn(
-            "w-full rounded-2xl px-6 py-3.5 sm:py-4 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300",
-            "bg-slate-900/90 dark:bg-[#121920]/95 backdrop-blur-xl border border-slate-700/60 max-w-3xl relative z-40"
+            "w-fit max-w-3xl rounded-2xl px-6 py-3.5 sm:py-4 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300",
+            "bg-slate-900/90 dark:bg-[#121920]/95 backdrop-blur-xl border border-slate-700/60 relative z-40"
           )}
         >
           {/* Japanese text with Furigana & interactive hover cards */}
