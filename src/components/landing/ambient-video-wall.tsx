@@ -7,6 +7,7 @@ export type WallTone = "soft" | "cinema";
 interface AmbientVideoWallProps {
   variant: "hero" | "dark";
   tone?: WallTone;
+  animated?: boolean;
 }
 
 const HERO_ROWS: Array<{ offset: number; directionClass: string }> = [
@@ -14,6 +15,12 @@ const HERO_ROWS: Array<{ offset: number; directionClass: string }> = [
   { offset: 2, directionClass: "animate-landing-marquee-right" },
   { offset: 4, directionClass: "animate-landing-marquee-left" },
   { offset: 6, directionClass: "animate-landing-marquee-right" },
+];
+
+const STATIC_HERO_ROWS: Array<{ offset: number; directionClass: string }> = [
+  ...HERO_ROWS,
+  { offset: 1, directionClass: "" },
+  { offset: 3, directionClass: "" },
 ];
 
 const DARK_ROWS: Array<{ offset: number; directionClass: string }> = [
@@ -25,8 +32,10 @@ const DARK_ROWS: Array<{ offset: number; directionClass: string }> = [
 export function AmbientVideoWall({
   variant,
   tone = "soft",
+  animated = true,
 }: AmbientVideoWallProps) {
-  const rows = variant === "hero" ? HERO_ROWS : DARK_ROWS;
+  const rows =
+    variant === "hero" ? (animated ? HERO_ROWS : STATIC_HERO_ROWS) : DARK_ROWS;
 
   if (variant === "dark") {
     return (
@@ -45,7 +54,13 @@ export function AmbientVideoWall({
               return (
                 <div
                   key={rowIdx}
-                  className={`flex gap-4 w-max ${row.directionClass}`}
+                  className={`flex gap-4 w-max ${
+                    animated
+                      ? row.directionClass
+                      : rowIdx % 2 === 1
+                        ? "-translate-x-16"
+                        : "-translate-x-4"
+                  }`}
                 >
                   {doubled.map((src, i) => (
                     <div
@@ -81,7 +96,9 @@ export function AmbientVideoWall({
   return (
     <div
       aria-hidden="true"
-      className={`absolute inset-0 z-0 overflow-hidden pointer-events-none select-none transition-all duration-700 ${toneFilter}`}
+      className={`absolute inset-0 z-0 overflow-hidden pointer-events-none select-none ${
+        animated ? "transition-all duration-700 " : ""
+      }${toneFilter}`}
     >
       <div className="flex flex-col gap-4 -rotate-3 scale-110 opacity-[0.45] dark:opacity-[0.38]">
         {rows.map((row, rowIdx) => {
@@ -93,7 +110,13 @@ export function AmbientVideoWall({
           return (
             <div
               key={rowIdx}
-              className={`flex gap-4 w-max ${row.directionClass}`}
+              className={`flex gap-4 w-max ${
+                animated
+                  ? row.directionClass
+                  : rowIdx % 2 === 1
+                    ? "-translate-x-16"
+                    : "-translate-x-4"
+              }`}
             >
               {doubled.map((src, i) => (
                 <div
