@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   User,
 } from "lucide-react";
+import { VideoDescriptionCard } from "@/components/video/video-description-card";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import {
   VideoPlayer,
@@ -1387,22 +1388,18 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                       {categoryName}
                     </span>
 
-                    <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
-
-                    {seriesName ? (
-                      <Link
-                        href="/my-series"
-                        className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 transition-colors"
-                        title="Xem chuỗi bài học này"
-                      >
-                        <Layers className="w-3 h-3 text-[#5B8267] shrink-0" />
-                        <span className="hover:underline">{seriesName}</span>
-                      </Link>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 italic">
-                        <Layers className="w-3 h-3 text-slate-400" />
-                        Không thuộc chuỗi (Video độc lập)
-                      </span>
+                    {seriesName?.trim() && (
+                      <>
+                        <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+                        <Link
+                          href="/my-series"
+                          className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 transition-colors"
+                          title="Xem chuỗi bài học này"
+                        >
+                          <Layers className="w-3 h-3 text-[#5B8267] shrink-0" />
+                          <span className="hover:underline">{seriesName}</span>
+                        </Link>
+                      </>
                     )}
                   </div>
 
@@ -1469,6 +1466,14 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 }}
               />
             </div>
+
+            {/* Mô tả chi tiết video (hiển thị ngay dưới phụ đề khi có nội dung) */}
+            {!isCinematic && (
+              <VideoDescriptionCard
+                description={video.description}
+                className="mt-2"
+              />
+            )}
 
             {/* Đề xuất video cùng chuỗi bài học & theo năng lực (Case 3) khi xem đến 90% */}
             <div ref={recommendationContainerRef} className="w-full">

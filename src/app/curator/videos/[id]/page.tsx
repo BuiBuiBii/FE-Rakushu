@@ -62,6 +62,7 @@ import { SpeakerDto } from "@/types/speaker";
 import { normalizeSegmentItem } from "@/services/curator-transcript-service";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from "@/lib/youtube";
 import { showTopToast } from "@/lib/toast-helper";
+import { VideoDescriptionCard } from "@/components/video/video-description-card";
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -3712,6 +3713,9 @@ function CuratorStudioWorkspaceContent() {
               })
             }
           />
+
+          {/* 3b. Mô tả chi tiết video (dưới phụ đề, đồng bộ với trang Watch) */}
+          <VideoDescriptionCard description={video.description} />
 
           {/* 4. Keyboard Shortcut Guide Component */}
           <KeyboardShortcutGuide />
