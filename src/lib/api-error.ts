@@ -294,6 +294,13 @@ function translateEnglishValidation(message: string): string {
   }
 
   // 1. Lỗi liên quan đến xác thực Email / OTP (Endpoint verify)
+  if (
+    /not\s+(yet\s+)?(been\s+)?verified/i.test(trimmed) ||
+    /has\s+not\s+verified\s+email/i.test(trimmed) ||
+    /not\s+verified\s+email/i.test(trimmed)
+  ) {
+    return "Tài khoản của bạn chưa được xác thực email. Vui lòng xác thực tài khoản để tiếp tục.";
+  }
   if (/already\s+(been\s+)?(verified|confirmed)/i.test(trimmed)) {
     return "Email này đã được xác thực trước đó. Bạn có thể tiến hành đăng nhập ngay!";
   }
@@ -640,5 +647,21 @@ export function isDuplicateEmailError(message?: string | null): boolean {
     lower.includes("duplicateemail") ||
     lower.includes("email is already taken") ||
     lower.includes("email already exists")
+  );
+}
+
+/**
+ * Kiểm tra xem thông báo lỗi có phải là lỗi tài khoản chưa xác thực email hay không
+ */
+export function isEmailNotVerifiedError(message?: string | null): boolean {
+  if (!message || typeof message !== "string") return false;
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("not verified") ||
+    lower.includes("not been verified") ||
+    lower.includes("chưa được xác thực") ||
+    lower.includes("chưa xác thực") ||
+    lower.includes("email_not_verified") ||
+    lower.includes("unverified")
   );
 }
