@@ -472,6 +472,19 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
       now.getMonth(),
       now.getDate()
     ).getTime();
+    const todayKey = formatYMD(now);
+
+    const subStartDate = activeSubscription?.startAt
+      ? new Date(activeSubscription.startAt)
+      : null;
+    const subStartDayTime =
+      subStartDate && !isNaN(subStartDate.getTime())
+        ? new Date(
+            subStartDate.getFullYear(),
+            subStartDate.getMonth(),
+            subStartDate.getDate()
+          ).getTime()
+        : null;
 
     const daysOfWeek = [
       "Chủ nhật",
@@ -518,12 +531,25 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
           d = new Date(d.getFullYear(), d.getMonth(), d.getDate());
         }
 
-        // Nếu ngày này trùng với Hôm nay (khi bIdx > 0) hoặc đã được dùng ở bucket trước
+        // Không hiển thị ngày sớm hơn ngày bắt đầu chu kỳ gói
+        if (bIdx === 0 && subStartDayTime !== null && d.getTime() < subStartDayTime) {
+          d = new Date(subStartDayTime);
+        }
+
+        // Chỉ lùi ngày khi bucket cũ (bIdx > 0) trùng với Hôm nay hoặc trùng key đã dùng
         let key = formatYMD(d);
-        if (key === formatYMD(now) || usedDateKeys.has(key)) {
-          // Lùi về ngày trước đó
-          const prevDayTime = todayStart - Math.max(1, bIdx) * 86400000;
-          d = new Date(prevDayTime);
+        if ((bIdx > 0 && key === todayKey) || usedDateKeys.has(key)) {
+          let fallbackTime =
+            bIdx > 0 && key === todayKey
+              ? todayStart - bIdx * 86400000
+              : d.getTime() - 86400000;
+          d = new Date(fallbackTime);
+          key = formatYMD(d);
+          while (usedDateKeys.has(key) || (bIdx > 0 && key === todayKey)) {
+            fallbackTime -= 86400000;
+            d = new Date(fallbackTime);
+            key = formatYMD(d);
+          }
         }
 
         targetDate = d;
@@ -564,7 +590,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
     resultDays.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
 
     return resultDays;
-  }, [usages]);
+  }, [usages, activeSubscription?.startAt]);
 
   // Xác định ngày đang được chọn hiển thị
   const effectiveSelectedDay = useMemo(() => {
