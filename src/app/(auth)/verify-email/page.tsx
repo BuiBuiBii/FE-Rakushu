@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
-  ShieldCheck,
   KeyRound,
   ArrowRight,
   Edit2,
@@ -487,14 +486,6 @@ function VerifyEmailContent() {
                     </span>
                   </span>
                 )}
-              </div>
-
-              {/* Gợi ý chế độ xem trước */}
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed text-left flex items-start gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#5B8267] shrink-0 mt-0.5" />
-                <span>
-                  <strong>Gợi ý thử nghiệm:</strong> Bạn có thể gõ bất kỳ 6 chữ số nào (ví dụ <code className="font-mono font-bold text-[#5B8267]">123456</code>) hoặc dán mã trực tiếp từ clipboard để hoàn tất xác thực ngay lập tức.
-                </span>
               </div>
 
               {/* Liên kết điều hướng phụ */}
