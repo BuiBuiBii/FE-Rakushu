@@ -11,8 +11,6 @@ import {
   RefreshCw,
   KeyRound,
   ArrowRight,
-  Edit2,
-  Check,
 } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 import { cn } from "@/lib/utils";
@@ -29,8 +27,6 @@ function VerifyEmailContent() {
   // Email được truyền qua URL query param
   const initialEmail = searchParams.get("email") || "";
   const [email, setEmail] = useState(initialEmail);
-  const [isEditingEmail, setIsEditingEmail] = useState(false);
-  const [tempEmail, setTempEmail] = useState(initialEmail);
 
   // 6 ô nhập mã OTP
   const [digits, setDigits] = useState<string[]>(["", "", "", "", "", ""]);
@@ -267,35 +263,6 @@ function VerifyEmailContent() {
     }
   };
 
-  // Lưu email mới khi bấm Thay đổi
-  const handleSaveEmail = async () => {
-    if (!tempEmail || !tempEmail.includes("@")) {
-      showToast("Vui lòng nhập định dạng email hợp lệ!", "warning");
-      return;
-    }
-    const newEmail = tempEmail.trim();
-    setEmail(newEmail);
-    setIsEditingEmail(false);
-    setResendCooldown(60);
-    setCanResend(false);
-    setDigits(["", "", "", "", "", ""]);
-    inputRefs.current[0]?.focus();
-
-    try {
-      await authApi.sendEmailVerificationCode({
-        email: newEmail,
-      });
-      showToast(`Đã gửi mã xác thực mới đến: ${newEmail}`, "success");
-    } catch (err: unknown) {
-      setCanResend(true);
-      const msg = getApiErrorMessage(
-        err,
-        "Không thể gửi mã xác thực tới email mới."
-      );
-      showToast(msg, "error");
-    }
-  };
-
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-h-screen w-full bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* Cột trái: Giao diện Nhập mã OTP 6 số */}
@@ -320,52 +287,11 @@ function VerifyEmailContent() {
               Chúng tôi vừa gửi mã xác thực gồm 6 chữ số đến địa chỉ email của bạn. Vui lòng kiểm tra hộp thư đến (hoặc thư mục Spam).
             </p>
 
-            {/* Email Pill Badge & Cho phép đổi email */}
+            {/* Email Pill Badge (Readonly) */}
             <div className="pt-1">
-              {isEditingEmail ? (
-                <div className="flex items-center gap-2 animate-in fade-in duration-200">
-                  <input
-                    type="email"
-                    value={tempEmail}
-                    onChange={(e) => setTempEmail(e.target.value)}
-                    className="flex-1 px-3 py-1.5 rounded-xl border-2 border-[#5B8267] bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:outline-none"
-                    placeholder="Nhập email mới..."
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveEmail}
-                    className="px-3 py-1.5 rounded-xl bg-[#5B8267] text-white text-xs font-bold hover:bg-[#4a6b54] transition-all flex items-center gap-1"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Lưu</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTempEmail(email);
-                      setIsEditingEmail(false);
-                    }}
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs text-slate-500"
-                  >
-                    Hủy
-                  </button>
-                </div>
-              ) : (
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-2xs">
-                  <span className="font-bold">{email}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTempEmail(email);
-                      setIsEditingEmail(true);
-                    }}
-                    className="p-0.5 text-slate-400 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors cursor-pointer"
-                    title="Chỉnh sửa email"
-                  >
-                    <Edit2 className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-2xs select-all">
+                <span className="font-bold">{email}</span>
+              </div>
             </div>
           </div>
 
