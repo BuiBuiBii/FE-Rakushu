@@ -1,5 +1,5 @@
 import React from "react";
-import { Layers, CheckCircle2, Sparkles, CalendarRange } from "lucide-react";
+import { Layers, CheckCircle2 } from "lucide-react";
 import { SubscriptionStats } from "@/types/admin-subscription";
 
 interface SubscriptionStatsOverviewProps {
@@ -26,28 +26,10 @@ export function SubscriptionStatsOverview({ stats }: SubscriptionStatsOverviewPr
       bg: "bg-[#5B8267]/10 dark:bg-[#5B8267]/25",
       border: "border-[#5B8267]/20 dark:border-[#7da78c]/45",
     },
-    {
-      id: "popular",
-      label: "Gói nổi bật chính",
-      value: stats.popularTierName,
-      icon: Sparkles,
-      color: "text-amber-500",
-      bg: "bg-amber-500/10",
-      border: "border-amber-500/20",
-    },
-    {
-      id: "cycles",
-      label: "Chu kỳ thanh toán",
-      value: `${stats.availableCyclesCount} chu kỳ khả dụng`,
-      icon: CalendarRange,
-      color: "text-teal-600 dark:text-teal-400",
-      bg: "bg-teal-500/10",
-      border: "border-teal-500/20",
-    },
   ];
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       {cards.map((card) => {
         const Icon = card.icon;
         return (
