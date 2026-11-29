@@ -2,9 +2,22 @@
 
 import React, { useState, useEffect } from "react";
 import { Film, Video, Search, Clock, Check, Loader2, Sparkles, BookOpen } from "lucide-react";
-import { LearnerVideoItem } from "@/types/video-api";
+import { LearnerVideoItem, VideoStatus } from "@/types/video-api";
 import { videoApi } from "@/api/video.api";
 import { cn } from "@/lib/utils";
+
+function isReadyVideo(video: LearnerVideoItem): boolean {
+  const rec = video as unknown as { isDeleted?: boolean; deletedAt?: string | null };
+  if (rec.isDeleted || rec.deletedAt) return false;
+
+  const status = video.status;
+  if (typeof status === "number") {
+    return status === VideoStatus.Ready;
+  }
+
+  const normalized = String(status ?? "").trim().toLowerCase();
+  return normalized === "ready" || normalized === String(VideoStatus.Ready);
+}
 
 interface Step1VideoSelectorProps {
   selectedVideoId: string | null;
@@ -30,12 +43,12 @@ export function Step1VideoSelector({
 
     const fetchVideos = async () => {
       try {
-        if (sourceType === "me") {
-          const res = await videoApi.getMyVideos({ pageSize: 50 });
-          if (isMounted) setVideos(res.items || []);
-        } else {
-          const res = await videoApi.getCuratedVideos({ pageSize: 50 });
-          if (isMounted) setVideos(res.items || []);
+        const res =
+          sourceType === "me"
+            ? await videoApi.getMyVideos({ pageSize: 50 })
+            : await videoApi.getCuratedVideos({ pageSize: 50 });
+        if (isMounted) {
+          setVideos((res.items || []).filter(isReadyVideo));
         }
       } catch {
         if (isMounted) setVideos([]);
