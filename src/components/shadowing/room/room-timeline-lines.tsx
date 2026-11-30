@@ -12,6 +12,7 @@ import {
   Sparkles,
   AlertCircle,
   Flag,
+  Square,
 } from "lucide-react";
 import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 import { ShadowingRoleLineDto } from "@/types/shadowing";
@@ -57,6 +58,8 @@ interface RoomTimelineLinesProps {
   isLoadingAssessments?: boolean;
   onRefreshAssessments?: () => void;
   onPlayAudioUrl?: (url: string, who: string, text?: string | null) => void;
+  isPlayingAudio?: boolean;
+  onStopPlayback?: () => void;
   filterMode?: string;
   onFilterModeChange?: (mode: string) => void;
 }
@@ -78,6 +81,8 @@ export function RoomTimelineLines({
   isLoadingAssessments = false,
   onRefreshAssessments,
   onPlayAudioUrl,
+  isPlayingAudio = false,
+  onStopPlayback,
   filterMode: controlledFilterMode,
   onFilterModeChange,
 }: RoomTimelineLinesProps) {
@@ -331,6 +336,24 @@ export function RoomTimelineLines({
 
   const content = (
     <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5 scrollbar-thin">
+      {isPlayingAudio && onStopPlayback && (
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border border-[#5B8267]/30 shadow-xs">
+          <span className="text-xs font-medium text-[#5B8267] dark:text-[#78A885] animate-pulse">
+            Đang phát âm thanh…
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onStopPlayback();
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 transition-colors cursor-pointer"
+          >
+            <Square className="w-3 h-3 fill-current" />
+            <span>Dừng phát</span>
+          </button>
+        </div>
+      )}
       {/* Merged Assessment Overall & Auto-Filter Bar (shown once dialogue completes) */}
       {isAllDialogueCompleted && (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-3 space-y-2.5">
@@ -561,11 +584,12 @@ export function RoomTimelineLines({
                   <div className="mt-2">
                     <button
                       type="button"
+                      disabled={isPlayingAudio}
                       onClick={(e) => {
                         e.stopPropagation();
                         onPlayExtra(item);
                       }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     >
                       <Play className="w-3 h-3 text-[#5B8267]" />
                       <span>Phát đoạn gốc</span>
@@ -663,6 +687,7 @@ export function RoomTimelineLines({
                   {memberAudioUrl && (
                     <button
                       type="button"
+                      disabled={isPlayingAudio}
                       onClick={(e) => {
                         e.stopPropagation();
                         if (prog?.detail?.audioUrl) {
@@ -675,7 +700,7 @@ export function RoomTimelineLines({
                           );
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Mic className="w-3 h-3 shrink-0" />
                       <span>Bản thu của {ownerMember?.user?.fullName || "thành viên"}</span>
@@ -684,11 +709,12 @@ export function RoomTimelineLines({
 
                   <button
                     type="button"
+                    disabled={isPlayingAudio}
                     onClick={(e) => {
                       e.stopPropagation();
                       onPlayLine(line, "orig");
                     }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Volume2 className="w-3 h-3 shrink-0 text-slate-500 dark:text-slate-400" />
                     <span>{line.audioUrl ? "Âm thanh mẫu" : "Đoạn video gốc"}</span>

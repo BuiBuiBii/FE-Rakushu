@@ -135,6 +135,7 @@ export default function ShadowingRoomPage() {
   // References
   const videoRef = useRef<RoomVideoRef | null>(null);
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const activeCancelStepRef = useRef<(() => void) | null>(null);
   const playerTokenRef = useRef<number>(0);
   const hubConnRef = useRef<HubConnection | null>(null);
   const leadInDoneForLineRef = useRef<string | null>(null);
@@ -295,11 +296,23 @@ export default function ShadowingRoomPage() {
   // Stop any active audio/video playing
   const stopPlayer = useCallback(() => {
     playerTokenRef.current++;
+    if (activeCancelStepRef.current) {
+      const cancel = activeCancelStepRef.current;
+      activeCancelStepRef.current = null;
+      cancel();
+    }
     if (activeAudioRef.current) {
-      try {
-        activeAudioRef.current.pause();
-      } catch { }
+      const audio = activeAudioRef.current;
       activeAudioRef.current = null;
+      try {
+        audio.onplay = null;
+        audio.onended = null;
+        audio.onpause = null;
+        audio.onerror = null;
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      } catch { }
     }
     videoRef.current?.pause();
     videoRef.current?.setMuted(false);
@@ -320,18 +333,56 @@ export default function ShadowingRoomPage() {
           const audio = new Audio(step.url);
           activeAudioRef.current = audio;
           let finished = false;
+          const hasVideoSegment =
+            step.start != null &&
+            step.end != null &&
+            step.end > step.start &&
+            Boolean(videoRef.current);
+
           const done = () => {
             if (!finished) {
               finished = true;
-              activeAudioRef.current = null;
+              if (activeCancelStepRef.current === done) {
+                activeCancelStepRef.current = null;
+              }
+              if (activeAudioRef.current === audio) {
+                activeAudioRef.current = null;
+              }
+              try {
+                audio.onplay = null;
+                audio.onended = null;
+                audio.onpause = null;
+                audio.onerror = null;
+                audio.pause();
+                audio.removeAttribute("src");
+                audio.load();
+              } catch { }
+              if (hasVideoSegment) {
+                videoRef.current?.pause();
+                videoRef.current?.setMuted(false);
+              }
               resolve();
             }
           };
 
+          activeCancelStepRef.current = done;
+
+          audio.onplay = () => {
+            if (token !== playerTokenRef.current) {
+              done();
+              return;
+            }
+            if (hasVideoSegment && step.start != null && step.end != null) {
+              videoRef.current?.setMuted(true);
+              videoRef.current?.playUntil(step.start, step.end);
+            }
+          };
           audio.onended = done;
           audio.onpause = done;
           audio.onerror = () => {
-            toast.error(`Không thể phát bản thu: ${step.label}`);
+            if (token === playerTokenRef.current) {
+              toast.error(`Không thể phát bản thu: ${step.label}`);
+            }
             done();
           };
 
@@ -339,6 +390,7 @@ export default function ShadowingRoomPage() {
             done();
           });
         } else if (step.start != null && step.end != null && videoRef.current) {
+          videoRef.current.setMuted(false);
           videoRef.current.playSegment(step.start, step.end).then(resolve);
         } else {
           resolve();
@@ -993,24 +1045,40 @@ export default function ShadowingRoomPage() {
     }
   }, [currentLine?.id, autoSeek]);
 
-  // Auto Lead-In playback when my turn begins
+  // Play muted video bounded to the original line timestamps while learner records
+  const handleStartRecordingVideo = useCallback((start: number, end: number) => {
+    if (!videoRef.current || end <= start) return;
+    videoRef.current.setMuted(true);
+    videoRef.current.playUntil(start, end);
+  }, []);
+
+  const handleStopRecordingVideo = useCallback(() => {
+    videoRef.current?.pause();
+    videoRef.current?.setMuted(false);
+  }, []);
+
+  // Auto Lead-In + current reference audio/video playback when my turn begins
   useEffect(() => {
     if (
       autoPlayLeadIn &&
       isMyTurn &&
       currentLine &&
       session?.status === "InProgress" &&
-      attempt?.status === "InProgress" &&
+      attempt?.status !== "Cancelled" &&
       leadInDoneForLineRef.current !== currentLine.id
     ) {
       leadInDoneForLineRef.current = currentLine.id;
       const leadItems = getLeadInItems(currentLine, timelineItems, members, currentUserId);
-      if (leadItems.length > 0) {
-        const steps = leadItems.map((item) =>
-          getItemStepInfo(item, members, progressMap)
-        );
-        runSequentialSteps(steps);
-      }
+      const leadSteps = leadItems.map((item) =>
+        getItemStepInfo(item, members, progressMap)
+      );
+      const currentLineOrigStep = getLineStepInfo(
+        currentLine,
+        members,
+        progressMap,
+        "orig"
+      );
+      runSequentialSteps([...leadSteps, currentLineOrigStep]);
     }
   }, [
     autoPlayLeadIn,
@@ -1093,13 +1161,8 @@ export default function ShadowingRoomPage() {
 
       if (step.url) {
         setPlaybackText(`${step.who}: ${step.label}`);
-        videoRef.current?.setMuted(true);
-        // Pause video once it reaches the end of the original segment (item.end),
-        // even if the learner's recorded audio continues playing past that mark.
-        videoRef.current?.playUntil(item.start, item.end);
         await playStep(step, currentToken);
         if (currentToken !== playerTokenRef.current) return;
-        videoRef.current?.pause();
       } else {
         setPlaybackText(`${step.who}: ${step.label} (âm thanh gốc)`);
         videoRef.current?.setMuted(false);
@@ -1594,11 +1657,14 @@ export default function ShadowingRoomPage() {
                   timelineItems={timelineItems}
                   members={members}
                   roles={roles}
+                  progressMap={progressMap}
                   currentUserId={currentUserId}
                   autoPlayLeadIn={autoPlayLeadIn}
                   onAutoPlayLeadInChange={setAutoPlayLeadIn}
                   onPlayLeadIn={runSequentialSteps}
                   onStopPlayback={stopPlayer}
+                  onStartRecordingVideo={handleStartRecordingVideo}
+                  onStopRecordingVideo={handleStopRecordingVideo}
                   onPlayReferenceAudio={(line) => handlePlayLine(line, "orig")}
                   onLineCompleted={handleLineCompleted}
                   onCancelAttempt={handleCancelAttempt}
@@ -1666,6 +1732,8 @@ export default function ShadowingRoomPage() {
                   onPlayLine={handlePlayLine}
                   onPlayExtra={handlePlayExtra}
                   onSeekTo={handleSegmentClick}
+                  isPlayingAudio={Boolean(playbackText)}
+                  onStopPlayback={stopPlayer}
                   isAllDialogueCompleted={isAllDialogueCompleted}
                   myMember={myMember}
                   currentUserId={currentUserId}

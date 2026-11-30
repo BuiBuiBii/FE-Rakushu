@@ -21,6 +21,7 @@ import { ShadowingRoleLineDto } from "@/types/shadowing";
 import {
   ShadowingSessionMemberDto,
   SessionRoleDto,
+  SessionProgressLineDto,
   ShadowingAttemptDetailDto,
 } from "@/types/shadowing-session";
 import { storageApi } from "@/api/storage.api";
@@ -49,11 +50,14 @@ interface RoomPracticeConsoleProps {
   timelineItems: TimelineItem[];
   members: ShadowingSessionMemberDto[];
   roles: SessionRoleDto[];
+  progressMap: Map<string, SessionProgressLineDto>;
   currentUserId?: string | null;
   autoPlayLeadIn: boolean;
   onAutoPlayLeadInChange: (val: boolean) => void;
   onPlayLeadIn: (steps: any[]) => void;
   onStopPlayback: () => void;
+  onStartRecordingVideo?: (start: number, end: number) => void;
+  onStopRecordingVideo?: () => void;
   onPlayReferenceAudio: (line: ShadowingRoleLineDto) => void;
   onLineCompleted: (roleLineId: string, isSkipped: boolean) => void;
   onCancelAttempt: () => Promise<void>;
@@ -76,11 +80,14 @@ export function RoomPracticeConsole({
   timelineItems,
   members,
   roles,
+  progressMap,
   currentUserId,
   autoPlayLeadIn,
   onAutoPlayLeadInChange,
   onPlayLeadIn,
   onStopPlayback,
+  onStartRecordingVideo,
+  onStopRecordingVideo,
   onPlayReferenceAudio,
   onLineCompleted,
   onCancelAttempt,
@@ -106,16 +113,29 @@ export function RoomPracticeConsole({
   const startTimeRef = useRef<number>(0);
   const maxDurationMsRef = useRef<number>(0);
   const lastLineIdRef = useRef<string | null>(null);
+  const isRecordingVideoActiveRef = useRef<boolean>(false);
 
-  const lineMaxDurationMs = useMemo(() => {
-    if (!currentLine) return 0;
+  const { lineOrigDurationMs, lineMaxDurationMs } = useMemo(() => {
+    if (!currentLine) return { lineOrigDurationMs: 0, lineMaxDurationMs: 0 };
     const startSec = parseSeconds(currentLine.startTime);
     const endSec = parseSeconds(currentLine.endTime);
+    const diffMs = Math.max(0, endSec - startSec) * 1000;
     // Allow 50% extra recording buffer over the original line duration (e.g. 10s -> 15s)
-    return Math.max(0, Math.round((endSec - startSec) * 1000 * 1.5));
+    return {
+      lineOrigDurationMs: Math.round(diffMs),
+      lineMaxDurationMs: Math.round(diffMs * 1.5),
+    };
   }, [currentLine]);
 
+  const stopRecordingVideo = useCallback(() => {
+    if (isRecordingVideoActiveRef.current) {
+      isRecordingVideoActiveRef.current = false;
+      onStopRecordingVideo?.();
+    }
+  }, [onStopRecordingVideo]);
+
   const resetRecording = useCallback(() => {
+    stopRecordingVideo();
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -148,7 +168,7 @@ export function RoomPracticeConsole({
     setWasAutoStopped(false);
     setRecState("idle");
     setSubmitStepText("");
-  }, []);
+  }, [stopRecordingVideo]);
 
   // Reset recording state if current line changes
   useEffect(() => {
@@ -205,6 +225,7 @@ export function RoomPracticeConsole({
       };
 
       recorder.onstop = () => {
+        stopRecordingVideo();
         if (timerRef.current) {
           clearInterval(timerRef.current);
           timerRef.current = null;
@@ -234,9 +255,17 @@ export function RoomPracticeConsole({
         setRecState("review");
       };
 
+      const lineStartSec = parseSeconds(currentLine.startTime);
+      const lineEndSec = parseSeconds(currentLine.endTime);
+
       startTimeRef.current = Date.now();
       recorder.start(100);
       setRecState("recording");
+
+      if (lineEndSec > lineStartSec) {
+        isRecordingVideoActiveRef.current = true;
+        onStartRecordingVideo?.(lineStartSec, lineEndSec);
+      }
 
       autoStopRef.current = setTimeout(() => {
         if (recorder.state === "recording") {
@@ -388,17 +417,41 @@ export function RoomPracticeConsole({
     }
   };
 
-  // Lead-in items
+  // Lead-in items (with recorded audio from previous member via progressMap)
   const leadInItems = currentLine
     ? getLeadInItems(currentLine, timelineItems, members, currentUserId)
     : [];
 
+  const isPlayingAudio = Boolean(playbackText);
+  const isPlaybackBlocked = isPlayingAudio || recState === "recording";
+
+  const prevMemberAudioStep = useMemo(() => {
+    const prevRoleItem = [...leadInItems]
+      .reverse()
+      .find((item) => item.kind === "role" && item.line);
+    if (!prevRoleItem?.line) return null;
+    const prog = progressMap.get(prevRoleItem.line.id);
+    const hasMemberAudio = Boolean(
+      prog?.state === "Completed" &&
+        prog.detail &&
+        !prog.detail.isSkipped &&
+        prog.detail.audioUrl
+    );
+    if (!hasMemberAudio) return null;
+    return getItemStepInfo(prevRoleItem, members, progressMap);
+  }, [leadInItems, members, progressMap]);
+
   const handlePlayLeadInSteps = () => {
-    if (!leadInItems.length) return;
+    if (!leadInItems.length || isPlaybackBlocked) return;
     const steps = leadInItems.map((item) =>
-      getItemStepInfo(item, members, new Map())
+      getItemStepInfo(item, members, progressMap)
     );
     onPlayLeadIn(steps);
+  };
+
+  const handlePlayPrevMemberAudio = () => {
+    if (!prevMemberAudioStep || isPlaybackBlocked) return;
+    onPlayLeadIn([prevMemberAudioStep]);
   };
 
   // Turn banner status rendering
@@ -490,7 +543,7 @@ export function RoomPracticeConsole({
             <div className="space-y-1.5 text-xs">
               <div className="max-h-[84px] overflow-y-auto space-y-1 pr-1">
                 {leadInItems.map((item) => {
-                  const info = getItemStepInfo(item, members, new Map());
+                  const info = getItemStepInfo(item, members, progressMap);
                   return (
                     <div
                       key={item.id}
@@ -506,21 +559,39 @@ export function RoomPracticeConsole({
               </div>
 
               <div className="flex items-center gap-2 pt-1 flex-wrap">
+                {prevMemberAudioStep && (
+                  <button
+                    type="button"
+                    disabled={isPlaybackBlocked}
+                    onClick={handlePlayPrevMemberAudio}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    <Mic className="w-3 h-3" />
+                    <span>Phát lại bản thu của {prevMemberAudioStep.who}</span>
+                  </button>
+                )}
+                {(!prevMemberAudioStep || leadInItems.length > 1) && (
+                  <button
+                    type="button"
+                    disabled={isPlaybackBlocked}
+                    onClick={handlePlayLeadInSteps}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    <Play className="w-3 h-3 text-[#5B8267]" />
+                    <span>Phát lại đoạn dẫn</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={handlePlayLeadInSteps}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors"
-                >
-                  <Play className="w-3 h-3 text-[#5B8267]" />
-                  <span>Phát lại đoạn dẫn</span>
-                </button>
-                <button
-                  type="button"
+                  disabled={!isPlayingAudio}
                   onClick={onStopPlayback}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${isPlayingAudio
+                    ? "border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-400 dark:text-slate-500 opacity-50 cursor-not-allowed"
+                    }`}
                 >
                   <Square className="w-3 h-3" />
-                  <span>Dừng</span>
+                  <span>Dừng phát</span>
                 </button>
                 {playbackText && (
                   <span className="text-xs text-[#5B8267] font-medium animate-pulse">
@@ -541,13 +612,19 @@ export function RoomPracticeConsole({
       <div className="space-y-2.5">
         {/* Duration hint before recording */}
         {recState === "idle" && isMyTurn && isInProgress && lineMaxDurationMs > 0 && (
-          <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+          <div className="flex items-center justify-between gap-2 flex-wrap px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
             <span className="inline-flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
-              <span>Thời lượng tối đa cho phép </span>
+              <span>Thời lượng câu gốc:</span>
+              <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                {(lineOrigDurationMs / 1000).toFixed(2)}s
+              </span>
             </span>
-            <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-              {(lineMaxDurationMs / 1000).toFixed(2)}s
+            <span className="inline-flex items-center gap-1.5">
+              <span>Tối đa cho phép:</span>
+              <span className="font-semibold tabular-nums text-[#5B8267] dark:text-[#78A885]">
+                {(lineMaxDurationMs / 1000).toFixed(2)}s
+              </span>
             </span>
           </div>
         )}
@@ -556,10 +633,15 @@ export function RoomPracticeConsole({
         {recState === "recording" && (() => {
           const capMs = maxDurationMs > 0 ? maxDurationMs : lineMaxDurationMs;
           const capSec = capMs / 1000;
+          const origSec = lineOrigDurationMs / 1000;
           const pct = capMs > 0 ? Math.min(100, (recordDuration * 1000 / capMs) * 100) : 0;
+          const origMarkerPct =
+            capMs > 0 && lineOrigDurationMs > 0
+              ? Math.min(100, (lineOrigDurationMs / capMs) * 100)
+              : 0;
           return (
             <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl space-y-2">
-              <div className="flex items-center justify-between gap-2 text-rose-600 dark:text-rose-400 font-medium text-xs sm:text-sm">
+              <div className="flex items-center justify-between gap-2 flex-wrap text-rose-600 dark:text-rose-400 font-medium text-xs sm:text-sm">
                 <div className="flex items-center gap-2">
                   <Radio className="w-4 h-4 text-rose-600 animate-spin shrink-0" />
                   <span>Đang ghi âm…</span>
@@ -567,14 +649,26 @@ export function RoomPracticeConsole({
                 <span className="font-bold tabular-nums">
                   {recordDuration.toFixed(2)}s
                   {capMs > 0 ? ` / ${capSec.toFixed(2)}s` : ""}
+                  {origSec > 0 && (
+                    <span className="ml-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      (Gốc {origSec.toFixed(2)}s)
+                    </span>
+                  )}
                 </span>
               </div>
               {capMs > 0 && (
-                <div className="w-full h-1.5 rounded-full bg-rose-500/20 overflow-hidden">
+                <div className="relative w-full h-1.5 rounded-full bg-rose-500/20 overflow-hidden">
                   <div
                     className="h-full bg-rose-600 transition-[width] duration-75"
                     style={{ width: `${pct}%` }}
                   />
+                  {origMarkerPct > 0 && origMarkerPct < 100 && (
+                    <div
+                      className="absolute top-0 bottom-0 w-0.5 bg-slate-900/50 dark:bg-white/70"
+                      style={{ left: `${origMarkerPct}%` }}
+                      title={`Mốc thời lượng gốc: ${origSec.toFixed(2)}s`}
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -589,6 +683,9 @@ export function RoomPracticeConsole({
                 Bản thu của bạn ({recordDuration.toFixed(2)}s
                 {(maxDurationMs || lineMaxDurationMs) > 0
                   ? ` / ${((maxDurationMs || lineMaxDurationMs) / 1000).toFixed(2)}s`
+                  : ""}
+                {lineOrigDurationMs > 0
+                  ? ` · Gốc ${(lineOrigDurationMs / 1000).toFixed(2)}s`
                   : ""}
                 ):
               </span>
@@ -611,16 +708,27 @@ export function RoomPracticeConsole({
 
         {/* Control Buttons */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          {/* Left: Reference Audio */}
-          <div>
+          {/* Left: Reference Audio & Stop Playback */}
+          <div className="flex items-center gap-2 flex-wrap">
             {currentLine && (
               <button
                 type="button"
+                disabled={isPlaybackBlocked}
                 onClick={() => onPlayReferenceAudio(currentLine)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <Volume2 className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>Nghe câu mẫu</span>
+              </button>
+            )}
+            {isPlayingAudio && (
+              <button
+                type="button"
+                onClick={onStopPlayback}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 transition-colors cursor-pointer"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+                <span>Dừng phát</span>
               </button>
             )}
           </div>
