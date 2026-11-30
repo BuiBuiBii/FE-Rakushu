@@ -95,8 +95,12 @@ export default function RegisterPage() {
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-h-screen w-full bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* Left Column: Register Form */}
-      <div className="w-full lg:w-1/2 bg-white dark:bg-slate-900 flex flex-col p-8 sm:p-12 lg:p-16 justify-center">
-        <div className="max-w-[460px] w-full mx-auto py-4">
+      <div className="w-full lg:w-1/2 bg-white dark:bg-slate-900 flex flex-col p-8 sm:p-12 lg:p-16 border-r border-slate-100 dark:border-slate-800/80 justify-center">
+        <div className="max-w-[460px] w-full mx-auto py-6">
+          {/* Brand Logo */}
+          <div className="mb-10">
+            <Logo href="/" size="lg" />
+          </div>
 
           {/* Title & Subtitle */}
           <div className="mb-8">
