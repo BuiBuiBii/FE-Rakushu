@@ -17,6 +17,7 @@ import {
   BarChart3,
   ShieldCheck,
   ArrowRight,
+  ChevronDown,
 } from "lucide-react";
 import {
   Bar,
@@ -623,23 +624,55 @@ export function QuizDiagnosticsCard({
       {/* THẺ 2: CỘT PHẢI (5 phần) - Dữ liệu chứng minh & Phân tích chuyên sâu */}
       <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
         <div className="space-y-3 sm:space-y-3.5">
-          {/* Header Thẻ 2: Tên dạng bài đang chọn + Mô tả chuẩn + Huy hiệu trạng thái */}
+          {/* Header Thẻ 2: Dropdown Chọn dạng câu hỏi (Filter) + Mô tả chuẩn + Huy hiệu trạng thái */}
           <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <ActiveIcon className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
-                <h3 className="text-base font-bold text-[#2D3436] dark:text-slate-100 truncate">
-                  {activeItem.questionTypeName}
-                </h3>
+                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center shrink-0">
+                  <ActiveIcon className="w-4 h-4 text-[#5B8267] dark:text-[#a3c4ad]" />
+                </div>
+
+                {/* Dropdown Lọc 7 dạng câu hỏi (Phương án A) */}
+                <div className="relative inline-flex items-center group max-w-[calc(100%-36px)]">
+                  <select
+                    id="filter-quiz-question-type"
+                    value={activeItem.questionTypeCode}
+                    onChange={(e) => setSelectedTypeCode(e.target.value)}
+                    className="appearance-none bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/90 hover:border-[#5B8267]/50 dark:border-slate-700/80 pl-2.5 pr-8 py-1 rounded-xl text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 transition-all truncate shadow-2xs"
+                    title="Bấm để chọn và lọc dạng câu hỏi khác"
+                  >
+                    {chartData.map((item) => {
+                      const meta =
+                        QUESTION_TYPE_METADATA[
+                          item.questionTypeCode as keyof typeof QUESTION_TYPE_METADATA
+                        ];
+                      const statusLabel =
+                        item.accuracyRate > 0
+                          ? ` (${item.accuracyRate.toFixed(1)}%)`
+                          : " (0.0%)";
+                      return (
+                        <option
+                          key={item.questionTypeCode}
+                          value={item.questionTypeCode}
+                          className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 py-1.5 text-xs font-semibold"
+                        >
+                          {item.questionTypeName} {meta?.shortLabel ? `· ${meta.shortLabel}` : ""}{statusLabel}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 absolute right-2.5 pointer-events-none transition-colors" />
+                </div>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed pl-9">
                 {activeMeta.formatDesc} · Chuẩn {activeItem.expectedDurationSeconds}s/câu
               </p>
             </div>
 
             <span
               className={cn(
-                "px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0",
+                "px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0 mt-0.5",
                 activeItem.hasWarning
                   ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
                   : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
