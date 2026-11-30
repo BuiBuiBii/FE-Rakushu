@@ -76,8 +76,8 @@ export function CheckoutFailureView({
       </div>
 
       {/* Digital Receipt Card (Failure Mode) */}
-      <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-8 shadow-xs space-y-5">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-neutral-800">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-xs space-y-5">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
               Thông tin phiên giao dịch

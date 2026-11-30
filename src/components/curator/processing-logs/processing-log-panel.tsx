@@ -27,6 +27,7 @@ import {
   formatMaybeJson,
   getDurationMs,
   getLogState,
+  getParallelAwareTotalDurationMs,
   JOB_TYPE_LABELS,
   TARGET_TYPE_LABELS,
 } from "./log-helpers";
@@ -205,8 +206,6 @@ export function ProcessingLogPanel({
     let running = 0;
     let earliestStart: number | null = null;
     let latestEnd: number | null = null;
-    let totalTasksDurationMs = 0;
-    let hasMeasuredTaskDuration = false;
 
     for (const log of logs) {
       const st = getLogState(log);
@@ -223,16 +222,6 @@ export function ProcessingLogPanel({
         if (!Number.isNaN(e) && (latestEnd === null || e > latestEnd)) {
           latestEnd = e;
         }
-      }
-
-      const d = getDurationMs(
-        log.startAt,
-        log.endAt,
-        st === "running" ? effectiveNowMs : undefined
-      );
-      if (d !== null) {
-        totalTasksDurationMs += d;
-        hasMeasuredTaskDuration = true;
       }
     }
 
@@ -254,7 +243,7 @@ export function ProcessingLogPanel({
         effectiveEndMs >= earliestStart
           ? effectiveEndMs - earliestStart
           : null,
-      totalTasksDurationMs: hasMeasuredTaskDuration ? totalTasksDurationMs : null,
+      totalTasksDurationMs: getParallelAwareTotalDurationMs(logs, effectiveNowMs),
     };
   }, [logs, effectiveNowMs]);
 
@@ -340,7 +329,7 @@ export function ProcessingLogPanel({
                 ? "text-sky-600 dark:text-sky-400"
                 : "text-[#5B8267] dark:text-[#b5dec0]"
                 }`}
-              title={`Cộng thời gian của ${stats.total} tác vụ`}
+              title={`Tổng thời lượng ${stats.total} tác vụ (tác vụ song song chỉ tính tác vụ lâu nhất)`}
             >
               {stats.totalTasksDurationMs !== null
                 ? formatDuration(stats.totalTasksDurationMs, stats.running > 0)

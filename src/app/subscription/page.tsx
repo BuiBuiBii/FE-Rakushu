@@ -8,7 +8,7 @@ import { PricingHeader } from "@/components/subscription/pricing-header";
 import { PricingCard } from "@/components/subscription/pricing-card";
 import { PricingCompareModal } from "@/components/subscription/pricing-compare-modal";
 import { mapPlanItemToPricingPlan } from "@/services/subscription-data";
-import { BillingCycle, PricingPlan } from "@/types/subscription";
+import { PricingPlan } from "@/types/subscription";
 import { PlanItem } from "@/types/plan";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { planApi, subscriptionApi } from "@/api";
@@ -17,7 +17,6 @@ import { cn } from "@/lib/utils";
 
 export default function SubscriptionPage() {
   const router = useRouter();
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
   const [plans, setPlans] = useState<PricingPlan[]>([]);
   const [rawPlans, setRawPlans] = useState<PlanItem[]>([]);
@@ -92,7 +91,7 @@ export default function SubscriptionPage() {
   }, []);
 
   const handleSelectPlan = (planId: string) => {
-    router.push(`/payment?plan=${planId}&cycle=${billingCycle}`);
+    router.push(`/payment?plan=${planId}`);
   };
 
   const formattedEndAt = activeSubscription?.endAt
@@ -105,12 +104,8 @@ export default function SubscriptionPage() {
 
   return (
     <div className="pb-24 pt-2">
-      {/* 1. Header with Title, Description, Billing Cycle & Compare */}
-      <PricingHeader
-        billingCycle={billingCycle}
-        onBillingCycleChange={setBillingCycle}
-        onOpenCompare={() => setIsCompareOpen(true)}
-      />
+      {/* 1. Header with Title, Description & Compare */}
+      <PricingHeader onOpenCompare={() => setIsCompareOpen(true)} />
 
       {/* 2. Pricing Tier Cards */}
       <div className="relative z-20 px-2 sm:px-4 max-w-6xl mx-auto pt-6">
@@ -202,7 +197,6 @@ export default function SubscriptionPage() {
               <PricingCard
                 key={plan.id}
                 plan={plan}
-                billingCycle={billingCycle}
                 onSelectPlan={handleSelectPlan}
               />
             ))}

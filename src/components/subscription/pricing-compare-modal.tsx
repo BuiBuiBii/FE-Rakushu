@@ -14,25 +14,6 @@ interface PricingCompareModalProps {
   onSelectPlan?: (planId: string) => void;
 }
 
-const FEATURE_METADATA: Record<string, { title: string; defaultUnit?: string }> = {
-  VIDEO: {
-    title: "Số video học tương tác & phụ đề thông minh",
-    defaultUnit: "video",
-  },
-  CHAT: {
-    title: "Lượt hỏi Trợ lý AI giải thích ngữ cảnh",
-    defaultUnit: "lượt",
-  },
-  QUIZ: {
-    title: "Luyện tập bài tập trắc nghiệm SRS Quiz",
-    defaultUnit: "bài tập",
-  },
-  CHARACTER: {
-    title: "Luyện phát âm & Hội thoại cùng Nhân vật",
-    defaultUnit: "nhân vật",
-  },
-};
-
 const formatEntitlementLimit = (ent?: PlanEntitlement): string | boolean => {
   if (!ent || !ent.isEnabled) return false;
   if (!ent.limitValue || ent.limitValue <= 0) return "Không giới hạn";
@@ -231,9 +212,11 @@ export function PricingCompareModal({
                               </span>
                             )}
                           </h4>
-                          <p className="text-[11px] text-slate-400 font-medium line-clamp-1">
-                            {plan.description || "Gói học tập Rakushu"}
-                          </p>
+                          {plan.description && (
+                            <p className="text-[11px] text-slate-400 font-medium line-clamp-1">
+                              {plan.description}
+                            </p>
+                          )}
                           <div className="text-lg font-black text-white pt-1">
                             {plan.price === 0
                               ? "0 ₫"
@@ -341,9 +324,14 @@ export function PricingCompareModal({
                 </tr>
 
                 {uniqueFeatureCodes.map((featCode) => {
-                  const meta = FEATURE_METADATA[featCode || ""] || {
-                    title: featCode || "Tính năng",
-                  };
+                  const matchedFeature = plans
+                    .flatMap((p) => p.entitlements || [])
+                    .find((e) => e.feature?.code === featCode)?.feature;
+                  const featureTitle =
+                    matchedFeature?.description ||
+                    matchedFeature?.name ||
+                    featCode ||
+                    "Tính năng";
 
                   return (
                     <tr
@@ -351,7 +339,7 @@ export function PricingCompareModal({
                       className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors"
                     >
                       <td className="py-3.5 pl-3 pr-2 text-xs font-medium text-slate-300">
-                        {meta.title}
+                        {featureTitle}
                       </td>
                       {plans.map((p) => {
                         const isPro = p.code?.toUpperCase().includes("PRO");
@@ -375,46 +363,6 @@ export function PricingCompareModal({
                     </tr>
                   );
                 })}
-
-                {/* Nhóm 3: Trải nghiệm Nền tảng Immersion Cốt lõi */}
-                <tr className="bg-slate-900/60">
-                  <td
-                    colSpan={plans.length + 1}
-                    className="py-3 px-3 text-xs font-extrabold text-slate-300 uppercase tracking-wider border-t border-slate-800"
-                  >
-                    Trải nghiệm Video Immersion &amp; Nền tảng
-                  </td>
-                </tr>
-
-                {[
-                  "Tra cứu từ điển JMDict ngoại tuyến (<200ms)",
-                  "Tự động ngắt cụm Bunsetsu & Furigana thời gian thực",
-                  "Nhảy video chính xác theo phụ đề tương tác (Sync seek)",
-                  "Lưu từ vựng 1-chạm & Đồng bộ Flashcard tiến độ học tập",
-                ].map((featureName, idx) => (
-                  <tr
-                    key={idx}
-                    className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors"
-                  >
-                    <td className="py-3.5 pl-3 pr-2 text-xs font-medium text-slate-300">
-                      {featureName}
-                    </td>
-                    {plans.map((p) => {
-                      const isPro = p.code?.toUpperCase().includes("PRO");
-                      return (
-                        <td
-                          key={p.id}
-                          className={cn(
-                            "py-3.5 px-3 text-center",
-                            isPro && "bg-amber-500/5 border-x border-amber-500/20"
-                          )}
-                        >
-                          {renderValue(true)}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
               </tbody>
             </table>
           ) : (

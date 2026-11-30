@@ -10,7 +10,7 @@ import { OrderSummarySidebar } from "@/components/payment/order-summary-sidebar"
 import { CheckoutPaymentMethods } from "@/components/payment/checkout-payment-methods";
 import { CheckoutSuccessView } from "@/components/payment/checkout-success-view";
 import { CheckoutFailureView } from "@/components/payment/checkout-failure-view";
-import { PRICING_PLANS, mapPlanItemToPricingPlan } from "@/services/subscription-data";
+import { mapPlanItemToPricingPlan } from "@/services/subscription-data";
 import { planApi, paymentApi, subscriptionApi } from "@/api";
 import {
   PaymentStep,
@@ -46,6 +46,56 @@ const stepVariants = {
       ease: [0.22, 1, 0.36, 1],
     },
   }),
+};
+
+const PENDING_VNPAY_STORAGE_KEY = "rakushu_pending_vnpay_checkout";
+
+const findPlanFromVnPayReturn = (
+  mappedPlans: PricingPlan[],
+  params: ReturnType<typeof useSearchParams>
+): PricingPlan | undefined => {
+  const vnpOrderInfo = (params.get("vnp_OrderInfo") || "").trim().toLowerCase();
+  const vnpAmountRaw = params.get("vnp_Amount");
+  const paidAmount = vnpAmountRaw ? parseInt(vnpAmountRaw, 10) / 100 : NaN;
+
+  if (vnpOrderInfo) {
+    const candidates = mappedPlans
+      .map((p) => ({
+        plan: p,
+        baseName: p.name.replace(/\s*\([^)]*\)\s*/g, "").trim().toLowerCase(),
+        code: (p.code || "").trim().toLowerCase(),
+      }))
+      .sort((a, b) => b.baseName.length - a.baseName.length);
+
+    const byName = candidates.find(
+      ({ baseName, code }) =>
+        (baseName && vnpOrderInfo.includes(baseName)) ||
+        (code && vnpOrderInfo.includes(code))
+    );
+    if (byName) return byName.plan;
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      const savedRaw = sessionStorage.getItem(PENDING_VNPAY_STORAGE_KEY);
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw) as { planId?: string; planCode?: string };
+        const bySaved = mappedPlans.find(
+          (p) =>
+            (saved.planId && p.id === saved.planId) ||
+            (saved.planCode && p.code?.toLowerCase() === saved.planCode.toLowerCase())
+        );
+        if (bySaved) return bySaved;
+      }
+    } catch { }
+  }
+
+  if (!Number.isNaN(paidAmount) && paidAmount > 0) {
+    const byAmount = mappedPlans.find((p) => p.priceMonthly === paidAmount);
+    if (byAmount) return byAmount;
+  }
+
+  return undefined;
 };
 
 // Helper kiểm tra xem transaction có còn hợp lệ để chuyển hướng không
@@ -108,11 +158,12 @@ function PaymentCheckoutContent() {
                 p.id === initialPlanParam ||
                 p.code?.toLowerCase() === initialPlanParam.toLowerCase()
             );
-            if (matched) {
-              setSelectedPlanId(matched.id);
-            } else {
-              setSelectedPlanId(mapped[0].id);
-            }
+            setSelectedPlanId(matched ? matched.id : mapped[0].id);
+          } else if (searchParams.get("vnp_ResponseCode")) {
+            const matchedFromReturn = findPlanFromVnPayReturn(mapped, searchParams);
+            setSelectedPlanId(
+              (prev) => prev || matchedFromReturn?.id || mapped[0].id
+            );
           } else {
             setSelectedPlanId((prev) => prev || mapped[0].id);
           }
@@ -125,7 +176,7 @@ function PaymentCheckoutContent() {
     return () => {
       isMounted = false;
     };
-  }, [initialPlanParam]);
+  }, [initialPlanParam, searchParams]);
 
   // Selected Plan
   const [selectedPlanId, setSelectedPlanId] = useState<string>(() => {
@@ -137,7 +188,7 @@ function PaymentCheckoutContent() {
     if (initialCycleParam === "monthly" || initialCycleParam === "yearly") {
       return initialCycleParam;
     }
-    return "yearly"; // Default to yearly (save 25%)
+    return "monthly";
   });
 
   // Applied Voucher
@@ -196,7 +247,7 @@ function PaymentCheckoutContent() {
   // Check if user is redirected back from VNPay Sandbox
   useEffect(() => {
     const vnpResponseCode = searchParams.get("vnp_ResponseCode");
-    if (!vnpResponseCode) return;
+    if (!vnpResponseCode || !selectedPlan) return;
 
     const vnpTxnRef = searchParams.get("vnp_TxnRef") || "";
     const vnpTransactionNo = searchParams.get("vnp_TransactionNo") || "";
@@ -249,6 +300,7 @@ function PaymentCheckoutContent() {
       });
 
       if (typeof window !== "undefined") {
+        sessionStorage.removeItem(PENDING_VNPAY_STORAGE_KEY);
         localStorage.setItem("rakushu_has_active_vip", "true");
         window.dispatchEvent(new Event("rakushu_subscription_updated"));
       }
@@ -470,6 +522,16 @@ function PaymentCheckoutContent() {
 
         // 4. Chuyển hướng người dùng sang VNPay Sandbox
         if (targetUrl) {
+          if (typeof window !== "undefined") {
+            sessionStorage.setItem(
+              PENDING_VNPAY_STORAGE_KEY,
+              JSON.stringify({
+                planId: selectedPlan.id,
+                planCode: selectedPlan.code,
+                paymentId,
+              })
+            );
+          }
           console.log("Redirecting to VNPay Sandbox URL:", targetUrl);
           window.location.href = targetUrl;
         } else {
@@ -555,6 +617,7 @@ function PaymentCheckoutContent() {
       console.error("Lỗi khi hủy thanh toán:", err);
     } finally {
       if (typeof window !== "undefined") {
+        sessionStorage.removeItem(PENDING_VNPAY_STORAGE_KEY);
         window.history.replaceState({}, "", window.location.pathname);
       }
       setCurrentPaymentId(null);
@@ -647,14 +710,14 @@ function PaymentCheckoutContent() {
 
   if (isLoading || !selectedPlan) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#121614] text-[#2D3436] dark:text-neutral-100 font-sans pb-16">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#2D3436] dark:text-slate-100 font-sans pb-16">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
-          <div className="h-4 w-32 bg-slate-200 dark:bg-neutral-800 rounded animate-pulse" />
-          <div className="h-8 w-48 bg-slate-200 dark:bg-neutral-800 rounded-lg animate-pulse" />
-          <div className="h-10 w-72 bg-slate-200 dark:bg-neutral-800 rounded-full animate-pulse" />
+          <div className="h-4 w-32 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
+          <div className="h-8 w-48 bg-slate-200 dark:bg-slate-800 rounded-lg animate-pulse" />
+          <div className="h-10 w-72 bg-slate-200 dark:bg-slate-800 rounded-full animate-pulse" />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-7 xl:col-span-8 bg-white dark:bg-[#1E2421] rounded-3xl p-6 h-96 border border-slate-200/90 dark:border-neutral-800 animate-pulse" />
-            <div className="lg:col-span-5 xl:col-span-4 bg-white dark:bg-[#1E2421] rounded-3xl p-6 h-96 border border-slate-200/90 dark:border-neutral-800 animate-pulse" />
+            <div className="lg:col-span-7 xl:col-span-8 bg-white dark:bg-slate-900 rounded-3xl p-6 h-96 border border-slate-200/90 dark:border-slate-800 animate-pulse" />
+            <div className="lg:col-span-5 xl:col-span-4 bg-white dark:bg-slate-900 rounded-3xl p-6 h-96 border border-slate-200/90 dark:border-slate-800 animate-pulse" />
           </div>
         </div>
       </div>
@@ -662,7 +725,7 @@ function PaymentCheckoutContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#121614] text-[#2D3436] dark:text-neutral-100 font-sans transition-colors duration-200 pb-16 overflow-x-hidden">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#2D3436] dark:text-slate-100 font-sans transition-colors duration-200 pb-16 overflow-x-hidden">
       {/* Top Container with Back Arrow Link & Title */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
         {/* Back Arrow Link */}
@@ -786,7 +849,7 @@ export default function PaymentPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-[#121614]">
+        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-slate-950">
           <div className="flex flex-col items-center gap-3">
             <div className="w-10 h-10 border-3 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
             <p className="text-sm text-slate-500 font-sans font-medium">

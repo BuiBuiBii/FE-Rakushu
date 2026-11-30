@@ -211,6 +211,10 @@ export function getLineStepInfo(
         (isSameId(m.id, prog.memberId) || isSameId(m.user?.id, prog.memberId))
     );
 
+  const s = parseSeconds(line.startTime);
+  const rawE = parseSeconds(line.endTime);
+  const e = rawE > s ? rawE : s + 3;
+
   const who = owner?.user?.fullName || owner?.role?.speakerName || "Thành viên";
   const memberAudioUrl =
     prog?.state === "Completed" && prog.detail && !prog.detail.isSkipped && prog.detail.audioUrl
@@ -220,6 +224,8 @@ export function getLineStepInfo(
   if (source === "default" && memberAudioUrl) {
     return {
       url: memberAudioUrl,
+      start: s,
+      end: e,
       label: `Bản thu của ${who}`,
       who,
       text: line.text,
@@ -237,15 +243,13 @@ export function getLineStepInfo(
   if (origAudio) {
     return {
       url: origAudio,
+      start: s,
+      end: e,
       label: `Âm thanh mẫu gốc${why}`,
       who,
       text: line.text,
     };
   }
-
-  const s = parseSeconds(line.startTime);
-  const rawE = parseSeconds(line.endTime);
-  const e = rawE > s ? rawE : s + 3;
 
   return {
     start: s,
