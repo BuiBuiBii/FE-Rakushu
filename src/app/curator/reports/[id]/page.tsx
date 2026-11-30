@@ -91,6 +91,7 @@ export default function ReportDetailPage() {
     if (!report) return null;
 
     const rawReportId = report.id || report.reportId || reportId || "";
+    const isPendingReport = report.status === "Pending";
     const snap = report.reportedSnapshot;
     const liveQ = report.questionContext;
     const liveV = report.videoContext;
@@ -139,6 +140,7 @@ export default function ReportDetailPage() {
       liveQUpdatedMs > reportCreatedMs;
 
     const hasQuestionDiff =
+      !isPendingReport &&
       report.targetType === "BankQuestion" &&
       Boolean(liveQ) &&
       (hasQuestionContentDiff ||
@@ -216,6 +218,7 @@ export default function ReportDetailPage() {
       haveSpeakersChanged(snap, liveV, report.category === "WrongSpeaker");
 
     const hasVideoDiff =
+      !isPendingReport &&
       (report.targetType === "LearningUnit" ||
         report.targetType === "TranscriptSegment") &&
       (timingChanged ||
@@ -351,7 +354,7 @@ export default function ReportDetailPage() {
     try {
       await curationApi.markInReview(targetReportId);
       toast.success("Đã tiếp nhận báo cáo vào danh sách đang thẩm định!");
-      setReport((prev) => (prev ? { ...prev, status: "InReview" } : prev));
+      await fetchReportDetail();
       window.dispatchEvent(new Event("rakushu:curator-reports-updated"));
     } catch (err: unknown) {
       toast.error(
