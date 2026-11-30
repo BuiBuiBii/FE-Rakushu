@@ -36,6 +36,7 @@ function VerifyEmailContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isAlreadyVerified, setIsAlreadyVerified] = useState(false);
+  const [redirectCountdown, setRedirectCountdown] = useState(5);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(60);
   const [canResend, setCanResend] = useState(false);
@@ -71,6 +72,22 @@ function VerifyEmailContent() {
     }
   }, [initialEmail, router]);
 
+  // 3. Đếm ngược 5 giây tự động chuyển về trang Đăng nhập khi tài khoản đã xác thực
+  useEffect(() => {
+    if (!isAlreadyVerified) return;
+
+    if (redirectCountdown <= 0) {
+      router.replace(`/login?email=${encodeURIComponent(email.trim())}`);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setRedirectCountdown((prev) => prev - 1);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [isAlreadyVerified, redirectCountdown, email, router]);
+
   // Tự động gửi mã xác thực ngay lập tức khi vừa vào trang
   useEffect(() => {
     if (!email || !email.includes("@")) return;
@@ -90,13 +107,10 @@ function VerifyEmailContent() {
         if (isEmailAlreadyVerifiedError(err)) {
           setIsAlreadyVerified(true);
           showToast(
-            "Tài khoản của bạn đã được xác thực trước đó! Đang chuyển đến trang Đăng nhập...",
+            "Tài khoản của bạn đã được xác thực trước đó! Tự động chuyển trang sau 5s...",
             "info"
           );
-          setErrorMessage("Tài khoản này đã được xác thực trước đó. Vui lòng đăng nhập để tiếp tục!");
-          setTimeout(() => {
-            router.replace(`/login?email=${encodeURIComponent(email.trim())}`);
-          }, 1800);
+          setErrorMessage("Tài khoản này đã được xác thực trước đó. Đang tự động chuyển đến trang Đăng nhập...");
           return;
         }
 
@@ -269,13 +283,10 @@ function VerifyEmailContent() {
       if (isEmailAlreadyVerifiedError(err)) {
         setIsAlreadyVerified(true);
         showToast(
-          "Tài khoản của bạn đã được xác thực trước đó! Đang chuyển đến trang Đăng nhập...",
+          "Tài khoản của bạn đã được xác thực trước đó! Tự động chuyển trang sau 5s...",
           "info"
         );
-        setErrorMessage("Tài khoản này đã được xác thực trước đó. Vui lòng đăng nhập để tiếp tục!");
-        setTimeout(() => {
-          router.replace(`/login?email=${encodeURIComponent(email.trim())}`);
-        }, 1800);
+        setErrorMessage("Tài khoản này đã được xác thực trước đó. Đang tự động chuyển đến trang Đăng nhập...");
         return;
       }
 
@@ -308,13 +319,10 @@ function VerifyEmailContent() {
       if (isEmailAlreadyVerifiedError(err)) {
         setIsAlreadyVerified(true);
         showToast(
-          "Tài khoản của bạn đã được xác thực trước đó! Đang chuyển đến trang Đăng nhập...",
+          "Tài khoản của bạn đã được xác thực trước đó! Tự động chuyển trang sau 5s...",
           "info"
         );
-        setErrorMessage("Tài khoản này đã được xác thực trước đó. Vui lòng đăng nhập để tiếp tục!");
-        setTimeout(() => {
-          router.replace(`/login?email=${encodeURIComponent(email.trim())}`);
-        }, 1500);
+        setErrorMessage("Tài khoản này đã được xác thực trước đó. Đang tự động chuyển đến trang Đăng nhập...");
         return;
       }
 
@@ -362,13 +370,22 @@ function VerifyEmailContent() {
           {/* Cảnh báo tài khoản đã được xác thực trước đó */}
           {isAlreadyVerified && (
             <div className="mb-6 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span>Tài khoản này đã được xác thực trước đó. Bạn không cần xác thực lại.</span>
+                <div>
+                  <p className="font-bold">Tài khoản này đã được xác thực trước đó.</p>
+                  <p className="text-[11px] font-normal text-emerald-700 dark:text-emerald-300 mt-0.5">
+                    Tự động chuyển về trang Đăng nhập sau{" "}
+                    <strong className="font-extrabold font-mono text-[#5B8267] dark:text-emerald-200 text-xs">
+                      {redirectCountdown}s
+                    </strong>
+                    ...
+                  </p>
+                </div>
               </div>
               <Link
                 href={`/login?email=${encodeURIComponent(email.trim())}`}
-                className="px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all text-center shrink-0 shadow-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+                className="px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all text-center shrink-0 shadow-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
               >
                 <span>Đăng nhập ngay</span>
                 <ArrowRight className="w-3.5 h-3.5" />
