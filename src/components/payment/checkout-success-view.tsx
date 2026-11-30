@@ -1,184 +1,152 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import {
-  CheckCircle2,
-  Sparkles,
-  Download,
-  Copy,
-  Check,
-  User,
-  ArrowRight,
-  Calendar,
-  CreditCard,
-} from "lucide-react";
 import { PaymentOrderSummary } from "@/types/payment";
 import { formatVND } from "@/services/payment-data";
+import {
+  CheckoutReceiptRow,
+  CheckoutResultLayout,
+  getCycleSummaryLabel,
+  getPaymentMethodInfo,
+} from "./checkout-result-layout";
 
 interface CheckoutSuccessViewProps {
   orderSummary: PaymentOrderSummary;
+  planFeatures?: string[];
+  periodLabel?: string;
 }
 
-export function CheckoutSuccessView({ orderSummary }: CheckoutSuccessViewProps) {
-  const [copiedCode, setCopiedCode] = useState(false);
-
-  const handleCopyOrderCode = () => {
-    navigator.clipboard.writeText(orderSummary.orderCode);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
-  };
-
+export function CheckoutSuccessView({
+  orderSummary,
+  planFeatures = [],
+  periodLabel,
+}: CheckoutSuccessViewProps) {
   const handlePrint = () => {
     if (typeof window !== "undefined") {
       window.print();
     }
   };
 
+  const cycleSummaryLabel = getCycleSummaryLabel(
+    orderSummary.billingCycle,
+    periodLabel
+  );
+  const paymentMethod = getPaymentMethodInfo(orderSummary.paymentMethod);
+
+  const rows: CheckoutReceiptRow[] = [
+    {
+      label: "Gói đăng ký",
+      value: (
+        <>
+          <span className="font-bold">{orderSummary.planName}</span>{" "}
+          <span className="font-normal text-slate-500 dark:text-slate-400">
+            ({cycleSummaryLabel})
+          </span>
+        </>
+      ),
+    },
+    {
+      label: "Hạn sử dụng",
+      value: `Đến hết ${orderSummary.expiryDate}`,
+    },
+    {
+      label: "Phương thức thanh toán",
+      badge: paymentMethod.badge,
+      value: paymentMethod.label,
+    },
+    {
+      label: "Thời gian ghi nhận",
+      value: <span className="font-mono">{orderSummary.createdAt}</span>,
+    },
+  ];
+
+  if (orderSummary.voucherCode) {
+    rows.push({
+      label: `Mã giảm giá (${orderSummary.voucherCode})`,
+      value: `-${formatVND(orderSummary.discountAmount)}`,
+      highlightClassName: "text-[#5B8267] dark:text-[#b5dec0] font-bold",
+    });
+  }
+
+  const displayFeatures =
+    planFeatures.length > 0
+      ? planFeatures
+      : [
+          "Mở khóa toàn bộ Thư viện Video học chất lượng cao.",
+          "Lưu tiến độ học tập & ôn luyện từ vựng, Kanji không giới hạn.",
+          "Biên lai điện tử đã được ghi nhận trên hệ thống.",
+        ];
+
   return (
-    <div className="max-w-3xl mx-auto space-y-8 animate-in fade-in-50 duration-500 font-sans">
-      {/* Celebration Header */}
-      <div className="text-center space-y-3 pt-4">
-        <div className="w-16 h-16 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-300 flex items-center justify-center mx-auto shadow-inner border border-emerald-200/60 dark:border-emerald-800">
-          <CheckCircle2 className="w-9 h-9 stroke-[2.5]" />
-        </div>
-
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-300 text-xs font-semibold">
-          <Sparkles className="w-3.5 h-3.5 text-[#E8A33D]" />
-          <span>Giao dịch hoàn tất thành công</span>
-        </div>
-
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#2D3436] dark:text-neutral-100 tracking-tight">
-          Chào mừng bạn đến với {orderSummary.planName}!
-        </h2>
-
-        <p className="text-sm text-slate-500 max-w-lg mx-auto">
-          Tài khoản{" "}
-          <strong className="text-[#2D3436] dark:text-neutral-200">
-            {orderSummary.customerEmail}
-          </strong>{" "}
-          đã được nâng cấp đặc quyền{" "}
-          <span className="text-[#5B8267] font-bold">
+    <CheckoutResultLayout
+      tone="brand"
+      statusPill="Giao dịch hoàn tất thành công"
+      heading={
+        <>
+          Chào mừng bạn đến với{" "}
+          <span className="text-[#5B8267] dark:text-[#7da78c]">
             {orderSummary.planName}
           </span>
-          .
-        </p>
-      </div>
-
-      {/* Digital Receipt Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-xs space-y-5">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-              Biên lai thanh toán điện tử
-            </span>
-            <h3 className="text-base sm:text-lg font-bold text-[#2D3436] dark:text-neutral-100">
-              Chi tiết giao dịch
-            </h3>
-          </div>
-          <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800">
-            Đã kích hoạt ngay
-          </span>
-        </div>
-
-        <div className="space-y-3 text-xs">
-          <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-neutral-800/60">
-            <span className="text-slate-500">Mã đơn hàng</span>
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-[#2D3436] dark:text-neutral-100">
-                {orderSummary.orderCode}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyOrderCode}
-                className="p-1 hover:bg-slate-100 dark:hover:bg-neutral-800 rounded text-slate-400 hover:text-slate-700 cursor-pointer transition-colors"
-                title="Sao chép"
-              >
-                {copiedCode ? (
-                  <Check className="w-3.5 h-3.5 text-[#5B8267]" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-neutral-800/60">
-            <span className="text-slate-500">Gói đăng ký</span>
-            <span className="font-bold text-[#2D3436] dark:text-neutral-100">
-              {orderSummary.planName} (
-              {orderSummary.billingCycle === "yearly" ? "Gói 12 tháng" : "Gói 1 tháng"}
-              )
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-neutral-800/60">
-            <span className="text-slate-500">Hạn sử dụng</span>
-            <span className="font-medium text-[#2D3436] dark:text-neutral-100 flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              Đến hết {orderSummary.expiryDate}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-neutral-800/60">
-            <span className="text-slate-500">Phương thức thanh toán</span>
-            <span className="font-medium text-[#2D3436] dark:text-neutral-100 flex items-center gap-1.5">
-              <CreditCard className="w-3.5 h-3.5 text-slate-400" />
-              {orderSummary.paymentMethod === "vnpay"
-                ? "Cổng thanh toán VNPAY"
-                : orderSummary.paymentMethod === "sepay"
-                ? "Cổng thanh toán SePay"
-                : orderSummary.paymentMethod === "vietqr"
-                ? "Chuyển khoản VietQR 24/7"
-                : "Ví điện tử MoMo"}
-            </span>
-          </div>
-
-          {orderSummary.voucherCode && (
-            <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-neutral-800/60 text-[#5B8267] font-bold">
-              <span>Mã giảm giá ({orderSummary.voucherCode})</span>
-              <span>-{formatVND(orderSummary.discountAmount)}</span>
-            </div>
+          !
+        </>
+      }
+      subtitle={
+        <>
+          Tài khoản{" "}
+          {orderSummary.customerEmail ? (
+            <>
+              <strong className="text-[#2D3436] dark:text-slate-200">
+                {orderSummary.customerEmail}
+              </strong>{" "}
+            </>
+          ) : (
+            "của bạn "
           )}
-
-          <div className="flex items-center justify-between pt-2 text-sm">
-            <span className="font-bold text-[#2D3436] dark:text-neutral-100">
-              Tổng số tiền đã thanh toán
-            </span>
-            <span className="text-xl font-black text-[#5B8267] dark:text-[#7da78c]">
-              {formatVND(orderSummary.finalTotal)}
-            </span>
-          </div>
-        </div>
-
-        {/* Buttons */}
-        <div className="pt-3 flex flex-col sm:flex-row items-center gap-3">
-          <Link
-            href="/video_library"
-            className="w-full sm:flex-1 py-3.5 px-5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-xs transition-all flex items-center justify-center gap-2 shadow-xs"
-          >
-            <span>Vào Thư viện Video học ngay</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-
+          đã được nâng cấp và kích hoạt toàn bộ đặc quyền{" "}
+          <span className="text-[#5B8267] dark:text-[#7da78c] font-bold">
+            {orderSummary.planName}
+          </span>{" "}
+          ngay lập tức.
+        </>
+      }
+      receiptEyebrow="Biên lai thanh toán điện tử"
+      receiptTitle="Chi tiết giao dịch"
+      receiptBadge="Đã kích hoạt ngay"
+      orderCode={orderSummary.orderCode}
+      rows={rows}
+      totalLabel="Tổng số tiền đã thanh toán"
+      totalHint="Đã bao gồm VAT · Không tự động gia hạn"
+      totalAmount={orderSummary.finalTotal}
+      rightTitle={`Đặc quyền ${orderSummary.planName}`}
+      rightSubtitle="Sẵn sàng trải nghiệm ngay bây giờ"
+      features={displayFeatures}
+      primaryAction={
+        <Link
+          href="/video_library"
+          className="w-full py-3.5 px-5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white font-bold text-xs sm:text-sm transition-all flex items-center justify-center shadow-xs"
+        >
+          Vào Thư viện Video học ngay
+        </Link>
+      }
+      secondaryActions={
+        <div className="grid grid-cols-2 gap-2.5">
           <Link
             href="/profile"
-            className="w-full sm:w-auto py-3.5 px-5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:border-[#5B8267]/50 transition-colors flex items-center justify-center gap-1.5"
+            className="py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-[#5B8267]/50 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors flex items-center justify-center"
           >
-            <User className="w-3.5 h-3.5" />
-            <span>Hồ sơ của tôi</span>
+            Hồ sơ của tôi
           </Link>
 
           <button
             type="button"
             onClick={handlePrint}
-            className="w-full sm:w-auto py-3.5 px-4 rounded-xl border border-slate-200 dark:border-neutral-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-medium text-xs hover:bg-slate-50 dark:hover:bg-neutral-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            className="py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-[#5B8267]/50 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors flex items-center justify-center cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>In hóa đơn</span>
+            In hóa đơn
           </button>
         </div>
-      </div>
-    </div>
+      }
+    />
   );
 }
