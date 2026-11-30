@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   Mic,
   ArrowLeft,
@@ -26,6 +26,7 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronRight,
+  Users2,
 } from "lucide-react";
 import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
 import { LearnerReportModal } from "@/components/watch/learner-report-modal";
@@ -34,7 +35,7 @@ import {
   ShadowingAttemptAssessmentsResponseDto,
   ShadowingAttemptLineAssessmentDto,
 } from "@/types/shadowing-attempt";
-import { PitchContourWaveform } from "@/components/shadowing/pitch-contour-waveform";
+import { CompactLineAssessmentCard } from "@/components/shadowing/compact-line-assessment-card";
 import { cn } from "@/lib/utils";
 
 function formatDuration(seconds: number): string {
@@ -55,6 +56,7 @@ function formatTimeSpan(ts: string): string {
 }
 
 export default function ShadowingAttemptDetailPage() {
+  const router = useRouter();
   const params = useParams();
   const sessionId = params.sessionId as string;
   const attemptId = params.attemptId as string;
@@ -268,7 +270,7 @@ export default function ShadowingAttemptDetailPage() {
               href="/statistics/shadowing"
               className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
             >
-              Về phân tích Shadowing
+              Về Lịch sử Shadowing
             </Link>
             <button
               type="button"
@@ -343,13 +345,20 @@ export default function ShadowingAttemptDetailPage() {
         {/* TOP NAV: BREADCRUMB & ACTION (Đồng bộ chuẩn hệ thống Thống kê) */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
           <div className="flex items-center gap-2 min-w-0">
-            <Link
-              href="/statistics/shadowing"
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.history.length > 1) {
+                  router.back();
+                } else {
+                  router.push("/statistics/shadowing");
+                }
+              }}
               className="p-1 -ml-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
-              title="Quay lại Lịch sử Shadowing"
+              title="Quay lại"
             >
               <ArrowLeft className="w-4 h-4 text-[#5B8267]" />
-            </Link>
+            </button>
 
             <nav
               aria-label="Breadcrumb"
@@ -375,8 +384,17 @@ export default function ShadowingAttemptDetailPage() {
             </nav>
           </div>
 
-          {/* Quick Reevaluation Actions */}
+          {/* Quick Actions (Vào phòng luyện tập, Yêu cầu Curator đánh giá lại...) */}
           <div className="flex items-center gap-2">
+            <Link
+              href={`/shadowing/${sessionId}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267]/12 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#88be96] border border-[#5B8267]/30 transition-colors cursor-pointer"
+              title="Vào phòng luyện tập Shadowing tương ứng"
+            >
+              <Users2 className="w-3.5 h-3.5" />
+              <span>Vào phòng</span>
+            </Link>
+
             {canRequestReevaluation && (
               <button
                 type="button"
@@ -471,7 +489,7 @@ export default function ShadowingAttemptDetailPage() {
 
               <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-slate-50 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800 text-center min-w-[90px] sm:min-w-[105px]">
                 <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  Phát âm (Acc)
+                  Độ chính xác
                 </p>
                 <p className="text-xl sm:text-2xl font-black text-[#2E90D9] dark:text-sky-400 mt-0.5">
                   {accuracyScore !== null ? `${accuracyScore.toFixed(1)}` : "—"}
@@ -480,7 +498,7 @@ export default function ShadowingAttemptDetailPage() {
 
               <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-slate-50 dark:bg-[#0b1017] border border-slate-200/80 dark:border-slate-800 text-center min-w-[90px] sm:min-w-[105px]">
                 <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  Ngữ điệu (Pitch)
+                  Ngữ điệu
                 </p>
                 <p className="text-xl sm:text-2xl font-black text-[#E8A33D] dark:text-amber-400 mt-0.5">
                   {pitchScore !== null ? `${pitchScore.toFixed(1)}` : "—"}
@@ -725,13 +743,13 @@ export default function ShadowingAttemptDetailPage() {
                                     : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25"
                                 )}
                               >
-                                Acc{" "}
+                                Chính xác{" "}
                                 {line.accuracyScore !== null && line.accuracyScore !== undefined
                                   ? `${line.accuracyScore.toFixed(0)}`
                                   : "—"}
                               </span>
                               <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md border text-[11px] bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700">
-                                Pitch{" "}
+                                Ngữ điệu{" "}
                                 {line.pitchSimilarityScore !== null && line.pitchSimilarityScore !== undefined
                                   ? `${line.pitchSimilarityScore.toFixed(0)}`
                                   : "—"}
@@ -742,7 +760,7 @@ export default function ShadowingAttemptDetailPage() {
                           {/* Nút nghe nhanh giọng mẫu trên hàng */}
                           <button
                             type="button"
-                            title="Nghe nhanh giọng bản xứ"
+                            title="Nghe nhanh giọng mẫu"
                             disabled={!line.referenceAudioUrl}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -776,17 +794,12 @@ export default function ShadowingAttemptDetailPage() {
                       {/* PHẦN CHI TIẾT MỞ RỘNG (KHI EXPANDED) */}
                       {isExpanded && (
                         <div className="px-4 pb-4 pt-2 sm:px-5 sm:pb-5 space-y-4 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-[#0c1219]/40">
-                          {/* Câu tiếng Nhật to + Dịch nghĩa */}
-                          <div className="space-y-1">
-                            <h3 className="text-base sm:text-lg font-bold font-japanese leading-loose text-slate-900 dark:text-white">
-                              {line.lineText}
-                            </h3>
-                            {line.vietnameseMeaning && (
-                              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                                {line.vietnameseMeaning}
-                              </p>
-                            )}
-                          </div>
+                          {/* Dịch nghĩa tiếng Việt (Đã lược bỏ câu tiếng Nhật bị lặp lại) */}
+                          {line.vietnameseMeaning && (
+                            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 italic">
+                              {line.vietnameseMeaning}
+                            </p>
+                          )}
 
                           {/* Bộ nghe đối chiếu 2 bên */}
                           <div className="p-3 sm:p-3.5 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 space-y-2.5">
@@ -834,7 +847,7 @@ export default function ShadowingAttemptDetailPage() {
                                       <Play className="w-3 h-3 fill-current" />
                                     )}
                                   </span>
-                                  <span className="truncate">Giọng bản xứ (Mẫu)</span>
+                                  <span className="truncate">Giọng bản xứ</span>
                                 </div>
                                 <span
                                   className={cn(
@@ -844,7 +857,7 @@ export default function ShadowingAttemptDetailPage() {
                                       : "bg-slate-200/70 dark:bg-slate-800 text-slate-500"
                                   )}
                                 >
-                                  {isPlayingNative ? "Đang phát..." : "Chuẩn"}
+                                  {isPlayingNative ? "Đang phát..." : "Mẫu chuẩn"}
                                 </span>
                               </button>
 
@@ -895,7 +908,7 @@ export default function ShadowingAttemptDetailPage() {
                                     ? "Đang phát..."
                                     : line.durationMs
                                     ? `${(line.durationMs / 1000).toFixed(1)}s`
-                                    : "Bản ghi"}
+                                    : "Đã ghi âm"}
                                 </span>
                               </button>
                             </div>
@@ -908,87 +921,13 @@ export default function ShadowingAttemptDetailPage() {
                             )}
                           </div>
 
-                          {/* Đối chiếu Ngữ điệu Pitch & Sóng âm Waveform */}
-                          <PitchContourWaveform
-                            lineId={line.attemptDetailId}
-                            lineText={line.lineText}
-                            durationMs={line.durationMs}
-                            pitchScore={line.pitchSimilarityScore}
-                            accuracyScore={line.accuracyScore}
-                            isPlayingNative={isPlayingNative}
-                            isPlayingUser={isPlayingUser}
-                            referenceAudioUrl={line.referenceAudioUrl}
-                            userAudioUrl={line.userAudioUrl}
-                            onPlayNative={() =>
-                              handleTogglePlay(
-                                line.attemptDetailId,
-                                "native",
-                                line.referenceAudioUrl
-                              )
-                            }
-                            onPlayUser={() =>
-                              handleTogglePlay(
-                                line.attemptDetailId,
-                                "user",
-                                line.userAudioUrl
-                              )
-                            }
-                          />
-
-                          {/* Bóc tách độ chính xác từng từ (Azure Speech AI) */}
-                          {line.words && line.words.length > 0 && (
-                            <div className="space-y-1.5">
-                              <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                <span className="flex items-center gap-1.5">
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267]" />
-                                  <span>Độ chính xác từng từ:</span>
-                                </span>
-                                <span className="text-[10px] text-slate-400">
-                                  Xanh: Chuẩn · Cam: Cần sửa
-                                </span>
-                              </div>
-
-                              <div className="flex flex-wrap gap-1.5">
-                                {line.words.map((w, idx) => (
-                                  <div
-                                    key={`${line.attemptDetailId}-w-${idx}`}
-                                    className={cn(
-                                      "px-2.5 py-1 rounded-lg border flex items-center gap-1.5",
-                                      w.status === "good"
-                                        ? "bg-emerald-500/10 dark:bg-emerald-950/25 border-emerald-500/25 text-emerald-800 dark:text-emerald-300"
-                                        : w.status === "warning"
-                                        ? "bg-amber-500/10 dark:bg-amber-950/25 border-amber-500/25 text-amber-800 dark:text-amber-300"
-                                        : "bg-rose-500/10 dark:bg-rose-950/25 border-rose-500/25 text-rose-800 dark:text-rose-300"
-                                    )}
-                                  >
-                                    <span className="text-xs sm:text-sm font-bold font-japanese">
-                                      {w.text}
-                                    </span>
-                                    <span className="text-[10px] font-extrabold tabular-nums opacity-90">
-                                      {w.score.toFixed(0)}
-                                    </span>
-                                    {w.tag && (
-                                      <span className="text-[9px] px-1 py-0.2 rounded bg-white/60 dark:bg-black/20 font-medium">
-                                        {w.tag}
-                                      </span>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Nhận xét riêng cho câu */}
-                          {line.feedback && (
-                            <div className="p-3 rounded-xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-200/70 dark:border-sky-900/50 space-y-0.5">
-                              <span className="text-[11px] font-bold text-sky-700 dark:text-sky-300 block">
-                                Nhận xét chi tiết cho câu này:
-                              </span>
-                              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
-                                {line.feedback}
-                              </p>
-                            </div>
-                          )}
+                          {/* Chi tiết đánh giá chuẩn hệ thống (Gọn gàng: Vòng tròn điểm mini, Phân tích từng chữ & Đường cao độ DTW) */}
+                          <div className="pt-2">
+                            <CompactLineAssessmentCard
+                              line={line}
+                              assessmentId={activeAssessment?.assessmentId || ""}
+                            />
+                          </div>
                         </div>
                       )}
                     </div>
