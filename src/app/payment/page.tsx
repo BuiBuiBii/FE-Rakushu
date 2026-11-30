@@ -48,6 +48,56 @@ const stepVariants = {
   }),
 };
 
+const PENDING_VNPAY_STORAGE_KEY = "rakushu_pending_vnpay_checkout";
+
+const findPlanFromVnPayReturn = (
+  mappedPlans: PricingPlan[],
+  params: ReturnType<typeof useSearchParams>
+): PricingPlan | undefined => {
+  const vnpOrderInfo = (params.get("vnp_OrderInfo") || "").trim().toLowerCase();
+  const vnpAmountRaw = params.get("vnp_Amount");
+  const paidAmount = vnpAmountRaw ? parseInt(vnpAmountRaw, 10) / 100 : NaN;
+
+  if (vnpOrderInfo) {
+    const candidates = mappedPlans
+      .map((p) => ({
+        plan: p,
+        baseName: p.name.replace(/\s*\([^)]*\)\s*/g, "").trim().toLowerCase(),
+        code: (p.code || "").trim().toLowerCase(),
+      }))
+      .sort((a, b) => b.baseName.length - a.baseName.length);
+
+    const byName = candidates.find(
+      ({ baseName, code }) =>
+        (baseName && vnpOrderInfo.includes(baseName)) ||
+        (code && vnpOrderInfo.includes(code))
+    );
+    if (byName) return byName.plan;
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      const savedRaw = sessionStorage.getItem(PENDING_VNPAY_STORAGE_KEY);
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw) as { planId?: string; planCode?: string };
+        const bySaved = mappedPlans.find(
+          (p) =>
+            (saved.planId && p.id === saved.planId) ||
+            (saved.planCode && p.code?.toLowerCase() === saved.planCode.toLowerCase())
+        );
+        if (bySaved) return bySaved;
+      }
+    } catch { }
+  }
+
+  if (!Number.isNaN(paidAmount) && paidAmount > 0) {
+    const byAmount = mappedPlans.find((p) => p.priceMonthly === paidAmount);
+    if (byAmount) return byAmount;
+  }
+
+  return undefined;
+};
+
 // Helper kiểm tra xem transaction có còn hợp lệ để chuyển hướng không
 const isUsableTransaction = (t: TransactionItem): boolean => {
   if (!t.url || !t.url.trim()) return false;
@@ -108,11 +158,12 @@ function PaymentCheckoutContent() {
                 p.id === initialPlanParam ||
                 p.code?.toLowerCase() === initialPlanParam.toLowerCase()
             );
-            if (matched) {
-              setSelectedPlanId(matched.id);
-            } else {
-              setSelectedPlanId(mapped[0].id);
-            }
+            setSelectedPlanId(matched ? matched.id : mapped[0].id);
+          } else if (searchParams.get("vnp_ResponseCode")) {
+            const matchedFromReturn = findPlanFromVnPayReturn(mapped, searchParams);
+            setSelectedPlanId(
+              (prev) => prev || matchedFromReturn?.id || mapped[0].id
+            );
           } else {
             setSelectedPlanId((prev) => prev || mapped[0].id);
           }
@@ -125,7 +176,7 @@ function PaymentCheckoutContent() {
     return () => {
       isMounted = false;
     };
-  }, [initialPlanParam]);
+  }, [initialPlanParam, searchParams]);
 
   // Selected Plan
   const [selectedPlanId, setSelectedPlanId] = useState<string>(() => {
@@ -196,7 +247,7 @@ function PaymentCheckoutContent() {
   // Check if user is redirected back from VNPay Sandbox
   useEffect(() => {
     const vnpResponseCode = searchParams.get("vnp_ResponseCode");
-    if (!vnpResponseCode) return;
+    if (!vnpResponseCode || !selectedPlan) return;
 
     const vnpTxnRef = searchParams.get("vnp_TxnRef") || "";
     const vnpTransactionNo = searchParams.get("vnp_TransactionNo") || "";
@@ -249,6 +300,7 @@ function PaymentCheckoutContent() {
       });
 
       if (typeof window !== "undefined") {
+        sessionStorage.removeItem(PENDING_VNPAY_STORAGE_KEY);
         localStorage.setItem("rakushu_has_active_vip", "true");
         window.dispatchEvent(new Event("rakushu_subscription_updated"));
       }
@@ -470,6 +522,16 @@ function PaymentCheckoutContent() {
 
         // 4. Chuyển hướng người dùng sang VNPay Sandbox
         if (targetUrl) {
+          if (typeof window !== "undefined") {
+            sessionStorage.setItem(
+              PENDING_VNPAY_STORAGE_KEY,
+              JSON.stringify({
+                planId: selectedPlan.id,
+                planCode: selectedPlan.code,
+                paymentId,
+              })
+            );
+          }
           console.log("Redirecting to VNPay Sandbox URL:", targetUrl);
           window.location.href = targetUrl;
         } else {
@@ -555,6 +617,7 @@ function PaymentCheckoutContent() {
       console.error("Lỗi khi hủy thanh toán:", err);
     } finally {
       if (typeof window !== "undefined") {
+        sessionStorage.removeItem(PENDING_VNPAY_STORAGE_KEY);
         window.history.replaceState({}, "", window.location.pathname);
       }
       setCurrentPaymentId(null);
