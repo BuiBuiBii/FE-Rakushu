@@ -14,8 +14,8 @@ import {
 } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 import { cn } from "@/lib/utils";
-import { authApi } from "@/api";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { authApi, getAccessToken } from "@/api";
+import { getApiErrorMessage, isEmailAlreadyVerifiedError } from "@/lib/api-error";
 import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { showTopToast } from "@/lib/toast-helper";
@@ -35,6 +35,7 @@ function VerifyEmailContent() {
   // Trạng thái xử lý & thông báo
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isAlreadyVerified, setIsAlreadyVerified] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(60);
   const [canResend, setCanResend] = useState(false);
@@ -46,6 +47,29 @@ function VerifyEmailContent() {
   useEffect(() => {
     inputRefs.current[0]?.focus();
   }, []);
+
+  // 1. Chặn tài khoản đã đăng nhập truy cập lại trang verify
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const token = getAccessToken();
+      if (token) {
+        showToast("Tài khoản của bạn đã được xác thực và đang đăng nhập.", "info");
+        router.replace("/video_library");
+      }
+    }
+  }, [router]);
+
+  // 2. Nếu không có email trong query param và chưa đăng nhập, chuyển về trang đăng nhập
+  useEffect(() => {
+    if (!initialEmail && typeof window !== "undefined") {
+      const token = getAccessToken();
+      if (token) {
+        router.replace("/video_library");
+      } else {
+        router.replace("/login");
+      }
+    }
+  }, [initialEmail, router]);
 
   // Tự động gửi mã xác thực ngay lập tức khi vừa vào trang
   useEffect(() => {
@@ -63,18 +87,32 @@ function VerifyEmailContent() {
         setCanResend(false);
       } catch (err: unknown) {
         console.error("Lỗi khi tự động gửi mã xác thực khởi tạo:", err);
+        if (isEmailAlreadyVerifiedError(err)) {
+          setIsAlreadyVerified(true);
+          showToast(
+            "Tài khoản của bạn đã được xác thực trước đó! Đang chuyển đến trang Đăng nhập...",
+            "info"
+          );
+          setErrorMessage("Tài khoản này đã được xác thực trước đó. Vui lòng đăng nhập để tiếp tục!");
+          setTimeout(() => {
+            router.replace(`/login?email=${encodeURIComponent(email.trim())}`);
+          }, 1800);
+          return;
+        }
+
         const msg = getApiErrorMessage(
           err,
           "Không thể gửi mã xác thực. Vui lòng bấm Gửi lại mã."
         );
         showToast(msg, "error");
+        setErrorMessage(msg);
         setCanResend(true);
         setResendCooldown(0);
       }
     };
 
     sendInitialCode();
-  }, [email]);
+  }, [email, router]);
 
   // Đếm ngược 60s cho nút gửi lại mã
   useEffect(() => {
@@ -228,9 +266,22 @@ function VerifyEmailContent() {
         router.push(`/create-profile?email=${encodeURIComponent(email)}${nameParam}`);
       }, 1200);
     } catch (err: unknown) {
+      if (isEmailAlreadyVerifiedError(err)) {
+        setIsAlreadyVerified(true);
+        showToast(
+          "Tài khoản của bạn đã được xác thực trước đó! Đang chuyển đến trang Đăng nhập...",
+          "info"
+        );
+        setErrorMessage("Tài khoản này đã được xác thực trước đó. Vui lòng đăng nhập để tiếp tục!");
+        setTimeout(() => {
+          router.replace(`/login?email=${encodeURIComponent(email.trim())}`);
+        }, 1800);
+        return;
+      }
+
       const msg = getApiErrorMessage(
         err,
-        "Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng thử lại."
+        "Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng kiểm tra lại!"
       );
       setErrorMessage(msg);
     } finally {
@@ -254,6 +305,19 @@ function VerifyEmailContent() {
       setResendCooldown(60);
       showToast(`Mã xác thực mới đã được gửi tới: ${email}`, "success");
     } catch (err: unknown) {
+      if (isEmailAlreadyVerifiedError(err)) {
+        setIsAlreadyVerified(true);
+        showToast(
+          "Tài khoản của bạn đã được xác thực trước đó! Đang chuyển đến trang Đăng nhập...",
+          "info"
+        );
+        setErrorMessage("Tài khoản này đã được xác thực trước đó. Vui lòng đăng nhập để tiếp tục!");
+        setTimeout(() => {
+          router.replace(`/login?email=${encodeURIComponent(email.trim())}`);
+        }, 1500);
+        return;
+      }
+
       setCanResend(true);
       const msg = getApiErrorMessage(
         err,
@@ -295,6 +359,23 @@ function VerifyEmailContent() {
             </div>
           </div>
 
+          {/* Cảnh báo tài khoản đã được xác thực trước đó */}
+          {isAlreadyVerified && (
+            <div className="mb-6 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>Tài khoản này đã được xác thực trước đó. Bạn không cần xác thực lại.</span>
+              </div>
+              <Link
+                href={`/login?email=${encodeURIComponent(email.trim())}`}
+                className="px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all text-center shrink-0 shadow-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+              >
+                <span>Đăng nhập ngay</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
+
           {/* Khung Nhập Mã OTP 6 Ô (6-Digit Code Input) */}
           <form
             onSubmit={(e) => {
@@ -324,7 +405,7 @@ function VerifyEmailContent() {
                       onChange={(e) => handleDigitChange(index, e.target.value)}
                       onKeyDown={(e) => handleKeyDown(index, e)}
                       onPaste={handlePaste}
-                      disabled={isSubmitting || isSuccess}
+                      disabled={isSubmitting || isSuccess || isAlreadyVerified}
                       className={cn(
                         "w-12 h-14 sm:w-14 sm:h-16 text-center text-xl sm:text-2xl font-black font-mono rounded-2xl border-2 transition-all outline-none",
                         digit
@@ -364,7 +445,7 @@ function VerifyEmailContent() {
             {/* Nút Xác thực */}
             <button
               type="submit"
-              disabled={isSubmitting || isSuccess || digits.some((d) => d === "")}
+              disabled={isSubmitting || isSuccess || isAlreadyVerified || digits.some((d) => d === "")}
               className={cn(
                 "w-full py-3.5 px-6 rounded-2xl font-bold text-sm transition-all shadow-sm flex items-center justify-center gap-2",
                 isSuccess
