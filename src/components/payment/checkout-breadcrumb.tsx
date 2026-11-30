@@ -70,7 +70,7 @@ export function CheckoutBreadcrumb({
         return (
           <React.Fragment key={s.id}>
             {idx > 0 && (
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-neutral-700 shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-slate-700 shrink-0" />
             )}
             <div
               className={cn(
@@ -79,7 +79,7 @@ export function CheckoutBreadcrumb({
                   ? activeBg
                   : isCompleted
                   ? "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7da78c] font-bold"
-                  : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 font-semibold"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold"
               )}
             >
               {isActive && (
@@ -97,7 +97,7 @@ export function CheckoutBreadcrumb({
                     ? "bg-white/20 text-white"
                     : isCompleted
                     ? "bg-[#5B8267] text-white"
-                    : "bg-slate-200 dark:bg-neutral-700 text-slate-600 dark:text-slate-300"
+                    : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                 )}
               >
                 <Icon className="w-3 h-3" />

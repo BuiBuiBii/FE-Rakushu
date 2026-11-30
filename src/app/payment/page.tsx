@@ -647,14 +647,14 @@ function PaymentCheckoutContent() {
 
   if (isLoading || !selectedPlan) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#121614] text-[#2D3436] dark:text-neutral-100 font-sans pb-16">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#2D3436] dark:text-slate-100 font-sans pb-16">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
-          <div className="h-4 w-32 bg-slate-200 dark:bg-neutral-800 rounded animate-pulse" />
-          <div className="h-8 w-48 bg-slate-200 dark:bg-neutral-800 rounded-lg animate-pulse" />
-          <div className="h-10 w-72 bg-slate-200 dark:bg-neutral-800 rounded-full animate-pulse" />
+          <div className="h-4 w-32 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
+          <div className="h-8 w-48 bg-slate-200 dark:bg-slate-800 rounded-lg animate-pulse" />
+          <div className="h-10 w-72 bg-slate-200 dark:bg-slate-800 rounded-full animate-pulse" />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-7 xl:col-span-8 bg-white dark:bg-[#1E2421] rounded-3xl p-6 h-96 border border-slate-200/90 dark:border-neutral-800 animate-pulse" />
-            <div className="lg:col-span-5 xl:col-span-4 bg-white dark:bg-[#1E2421] rounded-3xl p-6 h-96 border border-slate-200/90 dark:border-neutral-800 animate-pulse" />
+            <div className="lg:col-span-7 xl:col-span-8 bg-white dark:bg-slate-900 rounded-3xl p-6 h-96 border border-slate-200/90 dark:border-slate-800 animate-pulse" />
+            <div className="lg:col-span-5 xl:col-span-4 bg-white dark:bg-slate-900 rounded-3xl p-6 h-96 border border-slate-200/90 dark:border-slate-800 animate-pulse" />
           </div>
         </div>
       </div>
@@ -662,7 +662,7 @@ function PaymentCheckoutContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#121614] text-[#2D3436] dark:text-neutral-100 font-sans transition-colors duration-200 pb-16 overflow-x-hidden">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#2D3436] dark:text-slate-100 font-sans transition-colors duration-200 pb-16 overflow-x-hidden">
       {/* Top Container with Back Arrow Link & Title */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
         {/* Back Arrow Link */}
@@ -786,7 +786,7 @@ export default function PaymentPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-[#121614]">
+        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-slate-950">
           <div className="flex flex-col items-center gap-3">
             <div className="w-10 h-10 border-3 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
             <p className="text-sm text-slate-500 font-sans font-medium">

@@ -37,9 +37,9 @@ export function CheckoutPaymentMethods({
   return (
     <div className="space-y-6 font-sans">
       {/* SECTION 1: Chọn 1 trong 2 mục thanh toán */}
-      <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-5 sm:p-7 shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-neutral-800">
-          <h3 className="text-base sm:text-lg font-bold text-[#2D3436] dark:text-neutral-100">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 sm:p-7 shadow-xs space-y-4">
+        <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+          <h3 className="text-base sm:text-lg font-bold text-[#2D3436] dark:text-white">
             Phương thức thanh toán
           </h3>
           <span className="text-xs text-slate-400">Chọn 1 trong 2 mục</span>
@@ -62,10 +62,10 @@ export function CheckoutPaymentMethods({
                 className={cn(
                   "p-4 sm:p-5 rounded-2xl border transition-all relative flex items-start gap-4 select-none",
                   isDisabled
-                    ? "opacity-60 bg-slate-100/70 dark:bg-neutral-800/40 border-slate-200 dark:border-neutral-800 cursor-not-allowed pointer-events-none"
+                    ? "opacity-60 bg-slate-100/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 cursor-not-allowed pointer-events-none"
                     : isSelected
                     ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/10 ring-1 ring-[#5B8267] shadow-xs cursor-pointer"
-                    : "border-slate-200/90 dark:border-neutral-800 hover:border-slate-300 dark:hover:border-neutral-700 bg-white dark:bg-[#1E2421] cursor-pointer"
+                    : "border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer"
                 )}
               >
                 {/* Custom Radio Button */}
