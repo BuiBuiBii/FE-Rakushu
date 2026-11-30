@@ -94,6 +94,8 @@ export interface SrsQuizQuestion {
   title: string;
   question: string;
   questionType?: string;
+  questionTypeName?: string | null;
+  answerMode?: "MultipleChoice" | "Typing" | null;
   kanjiWord?: string;
   reading?: string;
   /** (SRS 2.0) Đánh dấu từ vựng chưa có câu hỏi chính thức trong ngân hàng đề, đang chờ Curator biên soạn */

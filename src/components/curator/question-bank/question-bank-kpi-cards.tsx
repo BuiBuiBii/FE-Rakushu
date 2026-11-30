@@ -7,8 +7,8 @@ import { HelpCircle, Clock, CheckCircle2, Film } from "lucide-react";
 interface QuestionBankKpiCardsProps {
   stats: BankQuestionStatsDto;
   isLoading: boolean;
-  activeTab?: "explorer" | "draft";
-  onSelectTab?: (tab: "explorer" | "draft") => void;
+  activeTab?: "explorer" | "draft" | "types";
+  onSelectTab?: (tab: "explorer" | "draft" | "types") => void;
 }
 
 const KpiCard: React.FC<{

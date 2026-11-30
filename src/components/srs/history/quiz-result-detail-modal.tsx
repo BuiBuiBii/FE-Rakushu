@@ -55,6 +55,8 @@ export interface MergedQuizReviewItem {
   savedItemId?: string | null;
   question?: string | null;
   questionType?: string | null;
+  questionTypeName?: string | null;
+  answerMode?: "MultipleChoice" | "Typing" | null;
   choices?: QuizChoiceDto[] | null;
   selectedAnswer?: string | null;
   correctAnswer?: string | null;
@@ -83,6 +85,7 @@ const TYPE_ICONS: Record<
   VIDEO_CLOZE: Clapperboard,
   AUDIO_DICTATION: Headphones,
   TYPE_MEANING: PenLine,
+  GENERIC_TYPING: Keyboard,
   GENERIC_MC: ListChecks,
 };
 
@@ -213,6 +216,8 @@ function ReviewPromptBlock({
   item: {
     question?: string | null;
     questionType?: string | null;
+    questionTypeName?: string | null;
+    answerMode?: "MultipleChoice" | "Typing" | null;
     mediaType?: string | null;
     choices?: QuizChoiceDto[] | null;
     mediaMetadata?: QuestionMediaMetadataDto | null;
@@ -223,6 +228,8 @@ function ReviewPromptBlock({
   const pseudoQuestion = {
     question: item.question || "",
     questionType: item.questionType || undefined,
+    questionTypeName: item.questionTypeName ?? null,
+    answerMode: item.answerMode ?? null,
     mediaType: item.mediaType || undefined,
     options: (item.choices || []).map((c) => ({ id: c.id, text: c.text })),
     mediaMetadata: item.mediaMetadata,
@@ -821,6 +828,8 @@ export function QuizResultDetailBody({
               const pseudoQ = {
                 question: ans.question || "",
                 questionType: ans.questionType || undefined,
+                questionTypeName: ans.questionTypeName ?? null,
+                answerMode: ans.answerMode ?? null,
                 mediaType: ans.mediaType || undefined,
                 options: (ans.choices || []).map((c) => ({
                   id: c.id,

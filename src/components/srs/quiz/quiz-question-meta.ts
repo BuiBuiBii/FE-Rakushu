@@ -9,6 +9,7 @@ export type CanonicalQuizQuestionType =
   | "VIDEO_CLOZE"
   | "AUDIO_DICTATION"
   | "TYPE_MEANING"
+  | "GENERIC_TYPING"
   | "GENERIC_MC";
 
 export type QuestionBadgeTone =
@@ -115,6 +116,16 @@ export const QUIZ_QUESTION_TYPE_META: Record<
     isCloze: false,
     isJapaneseOptions: false,
   },
+  GENERIC_TYPING: {
+    code: "GENERIC_TYPING",
+    label: "Gõ đáp án",
+    shortLabel: "Gõ đáp án",
+    actionHint: "Nhập trực tiếp đáp án chính xác vào ô trả lời",
+    tone: "amber",
+    isTyping: true,
+    isCloze: false,
+    isJapaneseOptions: false,
+  },
   GENERIC_MC: {
     code: "GENERIC_MC",
     label: "Trắc nghiệm từ vựng",
@@ -128,11 +139,43 @@ export const QUIZ_QUESTION_TYPE_META: Record<
 };
 
 export function resolveCanonicalQuestionType(
-  question: Pick<SrsQuizQuestion, "questionType" | "mediaType" | "options">
+  question: Pick<SrsQuizQuestion, "questionType" | "mediaType" | "options" | "answerMode">
 ): CanonicalQuizQuestionType {
   const rawType = (question.questionType || "").toUpperCase().trim();
   const rawMedia = (question.mediaType || "").toUpperCase().trim();
   const hasOptions = Array.isArray(question.options) && question.options.length > 0;
+  const explicitMode = question.answerMode;
+
+  if (explicitMode === "Typing") {
+    if (rawType === "TYPE_READING" || rawType.includes("TYPE_READING")) {
+      return "TYPE_READING";
+    }
+    if (rawType === "TYPE_MEANING" || rawType.includes("TYPE_MEANING")) {
+      return "TYPE_MEANING";
+    }
+    if (
+      rawType === "AUDIO_DICTATION" ||
+      rawType.includes("DICTATION") ||
+      rawType.includes("AUDIO") ||
+      rawMedia === "AUDIO"
+    ) {
+      return "AUDIO_DICTATION";
+    }
+    return "GENERIC_TYPING";
+  }
+
+  if (explicitMode === "MultipleChoice") {
+    if (rawType === "WORD_TO_MEANING") return "WORD_TO_MEANING";
+    if (rawType === "KANJI_TO_READING" || rawType.includes("FURIGANA_READING")) {
+      return "KANJI_TO_READING";
+    }
+    if (rawType === "READING_TO_KANJI") return "READING_TO_KANJI";
+    if (rawType === "TEXT_CLOZE") return "TEXT_CLOZE";
+    if (rawType === "VIDEO_CLOZE") return "VIDEO_CLOZE";
+    if (rawType.includes("VIDEO") || rawMedia === "VIDEO") return "VIDEO_CLOZE";
+    if (rawType.includes("CLOZE")) return "TEXT_CLOZE";
+    return "GENERIC_MC";
+  }
 
   if (rawType === "WORD_TO_MEANING") return "WORD_TO_MEANING";
   if (rawType === "KANJI_TO_READING" || rawType.includes("FURIGANA_READING")) {
@@ -161,16 +204,29 @@ export function resolveCanonicalQuestionType(
     return "TEXT_CLOZE";
   }
   if (!hasOptions || /TYPING|WRITING|INPUT/.test(rawType)) {
-    return "TYPE_READING";
+    return "GENERIC_TYPING";
   }
 
   return "GENERIC_MC";
 }
 
 export function getQuestionTypeMeta(
-  question: Pick<SrsQuizQuestion, "questionType" | "mediaType" | "options">
+  question: Pick<
+    SrsQuizQuestion,
+    "questionType" | "questionTypeName" | "mediaType" | "options" | "answerMode"
+  >
 ): QuizQuestionTypeMeta {
-  return QUIZ_QUESTION_TYPE_META[resolveCanonicalQuestionType(question)];
+  const canonical = resolveCanonicalQuestionType(question);
+  const base = QUIZ_QUESTION_TYPE_META[canonical];
+  const dbName = question.questionTypeName?.trim();
+  if (dbName) {
+    return {
+      ...base,
+      label: dbName,
+      shortLabel: dbName,
+    };
+  }
+  return base;
 }
 
 export interface DialogueTurn {

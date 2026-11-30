@@ -211,6 +211,9 @@ export interface SrsCoverageStatisticsDto {
   }>;
 }
 
+export type QuestionAnswerMode = "MultipleChoice" | "Typing";
+export type QuestionSrsStage = "Recognition" | "Contextual" | "Production";
+
 /**
  * DTO dạng câu hỏi ôn tập trả về từ Backend: GET /api/srs/question-types
  */
@@ -218,9 +221,38 @@ export interface SrsQuestionTypeDto {
   id: string;
   code: string;
   name: string;
-  description: string;
+  description: string | null;
+  expectedDurationSeconds: number;
+  answerMode?: QuestionAnswerMode;
+  srsStage?: QuestionSrsStage;
+  isActive: boolean;
+  questionCount?: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface GetQuestionTypesParams {
+  includeInactive?: boolean;
+  searchTerm?: string;
+}
+
+export interface CreateQuestionTypePayload {
+  code: string;
+  name: string;
+  description?: string | null;
   expectedDurationSeconds: number;
   isActive: boolean;
+  answerMode: QuestionAnswerMode;
+  srsStage: QuestionSrsStage;
+}
+
+export interface UpdateQuestionTypePayload {
+  name: string;
+  description?: string | null;
+  expectedDurationSeconds: number;
+  isActive: boolean;
+  answerMode?: QuestionAnswerMode;
+  srsStage?: QuestionSrsStage;
 }
 
 /**
@@ -631,6 +663,7 @@ export interface QuizQuestionDto {
    * Loại câu hỏi do Ngân hàng đề hoặc AI LLM Fallback tạo ra
    */
   questionType?: SrsQuestionTypeCode | null;
+  questionTypeName?: string | null;
 
   /** (SRS 2.0) Nội dung câu hỏi hiển thị cho học viên đọc */
   question?: string | null;
@@ -657,6 +690,8 @@ export interface QuizQuestionDto {
   mediaType?: "NONE" | "AUDIO" | "IMAGE" | "VIDEO" | string | null;
   mediaUrl?: string | null;
   mediaMetadata?: QuestionMediaMetadataDto | null;
+  /** Kiểu trả lời cấu hình từ QuestionType (MultipleChoice | Typing) */
+  answerMode?: QuestionAnswerMode | null;
 }
 
 /**
@@ -731,9 +766,11 @@ export interface QuizAnswerResultDto {
   feedback?: string | null;
   explanation?: string | null;
   questionType?: SrsQuestionTypeCode | null;
+  questionTypeName?: string | null;
   mediaType?: "NONE" | "AUDIO" | "IMAGE" | "VIDEO" | string | null;
   mediaUrl?: string | null;
   mediaMetadata?: QuestionMediaMetadataDto | null;
+  answerMode?: QuestionAnswerMode | null;
 }
 
 /**
@@ -1050,6 +1087,8 @@ export interface BankQuestionDetailDto {
   mediaType?: BankQuestionMediaType | null;
   mediaUrl?: string | null;
   mediaMetadata?: QuestionMediaMetadataDto | null;
+  questionTypeAnswerMode?: QuestionAnswerMode | null;
+  questionTypeSrsStage?: QuestionSrsStage | null;
 }
 
 export type BankQuestionDto = BankQuestionDetailDto;

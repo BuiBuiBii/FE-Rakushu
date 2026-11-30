@@ -29,6 +29,7 @@ import { BankQuestionDto, UpdateBankQuestionPayload } from "@/types/srs-api";
 import { MeaningMediaContextDto } from "@/types/knowledge-meaning";
 import {
   resolveQuestionType,
+  isTypingQuestionType,
   extractApiErrorMessage,
 } from "@/types/question-bank";
 import { QuestionDeleteModal } from "@/components/curator/question-bank/question-delete-modal";
@@ -136,15 +137,21 @@ export default function CuratorQuestionDetailPage() {
     };
   }, [questionId]);
 
-  const typeInfo = resolveQuestionType(
+  const baseTypeInfo = resolveQuestionType(
     questionTypeId || question?.questionTypeId,
     question?.questionTypeCode
   );
+  const typeInfo = {
+    ...baseTypeInfo,
+    answerMode: question?.questionTypeAnswerMode ?? baseTypeInfo.answerMode,
+    srsStage: question?.questionTypeSrsStage ?? baseTypeInfo.srsStage,
+  };
 
-  const isTypingQuestion = typeInfo.code === "TYPE_READING";
   const isAudioDictation = typeInfo.code === "AUDIO_DICTATION";
   const isVideoCloze = typeInfo.code === "VIDEO_CLOZE";
-  const isMultipleChoice = !isTypingQuestion && !isAudioDictation;
+  const isTypingMode = isTypingQuestionType(typeInfo);
+  const isTypingQuestion = isTypingMode && !isAudioDictation;
+  const isMultipleChoice = !isTypingMode;
 
   const targetMeaningId =
     question?.meaningId ||
@@ -758,9 +765,11 @@ export default function CuratorQuestionDetailPage() {
                     value={correctAnswer}
                     onChange={(e) => setCorrectAnswer(e.target.value)}
                     placeholder={
-                      isTypingQuestion
+                      typeInfo.code === "TYPE_READING"
                         ? "Nhập cách đọc Hiragana đúng..."
-                        : "Nhập câu/từ vựng đúng nghe được trong đoạn hội thoại..."
+                        : isAudioDictation
+                        ? "Nhập câu/từ vựng đúng nghe được trong đoạn hội thoại..."
+                        : "Nhập đáp án chính xác cần người học gõ lại..."
                     }
                     className="w-full px-3.5 py-2.5 font-japanese text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267]"
                   />
@@ -794,6 +803,7 @@ export default function CuratorQuestionDetailPage() {
           {/* SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
           <QuestionLivePreview
             questionTypeId={questionTypeId}
+            typeInfoOverride={typeInfo}
             questionText={questionText}
             choices={choices}
             correctAnswer={correctAnswer}

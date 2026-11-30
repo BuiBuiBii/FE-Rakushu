@@ -104,12 +104,17 @@ export function QuizSummary({
   const hasOptions =
     Array.isArray(currentItem?.question.options) &&
     currentItem.question.options.length > 0;
+  const explicitAnswerMode = currentItem?.question.answerMode;
   const isTypingQuestion =
-    rawType.includes("TYPE_READING") ||
-    rawType.includes("TYPE_MEANING") ||
-    rawType.includes("DICTATION") ||
-    !hasOptions ||
-    (!isClozeMc && /typing|writing|input/i.test(rawType));
+    explicitAnswerMode === "Typing"
+      ? true
+      : explicitAnswerMode === "MultipleChoice"
+      ? false
+      : rawType.includes("TYPE_READING") ||
+        rawType.includes("TYPE_MEANING") ||
+        rawType.includes("DICTATION") ||
+        !hasOptions ||
+        (!isClozeMc && /typing|writing|input/i.test(rawType));
 
   // Trích xuất từ vựng trọng tâm tiếng Nhật để hiển thị nổi bật ở trung tâm câu hỏi
   const targetWord = useMemo(() => {
