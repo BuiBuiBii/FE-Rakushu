@@ -7,6 +7,7 @@ import {
   Clock,
   Target,
   ArrowLeft,
+  RefreshCw,
   CheckCircle2,
 } from "lucide-react";
 import { ShadowingAnalyticsDetailResponse } from "@/types/shadowing-analytics";
@@ -28,6 +29,8 @@ function parseRecordedDuration(totalSeconds: number): { mins: number; secs: numb
 
 export function ShadowingKpiStrip({
   data,
+  onRefresh,
+  isRefreshing = false,
 }: ShadowingKpiStripProps) {
   const duration = parseRecordedDuration(data.totalRecordedSeconds);
 
@@ -61,32 +64,36 @@ export function ShadowingKpiStrip({
 
   return (
     <div className="space-y-4">
-      {/* BREADCRUMB: ĐỒNG BỘ GÓC TRÊN BÊN TRÁI */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-        <Link
-          href="/statistics"
-          className="inline-flex items-center gap-1.5 font-medium hover:text-slate-900 dark:hover:text-slate-100 transition-colors py-1 group cursor-pointer"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-[#5B8267]" />
-          <span>Quay lại Dashboard</span>
-        </Link>
-      </nav>
+      {/* Top Standard Breadcrumb Navigation & Action */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
+        <nav aria-label="Breadcrumb" className="py-0 shrink-0">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <Link
+              href="/statistics"
+              className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors group font-semibold"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-[#5B8267]" />
+              <span>Quay lại Thống kê</span>
+            </Link>
+            <span className="text-slate-300 dark:text-slate-700">/</span>
+            <span className="font-bold text-slate-900 dark:text-white">
+              Lịch sử &amp; Tiến độ Shadowing
+            </span>
+          </div>
+        </nav>
 
-      {/* HEADER SECTION */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#5B8267]/15 border border-[#5B8267]/30 flex items-center justify-center text-[#5B8267] dark:text-[#7ca889] shrink-0">
-            <Mic className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-              Tiến độ Luyện nói &amp; Lịch sử Shadowing
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              Tổng hợp thành tích luyện phát âm, đối chiếu ngữ điệu bản xứ và toàn bộ lịch sử thu âm
-            </p>
-          </div>
-        </div>
+        {onRefresh && (
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/50 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs shrink-0 disabled:opacity-50"
+            title="Tải lại số liệu luyện nói"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : "text-[#5B8267]"}`} />
+            <span className="hidden sm:inline">Làm mới</span>
+          </button>
+        )}
       </div>
 
       {/* 3 HERO STAT CARDS: GỌN GÀNG, ĐỒNG BỘ 100% & KHẮC PHỤC KHOẢNG TRỐNG THỪA */}

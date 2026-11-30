@@ -10,6 +10,7 @@ import {
   Clock,
   CheckCircle2,
   Loader2,
+  AlertCircle,
   Plus,
   Play,
   ExternalLink,
@@ -265,6 +266,10 @@ export function F1VideoActivityCard({
   className?: string;
 }) {
   const router = useRouter();
+  const aiRejectedCount = Math.max(
+    0,
+    data.uploadedVideosCount - (data.aiReadyCount + data.aiProcessingCount)
+  );
 
   return (
     <section
@@ -351,7 +356,7 @@ export function F1VideoActivityCard({
           </div>
 
           {/* Tag trạng thái AI */}
-          <div className="flex items-center gap-2 pt-0.5">
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50">
               <CheckCircle2 className="w-3 h-3 text-[#5B8267] dark:text-[#a3c4ad]" />
               <span>{data.aiReadyCount} Sẵn sàng</span>
@@ -361,6 +366,13 @@ export function F1VideoActivityCard({
               <Loader2 className="w-3 h-3 text-amber-500 animate-spin" />
               <span>{data.aiProcessingCount} Đang xử lý</span>
             </span>
+
+            {aiRejectedCount > 0 && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60">
+                <AlertCircle className="w-3 h-3 text-rose-500" />
+                <span>{aiRejectedCount} Bị từ chối</span>
+              </span>
+            )}
           </div>
         </div>
       </div>

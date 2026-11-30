@@ -25,6 +25,7 @@ import {
   Layers,
   ChevronDown,
   ChevronUp,
+  ChevronRight,
 } from "lucide-react";
 import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
 import { LearnerReportModal } from "@/components/watch/learner-report-modal";
@@ -33,6 +34,7 @@ import {
   ShadowingAttemptAssessmentsResponseDto,
   ShadowingAttemptLineAssessmentDto,
 } from "@/types/shadowing-attempt";
+import { PitchContourWaveform } from "@/components/shadowing/pitch-contour-waveform";
 import { cn } from "@/lib/utils";
 
 function formatDuration(seconds: number): string {
@@ -263,7 +265,7 @@ export default function ShadowingAttemptDetailPage() {
           </div>
           <div className="flex items-center justify-center gap-3">
             <Link
-              href="/analytics/shadowing"
+              href="/statistics/shadowing"
               className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
             >
               Về phân tích Shadowing
@@ -338,15 +340,40 @@ export default function ShadowingAttemptDetailPage() {
   return (
     <div className="w-full space-y-5 pb-12 pt-1 text-slate-900 dark:text-slate-100">
         
-        {/* TOP NAV: BREADCRUMB & ACTION */}
-        <div className="flex items-center justify-between gap-3">
-          <Link
-            href="/analytics/shadowing"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-500 hover:text-[#5B8267] dark:hover:text-emerald-400 transition-colors py-1 group"
-          >
-            <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform text-[#5B8267]" />
-            <span>Quay lại Lịch sử Shadowing</span>
-          </Link>
+        {/* TOP NAV: BREADCRUMB & ACTION (Đồng bộ chuẩn hệ thống Thống kê) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <Link
+              href="/statistics/shadowing"
+              className="p-1 -ml-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+              title="Quay lại Lịch sử Shadowing"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#5B8267]" />
+            </Link>
+
+            <nav
+              aria-label="Breadcrumb"
+              className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate"
+            >
+              <Link
+                href="/statistics"
+                className="hover:text-slate-900 dark:hover:text-slate-100 transition-colors shrink-0"
+              >
+                Thống kê
+              </Link>
+              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <Link
+                href="/statistics/shadowing"
+                className="hover:text-slate-900 dark:hover:text-slate-100 transition-colors shrink-0"
+              >
+                Lịch sử Shadowing
+              </Link>
+              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <span className="font-semibold text-[#5B8267] dark:text-[#88be96] truncate max-w-[180px] sm:max-w-xs md:max-w-md">
+                {data.materialName || "Chi tiết bài thu âm"}
+              </span>
+            </nav>
+          </div>
 
           {/* Quick Reevaluation Actions */}
           <div className="flex items-center gap-2">
@@ -438,7 +465,7 @@ export default function ShadowingAttemptDetailPage() {
                   Tổng điểm
                 </p>
                 <p className="text-xl sm:text-2xl font-black text-[#5B8267] dark:text-[#7ca889] mt-0.5">
-                  {overallScore !== null ? `${overallScore.toFixed(1)}đ` : "—"}
+                  {overallScore !== null ? `${overallScore.toFixed(1)}` : "—"}
                 </p>
               </div>
 
@@ -447,7 +474,7 @@ export default function ShadowingAttemptDetailPage() {
                   Phát âm (Acc)
                 </p>
                 <p className="text-xl sm:text-2xl font-black text-[#2E90D9] dark:text-sky-400 mt-0.5">
-                  {accuracyScore !== null ? `${accuracyScore.toFixed(1)}đ` : "—"}
+                  {accuracyScore !== null ? `${accuracyScore.toFixed(1)}` : "—"}
                 </p>
               </div>
 
@@ -456,7 +483,7 @@ export default function ShadowingAttemptDetailPage() {
                   Ngữ điệu (Pitch)
                 </p>
                 <p className="text-xl sm:text-2xl font-black text-[#E8A33D] dark:text-amber-400 mt-0.5">
-                  {pitchScore !== null ? `${pitchScore.toFixed(1)}đ` : "—"}
+                  {pitchScore !== null ? `${pitchScore.toFixed(1)}` : "—"}
                 </p>
               </div>
             </div>
@@ -700,13 +727,13 @@ export default function ShadowingAttemptDetailPage() {
                               >
                                 Acc{" "}
                                 {line.accuracyScore !== null && line.accuracyScore !== undefined
-                                  ? `${line.accuracyScore.toFixed(0)}đ`
+                                  ? `${line.accuracyScore.toFixed(0)}`
                                   : "—"}
                               </span>
                               <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md border text-[11px] bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700">
                                 Pitch{" "}
                                 {line.pitchSimilarityScore !== null && line.pitchSimilarityScore !== undefined
-                                  ? `${line.pitchSimilarityScore.toFixed(0)}đ`
+                                  ? `${line.pitchSimilarityScore.toFixed(0)}`
                                   : "—"}
                               </span>
                             </div>
@@ -881,6 +908,33 @@ export default function ShadowingAttemptDetailPage() {
                             )}
                           </div>
 
+                          {/* Đối chiếu Ngữ điệu Pitch & Sóng âm Waveform */}
+                          <PitchContourWaveform
+                            lineId={line.attemptDetailId}
+                            lineText={line.lineText}
+                            durationMs={line.durationMs}
+                            pitchScore={line.pitchSimilarityScore}
+                            accuracyScore={line.accuracyScore}
+                            isPlayingNative={isPlayingNative}
+                            isPlayingUser={isPlayingUser}
+                            referenceAudioUrl={line.referenceAudioUrl}
+                            userAudioUrl={line.userAudioUrl}
+                            onPlayNative={() =>
+                              handleTogglePlay(
+                                line.attemptDetailId,
+                                "native",
+                                line.referenceAudioUrl
+                              )
+                            }
+                            onPlayUser={() =>
+                              handleTogglePlay(
+                                line.attemptDetailId,
+                                "user",
+                                line.userAudioUrl
+                              )
+                            }
+                          />
+
                           {/* Bóc tách độ chính xác từng từ (Azure Speech AI) */}
                           {line.words && line.words.length > 0 && (
                             <div className="space-y-1.5">
@@ -911,7 +965,7 @@ export default function ShadowingAttemptDetailPage() {
                                       {w.text}
                                     </span>
                                     <span className="text-[10px] font-extrabold tabular-nums opacity-90">
-                                      {w.score.toFixed(0)}đ
+                                      {w.score.toFixed(0)}
                                     </span>
                                     {w.tag && (
                                       <span className="text-[9px] px-1 py-0.2 rounded bg-white/60 dark:bg-black/20 font-medium">

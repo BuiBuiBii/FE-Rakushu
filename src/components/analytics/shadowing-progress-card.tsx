@@ -497,34 +497,7 @@ export function ShadowingProgressCard({
           </ChartContainer>
         </div>
 
-        {/* Dải tóm tắt phương thức thẩm định */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="text-slate-400">Các phiên gần nhất:</span>
-          {trendData.slice(-3).map((pt) => {
-            const isCuratorItem = pt.assessmentType === "CuratorReevaluation";
-            const isItemActive = pt.attemptId === activeAttemptId;
-            return (
-              <button
-                key={pt.attemptId}
-                type="button"
-                onClick={() => setSelectedAttemptId(pt.attemptId)}
-                className={cn(
-                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold border transition-all cursor-pointer",
-                  isItemActive
-                    ? "ring-2 ring-[#5B8267]/40 shadow-xs"
-                    : "opacity-85 hover:opacity-100",
-                  isCuratorItem
-                    ? "bg-sky-50 dark:bg-sky-950/50 text-[#2E90D9] dark:text-sky-300 border-sky-200/70 dark:border-sky-800/60"
-                    : "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
-                )}
-              >
-                <span>{pt.shortDate}</span>
-                <span className="opacity-60">·</span>
-                <span>{isCuratorItem ? "Curator" : "AI Auto"}</span>
-              </button>
-            );
-          })}
-        </div>
+
       </section>
 
       {/* THẺ 2: CỘT PHẢI (5 phần) - Dữ liệu chứng minh & Phân tích phát âm */}
@@ -551,16 +524,7 @@ export function ShadowingProgressCard({
                 </div>
               </div>
 
-              <span
-                className={cn(
-                  "px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 border",
-                  isCurator
-                    ? "bg-sky-50 dark:bg-sky-950/60 text-[#2E90D9] dark:text-sky-300 border-sky-200/70 dark:border-sky-800/60"
-                    : "bg-emerald-50 dark:bg-emerald-950/60 text-[#476852] dark:text-emerald-300 border-[#5B8267]/25"
-                )}
-              >
-                {isCurator ? "Curator thẩm định" : "AI Automated"}
-              </span>
+
             </div>
 
             {/* 2 Khối Dữ Liệu Chứng Minh Thực Tế: Thu gọn chiều cao, cố định kích thước */}
@@ -580,7 +544,7 @@ export function ShadowingProgressCard({
                         : "text-rose-600 dark:text-rose-400"
                     )}
                   >
-                    {activeItem.overallScore.toFixed(1)}đ
+                    {activeItem.overallScore.toFixed(1)}
                   </span>
                 </div>
 
@@ -619,7 +583,7 @@ export function ShadowingProgressCard({
                         : "text-amber-600 dark:text-amber-400"
                     )}
                   >
-                    {activeItem.pitchSimilarityScore.toFixed(1)}đ
+                    {activeItem.pitchSimilarityScore.toFixed(1)}
                   </span>
                 </div>
 
@@ -633,8 +597,8 @@ export function ShadowingProgressCard({
                     )}
                   >
                     {pitchDelta >= 0
-                      ? `Lệch +${pitchDelta.toFixed(1)}đ`
-                      : `Lệch ${pitchDelta.toFixed(1)}đ`}
+                      ? `Lệch +${pitchDelta.toFixed(1)}`
+                      : `Lệch ${pitchDelta.toFixed(1)}`}
                   </span>
                   <span className="text-slate-500 dark:text-slate-400 font-medium truncate">
                     {activeItem.pitchSimilarityScore >= 80 ? "Ngữ điệu chuẩn" : "Cần luyện Pitch"}
@@ -716,7 +680,7 @@ export function ShadowingProgressCard({
 
           {/* Nút xem thống kê chi tiết tiến độ Shadowing & Luyện phát âm (giống phần trên của Quiz) */}
           <Link
-            href="/analytics/shadowing"
+            href="/statistics/shadowing"
             className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-2 group shadow-xs shrink-0 mt-auto cursor-pointer"
           >
             <span>Xem thống kê chi tiết tiến độ Shadowing & Luyện phát âm</span>

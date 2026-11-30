@@ -365,14 +365,22 @@ function CategoryVideosBrowserContent() {
   return (
     <div className="w-full h-full max-h-full flex flex-col space-y-2.5 pb-1 pt-0 text-[#2D3436] dark:text-slate-100 min-h-0 overflow-hidden">
       {/* Navigation Breadcrumb & Header */}
-      <div className="space-y-1 shrink-0">
-        <Link
-          href="/statistics"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#5B8267] dark:hover:text-emerald-400 transition-colors py-0.5"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Quay lại Dashboard thống kê</span>
-        </Link>
+      <div className="space-y-2 shrink-0">
+        <nav aria-label="Breadcrumb" className="py-0 shrink-0">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <Link
+              href="/statistics"
+              className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors group font-semibold"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-[#5B8267]" />
+              <span>Quay lại Thống kê</span>
+            </Link>
+            <span className="text-slate-300 dark:text-slate-700">/</span>
+            <span className="font-bold text-slate-900 dark:text-white">
+              Khám phá Video theo Thể loại
+            </span>
+          </div>
+        </nav>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-[#F8FAFC] flex items-center gap-2">
