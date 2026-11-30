@@ -35,7 +35,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-[#151f28] border border-[#5B8267]/35 dark:border-[#7da78c]/40 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="bg-white dark:bg-slate-900 border border-[#5B8267]/35 dark:border-[#7da78c]/40 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
@@ -70,7 +70,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
             gỡ 3 trở ngại lớn nhất khi bạn học qua nội dung bản xứ:
           </p>
           <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-            <li className="p-3.5 rounded-2xl bg-[#f3f7f4] dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 text-xs">
+            <li className="p-3.5 rounded-2xl bg-[#f3f7f4] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 text-xs">
               <strong className="text-[#2D3436] dark:text-white block mb-1">
                 1. Tốc độ & Chữ Hán
               </strong>
@@ -78,7 +78,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                 Tách cụm từ tự nhiên và hiện phiên âm cách đọc tức thì.
               </span>
             </li>
-            <li className="p-3.5 rounded-2xl bg-[#f3f7f4] dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 text-xs">
+            <li className="p-3.5 rounded-2xl bg-[#f3f7f4] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 text-xs">
               <strong className="text-[#2D3436] dark:text-white block mb-1">
                 2. Ngữ cảnh & Kính ngữ
               </strong>
@@ -86,7 +86,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                 Trợ lý AI giải thích sắc thái giao tiếp theo từng tình huống.
               </span>
             </li>
-            <li className="p-3.5 rounded-2xl bg-[#f3f7f4] dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 text-xs">
+            <li className="p-3.5 rounded-2xl bg-[#f3f7f4] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 text-xs">
               <strong className="text-[#2D3436] dark:text-white block mb-1">
                 3. Ghi nhớ thực tế
               </strong>
@@ -107,7 +107,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
             {TEAM_MEMBERS.map((member) => (
               <div
                 key={member.number}
-                className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#f8fafc] dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800"
+                className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#f8fafc] dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
               >
                 <div className="w-11 h-11 rounded-full bg-[#5B8267]/15 dark:bg-[#5B8267]/30 border border-[#5B8267]/35 dark:border-[#7da78c]/45 flex items-center justify-center font-bold text-[#3d654a] dark:text-[#b5dec0] shrink-0">
                   {member.number}
@@ -173,7 +173,7 @@ export function VideoImportModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-[#151f28] border border-[#5B8267]/35 dark:border-[#7da78c]/40 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl"
+        className="bg-white dark:bg-slate-900 border border-[#5B8267]/35 dark:border-[#7da78c]/40 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl"
       >
         <div className="flex items-center justify-between mb-5">
           <div>
@@ -211,7 +211,7 @@ export function VideoImportModal({
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://www.youtube.com/watch?v=..."
-              className="w-full px-4 py-2.5 rounded-xl bg-[#f8fafc] dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 focus:border-[#5B8267] dark:focus:border-[#7da78c] text-sm text-[#2D3436] dark:text-white placeholder:text-slate-400 outline-none transition-colors"
+              className="w-full px-4 py-2.5 rounded-xl bg-[#f8fafc] dark:bg-slate-950 border border-slate-200 dark:border-slate-700 focus:border-[#5B8267] dark:focus:border-[#7da78c] text-sm text-[#2D3436] dark:text-white placeholder:text-slate-400 outline-none transition-colors"
             />
           </div>
 
@@ -221,7 +221,7 @@ export function VideoImportModal({
             <span className="h-[1px] flex-1 bg-slate-200 dark:bg-slate-800" />
           </div>
 
-          <div className="border-2 border-dashed border-[#5B8267]/35 dark:border-[#7da78c]/40 rounded-2xl p-5 text-center bg-[#f3f7f4]/70 dark:bg-[#0e161e]/70">
+          <div className="border-2 border-dashed border-[#5B8267]/35 dark:border-[#7da78c]/40 rounded-2xl p-5 text-center bg-[#f3f7f4]/70 dark:bg-slate-950/70">
             <UploadCloud className="w-7 h-7 text-[#5B8267] dark:text-[#b5dec0] mx-auto mb-1.5" />
             <p className="text-xs font-semibold text-[#2D3436] dark:text-slate-100">
               Tải lên tệp video hoặc âm thanh tiếng Nhật

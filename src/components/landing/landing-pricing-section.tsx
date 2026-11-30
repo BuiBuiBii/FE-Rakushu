@@ -227,7 +227,7 @@ export function LandingPricingSection() {
   return (
     <section
       id="pricing"
-      className="relative bg-[#0e161e] text-white py-20 lg:py-28 overflow-hidden"
+      className="relative bg-slate-950 text-white py-20 lg:py-28 overflow-hidden"
     >
       <AmbientVideoWall variant="dark" />
 
@@ -274,7 +274,7 @@ export function LandingPricingSection() {
                 key={idx}
                 className={`rounded-3xl p-7 flex flex-col justify-between min-h-[300px] animate-pulse ${
                   idx === 1
-                    ? "bg-gradient-to-b from-[#1a2b23] to-[#121c18] border-2 border-[#5B8267]/60"
+                    ? "bg-slate-900/95 border-2 border-[#5B8267]/60"
                     : "bg-white/5 border border-white/15 backdrop-blur-sm"
                 }`}
               >
@@ -319,7 +319,7 @@ export function LandingPricingSection() {
                   data-delay={String(idx === 0 ? 80 : 200)}
                   className={
                     isHighlighted
-                      ? "is-visible rounded-3xl bg-gradient-to-b from-[#1a2b23] to-[#121c18] border-2 border-[#5B8267] p-7 flex flex-col justify-between shadow-xl"
+                      ? "is-visible rounded-3xl bg-slate-900/95 border-2 border-[#5B8267] p-7 flex flex-col justify-between shadow-xl"
                       : "is-visible rounded-3xl bg-white/5 border border-white/15 p-7 flex flex-col justify-between backdrop-blur-sm"
                   }
                 >

@@ -7,7 +7,7 @@ function StepOneDiagram() {
   return (
     <div
       aria-hidden="true"
-      className="relative h-40 rounded-2xl overflow-hidden bg-[#0e161e] border border-slate-200/60 dark:border-slate-700/70 p-3 flex flex-col justify-between select-none"
+      className="relative h-40 rounded-2xl overflow-hidden bg-slate-900 border border-slate-200/60 dark:border-slate-700/70 p-3 flex flex-col justify-between select-none"
     >
       {/* Background video scene */}
       <img
@@ -16,7 +16,7 @@ function StepOneDiagram() {
         loading="lazy"
         className="absolute inset-0 w-full h-full object-cover opacity-45 group-hover:scale-105 transition-transform duration-700"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#091118]/95 via-[#0e161e]/55 to-[#0e161e]/45" />
+      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/55 to-slate-950/45" />
 
       {/* Top micro bar: video link chip + play indicator */}
       <div className="relative z-10 flex items-center justify-between gap-2">
@@ -53,14 +53,14 @@ function StepTwoDiagram() {
   return (
     <div
       aria-hidden="true"
-      className="relative h-40 rounded-2xl overflow-hidden bg-gradient-to-br from-[#eef4f0] to-[#e3ede6] dark:from-[#0e161e] dark:to-[#132029] border border-[#5B8267]/20 dark:border-slate-700/70 p-3 flex flex-col justify-between select-none"
+      className="relative h-40 rounded-2xl overflow-hidden bg-gradient-to-br from-[#eef4f0] to-[#e3ede6] dark:from-slate-950 dark:to-slate-900 border border-[#5B8267]/20 dark:border-slate-700/70 p-3 flex flex-col justify-between select-none"
     >
       {/* Stacked background card */}
       <div className="relative flex-1 flex items-center justify-center pt-1">
-        <div className="absolute inset-x-4 top-2 bottom-1 rounded-xl bg-white/60 dark:bg-[#1a2733]/70 border border-slate-200/70 dark:border-slate-700/60 rotate-2 group-hover:rotate-3 transition-transform duration-500" />
+        <div className="absolute inset-x-4 top-2 bottom-1 rounded-xl bg-white/60 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 rotate-2 group-hover:rotate-3 transition-transform duration-500" />
 
         {/* Front scene flashcard */}
-        <div className="relative w-full rounded-xl bg-white dark:bg-[#18242e] border border-[#5B8267]/30 dark:border-[#7da78c]/40 shadow-sm p-2.5 flex items-center gap-2.5 group-hover:-translate-y-0.5 transition-transform duration-500">
+        <div className="relative w-full rounded-xl bg-white dark:bg-slate-800 border border-[#5B8267]/30 dark:border-[#7da78c]/40 shadow-sm p-2.5 flex items-center gap-2.5 group-hover:-translate-y-0.5 transition-transform duration-500">
           <div className="relative w-16 h-12 rounded-lg overflow-hidden shrink-0 bg-slate-900">
             <img
               src="https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=300&q=70"
@@ -101,7 +101,7 @@ function StepTwoDiagram() {
             className={`flex-1 py-1 px-2 rounded-lg text-center text-[10px] font-semibold border transition-colors ${
               item.active
                 ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
-                : "bg-white/80 dark:bg-[#151f28] text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
+                : "bg-white/80 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
             }`}
           >
             {item.label}
@@ -119,7 +119,7 @@ function StepThreeDiagram() {
   return (
     <div
       aria-hidden="true"
-      className="relative h-40 rounded-2xl overflow-hidden bg-gradient-to-br from-[#eef4f0] to-[#e5eff6] dark:from-[#0e161e] dark:to-[#121f2a] border border-slate-200/80 dark:border-slate-700/70 p-3 flex flex-col justify-between select-none"
+      className="relative h-40 rounded-2xl overflow-hidden bg-gradient-to-br from-[#eef4f0] to-[#e5eff6] dark:from-slate-950 dark:to-slate-900 border border-slate-200/80 dark:border-slate-700/70 p-3 flex flex-col justify-between select-none"
     >
       {/* Header label */}
       <div className="flex items-center justify-between gap-2">
@@ -130,7 +130,7 @@ function StepThreeDiagram() {
 
       {/* Native vs User waveform tracks */}
       <div className="space-y-2 my-auto py-1">
-        <div className="flex items-center gap-2 rounded-xl bg-white/85 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-700/80 px-2.5 py-1.5">
+        <div className="flex items-center gap-2 rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 px-2.5 py-1.5">
           <span className="w-12 text-[10px] font-semibold text-[#3d654a] dark:text-[#b5dec0] shrink-0">
             Mẫu
           </span>
@@ -148,7 +148,7 @@ function StepThreeDiagram() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl bg-white/85 dark:bg-[#151f28] border border-[#2E90D9]/30 dark:border-sky-500/35 px-2.5 py-1.5">
+        <div className="flex items-center gap-2 rounded-xl bg-white/85 dark:bg-slate-900 border border-[#2E90D9]/30 dark:border-sky-500/35 px-2.5 py-1.5">
           <span className="w-12 text-[10px] font-semibold text-[#2E90D9] dark:text-sky-400 shrink-0">
             Bạn
           </span>
@@ -185,7 +185,7 @@ export function LandingStepsSection() {
   return (
     <section
       id="steps"
-      className="bg-white dark:bg-[#0e161e] py-20 lg:py-24 border-t border-slate-200/80 dark:border-slate-800/80 overflow-hidden"
+      className="bg-white dark:bg-slate-950 py-20 lg:py-24 border-t border-slate-200/80 dark:border-slate-800/80 overflow-hidden"
     >
       <div className="max-w-[1140px] mx-auto px-5 sm:px-8">
         <div data-landing-motion="blur" className="text-center mb-14">
@@ -205,7 +205,7 @@ export function LandingStepsSection() {
                 key={step.number}
                 data-landing-motion="up"
                 data-delay={String(idx * 120)}
-                className={`group rounded-3xl bg-[#f8fafc] dark:bg-[#151f28] p-6 sm:p-7 flex flex-col gap-5 hover:shadow-lg hover:-translate-y-1 transition-all ${
+                className={`group rounded-3xl bg-[#f8fafc] dark:bg-slate-900 p-6 sm:p-7 flex flex-col gap-5 hover:shadow-lg hover:-translate-y-1 transition-all ${
                   step.highlighted
                     ? "border border-[#5B8267]/50 dark:border-[#7da78c]/55 shadow-sm"
                     : "border border-slate-200 dark:border-slate-800"

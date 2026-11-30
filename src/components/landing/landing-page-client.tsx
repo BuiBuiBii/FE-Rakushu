@@ -269,7 +269,7 @@ export function LandingPageClient() {
             type="button"
             onClick={handleCycleGreeting}
             title="Nhấn để chuyển mẫu câu Nhật - Việt tiếp theo"
-            className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-4 py-2 rounded-2xl sm:rounded-full bg-white/90 dark:bg-[#151f28]/90 hover:bg-white dark:hover:bg-[#192632] backdrop-blur-md border border-slate-200/90 dark:border-[#7da78c]/40 shadow-sm transition-all cursor-pointer active:scale-[0.99]"
+            className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-4 py-2 rounded-2xl sm:rounded-full bg-white/90 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-800 backdrop-blur-md border border-slate-200/90 dark:border-[#7da78c]/40 shadow-sm transition-all cursor-pointer active:scale-[0.99]"
           >
             <span className="inline-flex items-center gap-2">
               <JapanFlag className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -326,7 +326,7 @@ export function LandingPageClient() {
             </Link>
             <a
               href="#interactive-demo"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/95 dark:bg-[#151f28]/95 hover:bg-white dark:hover:bg-[#1c2935] border border-slate-200 dark:border-slate-700 text-[#2D3436] dark:text-slate-100 text-sm font-semibold shadow-sm transition-all"
+              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[#2D3436] dark:text-slate-100 text-sm font-semibold shadow-sm transition-all"
             >
               <Play className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] fill-current" />
               <span>Thử Demo trực tiếp</span>
@@ -375,7 +375,7 @@ export function LandingPageClient() {
       {/* ==================== SECTION 5: REAL-LIFE JAPANESE CONTEXTS ==================== */}
       <section
         id="contexts"
-        className="bg-white dark:bg-[#0e161e] py-20 lg:py-24 border-t border-slate-200/80 dark:border-slate-800/80 overflow-hidden"
+        className="bg-white dark:bg-slate-950 py-20 lg:py-24 border-t border-slate-200/80 dark:border-slate-800/80 overflow-hidden"
       >
         <div className="max-w-[1140px] mx-auto px-5 sm:px-8">
           <div
@@ -400,7 +400,7 @@ export function LandingPageClient() {
                 key={card.badge}
                 data-landing-motion="scale"
                 data-delay={String(idx * 120)}
-                className="rounded-3xl bg-[#f8fafc] dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 p-6 space-y-4 hover:shadow-lg hover:-translate-y-1 transition-all"
+                className="rounded-3xl bg-[#f8fafc] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 hover:shadow-lg hover:-translate-y-1 transition-all"
               >
                 <span className="inline-block px-3 py-1 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[11px] font-semibold text-[#3d654a] dark:text-[#b5dec0]">
                   {card.badge}
@@ -428,7 +428,7 @@ export function LandingPageClient() {
       <LandingPricingSection />
 
       {/* ==================== SECTION 7: FOOTER ==================== */}
-      <footer className="bg-[#090f14] text-slate-300 border-t border-[#5B8267]/30 py-12 sm:py-14">
+      <footer className="bg-slate-950 text-slate-300 border-t border-slate-800 py-12 sm:py-14">
         <div className="max-w-[1280px] mx-auto px-5 sm:px-8 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-white/10">
             {/* Brand column */}
