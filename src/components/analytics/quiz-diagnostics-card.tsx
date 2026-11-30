@@ -641,25 +641,15 @@ export function QuizDiagnosticsCard({
                     className="appearance-none bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/90 hover:border-[#5B8267]/50 dark:border-slate-700/80 pl-2.5 pr-8 py-1 rounded-xl text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 transition-all truncate shadow-2xs"
                     title="Bấm để chọn và lọc dạng câu hỏi khác"
                   >
-                    {chartData.map((item) => {
-                      const meta =
-                        QUESTION_TYPE_METADATA[
-                          item.questionTypeCode as keyof typeof QUESTION_TYPE_METADATA
-                        ];
-                      const statusLabel =
-                        item.accuracyRate > 0
-                          ? ` (${item.accuracyRate.toFixed(1)}%)`
-                          : " (0.0%)";
-                      return (
-                        <option
-                          key={item.questionTypeCode}
-                          value={item.questionTypeCode}
-                          className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 py-1.5 text-xs font-semibold"
-                        >
-                          {item.questionTypeName} {meta?.shortLabel ? `· ${meta.shortLabel}` : ""}{statusLabel}
-                        </option>
-                      );
-                    })}
+                    {chartData.map((item) => (
+                      <option
+                        key={item.questionTypeCode}
+                        value={item.questionTypeCode}
+                        className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 py-1.5 text-xs font-semibold"
+                      >
+                        {item.questionTypeName}
+                      </option>
+                    ))}
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 absolute right-2.5 pointer-events-none transition-colors" />
                 </div>
