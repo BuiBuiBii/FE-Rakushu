@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { getLocalDateKey } from "@/lib/srs-mapper";
 import {
   QuizAttemptDetailDto,
   QuizAttemptResultDto,
@@ -20,14 +21,19 @@ import {
 } from "@/lib/sm2-engine";
 import { appendWordHistoryEvents, SrsWordHistoryEvent } from "@/lib/srs-word-history";
 import {
+  clearLastCompletedQuizAttemptId,
   clearPendingQuizLaunch,
+  consumePendingQuizResume,
   PendingQuizLaunch,
+  readLastCompletedQuizAttemptId,
   readPendingQuizLaunch,
   sanitizeSrsQuizUrl,
+  saveLastCompletedQuizAttemptId,
 } from "@/lib/srs-launch";
 import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
+import { getQuestionTypeMeta } from "@/components/srs/quiz/quiz-question-meta";
 import { QuizSummary } from "@/components/srs/quiz/quiz-summary";
 import toast, { Toaster } from "react-hot-toast";
 import {
@@ -127,7 +133,12 @@ function mapQuizAttemptDtoToQuestions(
     }
 
     // Trích xuất từ khóa ưu tiên từ mediaMetadata.targetWord, rồi mới parse câu hỏi
-    const bracketMatch = promptText.match(/「([^」]+)」/);
+    // Lưu ý: Ở dạng AUDIO_DICTATION, cụm trong ngoặc 「...」 là nghĩa tiếng Việt gợi ý, không phải từ tiếng Nhật
+    const rawQuestionTypeCode = (q.questionType || "").toUpperCase();
+    const isAudioDictationType =
+      rawQuestionTypeCode === "AUDIO_DICTATION" ||
+      rawQuestionTypeCode.includes("DICTATION");
+    const bracketMatch = !isAudioDictationType ? promptText.match(/「([^」]+)」/) : null;
     const keywordMatch = promptText.match(/Từ tiếng Nhật\s+([^\s]+)\s+có nghĩa/i);
     const cleanWord =
       meta?.targetWord ||
@@ -142,7 +153,11 @@ function mapQuizAttemptDtoToQuestions(
         (cleanWord ? userItemsMap.get(cleanWord) : undefined)
       : undefined;
 
-    const kanjiWord = meta?.targetWord || matchedItem?.expression || cleanWord || promptText;
+    const kanjiWord =
+      meta?.targetWord ||
+      matchedItem?.expression ||
+      cleanWord ||
+      (isAudioDictationType ? "" : promptText);
     const reading = meta?.reading || "";
     const clozeSentence = meta?.clozeSentence || meta?.cloze_sentence || "";
     const exampleJp =
@@ -414,7 +429,7 @@ function collectKnownDueWordIds(dueWordsParamStr: string | null): string[] {
         const parsed = JSON.parse(rawSessionDue);
         if (Array.isArray(parsed)) knownDueIds.push(...parsed);
       }
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = getLocalDateKey();
       const rawBase = localStorage.getItem(`srs_daily_baseline_${todayStr}`);
       if (rawBase) {
         const parsed = JSON.parse(rawBase);
@@ -883,6 +898,10 @@ function SrsQuizContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const attemptIdParam = searchParams.get("attemptId");
+  const attemptIdParamRef = useRef<string | null>(attemptIdParam);
+  if (attemptIdParam) {
+    attemptIdParamRef.current = attemptIdParam;
+  }
   const wordsParam = searchParams.get("words");
   const statusParam = searchParams.get("status");
   const titleParam = searchParams.get("title");
@@ -1196,6 +1215,8 @@ function SrsQuizContent() {
             if (typeof window !== "undefined") {
               localStorage.removeItem("srs_active_attempt_id");
               sessionStorage.removeItem("srs_active_attempt_id");
+              saveLastCompletedQuizAttemptId(idToResume);
+              sanitizeSrsQuizUrl();
             }
             return true;
           }
@@ -1228,9 +1249,8 @@ function SrsQuizContent() {
           sessionStorage.removeItem("srs_active_attempt_id");
           localStorage.removeItem("srs_active_quiz_snapshot");
           localStorage.removeItem("srs_active_quiz_answers");
-          const url = new URL(window.location.href);
-          url.searchParams.delete("attemptId");
-          window.history.replaceState({}, "", url.toString());
+          clearLastCompletedQuizAttemptId();
+          sanitizeSrsQuizUrl();
         }
         if (res?.status === "InProgress" && isPastDue) {
           try {
@@ -1302,7 +1322,8 @@ function SrsQuizContent() {
 
       activeAttemptIdRef.current = activeId;
       clearPendingQuizLaunch();
-      sanitizeSrsQuizUrl(activeId);
+      clearLastCompletedQuizAttemptId();
+      sanitizeSrsQuizUrl();
       setAttemptId(activeId);
       setStuckAttemptId(activeId);
       setQuestions(restoredQuestions);
@@ -1403,18 +1424,29 @@ function SrsQuizContent() {
           }
         }
 
+        const requestedAttemptId = attemptIdParamRef.current;
+        attemptIdParamRef.current = null;
+        const pendingResumeId = consumePendingQuizResume();
+
         const hasPendingItems = Boolean(
           (overrideCardIds && overrideCardIds.length > 0) ||
           (pendingLaunch?.itemIds && pendingLaunch.itemIds.length > 0)
         );
 
+        if (hasPendingItems || forceNew) {
+          clearLastCompletedQuizAttemptId();
+        }
+
         if (!forceNew && !hasPendingItems) {
-          // Nếu có attemptId được chỉ định rõ hoặc còn lưu phiên làm dở, ưu tiên khôi phục ngay
+          // Ưu tiên khôi phục theo: deep-link (?attemptId=...) -> pendingResume (từ /srs hoặc /srs/history)
+          // -> phiên đang dở (localStorage/sessionStorage) -> kết quả vừa nộp (F5 trên Quiz Result)
+          const explicitResumeId = requestedAttemptId || pendingResumeId;
           const targetResumeId =
-            attemptIdParam ||
+            explicitResumeId ||
             (typeof window !== "undefined"
               ? localStorage.getItem("srs_active_attempt_id") ||
-                sessionStorage.getItem("srs_active_attempt_id")
+                sessionStorage.getItem("srs_active_attempt_id") ||
+                readLastCompletedQuizAttemptId()
               : null);
 
           if (targetResumeId) {
@@ -1423,14 +1455,23 @@ function SrsQuizContent() {
               setIsLoadingQuiz(false);
               return;
             }
+            if (explicitResumeId) {
+              sanitizeSrsQuizUrl();
+              router.replace("/srs");
+              return;
+            }
+            clearLastCompletedQuizAttemptId();
           }
-        } else if (attemptIdParam) {
-          // Người dùng bấm trực tiếp vào liên kết tiếp tục làm bài có ?attemptId=...
-          const resumed = await resumeAttemptById(attemptIdParam);
+        } else if (requestedAttemptId) {
+          // Người dùng bấm trực tiếp vào deep-link có ?attemptId=...
+          const resumed = await resumeAttemptById(requestedAttemptId);
           if (resumed) {
             setIsLoadingQuiz(false);
             return;
           }
+          sanitizeSrsQuizUrl();
+          router.replace("/srs");
+          return;
         }
 
       let cardIds: string[] = [];
@@ -1589,7 +1630,8 @@ function SrsQuizContent() {
 
       activeAttemptIdRef.current = newAttemptId;
       clearPendingQuizLaunch();
-      sanitizeSrsQuizUrl(newAttemptId);
+      clearLastCompletedQuizAttemptId();
+      sanitizeSrsQuizUrl();
       setAttemptId(newAttemptId);
       if (typeof window !== "undefined") {
         localStorage.setItem("srs_active_attempt_id", newAttemptId);
@@ -1704,8 +1746,8 @@ function SrsQuizContent() {
 
       const parsed = parseQuizApiError(err);
       setQuizLoadError(parsed);
-      if (typeof window !== "undefined" && wordsParam) {
-        sanitizeSrsQuizUrl(attemptIdParam);
+      if (typeof window !== "undefined" && (wordsParam || attemptIdParam)) {
+        sanitizeSrsQuizUrl();
       }
     } finally {
       isInitializingRef.current = false;
@@ -2125,7 +2167,7 @@ function SrsQuizContent() {
 
         // Lưu trữ tổng số từ và kết quả ôn trong ngày hôm nay vào localStorage
         try {
-          const todayStr = new Date().toISOString().slice(0, 10);
+          const todayStr = getLocalDateKey();
           const dailyKey = `srs_daily_stats_${todayStr}`;
           let currentDailyTotal = totalQ;
           let prevCardIds: string[] = [];
@@ -2190,17 +2232,15 @@ function SrsQuizContent() {
         );
       }
 
-      // Dọn dẹp storage phiên làm dở & cập nhật URL giữ attemptId với cờ completed=true để tránh re-trigger
+      // Dọn dẹp storage phiên làm dở & giữ thanh địa chỉ sạch /srs/quiz (lưu lastCompletedAttemptId vào sessionStorage để F5 vẫn xem lại được)
       if (typeof window !== "undefined") {
         localStorage.removeItem(`srs_attempt_details_${attemptId}`);
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
         localStorage.removeItem("srs_active_quiz_snapshot");
         localStorage.removeItem("srs_active_quiz_answers");
-        const url = new URL(window.location.href);
-        url.searchParams.set("attemptId", attemptId);
-        url.searchParams.set("completed", "true");
-        window.history.replaceState({}, "", url.toString());
+        saveLastCompletedQuizAttemptId(attemptId);
+        sanitizeSrsQuizUrl();
       }
 
       hasSubmittedRef.current = true;
@@ -2228,10 +2268,8 @@ function SrsQuizContent() {
               sessionStorage.removeItem("srs_active_attempt_id");
               localStorage.removeItem("srs_active_quiz_snapshot");
               localStorage.removeItem("srs_active_quiz_answers");
-              const url = new URL(window.location.href);
-              url.searchParams.set("attemptId", attemptId);
-              url.searchParams.set("completed", "true");
-              window.history.replaceState({}, "", url.toString());
+              saveLastCompletedQuizAttemptId(attemptId);
+              sanitizeSrsQuizUrl();
             }
 
             applySubmittedResult(finishedResult, finalAnswers);
@@ -2337,6 +2375,12 @@ function SrsQuizContent() {
 
     // Chuyển sang câu tiếp theo
     if (currentIndex + 1 < questions.length) {
+      if (
+        typeof document !== "undefined" &&
+        document.activeElement instanceof HTMLButtonElement
+      ) {
+        document.activeElement.blur();
+      }
       const nextIndex = currentIndex + 1;
       setCurrentIndex(nextIndex);
       setSelectedOptionId(updatedAnswers[nextIndex] || null);
@@ -2365,6 +2409,10 @@ function SrsQuizContent() {
 
       const isSkipped = Boolean(currentQuestion?.isSkipped);
       const hasChosen = Boolean(selectedOptionId || answers[currentIndex]) || isSkipped;
+      // Chặn Enter khi người học đang chốt chữ bằng bộ gõ tiếng Nhật (Japanese IME)
+      if (e.isComposing || e.keyCode === 229) {
+        return;
+      }
       if (
         e.key === "Enter" &&
         hasChosen &&
@@ -2376,6 +2424,13 @@ function SrsQuizContent() {
         !showSkippedNoticeModal &&
         !(typeof document !== "undefined" && Boolean(document.querySelector('[role="dialog"]')))
       ) {
+        e.preventDefault();
+        if (
+          typeof document !== "undefined" &&
+          document.activeElement instanceof HTMLElement
+        ) {
+          document.activeElement.blur();
+        }
         handleConfirmAndNext();
       }
     };
@@ -2452,7 +2507,8 @@ function SrsQuizContent() {
       activeAttemptIdRef.current = retryAttemptId;
       hasInitiatedRef.current = `${wordsParam || ""}_${modeParam || ""}_${retryAttemptId}`;
       clearPendingQuizLaunch();
-      sanitizeSrsQuizUrl(retryAttemptId);
+      clearLastCompletedQuizAttemptId();
+      sanitizeSrsQuizUrl();
       setAttemptId(retryAttemptId);
       if (typeof window !== "undefined") {
         if (attemptId) {
@@ -2462,14 +2518,7 @@ function SrsQuizContent() {
         localStorage.setItem("srs_active_attempt_id", retryAttemptId);
         sessionStorage.setItem("srs_active_attempt_id", retryAttemptId);
         localStorage.setItem("srs_active_quiz_snapshot", JSON.stringify(newAttempt));
-        const url = new URL(window.location.href);
-        url.searchParams.delete("completed");
-        url.searchParams.set("attemptId", retryAttemptId);
-        window.history.replaceState({}, "", url.toString());
       }
-      try {
-        router.replace(`/srs/quiz?attemptId=${retryAttemptId}`);
-      } catch {}
 
       const candidateIds = (newAttempt.questions || [])
         .map((q: any) => q.savedItemId || q.itemId)
@@ -2551,6 +2600,7 @@ function SrsQuizContent() {
           (pendingQuizConfigRef.current?.itemIds || []).join(",") || wordsParam || ""
         );
         clearPendingQuizLaunch();
+        clearLastCompletedQuizAttemptId();
         pendingQuizConfigRef.current = null;
         activeAttemptIdRef.current = null;
         sessionStorage.removeItem("srs_quiz_session_started");
@@ -2630,11 +2680,10 @@ function SrsQuizContent() {
         }
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
+        clearLastCompletedQuizAttemptId();
         localStorage.removeItem("srs_active_quiz_snapshot");
         localStorage.removeItem("srs_active_quiz_answers");
-        const url = new URL(window.location.href);
-        url.searchParams.delete("attemptId");
-        window.history.replaceState({}, "", url.toString());
+        sanitizeSrsQuizUrl();
       }
       setStuckAttemptId(null);
       setShowResumePromptModal(false);
@@ -2907,7 +2956,7 @@ function SrsQuizContent() {
   }
 
   return (
-    <div className="h-full flex flex-col space-y-2 sm:space-y-2.5 pt-0.5 animate-in fade-in duration-300 min-h-0">
+    <div className="flex flex-col space-y-2 sm:space-y-2.5 h-full min-h-0 pt-0.5 animate-in fade-in duration-300">
       {/* 1. Header Navigation */}
       {!isCompleted && currentQuestion && (
         <div className="shrink-0">
@@ -2996,13 +3045,16 @@ function SrsQuizContent() {
       )}
 
       {/* 2. Main Quiz Taking Experience */}
-      {!isCompleted && currentQuestion ? (
-        <div className="flex-1 min-h-0 flex flex-col pb-2 lg:pb-0">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4.5 items-stretch flex-1 min-h-0 h-full">
+      {!isCompleted && currentQuestion ? (() => {
+        const currentQuestionMeta = getQuestionTypeMeta(currentQuestion);
+        const isCurrentTyping = currentQuestionMeta.isTyping;
+        return (
+        <div className="flex-1 min-h-0 flex flex-col pb-1 lg:pb-0">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4.5 items-stretch flex-1 min-h-0 lg:h-full">
             {/* CỘT TRÁI (Left Column - 5 cols): TIẾN ĐỘ CÂU HỎI & HÀNH ĐỘNG */}
-            <div className="order-2 lg:order-1 lg:col-span-5 xl:col-span-5 flex flex-col gap-3 sm:gap-3.5 self-stretch shrink-0 justify-start">
-              {/* Question Progress Tracker Card (Bảng câu hỏi) */}
-              <div className="order-2 lg:order-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-4.5 shadow-2xs space-y-3 shrink-0">
+            <div className="order-2 lg:order-1 lg:col-span-5 xl:col-span-5 flex flex-col gap-3 sm:gap-3.5 min-h-0 lg:h-full">
+              {/* Question Progress Tracker Card (Bảng câu hỏi - tự co giãn lấp đầy chiều cao cột trái) */}
+              <div className="order-2 lg:order-1 flex-1 min-h-0 flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-4.5 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between pb-0.5">
                   <div>
                     <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -3031,11 +3083,12 @@ function SrsQuizContent() {
                 </div>
 
                 {/* Numbered Question Grid Table */}
-                <div className="grid grid-cols-6 gap-1.5 sm:gap-2 py-2 px-1 max-h-[300px] sm:max-h-[340px] overflow-y-auto scrollbar-thin">
+                <div className="grid grid-cols-6 gap-1.5 sm:gap-2 py-2 px-1 flex-1 min-h-0 max-h-[300px] lg:max-h-none overflow-y-auto scrollbar-thin content-start">
                   {questions.map((q, qIdx) => {
                     const isCurrent = qIdx === currentIndex;
                     const isAnswered = Boolean(answers[qIdx] && answers[qIdx].trim() !== "");
                     const isSkipped = Boolean(q.isSkipped);
+                    const qMeta = getQuestionTypeMeta(q);
 
                     return (
                       <button
@@ -3044,12 +3097,12 @@ function SrsQuizContent() {
                         onClick={() => handleNavigateToQuestion(qIdx)}
                         title={
                           isSkipped
-                            ? `Câu ${qIdx + 1} (Chờ biên soạn)`
+                            ? `Câu ${qIdx + 1} · Chờ biên soạn`
                             : isCurrent
-                            ? `Câu ${qIdx + 1} (Đang làm)`
+                            ? `Câu ${qIdx + 1} · ${qMeta.label} (Đang làm)`
                             : isAnswered
-                            ? `Câu ${qIdx + 1} (Đã trả lời)`
-                            : `Câu ${qIdx + 1} (Chưa làm)`
+                            ? `Câu ${qIdx + 1} · ${qMeta.label} (Đã trả lời)`
+                            : `Câu ${qIdx + 1} · ${qMeta.label} (Chưa làm)`
                         }
                         className={cn(
                           "h-9 sm:h-10 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95 border outline-none focus:outline-none select-none",
@@ -3134,34 +3187,44 @@ function SrsQuizContent() {
                   ) : currentAnswer ? (
                     <span className="text-[#5B8267] dark:text-[#b5dec0] font-bold inline-flex items-center gap-1.5 justify-center">
                       <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse shrink-0" />
-                      Đã chọn đáp án (Nhấn Enter để tiếp tục)
+                      {isCurrentTyping
+                        ? "Đã nhập đáp án (Nhấn Enter để tiếp tục)"
+                        : "Đã chọn đáp án (Nhấn Enter để tiếp tục)"}
                     </span>
                   ) : (
                     <span className="text-slate-400 dark:text-slate-500 inline-flex items-center gap-1.5 justify-center">
                       <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                      Vui lòng chọn 1 đáp án để tiếp tục
+                      {isCurrentTyping
+                        ? "Vui lòng nhập đáp án để tiếp tục"
+                        : "Vui lòng chọn 1 đáp án để tiếp tục"}
                     </span>
                   )}
                 </div>
               </div>
 
-              {/* Keyboard Shortcuts Guide (Thu nhỏ gọn gàng, ẩn trên mobile nhỏ vì dùng màn hình cảm ứng) */}
+              {/* Keyboard Shortcuts Guide (Thích ứng theo Trắc nghiệm vs Gõ chữ) */}
               <div className="order-3 lg:order-3 hidden sm:block rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-2.5 sm:p-3 shadow-2xs text-xs text-slate-500 dark:text-slate-400 space-y-2 shrink-0">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-slate-700 dark:text-slate-200 text-[10.5px] uppercase tracking-wider flex items-center gap-1.5">
                     <Keyboard className="w-3.5 h-3.5 text-[#5B8267]" />
                     <span>Phím tắt</span>
                   </span>
-                  <div className="flex items-center gap-1.5 text-[10.5px]">
-                    <span className="text-slate-500">Chọn:</span>
-                    <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700">
-                      1~4
-                    </kbd>
-                    <span className="text-slate-400">/</span>
-                    <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700">
-                      A~D
-                    </kbd>
-                  </div>
+                  {isCurrentTyping ? (
+                    <span className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
+                      Chế độ gõ trực tiếp
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-[10.5px]">
+                      <span className="text-slate-500">Chọn:</span>
+                      <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700">
+                        1~4
+                      </kbd>
+                      <span className="text-slate-400">/</span>
+                      <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700">
+                        A~D
+                      </kbd>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800/60 text-[10.5px]">
@@ -3174,7 +3237,7 @@ function SrsQuizContent() {
             </div>
 
             {/* CỘT PHẢI (Right Column - 7 cols): NỘI DUNG CÂU HỎI TRẮC NGHIỆM HOẶC THÔNG BÁO TỪ CHỜ BIÊN SOẠN */}
-            <div className="order-1 lg:order-2 lg:col-span-7 xl:col-span-7 flex flex-col min-h-0 h-full self-stretch">
+            <div className="order-1 lg:order-2 lg:col-span-7 xl:col-span-7 flex flex-col min-h-0 lg:h-full">
               {currentQuestion.isSkipped ? (
                 <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-2xs flex flex-col items-center text-center justify-center space-y-5 h-full min-h-0 animate-in fade-in duration-200">
                   <div className="space-y-2 max-w-md">
@@ -3229,7 +3292,8 @@ function SrsQuizContent() {
             </div>
           </div>
         </div>
-      ) : (
+        );
+      })() : (
         /* 3. Quiz Summary with Score, Ranking & AI Feedback */
         sessionResult && (
           <QuizSummary

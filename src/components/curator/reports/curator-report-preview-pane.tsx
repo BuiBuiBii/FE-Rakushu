@@ -138,6 +138,7 @@ export function CuratorReportPreviewPane({
     snap && (snap.questionTitle || snapAnswers.length > 0 || snapExp)
   );
   const hasQuestionDiff =
+    detail.status !== "Pending" &&
     detail.targetType === "BankQuestion" &&
     Boolean(liveQ) &&
     hasQuestionSnap &&
@@ -587,7 +588,9 @@ function PreviewVideoBlock({ detail }: { detail: CuratorReportDetailDto }) {
           hasAnySpeakerMetadata(snap)) &&
           (() => {
             const isWrongSpeaker = detail.category === "WrongSpeaker";
-            const changed = haveSpeakersChanged(snap, liveV, isWrongSpeaker);
+            const changed =
+              detail.status !== "Pending" &&
+              haveSpeakersChanged(snap, liveV, isWrongSpeaker);
             const snapUi = formatSpeakerDisplay(snap);
             const liveUi = formatSpeakerDisplay(liveV ?? snap);
             return (

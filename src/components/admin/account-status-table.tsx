@@ -239,17 +239,7 @@ export function AccountStatusTable({
 
                     {/* Account Status */}
                     <td className="px-4 py-3.5">
-                      <div className="flex flex-col gap-1 items-start">
-                        <AccountStatusBadge status={acc.status} />
-                        {acc.statusReason && acc.status !== "active" && (
-                          <span
-                            className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-xs block"
-                            title={acc.statusReason}
-                          >
-                            Lý do: {acc.statusReason}
-                          </span>
-                        )}
-                      </div>
+                      <AccountStatusBadge status={acc.status} />
                     </td>
 
                     {/* Actions */}

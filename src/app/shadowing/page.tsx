@@ -43,7 +43,6 @@ export default function ShadowingLobbyPage() {
   const [isLoadingPublic, setIsLoadingPublic] = useState(true);
   const [isLoadingMine, setIsLoadingMine] = useState(true);
   const [isLoadingInvites, setIsLoadingInvites] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [processingInviteId, setProcessingInviteId] = useState<string | null>(null);
@@ -138,13 +137,6 @@ export default function ShadowingLobbyPage() {
   useEffect(() => {
     loadAllData();
   }, [loadAllData]);
-
-  const handleManualRefresh = async () => {
-    setIsRefreshing(true);
-    await loadAllData();
-    setIsRefreshing(false);
-    toast.success("Đã cập nhật danh sách phòng mới nhất");
-  };
 
   // Actions
   const handleEnterSession = (sessionId: string) => {
@@ -264,29 +256,6 @@ export default function ShadowingLobbyPage() {
     });
   }, [mySessions, currentUserId]);
 
-  const handleQuickEnter = (roomCode: string) => {
-    let cleanId = roomCode.trim();
-    if (!cleanId) {
-      toast.error("Vui lòng nhập mã phòng để tham gia.");
-      return;
-    }
-
-    // Hỗ trợ người dùng dán nguyên đường dẫn phòng
-    const pathMatch = cleanId.match(/\/shadowing\/([^/?#]+)/i);
-    if (pathMatch?.[1]) {
-      cleanId = pathMatch[1].trim();
-    }
-
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(cleanId)) {
-      toast.error("Mã phòng không đúng định dạng. Vui lòng kiểm tra lại mã phòng.");
-      return;
-    }
-
-    router.push(`/shadowing/${cleanId}`);
-  };
-
   const handleFilterChange = (nextFilter: LobbySessionFilter) => {
     setActiveFilter(nextFilter);
     setVisibilityFilter("all");
@@ -309,9 +278,6 @@ export default function ShadowingLobbyPage() {
         onFilterChange={handleFilterChange}
         publicCount={publicSessions.length}
         myCount={displayedMySessions.length}
-        onRefresh={handleManualRefresh}
-        isRefreshing={isRefreshing}
-        onQuickEnter={handleQuickEnter}
         invitations={invitations}
         isLoadingInvites={isLoadingInvites}
         onAcceptInvitation={handleAcceptInvitation}

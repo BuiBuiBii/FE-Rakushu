@@ -31,6 +31,9 @@ export function ReportQuestionContext({
 }: ReportQuestionContextProps) {
   const liveQ = report.questionContext;
   const snapQ = report.reportedSnapshot;
+  const isFrozenAfter = isReportClosed && Boolean(report.resolvedSnapshot);
+  const afterColumnLabel = isFrozenAfter ? "Sau (Lúc chốt vé)" : "Sau (Hiện tại)";
+  const afterToggleLabel = isFrozenAfter ? "Lúc chốt vé" : "Hiện tại (Sau sửa)";
 
   const liveAnswers = parseCuratorAnswerOptions(liveQ?.answers);
   const snapAnswers = parseCuratorAnswerOptions(snapQ?.answers);
@@ -152,7 +155,7 @@ export function ReportQuestionContext({
                   : "text-slate-600 dark:text-slate-300 hover:text-[#2D3436] dark:hover:text-white"
               }`}
             >
-              Hiện tại (Sau sửa)
+              {afterToggleLabel}
             </button>
           </div>
         </div>
@@ -204,7 +207,7 @@ export function ReportQuestionContext({
                 </div>
                 <div className="p-3.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
-                    Sau (Hiện tại)
+                    {afterColumnLabel}
                   </span>
                   <div className="text-sm font-semibold text-[#233b2b] dark:text-[#d9ebe0] font-japanese leading-relaxed">
                     {liveQ?.question || "—"}
@@ -254,7 +257,7 @@ export function ReportQuestionContext({
 
               <div className="p-3.5 rounded-xl bg-[#5B8267]/8 dark:bg-[#5B8267]/18 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
-                  Sau (Hiện tại) — Đáp án: {liveQ?.correctAnswer || "—"}
+                  {afterColumnLabel} — Đáp án: {liveQ?.correctAnswer || "—"}
                 </span>
                 <div className="space-y-1.5">
                   {liveAnswers.map((a, i) => {
@@ -300,7 +303,7 @@ export function ReportQuestionContext({
                   </div>
                   <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/45 space-y-1">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0] block">
-                      Sau (Hiện tại)
+                      {afterColumnLabel}
                     </span>
                     <p className="text-[#233b2b] dark:text-[#d9ebe0] whitespace-pre-line leading-relaxed">
                       {liveExplanation || "(Trống)"}

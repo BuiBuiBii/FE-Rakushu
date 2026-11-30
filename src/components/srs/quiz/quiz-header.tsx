@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Ban, CheckCircle2, Loader2 } from "lucide-react";
+import { ArrowLeft, Ban, CheckCircle2, ClipboardCheck, GraduationCap, Loader2 } from "lucide-react";
 
 interface QuizHeaderProps {
   currentIndex?: number;
@@ -70,8 +70,16 @@ export function QuizHeader({
               ? "bg-[#e2ede5] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/55"
               : "bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800"
           }`}>
-            <span className="truncate">
-              {mode === "practice" ? "🎓 Ôn Quiz" : "📝 Làm Quiz"}: {title} {totalQuestions ? `(${totalQuestions} câu)` : ""}
+            <span className="inline-flex items-center gap-1.5 truncate">
+              {mode === "practice" ? (
+                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="truncate">
+                {mode === "practice" ? "Ôn Quiz" : "Làm Quiz"}: {title}{" "}
+                {totalQuestions ? `(${totalQuestions} câu)` : ""}
+              </span>
             </span>
             {mode === "practice" && (
               <span className="hidden md:inline text-[10px] font-normal opacity-85 border-l border-current/30 pl-1.5 ml-0.5 whitespace-nowrap">

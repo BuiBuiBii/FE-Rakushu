@@ -7,6 +7,17 @@ import {
 } from "@/services/video-thumbnail-service";
 
 /**
+ * Trả về khóa ngày theo múi giờ địa phương trình duyệt (YYYY-MM-DD),
+ * tránh lệch 1 ngày vào khung 00:00–06:59 UTC+7 khi dùng toISOString().
+ */
+export function getLocalDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
  * Chuyển đổi dữ liệu SrsItemDto (SavedItemSummaryDto / SavedItemDetailDto) sang SavedSrsWord.
  * Lưu ý: API list GET /api/srs/saved-items chỉ trả Summary (không có status, lastReviewedAt, videoContexts);
  * videoContexts chỉ được ánh xạ khi có dữ liệu chi tiết từ GET /api/srs/saved-items/{id}.
@@ -64,12 +75,17 @@ export function mapSrsCardToSavedWord(
     dueText = "Tạm ngưng";
     isDue = false;
   } else if (dueTime !== null) {
-    if (dueTime < startOfToday) {
+    if (dueTime < startOfToday && dueDate) {
       isDue = true;
       dueStatus = "overdue";
+      const dueDayStart = new Date(
+        dueDate.getFullYear(),
+        dueDate.getMonth(),
+        dueDate.getDate()
+      ).getTime();
       const diffDays = Math.max(
         1,
-        Math.floor((startOfToday - dueTime) / dayMs)
+        Math.round((startOfToday - dueDayStart) / dayMs)
       );
       dueText = `Quá hạn ${diffDays} ngày`;
     } else if (dueTime <= endOfToday || (dueCardIds && dueCardIds.has(cardId))) {
@@ -297,10 +313,15 @@ export function evaluateWordDueStatus(word: {
   const dayMs = 24 * 60 * 60 * 1000;
 
   // 1. Kiểm tra QUÁ HẠN: dueTime < startOfToday HOẶC word.dueStatus === "overdue"
-  if (dueTime !== null && dueTime < startOfToday) {
+  if (dueTime !== null && dueDate && dueTime < startOfToday) {
+    const dueDayStart = new Date(
+      dueDate.getFullYear(),
+      dueDate.getMonth(),
+      dueDate.getDate()
+    ).getTime();
     const overdueDays = Math.max(
       1,
-      Math.floor((startOfToday - dueTime) / dayMs)
+      Math.round((startOfToday - dueDayStart) / dayMs)
     );
     return {
       isOverdue: true,

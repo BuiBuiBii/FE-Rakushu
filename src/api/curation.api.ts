@@ -100,6 +100,9 @@ function normalizeSnapshot(raw: any): CurationTargetSnapshotDto | null {
     mediaType: raw.mediaType ?? null,
     mediaUrl: raw.mediaUrl ?? null,
     mediaMetadata: raw.mediaMetadata ?? null,
+    isActive: typeof raw.isActive === "boolean" ? raw.isActive : null,
+    isTargetRemoved:
+      typeof raw.isTargetRemoved === "boolean" ? raw.isTargetRemoved : null,
   };
 }
 
@@ -327,6 +330,10 @@ export const curationApi = {
         endCharIndex: item.endCharIndex ?? null,
         selectedOovText: item.selectedOovText ?? null,
         videoSourceType: item.videoSourceType ?? null,
+        targetHeadline: item.targetHeadline ?? null,
+        targetSubline: item.targetSubline ?? null,
+        targetHighlightText: item.targetHighlightText ?? null,
+        isHeadlineJapanese: Boolean(item.isHeadlineJapanese),
       };
     });
 
@@ -519,6 +526,7 @@ export const curationApi = {
       meaningContext,
       shadowingContext,
       reportedSnapshot: normalizeSnapshot(raw.reportedSnapshot),
+      resolvedSnapshot: normalizeSnapshot(raw.resolvedSnapshot),
       startCharIndex: raw.startCharIndex ?? null,
       endCharIndex: raw.endCharIndex ?? null,
       selectedOovText: raw.selectedOovText ?? null,

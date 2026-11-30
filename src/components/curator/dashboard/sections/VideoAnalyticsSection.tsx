@@ -87,9 +87,24 @@ export function VideoAnalyticsSection({
   }, []);
 
   const readyPercentage =
-    analytics.totalVideos > 0
+    typeof analytics.readyRatePercent === "number"
+      ? Math.round(analytics.readyRatePercent)
+      : analytics.totalVideos > 0
       ? Math.round((analytics.readyCount / analytics.totalVideos) * 100)
       : 0;
+
+  const pendingReviewTotal =
+    typeof analytics.pendingReviewTotal === "number"
+      ? analytics.pendingReviewTotal
+      : analytics.reviewingCount + analytics.pendingCount;
+
+  const otherStatusCount =
+    typeof analytics.otherStatusCount === "number"
+      ? analytics.otherStatusCount
+      : analytics.draftCount +
+        analytics.processingCount +
+        analytics.rejectedCount +
+        analytics.archivedCount;
 
   const pipelineData = useMemo(() => {
     const items = analytics.statusBreakdown ?? [];
@@ -201,7 +216,7 @@ export function VideoAnalyticsSection({
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ kiểm định</span>
                 <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
-                  {analytics.reviewingCount + analytics.pendingCount}
+                  {pendingReviewTotal}
                 </span>
                 <span className="text-[11px] text-slate-400">
                   {analytics.pendingCount} chờ • {analytics.reviewingCount} duyệt
@@ -211,7 +226,7 @@ export function VideoAnalyticsSection({
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Khác (Nháp / Từ chối)</span>
                 <span className="text-xl font-black font-mono text-slate-600 dark:text-slate-300 block my-0.5">
-                  {analytics.draftCount + analytics.processingCount + analytics.rejectedCount + analytics.archivedCount}
+                  {otherStatusCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
                   {analytics.draftCount} nháp • {analytics.rejectedCount} từ chối
@@ -324,7 +339,7 @@ export function VideoAnalyticsSection({
                 </h3>
               </div>
               <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                {analytics.reviewingCount + analytics.pendingCount} chờ
+                {pendingReviewTotal} chờ
               </span>
             </div>
 

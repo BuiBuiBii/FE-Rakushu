@@ -32,6 +32,10 @@ export interface CuratorReportSummaryDto {
   endCharIndex?: number | null;
   selectedOovText?: string | null;
   videoSourceType?: string | null;
+  targetHeadline?: string | null;
+  targetSubline?: string | null;
+  targetHighlightText?: string | null;
+  isHeadlineJapanese?: boolean;
 }
 
 export interface LearnerReportFeedbackDto {
@@ -112,6 +116,8 @@ export interface CurationTargetSnapshotDto {
   mediaType?: string | null;
   mediaUrl?: string | null;
   mediaMetadata?: string | null;
+  isActive?: boolean | null;
+  isTargetRemoved?: boolean | null;
 }
 
 export interface VideoLearningUnitContextDto {
@@ -207,6 +213,7 @@ export interface CuratorReportDetailDto {
   meaningContext: MeaningContextDto | null;
   shadowingContext?: ShadowingAttemptContextDto | null;
   reportedSnapshot?: CurationTargetSnapshotDto | null;
+  resolvedSnapshot?: CurationTargetSnapshotDto | null;
   startCharIndex?: number | null;
   endCharIndex?: number | null;
   selectedOovText?: string | null;
@@ -273,6 +280,7 @@ export interface LearnerIssueHistoryDto {
   reportStatus?: string;
   targetContext?: LearnerTargetContextDto | null;
   reportedSnapshot?: CurationTargetSnapshotDto | null;
+  resolvedSnapshot?: CurationTargetSnapshotDto | null;
   startCharIndex?: number | null;
   endCharIndex?: number | null;
   selectedOovText?: string | null;

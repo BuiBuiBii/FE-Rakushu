@@ -316,7 +316,7 @@ export function ReportAnalyticsSection({
                 </h3>
               </div>
               <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                {analytics.pendingCount + analytics.inReviewCount} tồn đọng
+                {analytics.unresolvedReportsCount ?? analytics.pendingCount + analytics.inReviewCount} tồn đọng
               </span>
             </div>
 

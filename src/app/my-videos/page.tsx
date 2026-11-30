@@ -381,26 +381,6 @@ export default function MyVideosPage() {
     showToast("🎉 Đã cập nhật thông tin bài học thành công!", "success");
   };
 
-  // Handler: Gửi lại yêu cầu duyệt (cho video bị từ chối hoặc đã hủy)
-  const handleRetry = (id: string) => {
-    setVideos((prev) =>
-      prev.map((v) =>
-        v.id === id
-          ? {
-            ...v,
-            status: "pending_review",
-            rejectReason: undefined,
-            cancelReason: undefined,
-            curatorFeedback: undefined,
-            processingStage: "Đang tải video",
-            importedAt: "Vừa xong",
-          }
-          : v
-      )
-    );
-    showToast("Đã gửi lại yêu cầu tải video!", "info");
-  };
-
   // Kiểm tra UUID hợp lệ trước khi gọi backend API
   const isValidGuid = (val: string) =>
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
@@ -707,7 +687,6 @@ export default function MyVideosPage() {
               <VideoStatusCard
                 key={video.id}
                 video={video}
-                onRetry={handleRetry}
                 onDelete={handleDeleteRequest}
                 onEdit={handleEdit}
                 isDeleting={deletingId === video.id}

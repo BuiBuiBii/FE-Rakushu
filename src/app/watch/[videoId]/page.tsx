@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   User,
 } from "lucide-react";
+import { VideoDescriptionCard } from "@/components/video/video-description-card";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import {
   VideoPlayer,
@@ -28,7 +29,7 @@ import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-un
 import toast, { Toaster } from "react-hot-toast";
 import { BelowSubtitleRecommendations } from "@/components/watch/below-subtitle-recommendations";
 import { cn } from "@/lib/utils";
-import { videoApi, speakerApi, transcriptSpeakerApi, videoTrackingApi } from "@/api";
+import { videoApi, speakerApi, videoTrackingApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
 import { KrashenVideoRecommendationDto } from "@/types/video-tracking";
 import {
@@ -73,7 +74,11 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
   const searchParams = useSearchParams();
   const initialTimeParam = searchParams?.get("t");
-  const hasAppliedInitialTime = useRef<boolean>(false);
+  const initialSeekTime = useMemo(() => {
+    if (!initialTimeParam) return null;
+    const parsed = parseFloat(initialTimeParam);
+    return !isNaN(parsed) && parsed > 0 ? parsed : null;
+  }, [initialTimeParam]);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playerControllerRef = useRef<VideoPlayerController | null>(null);
@@ -100,7 +105,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       .catch(() => {
         // Fallback to localStorage watchHistoryService if offline
         const localItem = watchHistoryService.getByVideoId(params.videoId);
-        if (isMounted && localItem && localItem.lastPosition >= 3 && localItem.watchCoveragePercent < 95) {
+        if (isMounted && localItem && localItem.lastPosition >= 3 && localItem.watchCoveragePercent < 90) {
           setResumePromptSecond(localItem.lastPosition);
           setResumeCoveragePercent(localItem.watchCoveragePercent);
         }
@@ -269,13 +274,12 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     let isMounted = true;
     if (!params.videoId) return;
 
-    // Fetch transcript, video speakers, system speakers & transcript speakers concurrently so speakers are fully enriched
+    // Fetch transcript, video speakers & system speakers concurrently so speakers are fully enriched
     Promise.allSettled([
       fetchLearnerTranscript(params.videoId),
       speakerApi.getVideoSpeakers(params.videoId).catch(() => []),
       speakerApi.getSpeakers({ pageSize: 100 }).catch(() => ({ items: [] })),
-      transcriptSpeakerApi.getTranscriptSpeakers(params.videoId).catch(() => []),
-    ]).then(([transcriptRes, videoSpeakersRes, allSpeakersRes, transcriptSpeakersRes]) => {
+    ]).then(([transcriptRes, videoSpeakersRes, allSpeakersRes]) => {
       if (!isMounted) return;
 
       const speakerNameMap = new Map<string, string>();
@@ -314,34 +318,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         });
       }
 
-      // 3. Map from transcript speakers of this video (Curator assignments)
-      if (transcriptSpeakersRes.status === "fulfilled" && Array.isArray(transcriptSpeakersRes.value)) {
-        transcriptSpeakersRes.value.forEach((ts) => {
-          const spk = ts.speaker;
-          const assignedName = spk?.name || ts.label;
-          if (assignedName && assignedName !== "Chưa gán vai" && !assignedName.toLowerCase().startsWith("spk_")) {
-            if (ts.id) speakerNameMap.set(ts.id, assignedName);
-            if (ts.label) speakerNameMap.set(ts.label, assignedName);
-            if (ts.speakerId) speakerNameMap.set(ts.speakerId, assignedName);
-
-            const avatar = spk?.avatarUrl || (spk as any)?.avatar;
-            if (avatar) {
-              if (ts.id) speakerAvatarMap.set(ts.id, avatar);
-              if (ts.label) speakerAvatarMap.set(ts.label, avatar);
-              if (assignedName) speakerAvatarMap.set(assignedName, avatar);
-            }
-
-            const color = spk?.themeColor;
-            if (color) {
-              if (ts.id) speakerColorMap.set(ts.id, color);
-              if (ts.label) speakerColorMap.set(ts.label, color);
-              if (assignedName) speakerColorMap.set(assignedName, color);
-            }
-          }
-        });
-      }
-
-      // 4. Fallback từ localStorage curator nếu vừa được gán vai
+      // 3. Fallback từ localStorage curator nếu vừa được gán vai
       if (typeof window !== "undefined") {
         try {
           const localCuesRaw = localStorage.getItem(`curator_cues_${params.videoId}`);
@@ -419,8 +396,21 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         });
 
         setTranscriptSubtitles(enriched);
-        if (enriched[0]) {
-          setActiveSubtitleId(enriched[0].id);
+        if (enriched.length > 0) {
+          const targetSec = initialSeekTime ?? 0;
+          if (targetSec > 0) {
+            const matched =
+              enriched.find((sub) => {
+                const start = sub.timeInSeconds;
+                const end = sub.timeInSeconds + (sub.durationInSeconds || 5);
+                return targetSec >= start && targetSec < end;
+              }) ||
+              [...enriched].reverse().find((sub) => sub.timeInSeconds <= targetSec) ||
+              enriched[0];
+            setActiveSubtitleId(matched.id);
+          } else {
+            setActiveSubtitleId(enriched[0].id);
+          }
         }
       } else {
         setTranscriptSubtitles([]);
@@ -491,26 +481,12 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     return `${baseUrl}/${rawKey.replace(/^\/+/, "")}`;
   }, [realVideo]);
 
-  // Jump to initial timestamp if provided via ?t=... (from History page)
+  // Sync initial display currentTime from ?t=... (actual media seek is applied safely inside VideoPlayer once metadata/iframe is ready)
   useEffect(() => {
-    if (
-      initialTimeParam &&
-      !hasAppliedInitialTime.current &&
-      !isLoading &&
-      resolvedVideoUrl
-    ) {
-      const parsedTime = parseFloat(initialTimeParam);
-      if (!isNaN(parsedTime) && parsedTime > 0) {
-        hasAppliedInitialTime.current = true;
-        setCurrentTime(parsedTime);
-        if (playerControllerRef.current) {
-          playerControllerRef.current.seekTo(parsedTime);
-        } else if (videoRef.current) {
-          videoRef.current.currentTime = parsedTime;
-        }
-      }
+    if (initialSeekTime !== null) {
+      setCurrentTime(initialSeekTime);
     }
-  }, [initialTimeParam, isLoading, resolvedVideoUrl]);
+  }, [initialSeekTime]);
 
   const video = useMemo(() => {
     const thumbAsset = realVideo?.mediaAssets?.find(
@@ -1412,22 +1388,18 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                       {categoryName}
                     </span>
 
-                    <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
-
-                    {seriesName ? (
-                      <Link
-                        href="/my-series"
-                        className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 transition-colors"
-                        title="Xem chuỗi bài học này"
-                      >
-                        <Layers className="w-3 h-3 text-[#5B8267] shrink-0" />
-                        <span className="hover:underline">{seriesName}</span>
-                      </Link>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 italic">
-                        <Layers className="w-3 h-3 text-slate-400" />
-                        Không thuộc chuỗi (Video độc lập)
-                      </span>
+                    {seriesName?.trim() && (
+                      <>
+                        <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+                        <Link
+                          href="/my-series"
+                          className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 transition-colors"
+                          title="Xem chuỗi bài học này"
+                        >
+                          <Layers className="w-3 h-3 text-[#5B8267] shrink-0" />
+                          <span className="hover:underline">{seriesName}</span>
+                        </Link>
+                      </>
                     )}
                   </div>
 
@@ -1452,6 +1424,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 durationStr={formatTime(duration || totalDurationSeconds)}
                 currentTime={currentTime}
                 duration={duration || totalDurationSeconds}
+                initialSeekTime={initialSeekTime}
                 isPlaying={isPlaying}
                 onTogglePlay={handleTogglePlay}
                 onTimeUpdate={handleTimeUpdate}
@@ -1461,9 +1434,6 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                   const matchedSub = resolveSubtitleAtTime(activeSubtitles, seconds);
                   if (matchedSub && matchedSub.id !== activeSubtitleId) {
                     setActiveSubtitleId(matchedSub.id);
-                  }
-                  if (videoRef.current) {
-                    videoRef.current.currentTime = seconds;
                   }
                 }}
                 onPlayStateChange={setIsPlaying}
@@ -1496,6 +1466,14 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 }}
               />
             </div>
+
+            {/* Mô tả chi tiết video (hiển thị ngay dưới phụ đề khi có nội dung) */}
+            {!isCinematic && (
+              <VideoDescriptionCard
+                description={video.description}
+                className="mt-2"
+              />
+            )}
 
             {/* Đề xuất video cùng chuỗi bài học & theo năng lực (Case 3) khi xem đến 90% */}
             <div ref={recommendationContainerRef} className="w-full">
@@ -1577,7 +1555,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         );
       })()}
 
-      <Toaster position="top-center" />
+      <Toaster position="top-center" containerStyle={{ zIndex: 999999 }} />
     </div>
   );
 }

@@ -157,6 +157,8 @@ export interface QuestionTypeDiagnosticDto {
   avgTimeSpentSeconds: number;
   expectedDurationSeconds: number;
   weakWords?: QuizWeakWordDto[];
+  performanceTier?: "EXCELLENT" | "GOOD" | "AVERAGE" | "WEAK" | string;
+  isOverTime?: boolean;
 }
 
 export interface FlashcardSummaryDto {
@@ -323,6 +325,11 @@ export interface LearnerDashboardDto {
   knowledgeCoverage: LearnerKnowledgeCoverageDto;
   practicePerformance: LearnerPracticePerformanceDto;
   shadowingProgress: LearnerShadowingProgressDto;
+  masteryRatePercent?: number;
+  leechRatePercent?: number;
+  assessmentCompletionRate?: number;
+  bestPerformingSkill?: string;
+  retentionStatusLabel?: string;
 }
 
 // ============================================================================

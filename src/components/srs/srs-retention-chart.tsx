@@ -435,7 +435,7 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
             </div>
             <div className="text-[11px] font-mono font-bold text-emerald-400">
               {metric === "interval"
-                ? `Giãn cách: ${activePt.displayValue}`
+                ? `Ôn lại sau: ${activePt.displayValue}`
                 : metric === "quality"
                 ? `Đánh giá: ${activePt.displayValue}`
                 : `Chuỗi đúng: ${activePt.displayValue}`}

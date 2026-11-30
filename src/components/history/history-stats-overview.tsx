@@ -39,7 +39,7 @@ export function HistoryStatsOverview({ items }: HistoryStatsOverviewProps) {
   );
 
   const completedVideosCount = items.filter(
-    (item) => item.watchCoveragePercent >= 95
+    (item) => item.watchCoveragePercent >= 90
   ).length;
 
   const avgAbsorptionRate =
@@ -125,7 +125,7 @@ export function HistoryStatsOverview({ items }: HistoryStatsOverviewProps) {
             <span className="text-xs font-normal text-slate-400">video</span>
           </div>
           <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold block truncate">
-            {completedVideosCount} video hoàn thành 100%
+            {completedVideosCount} video đã hoàn thành (≥90%)
           </span>
         </div>
       </div>

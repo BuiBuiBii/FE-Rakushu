@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 interface QuizDiagnosticsCardProps {
   quizSummary: QuizSummaryDto;
   byQuestionType: QuestionTypeDiagnosticDto[];
+  bestPerformingSkill?: string;
 }
 
 interface QuestionTypeMetadata {
@@ -204,13 +205,19 @@ function QuizDiagnosticTooltip({
 export function QuizDiagnosticsCard({
   quizSummary,
   byQuestionType,
+  bestPerformingSkill,
 }: QuizDiagnosticsCardProps) {
-  // Chuẩn hóa dữ liệu 7 dạng câu hỏi
+  // Chuẩn hóa dữ liệu 7 dạng câu hỏi (ưu tiên cờ performanceTier & isOverTime từ Backend)
   const chartData: DiagnosticChartRow[] = useMemo(
     () =>
       byQuestionType.map((item) => {
-        const isLowAccuracy = item.accuracyRate < 70;
-        const isOverTime = item.avgTimeSpentSeconds > item.expectedDurationSeconds;
+        const tier = (item.performanceTier || "").toUpperCase();
+        const isLowAccuracy =
+          tier === "WEAK" || (!tier && item.accuracyRate < 70);
+        const isOverTime =
+          typeof item.isOverTime === "boolean"
+            ? item.isOverTime
+            : item.avgTimeSpentSeconds > item.expectedDurationSeconds;
         const meta =
           QUESTION_TYPE_METADATA[
             item.questionTypeCode as keyof typeof QUESTION_TYPE_METADATA
@@ -278,12 +285,22 @@ export function QuizDiagnosticsCard({
   const timeDelta = (activeItem?.avgTimeSpentSeconds ?? 0) - (activeItem?.expectedDurationSeconds ?? 1);
   const isFasterThanStandard = timeDelta <= 0;
 
-  // Xếp hạng 7 dạng câu hỏi theo độ chính xác
+  // Xếp hạng 7 dạng câu hỏi theo độ chính xác (ưu tiên bestPerformingSkill từ Backend)
   const rankedItems = useMemo(
     () => [...chartData].sort((a, b) => b.accuracyRate - a.accuracyRate),
     [chartData]
   );
-  const bestSkill = rankedItems[0];
+  const bestSkill = useMemo(() => {
+    if (bestPerformingSkill) {
+      const matched = chartData.find(
+        (d) =>
+          d.questionTypeName === bestPerformingSkill ||
+          d.questionTypeCode === bestPerformingSkill
+      );
+      if (matched) return matched;
+    }
+    return rankedItems[0];
+  }, [bestPerformingSkill, chartData, rankedItems]);
   const weakestSkill = rankedItems[rankedItems.length - 1];
 
   if (!activeItem) {

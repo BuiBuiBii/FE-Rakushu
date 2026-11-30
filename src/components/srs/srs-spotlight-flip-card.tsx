@@ -409,9 +409,9 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                       ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-[#a3c4ad] shadow-2xs font-extrabold"
                       : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                   )}
-                  title="Khoảng cách ôn (ngày)"
+                  title="Mốc ôn lại sau mỗi lượt làm Quiz/Flashcard (ngày)"
                 >
-                  Ngày
+                  Mốc ôn
                 </button>
                 <button
                   type="button"

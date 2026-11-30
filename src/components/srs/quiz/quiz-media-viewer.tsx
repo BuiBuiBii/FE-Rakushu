@@ -29,6 +29,7 @@ interface QuizMediaViewerProps {
   startTime?: number | null;
   endTime?: number | null;
   compact?: boolean;
+  seamless?: boolean;
 }
 
 function parseMediaSeconds(val: unknown): number | null {
@@ -77,6 +78,7 @@ export function QuizMediaViewer({
   startTime,
   endTime,
   compact = false,
+  seamless = false,
 }: QuizMediaViewerProps) {
   // Parse timing
   const parsedStart =
@@ -393,7 +395,10 @@ export function QuizMediaViewer({
   };
 
   const fallbackSpeechAudio = () => {
-    if (!audioText) return;
+    if (!audioText) {
+      toast.error("Không thể tải đoạn âm thanh câu thoại.");
+      return;
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       if (isPlayingAudio || window.speechSynthesis.speaking || isSpeechPlayingRef.current) {
         window.speechSynthesis.cancel();
@@ -585,14 +590,20 @@ export function QuizMediaViewer({
   // 1. GIAO DIỆN AUDIO / LISTENING (KHUNG HÌNH VIDEO ĐƯỢC CHE ĐỂ LUYỆN NGHE CHÍNH TẢ)
   // ───────────────────────────────────────────────────────────────────────────────────
   if (isAudio) {
+    const segmentDuration = Math.max(1, effectiveEnd - parsedStart);
+    const segmentElapsed = Math.min(
+      segmentDuration,
+      Math.max(0, currentAudioTime - parsedStart)
+    );
+
     return (
       <div
         className={cn(
           "w-full rounded-2xl border transition-all duration-200 select-none shadow-sm",
           isPlayingAudio
-            ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-2 ring-[#5B8267]/20"
-            : "border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95",
-          compact ? "p-3 sm:p-3.5" : "p-4 sm:p-5"
+            ? "border-[#5B8267] bg-[#5B8267]/[0.07] dark:bg-[#5B8267]/15 ring-2 ring-[#5B8267]/20"
+            : "border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40",
+          compact ? "p-3 sm:p-3.5" : "p-3.5 sm:p-4 space-y-2.5"
         )}
       >
         {/* Hidden media player element (HTML5 video element plays MP4/AAC reliably without MIME decoding issues) */}
@@ -631,23 +642,44 @@ export function QuizMediaViewer({
           />
         )}
 
+        {/* Top Studio Status Strip (Hiển thị trên Quiz Attempt khi không ở chế độ compact) */}
+        {!compact && (
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <div className="inline-flex items-center gap-1.5 font-bold text-slate-600 dark:text-slate-300">
+              <Headphones
+                className={cn(
+                  "w-3.5 h-3.5 shrink-0",
+                  isPlayingAudio
+                    ? "text-[#5B8267] dark:text-emerald-400"
+                    : "text-slate-400 dark:text-slate-500"
+                )}
+              />
+              <span>
+                {isPlayingAudio
+                  ? "Đang phát đoạn hội thoại..."
+                  : "Nhấn nút phát để lắng nghe câu thoại"}
+              </span>
+            </div>
+            <span className="font-mono font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+              {formatSecondsMmSs(segmentElapsed)} / {formatSecondsMmSs(segmentDuration)}
+            </span>
+          </div>
+        )}
+
         {/* Player Controls Bar */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           {/* Nút Play / Pause tròn nổi bật */}
           <button
             type="button"
             onClick={togglePlayAudio}
+            aria-label={isPlayingAudio ? "Tạm dừng âm thanh" : "Nghe đoạn âm thanh"}
             className={cn(
-              "w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center transition-transform active:scale-95 shadow-md cursor-pointer shrink-0",
+              "w-11 h-11 rounded-xl flex items-center justify-center transition-colors shadow-sm cursor-pointer shrink-0",
               isPlayingAudio
-                ? "bg-[#5B8267] text-white animate-pulse"
+                ? "bg-[#4a6b54] text-white"
                 : "bg-[#5B8267] hover:bg-[#4a6b54] text-white"
             )}
-            title={
-              isPlayingAudio
-                ? "Tạm dừng"
-                : "Nghe đoạn âm thanh"
-            }
+            title={isPlayingAudio ? "Tạm dừng" : "Nghe đoạn âm thanh"}
           >
             {isBufferingAudio ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -662,29 +694,40 @@ export function QuizMediaViewer({
           <div className="flex-1 flex flex-col justify-center min-w-0">
             <div
               onClick={handleSeekAudio}
-              className="group/seek h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative border border-slate-200/80 dark:border-slate-700/80 cursor-pointer flex items-center p-0.5 select-none"
+              className="group/seek h-3 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden relative border border-slate-200/90 dark:border-slate-700/80 cursor-pointer flex items-center p-0.5 select-none"
               title="Click để tua đến đoạn cần nghe"
             >
               <div
                 style={{ width: `${audioProgress}%` }}
-                className="h-full rounded-full bg-[#5B8267] transition-all duration-75 ease-linear shadow-xs relative"
+                className="h-full rounded-full bg-[#5B8267] transition-all duration-75 ease-linear relative"
               />
             </div>
           </div>
+
+          {/* Nút Nghe lại từ đầu đoạn */}
+          <button
+            type="button"
+            onClick={handleReplayAudio}
+            aria-label="Nghe lại từ đầu đoạn"
+            title="Nghe lại từ đầu đoạn"
+            className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-[#5B8267] hover:text-[#5B8267] dark:hover:text-emerald-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
 
           {/* Tốc độ nghe (1.0x / 0.75x) */}
           <button
             type="button"
             onClick={toggleAudioSpeed}
             className={cn(
-              "px-2.5 py-1 rounded-xl text-xs font-bold font-mono border transition-colors cursor-pointer flex items-center gap-1 shrink-0",
+              "h-9 px-2.5 rounded-xl text-xs font-bold font-mono border transition-colors cursor-pointer flex items-center gap-1 shrink-0",
               audioSpeed === 0.75
                 ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700"
-                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]"
+                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]"
             )}
             title="Đổi tốc độ nghe (1.0x / 0.75x)"
           >
-            <Gauge className="w-3.5 h-3.5 text-[#5B8267]" />
+            <Gauge className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
             <span>{audioSpeed}x</span>
           </button>
         </div>
@@ -775,8 +818,13 @@ export function QuizMediaViewer({
       <div className="w-full flex flex-col items-center select-none">
         <div
           className={cn(
-            "relative w-full max-w-xl aspect-video rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800 bg-slate-950 shadow-md group/vid flex items-center justify-center",
-            compact ? "max-h-[180px]" : "max-h-[260px]"
+            "relative w-full aspect-video bg-slate-950 group/vid flex items-center justify-center overflow-hidden",
+            seamless
+              ? "max-h-[250px] sm:max-h-[270px]"
+              : cn(
+                  "max-w-xl rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-md",
+                  compact ? "max-h-[180px]" : "max-h-[260px]"
+                )
           )}
         >
           {effectiveVideoUrl ? (

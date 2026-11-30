@@ -10,6 +10,7 @@ export interface SubtitleSpeakerBadgeProps {
   avatarUrl?: string | null;
   themeColor?: string | null;
   isCinematic?: boolean;
+  variant?: "card" | "plain";
   className?: string;
 }
 
@@ -22,6 +23,7 @@ export function SubtitleSpeakerBadge({
   avatarUrl,
   themeColor,
   isCinematic = false,
+  variant = "card",
   className,
 }: SubtitleSpeakerBadgeProps) {
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
@@ -40,10 +42,18 @@ export function SubtitleSpeakerBadge({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border backdrop-blur-xl shrink-0 min-w-[78px] max-w-[108px] transition-all duration-300 select-none",
-        isCinematic
-          ? "bg-slate-900/85 border-slate-600/70 text-white shadow-2xl"
-          : "bg-white/95 dark:bg-[#121920]/95 border-slate-200/90 dark:border-slate-700/60 text-slate-800 dark:text-slate-100 shadow-[0_8px_24px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.3)]",
+        "flex flex-col items-center justify-center shrink-0 transition-all duration-300 select-none",
+        variant === "plain"
+          ? cn(
+              "gap-1 max-w-[96px]",
+              isCinematic ? "text-white" : "text-slate-800 dark:text-slate-100"
+            )
+          : cn(
+              "gap-1.5 px-3 py-2.5 rounded-2xl border backdrop-blur-xl min-w-[78px] max-w-[108px]",
+              isCinematic
+                ? "bg-slate-900/85 border-slate-600/70 text-white shadow-2xl"
+                : "bg-white/95 dark:bg-[#121920]/95 border-slate-200/90 dark:border-slate-700/60 text-slate-800 dark:text-slate-100 shadow-[0_8px_24px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.3)]"
+            ),
         className
       )}
       title={

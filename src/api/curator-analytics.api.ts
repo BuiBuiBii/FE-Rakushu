@@ -6,6 +6,7 @@ export interface CuratorReportsSummaryCountsDto {
   inReviewCount: number;
   resolvedCount: number;
   dismissedCount: number;
+  unresolvedReportsCount?: number;
 }
 
 export interface CuratorVideosSummaryCountsDto {
@@ -17,6 +18,9 @@ export interface CuratorVideosSummaryCountsDto {
   draftCount: number;
   rejectedCount: number;
   archivedCount: number;
+  pendingReviewTotal?: number;
+  otherStatusCount?: number;
+  readyRatePercent?: number;
 }
 
 export interface CuratorQuestionBankSummaryCountsDto {
@@ -29,6 +33,7 @@ export interface CuratorQuestionBankSummaryCountsDto {
   withVideoCount: number;
   withImageCount: number;
   textOnlyCount: number;
+  publishedRatePercent?: number;
 }
 
 export interface CuratorKnowledgeSummaryCountsDto {
@@ -40,6 +45,7 @@ export interface CuratorKnowledgeSummaryCountsDto {
   pendingUnitsCount: number;
   oovDetectedUnitsCount: number;
   pendingOovUnitsCount: number;
+  unresolvedReportsCount?: number;
 }
 
 export interface CuratorSummaryResponse {
@@ -94,6 +100,7 @@ export interface CuratorReportsAnalyticsDto {
   categoryBreakdown: CuratorReportCategoryBreakdownDto[];
   targetTypeBreakdown: CuratorReportTargetTypeBreakdownDto[];
   priorityReports: CuratorPriorityReportItemDto[];
+  unresolvedReportsCount?: number;
 }
 
 export interface CuratorStatusBreakdownDto {
@@ -132,6 +139,9 @@ export interface CuratorVideosAnalyticsDto {
   lowConfidenceLearningUnitsCount: number;
   statusBreakdown: CuratorStatusBreakdownDto[];
   needsAttentionVideos: CuratorVideoQueueItemDto[];
+  pendingReviewTotal?: number;
+  otherStatusCount?: number;
+  readyRatePercent?: number;
 }
 
 export interface CuratorQuestionTypeBreakdownDto {
@@ -141,6 +151,7 @@ export interface CuratorQuestionTypeBreakdownDto {
   totalCount: number;
   publishedCount: number;
   draftCount: number;
+  draftPercent?: number;
 }
 
 export interface CuratorDraftQuestionItemDto {
@@ -168,6 +179,7 @@ export interface CuratorQuestionBankAnalyticsDto {
   periodReviewedCount: number;
   typeDistribution: CuratorQuestionTypeBreakdownDto[];
   recentDraftQuestions: CuratorDraftQuestionItemDto[];
+  publishedRatePercent?: number;
 }
 
 export interface CuratorCollectionTypeBreakdownDto {

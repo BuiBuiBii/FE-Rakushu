@@ -196,18 +196,14 @@ export function VideoLearnerInfoCard({ video }: { video: StudioVideo }) {
             {video.contentCategoryName || video.contentCategory?.name || video.category || "Chưa phân loại"}
           </span>
 
-          <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
-
-          {video.seriesName ? (
-            <span className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1">
-              <Layers className="w-3 h-3 text-slate-500 dark:text-slate-400" />
-              {video.seriesName}
-            </span>
-          ) : (
-            <span className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1">
-              <Layers className="w-3 h-3 text-slate-400" />
-              Không thuộc chuỗi (Video độc lập)
-            </span>
+          {video.seriesName?.trim() && (
+            <>
+              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+              <span className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1">
+                <Layers className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                {video.seriesName}
+              </span>
+            </>
           )}
         </div>
 

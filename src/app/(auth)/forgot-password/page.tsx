@@ -16,9 +16,7 @@ import {
   Mail,
   ArrowRight,
 } from "lucide-react";
-import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
-import { Logo } from "@/components/ui/logo";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { AuthCardLayout } from "@/components/auth/auth-card-layout";
 import { authApi } from "@/api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
@@ -211,14 +209,7 @@ function ForgotPasswordContent() {
   };
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row min-h-screen w-full bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
-      {/* Left Column: Password Recovery Experience */}
-      <div className="w-full lg:w-1/2 bg-white dark:bg-slate-900 flex flex-col justify-between p-8 sm:p-12 lg:p-16 border-r border-slate-100 dark:border-slate-800/80">
-        <div className="max-w-[460px] w-full mx-auto my-auto py-6">
-          {/* Brand Logo */}
-          <div className="mb-10">
-            <Logo href="/" size="lg" />
-          </div>
+    <AuthCardLayout>
 
           {step === "request" && (
             <>
@@ -547,10 +538,8 @@ function ForgotPasswordContent() {
               </button>
             </div>
           )}
-        </div>
-
         {/* Bottom Legal Footer */}
-        <div className="max-w-[460px] w-full mx-auto pt-6 flex flex-wrap items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 gap-2">
+        <div className="mt-8 pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 gap-2">
           <span>&copy; 2024 Rakushu</span>
           <div className="flex items-center gap-4">
             <Link href="#" className="hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
@@ -564,14 +553,7 @@ function ForgotPasswordContent() {
             </Link>
           </div>
         </div>
-      </div>
-
-      {/* Right Column: Split-Screen Preview Mockup */}
-      <AuthPreviewPanel />
-
-      {/* Floating Dark/Light Mode Switcher */}
-      <ThemeToggle />
-    </div>
+    </AuthCardLayout>
   );
 }
 
@@ -579,7 +561,7 @@ export default function ForgotPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen w-full flex items-center justify-center bg-white dark:bg-slate-950">
+        <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-slate-950">
           <Loader2 className="w-6 h-6 animate-spin text-[#5B8267]" />
         </div>
       }

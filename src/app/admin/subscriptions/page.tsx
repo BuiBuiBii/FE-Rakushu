@@ -39,6 +39,7 @@ import { SubscriptionTierCards } from "@/components/admin/subscription/subscript
 import { PackageDistributionChart } from "@/components/admin/subscription/package-distribution-chart";
 import { TopSpendersCard } from "@/components/admin/subscription/top-spenders-card";
 import { TierEditModal } from "@/components/admin/subscription/tier-edit-modal";
+import { DeleteConfirmModal } from "@/components/admin/subscription/delete-confirm-modal";
 import { FeaturesManager } from "@/components/admin/subscription/features-manager";
 import { LearnerSubscriptionsManager } from "@/components/admin/subscription/learner-subscriptions-manager";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
@@ -103,6 +104,11 @@ const mapPlanToAdminTier = (plan: PlanItem): AdminSubscriptionTier => {
   };
 };
 
+type PendingDeleteTarget =
+  | { kind: "tier"; tier: AdminSubscriptionTier }
+  | { kind: "entitlement"; planId: string; entitlementId: string; featureName: string }
+  | { kind: "feature"; feature: PlanFeature };
+
 export default function AdminSubscriptionsPage() {
   const [activeMainTab, setActiveMainTab] = useState<"plans" | "features" | "subscriptions">("plans");
   const [tiers, setTiers] = useState<AdminSubscriptionTier[]>(INITIAL_SUBSCRIPTION_TIERS);
@@ -114,6 +120,8 @@ export default function AdminSubscriptionsPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [selectedTierForEdit, setSelectedTierForEdit] = useState<AdminSubscriptionTier | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [pendingDelete, setPendingDelete] = useState<PendingDeleteTarget | null>(null);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
   const [subscriptionsList, setSubscriptionsList] = useState<SubscriptionItem[]>([]);
@@ -341,7 +349,6 @@ export default function AdminSubscriptionsPage() {
     const isError = message.toLowerCase().startsWith("lỗi");
     showTopToast(message, isError ? "error" : "success");
   };
-
   // Handlers
   const handleOpenCreateModal = () => {
     setSelectedTierForEdit(null);
@@ -369,11 +376,11 @@ export default function AdminSubscriptionsPage() {
         });
 
         await fetchPlans();
-        showToast(`Đã cập nhật gói dịch vụ "${savedTier.name}" thành công`);
+        showTopToast(`Đã cập nhật gói dịch vụ "${savedTier.name}" thành công`, "success");
       } catch (err: any) {
         console.error("Lỗi khi cập nhật gói dịch vụ:", err);
         const errMsg = getApiErrorMessage(err, "Không thể cập nhật gói dịch vụ.");
-        showToast(`Lỗi: ${errMsg}`);
+        showTopToast(errMsg, "error");
       }
     } else {
       try {
@@ -389,11 +396,11 @@ export default function AdminSubscriptionsPage() {
         });
 
         await fetchPlans();
-        showToast(`Đã tạo mới gói đăng ký "${savedTier.name}" thành công`);
+        showTopToast(`Đã tạo mới gói đăng ký "${savedTier.name}" thành công`, "success");
       } catch (err: any) {
         console.error("Lỗi khi tạo gói dịch vụ:", err);
         const errMsg = getApiErrorMessage(err, "Không thể tạo gói dịch vụ.");
-        showToast(`Lỗi: ${errMsg}`);
+        showTopToast(errMsg, "error");
       }
     }
   };
@@ -407,7 +414,7 @@ export default function AdminSubscriptionsPage() {
       updatedAt: new Date().toISOString().split("T")[0],
     };
     setTiers((prev) => [...prev, duplicatedTier]);
-    showToast(`Đã nhân bản gói "${tier.name}" thành công`);
+    showTopToast(`Đã nhân bản gói "${tier.name}" thành công`, "success");
   };
 
   const handleToggleActiveTier = async (tierId: string) => {
@@ -430,47 +437,32 @@ export default function AdminSubscriptionsPage() {
       });
 
       await fetchPlans();
-      showToast(
+      showTopToast(
         newStatus
           ? `Đã kích hoạt hiển thị gói "${target.name}"`
-          : `Đã tạm ẩn gói "${target.name}" khỏi học viên`
+          : `Đã tạm ẩn gói "${target.name}" khỏi học viên`,
+        "success"
       );
     } catch (err: any) {
       console.error("Lỗi khi thay đổi trạng thái gói:", err);
       const errMsg = getApiErrorMessage(err, "Không thể cập nhật trạng thái gói.");
-      showToast(`Lỗi: ${errMsg}`);
+      showTopToast(errMsg, "error");
     }
   };
 
-  const handleDeleteTier = async (tier: AdminSubscriptionTier) => {
-    const isConfirmed = window.confirm(
-      `Bạn có chắc chắn muốn xóa gói dịch vụ "${tier.name}" không?\n\nLưu ý: Không thể xóa gói đang có người đăng ký.`
-    );
-    if (!isConfirmed) return;
-
-    try {
-      await planApi.deletePlan(tier.id);
-      await fetchPlans();
-      showToast(`Đã xóa gói dịch vụ "${tier.name}" thành công`);
-    } catch (err: any) {
-      console.error("Lỗi khi xóa gói dịch vụ:", err);
-      const errMsg = getApiErrorMessage(
-        err,
-        "Không thể xóa gói dịch vụ (có thể gói đang có người đăng ký)."
-      );
-      showToast(`Lỗi: ${errMsg}`);
-    }
+  const handleDeleteTier = (tier: AdminSubscriptionTier) => {
+    setPendingDelete({ kind: "tier", tier });
   };
 
   const handleAddEntitlement = async (planId: string, payload: CreateEntitlementRequest) => {
     try {
       await planApi.createPlanEntitlement(planId, payload);
       await fetchPlans();
-      showToast("Đã thêm quyền lợi cho gói dịch vụ thành công");
+      showTopToast("Đã thêm quyền lợi cho gói dịch vụ thành công", "success");
     } catch (err: any) {
       console.error("Lỗi khi thêm quyền lợi:", err);
       const errMsg = getApiErrorMessage(err, "Không thể thêm quyền lợi.");
-      showToast(`Lỗi: ${errMsg}`);
+      showTopToast(errMsg, "error");
       throw err;
     }
   };
@@ -483,11 +475,11 @@ export default function AdminSubscriptionsPage() {
     try {
       await planApi.updatePlanEntitlement(planId, entitlementId, payload);
       await fetchPlans();
-      showToast("Đã cập nhật quyền lợi gói dịch vụ thành công");
+      showTopToast("Đã cập nhật quyền lợi gói dịch vụ thành công", "success");
     } catch (err: any) {
       console.error("Lỗi khi cập nhật quyền lợi:", err);
       const errMsg = getApiErrorMessage(err, "Không thể cập nhật quyền lợi.");
-      showToast(`Lỗi: ${errMsg}`);
+      showTopToast(errMsg, "error");
       throw err;
     }
   };
@@ -497,16 +489,7 @@ export default function AdminSubscriptionsPage() {
     entitlementId: string,
     featureName: string
   ) => {
-    try {
-      await planApi.deletePlanEntitlement(planId, entitlementId);
-      await fetchPlans();
-      showToast(`Đã xóa quyền lợi "${featureName}" khỏi gói thành công`);
-    } catch (err: any) {
-      console.error("Lỗi khi xóa quyền lợi:", err);
-      const errMsg = getApiErrorMessage(err, "Không thể xóa quyền lợi.");
-      showToast(`Lỗi: ${errMsg}`);
-      throw err;
-    }
+    setPendingDelete({ kind: "entitlement", planId, entitlementId, featureName });
   };
 
   const handleToggleEntitlement = async (
@@ -521,10 +504,11 @@ export default function AdminSubscriptionsPage() {
         limitPeriod: entitlement.limitPeriod,
       });
       await fetchPlans();
-      showToast(
+      showTopToast(
         !entitlement.isEnabled
           ? `Đã kích hoạt quyền lợi "${entitlement.feature?.name || entitlement.limitUnit}"`
-          : `Đã tạm tắt quyền lợi "${entitlement.feature?.name || entitlement.limitUnit}"`
+          : `Đã tạm tắt quyền lợi "${entitlement.feature?.name || entitlement.limitUnit}"`,
+        "success"
       );
     } catch (err: any) {
       console.error("Lỗi khi thay đổi trạng thái quyền lợi:", err);
@@ -532,7 +516,7 @@ export default function AdminSubscriptionsPage() {
         err,
         "Không thể thay đổi trạng thái quyền lợi."
       );
-      showToast(`Lỗi: ${errMsg}`);
+      showTopToast(errMsg, "error");
       throw err;
     }
   };
@@ -542,11 +526,11 @@ export default function AdminSubscriptionsPage() {
     try {
       await featureApi.createFeature(payload);
       await fetchFeatures();
-      showToast(`Đã tạo tính năng "${payload.name}" thành công`);
+      showTopToast(`Đã tạo tính năng "${payload.name}" thành công`, "success");
     } catch (err: any) {
       console.error("Lỗi khi tạo tính năng:", err);
       const errMsg = getApiErrorMessage(err, "Không thể tạo tính năng.");
-      showToast(`Lỗi: ${errMsg}`);
+      showTopToast(errMsg, "error");
       throw err;
     }
   };
@@ -555,34 +539,89 @@ export default function AdminSubscriptionsPage() {
     try {
       await featureApi.updateFeature(id, payload);
       await fetchFeatures();
-      showToast(`Đã cập nhật tính năng "${payload.name}" thành công`);
+      showTopToast(`Đã cập nhật tính năng "${payload.name}" thành công`, "success");
     } catch (err: any) {
       console.error("Lỗi khi cập nhật tính năng:", err);
       const errMsg = getApiErrorMessage(err, "Không thể cập nhật tính năng.");
-      showToast(`Lỗi: ${errMsg}`);
+      showTopToast(errMsg, "error");
       throw err;
     }
   };
 
   const handleDeleteFeature = async (feature: PlanFeature) => {
-    const isConfirmed = window.confirm(
-      `Bạn có chắc chắn muốn xóa tính năng "${feature.name}" (${feature.code}) không?\n\nLưu ý: Nếu tính năng đang được gán quyền lợi trong bất kỳ gói dịch vụ nào, hệ thống có thể từ chối xóa.`
-    );
-    if (!isConfirmed) return;
+    setPendingDelete({ kind: "feature", feature });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    setIsDeleting(true);
 
     try {
-      await featureApi.deleteFeature(feature.id);
-      await fetchFeatures();
-      showToast(`Đã xóa tính năng "${feature.name}" thành công`);
+      if (pendingDelete.kind === "tier") {
+        const { tier } = pendingDelete;
+        await planApi.deletePlan(tier.id);
+        await fetchPlans();
+        showTopToast(`Đã xóa gói dịch vụ "${tier.name}" thành công`, "success");
+      } else if (pendingDelete.kind === "entitlement") {
+        const { planId, entitlementId, featureName } = pendingDelete;
+        await planApi.deletePlanEntitlement(planId, entitlementId);
+        await fetchPlans();
+        showTopToast(`Đã xóa quyền lợi "${featureName}" khỏi gói thành công`, "success");
+      } else {
+        const { feature } = pendingDelete;
+        await featureApi.deleteFeature(feature.id);
+        await fetchFeatures();
+        showTopToast(`Đã xóa tính năng "${feature.name}" thành công`, "success");
+      }
+      setPendingDelete(null);
     } catch (err: any) {
-      console.error("Lỗi khi xóa tính năng:", err);
-      const errMsg = getApiErrorMessage(
-        err,
-        "Không thể xóa tính năng (có thể tính năng đang được sử dụng trong gói)."
-      );
-      showToast(`Lỗi: ${errMsg}`);
+      console.error("Lỗi khi xóa:", err);
+      const fallbackMessage =
+        pendingDelete.kind === "tier"
+          ? "Không thể xóa gói dịch vụ (có thể gói đang có người đăng ký)."
+          : pendingDelete.kind === "entitlement"
+          ? "Không thể xóa quyền lợi."
+          : "Không thể xóa tính năng (có thể tính năng đang được sử dụng trong gói).";
+      showTopToast(getApiErrorMessage(err, fallbackMessage), "error");
+    } finally {
+      setIsDeleting(false);
     }
   };
+
+  const deleteModalMeta = useMemo(() => {
+    if (!pendingDelete) return null;
+    if (pendingDelete.kind === "tier") {
+      const { tier } = pendingDelete;
+      const monthly = tier.billingCycles.find((c) => c.cycle === "monthly" && c.enabled);
+      const priceText =
+        monthly && monthly.price > 0
+          ? `${new Intl.NumberFormat("vi-VN").format(monthly.price)} ${tier.currency}/tháng`
+          : "Miễn phí";
+      return {
+        title: `Xác nhận xóa gói "${tier.name}"?`,
+        description: "Lưu ý: Không thể xóa gói đang có học viên đăng ký.",
+        itemName: tier.name,
+        itemBadge: tier.code || tier.badge,
+        itemSubtext: `${priceText} · ${tier.entitlements?.length || 0} quyền lợi đang cấu hình`,
+      };
+    }
+    if (pendingDelete.kind === "entitlement") {
+      return {
+        title: `Xác nhận xóa quyền lợi "${pendingDelete.featureName}"?`,
+        description: "Quyền lợi và hạn mức sử dụng này sẽ bị gỡ khỏi gói dịch vụ.",
+        itemName: pendingDelete.featureName,
+      };
+    }
+    const { feature } = pendingDelete;
+    return {
+      title: `Xác nhận xóa tính năng "${feature.name}"?`,
+      description:
+        "Lưu ý: Nếu tính năng đang được gán quyền lợi trong bất kỳ gói dịch vụ nào, hệ thống có thể từ chối xóa.",
+      itemName: feature.name,
+      itemBadge: feature.code,
+      itemSubtext: feature.description || "Chưa có mô tả chi tiết.",
+    };
+  }, [pendingDelete]);
 
   const handleToggleActiveFeature = async (feature: PlanFeature) => {
     const newStatus = !feature.isActive;
@@ -593,10 +632,11 @@ export default function AdminSubscriptionsPage() {
         description: feature.description,
       });
       await fetchFeatures();
-      showToast(
+      showTopToast(
         newStatus
           ? `Đã kích hoạt tính năng "${feature.name}"`
-          : `Đã tạm vô hiệu hóa tính năng "${feature.name}"`
+          : `Đã tạm vô hiệu hóa tính năng "${feature.name}"`,
+        "success"
       );
     } catch (err: any) {
       console.error("Lỗi khi thay đổi trạng thái tính năng:", err);
@@ -604,12 +644,13 @@ export default function AdminSubscriptionsPage() {
         err,
         "Không thể thay đổi trạng thái tính năng."
       );
-      showToast(`Lỗi: ${errMsg}`);
+      showTopToast(errMsg, "error");
     }
   };
 
   return (
     <div className="space-y-6 pb-12">
+
       {/* Breadcrumb & Primary Action */}
       <AdminBreadcrumb
         items={[{ label: "Gói đăng ký & Bảng giá" }]}
@@ -827,6 +868,21 @@ export default function AdminSubscriptionsPage() {
           onTotalCountChange={setSubscriptionsCount}
         />
       )}
+
+      {/* Delete Confirmation Card Modal */}
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteModalMeta)}
+        title={deleteModalMeta?.title || ""}
+        description={deleteModalMeta?.description || ""}
+        itemName={deleteModalMeta?.itemName || ""}
+        itemBadge={deleteModalMeta?.itemBadge}
+        itemSubtext={deleteModalMeta?.itemSubtext}
+        isDeleting={isDeleting}
+        onCancel={() => {
+          if (!isDeleting) setPendingDelete(null);
+        }}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }
