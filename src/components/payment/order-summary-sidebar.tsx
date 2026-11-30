@@ -5,7 +5,6 @@ import { ShieldCheck, Lock, Loader2, Trash2 } from "lucide-react";
 import { PricingPlan, BillingCycle } from "@/types/subscription";
 import { VoucherCode } from "@/types/payment";
 import { formatVND } from "@/services/payment-data";
-import { PRICING_PLANS } from "@/services/subscription-data";
 import { cn } from "@/lib/utils";
 
 interface OrderSummarySidebarProps {

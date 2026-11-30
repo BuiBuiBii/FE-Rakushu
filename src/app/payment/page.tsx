@@ -10,7 +10,7 @@ import { OrderSummarySidebar } from "@/components/payment/order-summary-sidebar"
 import { CheckoutPaymentMethods } from "@/components/payment/checkout-payment-methods";
 import { CheckoutSuccessView } from "@/components/payment/checkout-success-view";
 import { CheckoutFailureView } from "@/components/payment/checkout-failure-view";
-import { PRICING_PLANS, mapPlanItemToPricingPlan } from "@/services/subscription-data";
+import { mapPlanItemToPricingPlan } from "@/services/subscription-data";
 import { planApi, paymentApi, subscriptionApi } from "@/api";
 import {
   PaymentStep,
@@ -137,7 +137,7 @@ function PaymentCheckoutContent() {
     if (initialCycleParam === "monthly" || initialCycleParam === "yearly") {
       return initialCycleParam;
     }
-    return "yearly"; // Default to yearly (save 25%)
+    return "monthly";
   });
 
   // Applied Voucher

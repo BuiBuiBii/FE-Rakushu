@@ -3,23 +3,20 @@
 import React from "react";
 import { Check, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
-import { BillingCycle, PricingPlan } from "@/types/subscription";
+import { PricingPlan } from "@/types/subscription";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 import { cn } from "@/lib/utils";
 
 interface PricingCardProps {
   plan: PricingPlan;
-  billingCycle: BillingCycle;
   onSelectPlan?: (planId: string) => void;
 }
 
 export function PricingCard({
   plan,
-  billingCycle,
   onSelectPlan,
 }: PricingCardProps) {
-  const currentPrice =
-    billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
+  const currentPrice = plan.priceMonthly;
 
   return (
     <div
@@ -73,12 +70,14 @@ export function PricingCard({
         </div>
 
         {/* Plan Description */}
-        <div className="mt-3 min-h-[42px]">
-          <RichTextViewer
-            content={plan.description}
-            className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-normal leading-relaxed"
-          />
-        </div>
+        {plan.description && (
+          <div className="mt-3 min-h-[42px]">
+            <RichTextViewer
+              content={plan.description}
+              className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-normal leading-relaxed"
+            />
+          </div>
+        )}
 
         {/* Features List with Green Checkmarks */}
         <div className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3.5">
