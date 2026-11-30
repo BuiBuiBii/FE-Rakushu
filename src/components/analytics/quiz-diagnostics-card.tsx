@@ -17,6 +17,7 @@ import {
   BarChart3,
   ShieldCheck,
   ArrowRight,
+  ChevronDown,
 } from "lucide-react";
 import {
   Bar,
@@ -326,12 +327,6 @@ export function QuizDiagnosticsCard({
     );
   }
 
-  const overallAverageScore = useMemo(() => {
-    return typeof quizSummary.averageScore === "number"
-      ? quizSummary.averageScore.toFixed(1)
-      : "0.0";
-  }, [quizSummary.averageScore]);
-
   const getAccuracyColor = (rate: number) => {
     if (rate >= 90) return "#10B981"; // Rất tốt (Xanh lục Emerald)
     if (rate >= 80) return "#0284C7"; // Khá (Xanh dương Sky)
@@ -359,12 +354,12 @@ export function QuizDiagnosticsCard({
 
           {/* Thanh 3 chỉ số Tóm tắt (Mini Stat Strip) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-2.5 text-xs tabular-nums">
-            {/* 1. Tỷ lệ đúng của Quiz */}
+            {/* 1. Tổng lượt làm Quiz */}
             <div className="sm:pr-3.5 flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 h-4">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
-                    Điểm trung bình của Quiz
+                    Tổng lượt làm Quiz
                   </span>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -373,41 +368,48 @@ export function QuizDiagnosticsCard({
                       </button>
                     </TooltipTrigger>
                     <TooltipContent>
-                      <p className="font-semibold">Điểm trung bình của Quiz</p>
+                      <p className="font-semibold">Tổng lượt làm Quiz</p>
                       <p className="text-[11px] text-slate-300 mt-0.5">
-                        Tổng hợp từ tất cả các bài quiz ở phần làm kiểm tra, bài ôn tập và các phiên quiz đã nộp bài.
+                        Tổng hợp số bài quiz đã hoàn thành trong khoảng thời gian đã chọn, bao gồm bài ôn tập SRS và luyện tập tự do.
                       </p>
                     </TooltipContent>
                   </Tooltip>
                 </div>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="font-extrabold text-base text-[#5B8267] dark:text-emerald-400">
-                    {overallAverageScore}%
+                <div className="flex items-baseline gap-1 mt-1">
+                  <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
+                    {quizSummary.totalCompletedAttempts}
                   </span>
-                  <span className="text-[10px] text-slate-400">
-                    ({quizSummary.totalCompletedAttempts} bài làm)
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    bài làm
                   </span>
                 </div>
               </div>
-              <span className="text-[10px] text-slate-400 block mt-0.5 truncate">
-                Gồm kiểm tra & ôn tập đã nộp
+              <span className="text-[10.5px] text-slate-400 dark:text-slate-500 block mt-1 truncate">
+                {typeof quizSummary.totalAnsweredQuestions === "number" && quizSummary.totalAnsweredQuestions > 0
+                  ? `Đã làm ${quizSummary.totalAnsweredQuestions} câu hỏi`
+                  : "Gồm kiểm tra & ôn tập"}
               </span>
             </div>
 
             {/* 2. Điểm trung bình Quiz */}
             <div className="pt-2 sm:pt-0 sm:px-3.5 flex flex-col justify-between">
               <div>
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
-                  Điểm trung bình Quiz
-                </span>
-                <div className="flex items-baseline gap-1 mt-0.5">
+                <div className="flex items-center gap-1 h-4">
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
+                    Điểm trung bình Quiz
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-0.5 mt-1">
                   <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
-                    {quizSummary.averageScore.toFixed(1)}%
+                    {quizSummary.averageScore.toFixed(1)}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    %
                   </span>
                 </div>
               </div>
-              <span className="text-[10.5px] text-slate-400 font-medium block mt-0.5">
-                SRS: {srsMode?.averageScore.toFixed(1) ?? "—"}% · Luyện tự do: {practiceMode?.averageScore.toFixed(1) ?? "—"}%
+              <span className="text-[10.5px] text-slate-400 dark:text-slate-500 block mt-1 truncate">
+                SRS: {srsMode?.averageScore.toFixed(1) ?? "—"}% · Tự do: {practiceMode?.averageScore.toFixed(1) ?? "—"}%
               </span>
             </div>
 
@@ -421,17 +423,22 @@ export function QuizDiagnosticsCard({
               title="Bấm để xem chi tiết kỹ năng này"
             >
               <div>
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate group-hover:text-slate-700 dark:group-hover:text-slate-200">
-                  Kỹ năng xuất sắc nhất ⭐
-                </span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="font-extrabold text-xs text-[#5B8267] dark:text-emerald-400 truncate">
+                <div className="flex items-center gap-1 h-4">
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate group-hover:text-slate-700 dark:group-hover:text-slate-200">
+                    Kỹ năng xuất sắc nhất ⭐
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5 mt-1 min-w-0">
+                  <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums shrink-0">
+                    {bestSkill ? `${bestSkill.accuracyRate.toFixed(1)}%` : "—"}
+                  </span>
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">
                     {bestSkill?.questionTypeName || "—"}
                   </span>
                 </div>
               </div>
-              <span className="text-[10.5px] text-[#5B8267] dark:text-[#a3c4ad] font-semibold block mt-0.5">
-                Đúng {bestSkill ? `${bestSkill.accuracyRate.toFixed(1)}%` : "—"} · Phản xạ {bestSkill ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"}
+              <span className="text-[10.5px] text-slate-400 dark:text-slate-500 block mt-1 truncate">
+                Phản xạ {bestSkill ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"} · Chuẩn {bestSkill?.expectedDurationSeconds ?? 15}s
               </span>
             </div>
           </div>
@@ -623,23 +630,45 @@ export function QuizDiagnosticsCard({
       {/* THẺ 2: CỘT PHẢI (5 phần) - Dữ liệu chứng minh & Phân tích chuyên sâu */}
       <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
         <div className="space-y-3 sm:space-y-3.5">
-          {/* Header Thẻ 2: Tên dạng bài đang chọn + Mô tả chuẩn + Huy hiệu trạng thái */}
+          {/* Header Thẻ 2: Dropdown Chọn dạng câu hỏi (Filter) + Mô tả chuẩn + Huy hiệu trạng thái */}
           <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <ActiveIcon className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
-                <h3 className="text-base font-bold text-[#2D3436] dark:text-slate-100 truncate">
-                  {activeItem.questionTypeName}
-                </h3>
+                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center shrink-0">
+                  <ActiveIcon className="w-4 h-4 text-[#5B8267] dark:text-[#a3c4ad]" />
+                </div>
+
+                {/* Dropdown Lọc 7 dạng câu hỏi (Phương án A) */}
+                <div className="relative inline-flex items-center group max-w-[calc(100%-36px)]">
+                  <select
+                    id="filter-quiz-question-type"
+                    value={activeItem.questionTypeCode}
+                    onChange={(e) => setSelectedTypeCode(e.target.value)}
+                    className="appearance-none bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/90 hover:border-[#5B8267]/50 dark:border-slate-700/80 pl-2.5 pr-8 py-1 rounded-xl text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 transition-all truncate shadow-2xs"
+                    title="Bấm để chọn và lọc dạng câu hỏi khác"
+                  >
+                    {chartData.map((item) => (
+                      <option
+                        key={item.questionTypeCode}
+                        value={item.questionTypeCode}
+                        className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 py-1.5 text-xs font-semibold"
+                      >
+                        {item.questionTypeName}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 absolute right-2.5 pointer-events-none transition-colors" />
+                </div>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed pl-9">
                 {activeMeta.formatDesc} · Chuẩn {activeItem.expectedDurationSeconds}s/câu
               </p>
             </div>
 
             <span
               className={cn(
-                "px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0",
+                "px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0 mt-0.5",
                 activeItem.hasWarning
                   ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
                   : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
