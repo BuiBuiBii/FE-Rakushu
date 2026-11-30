@@ -327,12 +327,6 @@ export function QuizDiagnosticsCard({
     );
   }
 
-  const overallAverageScore = useMemo(() => {
-    return typeof quizSummary.averageScore === "number"
-      ? quizSummary.averageScore.toFixed(1)
-      : "0.0";
-  }, [quizSummary.averageScore]);
-
   const getAccuracyColor = (rate: number) => {
     if (rate >= 90) return "#10B981"; // Rất tốt (Xanh lục Emerald)
     if (rate >= 80) return "#0284C7"; // Khá (Xanh dương Sky)
@@ -360,12 +354,12 @@ export function QuizDiagnosticsCard({
 
           {/* Thanh 3 chỉ số Tóm tắt (Mini Stat Strip) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-2.5 text-xs tabular-nums">
-            {/* 1. Tỷ lệ đúng của Quiz */}
+            {/* 1. Tổng lượt làm Quiz */}
             <div className="sm:pr-3.5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-1">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
-                    Điểm trung bình của Quiz
+                    Tổng lượt làm Quiz
                   </span>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -374,24 +368,26 @@ export function QuizDiagnosticsCard({
                       </button>
                     </TooltipTrigger>
                     <TooltipContent>
-                      <p className="font-semibold">Điểm trung bình của Quiz</p>
+                      <p className="font-semibold">Tổng lượt làm Quiz</p>
                       <p className="text-[11px] text-slate-300 mt-0.5">
-                        Tổng hợp từ tất cả các bài quiz ở phần làm kiểm tra, bài ôn tập và các phiên quiz đã nộp bài.
+                        Tổng hợp số bài quiz đã hoàn thành trong khoảng thời gian đã chọn, bao gồm bài ôn tập SRS và luyện tập tự do.
                       </p>
                     </TooltipContent>
                   </Tooltip>
                 </div>
                 <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="font-extrabold text-base text-[#5B8267] dark:text-emerald-400">
-                    {overallAverageScore}%
+                  <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
+                    {quizSummary.totalCompletedAttempts}
                   </span>
-                  <span className="text-[10px] text-slate-400">
-                    ({quizSummary.totalCompletedAttempts} bài làm)
+                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                    bài làm
                   </span>
                 </div>
               </div>
               <span className="text-[10px] text-slate-400 block mt-0.5 truncate">
-                Gồm kiểm tra & ôn tập đã nộp
+                {typeof quizSummary.totalAnsweredQuestions === "number" && quizSummary.totalAnsweredQuestions > 0
+                  ? `Đã làm ${quizSummary.totalAnsweredQuestions} câu hỏi`
+                  : "Gồm kiểm tra & ôn tập đã nộp"}
               </span>
             </div>
 
