@@ -26,7 +26,7 @@ import {
   timeSpanToSeconds,
   redistributeTimestampsEvenly,
 } from "@/services/kuromoji-service";
-import { SubtitleCue } from "@/components/curator/video/types";
+import { SubtitleCue, CharacterSpeaker } from "@/components/curator/video/types";
 
 export interface SplitSegmentPart {
   text: string;
@@ -51,9 +51,12 @@ interface SplitSegmentModalProps {
   isOpen: boolean;
   cue: SubtitleCue;
   cueSequence: number;
+  characters?: CharacterSpeaker[];
   onClose: () => void;
   onConfirmSplit: (splitData: SplitSegmentData) => Promise<void>;
+  onOpenAssignSpeaker?: () => void;
   isProcessing?: boolean;
+  videoStatus?: string;
 }
 
 // Bảng màu cho các phân đoạn
@@ -177,6 +180,53 @@ function isValidSentenceEnding(subText: string): boolean {
   const trimmed = subText.trim();
   if (!trimmed) return false;
   return VALID_ENDING_PATTERNS.some((pat) => trimmed.endsWith(pat));
+}
+
+/**
+ * Chuẩn hóa mốc thời gian cho các phân đoạn đã sắp xếp theo thứ tự câu:
+ * đảm bảo startTime của phân đoạn sau luôn lớn hơn endTime của phân đoạn trước ít nhất 0.01s
+ * (không bị trùng timestamp) và mỗi phân đoạn có thời lượng tối thiểu hợp lệ.
+ */
+function normalizeSplitTimeRanges(
+  rawRanges: Array<{ start: number; end: number }>,
+  cueStartSec: number
+): Array<{ start: number; end: number }> {
+  if (rawRanges.length === 0) return [];
+
+  const minPartDurCs = 5; // 0.05s tối thiểu cho mỗi phân đoạn
+  const minGapCs = 1; // +0.01s tách biệt để startTime không trùng endTime phân đoạn trước
+
+  const csRanges = rawRanges.map((r) => {
+    const startCs = Math.round(Math.max(cueStartSec, r.start) * 100);
+    const endCs = Math.max(startCs + 1, Math.round(Math.max(cueStartSec, r.end) * 100));
+    return { startCs, endCs };
+  });
+
+  for (let i = 0; i < csRanges.length; i++) {
+    if (i > 0 && csRanges[i].startCs <= csRanges[i - 1].endCs) {
+      const nextStartCs = csRanges[i - 1].endCs + minGapCs;
+      if (csRanges[i].endCs - nextStartCs >= minPartDurCs) {
+        csRanges[i].startCs = nextStartCs;
+      } else {
+        const maxPrevEndCs = csRanges[i].endCs - minPartDurCs - minGapCs;
+        if (maxPrevEndCs - csRanges[i - 1].startCs >= minPartDurCs) {
+          csRanges[i - 1].endCs = maxPrevEndCs;
+          csRanges[i].startCs = maxPrevEndCs + minGapCs;
+        } else {
+          csRanges[i].startCs = nextStartCs;
+        }
+      }
+    }
+
+    if (csRanges[i].endCs < csRanges[i].startCs + minPartDurCs) {
+      csRanges[i].endCs = csRanges[i].startCs + minPartDurCs;
+    }
+  }
+
+  return csRanges.map((r) => ({
+    start: Number((r.startCs / 100).toFixed(2)),
+    end: Number((r.endCs / 100).toFixed(2)),
+  }));
 }
 
 /**
@@ -320,10 +370,53 @@ export function SplitSegmentModal({
   isOpen,
   cue,
   cueSequence,
+  characters = [],
   onClose,
   onConfirmSplit,
+  onOpenAssignSpeaker,
   isProcessing = false,
+  videoStatus,
 }: SplitSegmentModalProps) {
+  const canShowVietnameseSubtitle = videoStatus
+    ? videoStatus === "reviewing" || videoStatus === "approved"
+    : !isProcessing;
+
+  const isMissingCharacterRole = useMemo(() => {
+    const rawSpeakerLabel = cue.originalSegment?.transcriptSpeaker?.speakerLabel;
+    const rawSpeakerId = cue.originalSegment?.transcriptSpeaker?.id;
+    const rawSpeakerSpkId =
+      (cue.originalSegment as any)?.speakerId ||
+      (cue.originalSegment?.transcriptSpeaker as any)?.speakerId;
+
+    const matchedChar =
+      characters.find((ch) => ch.id === cue.speakerId) ||
+      characters.find((ch) => (ch as any).label && (ch as any).label === cue.speakerId) ||
+      characters.find((ch) => (ch as any).speakerId && (ch as any).speakerId === cue.speakerId) ||
+      characters.find((ch) => rawSpeakerLabel && (ch.id === rawSpeakerLabel || (ch as any).label === rawSpeakerLabel)) ||
+      characters.find((ch) => rawSpeakerId && (ch.id === rawSpeakerId || (ch as any).label === rawSpeakerId)) ||
+      characters.find((ch) => rawSpeakerSpkId && ((ch as any).speakerId === rawSpeakerSpkId || ch.id === rawSpeakerSpkId));
+
+    const effectiveName = (
+      matchedChar?.name ||
+      cue.speakerName ||
+      cue.originalSegment?.transcriptSpeaker?.name ||
+      ""
+    )
+      .trim()
+      .toLowerCase();
+
+    if (
+      !effectiveName ||
+      effectiveName === "chưa gán vai" ||
+      effectiveName === "chưa gán" ||
+      effectiveName === "unassigned" ||
+      effectiveName.startsWith("spk_")
+    ) {
+      return true;
+    }
+
+    return false;
+  }, [cue, characters]);
   const [hasMounted, setHasMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -332,9 +425,9 @@ export function SplitSegmentModal({
 
   const rawText = cue.japaneseText || "";
   const rawMeaning = cue.vietnameseMeaning || "";
-  const cueStartSec = cue.startTime;
-  const cueEndSec = cue.endTime;
-  const totalDuration = Math.max(0.2, cueEndSec - cueStartSec);
+  const cueStartSec = Math.max(0, cue.startTime);
+  const cueEndSec = Math.max(cueStartSec, cue.endTime);
+  const totalDuration = Math.max(0, cueEndSec - cueStartSec);
 
   // Danh sách items hiện tại của cue
   const originalItems: TranscriptItem[] = useMemo(() => {
@@ -345,20 +438,22 @@ export function SplitSegmentModal({
     );
   }, [cue]);
 
-  // Phân rã token breakpoints
+  // Phân rã token breakpoints (bảo đảm mốc thời gian đơn điệu trong [cueStartSec, cueEndSec])
   const tokenBreakpoints = useMemo(() => {
     if (originalItems.length > 0) {
       let cumulativeText = "";
+      let cursorSec = cueStartSec;
       return originalItems.map((item, idx) => {
         const charStartIndex = cumulativeText.length;
         cumulativeText += item.surface || item.text || "";
         const charEndIndex = cumulativeText.length;
-        const itemEndSec = item.endTime
-          ? timeSpanToSeconds(item.endTime)
-          : cueStartSec + ((idx + 1) / originalItems.length) * totalDuration;
-        const itemStartSec = item.startTime
-          ? timeSpanToSeconds(item.startTime)
-          : cueStartSec + (idx / originalItems.length) * totalDuration;
+        const fallbackStart = cueStartSec + (idx / originalItems.length) * totalDuration;
+        const fallbackEnd = cueStartSec + ((idx + 1) / originalItems.length) * totalDuration;
+        const rawStart = item.startTime ? timeSpanToSeconds(item.startTime) : fallbackStart;
+        const rawEnd = item.endTime ? timeSpanToSeconds(item.endTime) : fallbackEnd;
+        const itemStartSec = Math.max(cueStartSec, Math.min(cueEndSec, Math.max(cursorSec, rawStart)));
+        const itemEndSec = Math.max(itemStartSec, Math.min(cueEndSec, rawEnd));
+        cursorSec = itemEndSec;
 
         return {
           index: idx,
@@ -677,7 +772,7 @@ export function SplitSegmentModal({
 
   // Tính toán dữ liệu chi tiết cho từng phân đoạn
   const segmentDetails = useMemo(() => {
-    return segments.map((seg, segIdx) => {
+    const baseDetails = segments.map((seg, segIdx) => {
       const theme = SEGMENT_COLOR_THEMES[segIdx % SEGMENT_COLOR_THEMES.length];
       const assignedTokenIndices: number[] = [];
 
@@ -771,6 +866,39 @@ export function SplitSegmentModal({
         isContiguous,
       };
     });
+
+    // Chuẩn hóa mốc thời gian theo thứ tự xuất hiện để không trùng endTime trước với startTime sau
+    const assignedChronological = baseDetails
+      .map((item, idx) => ({ idx, item }))
+      .filter(({ item }) => item.assignedTokenIndices.length > 0)
+      .sort((a, b) => a.item.startChar - b.item.startChar);
+
+    if (assignedChronological.length === 0) {
+      return baseDetails;
+    }
+
+    const normalized = normalizeSplitTimeRanges(
+      assignedChronological.map(({ item }) => ({
+        start: item.startTimeSec,
+        end: item.endTimeSec,
+      })),
+      cueStartSec
+    );
+
+    const adjustedByIdx = new Map<number, { start: number; end: number }>();
+    assignedChronological.forEach(({ idx }, nIdx) => {
+      adjustedByIdx.set(idx, normalized[nIdx]);
+    });
+
+    return baseDetails.map((item, idx) => {
+      const adj = adjustedByIdx.get(idx);
+      if (!adj) return item;
+      return {
+        ...item,
+        startTimeSec: adj.start,
+        endTimeSec: adj.end,
+      };
+    });
   }, [segments, assignedSegmentOfToken, tokenBreakpoints, rawText, cueStartSec, cueEndSec, mappedLearningUnits]);
 
   // Kiểm tra số lượng token chưa được gán
@@ -794,6 +922,10 @@ export function SplitSegmentModal({
 
   // Kiểm tra tính hợp lệ tổng thể để xác nhận tách
   const validationError = useMemo<string | null>(() => {
+    if (isMissingCharacterRole) {
+      return "Hãy phân vai nhân vật trước khi tách phân đoạn.";
+    }
+
     if (segments.length < 2) {
       return "Cần ít nhất 2 phân đoạn để thực hiện tách.";
     }
@@ -812,8 +944,16 @@ export function SplitSegmentModal({
       return `Còn ${unassignedCount} từ chưa được đưa vào phân đoạn nào. Vui lòng gán hết các từ trong câu.`;
     }
 
+    if (canShowVietnameseSubtitle) {
+      for (let i = 0; i < segmentDetails.length; i++) {
+        if (!segmentDetails[i].customMeaning.trim()) {
+          return `Bản dịch tiếng Việt cho ${segmentDetails[i].name} không được để trống.`;
+        }
+      }
+    }
+
     return null;
-  }, [segments, segmentDetails, unassignedCount]);
+  }, [isMissingCharacterRole, segments, segmentDetails, unassignedCount, canShowVietnameseSubtitle]);
 
   // Xác nhận tách phân đoạn
   const handleConfirm = async () => {
@@ -826,8 +966,21 @@ export function SplitSegmentModal({
       setIsSubmitting(true);
       setErrorMessage(null);
 
-      // Sắp xếp các phân đoạn theo thứ tự xuất hiện trong câu
-      const sortedDetails = [...segmentDetails].sort((a, b) => a.startChar - b.startChar);
+      // Sắp xếp các phân đoạn theo thứ tự xuất hiện trong câu và đảm bảo không trùng mốc start/end
+      const rawSorted = [...segmentDetails].sort((a, b) => a.startChar - b.startChar);
+      const normalizedRanges = normalizeSplitTimeRanges(
+        rawSorted.map((part) => ({
+          start: part.startTimeSec,
+          end: part.endTimeSec,
+        })),
+        cueStartSec
+      );
+
+      const sortedDetails = rawSorted.map((part, idx) => ({
+        ...part,
+        startTimeSec: normalizedRanges[idx].start,
+        endTimeSec: normalizedRanges[idx].end,
+      }));
 
       // Phân rã Kuromoji song song cho tất cả các phân đoạn
       const tokenizedParts = await Promise.all(
@@ -958,6 +1111,27 @@ export function SplitSegmentModal({
 
         {/* ── Modal Body (Scrollable) ── */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
+          {/* Cảnh báo bắt buộc phân vai nhân vật trước khi tách */}
+          {isMissingCharacterRole && (
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/70 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                <span className="font-semibold">
+                  Hãy phân vai nhân vật trước khi tách phân đoạn.
+                </span>
+              </div>
+              {onOpenAssignSpeaker && (
+                <button
+                  type="button"
+                  onClick={onOpenAssignSpeaker}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] transition-colors shrink-0 cursor-pointer"
+                >
+                  Phân vai ngay
+                </button>
+              )}
+            </div>
+          )}
+
           {/* ── Segment Selector Toolbar ── */}
           <div className="p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-[#121922] space-y-2.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1235,25 +1409,37 @@ export function SplitSegmentModal({
                         )}
                       </div>
 
-                      {/* Vietnamese Translation */}
-                      <div className="space-y-1">
-                        <label className="text-[10.5px] font-semibold text-slate-500">
-                          Bản dịch {part.name}:
-                        </label>
-                        <input
-                          type="text"
-                          value={part.customMeaning}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setSegments((prev) =>
-                              prev.map((s, sIdx) => (sIdx === idx ? { ...s, customMeaning: val } : s))
-                            );
-                          }}
-                          onClick={(e) => e.stopPropagation()}
-                          placeholder={`Nhập bản dịch cho ${part.name.toLowerCase()}...`}
-                          className={`w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16202a] text-slate-800 dark:text-white focus:outline-none ${theme.borderFocus}`}
-                        />
-                      </div>
+                      {/* Vietnamese Translation (Chỉ hiện khi video Đang kiểm duyệt hoặc Sẵn sàng) */}
+                      {canShowVietnameseSubtitle && (
+                        <div className="space-y-1">
+                          <label className="text-[10.5px] font-semibold text-slate-500">
+                            Bản dịch {part.name}: <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={part.customMeaning}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setSegments((prev) =>
+                                prev.map((s, sIdx) => (sIdx === idx ? { ...s, customMeaning: val } : s))
+                              );
+                              setErrorMessage(null);
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                            placeholder={`Nhập bản dịch cho ${part.name.toLowerCase()}...`}
+                            className={`w-full px-2.5 py-1.5 text-xs rounded-lg border bg-white dark:bg-[#16202a] text-slate-800 dark:text-white focus:outline-none ${
+                              !part.customMeaning.trim()
+                                ? "border-red-500/70 dark:border-red-500/70 focus:border-red-500"
+                                : `border-slate-200 dark:border-slate-700 ${theme.borderFocus}`
+                            }`}
+                          />
+                          {!part.customMeaning.trim() && (
+                            <p className="text-[10.5px] font-medium text-red-500 dark:text-red-400">
+                              Bản dịch phân đoạn không được để trống.
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Preserved Learning Units */}
@@ -1318,11 +1504,16 @@ export function SplitSegmentModal({
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={isSubmitting || Boolean(validationError)}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer ${
-              isSubmitting || Boolean(validationError)
+            disabled={isSubmitting || isMissingCharacterRole || Boolean(validationError)}
+            title={
+              isMissingCharacterRole
+                ? "Hãy phân vai nhân vật trước khi tách phân đoạn"
+                : validationError || undefined
+            }
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition-all ${
+              isSubmitting || isMissingCharacterRole || Boolean(validationError)
                 ? "bg-slate-300 dark:bg-slate-700 text-slate-500 cursor-not-allowed opacity-60"
-                : "bg-[#5B8267] hover:bg-[#476852] text-white active:scale-98"
+                : "bg-[#5B8267] hover:bg-[#476852] text-white active:scale-98 cursor-pointer"
             }`}
           >
             {isSubmitting ? (

@@ -55,19 +55,17 @@ function parseTimeToSeconds(val: string): number {
 }
 
 /**
- * Format số giây hoặc chuỗi TimeSpan thành dạng XX:XX (mm:ss)
+ * Format số giây hoặc chuỗi TimeSpan thành dạng mm:ss.SS giống timestamp trong transcript (ví dụ: 00:06.51)
  */
 function formatToXX_XX(val: string | number | undefined | null): string {
-  if (!val) return "00:00";
-  let sec = 0;
-  if (typeof val === "number") {
-    sec = val;
-  } else if (typeof val === "string") {
-    sec = parseTimeToSeconds(val);
-  }
-  const mins = Math.floor(sec / 60);
-  const secs = Math.floor(sec % 60);
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  if (val === undefined || val === null || val === "") return "00:00.00";
+  const sec = typeof val === "number" ? val : parseTimeToSeconds(val);
+  if (isNaN(sec) || sec < 0) return "00:00.00";
+  const totalCentiseconds = Math.round(sec * 100);
+  const mins = Math.floor(totalCentiseconds / 6000);
+  const secs = Math.floor((totalCentiseconds % 6000) / 100);
+  const cs = totalCentiseconds % 100;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
 export interface ExistingCueSummary {
@@ -99,6 +97,30 @@ interface CreateSegmentKuromojiModalProps {
   insertAfterId?: string;
   insertAfterSequence?: number;
   existingCues?: ExistingCueSummary[];
+  videoDurationSeconds?: number;
+  videoStatus?: string;
+  onOpenAssignSpeaker?: () => void;
+}
+
+function isSpeakerUnassigned(spk?: TranscriptSpeaker | null, fallbackValue?: string): boolean {
+  const name = (spk?.name || "").trim().toLowerCase();
+  const label = (spk?.speakerLabel || fallbackValue || "").trim().toLowerCase();
+  if (!spk) {
+    return (
+      !label ||
+      label.startsWith("spk_") ||
+      label === "unassigned" ||
+      label === "chưa gán vai" ||
+      label === "chưa gán"
+    );
+  }
+  if (!name || name === "chưa gán vai" || name === "chưa gán" || name === "unassigned") {
+    return true;
+  }
+  if (name.startsWith("spk_")) {
+    return true;
+  }
+  return false;
 }
 
 export function CreateSegmentKuromojiModal({
@@ -111,7 +133,12 @@ export function CreateSegmentKuromojiModal({
   insertAfterId,
   insertAfterSequence,
   existingCues,
+  videoDurationSeconds,
+  videoStatus,
+  onOpenAssignSpeaker,
 }: CreateSegmentKuromojiModalProps) {
+  const canShowVietnameseSubtitle =
+    videoStatus === "reviewing" || videoStatus === "approved";
   const [hasMounted, setHasMounted] = useState(false);
   useEffect(() => {
     setHasMounted(true);
@@ -119,6 +146,8 @@ export function CreateSegmentKuromojiModal({
 
   const [text, setText] = useState("");
   const [subtitleText, setSubtitleText] = useState("");
+  const [hasTouchedSubtitle, setHasTouchedSubtitle] = useState(false);
+  const isVietnameseSubtitleMissing = canShowVietnameseSubtitle && !subtitleText.trim();
   // Time inputs in XX:XX format
   const [startTimeInput, setStartTimeInput] = useState(() => formatToXX_XX(defaultStartTime));
   const [endTimeInput, setEndTimeInput] = useState(() => formatToXX_XX(defaultEndTime));
@@ -145,6 +174,23 @@ export function CreateSegmentKuromojiModal({
     () => displaySpeakers[0]?.id || displaySpeakers[0]?.speakerLabel || availableSpeakers[0]?.id || availableSpeakers[0]?.speakerLabel || "spk_0"
   );
 
+  const selectedSpeakerObj = useMemo(
+    () =>
+      displaySpeakers.find(
+        (s) => (s.id || s.speakerLabel) === selectedSpeakerLabel
+      ) ||
+      availableSpeakers.find(
+        (s) => (s.id || s.speakerLabel) === selectedSpeakerLabel
+      ) ||
+      null,
+    [displaySpeakers, availableSpeakers, selectedSpeakerLabel]
+  );
+
+  const isSelectedSpeakerUnassigned = useMemo(
+    () => isSpeakerUnassigned(selectedSpeakerObj, selectedSpeakerLabel),
+    [selectedSpeakerObj, selectedSpeakerLabel]
+  );
+
   // Placement & Sequence states
   const [placementMode, setPlacementMode] = useState<"after" | "before" | "end" | "start">(() => {
     if (insertAfterId) return "after";
@@ -160,6 +206,7 @@ export function CreateSegmentKuromojiModal({
   // Sync when default times change or modal re-opens
   useEffect(() => {
     if (isOpen) {
+      setHasTouchedSubtitle(false);
       setStartTimeInput(formatToXX_XX(defaultStartTime));
       setEndTimeInput(formatToXX_XX(defaultEndTime));
 
@@ -208,14 +255,91 @@ export function CreateSegmentKuromojiModal({
     return list.length + 1;
   }, [existingCues, placementMode, targetCueId]);
 
+  // Xác định phân đoạn ngay trước vị trí dự kiến chèn (dùng để kiểm tra startTime không lùi hơn transcript trước)
+  const previousCueInfo = useMemo(() => {
+    const list = existingCues || [];
+    if (list.length === 0 || placementMode === "start") return null;
+
+    if (placementMode === "end") {
+      return { cue: list[list.length - 1], sequence: list.length };
+    }
+
+    const targetIdx = list.findIndex((c) => c.id === targetCueId);
+    if (targetIdx === -1) {
+      return { cue: list[list.length - 1], sequence: list.length };
+    }
+
+    if (placementMode === "after") {
+      return { cue: list[targetIdx], sequence: targetIdx + 1 };
+    }
+
+    if (placementMode === "before") {
+      if (targetIdx <= 0) return null;
+      return { cue: list[targetIdx - 1], sequence: targetIdx };
+    }
+
+    return null;
+  }, [existingCues, placementMode, targetCueId]);
+
+  // Kiểm tra hợp lệ startTime và endTime theo thời gian thực
+  const timestampValidationErrors = useMemo(() => {
+    const isValidTimeFormat = (raw: string) =>
+      /^\d+:\d{1,2}(\.\d+)?$/.test(raw.trim()) ||
+      /^\d+:\d{1,2}:\d{1,2}(\.\d+)?$/.test(raw.trim());
+
+    let startError: string | null = null;
+    let endError: string | null = null;
+
+    const startFormatOk = isValidTimeFormat(startTimeInput);
+    const endFormatOk = isValidTimeFormat(endTimeInput);
+
+    const startSec = parseTimeToSeconds(startTimeInput);
+    const endSec = parseTimeToSeconds(endTimeInput);
+    const startCs = Math.round(startSec * 100);
+    const endCs = Math.round(endSec * 100);
+
+    if (!startFormatOk || Number.isNaN(startSec) || startSec < 0) {
+      startError = "Định dạng startTime không hợp lệ (mm:ss.ms).";
+    } else if (previousCueInfo) {
+      const prevEndCs = Math.round(previousCueInfo.cue.endTime * 100);
+      if (startCs <= prevEndCs) {
+        startError =
+          startCs === prevEndCs
+            ? `startTime (${formatToXX_XX(startSec)}) không được trùng với endTime của phân đoạn trước #${previousCueInfo.sequence} (${formatToXX_XX(previousCueInfo.cue.endTime)}).`
+            : `startTime (${formatToXX_XX(startSec)}) không được lùi hơn phân đoạn trước #${previousCueInfo.sequence} (${formatToXX_XX(previousCueInfo.cue.endTime)}).`;
+      }
+    }
+
+    if (!endFormatOk || Number.isNaN(endSec) || endSec < 0) {
+      endError = "Định dạng endTime không hợp lệ (mm:ss.ms).";
+    } else if (videoDurationSeconds && videoDurationSeconds > 0) {
+      const maxVideoCs = Math.round(videoDurationSeconds * 100);
+      if (endCs > maxVideoCs) {
+        endError = `endTime (${formatToXX_XX(endSec)}) không được vượt quá thời lượng video (${formatToXX_XX(videoDurationSeconds)}).`;
+      }
+    }
+
+    const orderError =
+      !startError && !endError && startCs >= endCs
+        ? "Thời gian bắt đầu (startTime) phải nhỏ hơn thời gian kết thúc (endTime)."
+        : null;
+
+    return {
+      startError,
+      endError: endError || orderError,
+      firstError: startError || endError || orderError,
+    };
+  }, [startTimeInput, endTimeInput, previousCueInfo, videoDurationSeconds]);
+
   // Hàm tự động căn chỉnh mốc thời gian theo câu được chọn
   const syncTimestampWithTargetCue = (cueId: string, mode: "after" | "before") => {
     const targetCue = existingCues?.find((c) => c.id === cueId);
     if (!targetCue) return;
+    const maxDur = videoDurationSeconds && videoDurationSeconds > 0 ? videoDurationSeconds : null;
 
     if (mode === "after") {
-      const startSec = targetCue.endTime;
-      const endSec = startSec + 3;
+      const startSec = (Math.round(targetCue.endTime * 100) + 1) / 100;
+      const endSec = maxDur && startSec < maxDur ? Math.min(startSec + 3, maxDur) : startSec + 3;
       setStartTimeInput(formatToXX_XX(secondsToTimeSpan(startSec)));
       setEndTimeInput(formatToXX_XX(secondsToTimeSpan(endSec)));
     } else if (mode === "before") {
@@ -251,6 +375,11 @@ export function CreateSegmentKuromojiModal({
       setErrorMessage(
         "Văn bản không phải là tiếng Nhật! Vui lòng nhập câu tiếng Nhật (chứa Hiragana, Katakana hoặc Kanji)."
       );
+      return;
+    }
+
+    if (timestampValidationErrors.firstError) {
+      setErrorMessage(timestampValidationErrors.firstError);
       return;
     }
 
@@ -316,6 +445,11 @@ export function CreateSegmentKuromojiModal({
 
   // ── Handler: Submit & Save ──────────────────────────────────────────────────
   const handleSubmit = async () => {
+    if (isSelectedSpeakerUnassigned) {
+      setErrorMessage("Bạn hãy phân vai nhân vật trước khi tạo phân đoạn!");
+      return;
+    }
+
     if (!text.trim()) {
       setErrorMessage("Vui lòng nhập câu thoại tiếng Nhật!");
       return;
@@ -325,6 +459,17 @@ export function CreateSegmentKuromojiModal({
       setErrorMessage(
         "Văn bản không phải là tiếng Nhật! Vui lòng nhập câu tiếng Nhật (chứa Hiragana, Katakana hoặc Kanji)."
       );
+      return;
+    }
+
+    if (isVietnameseSubtitleMissing) {
+      setHasTouchedSubtitle(true);
+      setErrorMessage("Vui lòng nhập bản dịch phụ đề tiếng Việt!");
+      return;
+    }
+
+    if (timestampValidationErrors.firstError) {
+      setErrorMessage(timestampValidationErrors.firstError);
       return;
     }
 
@@ -368,7 +513,7 @@ export function CreateSegmentKuromojiModal({
 
       await onSave({
         text: text.trim(),
-        subtitleText: subtitleText.trim(),
+        subtitleText: canShowVietnameseSubtitle ? subtitleText.trim() : "",
         startTime,
         endTime,
         speaker: chosenSpeaker,
@@ -477,7 +622,27 @@ export function CreateSegmentKuromojiModal({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-white dark:bg-[#0a1016] border border-slate-200 dark:border-slate-800 text-xs">
                   <button
                     type="button"
-                    onClick={() => setPlacementMode("end")}
+                    onClick={() => {
+                      setPlacementMode("end");
+                      const maxDur =
+                        videoDurationSeconds && videoDurationSeconds > 0
+                          ? videoDurationSeconds
+                          : null;
+                      if (existingCues && existingCues.length > 0) {
+                        const lastCue = existingCues[existingCues.length - 1];
+                        const startSec = (Math.round(lastCue.endTime * 100) + 1) / 100;
+                        const endSec =
+                          maxDur && startSec < maxDur
+                            ? Math.min(startSec + 3, maxDur)
+                            : startSec + 3;
+                        setTargetCueId(lastCue.id);
+                        setStartTimeInput(formatToXX_XX(startSec));
+                        setEndTimeInput(formatToXX_XX(endSec));
+                      } else {
+                        setStartTimeInput("00:00.00");
+                        setEndTimeInput(formatToXX_XX(maxDur ? Math.min(3, maxDur) : 3));
+                      }
+                    }}
                     className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "end"
                       ? "bg-[#5B8267] text-white shadow-xs"
                       : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
@@ -515,8 +680,10 @@ export function CreateSegmentKuromojiModal({
                     type="button"
                     onClick={() => {
                       setPlacementMode("start");
-                      setStartTimeInput("00:00");
-                      setEndTimeInput("00:03");
+                      const firstStart = existingCues?.[0]?.startTime ?? 3;
+                      const startEnd = firstStart > 0.1 ? Math.min(3, firstStart) : 3;
+                      setStartTimeInput("00:00.00");
+                      setEndTimeInput(formatToXX_XX(startEnd));
                     }}
                     className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "start"
                       ? "bg-[#5B8267] text-white shadow-xs"
@@ -573,27 +740,58 @@ export function CreateSegmentKuromojiModal({
                 <input
                   type="text"
                   value={startTimeInput}
-                  onChange={(e) => setStartTimeInput(e.target.value)}
-                  placeholder="00:01"
-                  className="w-full pl-8 pr-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                  onChange={(e) => {
+                    setStartTimeInput(e.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  placeholder="00:00.00"
+                  className={`w-full pl-8 pr-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-[#0e1720] border text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                    timestampValidationErrors.startError
+                      ? "border-red-500 dark:border-red-500/80 focus:ring-red-400"
+                      : "border-slate-200 dark:border-slate-800 focus:ring-[#5B8267]"
+                  }`}
                 />
               </div>
+              {timestampValidationErrors.startError && (
+                <p className="text-[11px] text-red-500 dark:text-red-400 flex items-start gap-1 font-medium mt-1.5">
+                  <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
+                  <span>{timestampValidationErrors.startError}</span>
+                </p>
+              )}
             </div>
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                 Kết thúc (endTime)
+                {videoDurationSeconds && videoDurationSeconds > 0 ? (
+                  <span className="ml-1 font-mono text-[10px] text-slate-400">
+                    (tối đa {formatToXX_XX(videoDurationSeconds)})
+                  </span>
+                ) : null}
               </label>
               <div className="relative">
                 <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={endTimeInput}
-                  onChange={(e) => setEndTimeInput(e.target.value)}
-                  placeholder="00:04"
-                  className="w-full pl-8 pr-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                  onChange={(e) => {
+                    setEndTimeInput(e.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  placeholder="00:03.00"
+                  className={`w-full pl-8 pr-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-[#0e1720] border text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                    timestampValidationErrors.endError
+                      ? "border-red-500 dark:border-red-500/80 focus:ring-red-400"
+                      : "border-slate-200 dark:border-slate-800 focus:ring-[#5B8267]"
+                  }`}
                 />
               </div>
+              {timestampValidationErrors.endError && (
+                <p className="text-[11px] text-red-500 dark:text-red-400 flex items-start gap-1 font-medium mt-1.5">
+                  <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
+                  <span>{timestampValidationErrors.endError}</span>
+                </p>
+              )}
             </div>
 
             <div>
@@ -604,8 +802,15 @@ export function CreateSegmentKuromojiModal({
                 <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
                   value={selectedSpeakerLabel}
-                  onChange={(e) => setSelectedSpeakerLabel(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                  onChange={(e) => {
+                    setSelectedSpeakerLabel(e.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  className={`w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-[#0e1720] border text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                    isSelectedSpeakerUnassigned
+                      ? "border-amber-500 dark:border-amber-500/80 focus:ring-amber-400"
+                      : "border-slate-200 dark:border-slate-800 focus:ring-[#5B8267]"
+                  }`}
                 >
                   {displaySpeakers.map((spk) => {
                     const val = spk.id || spk.speakerLabel;
@@ -617,6 +822,23 @@ export function CreateSegmentKuromojiModal({
                   })}
                 </select>
               </div>
+              {isSelectedSpeakerUnassigned && (
+                <div className="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                  <span className="flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    <span>Bạn hãy phân vai nhân vật trước.</span>
+                  </span>
+                  {onOpenAssignSpeaker && (
+                    <button
+                      type="button"
+                      onClick={onOpenAssignSpeaker}
+                      className="text-[11px] font-bold text-[#5B8267] dark:text-[#88be96] hover:underline shrink-0 cursor-pointer"
+                    >
+                      Phân vai ngay
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -665,19 +887,35 @@ export function CreateSegmentKuromojiModal({
             )}
           </div>
 
-          {/* Vietnamese Subtitle Input */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Bản dịch phụ đề tiếng Việt
-            </label>
-            <input
-              type="text"
-              value={subtitleText}
-              onChange={(e) => setSubtitleText(e.target.value)}
-              placeholder="Nhập bản dịch tiếng Việt (ví dụ: Rất vui được gặp bạn, tôi tên là An.)"
-              className="w-full px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
-            />
-          </div>
+          {/* Vietnamese Subtitle Input (Chỉ hiện và bắt buộc nhập khi video Đang kiểm duyệt hoặc Sẵn sàng) */}
+          {canShowVietnameseSubtitle && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                Bản dịch phụ đề tiếng Việt <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={subtitleText}
+                onChange={(e) => {
+                  setSubtitleText(e.target.value);
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                onBlur={() => setHasTouchedSubtitle(true)}
+                placeholder="Nhập bản dịch tiếng Việt (ví dụ: Rất vui được gặp bạn, tôi tên là An.)"
+                className={`w-full px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0e1720] border text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                  (hasTouchedSubtitle || text.trim().length > 0) && isVietnameseSubtitleMissing
+                    ? "border-amber-500/80 dark:border-amber-500/70 focus:ring-amber-400"
+                    : "border-slate-200 dark:border-slate-800 focus:ring-[#5B8267]"
+                }`}
+              />
+              {(hasTouchedSubtitle || text.trim().length > 0) && isVietnameseSubtitleMissing && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1 font-medium pt-0.5">
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                  <span>Vui lòng nhập bản dịch phụ đề tiếng Việt (không được để trống).</span>
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Tokenization Preview Section */}
           {hasTokenized && (
@@ -781,7 +1019,7 @@ export function CreateSegmentKuromojiModal({
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-[#151f28]/70">
           <div className="text-xs text-slate-400 flex items-center gap-1">
             <Info className="w-3.5 h-3.5" />
-            <span>Định dạng thời gian: mm:ss (ví dụ: 00:01)</span>
+            <span>Định dạng thời gian: mm:ss.ms (ví dụ: 00:01.50)</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -796,8 +1034,29 @@ export function CreateSegmentKuromojiModal({
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={isSaving || !text.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#2d5638] text-white hover:bg-[#22442c] disabled:opacity-50 transition-all cursor-pointer shadow-sm"
+              disabled={
+                isSaving ||
+                !text.trim() ||
+                isVietnameseSubtitleMissing ||
+                isSelectedSpeakerUnassigned ||
+                Boolean(timestampValidationErrors.firstError)
+              }
+              title={
+                isSelectedSpeakerUnassigned
+                  ? "Bạn hãy phân vai nhân vật trước khi tạo phân đoạn"
+                  : isVietnameseSubtitleMissing
+                    ? "Vui lòng nhập bản dịch phụ đề tiếng Việt"
+                    : timestampValidationErrors.firstError || undefined
+              }
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#2d5638] text-white transition-all shadow-sm ${
+                isSaving ||
+                !text.trim() ||
+                isVietnameseSubtitleMissing ||
+                isSelectedSpeakerUnassigned ||
+                Boolean(timestampValidationErrors.firstError)
+                  ? "opacity-50 cursor-not-allowed"
+                  : "hover:bg-[#22442c] cursor-pointer"
+              }`}
             >
               {isSaving ? (
                 <>

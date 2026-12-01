@@ -37,7 +37,38 @@ function extractInteractiveTokens(cue: SubtitleCue): InteractiveToken[] {
   const text = cue.japaneseText || "";
   if (!text) return [];
 
-  // 1. Chuẩn hóa danh sách Learning Units
+  // 1a. Xây dựng bảng ánh xạ tokenIndex -> vị trí ký tự [charStart, charEnd] trong text
+  const flatTokenSurfaces: string[] =
+    cue.bunsetsuList && cue.bunsetsuList.length > 0
+      ? cue.bunsetsuList.flatMap((b) => (b.tokens || []).map((t) => t.surface || ""))
+      : (cue.transcriptItems || []).map((it) => it.surface || it.text || "");
+
+  const tokenCharOffsets: Array<{ charStart: number; charEnd: number; surface: string }> = [];
+  let scanPos = 0;
+  for (const surface of flatTokenSurfaces) {
+    if (!surface) {
+      tokenCharOffsets.push({ charStart: scanPos, charEnd: scanPos, surface: "" });
+      continue;
+    }
+    const foundIdx = text.indexOf(surface, scanPos);
+    if (foundIdx !== -1) {
+      tokenCharOffsets.push({
+        charStart: foundIdx,
+        charEnd: foundIdx + surface.length,
+        surface,
+      });
+      scanPos = foundIdx + surface.length;
+    } else {
+      tokenCharOffsets.push({
+        charStart: scanPos,
+        charEnd: Math.min(text.length, scanPos + surface.length),
+        surface,
+      });
+      scanPos = Math.min(text.length, scanPos + surface.length);
+    }
+  }
+
+  // 1b. Chuẩn hóa danh sách Learning Units theo vị trí ký tự chính xác
   const rawUnits = cue.learningUnits || [];
   const normalizedUnits: Array<{
     id: string;
@@ -54,24 +85,53 @@ function extractInteractiveTokens(cue: SubtitleCue): InteractiveToken[] {
   }> = [];
 
   for (const lu of rawUnits) {
-    const expr = lu.tokenSurface || lu.knowledgeUnit?.expression || "";
-    let sIdx = lu.startIndex;
-    let eIdx = lu.endIndex;
+    const expr = lu.tokenSurface || lu.knowledgeUnit?.expression || lu.expression || "";
+    let sIdx: number | undefined;
+    let eIdx: number | undefined;
 
-    // Nếu thiếu startIndex/endIndex, tự động định vị trong text
-    if ((sIdx === undefined || sIdx === null || sIdx < 0) && expr) {
-      sIdx = text.indexOf(expr);
-      if (sIdx >= 0) {
-        eIdx = sIdx + expr.length;
+    const sTok = lu.startTokenIndex;
+    const eTok = lu.endTokenIndex;
+
+    // Ưu tiên ánh xạ từ startTokenIndex / endTokenIndex sang phạm vi ký tự thực tế
+    if (
+      typeof sTok === "number" &&
+      typeof eTok === "number" &&
+      sTok >= 0 &&
+      eTok >= sTok &&
+      eTok < tokenCharOffsets.length
+    ) {
+      sIdx = tokenCharOffsets[sTok].charStart;
+      eIdx = tokenCharOffsets[eTok].charEnd;
+      if (expr && eIdx > sIdx) {
+        const spanText = text.slice(sIdx, eIdx);
+        const subIdx = spanText.indexOf(expr);
+        if (subIdx >= 0) {
+          sIdx = sIdx + subIdx;
+          eIdx = sIdx + expr.length;
+        }
+      }
+    } else if (
+      typeof lu.startIndex === "number" &&
+      typeof lu.endIndex === "number" &&
+      lu.startIndex >= 0 &&
+      lu.endIndex > lu.startIndex &&
+      lu.endIndex <= text.length &&
+      (!expr || text.slice(lu.startIndex, lu.endIndex) === expr)
+    ) {
+      sIdx = lu.startIndex;
+      eIdx = lu.endIndex;
+    } else if (expr) {
+      const idx = text.indexOf(expr);
+      if (idx >= 0) {
+        sIdx = idx;
+        eIdx = idx + expr.length;
       }
     }
 
     if (
       sIdx !== undefined &&
-      sIdx !== null &&
-      sIdx >= 0 &&
       eIdx !== undefined &&
-      eIdx !== null &&
+      sIdx >= 0 &&
       eIdx > sIdx &&
       eIdx <= text.length
     ) {
