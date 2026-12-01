@@ -53,7 +53,7 @@ export default function VideoDiscoveryPage() {
   const [curatedVideos, setCuratedVideos] = useState<VideoItem[]>([]);
   // Danh sách video do học viên tải lên đã được Curator duyệt thành công
   const [learnerVideos, setLearnerVideos] = useState<VideoItem[]>([]);
-  // Danh sách video đề xuất cá nhân hóa (Case 3: /api/learning/tracking/video-recommendations)
+  // Danh sách video đề xuất cá nhân hóa (Case 3: /api/tracking/video-recommendations)
   const [krashenRecommendations, setKrashenRecommendations] = useState<KrashenVideoRecommendationDto[]>([]);
   const [isRecLoading, setIsRecLoading] = useState<boolean>(true);
   // Trạng thái tải dữ liệu

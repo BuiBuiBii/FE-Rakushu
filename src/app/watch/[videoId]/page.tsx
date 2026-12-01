@@ -88,7 +88,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [isCapturingYouTubeFrame, setIsCapturingYouTubeFrame] =
     useState<boolean>(false);
 
-  // Fetch watch progress from Backend for Resume support (GET /api/learning/videos/{videoId}/watch-progress)
+  // Fetch watch progress from Backend for Resume support (GET /api/tracking/videos/{videoId}/watch-progress)
   useEffect(() => {
     let isMounted = true;
     if (!params.videoId || initialTimeParam) return;
