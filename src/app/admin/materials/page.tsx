@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { AlertCircle } from "lucide-react";
 import { MaterialsHeader } from "@/components/admin/materials/materials-header";
 import { MaterialsKpiRow } from "@/components/admin/materials/materials-kpi-row";
@@ -27,9 +27,10 @@ export default function AdminMaterialsPage() {
   // Video & category lists kept for interactive chart drill-down modal & preview
   const [videos, setVideos] = useState<LearnerVideoItem[]>([]);
   const [categoriesList, setCategoriesList] = useState<ContentCategoryResponse[]>([]);
+  const hasLoadedRef = useRef<boolean>(false);
 
   const fetchAllMaterialsData = useCallback(async (showToast = false) => {
-    if (!materialsAnalytics && !videos.length) {
+    if (!hasLoadedRef.current) {
       setIsLoading(true);
     }
     setError(null);
@@ -41,8 +42,12 @@ export default function AdminMaterialsPage() {
         contentCategoryApi.getAll(),
       ]);
 
+      const hasAnalytics =
+        analyticsRes.status === "fulfilled" && Boolean(analyticsRes.value);
+      const hasVideos = videosRes.status === "fulfilled";
+
       // 1. Primary server-aggregated Admin Materials Analytics
-      if (analyticsRes.status === "fulfilled" && analyticsRes.value) {
+      if (hasAnalytics) {
         setMaterialsAnalytics(analyticsRes.value);
       } else {
         console.warn(
@@ -52,7 +57,7 @@ export default function AdminMaterialsPage() {
       }
 
       // 2. Videos (for drill-down modal & preview)
-      if (videosRes.status === "fulfilled") {
+      if (hasVideos) {
         const vData: any = videosRes.value;
         if (Array.isArray(vData?.items)) {
           setVideos(vData.items);
@@ -83,8 +88,15 @@ export default function AdminMaterialsPage() {
         console.warn("Could not fetch categories:", categoriesRes.reason);
       }
 
-      if (showToast) {
-        toast.success("Đã làm mới dữ liệu học liệu toàn sàn.");
+      if (!hasAnalytics && !hasVideos) {
+        setError(
+          "Không thể tải dữ liệu quản trị học liệu từ máy chủ. Vui lòng thử lại."
+        );
+      } else {
+        hasLoadedRef.current = true;
+        if (showToast) {
+          toast.success("Đã làm mới dữ liệu học liệu toàn sàn.");
+        }
       }
     } catch (err: any) {
       console.error("Lỗi khi tải dữ liệu học liệu:", err);
@@ -92,7 +104,7 @@ export default function AdminMaterialsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [materialsAnalytics, videos.length]);
+  }, []);
 
   useEffect(() => {
     fetchAllMaterialsData();
