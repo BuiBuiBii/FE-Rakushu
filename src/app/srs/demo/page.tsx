@@ -432,7 +432,7 @@ export default function SrsApiInteractivePlaygroundPage() {
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] p-4 sm:p-8 text-[#2D3436]">
-      <Toaster position="top-right" />
+      <Toaster position="top-center" />
       <div className="max-w-4xl mx-auto space-y-6">
         
         {/* Header */}

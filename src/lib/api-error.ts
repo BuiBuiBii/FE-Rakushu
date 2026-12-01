@@ -23,10 +23,14 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "AUTH.INVALID_CREDENTIALS": "Email hoặc mật khẩu không chính xác. Vui lòng thử lại!",
   "AUTH.USER_NOT_FOUND": "Không tìm thấy tài khoản với email này.",
   "AUTH.EMAIL_ALREADY_EXISTS": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
+  "AUTH.DUPLICATE_EMAIL": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
+  "DuplicateEmail": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
   "AUTH.EMAIL_NOT_VERIFIED": "Email chưa được xác thực. Vui lòng xác thực tài khoản để tiếp tục.",
-  "AUTH.EMAIL_ALREADY_VERIFIED": "Email này đã được xác thực trước đó. Bạn có thể tiến hành đăng nhập ngay!",
-  "AUTH.INVALID_OTP": "Mã xác thực không chính xác hoặc đã hết hạn.",
-  "AUTH.OTP_EXPIRED": "Mã xác thực đã hết hạn. Vui lòng yêu cầu gửi lại mã mới.",
+  "AUTH.EMAIL_ALREADY_VERIFIED": "Tài khoản này đã được xác thực trước đó. Bạn có thể tiến hành đăng nhập ngay!",
+  "AUTH.USER_NO_NEED_TO_VERIFY": "Tài khoản của bạn đã được xác thực trước đó. Bạn có thể tiến hành đăng nhập ngay!",
+  "AUTH.VERIFICATION_TOKEN_NOT_FOUND": "Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng kiểm tra lại!",
+  "AUTH.INVALID_OTP": "Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng kiểm tra lại!",
+  "AUTH.OTP_EXPIRED": "Mã xác thực đã hết hạn. Vui lòng yêu cầu gửi lại mã mới!",
   "AUTH.MAX_OTP_ATTEMPTS": "Bạn đã nhập sai mã xác thực quá số lần cho phép. Vui lòng yêu cầu gửi lại mã mới!",
   "AUTH.ACCOUNT_LOCKED": "Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.",
   "AUTH.ACCOUNT_DISABLED": "Tài khoản của bạn đã bị vô hiệu hóa.",
@@ -47,7 +51,8 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "FEATURE.CANNOT_DELETE_IN_USE": "Không thể xóa tính năng đang được áp dụng trong các gói cước.",
 
   // User & Roles
-  "USER.NOT_FOUND": "Không tìm thấy người dùng trong hệ thống.",
+  "USER.NOT_FOUND": "Tài khoản email này chưa được đăng ký trong hệ thống. Vui lòng kiểm tra lại hoặc đăng ký mới!",
+  "USER.EMAIL_ALREADY_EXISTS": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
   "ROLE.NOT_FOUND": "Không tìm thấy vai trò người dùng tương ứng.",
   "USER.UPDATE_FAILED": "Không thể cập nhật thông tin người dùng.",
 
@@ -186,6 +191,7 @@ const ERROR_CODE_MAP: Record<string, string> = {
 // (Không cần thêm dấu chấm "." ở cuối vì hệ thống sẽ tự động chuẩn hóa trước khi tra cứu)
 const DETAIL_TRANSLATIONS: Record<string, string> = {
   // Hồ sơ học viên (Endpoint POST/PUT /api/profile)
+  "a user with this email address already exists": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
   "profile not found": "Không tìm thấy thông tin hồ sơ học viên.",
   "profile already exists": "Hồ sơ của bạn đã được khởi tạo trước đó.",
   "learner profile not found": "Không tìm thấy thông tin hồ sơ học tập của bạn.",
@@ -197,8 +203,10 @@ const DETAIL_TRANSLATIONS: Record<string, string> = {
   "wrong password": "Mật khẩu không chính xác.",
   "user not found": "Tài khoản không tồn tại trên hệ thống.",
   "user does not exist": "Tài khoản không tồn tại trên hệ thống.",
-  "email already exists": "Địa chỉ email đã được sử dụng.",
-  "email is already taken": "Địa chỉ email này đã được sử dụng bởi tài khoản khác.",
+  "email already exists": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
+  "email is already taken": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
+  "email already registered": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
+  "email is already in use": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
   "email is already verified": "Email này đã được xác thực trước đó. Bạn có thể tiến hành đăng nhập!",
   "email is already confirmed": "Email này đã được xác thực trước đó. Bạn có thể tiến hành đăng nhập!",
   "user is already verified": "Tài khoản này đã được xác thực trước đó.",
@@ -332,6 +340,13 @@ function translateEnglishValidation(message: string): string {
   }
 
   // 1. Lỗi liên quan đến xác thực Email / OTP (Endpoint verify)
+  if (
+    /not\s+(yet\s+)?(been\s+)?verified/i.test(trimmed) ||
+    /has\s+not\s+verified\s+email/i.test(trimmed) ||
+    /not\s+verified\s+email/i.test(trimmed)
+  ) {
+    return "Tài khoản của bạn chưa được xác thực email. Vui lòng xác thực tài khoản để tiếp tục.";
+  }
   if (/already\s+(been\s+)?(verified|confirmed)/i.test(trimmed)) {
     return "Email này đã được xác thực trước đó. Bạn có thể tiến hành đăng nhập ngay!";
   }
@@ -495,6 +510,46 @@ function translateEnglishValidation(message: string): string {
     return "Mã định danh không hợp lệ. Vui lòng kiểm tra lại định dạng.";
   }
 
+  // Kiểm tra lỗi trùng Email (từ Backend Identity, Unique Index DB hoặc RFC 7807)
+  if (
+    /email.*already\s+(taken|exists|registered|in\s+use)/i.test(trimmed) ||
+    /already\s+(taken|exists|registered).*(email|account)/i.test(trimmed) ||
+    /duplicate\s+(key|email)/i.test(trimmed) ||
+    /ix_users_email/i.test(trimmed) ||
+    /user\s+with\s+(this\s+)?email.*already\s+exists/i.test(trimmed)
+  ) {
+    return "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.";
+  }
+
+  // 7. Lỗi mã xác thực OTP / Email Verification
+  if (
+    /verification\s+code\s+(not\s+found|invalid|expired|incorrect)/i.test(trimmed) ||
+    /invalid\s+verification\s+code/i.test(trimmed) ||
+    /verification\s+token\s+not\s+found/i.test(trimmed) ||
+    /the\s+verification\s+code\s+not\s+found/i.test(trimmed) ||
+    /otp\s+(not\s+found|invalid|expired|incorrect)/i.test(trimmed) ||
+    /code\s+not\s+found/i.test(trimmed)
+  ) {
+    return "Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng kiểm tra lại!";
+  }
+
+  // 8. Tài khoản đã xác thực rồi, không cần xác thực nữa
+  if (
+    /no\s+need\s+to\s+verify/i.test(trimmed) ||
+    /already\s+verified/i.test(trimmed) ||
+    /user.*already.*verified/i.test(trimmed)
+  ) {
+    return "Tài khoản của bạn đã được xác thực trước đó. Bạn có thể tiến hành đăng nhập ngay!";
+  }
+
+  // 9. Không tìm thấy tài khoản người dùng
+  if (
+    /user\s+with\s+the\s+specified\s+identifier\s+was\s+not\s+found/i.test(trimmed) ||
+    /user\s+not\s+found/i.test(trimmed)
+  ) {
+    return "Tài khoản email này chưa được đăng ký trong hệ thống. Vui lòng kiểm tra lại hoặc đăng ký mới!";
+  }
+
   // Bảo vệ cuối cùng: nếu backend trả về câu tiếng Anh chưa nằm trong bảng dịch (không có dấu tiếng Việt)
   const hasVietnameseDiacritics =
     /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i.test(
@@ -651,3 +706,88 @@ export function getApiErrorMessage(
  * Bí danh cho getApiErrorMessage tương thích ngược với các component tải lên video và quản lý bài học
  */
 export const parseApiError = getApiErrorMessage;
+
+/**
+ * Kiểm tra xem thông báo lỗi có phải là lỗi trùng lặp email hay không
+ */
+export function isDuplicateEmailError(message?: string | null): boolean {
+  if (!message || typeof message !== "string") return false;
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("đã được sử dụng bởi một tài khoản khác") ||
+    lower.includes("đã được sử dụng") ||
+    lower.includes("email này đã tồn tại") ||
+    lower.includes("đã được đăng ký") ||
+    lower.includes("duplicate email") ||
+    lower.includes("duplicateemail") ||
+    lower.includes("email is already taken") ||
+    lower.includes("email already exists")
+  );
+}
+
+/**
+ * Kiểm tra xem thông báo lỗi có phải là lỗi tài khoản chưa xác thực email hay không
+ */
+export function isEmailNotVerifiedError(message?: string | null): boolean {
+  if (!message || typeof message !== "string") return false;
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("not verified") ||
+    lower.includes("not been verified") ||
+    lower.includes("chưa được xác thực") ||
+    lower.includes("chưa xác thực") ||
+    lower.includes("email_not_verified") ||
+    lower.includes("unverified")
+  );
+}
+
+/**
+ * Kiểm tra xem phản hồi lỗi có phải là do tài khoản đã được xác thực email trước đó rồi hay không
+ */
+export function isEmailAlreadyVerifiedError(err: unknown): boolean {
+  if (!err) return false;
+
+  // Kiểm tra response object từ Axios
+  const data = (err as any)?.response?.data;
+  if (data && typeof data === "object") {
+    const errorCode = String(data.errorCode || data.code || "").toUpperCase();
+    if (
+      errorCode === "AUTH.USER_NO_NEED_TO_VERIFY" ||
+      errorCode === "AUTH.EMAIL_ALREADY_VERIFIED" ||
+      errorCode === "AUTH.ALREADY_VERIFIED"
+    ) {
+      return true;
+    }
+    const detail = String(data.detail || data.message || "").toLowerCase();
+    if (
+      detail.includes("no need to verify") ||
+      detail.includes("already verified") ||
+      detail.includes("đã được xác thực")
+    ) {
+      return true;
+    }
+  }
+
+  if (typeof err === "string") {
+    const lower = err.toLowerCase();
+    return (
+      lower.includes("no need to verify") ||
+      lower.includes("already verified") ||
+      lower.includes("user_no_need_to_verify") ||
+      lower.includes("đã được xác thực")
+    );
+  }
+
+  const msg = (err as any)?.message;
+  if (typeof msg === "string") {
+    const lower = msg.toLowerCase();
+    return (
+      lower.includes("no need to verify") ||
+      lower.includes("already verified") ||
+      lower.includes("user_no_need_to_verify") ||
+      lower.includes("đã được xác thực")
+    );
+  }
+
+  return false;
+}

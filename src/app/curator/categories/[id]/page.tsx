@@ -27,6 +27,7 @@ import {
   type CategoryWithPolicies,
 } from "@/services/curator-categories-data";
 import { contentCategoryApi } from "@/api";
+import { showTopToast } from "@/lib/toast-helper";
 import {
   validateUpdateCategory,
   type UpdateContentCategoryRequest,
@@ -80,14 +81,12 @@ export default function CategoryDetailPage() {
 
 
   // Feedback Toast & Copy Status
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [copiedSlug, setCopiedSlug] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+  const showToast = (msg: string, type?: "success" | "error" | "warning" | "info") => {
+    showTopToast(msg, type);
   };
 
   // ── Load Category by Identifier (GET /api/content-categories/{id}) ──
@@ -326,14 +325,6 @@ export default function CategoryDetailPage() {
 
   return (
     <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
-      {/* ── Toast Feedback Notification ── */}
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 border border-white/20">
-          <Check className="w-4 h-4 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
       {/* ── Breadcrumb Navigation ── */}
       <nav
         aria-label="Breadcrumb"

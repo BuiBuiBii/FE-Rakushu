@@ -171,24 +171,38 @@ export default function AdminDashboardPage() {
     return thisMonthSubscribers > 0 ? 100 : 0;
   }, [thisMonthSubscribers, lastMonthSubscribers]);
 
-  // 3. New Learners Metrics
-  const newLearners = useMemo(() => {
-    const monthLearners = users.filter((u) => {
-      if (!u.createdAt) return false;
-      const d = new Date(u.createdAt);
-      return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
-    });
-    return monthLearners.length > 0 ? monthLearners.length : users.length;
-  }, [users, currentYear, currentMonth]);
+  const isLearnerUser = useCallback((user: UserItemResponse) => {
+    const roleCode = (user.role?.code || "").trim().toUpperCase();
+    if (roleCode) return roleCode === "LEARNER";
+    const roleName = (user.role?.name || "").trim().toLowerCase();
+    return roleName === "learner" || roleName.includes("học viên");
+  }, []);
 
-  const lastMonthLearners = useMemo(() => {
-    const prevLearners = users.filter((u) => {
-      if (!u.createdAt) return false;
-      const d = new Date(u.createdAt);
-      return d.getFullYear() === prevYear && d.getMonth() === prevMonth;
-    });
-    return prevLearners.length;
-  }, [users, prevYear, prevMonth]);
+  // 3. New Learners Metrics (chỉ tính tài khoản có vai trò Learner)
+  const learnerUsers = useMemo(
+    () => users.filter(isLearnerUser),
+    [users, isLearnerUser]
+  );
+
+  const countLearnersInMonth = useCallback(
+    (year: number, month: number) =>
+      learnerUsers.filter((u) => {
+        if (!u.createdAt) return false;
+        const d = new Date(u.createdAt);
+        return d.getFullYear() === year && d.getMonth() === month;
+      }).length,
+    [learnerUsers]
+  );
+
+  const newLearners = useMemo(
+    () => countLearnersInMonth(currentYear, currentMonth),
+    [countLearnersInMonth, currentYear, currentMonth]
+  );
+
+  const lastMonthLearners = useMemo(
+    () => countLearnersInMonth(prevYear, prevMonth),
+    [countLearnersInMonth, prevYear, prevMonth]
+  );
 
   const learnersChange = useMemo(() => {
     if (lastMonthLearners > 0) {

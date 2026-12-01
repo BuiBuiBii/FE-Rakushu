@@ -268,10 +268,11 @@ export const SPEAKER_INFO_MAP: Record<string, { name: string; jaName: string; co
 
 export function formatSecondsToTimestamp(totalSeconds: number): string {
   if (isNaN(totalSeconds) || totalSeconds < 0) return "00:00.00";
-  const mins = Math.floor(totalSeconds / 60);
-  const secs = Math.floor(totalSeconds % 60);
-  const ms = Math.floor((totalSeconds % 1) * 100);
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(ms).padStart(2, "0")}`;
+  const totalCentiseconds = Math.round(totalSeconds * 100);
+  const mins = Math.floor(totalCentiseconds / 6000);
+  const secs = Math.floor((totalCentiseconds % 6000) / 100);
+  const cs = totalCentiseconds % 100;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
 export function formatTime(totalSeconds: number): string {

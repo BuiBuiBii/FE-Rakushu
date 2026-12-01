@@ -3,10 +3,10 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, AlertCircle, Loader2 } from "lucide-react";
+import { Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from "lucide-react";
 import { authApi, profileApi, getAccessToken, clearAuthTokens } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { getApiErrorMessage, isEmailNotVerifiedError } from "@/lib/api-error";
 import { AuthCardLayout } from "@/components/auth/auth-card-layout";
 import { setStoredUserRole } from "@/lib/role-auth";
 
@@ -92,9 +92,17 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isEmailNotVerified, setIsEmailNotVerified] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
+      // Đọc query param email nếu có (ví dụ chuyển từ trang đăng ký qua)
+      const params = new URLSearchParams(window.location.search);
+      const emailParam = params.get("email");
+      if (emailParam) {
+        setEmail(emailParam);
+      }
+
       // Nếu người dùng đã đăng nhập trước đó -> kiểm tra hạn token trước khi điều hướng
       const token = getAccessToken();
       if (token) {
@@ -115,6 +123,7 @@ export default function LoginPage() {
     e.preventDefault();
     if (isLoading) return;
     setErrorMessage(null);
+    setIsEmailNotVerified(false);
 
     if (!email.trim()) {
       setErrorMessage("Vui lòng nhập địa chỉ email của bạn!");
@@ -142,7 +151,13 @@ export default function LoginPage() {
         err,
         "Email hoặc mật khẩu không chính xác. Vui lòng thử lại!"
       );
-      setErrorMessage(msg);
+      if (isEmailNotVerifiedError(msg)) {
+        setIsEmailNotVerified(true);
+        setErrorMessage(msg);
+      } else {
+        setIsEmailNotVerified(false);
+        setErrorMessage(msg);
+      }
       setIsLoading(false);
     }
   };
@@ -161,11 +176,27 @@ export default function LoginPage() {
 
       {/* Account Form */}
       <form onSubmit={handleSubmit} className="space-y-4">
-        {errorMessage && (
-          <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in duration-200">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-            <span>{errorMessage}</span>
+        {isEmailNotVerified ? (
+          <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-200 text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>{errorMessage || "Tài khoản của bạn chưa được xác thực email."}</span>
+            </div>
+            <Link
+              href={`/verify-email?email=${encodeURIComponent(email.trim())}`}
+              className="px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all text-center shrink-0 shadow-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+            >
+              <span>Xác thực ngay</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
+        ) : (
+          errorMessage && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in duration-200">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+              <span>{errorMessage}</span>
+            </div>
+          )
         )}
 
         <div>

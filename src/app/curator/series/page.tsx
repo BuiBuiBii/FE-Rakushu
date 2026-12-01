@@ -37,6 +37,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { seriesApi, storageApi } from "@/api";
+import { showTopToast } from "@/lib/toast-helper";
 import {
   SeriesResponse,
   CreateSeriesRequest,
@@ -97,12 +98,9 @@ export default function CuratorSeriesPage() {
   // Quick toggle state
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  // Toast State
-  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
+  // Toast thông báo chuẩn top-center
   const showToast = (text: string, type: "success" | "error" = "success") => {
-    setToastMessage({ text, type });
-    setTimeout(() => setToastMessage(null), 3500);
+    showTopToast(text, type);
   };
 
   // Khóa cuộn trang nền khi mở modal
@@ -1474,38 +1472,6 @@ export default function CuratorSeriesPage() {
           </div>
         </div>,
         document.body
-      )}
-
-      {/* ── Thông báo Toast ở góc dưới cùng bên phải ── */}
-      {toastMessage && (
-        <div
-          role="alert"
-          className={cn(
-            "fixed bottom-6 right-6 z-[99999] px-4 py-3.5 rounded-2xl text-xs font-semibold shadow-2xl border animate-in fade-in slide-in-from-bottom-3 duration-200 flex items-center gap-2.5 max-w-md",
-            toastMessage.type === "error"
-              ? "bg-slate-900 text-white border-red-500/60 shadow-red-950/40"
-              : "bg-slate-900 text-white border-slate-700 shadow-slate-950/50"
-          )}
-        >
-          {toastMessage.type === "error" ? (
-            <div className="w-5 h-5 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
-              <AlertCircle className="w-4 h-4" />
-            </div>
-          ) : (
-            <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] animate-ping shrink-0" />
-          )}
-
-          <span className="leading-snug text-slate-100">{toastMessage.text}</span>
-
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="ml-auto text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-            title="Đóng"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
       )}
     </div>
   );

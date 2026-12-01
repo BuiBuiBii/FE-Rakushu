@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { OovFilterBar } from "@/components/curator/oov-filter-bar";
 import { OovQueueTable } from "@/components/curator/oov-queue-table";
+import { showTopToast } from "@/lib/toast-helper";
 import { OovContextDrawer } from "@/components/curator/oov-context-drawer";
 import { OovManualModal } from "@/components/curator/oov-manual-modal";
 import {
@@ -56,7 +57,6 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [inspectedCandidate, setInspectedCandidate] = useState<OovCandidate | null>(null);
-  const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
   // Notify parent that full studio is not hijacking the view
   useEffect(() => {
@@ -118,8 +118,7 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
 
   // ── Toast ─────────────────────────────────────────────────────────
   const showToast = (message: string) => {
-    setFeedbackToast(message);
-    setTimeout(() => setFeedbackToast(null), 4000);
+    showTopToast(message, "success");
   };
 
   // ── Filter change ─────────────────────────────────────────────────
@@ -323,16 +322,6 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-5">
-      {/* Toast */}
-      {feedbackToast && (
-        <div className="fixed bottom-6 right-6 z-[70] flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80">
-          <div className="w-5 h-5 rounded-full bg-[#5B8267] flex items-center justify-center text-white shrink-0">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-          </div>
-          <span className="text-xs font-semibold">{feedbackToast}</span>
-        </div>
-      )}
-
       {/* ── 1. KHỐI THỐNG KÊ TỔNG QUAN OOV (Overview / Curation Metrics) ── */}
       <div className="space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

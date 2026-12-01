@@ -19,6 +19,7 @@ import type {
   ConjunctionDiscourseType,
   JlptLevel,
 } from "@/types/curator";
+import { showTopToast } from "@/lib/toast-helper";
 
 // ─── Discourse Type Metadata ──────────────────────────────────────────────────
 
@@ -495,11 +496,9 @@ export const LinguisticsConjunctionsTab: React.FC = () => {
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>("all");
   const [selectedJlptFilter, setSelectedJlptFilter] = useState<string>("all");
   const [editingItem, setEditingItem] = useState<JapaneseConjunctionRecord | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const showToast = (msg: string, type?: "success" | "error" | "warning" | "info") => {
+    showTopToast(msg, type);
   };
 
   const filteredList = useMemo(() => {
@@ -532,14 +531,6 @@ export const LinguisticsConjunctionsTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Toast */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">
-          <Check className="w-4 h-4" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* ── Sub-header / Filter bar ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-[#151f28] p-4 rounded-xl border border-slate-200 dark:border-slate-800">
         <div className="relative flex-1 max-w-sm">

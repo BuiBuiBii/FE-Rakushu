@@ -120,7 +120,7 @@ export function LandingInteractiveDemo({
             <button
               type="button"
               onClick={() => setShowReading((prev) => !prev)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2D3436] dark:bg-[#151f28] hover:bg-[#5B8267] dark:hover:bg-[#5B8267] text-white border border-transparent dark:border-[#7da78c]/40 text-xs font-medium shadow-xs transition-all"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2D3436] dark:bg-slate-900 hover:bg-[#5B8267] dark:hover:bg-[#5B8267] text-white border border-transparent dark:border-[#7da78c]/40 text-xs font-medium shadow-xs transition-all"
             >
               {showReading ? (
                 <Eye className="w-3.5 h-3.5 text-[#b5dec0]" />
@@ -129,7 +129,7 @@ export function LandingInteractiveDemo({
               )}
               <span>Phiên âm: {showReading ? "Bật" : "Tắt"}</span>
             </button>
-            <div className="px-3 py-1.5 rounded-full bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200">
+            <div className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200">
               AI thử:{" "}
               <strong className="text-[#3d654a] dark:text-[#b5dec0]">
                 {aiQuota}/3
@@ -142,19 +142,19 @@ export function LandingInteractiveDemo({
         <div
           data-landing-motion="up"
           data-delay="80"
-          className="rounded-3xl bg-white dark:bg-[#0e161e] border border-slate-200/90 dark:border-slate-800 shadow-lg p-3 sm:p-4"
+          className="rounded-3xl bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 shadow-lg p-3 sm:p-4"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
             {/* LEFT (7 cols): Metadata Bar + Video Player + Speaker Avatar & Subtitle Strip */}
             <div className="lg:col-span-7 flex flex-col gap-2.5 min-w-0">
               {/* Top Video Info Bar (matching Learner Watch) */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-[11px]">
                 <div className="flex items-center gap-2 min-w-0">
                   <Film className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                   <span className="font-semibold text-[#2D3436] dark:text-slate-100 truncate">
                     Vlog Tokyo · Dạo phố Shibuya
                   </span>
-                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-white dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-700 text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-white dark:bg-slate-950 border border-slate-200/80 dark:border-slate-700 text-[10px] font-medium text-slate-600 dark:text-slate-300">
                     Đời sống & Du lịch
                   </span>
                 </div>
@@ -252,7 +252,7 @@ export function LandingInteractiveDemo({
               {/* Below-Video Strip: Speaker Avatar (Left) + Active Subtitle Card (Right) */}
               <div className="flex items-stretch gap-2.5">
                 {/* Speaker Avatar Card */}
-                <div className="w-16 sm:w-20 rounded-2xl bg-slate-50 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-2 flex flex-col items-center justify-center gap-1 shrink-0">
+                <div className="w-16 sm:w-20 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-2 flex flex-col items-center justify-center gap-1 shrink-0">
                   <span
                     className={`w-8 h-8 rounded-full text-xs font-extrabold flex items-center justify-center shadow-xs ${sentence.speakerBadgeClass}`}
                   >
@@ -264,7 +264,7 @@ export function LandingInteractiveDemo({
                 </div>
 
                 {/* Clickable Subtitle Strip */}
-                <div className="flex-1 min-w-0 rounded-2xl bg-slate-50 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 px-3 py-2.5 flex flex-col items-center justify-center text-center gap-1">
+                <div className="flex-1 min-w-0 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-3 py-2.5 flex flex-col items-center justify-center text-center gap-1">
                   <div
                     className={`landing-ruby-light inline-flex flex-wrap items-center justify-center gap-1 ${
                       showReading ? "" : "landing-hide-furigana"
@@ -296,10 +296,10 @@ export function LandingInteractiveDemo({
             </div>
 
             {/* RIGHT (5 cols): Learner Watch 3-Tab Sidebar */}
-            <div className="lg:col-span-5 rounded-2xl bg-slate-50/75 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between overflow-hidden">
+            <div className="lg:col-span-5 rounded-2xl bg-slate-50/75 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between overflow-hidden">
               <div>
                 {/* Underline Tabs (Giải thích · Trợ lý AI · Phụ đề) */}
-                <div className="grid grid-cols-3 border-b border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-[#111921]">
+                <div className="grid grid-cols-3 border-b border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-900">
                   {(
                     [
                       { id: "explain", label: "Giải thích" },
@@ -315,7 +315,7 @@ export function LandingInteractiveDemo({
                         onClick={() => setActiveTab(tab.id)}
                         className={`py-2.5 text-xs font-semibold border-b-2 transition-colors ${
                           isActive
-                            ? "border-[#5B8267] dark:border-[#b5dec0] text-[#3d654a] dark:text-[#b5dec0] bg-white dark:bg-[#151f28]"
+                            ? "border-[#5B8267] dark:border-[#b5dec0] text-[#3d654a] dark:text-[#b5dec0] bg-white dark:bg-slate-900"
                             : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                         }`}
                       >
@@ -343,12 +343,12 @@ export function LandingInteractiveDemo({
                             {token.lemma}
                           </p>
                         </div>
-                        <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#0e161e] border border-[#5B8267]/30 dark:border-[#7da78c]/40 text-xs font-semibold text-[#2D3436] dark:text-slate-100 shrink-0">
+                        <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-950 border border-[#5B8267]/30 dark:border-[#7da78c]/40 text-xs font-semibold text-[#2D3436] dark:text-slate-100 shrink-0">
                           {token.meaning}
                         </span>
                       </div>
 
-                      <div className="rounded-xl bg-white dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 p-3 space-y-1">
+                      <div className="rounded-xl bg-white dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 p-3 space-y-1">
                         <p className="text-[10px] font-bold uppercase tracking-wider text-[#3d654a] dark:text-[#b5dec0]">
                           Ví dụ thực tế
                         </p>
@@ -363,7 +363,7 @@ export function LandingInteractiveDemo({
                       <button
                         type="button"
                         onClick={() => setActiveTab("ai")}
-                        className="w-full py-2 px-3 rounded-xl bg-[#f3f7f4] dark:bg-[#0e161e] hover:bg-[#e5efe8] dark:hover:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/35 text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0] flex items-center justify-center gap-1.5 transition-colors"
+                        className="w-full py-2 px-3 rounded-xl bg-[#f3f7f4] dark:bg-slate-950 hover:bg-[#e5efe8] dark:hover:bg-[#5B8267]/20 border border-[#5B8267]/25 dark:border-[#7da78c]/35 text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0] flex items-center justify-center gap-1.5 transition-colors"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>Xem Trợ lý AI giải thích ngữ cảnh</span>
@@ -382,7 +382,7 @@ export function LandingInteractiveDemo({
                         </span>
                       </div>
 
-                      <div className="rounded-xl bg-white dark:bg-[#0e161e] border border-[#5B8267]/25 dark:border-[#7da78c]/35 p-3.5 space-y-2">
+                      <div className="rounded-xl bg-white dark:bg-slate-950 border border-[#5B8267]/25 dark:border-[#7da78c]/35 p-3.5 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#3d654a] dark:text-[#b5dec0]">
                             <Sparkles className="w-3.5 h-3.5" />
@@ -430,8 +430,8 @@ export function LandingInteractiveDemo({
                             onClick={() => onSelectSentence(idx, 0)}
                             className={`w-full text-left p-2.5 rounded-xl border transition-all ${
                               isActive
-                                ? "bg-white dark:bg-[#0e161e] border-[#5B8267] dark:border-[#7da78c] shadow-xs"
-                                : "bg-white/60 dark:bg-[#0e161e]/60 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/45"
+                                ? "bg-white dark:bg-slate-950 border-[#5B8267] dark:border-[#7da78c] shadow-xs"
+                                : "bg-white/60 dark:bg-slate-950/60 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/45"
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2 mb-1">
@@ -464,7 +464,7 @@ export function LandingInteractiveDemo({
               </div>
 
               {/* Compact Bottom Action Bar */}
-              <div className="px-4 py-3 border-t border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-[#111921] flex items-center justify-between gap-2">
+              <div className="px-4 py-3 border-t border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-900 flex items-center justify-between gap-2">
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
                   Kèm khung hình & âm thanh 4 giây
                 </span>

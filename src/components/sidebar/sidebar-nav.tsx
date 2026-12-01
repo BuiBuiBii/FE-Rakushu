@@ -108,6 +108,13 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
               !pathname.startsWith("/srs/history")
             );
           }
+          if (item.href === "/statistics") {
+            return (
+              pathname === "/statistics" ||
+              pathname.startsWith("/statistics/") ||
+              pathname.startsWith("/shadowing-sessions")
+            );
+          }
           return pathname === item.href || pathname.startsWith(item.href + "/");
         })();
 

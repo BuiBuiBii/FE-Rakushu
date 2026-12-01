@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { systemConfigurationApi } from "@/api";
+import { showTopToast } from "@/lib/toast-helper";
 import {
   SystemConfigurationDto,
   SystemConfigurationGroupDto,
@@ -71,23 +72,12 @@ export default function AdminSystemPage() {
   const [isConfirmSubmitting, setIsConfirmSubmitting] = useState<boolean>(false);
   const [savedTokens, setSavedTokens] = useState<Record<string, number>>({});
 
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "success" | "error";
-  } | null>(null);
-
   const showToast = useCallback(
     (message: string, type: "success" | "error" = "success") => {
-      setToast({ message, type });
+      showTopToast(message, type);
     },
     []
   );
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 4000);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   // Đồng bộ URL query ?service=... và nút Back/Forward của trình duyệt
   useEffect(() => {
@@ -325,31 +315,6 @@ export default function AdminSystemPage() {
         }}
         onConfirm={handleConfirmPendingUpdate}
       />
-
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold border animate-in fade-in slide-in-from-bottom-2 ${
-            toast.type === "error"
-              ? "bg-rose-600 text-white border-rose-500/40"
-              : "bg-[#5B8267] text-white border-white/20"
-          }`}
-        >
-          {toast.type === "error" ? (
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-          ) : (
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-          )}
-          <span>{toast.message}</span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="ml-1 opacity-80 hover:opacity-100 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
 
       {/* ── Breadcrumb Navigation (chuẩn của dự án) ── */}
       <nav

@@ -11,6 +11,7 @@ import { ReportList } from "@/components/curator/report-list";
 import { curationApi } from "@/api/curation.api";
 import { CuratorReportSummaryDto, PaginatedList } from "@/types/curation";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { showTopToast } from "@/lib/toast-helper";
 
 const DEFAULT_FILTER_STATE: CuratorFilterState = {
   searchQuery: "",
@@ -33,7 +34,6 @@ export const ReportsTabContent: React.FC<ReportsTabContentProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
   const [filterState, setFilterState] = useState<CuratorFilterState>(DEFAULT_FILTER_STATE);
   const [currentPage, setCurrentPage] = useState(1);
@@ -73,10 +73,7 @@ export const ReportsTabContent: React.FC<ReportsTabContentProps> = ({
   }, [pendingCount, onPendingCountChange]);
 
   const showToast = (msg: string) => {
-    setFeedbackToast(msg);
-    setTimeout(() => {
-      setFeedbackToast(null);
-    }, 4000);
+    showTopToast(msg, "success");
   };
 
   const handleRefresh = async () => {
@@ -123,16 +120,6 @@ export const ReportsTabContent: React.FC<ReportsTabContentProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Toast Notification */}
-      {feedbackToast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-4">
-          <div className="w-4 h-4 rounded-full bg-[#5B8267] flex items-center justify-center text-white shrink-0 text-xs">
-            ✓
-          </div>
-          <span className="text-xs font-medium">{feedbackToast}</span>
-        </div>
-      )}
-
       {/* Main Content Card */}
       <div className="bg-white dark:bg-[#131c24] border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs space-y-4">
         {/* Header Actions Bar */}

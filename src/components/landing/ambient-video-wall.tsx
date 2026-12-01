@@ -82,7 +82,7 @@ export function AmbientVideoWall({
         </div>
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-[#0b1218]/92 via-[#0e161e]/65 to-[#0b1218]/95 pointer-events-none"
+          className="absolute inset-0 bg-gradient-to-b from-slate-950/92 via-slate-950/65 to-slate-950/95 pointer-events-none"
         />
       </>
     );
@@ -137,7 +137,7 @@ export function AmbientVideoWall({
       </div>
 
       {/* Subtle top/bottom edge fade only (no white haze over the center) */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#f8fafc]/70 via-transparent to-[#f8fafc]/85 dark:from-[#091017]/85 dark:via-transparent dark:to-slate-950/95" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#f8fafc]/70 via-transparent to-[#f8fafc]/85 dark:from-slate-950/85 dark:via-transparent dark:to-slate-950/95" />
     </div>
   );
 }

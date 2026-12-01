@@ -28,6 +28,7 @@ import {
   MOCK_SAVED_VIDEOS,
 } from "@/services/profile-data";
 import { LearnerSeries, SavedVideo } from "@/types/profile";
+import { showTopToast } from "@/lib/toast-helper";
 
 export default function SeriesDetailPage() {
   const params = useParams();
@@ -36,8 +37,6 @@ export default function SeriesDetailPage() {
 
   const [seriesList, setSeriesList] = useState<LearnerSeries[]>(MOCK_LEARNER_SERIES);
   const [savedVideos, setSavedVideos] = useState<SavedVideo[]>(MOCK_SAVED_VIDEOS);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   // Pagination state: 5 videos per page with Prev & Next
   const [currentPage, setCurrentPage] = useState(1);
   const VIDEOS_PER_PAGE = 5;
@@ -47,9 +46,8 @@ export default function SeriesDetailPage() {
     setCurrentPage(1);
   }, [seriesId]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+  const showToast = (msg: string, type?: "success" | "error" | "warning" | "info") => {
+    showTopToast(msg, type);
   };
 
   const currentSeries = seriesList.find((s) => s.id === seriesId) || seriesList[0];
@@ -479,14 +477,6 @@ export default function SeriesDetailPage() {
           </div>
         )}
       </div>
-
-      {/* Transient Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
     </div>
   );
 }

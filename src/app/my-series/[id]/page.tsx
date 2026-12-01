@@ -38,6 +38,7 @@ import {
   Upload,
 } from "lucide-react";
 import { seriesApi, videoApi, storageApi } from "@/api";
+import { showTopToast } from "@/lib/toast-helper";
 import {
   SeriesResponse,
   UpdateSeriesRequest,
@@ -171,11 +172,9 @@ export default function SeriesDetailPage() {
     };
   }, [isEditSeriesModalOpen, isDeleteSeriesModalOpen]);
 
-  // 6. Toast thông báo
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  // 6. Toast thông báo chuẩn top-center
+  const showToast = (msg: string, type?: "success" | "error" | "warning" | "info") => {
+    showTopToast(msg, type);
   };
 
   // 7. Tải dữ liệu Series & Video
@@ -372,10 +371,11 @@ export default function SeriesDetailPage() {
       showToast("Đã xóa video khỏi chuỗi bài học thành công.");
       setDeletingVideoId(null);
     } catch (err: any) {
-      alert(
+      showTopToast(
         err?.response?.data?.message ||
           err?.message ||
-          "Không thể xóa video này."
+          "Không thể xóa video này.",
+        "error"
       );
     } finally {
       setIsDeletingVideo(false);
@@ -535,14 +535,6 @@ export default function SeriesDetailPage() {
 
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
-      {/* Toast thông báo */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 text-white rounded-2xl shadow-xl text-xs font-medium animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <Check className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* ── 1. Breadcrumbs ── */}
       <div className="flex items-center justify-between gap-4 flex-wrap pb-2 border-b border-slate-200 dark:border-slate-800">
         <nav

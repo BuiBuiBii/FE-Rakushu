@@ -130,6 +130,7 @@ interface CueStudioListProps {
   onResetFilters: () => void;
   onViewLearningUnitDetail?: (cue: SubtitleCue, lu: TranscriptLearningUnit) => void;
   videoStatus?: string;
+  isGeneratingTranscript?: boolean;
   onStartGenerateTranscript?: () => void;
 }
 
@@ -151,6 +152,7 @@ export function CueStudioList({
   isProcessing,
   isReviewed = false,
   videoStatus,
+  isGeneratingTranscript = false,
   onStartGenerateTranscript,
   onSeekTo,
   onReplaySingle,
@@ -176,6 +178,16 @@ export function CueStudioList({
   onViewLearningUnitDetail,
 }: CueStudioListProps) {
   const isProcessingState = isProcessing ?? videoStatus === "processing";
+  const canShowVietnameseSubtitle =
+    videoStatus === "reviewing" || videoStatus === "approved";
+  const isDraftOrPendingWithoutTranscript =
+    videoStatus === "draft" ||
+    (videoStatus === "pending" && cues.length === 0);
+  const isCreatingTranscript =
+    Boolean(isGeneratingTranscript) ||
+    (videoStatus === "processing" && cues.length === 0);
+  const isAddCueDisabled =
+    isReadOnly || isReviewed || isDraftOrPendingWithoutTranscript || isCreatingTranscript;
 
   // ─── Pagination State ───────────────────────────────────────────────────────
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -225,16 +237,24 @@ export function CueStudioList({
           </h3>
         </div>
 
-        {/* Nút thêm câu mới - Cho phép khi chưa xuất bản/lưu trữ/kể cả đang tạo văn bản */}
+        {/* Nút thêm câu mới - Disable khi đã xuất bản/lưu trữ hoặc video chờ kiểm định chưa có văn bản phân đoạn */}
         <button
           type="button"
-          onClick={onAddNewCue}
-          disabled={isReadOnly || isReviewed}
-          className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          onClick={isAddCueDisabled ? undefined : onAddNewCue}
+          disabled={isAddCueDisabled}
+          className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white shadow-xs transition-colors shrink-0 ${
+            isAddCueDisabled
+              ? "opacity-40 cursor-not-allowed"
+              : "hover:bg-[#4a6b54] cursor-pointer"
+          }`}
           title={
             isReadOnly || isReviewed
               ? "Video đã xuất bản hoặc lưu trữ, không thể thêm câu mới"
-              : "Thêm câu phân đoạn phụ đề mới"
+              : isCreatingTranscript
+                ? "Đang tạo văn bản phân đoạn, vui lòng chờ hoàn tất"
+                : isDraftOrPendingWithoutTranscript
+                  ? "Vui lòng tạo văn bản phân đoạn trước khi thêm câu mới"
+                  : "Thêm câu phân đoạn phụ đề mới"
           }
           aria-label="Thêm câu mới"
         >
@@ -519,16 +539,15 @@ export function CueStudioList({
                       className="w-full px-3 py-1.5 text-sm font-japanese rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
                       placeholder="Nội dung tiếng Nhật..."
                     />
-                    <input
-                      type="text"
-                      value={editedMeaning}
-                      disabled={isProcessingState}
-                      onChange={(e) => onChangeEditedMeaning(e.target.value)}
-                      className={`w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] ${isProcessingState ? "opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800" : ""
-                        }`}
-                      placeholder={isProcessingState ? "Bản dịch tiếng Việt (Khóa khi Processing - Skip validation)..." : "Bản dịch tiếng Việt..."}
-                      title={isProcessingState ? "Không thể chỉnh sửa phụ đề khi video đang ở trạng thái Processing" : undefined}
-                    />
+                    {canShowVietnameseSubtitle && (
+                      <input
+                        type="text"
+                        value={editedMeaning}
+                        onChange={(e) => onChangeEditedMeaning(e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
+                        placeholder="Bản dịch tiếng Việt..."
+                      />
+                    )}
                     <div className="flex items-center justify-end gap-2 pt-1">
                       <button
                         type="button"
@@ -557,12 +576,14 @@ export function CueStudioList({
                       }}
                       dangerouslySetInnerHTML={{ __html: highlightedFuriganaHtml }}
                     />
-                    <div className="block w-full text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 font-medium leading-relaxed bg-slate-50/80 dark:bg-[#16202c]/80 px-2.5 py-1.5 rounded-xl border border-slate-200/60 dark:border-slate-800/60">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1.5 select-none">
-                        Dịch:
-                      </span>
-                      <span>{cue.vietnameseMeaning || <span className="italic text-slate-400">Chưa có bản dịch</span>}</span>
-                    </div>
+                    {canShowVietnameseSubtitle && (
+                      <div className="block w-full text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 font-medium leading-relaxed bg-slate-50/80 dark:bg-[#16202c]/80 px-2.5 py-1.5 rounded-xl border border-slate-200/60 dark:border-slate-800/60">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1.5 select-none">
+                          Dịch:
+                        </span>
+                        <span>{cue.vietnameseMeaning || <span className="italic text-slate-400">Chưa có bản dịch</span>}</span>
+                      </div>
+                    )}
 
                     {/* Cú pháp phụ thuộc (Interactive Syntax Tree) */}
                     {onInspectBunsetsu && (

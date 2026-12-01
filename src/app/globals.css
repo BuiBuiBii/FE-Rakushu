@@ -22,6 +22,12 @@ body {
   min-height: 100vh;
 }
 
+/* Ẩn nút xem mật khẩu mặc định của trình duyệt (Microsoft Edge) để tránh trùng lặp 2 con mắt */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 /* Ruby Furigana styling */
 ruby {
   ruby-align: center;

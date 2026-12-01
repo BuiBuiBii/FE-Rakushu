@@ -44,6 +44,11 @@ export function CharacterRosterFilter({
   const isCreatingTranscript =
     Boolean(isGeneratingTranscript) ||
     (videoStatus === "processing" && totalCuesCount === 0);
+  const isDraftOrPendingWithoutTranscript =
+    videoStatus === "draft" ||
+    (videoStatus === "pending" && totalCuesCount === 0);
+  const isAssignSpeakerDisabled =
+    isCreatingTranscript || isDraftOrPendingWithoutTranscript;
 
   const activeFilteredCharacter =
     selectedSpeakerFilter === "all" || selectedSpeakerFilter === "unassigned"
@@ -160,7 +165,7 @@ export function CharacterRosterFilter({
                 <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
                   {charactersWithCounts.length === 0 ? (
                     <div className="p-4 text-center text-slate-400 text-xs">
-                      Chưa có nhân vật nào trong video.
+                      Chưa có nhân vật nào được phân vai trong transcript.
                     </div>
                   ) : (
                     charactersWithCounts.map((char) => {
@@ -282,17 +287,19 @@ export function CharacterRosterFilter({
         {onOpenCharManagementModal && (
           <button
             type="button"
-            onClick={isCreatingTranscript ? undefined : onOpenCharManagementModal}
-            disabled={isCreatingTranscript}
+            onClick={isAssignSpeakerDisabled ? undefined : onOpenCharManagementModal}
+            disabled={isAssignSpeakerDisabled}
             className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap transition-colors shadow-2xs ${
-              isCreatingTranscript
+              isAssignSpeakerDisabled
                 ? "bg-slate-100 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700/60 opacity-50 cursor-not-allowed shadow-none"
                 : "bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 cursor-pointer"
             }`}
             title={
               isCreatingTranscript
                 ? "Đang tạo văn bản phân đoạn, vui lòng đợi hoàn tất trước khi phân vai"
-                : "Quản lý giọng nói & gán nhân vật luyện nói"
+                : isDraftOrPendingWithoutTranscript
+                  ? "Vui lòng tạo văn bản phân đoạn trước khi phân vai nhân vật"
+                  : "Quản lý giọng nói & gán nhân vật luyện nói"
             }
           >
             <Users className="w-3 h-3" />

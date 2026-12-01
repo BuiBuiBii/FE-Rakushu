@@ -17,7 +17,7 @@ import {
   Keyboard,
   ArrowLeft,
 } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
 import { knowledgeUnitApi } from "@/api/knowledge-unit.api";
 import { knowledgeMeaningApi } from "@/api/knowledge-meaning.api";
@@ -393,8 +393,6 @@ function CreateQuestionContent() {
 
   return (
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
-      <Toaster position="top-right" />
-
       {/* ── 1. Top Breadcrumbs & Header Actions ───────────────────────────── */}
       <div className="shrink-0 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">

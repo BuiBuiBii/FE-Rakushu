@@ -29,6 +29,7 @@ import {
 import type { DependencyRelationRecord } from "@/types/curator";
 import { dependencyRelationshipApi } from "@/api";
 import type { DependencyRelationshipResponse } from "@/types/dependency-relationship";
+import { showTopToast } from "@/lib/toast-helper";
 
 
 // ─── Master UD Dependency Records with Japanese Terminology ───────────────────
@@ -902,7 +903,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
   const [highlightedRel, setHighlightedRel] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // API State
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -914,9 +914,8 @@ export const LinguisticsDependenciesTab: React.FC = () => {
   const [editingRelation, setEditingRelation] = useState<DependencyRelationRecord | null>(null);
   const [deletingRelation, setDeletingRelation] = useState<DependencyRelationRecord | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const showToast = useCallback((msg: string, type?: "success" | "error" | "warning" | "info") => {
+    showTopToast(msg, type);
   }, []);
 
   // Fetch relations from backend
@@ -1081,14 +1080,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Toast */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">
-          <Check className="w-4 h-4" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* ── Sub-header / Tab-level Action Bar ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#151f28] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="space-y-1">

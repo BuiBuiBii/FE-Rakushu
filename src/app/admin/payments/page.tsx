@@ -34,6 +34,7 @@ import {
 } from "@/types/payment";
 import { paymentApi } from "@/api/payment.api";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
+import { showTopToast } from "@/lib/toast-helper";
 
 export default function AdminPaymentsPage() {
   const [mounted, setMounted] = useState<boolean>(false);
@@ -233,7 +234,7 @@ export default function AdminPaymentsPage() {
   // Export CSV
   const handleExportCsv = () => {
     if (payments.length === 0) {
-      alert("Không có dữ liệu đơn hàng để xuất CSV.");
+      showTopToast("Không có dữ liệu đơn hàng để xuất CSV.", "warning");
       return;
     }
 

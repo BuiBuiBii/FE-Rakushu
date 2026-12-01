@@ -23,6 +23,7 @@ import {
 import { paymentApi, profileApi, subscriptionApi } from "@/api";
 import { PaymentDetailResponse, TransactionItem } from "@/types/payment";
 import { cn } from "@/lib/utils";
+import { showTopToast } from "@/lib/toast-helper";
 
 // Helper tự động bổ sung thông tin học viên khi endpoint payment trả user là null
 async function enrichPaymentUser(paymentData: PaymentDetailResponse): Promise<PaymentDetailResponse> {
@@ -77,11 +78,9 @@ export default function PaymentDetailPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+  const showToast = (msg: string, type?: "success" | "error" | "warning" | "info") => {
+    showTopToast(msg, type);
   };
 
   const fetchPaymentDetail = useCallback(async () => {
@@ -222,14 +221,6 @@ export default function PaymentDetailPage() {
 
   return (
     <div className="w-full space-y-6 font-sans pb-12 animate-in fade-in duration-200">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#2D3436] text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <Check className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* Navigation Breadcrumb */}
       <div className="flex items-center justify-between">
         <Link

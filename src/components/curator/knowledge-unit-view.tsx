@@ -38,6 +38,7 @@ import {
   UpdateKnowledgeUnitRequestDto,
 } from "@/types/knowledge-unit";
 import { knowledgeUnitApi } from "@/api/knowledge-unit.api";
+import { showTopToast } from "@/lib/toast-helper";
 import { proficiencyLevelApi } from "@/api/proficiency-levels.api";
 import { ProficiencyLevelResponse } from "@/types/proficiency-level";
 import { KnowledgeMeaningDto } from "@/types/knowledge-meaning";
@@ -211,14 +212,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
   const [editingUnit, setEditingUnit] = useState<KnowledgeUnitDto | null>(null);
   const [deletingUnit, setDeletingUnit] = useState<KnowledgeUnitDto | null>(null);
   const [activeUnitForMeanings, setActiveUnitForMeanings] = useState<KnowledgeUnitDto | null>(null);
-  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(null), 4000);
-    return () => clearTimeout(t);
-  }, [toastMessage]);
 
   // Query parameters according to Swagger specification
   const [pageNumber, setPageNumber] = useState<number>(1);
@@ -1050,27 +1044,6 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
         </div>
       )}
 
-      {/* ── 9. Toast Floating Notification ── */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <div
-            className={cn(
-              "px-4 py-3 rounded-xl border shadow-lg flex items-center gap-2.5 text-xs font-semibold backdrop-blur-md",
-              toastMessage.type === "success"
-                ? "bg-emerald-50/95 text-emerald-800 border-emerald-200 dark:bg-emerald-950/90 dark:text-emerald-200 dark:border-emerald-800"
-                : "bg-rose-50/95 text-rose-800 border-rose-200 dark:bg-rose-950/90 dark:text-rose-200 dark:border-rose-800"
-            )}
-          >
-            {toastMessage.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-            )}
-            <span>{toastMessage.text}</span>
-          </div>
-        </div>
-      )}
-
       {/* ── 10. Modal Create Knowledge Unit ── */}
       {isCreateModalOpen && (
         <CreateKnowledgeUnitModal
@@ -1080,7 +1053,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
           onClose={() => setIsCreateModalOpen(false)}
           onSuccess={(msg) => {
             setIsCreateModalOpen(false);
-            setToastMessage({ type: "success", text: msg || "Tạo từ vựng thành công!" });
+            showTopToast(msg || "Tạo từ vựng thành công!", "success");
             fetchUnits();
           }}
         />
@@ -1118,7 +1091,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
           onClose={() => setEditingUnit(null)}
           onSuccess={(msg) => {
             setEditingUnit(null);
-            setToastMessage({ type: "success", text: msg || "Cập nhật từ vựng thành công!" });
+            showTopToast(msg || "Cập nhật từ vựng thành công!", "success");
             fetchUnits();
           }}
         />
@@ -1132,7 +1105,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
           onClose={() => setDeletingUnit(null)}
           onSuccess={(msg) => {
             setDeletingUnit(null);
-            setToastMessage({ type: "success", text: msg || "Xóa từ vựng thành công!" });
+            showTopToast(msg || "Xóa từ vựng thành công!", "success");
             fetchUnits();
           }}
         />

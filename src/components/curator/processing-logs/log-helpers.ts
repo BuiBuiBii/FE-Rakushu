@@ -156,6 +156,44 @@ export function getDurationMs(
   return end - start;
 }
 
+/**
+ * Tính tổng thời gian các bước xử lý:
+ * các job chạy song song (cùng target và cùng sequence) chỉ lấy job có thời gian lớn hơn,
+ * sau đó cộng giữa các bước tuần tự (khác sequence).
+ */
+export function getParallelAwareTotalDurationMs(
+  logs: ProcessingJobLogDetail[],
+  nowMs?: number
+): number | null {
+  if (logs.length === 0) return null;
+
+  const stepMaxDurations = new Map<string, number>();
+
+  for (const log of logs) {
+    const state = getLogState(log);
+    const d = getDurationMs(
+      log.startAt,
+      log.endAt,
+      state === "running" ? nowMs : undefined
+    );
+    if (d === null) continue;
+
+    const stepKey = `${log.targetType}::${log.targetId}::${log.sequence}`;
+    const prevMax = stepMaxDurations.get(stepKey);
+    if (prevMax === undefined || d > prevMax) {
+      stepMaxDurations.set(stepKey, d);
+    }
+  }
+
+  if (stepMaxDurations.size === 0) return null;
+
+  let total = 0;
+  stepMaxDurations.forEach((maxDuration) => {
+    total += maxDuration;
+  });
+  return total;
+}
+
 export function formatDuration(ms: number | null, isLive = false): string {
   if (ms === null) return "Đang chạy...";
   if (isLive) {

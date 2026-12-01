@@ -45,7 +45,7 @@ export function LandingReviewSection({
           <div
             data-landing-motion="left"
             data-delay="60"
-            className="lg:col-span-6 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-sm p-6 flex flex-col justify-between"
+            className="lg:col-span-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-6 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between mb-3 gap-2">
               <span className="text-xs font-semibold text-[#2D3436] dark:text-slate-100">
@@ -105,21 +105,21 @@ export function LandingReviewSection({
                 cx="115"
                 cy="28"
                 r="5"
-                className="fill-white dark:fill-[#0e161e] stroke-[#5B8267] dark:stroke-[#b5dec0]"
+                className="fill-white dark:fill-slate-950 stroke-[#5B8267] dark:stroke-[#b5dec0]"
                 strokeWidth="2.5"
               />
               <circle
                 cx="250"
                 cy="24"
                 r="5"
-                className="fill-white dark:fill-[#0e161e] stroke-[#5B8267] dark:stroke-[#b5dec0]"
+                className="fill-white dark:fill-slate-950 stroke-[#5B8267] dark:stroke-[#b5dec0]"
                 strokeWidth="2.5"
               />
               <circle
                 cx="415"
                 cy="20"
                 r="5"
-                className="fill-white dark:fill-[#0e161e] stroke-[#5B8267] dark:stroke-[#b5dec0]"
+                className="fill-white dark:fill-slate-950 stroke-[#5B8267] dark:stroke-[#b5dec0]"
                 strokeWidth="2.5"
               />
             </svg>
@@ -156,7 +156,7 @@ export function LandingReviewSection({
           <div
             data-landing-motion="right"
             data-delay="160"
-            className="lg:col-span-6 rounded-3xl bg-[#f3f7f4] dark:bg-[#151f28] border border-[#5B8267]/35 dark:border-[#7da78c]/40 p-6 shadow-sm flex flex-col justify-between space-y-5"
+            className="lg:col-span-6 rounded-3xl bg-[#f3f7f4] dark:bg-slate-900 border border-[#5B8267]/35 dark:border-[#7da78c]/40 p-6 shadow-sm flex flex-col justify-between space-y-5"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0]">
@@ -165,7 +165,7 @@ export function LandingReviewSection({
               <button
                 type="button"
                 onClick={onReplayContext}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2D3436] dark:bg-[#0e161e] hover:bg-[#5B8267] dark:hover:bg-[#5B8267] text-white border border-transparent dark:border-[#7da78c]/40 text-[11px] font-medium transition-all"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2D3436] dark:bg-slate-950 hover:bg-[#5B8267] dark:hover:bg-[#5B8267] text-white border border-transparent dark:border-[#7da78c]/40 text-[11px] font-medium transition-all"
               >
                 <RotateCcw className="w-3 h-3 text-[#b5dec0]" />
                 <span>Xem lại mốc 00:14</span>
@@ -213,14 +213,14 @@ export function LandingReviewSection({
               <button
                 type="button"
                 onClick={() => handleRateCard("Quên (10 phút)")}
-                className="py-2 rounded-xl bg-white dark:bg-[#0e161e] hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#2D3436] dark:text-slate-200 transition-colors"
+                className="py-2 rounded-xl bg-white dark:bg-slate-950 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#2D3436] dark:text-slate-200 transition-colors"
               >
                 Quên
               </button>
               <button
                 type="button"
                 onClick={() => handleRateCard("Khó (1 ngày)")}
-                className="py-2 rounded-xl bg-white dark:bg-[#0e161e] hover:bg-amber-50 dark:hover:bg-amber-500/15 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#2D3436] dark:text-slate-200 transition-colors"
+                className="py-2 rounded-xl bg-white dark:bg-slate-950 hover:bg-amber-50 dark:hover:bg-amber-500/15 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#2D3436] dark:text-slate-200 transition-colors"
               >
                 Khó
               </button>
@@ -234,7 +234,7 @@ export function LandingReviewSection({
               <button
                 type="button"
                 onClick={() => handleRateCard("Dễ (9 ngày)")}
-                className="py-2 rounded-xl bg-white dark:bg-[#0e161e] hover:bg-[#5B8267]/12 dark:hover:bg-[#5B8267]/25 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#2D3436] dark:text-slate-200 transition-colors"
+                className="py-2 rounded-xl bg-white dark:bg-slate-950 hover:bg-[#5B8267]/12 dark:hover:bg-[#5B8267]/25 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#2D3436] dark:text-slate-200 transition-colors"
               >
                 Dễ
               </button>

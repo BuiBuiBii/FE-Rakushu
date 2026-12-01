@@ -9,6 +9,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { showTopToast } from "@/lib/toast-helper";
 import {
   AdminSubscriptionTier,
   PackageDistributionItem,
@@ -43,7 +44,6 @@ import { FeaturesManager } from "@/components/admin/subscription/features-manage
 import { LearnerSubscriptionsManager } from "@/components/admin/subscription/learner-subscriptions-manager";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { showTopToast } from "@/lib/toast-helper";
 import { cn } from "@/lib/utils";
 
 const mapPlanToAdminTier = (plan: PlanItem): AdminSubscriptionTier => {
@@ -345,6 +345,10 @@ export default function AdminSubscriptionsPage() {
     return true;
   });
 
+  const showToast = (message: string) => {
+    const isError = message.toLowerCase().startsWith("lỗi");
+    showTopToast(message, isError ? "error" : "success");
+  };
   // Handlers
   const handleOpenCreateModal = () => {
     setSelectedTierForEdit(null);

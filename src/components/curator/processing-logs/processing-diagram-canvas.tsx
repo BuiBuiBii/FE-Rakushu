@@ -24,6 +24,7 @@ import {
   formatDuration,
   getDurationMs,
   getLogState,
+  getParallelAwareTotalDurationMs,
   JOB_TYPE_LABELS,
   TARGET_TYPE_LABELS,
 } from "./log-helpers";
@@ -227,42 +228,49 @@ export function ProcessingDiagramCanvas({
               const hasMultiChunks = translationLogs.length > 1;
               const isChunksExpanded = Boolean(expandedChunkChains[chain.key]);
 
-              const translationSeq = hasMultiChunks
-                ? Math.min(...translationLogs.map((l) => l.sequence))
-                : Infinity;
-              const preColumns = hasMultiChunks
+              const translationSeq =
+                translationLogs.length > 0
+                  ? Math.min(...translationLogs.map((l) => l.sequence))
+                  : Infinity;
+
+              const postOtherColumns =
+                translationLogs.length > 0
+                  ? (() => {
+                    const postLogs = chain.logs.filter(
+                      (l) =>
+                        l.jobType !== "Translation" &&
+                        l.sequence >= translationSeq
+                    );
+                    const colMap = new Map<number, ProcessingJobLogDetail[]>();
+                    for (const item of postLogs) {
+                      const col = colMap.get(item.sequence) || [];
+                      col.push(item);
+                      colMap.set(item.sequence, col);
+                    }
+                    return Array.from(colMap.entries())
+                      .sort((a, b) => a[0] - b[0])
+                      .map(([sequence, items]) => ({ sequence, items }));
+                  })()
+                  : [];
+
+              const useSplitTranslationLayout =
+                hasMultiChunks ||
+                (translationLogs.length > 0 && postOtherColumns.length > 0);
+
+              const preColumns = useSplitTranslationLayout
                 ? chain.columns.filter((c) => c.sequence < translationSeq)
                 : chain.columns;
 
-              const postOtherColumns = hasMultiChunks
-                ? (() => {
-                  const postLogs = chain.logs.filter(
-                    (l) =>
-                      l.jobType !== "Translation" &&
-                      l.sequence >= translationSeq
-                  );
-                  const colMap = new Map<number, ProcessingJobLogDetail[]>();
-                  for (const item of postLogs) {
-                    const col = colMap.get(item.sequence) || [];
-                    col.push(item);
-                    colMap.set(item.sequence, col);
-                  }
-                  return Array.from(colMap.entries())
-                    .sort((a, b) => a[0] - b[0])
-                    .map(([sequence, items]) => ({ sequence, items }));
-                })()
-                : [];
-
-              const topRowLogs = hasMultiChunks
-                ? isChunksExpanded
-                  ? translationLogs
-                  : [translationLogs[0]]
+              const topRowLogs = useSplitTranslationLayout
+                ? hasMultiChunks && !isChunksExpanded
+                  ? [translationLogs[0]]
+                  : translationLogs
                 : [];
 
               const preColsCount = preColumns.length;
               const topColsCount = topRowLogs.length;
               const bottomColsCount = postOtherColumns.length;
-              const totalCols = hasMultiChunks
+              const totalCols = useSplitTranslationLayout
                 ? preColsCount + Math.max(topColsCount, bottomColsCount)
                 : chain.columns.length;
 
@@ -270,10 +278,10 @@ export function ProcessingDiagramCanvas({
                 1,
                 ...preColumns.map((c) => c.items.length)
               );
-              const bottomMaxRows = hasMultiChunks
+              const bottomMaxRows = useSplitTranslationLayout
                 ? Math.max(0, ...postOtherColumns.map((c) => c.items.length))
                 : 0;
-              const rightRows = hasMultiChunks ? 1 + bottomMaxRows : 1;
+              const rightRows = useSplitTranslationLayout ? 1 + bottomMaxRows : 1;
               const effectiveRowGap =
                 hasMultiChunks && isChunksExpanded ? 26 : ROW_GAP;
               const rightTopPad = hasMultiChunks && isChunksExpanded ? 26 : 0;
@@ -283,7 +291,7 @@ export function ProcessingDiagramCanvas({
               const preContentHeight =
                 maxPreRows * NODE_HEIGHT +
                 Math.max(0, maxPreRows - 1) * ROW_GAP;
-              const rightContentHeight = hasMultiChunks
+              const rightContentHeight = useSplitTranslationLayout
                 ? rightRows * NODE_HEIGHT +
                 Math.max(0, rightRows - 1) * effectiveRowGap +
                 rightTopPad +
@@ -320,7 +328,7 @@ export function ProcessingDiagramCanvas({
                 });
               });
 
-              if (hasMultiChunks) {
+              if (useSplitTranslationLayout) {
                 const rightStartY = Math.max(
                   8 + rightTopPad,
                   (canvasHeight - rightContentHeight) / 2 + rightTopPad
@@ -362,27 +370,18 @@ export function ProcessingDiagramCanvas({
                 : null;
 
               const chunkTotalDurationMs = hasMultiChunks
-                ? translationLogs.reduce((acc, l) => {
-                  const d = getDurationMs(
-                    l.startAt,
-                    l.endAt,
-                    getLogState(l) === "running" ? effectiveNowMs : undefined
-                  );
-                  return d !== null ? acc + d : acc;
-                }, 0)
+                ? getParallelAwareTotalDurationMs(
+                    translationLogs,
+                    effectiveNowMs
+                  )
                 : null;
 
               const chainHasRunning = chain.logs.some(
                 (l) => getLogState(l) === "running"
               );
-              const chainTotalTasksMs = chain.logs.reduce((acc, l) => {
-                const d = getDurationMs(
-                  l.startAt,
-                  l.endAt,
-                  getLogState(l) === "running" ? effectiveNowMs : undefined
-                );
-                return d !== null ? acc + d : acc;
-              }, 0);
+              const chainTotalTasksMs =
+                getParallelAwareTotalDurationMs(chain.logs, effectiveNowMs) ??
+                0;
 
               const firstPreCol = preColumns[0];
               const lastPreCol = preColumns[preColumns.length - 1];
@@ -390,7 +389,7 @@ export function ProcessingDiagramCanvas({
                 postOtherColumns[postOtherColumns.length - 1];
               const lastNormalCol = chain.columns[chain.columns.length - 1];
 
-              const endSourceItems = hasMultiChunks
+              const endSourceItems = useSplitTranslationLayout
                 ? [
                   topRowLogs[topRowLogs.length - 1],
                   ...(lastPostOtherCol ? lastPostOtherCol.items : []),
@@ -536,8 +535,8 @@ export function ProcessingDiagramCanvas({
                         });
                       })}
 
-                      {/* Multi-chunk split edges */}
-                      {hasMultiChunks && (
+                      {/* Translation branch split edges */}
+                      {useSplitTranslationLayout && (
                         <>
                           {/* Last pre-column -> First Translation chunk & First bottom-row node */}
                           {lastPreCol?.items.flatMap((src) => {
@@ -919,14 +918,9 @@ export function ProcessingDiagramCanvas({
               const chainHasRunning = chain.logs.some(
                 (l) => getLogState(l) === "running"
               );
-              const chainTotalTasksMs = chain.logs.reduce((acc, l) => {
-                const d = getDurationMs(
-                  l.startAt,
-                  l.endAt,
-                  getLogState(l) === "running" ? effectiveNowMs : undefined
-                );
-                return d !== null ? acc + d : acc;
-              }, 0);
+              const chainTotalTasksMs =
+                getParallelAwareTotalDurationMs(chain.logs, effectiveNowMs) ??
+                0;
 
               return (
                 <div

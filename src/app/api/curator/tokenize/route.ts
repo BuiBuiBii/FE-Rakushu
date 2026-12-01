@@ -392,29 +392,41 @@ export async function POST(req: NextRequest) {
     }
 
     const tokenizer = await getTokenizer();
-    const rawTokens = tokenizer.tokenize(text.trim());
+    const allRawTokens = tokenizer.tokenize(text.trim());
+    // Loại bỏ token chỉ chứa khoảng trắng để item gửi backend luôn có text hợp lệ
+    const rawTokens: Array<{ kToken: kuromoji.IpadicFeatures; charStart: number; charEnd: number }> = [];
+    let scanCharIdx = 0;
+    for (const kt of allRawTokens) {
+      const len = (kt.surface_form || "").length;
+      const start = scanCharIdx;
+      const end = start + len;
+      scanCharIdx = end;
+      if (kt.surface_form && kt.surface_form.trim().length > 0) {
+        rawTokens.push({ kToken: kt, charStart: start, charEnd: end });
+      }
+    }
 
     const segmentStartSec = timeSpanToSeconds(segmentStartTime);
-    const segmentEndSec = timeSpanToSeconds(segmentEndTime);
-    const duration = Math.max(0.5, segmentEndSec - segmentStartSec);
+    const segmentEndSec = Math.max(segmentStartSec, timeSpanToSeconds(segmentEndTime));
+    const duration = Math.max(0, segmentEndSec - segmentStartSec);
 
     // Tính tổng trọng số ký tự để chia tỉ lệ timestamp cho từng token
-    const totalCharWeight = rawTokens.reduce((acc, t) => {
-      const len = t.surface_form.length;
-      return acc + (t.pos === "記号" || t.pos === "補助記号" ? 0.3 : Math.max(1, len));
-    }, 0);
+    const totalCharWeight =
+      rawTokens.reduce((acc, { kToken: t }) => {
+        const len = t.surface_form.trim().length;
+        return acc + (t.pos === "記号" || t.pos === "補助記号" ? 0.3 : Math.max(1, len));
+      }, 0) || 1;
 
     let currentOffset = segmentStartSec;
-    let charIndex = 0;
 
     const tokens: TranscriptToken[] = [];
     const items: TranscriptItem[] = [];
     const suggestedLearningUnits: TranscriptLearningUnit[] = [];
 
-    rawTokens.forEach((kToken, idx) => {
-      const surface = kToken.surface_form;
-      const reading = kToken.reading || surface;
-      const lemma = kToken.basic_form || surface;
+    rawTokens.forEach(({ kToken, charStart, charEnd }, idx) => {
+      const surface = kToken.surface_form.trim();
+      const reading = (kToken.reading || surface).trim() || surface;
+      const lemma = (kToken.basic_form || surface).trim() || surface;
       const pos = mapPartOfSpeech(kToken);
       const dep = mapDependency(kToken, idx, rawTokens.length);
 
@@ -428,17 +440,18 @@ export async function POST(req: NextRequest) {
 
       const weight = isPunctuation ? 0.3 : Math.max(1, surface.length);
       const tokenDuration = (weight / totalCharWeight) * duration;
-      const tokenStart = currentOffset;
+      const tokenStart = Math.min(currentOffset, segmentEndSec);
       const isLastToken = idx === rawTokens.length - 1;
-      const tokenEnd = isLastToken ? segmentEndSec : currentOffset + tokenDuration;
+      const tokenEnd = isLastToken
+        ? Math.max(tokenStart, segmentEndSec)
+        : Math.max(tokenStart, Math.min(segmentEndSec, tokenStart + tokenDuration));
       currentOffset = tokenEnd;
 
       const startTimeStr = secondsToTimeSpan(tokenStart);
       const endTimeStr = secondsToTimeSpan(tokenEnd);
 
-      const startIndex = charIndex;
-      const endIndex = charIndex + surface.length;
-      charIndex = endIndex;
+      const startIndex = charStart;
+      const endIndex = charEnd;
 
       // Token object
       const tokenObj: TranscriptToken = {
@@ -463,6 +476,7 @@ export async function POST(req: NextRequest) {
         sequence: idx + 1,
         type: isPunctuation ? "punctuation" : "pronunciation",
         surface,
+        text: surface,
         confidence: isPunctuation ? 1.0 : 0.95,
         startTime: startTimeStr,
         endTime: endTimeStr,

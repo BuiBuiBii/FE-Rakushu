@@ -7,6 +7,7 @@ import { DictionaryFilterBar } from "@/components/curator/dictionary-filter-bar"
 import { DictionaryEntriesList } from "@/components/curator/dictionary-entries-list";
 import { DictionaryWordModal } from "@/components/curator/dictionary-word-modal";
 import { DictionaryWordDetailModal } from "@/components/curator/dictionary-word-detail-modal";
+import { showTopToast } from "@/lib/toast-helper";
 import { INITIAL_DICTIONARY_METRICS, INITIAL_DICTIONARY_ENTRIES } from "@/services/curator-dictionary-mock-data";
 import { CustomDictionaryEntry, DictionaryFilterState } from "@/types/curator";
 
@@ -14,7 +15,6 @@ export default function CuratorDictionaryPage() {
   const [entries, setEntries] = useState<CustomDictionaryEntry[]>(INITIAL_DICTIONARY_ENTRIES);
   const [metrics, setMetrics] = useState(INITIAL_DICTIONARY_METRICS);
   const [isReindexing, setIsReindexing] = useState(false);
-  const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -33,10 +33,7 @@ export default function CuratorDictionaryPage() {
   });
 
   const showToast = (msg: string) => {
-    setFeedbackToast(msg);
-    setTimeout(() => {
-      setFeedbackToast(null);
-    }, 4000);
+    showTopToast(msg, "success");
   };
 
   const handleFilterChange = (newState: Partial<DictionaryFilterState>) => {
@@ -188,16 +185,6 @@ export default function CuratorDictionaryPage() {
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification */}
-      {feedbackToast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80 animate-in fade-in slide-in-from-bottom-4">
-          <div className="w-5 h-5 rounded-full bg-[#5B8267] flex items-center justify-center text-white shrink-0">
-            ✓
-          </div>
-          <span className="text-xs font-semibold">{feedbackToast}</span>
-        </div>
-      )}
-
       {/* Page Header (Japanese Typography & Clean Minimalism) */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
         <div>

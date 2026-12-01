@@ -149,8 +149,8 @@ function getCategoryColor(category?: ContentCategoryResponse | null): string {
 export default function CuratorUploadVideoPage() {
   const router = useRouter();
 
-  // Kiểu tải lên: "upload" (tệp từ máy) hoặc "youtube" (link YouTube)
-  const [sourceMode, setSourceMode] = useState<"upload" | "youtube">("upload");
+  // Kiểu tải lên: chỉ hỗ trợ tải tệp từ máy (ẩn import link YouTube)
+  const [sourceMode] = useState<"upload" | "youtube">("upload");
   const [youtubeMeta, setYoutubeMeta] = useState<YouTubeOEmbedMetadata | null>(null);
   const [isFetchingYoutubeMeta, setIsFetchingYoutubeMeta] = useState<boolean>(false);
   const autoFilledYoutubeTitleRef = useRef<string>("");
@@ -886,74 +886,22 @@ export default function CuratorUploadVideoPage() {
               isReadOnly && "pointer-events-none opacity-85 select-none"
             )}
           >
-            {/* 1. Chọn kiểu tải lên (Upload Method) */}
+            {/* 1. Chọn tệp video tải lên */}
             <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <Film className="w-4 h-4 text-[#5B8267]" />
-                  <span>Kiểu tải lên video</span>
+                  <span>Tải video lên</span>
                   <span className="text-rose-500 font-extrabold">*</span>
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  {sourceMode === "upload"
-                    ? "Tải tệp từ thiết bị"
-                    : "Import nhanh từ YouTube"}
+                  Tải tệp từ thiết bị
                 </span>
               </div>
 
-              {/* Segmented control: Tải tệp vs Link YouTube */}
-              <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl gap-1">
-                <button
-                  type="button"
-                  disabled={isReadOnly}
-                  onClick={() => {
-                    if (isReadOnly) return;
-                    setSourceMode("upload");
-                    setSourceType("Curated");
-                    if (selectedFile) {
-                      extractVideoDuration(selectedFile).then((dur) => {
-                        if (dur && dur !== "00:00:00" && dur !== "00:00") {
-                          setDuration(dur);
-                        }
-                      });
-                    }
-                  }}
-                  className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 px-2 sm:px-3 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed",
-                    sourceMode === "upload"
-                      ? "bg-white dark:bg-[#1c2630] text-slate-900 dark:text-white shadow-xs"
-                      : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-                  )}
-                >
-                  <FileVideo className="w-4 h-4 text-[#5B8267] shrink-0" />
-                  <span className="truncate">Tệp từ máy</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isReadOnly}
-                  onClick={() => {
-                    if (isReadOnly) return;
-                    setSourceMode("youtube");
-                    setSourceType("ImportedFromExternal");
-                    setFormFieldErrors((prev) => ({ ...prev, video: "", sourceUrl: "" }));
-                  }}
-                  className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 px-2 sm:px-3 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed",
-                    sourceMode === "youtube"
-                      ? "bg-white dark:bg-[#1c2630] text-slate-900 dark:text-white shadow-xs"
-                      : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-                  )}
-                >
-                  <Youtube className="w-4 h-4 text-rose-500 shrink-0" />
-                  <span className="truncate">Link YouTube</span>
-                </button>
-              </div>
-
-              {/* Vùng chọn file hoặc nhập URL */}
-              {sourceMode === "upload" ? (
-                <div>
-                  {!selectedFile && !videoKey ? (
+              {/* Vùng chọn file */}
+              <div>
+                {!selectedFile && !videoKey ? (
                     <div
                       onDragOver={handleDragOver}
                       onDragLeave={handleDragLeave}
@@ -1039,68 +987,7 @@ export default function CuratorUploadVideoPage() {
                       <span>{formFieldErrors.video}</span>
                     </span>
                   )}
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  <div className="relative">
-                    <Youtube className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="url"
-                      value={sourceUrl}
-                      disabled={isReadOnly}
-                      readOnly={isReadOnly}
-                      onChange={(e) => {
-                        setSourceUrl(e.target.value);
-                        setFormFieldErrors((prev) => ({ ...prev, sourceUrl: "" }));
-                      }}
-                      placeholder="Dán link YouTube (vd: https://www.youtube.com/watch?v=dQw4w9WgXcQ hoặc https://youtu.be/...)"
-                      className={cn(
-                        "w-full pl-9 pr-3 py-2.5 rounded-xl border text-xs bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267] disabled:cursor-not-allowed disabled:opacity-75",
-                        formFieldErrors.sourceUrl
-                          ? "border-rose-400 ring-1 ring-rose-400/20"
-                          : "border-slate-200 dark:border-slate-700"
-                      )}
-                    />
-                  </div>
-
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Hỗ trợ link <span className="font-mono">youtube.com/watch?v=...</span>,{" "}
-                    <span className="font-mono">youtu.be/...</span>, Shorts và Embed. Hệ thống sẽ tự động lấy tiêu đề và ảnh bìa YouTube.
-                  </p>
-
-                  {youtubeVideoId && (
-                    <div className="flex items-center gap-3 p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-900/50">
-                      <img
-                        src={youtubeMeta?.thumbnailUrl || getYouTubeThumbnailUrl(youtubeVideoId)}
-                        alt={youtubeMeta?.title || "YouTube thumbnail"}
-                        className="w-24 aspect-video rounded-lg object-cover shrink-0 bg-slate-900 border border-rose-200/60 dark:border-rose-900/50"
-                      />
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-400">
-                          <Youtube className="w-3.5 h-3.5 shrink-0" />
-                          <span>Đã nhận diện video YouTube</span>
-                          {isFetchingYoutubeMeta && <Loader2 className="w-3 h-3 animate-spin" />}
-                        </div>
-                        <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                          {youtubeMeta?.title || `Video ID: ${youtubeVideoId}`}
-                        </p>
-                        {youtubeMeta?.authorName && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                            Kênh: {youtubeMeta.authorName}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {formFieldErrors.sourceUrl && (
-                    <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{formFieldErrors.sourceUrl}</span>
-                    </span>
-                  )}
-                </div>
-              )}
+              </div>
             </div>
 
             {/* 2. Thông tin bài học (Video Info) */}

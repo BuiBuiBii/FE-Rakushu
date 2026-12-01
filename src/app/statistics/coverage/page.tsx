@@ -206,23 +206,23 @@ function KnowledgeCoverageContent() {
 
   return (
     <div className="w-full space-y-5 pb-12 pt-1 text-[#2D3436] dark:text-slate-100">
-      {/* Top Navigation & Breadcrumb */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Link
-            href="/statistics"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-emerald-400 transition-colors mb-2"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Quay lại Thống kê tổng quan</span>
-          </Link>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#2D3436] dark:text-white flex items-center gap-3">
-            <span className="p-2 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
-              <Layers className="w-6 h-6" />
+      {/* Top Standard Breadcrumb Navigation & Action */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
+        <nav aria-label="Breadcrumb" className="py-0 shrink-0">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <Link
+              href="/statistics"
+              className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors group font-semibold"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-[#5B8267]" />
+              <span>Quay lại Thống kê</span>
+            </Link>
+            <span className="text-slate-300 dark:text-slate-700">/</span>
+            <span className="font-bold text-slate-900 dark:text-white">
+              Độ phủ kiến thức &amp; Sổ từ cá nhân
             </span>
-            <span>Chi tiết độ phủ kiến thức & Sổ từ cá nhân</span>
-          </h1>
-        </div>
+          </div>
+        </nav>
 
         <button
           type="button"
@@ -231,7 +231,7 @@ function KnowledgeCoverageContent() {
             fetchItems();
           }}
           disabled={isLoading || isLoadingItems}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/50 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs self-start sm:self-auto shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/50 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs shrink-0"
           title="Tải lại dữ liệu từ máy chủ"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading || isLoadingItems ? "animate-spin text-[#5B8267]" : ""}`} />

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, AlertCircle, Loader2 } from "lucide-react";
 import { authApi } from "@/api";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { getApiErrorMessage, isDuplicateEmailError } from "@/lib/api-error";
 import { AuthCardLayout } from "@/components/auth/auth-card-layout";
 
 export default function RegisterPage() {
@@ -18,18 +18,27 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isEmailDuplicate, setIsEmailDuplicate] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLoading) return;
     setErrorMessage(null);
+    setIsEmailDuplicate(false);
 
     if (!name.trim()) {
       setErrorMessage("Vui lòng nhập họ và tên của bạn!");
       return;
     }
 
-    if (!email.trim()) {
+    const emailTrimmed = email.trim();
+    if (!emailTrimmed) {
+      setErrorMessage("Vui lòng nhập địa chỉ email của bạn!");
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(emailTrimmed)) {
       setErrorMessage("Vui lòng nhập địa chỉ email hợp lệ!");
       return;
     }
@@ -49,7 +58,7 @@ export default function RegisterPage() {
     try {
       await authApi.register({
         fullName: name.trim(),
-        email: email.trim(),
+        email: emailTrimmed,
         password,
       });
 
@@ -57,20 +66,26 @@ export default function RegisterPage() {
       if (typeof window !== "undefined") {
         sessionStorage.setItem(
           "rakushu_temp_auth",
-          JSON.stringify({ email: email.trim(), password, fullName: name.trim() })
+          JSON.stringify({ email: emailTrimmed, password, fullName: name.trim() })
         );
       }
 
       // Đăng ký thành công -> giữ trạng thái loading trong lúc chuyển sang trang xác thực mã email
       router.push(
-        `/verify-email?email=${encodeURIComponent(email.trim())}&name=${encodeURIComponent(name.trim())}`
+        `/verify-email?email=${encodeURIComponent(emailTrimmed)}&name=${encodeURIComponent(name.trim())}`
       );
     } catch (err: unknown) {
       const msg = getApiErrorMessage(
         err,
         "Đăng ký không thành công. Vui lòng kiểm tra lại thông tin hoặc thử lại sau!"
       );
-      setErrorMessage(msg);
+      if (isDuplicateEmailError(msg)) {
+        setIsEmailDuplicate(true);
+        setErrorMessage(null);
+      } else {
+        setErrorMessage(msg);
+        setIsEmailDuplicate(false);
+      }
       setIsLoading(false);
     }
   };
@@ -128,12 +143,32 @@ export default function RegisterPage() {
             name="email"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (isEmailDuplicate) setIsEmailDuplicate(false);
+              if (errorMessage) setErrorMessage(null);
+            }}
             disabled={isLoading}
             placeholder="Email"
-            className="w-full px-4 py-3 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-emerald-500/40 focus:bg-white dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+            className={`w-full px-4 py-3 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border text-slate-800 dark:text-slate-100 text-sm transition-all placeholder:text-slate-400 outline-none disabled:opacity-60 disabled:cursor-not-allowed ${
+              isEmailDuplicate
+                ? "border-rose-400 dark:border-rose-500 ring-2 ring-rose-400/20 bg-rose-50/20 dark:bg-rose-950/20"
+                : "border-transparent focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-emerald-500/40 focus:bg-white dark:focus:bg-slate-800"
+            }`}
             required
           />
+          {isEmailDuplicate && (
+            <div className="mt-1.5 text-xs text-rose-600 dark:text-rose-400 flex flex-wrap items-center gap-1 font-medium animate-in fade-in duration-200">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />
+              <span>Email này đã được sử dụng.</span>
+              <Link
+                href={`/login?email=${encodeURIComponent(email.trim())}`}
+                className="text-[#5B8267] dark:text-emerald-400 font-semibold hover:underline inline-flex items-center gap-0.5 ml-1"
+              >
+                Đăng nhập ngay →
+              </Link>
+            </div>
+          )}
         </div>
 
         <div>

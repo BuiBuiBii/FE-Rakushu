@@ -1,14 +1,6 @@
 "use client";
 
 import React from "react";
-import {
-  Package,
-  CreditCard,
-  QrCode,
-  CheckCircle2,
-  XCircle,
-  ChevronRight,
-} from "lucide-react";
 import { motion } from "framer-motion";
 import { PaymentStep } from "@/types/payment";
 import { cn } from "@/lib/utils";
@@ -27,15 +19,10 @@ export function CheckoutBreadcrumb({
   const steps: {
     id: PaymentStep;
     label: string;
-    icon: React.ComponentType<{ className?: string }>;
   }[] = [
-    { id: "plan", label: "CHỌN GÓI", icon: Package },
-    { id: "payment", label: "THANH TOÁN", icon: CreditCard },
-    {
-      id: "confirm",
-      label: "HOÀN TẤT",
-      icon: isFailure ? XCircle : CheckCircle2,
-    },
+    { id: "plan", label: "Chọn gói" },
+    { id: "payment", label: "Thanh toán" },
+    { id: "confirm", label: "Hoàn tất" },
   ];
 
   const getStepIndex = (step: PaymentStep) => {
@@ -54,13 +41,11 @@ export function CheckoutBreadcrumb({
   const currentIndex = getStepIndex(currentStep);
 
   return (
-    <div className="flex items-center justify-center gap-1 sm:gap-2.5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 font-sans select-none pointer-events-none">
+    <div className="flex items-center justify-start md:justify-end gap-1.5 sm:gap-2 py-1 text-xs font-semibold text-slate-500 font-sans select-none pointer-events-none flex-wrap">
       {steps.map((s, idx) => {
-        const Icon = s.icon;
         const isActive = s.id === currentStep;
         const isCompleted = idx < currentIndex;
 
-        // Dynamic styling for active step: Red for failure, Green for success
         const activeBg = isFailure
           ? "bg-rose-600 text-white font-bold shadow-sm ring-2 ring-rose-500/20"
           : "bg-[#5B8267] text-white font-bold shadow-sm ring-2 ring-[#5B8267]/20";
@@ -70,16 +55,18 @@ export function CheckoutBreadcrumb({
         return (
           <React.Fragment key={s.id}>
             {idx > 0 && (
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-neutral-700 shrink-0" />
+              <span className="text-slate-300 dark:text-slate-700 text-sm leading-none px-0.5">
+                &rsaquo;
+              </span>
             )}
             <div
               className={cn(
-                "relative inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-1.5 rounded-full text-xs font-sans cursor-default transition-all duration-200",
+                "relative inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans cursor-default transition-all duration-200",
                 isActive
                   ? activeBg
                   : isCompleted
-                  ? "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7da78c] font-bold"
-                  : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 font-semibold"
+                  ? "bg-[#5B8267]/12 text-[#5B8267] dark:text-[#b5dec0] font-semibold"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold"
               )}
             >
               {isActive && (
@@ -92,16 +79,14 @@ export function CheckoutBreadcrumb({
 
               <span
                 className={cn(
-                  "w-5 h-5 rounded-full flex items-center justify-center text-[10px] relative z-10 transition-colors shrink-0",
+                  "w-1.5 h-1.5 rounded-full relative z-10 shrink-0",
                   isActive
-                    ? "bg-white/20 text-white"
+                    ? "bg-white"
                     : isCompleted
-                    ? "bg-[#5B8267] text-white"
-                    : "bg-slate-200 dark:bg-neutral-700 text-slate-600 dark:text-slate-300"
+                    ? "bg-[#5B8267] dark:bg-[#7da78c]"
+                    : "bg-slate-400 dark:bg-slate-500"
                 )}
-              >
-                <Icon className="w-3 h-3" />
-              </span>
+              />
               <span className="text-[11px] sm:text-xs relative z-10 font-bold">
                 {s.label}
               </span>

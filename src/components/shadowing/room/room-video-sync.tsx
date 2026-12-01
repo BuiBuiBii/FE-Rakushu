@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useRef, useEffect, useState, useImperativeHandle, forwardRef } from "react";
+import React, {
+  useRef,
+  useEffect,
+  useState,
+  useMemo,
+  useImperativeHandle,
+  forwardRef,
+} from "react";
 import {
   Video as VideoIcon,
   Play,
@@ -47,8 +54,31 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
     const segmentIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const stopAtTimeRef = useRef<number | null>(null);
     const onSegmentCompleteRef = useRef<(() => void) | null>(null);
+    const pendingBoundedRef = useRef<{
+      start: number;
+      end: number;
+      onComplete?: () => void;
+    } | null>(null);
 
-    const [activeVideoSrc, setActiveVideoSrc] = useState("");
+    const activeVideoSrc = useMemo(() => {
+      if (!video) return "";
+      const assets = video.mediaAssets || [];
+      const bestAsset =
+        assets.find(
+          (a) =>
+            /video/i.test(a.mediaType || "") ||
+            /^video\//i.test(a.contentType || "")
+        ) || assets[0];
+
+      if (!bestAsset?.storageKey) return "";
+      if (/^https?:\/\//i.test(bestAsset.storageKey)) {
+        return bestAsset.storageKey;
+      }
+      const mediaBase = (process.env.NEXT_PUBLIC_MEDIA_BASE_URL || "").replace(/\/+$/, "");
+      return mediaBase
+        ? `${mediaBase}/${bestAsset.storageKey.replace(/^\/+/, "")}`
+        : "";
+    }, [video]);
 
     // Player UI states matching VideoPlayer (/watch)
     const [isPlaying, setIsPlaying] = useState(false);
@@ -59,29 +89,6 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
     const [playbackSpeed, setPlaybackSpeed] = useState("1.0x");
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isHovered, setIsHovered] = useState(false);
-
-    // Resolve initial video URL from mediaAssets
-    useEffect(() => {
-      if (!video) return;
-      const assets = video.mediaAssets || [];
-      const bestAsset =
-        assets.find(
-          (a) =>
-            /video/i.test(a.mediaType || "") ||
-            /^video\//i.test(a.contentType || "")
-        ) || assets[0];
-
-      if (bestAsset?.storageKey) {
-        if (/^https?:\/\//i.test(bestAsset.storageKey)) {
-          setActiveVideoSrc(bestAsset.storageKey);
-        } else {
-          const mediaBase = (process.env.NEXT_PUBLIC_MEDIA_BASE_URL || "").replace(/\/+$/, "");
-          if (mediaBase) {
-            setActiveVideoSrc(`${mediaBase}/${bestAsset.storageKey.replace(/^\/+/, "")}`);
-          }
-        }
-      }
-    }, [video]);
 
     // Sync volume & mute
     useEffect(() => {
@@ -116,6 +123,12 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       if (el.duration && !isNaN(el.duration) && el.duration > 0) {
         setDuration(el.duration);
       }
+      if (pendingBoundedRef.current) {
+        const pending = pendingBoundedRef.current;
+        pendingBoundedRef.current = null;
+        startBoundedPlayback(pending.start, pending.end, pending.onComplete);
+        return;
+      }
       if (materialRange && materialRange.start > 0) {
         el.currentTime = materialRange.start;
         setCurrentTime(materialRange.start);
@@ -125,7 +138,7 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
     // Clip playback to active segment boundary or material end timestamp
     const handleTimeUpdate = () => {
       const el = videoRef.current;
-      if (!el) return;
+      if (!el || el.seeking) return;
       const t = el.currentTime;
       setCurrentTime(t);
 
@@ -196,6 +209,11 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
 
     const clearSegmentWatcher = () => {
       stopAtTimeRef.current = null;
+      if (pendingBoundedRef.current) {
+        const pendingDone = pendingBoundedRef.current.onComplete;
+        pendingBoundedRef.current = null;
+        pendingDone?.();
+      }
       if (segmentIntervalRef.current) {
         clearInterval(segmentIntervalRef.current);
         segmentIntervalRef.current = null;
@@ -217,6 +235,11 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       }
 
       clearSegmentWatcher();
+      if (el.readyState < 1) {
+        pendingBoundedRef.current = { start, end, onComplete };
+        return;
+      }
+
       stopAtTimeRef.current = end;
       onSegmentCompleteRef.current = onComplete || null;
       el.currentTime = start;
@@ -224,8 +247,9 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
 
       el.play()
         .then(() => {
+          if (stopAtTimeRef.current !== end) return;
           segmentIntervalRef.current = setInterval(() => {
-            if (!el || el.currentTime >= end || el.paused || el.ended) {
+            if (!el || (!el.seeking && el.currentTime >= end) || el.paused || el.ended) {
               if (el && !el.paused) {
                 el.pause();
               }
