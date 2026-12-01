@@ -57,6 +57,7 @@ import {
   contentKnowledgeCollectionApi,
   knowledgeCollectionApi,
   proficiencyLevelApi,
+  videoApi,
 } from "@/api";
 import { KnowledgeUnitDto } from "@/types/knowledge-unit";
 import { KnowledgeMeaningDto } from "@/types/knowledge-meaning";
@@ -178,14 +179,12 @@ const STEPS: StepConfig[] = [
 ];
 
 export function formatSecondsToXX(seconds: number): string {
-  if (isNaN(seconds) || seconds < 0) return "00:00";
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  const ms = Math.round((seconds % 1) * 100);
-  if (ms > 0) {
-    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(ms).padStart(2, "0")}`;
-  }
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  if (isNaN(seconds) || seconds < 0) return "00:00.00";
+  const totalCentiseconds = Math.round(seconds * 100);
+  const mins = Math.floor(totalCentiseconds / 6000);
+  const secs = Math.floor((totalCentiseconds % 6000) / 100);
+  const cs = totalCentiseconds % 100;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
 export function parseXXToSeconds(val: string): number {
@@ -235,10 +234,12 @@ interface CueWorkflowStepperProps {
   allCues?: SubtitleCue[];
   characters: CharacterSpeaker[];
   currentVideoTime: number;
+  videoDurationSeconds?: number;
   isProcessing?: boolean;
   videoStatus?: string;
   onSeekTo: (seconds: number) => void;
   onSaveCue: (updatedCue: SubtitleCue) => void;
+  onLearningUnitsChange?: (cueId: string, updatedLearningUnits: TranscriptLearningUnit[]) => void;
   onCancel: () => void;
   onOpenAddCharacterModal?: () => void;
   onViewLearningUnitDetail?: (cue: SubtitleCue, lu: TranscriptLearningUnit) => void;
@@ -255,10 +256,12 @@ export function CueWorkflowStepper({
   allCues,
   characters,
   currentVideoTime,
+  videoDurationSeconds,
   isProcessing = false,
   videoStatus,
   onSeekTo,
   onSaveCue,
+  onLearningUnitsChange,
   onCancel,
   onOpenAddCharacterModal,
   onViewLearningUnitDetail,
@@ -452,7 +455,7 @@ export function CueWorkflowStepper({
   const dragStartChar = useRef<number>(0);
   const textHighlightContainerRef = useRef<HTMLDivElement>(null);
 
-  // Sync state if cue prop changes
+  // Sync state when switching to a different cue
   useEffect(() => {
     setStartTime(cue.startTime);
     setEndTime(cue.endTime);
@@ -476,15 +479,37 @@ export function CueWorkflowStepper({
         : validCharacters[0]?.id;
     setSpeakerId(initialSpeaker);
 
-    const initialLus = cue.learningUnits && cue.learningUnits.length > 0
+    const initialLus = Array.isArray(cue.learningUnits)
       ? cue.learningUnits
-      : cue.originalSegment?.learningUnits && cue.originalSegment.learningUnits.length > 0
+      : Array.isArray(cue.originalSegment?.learningUnits)
         ? cue.originalSegment.learningUnits
         : [];
     setLearningUnits(initialLus);
     setIsAddingLu(false);
     setCurrentStep("timestamp");
-  }, [cue.id, validCharacters]);
+  }, [cue.id]);
+
+  // Đồng bộ speaker fallback khi danh sách nhân vật vừa được nạp xong
+  useEffect(() => {
+    if (!speakerId && validCharacters.length > 0) {
+      const cueSpkId =
+        cue.speakerId ||
+        cue.originalSegment?.transcriptSpeaker?.id ||
+        cue.originalSegment?.transcriptSpeaker?.speakerLabel;
+      const initialSpeaker =
+        cueSpkId && validCharacters.some((c) => c.id === cueSpkId)
+          ? cueSpkId
+          : validCharacters[0]?.id;
+      setSpeakerId(initialSpeaker);
+    }
+  }, [validCharacters, speakerId, cue.speakerId, cue.originalSegment]);
+
+  // Đồng bộ danh sách Learning Units khi parent cập nhật chi tiết segment mới nhất từ API
+  useEffect(() => {
+    if (Array.isArray(cue.learningUnits)) {
+      setLearningUnits(cue.learningUnits);
+    }
+  }, [cue.learningUnits]);
 
   // Current Step Index (0-based)
   const currentStepIndex = useMemo(
@@ -497,12 +522,15 @@ export function CueWorkflowStepper({
     const fromBunsetsu = bunsetsuList.flatMap((b) => b.tokens);
     if (fromBunsetsu.length > 0) return fromBunsetsu;
     if (transcriptItems && transcriptItems.length > 0) {
-      return transcriptItems.map((item) => ({
-        surface: item.text || "",
-        furigana: item.text || "",
-        upos: "NOUN",
-        pos: "Từ tố",
-      }));
+      return transcriptItems.map((item) => {
+        const surf = item.surface || item.text || "";
+        return {
+          surface: surf,
+          furigana: surf,
+          upos: "NOUN",
+          pos: "Từ tố",
+        };
+      });
     }
     return [
       {
@@ -516,37 +544,66 @@ export function CueWorkflowStepper({
 
   const totalTokens = allTokens.length;
 
+  const charArray = useMemo(() => Array.from(japaneseText || ""), [japaneseText]);
+
   // Selected highlighted substring in japaneseText
   const selectedHighlightedText = useMemo(() => {
-    const text = japaneseText || "";
     if (selectedCharEnd <= selectedCharStart) return "";
-    return text.slice(selectedCharStart, selectedCharEnd);
-  }, [japaneseText, selectedCharStart, selectedCharEnd]);
+    return charArray.slice(selectedCharStart, selectedCharEnd).join("");
+  }, [charArray, selectedCharStart, selectedCharEnd]);
 
-  // Danh sách Knowledge Units khớp đúng trong phạm vi bôi đen hoặc từ khóa tìm kiếm
+  // Danh sách Knowledge Units khớp chính xác toàn bộ phần ký tự đã bôi đen (từ đầu đến cuối)
   const displayKuList = useMemo(() => {
-    const target = (selectedHighlightedText || kuSearchTerm || "").trim().toLowerCase();
-    if (!target) return [];
-    const targetHira = katakanaToHiragana(target);
+    const highlighted = selectedHighlightedText.trim().toLowerCase();
+    const searchQ = kuSearchTerm.trim().toLowerCase();
+    if (!highlighted && !searchQ) return [];
 
+    if (highlighted) {
+      const highlightedHira = katakanaToHiragana(highlighted);
+      const exactMatches = kuList.filter((ku) => {
+        const expr = (ku.expression || "").trim().toLowerCase();
+        const reading = (ku.reading || "").trim().toLowerCase();
+        if (!expr && !reading) return false;
+
+        const exprHira = katakanaToHiragana(expr);
+        const readingHira = katakanaToHiragana(reading);
+
+        // Khi đã bôi đen, chỉ hiển thị Learning Unit khớp ĐÚNG toàn bộ chuỗi đã bôi đen
+        const isExactExpr = Boolean(expr && (expr === highlighted || exprHira === highlightedHira));
+        const isExactReading = Boolean(
+          reading && (reading === highlighted || readingHira === highlightedHira)
+        );
+        if (!isExactExpr && !isExactReading) return false;
+
+        if (searchQ && searchQ !== highlighted) {
+          return expr.includes(searchQ) || reading.includes(searchQ);
+        }
+        return true;
+      });
+
+      // Ưu tiên khớp đúng expression trước khớp reading
+      return exactMatches.sort((a, b) => {
+        const aExpr = (a.expression || "").trim().toLowerCase();
+        const bExpr = (b.expression || "").trim().toLowerCase();
+        const aExact = aExpr === highlighted || katakanaToHiragana(aExpr) === highlightedHira ? 0 : 1;
+        const bExact = bExpr === highlighted || katakanaToHiragana(bExpr) === highlightedHira ? 0 : 1;
+        return aExact - bExact;
+      });
+    }
+
+    const searchHira = katakanaToHiragana(searchQ);
     return kuList.filter((ku) => {
       const expr = (ku.expression || "").trim().toLowerCase();
       const reading = (ku.reading || "").trim().toLowerCase();
       if (!expr && !reading) return false;
-
-      // Khớp chính xác hoàn toàn
-      if (expr === target || reading === target) return true;
-
-      // Khớp chuẩn hóa Hiragana/Katakana
       const exprHira = katakanaToHiragana(expr);
       const readingHira = katakanaToHiragana(reading);
-      if (exprHira === targetHira || readingHira === targetHira) return true;
-
-      // Khớp trong phạm vi (ký tự bôi đen chứa KU hoặc KU chứa chuỗi bôi đen)
-      if (expr && (target.includes(expr) || expr.includes(target))) return true;
-      if (reading && (targetHira.includes(readingHira) || readingHira.includes(targetHira))) return true;
-
-      return false;
+      return (
+        expr.includes(searchQ) ||
+        reading.includes(searchQ) ||
+        exprHira.includes(searchHira) ||
+        readingHira.includes(searchHira)
+      );
     });
   }, [kuList, selectedHighlightedText, kuSearchTerm]);
 
@@ -850,39 +907,77 @@ export function CueWorkflowStepper({
     };
   }, []);
 
-  // Xử lý bôi đen văn bản bằng chuột theo chuẩn browser selection
-  const handleMouseUpSelection = () => {
-    isDraggingChar.current = false;
-    const sel = window.getSelection();
-    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
-
-    const range = sel.getRangeAt(0);
+  // Giải quyết vị trí ký tự gần nhất từ tọa độ chuột (bảo đảm bôi đen liền mạch từ đầu đến cuối dù kéo ra mép)
+  const resolveCharIdxFromPoint = (clientX: number, clientY: number): number | null => {
     const container = textHighlightContainerRef.current;
-    if (!container || !container.contains(range.commonAncestorContainer)) return;
+    if (!container) return null;
+    const nodes = Array.from(container.querySelectorAll<HTMLElement>("[data-char-idx]"));
+    if (nodes.length === 0) return null;
 
-    try {
-      const preRange = range.cloneRange();
-      preRange.selectNodeContents(container);
-      preRange.setEnd(range.startContainer, range.startOffset);
-      const rawStart = preRange.toString().length;
-      const rawEnd = rawStart + range.toString().length;
+    let bestIdx: number | null = null;
+    let bestScore = Infinity;
 
-      if (rawEnd > rawStart) {
-        applyCharacterSelection(rawStart, rawEnd);
+    for (const el of nodes) {
+      const rawIdx = el.getAttribute("data-char-idx");
+      if (rawIdx === null) continue;
+      const idx = Number(rawIdx);
+      if (Number.isNaN(idx)) continue;
+
+      const rect = el.getBoundingClientRect();
+      if (
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom
+      ) {
+        return idx;
       }
-    } catch {
-      const selText = sel.toString().trim();
-      if (selText) {
-        const text = japaneseText || "";
-        const idx = text.indexOf(selText);
-        if (idx !== -1) {
-          applyCharacterSelection(idx, idx + selText.length);
-        }
+
+      const dx =
+        clientX < rect.left ? rect.left - clientX : clientX > rect.right ? clientX - rect.right : 0;
+      const dy =
+        clientY < rect.top ? rect.top - clientY : clientY > rect.bottom ? clientY - rect.bottom : 0;
+      const score = dy * 1000 + dx;
+      if (score < bestScore) {
+        bestScore = score;
+        bestIdx = idx;
       }
     }
+
+    return bestIdx;
+  };
+
+  const handleContainerMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDraggingChar.current) return;
+    const targetEl = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-char-idx]");
+    const charIdx = targetEl
+      ? Number(targetEl.getAttribute("data-char-idx"))
+      : resolveCharIdxFromPoint(e.clientX, e.clientY);
+    if (charIdx === null || Number.isNaN(charIdx)) return;
+
+    const start = Math.min(dragStartChar.current, charIdx);
+    const end = Math.max(dragStartChar.current, charIdx) + 1;
+    applyCharacterSelection(start, end);
+  };
+
+  const handleContainerMouseUp = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDraggingChar.current) return;
+    const targetEl = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-char-idx]");
+    const charIdx = targetEl
+      ? Number(targetEl.getAttribute("data-char-idx"))
+      : resolveCharIdxFromPoint(e.clientX, e.clientY);
+    if (charIdx !== null && !Number.isNaN(charIdx)) {
+      const start = Math.min(dragStartChar.current, charIdx);
+      const end = Math.max(dragStartChar.current, charIdx) + 1;
+      applyCharacterSelection(start, end);
+    }
+    isDraggingChar.current = false;
   };
 
   const handleCharMouseDown = (charIdx: number) => {
+    if (typeof window !== "undefined") {
+      window.getSelection()?.removeAllRanges();
+    }
     isDraggingChar.current = true;
     dragStartChar.current = charIdx;
     applyCharacterSelection(charIdx, charIdx + 1);
@@ -930,10 +1025,19 @@ export function CueWorkflowStepper({
     return null;
   }, [allCues, cue.id, startTime, endTime]);
 
+  // Kiểm tra thời gian kết thúc không được vượt quá thời lượng video
+  const endTimeExceedsVideoError = useMemo(() => {
+    if (!videoDurationSeconds || videoDurationSeconds <= 0) return null;
+    if (Math.round(endTime * 100) > Math.round(videoDurationSeconds * 100)) {
+      return `Thời điểm kết thúc (${formatSecondsToXX(endTime)}) không được vượt quá thời lượng video (${formatSecondsToXX(videoDurationSeconds)})!`;
+    }
+    return null;
+  }, [endTime, videoDurationSeconds]);
+
   // Flag cấm lưu/chuyển bước khi có lỗi mốc thời gian
   const isInvalidStep1 = useMemo(() => {
-    return startTime >= endTime || !!cueOverlapError;
-  }, [startTime, endTime, cueOverlapError]);
+    return startTime >= endTime || !!cueOverlapError || !!endTimeExceedsVideoError;
+  }, [startTime, endTime, cueOverlapError, endTimeExceedsVideoError]);
 
   // ── Step 1 Helpers ────────────────────────────────────────────────────────
   const currentIndexInAll = useMemo(() => {
@@ -1271,8 +1375,42 @@ export function CueWorkflowStepper({
     }
   };
 
+  const findDuplicateLearningUnit = (
+    kuId?: string | null,
+    expression?: string | null,
+    meaningId?: string | null
+  ): TranscriptLearningUnit | undefined => {
+    const normExpr = (expression || "").trim().toLowerCase();
+    return learningUnits.find((u) => {
+      if (editingLuId && u.id === editingLuId) return false;
+      if (meaningId && u.knowledgeMeaning?.id === meaningId) return true;
+      if (kuId && u.knowledgeUnit?.id === kuId) return true;
+      if (normExpr) {
+        const uExpr = (getLuExpression(u) || u.tokenSurface || "").trim().toLowerCase();
+        if (uExpr && uExpr === normExpr) return true;
+      }
+      return false;
+    });
+  };
+
+  const duplicateLuError = useMemo(() => {
+    if (!selectedKu) return null;
+    const dup = findDuplicateLearningUnit(
+      selectedKu.id,
+      selectedKu.expression,
+      selectedMeaningId
+    );
+    if (!dup) return null;
+    const exprLabel = selectedKu.expression || getLuExpression(dup) || "này";
+    return `Đã có từ「${exprLabel}」trong phân đoạn này rồi, không thể thêm vào.`;
+  }, [selectedKu, selectedMeaningId, learningUnits, editingLuId]);
+
   const handleSaveLearningUnit = async () => {
     if (!selectedMeaningId || !selectedKu) return;
+    if (duplicateLuError) {
+      setAddLuError(duplicateLuError);
+      return;
+    }
     setIsSubmittingLu(true);
     setAddLuError(null);
 
@@ -1281,6 +1419,8 @@ export function CueWorkflowStepper({
     const maxTokenIdx = Math.max(0, totalTokens - 1);
     const safeStartIndex = Math.min(Math.max(0, selectedStartIndex), maxTokenIdx);
     const safeEndIndex = Math.min(Math.max(safeStartIndex, selectedEndIndex), maxTokenIdx);
+
+    const targetSegmentId = cue.originalSegment?.id || cue.id;
 
     try {
       const profObj =
@@ -1291,66 +1431,84 @@ export function CueWorkflowStepper({
 
       if (editingLuId) {
         // ── PUT /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units/{learningUnitId} ──
-        if (videoId && cue.id) {
-          await learningUnitApi.updateSegmentLearningUnit(videoId, cue.id, editingLuId, {
+        if (videoId && targetSegmentId) {
+          await learningUnitApi.updateSegmentLearningUnit(videoId, targetSegmentId, editingLuId, {
             knowledgeMeaningId: selectedMeaningId,
             startTokenIndex: safeStartIndex,
             endTokenIndex: safeEndIndex,
           });
         }
 
-        setLearningUnits((prev) =>
-          prev.map((u) => {
-            if (u.id === editingLuId) {
-              return {
-                ...u,
-                knowledgeUnit: {
-                  id: selectedKu.id,
-                  expression: selectedKu.expression || "",
-                  reading: selectedKu.reading || "",
-                  knowledgeType: selectedKu.knowledgeType,
-                  proficiencyLevelId: selectedKu.proficiencyLevelId,
-                  proficiencyLevel: profObj,
-                  sourceType: selectedKu.sourceType,
-                  isActive: true,
-                },
-                knowledgeMeaning: {
-                  id: selectedMeaningId,
-                  sortOrder: targetMeaning?.sortOrder ?? 1,
-                  meaning: targetMeaning?.meaning || "Chưa có giải nghĩa",
-                  japaneseMeaning: targetMeaning?.japaneseMeaning || undefined,
-                  description: targetMeaning?.description || undefined,
-                  alternativeMeaningCount: meaningsList.length,
-                  alternativeMeanings: meaningsList,
-                },
-                startIndex: safeStartIndex,
-                endIndex: safeEndIndex,
-                startTokenIndex: safeStartIndex,
-                endTokenIndex: safeEndIndex,
-                expression: selectedKu.expression || u.expression,
-                reading: selectedKu.reading || u.reading,
-                meaningVi: targetMeaning?.meaning || u.meaningVi,
-                meaning: targetMeaning?.meaning || u.meaning,
-                jlptLevel: profCode,
-                type: selectedKu.knowledgeType || u.type,
-              };
-            }
-            return u;
-          })
-        );
+        const nextLus = learningUnits.map((u) => {
+          if (u.id === editingLuId) {
+            return {
+              ...u,
+              knowledgeUnit: {
+                id: selectedKu.id,
+                expression: selectedKu.expression || "",
+                reading: selectedKu.reading || "",
+                knowledgeType: selectedKu.knowledgeType,
+                proficiencyLevelId: selectedKu.proficiencyLevelId,
+                proficiencyLevel: profObj,
+                sourceType: selectedKu.sourceType,
+                isActive: true,
+              },
+              knowledgeMeaning: {
+                id: selectedMeaningId,
+                sortOrder: targetMeaning?.sortOrder ?? 1,
+                meaning: targetMeaning?.meaning || "Chưa có giải nghĩa",
+                japaneseMeaning: targetMeaning?.japaneseMeaning || undefined,
+                description: targetMeaning?.description || undefined,
+                alternativeMeaningCount: meaningsList.length,
+                alternativeMeanings: meaningsList,
+              },
+              startIndex: safeStartIndex,
+              endIndex: safeEndIndex,
+              startTokenIndex: safeStartIndex,
+              endTokenIndex: safeEndIndex,
+              tokenSurface: selectedKu.expression || selectedHighlightedText || u.tokenSurface,
+              expression: selectedKu.expression || u.expression,
+              reading: selectedKu.reading || u.reading,
+              meaningVi: targetMeaning?.meaning || u.meaningVi,
+              meaning: targetMeaning?.meaning || u.meaning,
+              jlptLevel: profCode,
+              type: selectedKu.knowledgeType || u.type,
+            };
+          }
+          return u;
+        });
+        setLearningUnits(nextLus);
+        onLearningUnitsChange?.(cue.id, nextLus);
       } else {
         // ── POST /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units ──
         let createdUnitId = `lu-${Date.now()}`;
-        if (videoId && cue.id) {
-          const res = await learningUnitApi.addSegmentLearningUnit(videoId, cue.id, {
+        if (videoId && targetSegmentId) {
+          const res = await learningUnitApi.addSegmentLearningUnit(videoId, targetSegmentId, {
             knowledgeMeaningId: selectedMeaningId,
             startTokenIndex: safeStartIndex,
             endTokenIndex: safeEndIndex,
           });
           if (res?.id) {
             createdUnitId = res.id;
-          } else if (typeof res === "string") {
-            createdUnitId = res;
+          } else if (res?.learningUnitId) {
+            createdUnitId = res.learningUnitId;
+          } else if (typeof res === "string" && res.trim()) {
+            createdUnitId = res.trim();
+          } else {
+            // Lấy lại UUID thật từ segment nếu endpoint POST trả về body rỗng
+            try {
+              const freshSeg = await videoApi.getVideoTranscriptSegment(videoId, targetSegmentId);
+              const matchedLu = (freshSeg?.learningUnits || []).find(
+                (lu: any) =>
+                  lu?.knowledgeMeaning?.id === selectedMeaningId &&
+                  (lu?.startTokenIndex ?? lu?.startIndex) === safeStartIndex
+              );
+              if (matchedLu?.id) {
+                createdUnitId = matchedLu.id;
+              }
+            } catch {
+              // Giữ fallback ID cục bộ nếu không tải lại được segment
+            }
           }
         }
 
@@ -1383,7 +1541,7 @@ export function CueWorkflowStepper({
           detectionMethod: "CuratorManual",
           isReviewed: true,
           isApproved: true,
-          tokenSurface: selectedKu.expression || "",
+          tokenSurface: selectedKu.expression || selectedHighlightedText || "",
           expression: selectedKu.expression || "",
           reading: selectedKu.reading || "",
           meaningVi: targetMeaning?.meaning || "",
@@ -1392,7 +1550,9 @@ export function CueWorkflowStepper({
           type: selectedKu.knowledgeType,
         };
 
-        setLearningUnits((prev) => [...prev, newUnit]);
+        const nextLus = [...learningUnits, newUnit];
+        setLearningUnits(nextLus);
+        onLearningUnitsChange?.(cue.id, nextLus);
       }
 
       setIsAddingLu(false);
@@ -1426,13 +1586,16 @@ export function CueWorkflowStepper({
     const unitToDelete = confirmDeleteLu;
     const luId = unitToDelete.id;
     const luExpr = getLuExpression(unitToDelete);
+    const targetSegmentId = cue.originalSegment?.id || cue.id;
 
     setDeletingLuId(luId);
     try {
-      if (videoId && cue.id && !luId.startsWith("lu-")) {
-        await learningUnitApi.removeSegmentLearningUnit(videoId, cue.id, luId);
+      if (videoId && targetSegmentId && luId && !luId.startsWith("lu-")) {
+        await learningUnitApi.removeSegmentLearningUnit(videoId, targetSegmentId, luId);
       }
-      setLearningUnits((prev) => prev.filter((u) => u.id !== luId));
+      const nextLus = learningUnits.filter((u) => u.id !== luId);
+      setLearningUnits(nextLus);
+      onLearningUnitsChange?.(cue.id, nextLus);
       if (editingLuId === luId) {
         setIsAddingLu(false);
         setEditingLuId(null);
@@ -1458,6 +1621,8 @@ export function CueWorkflowStepper({
     if (isInvalidStep1) {
       if (startTime >= endTime) {
         showTopToast("Thời điểm bắt đầu phải nhỏ hơn thời điểm kết thúc!", "error");
+      } else if (endTimeExceedsVideoError) {
+        showTopToast(endTimeExceedsVideoError, "error");
       } else if (cueOverlapError) {
         showTopToast(`Không cho phép lưu: ${cueOverlapError}`, "error");
       }
@@ -1503,7 +1668,7 @@ export function CueWorkflowStepper({
         bunsetsuList: finalBunsetsuList,
         transcriptItems: finalTranscriptItems,
         speakerId: isProcessing ? cue.speakerId : speakerId,
-        isLearningUnit: isProcessing ? cue.isLearningUnit : ((learningUnits && learningUnits.length > 0) || !!cue.isLearningUnit),
+        isLearningUnit: isProcessing ? cue.isLearningUnit : learningUnits.length > 0,
         isOovPinned: !!cue.isOovPinned,
         pinnedOovToken: cue.pinnedOovToken,
         isDriftFlagged: startTime >= endTime,
@@ -1513,6 +1678,7 @@ export function CueWorkflowStepper({
           : cue.originalSegment
             ? {
                 ...cue.originalSegment,
+                learningUnits,
                 transcriptSpeaker: selectedSpeaker
                   ? {
                       speakerLabel:
@@ -1689,10 +1855,10 @@ export function CueWorkflowStepper({
                     value={startTimeStr}
                     onChange={(e) => handleStartTimeChange(e.target.value)}
                     onBlur={handleBlurStart}
-                    placeholder="00:00"
+                    placeholder="00:00.00"
                     className="w-full px-3 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
                   />
-                  <span className="text-xs text-slate-400 font-mono shrink-0">xx:xx</span>
+                  <span className="text-xs text-slate-400 font-mono shrink-0">mm:ss.ms</span>
                 </div>
                 <button
                   type="button"
@@ -1704,13 +1870,24 @@ export function CueWorkflowStepper({
               </div>
 
               {/* End Time */}
-              <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-[#16202a] space-y-2">
+              <div
+                className={`p-3.5 rounded-xl border bg-slate-50/60 dark:bg-[#16202a] space-y-2 ${
+                  endTimeExceedsVideoError
+                    ? "border-red-500/80 dark:border-red-500/70"
+                    : "border-slate-200 dark:border-slate-700/80"
+                }`}
+              >
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
                     <span>Kết thúc (End)</span>
+                    {videoDurationSeconds && videoDurationSeconds > 0 ? (
+                      <span className="text-[10px] font-mono text-slate-400">
+                        (tối đa {formatSecondsToXX(videoDurationSeconds)})
+                      </span>
+                    ) : null}
                   </label>
-                  <span className="text-[11px] font-mono font-bold text-[#5B8267]">
+                  <span className={`text-[11px] font-mono font-bold ${endTimeExceedsVideoError ? "text-red-500" : "text-[#5B8267]"}`}>
                     {formatSecondsToXX(endTime)}
                   </span>
                 </div>
@@ -1720,10 +1897,14 @@ export function CueWorkflowStepper({
                     value={endTimeStr}
                     onChange={(e) => handleEndTimeChange(e.target.value)}
                     onBlur={handleBlurEnd}
-                    placeholder="00:00"
-                    className="w-full px-3 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                    placeholder="00:00.00"
+                    className={`w-full px-3 py-1.5 text-xs font-mono font-bold rounded-lg border bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none ${
+                      endTimeExceedsVideoError
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 dark:border-slate-700 focus:border-[#5B8267]"
+                    }`}
                   />
-                  <span className="text-xs text-slate-400 font-mono shrink-0">xx:xx</span>
+                  <span className="text-xs text-slate-400 font-mono shrink-0">mm:ss.ms</span>
                 </div>
                 <button
                   type="button"
@@ -1860,6 +2041,14 @@ export function CueWorkflowStepper({
               <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Thời điểm bắt đầu phải nhỏ hơn thời điểm kết thúc!</span>
+              </div>
+            )}
+
+            {/* Validation warning: End time exceeds video duration */}
+            {endTimeExceedsVideoError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
+                <span>{endTimeExceedsVideoError}</span>
               </div>
             )}
 
@@ -2360,7 +2549,7 @@ export function CueWorkflowStepper({
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                         <Highlighter className="w-3.5 h-3.5 text-[#5B8267]" />
-                        <span>Bôi đen văn bản bằng chuột theo ký tự ({japaneseText.length} ký tự)</span>
+                        <span>Bôi đen văn bản bằng chuột theo ký tự ({charArray.length} ký tự)</span>
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
                         {selectedCharEnd > selectedCharStart ? (
@@ -2379,9 +2568,7 @@ export function CueWorkflowStepper({
 
                     {/* Interactive Text Display with Mouse Character Highlighting */}
                     <div
-                      ref={textHighlightContainerRef}
-                      onMouseUp={handleMouseUpSelection}
-                      className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0f1720] border-2 border-[#5B8267]/30 hover:border-[#5B8267] transition-all cursor-text select-text relative"
+                      className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0f1720] border-2 border-[#5B8267]/30 hover:border-[#5B8267] transition-all cursor-text select-none relative"
                       title="Quét chuột (bôi đen) đoạn văn bản bạn muốn gán đơn vị học tập"
                     >
                       <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-400">
@@ -2397,8 +2584,13 @@ export function CueWorkflowStepper({
                       </div>
 
                       {/* Character by character rendering with interactive click & drag */}
-                      <div className="font-japanese text-xl sm:text-2xl font-bold tracking-wider leading-relaxed flex items-center flex-wrap gap-y-1 select-none">
-                        {Array.from(japaneseText || "").map((char, cIdx) => {
+                      <div
+                        ref={textHighlightContainerRef}
+                        onMouseMove={handleContainerMouseMove}
+                        onMouseUp={handleContainerMouseUp}
+                        className="font-japanese text-xl sm:text-2xl font-bold tracking-wider leading-relaxed flex items-center flex-wrap gap-y-1 select-none"
+                      >
+                        {charArray.map((char, cIdx) => {
                           const isHighlighted = selectedCharEnd > selectedCharStart && cIdx >= selectedCharStart && cIdx < selectedCharEnd;
                           const isStartChar = selectedCharEnd > selectedCharStart && cIdx === selectedCharStart;
                           const isEndChar = selectedCharEnd > selectedCharStart && cIdx === selectedCharEnd - 1;
@@ -2406,6 +2598,7 @@ export function CueWorkflowStepper({
                           return (
                             <span
                               key={cIdx}
+                              data-char-idx={cIdx}
                               onMouseDown={() => handleCharMouseDown(cIdx)}
                               onMouseEnter={() => handleCharMouseEnter(cIdx)}
                               onMouseUp={() => handleCharMouseUp(cIdx)}
@@ -2619,32 +2812,60 @@ export function CueWorkflowStepper({
                               </p>
                             </div>
                           ) : (
-                            displayKuList.map((ku) => (
-                              <button
-                                key={ku.id}
-                                type="button"
-                                onClick={() => handleSelectKu(ku)}
-                                className="w-full text-left p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 hover:border-[#5B8267]/50 hover:bg-[#5B8267]/5 transition-all flex items-center justify-between gap-2 cursor-pointer group"
-                              >
-                                <div className="space-y-0.5 min-w-0">
-                                  <div className="flex items-baseline gap-2">
-                                    <span className="font-japanese font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#5B8267]">
-                                      {ku.expression}
-                                    </span>
-                                    {ku.reading && ku.reading !== ku.expression && (
-                                      <span className="font-japanese text-xs text-slate-500 dark:text-slate-400">
-                                        【{ku.reading}】
+                            displayKuList.map((ku) => {
+                              const dupUnit = findDuplicateLearningUnit(ku.id, ku.expression);
+                              const isDuplicate = Boolean(dupUnit);
+                              return (
+                                <button
+                                  key={ku.id}
+                                  type="button"
+                                  onClick={() => {
+                                    if (isDuplicate) {
+                                      setAddLuError(
+                                        `Đã có từ「${ku.expression || "này"}」trong phân đoạn này rồi, không thể thêm vào.`
+                                      );
+                                      return;
+                                    }
+                                    setAddLuError(null);
+                                    handleSelectKu(ku);
+                                  }}
+                                  className={`w-full text-left p-2.5 rounded-lg border transition-all flex items-center justify-between gap-2 group ${
+                                    isDuplicate
+                                      ? "border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 opacity-75 cursor-not-allowed"
+                                      : "border-slate-100 dark:border-slate-800 hover:border-[#5B8267]/50 hover:bg-[#5B8267]/5 cursor-pointer"
+                                  }`}
+                                >
+                                  <div className="space-y-0.5 min-w-0">
+                                    <div className="flex items-baseline gap-2">
+                                      <span
+                                        className={`font-japanese font-bold text-sm ${
+                                          isDuplicate
+                                            ? "text-rose-700 dark:text-rose-300"
+                                            : "text-slate-900 dark:text-white group-hover:text-[#5B8267]"
+                                        }`}
+                                      >
+                                        {ku.expression}
+                                      </span>
+                                      {ku.reading && ku.reading !== ku.expression && (
+                                        <span className="font-japanese text-xs text-slate-500 dark:text-slate-400">
+                                          【{ku.reading}】
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {isDuplicate && (
+                                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                                        Đã có
                                       </span>
                                     )}
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
+                                      {ku.knowledgeType}
+                                    </span>
                                   </div>
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
-                                    {ku.knowledgeType}
-                                  </span>
-                                </div>
-                              </button>
-                            ))
+                                </button>
+                              );
+                            })
                           )}
                         </div>
                       </div>
@@ -2733,9 +2954,9 @@ export function CueWorkflowStepper({
                   )}
 
                   {/* Error display */}
-                  {addLuError && (
+                  {(duplicateLuError || addLuError) && (
                     <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400">
-                      ⚠️ {addLuError}
+                      ⚠️ {duplicateLuError || addLuError}
                     </div>
                   )}
 
@@ -2755,6 +2976,7 @@ export function CueWorkflowStepper({
                         setSelectedCharEnd(0);
                         setSelectedStartIndex(0);
                         setSelectedEndIndex(0);
+                        setAddLuError(null);
                       }}
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                     >
@@ -2763,7 +2985,8 @@ export function CueWorkflowStepper({
                     <button
                       type="button"
                       onClick={handleSaveLearningUnit}
-                      disabled={!selectedKu || !selectedMeaningId || isSubmittingLu}
+                      disabled={!selectedKu || !selectedMeaningId || isSubmittingLu || Boolean(duplicateLuError)}
+                      title={duplicateLuError || undefined}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer"
                     >
                       {isSubmittingLu ? (

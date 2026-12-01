@@ -42,11 +42,12 @@ export function timeSpanToSeconds(timeSpan: string): number {
  */
 export function formatTimeSpanDisplay(timeSpan: string): string {
   if (!timeSpan) return "00:00.00";
-  const totalSeconds = timeSpanToSeconds(timeSpan);
-  const mins = Math.floor(totalSeconds / 60);
-  const secs = Math.floor(totalSeconds % 60);
-  const ms = Math.floor((totalSeconds % 1) * 100);
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(ms).padStart(2, "0")}`;
+  const totalSeconds = Math.max(0, timeSpanToSeconds(timeSpan));
+  const totalCentiseconds = Math.round(totalSeconds * 100);
+  const mins = Math.floor(totalCentiseconds / 6000);
+  const secs = Math.floor((totalCentiseconds % 6000) / 100);
+  const cs = totalCentiseconds % 100;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
 // ============================================================================

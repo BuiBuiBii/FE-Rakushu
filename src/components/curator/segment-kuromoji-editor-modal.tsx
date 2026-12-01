@@ -226,6 +226,18 @@ export function SegmentKuromojiEditorModal({
   // ── Learning Unit Add/Remove ───────────────────────────────────────────────
   const handleAddCustomLearningUnit = () => {
     if (!newWord.trim() || !newMeaning.trim()) return;
+    const normWord = newWord.trim().toLowerCase();
+    const isDuplicate = learningUnits.some((u) => {
+      const expr = (u.knowledgeUnit?.expression || u.expression || u.tokenSurface || "")
+        .trim()
+        .toLowerCase();
+      return expr === normWord;
+    });
+    if (isDuplicate) {
+      setSaveError(`Đã có từ「${newWord.trim()}」trong phân đoạn này rồi, không thể thêm vào.`);
+      return;
+    }
+    setSaveError(null);
     const newLu: TranscriptLearningUnit = {
       id: `lu-custom-${Date.now()}`,
       tokenSurface: newWord.trim(),

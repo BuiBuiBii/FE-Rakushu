@@ -49,11 +49,12 @@ export function secondsToTimeSpan(totalSeconds: number): string {
  */
 export function formatDisplayTime(timeSpan: string | null | undefined): string {
   if (!timeSpan) return "--:--.--";
-  const sec = timeSpanToSeconds(timeSpan);
-  const mins = Math.floor(sec / 60);
-  const secs = Math.floor(sec % 60);
-  const ms = Math.floor((sec % 1) * 100);
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(ms).padStart(2, "0")}`;
+  const sec = Math.max(0, timeSpanToSeconds(timeSpan));
+  const totalCentiseconds = Math.round(sec * 100);
+  const mins = Math.floor(totalCentiseconds / 6000);
+  const secs = Math.floor((totalCentiseconds % 6000) / 100);
+  const cs = totalCentiseconds % 100;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
 /**
@@ -207,9 +208,23 @@ export async function tokenizeJapaneseSegment(
     }
 
     const data = await res.json();
+    const cleanItems: TranscriptItem[] = (Array.isArray(data.items) ? data.items : [])
+      .filter((it: TranscriptItem) => Boolean((it.surface || it.text || "").trim()))
+      .map((it: TranscriptItem, idx: number) => {
+        const txt = (it.surface || it.text || "").trim();
+        return {
+          ...it,
+          surface: txt,
+          text: txt,
+          sequence: idx + 1,
+        };
+      });
+    const cleanTokens: TranscriptToken[] = (Array.isArray(data.tokens) ? data.tokens : []).filter(
+      (t: TranscriptToken) => Boolean((t.surface || "").trim())
+    );
     return {
-      tokens: data.tokens,
-      items: data.items,
+      tokens: cleanTokens,
+      items: cleanItems,
       bunsetsus: data.bunsetsus,
       suggestedLearningUnits: data.suggestedLearningUnits,
       timestampValidation: data.timestampValidation,
@@ -229,7 +244,8 @@ function fallbackClientSideTokenize(
   segmentEndTime: string
 ): TokenizeSegmentResult {
   // Regex tách từ đơn giản
-  const wordMatches = text.match(/[\u4e00-\u9faf]+|[\u3040-\u309f]+|[\u30a0-\u30ff]+|[0-9]+|[^\s\w]/g) || [text];
+  const rawMatches = text.match(/[\u4e00-\u9faf]+|[\u3040-\u309f]+|[\u30a0-\u30ff]+|[0-9]+|[^\s\w]/g) || [text.trim()];
+  const wordMatches = rawMatches.map((w) => w.trim()).filter(Boolean);
 
   const segStartSec = timeSpanToSeconds(segmentStartTime);
   const segEndSec = Math.max(segStartSec, timeSpanToSeconds(segmentEndTime));
@@ -298,6 +314,7 @@ function fallbackClientSideTokenize(
       sequence: idx + 1,
       type: isPunct ? "punctuation" : "pronunciation",
       surface: word,
+      text: word,
       confidence: 0.95,
       startTime: startStr,
       endTime: endStr,

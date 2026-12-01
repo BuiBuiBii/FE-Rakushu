@@ -66,7 +66,7 @@ import { VideoDescriptionCard } from "@/components/video/video-description-card"
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-/** Chuẩn hóa danh sách item gửi PUT, bảo đảm mốc thời gian đơn điệu và EndTime >= StartTime */
+/** Chuẩn hóa danh sách item gửi PUT/POST, lọc bỏ item rỗng/khoảng trắng và bảo đảm mốc thời gian đơn điệu, EndTime >= StartTime */
 function buildClampedTranscriptItemDtos(
   rawItems: TranscriptItem[] | undefined,
   segmentStartSec: number,
@@ -76,7 +76,12 @@ function buildClampedTranscriptItemDtos(
   const segEnd = Math.max(segStart, segmentEndSec);
   let prevEndSec = segStart;
 
-  return (rawItems || []).map((it, idx, arr) => {
+  const validItems = (rawItems || []).filter((it) =>
+    Boolean((it.surface || it.text || "").trim())
+  );
+
+  return validItems.map((it, idx, arr) => {
+    const cleanText = (it.surface || it.text || "").trim();
     const rawStart = it.startTime ? timeSpanToSeconds(it.startTime) : prevEndSec;
     const rawEnd = it.endTime ? timeSpanToSeconds(it.endTime) : rawStart;
     const clampedStart = Math.max(segStart, Math.min(segEnd, Math.max(prevEndSec, rawStart)));
@@ -87,11 +92,13 @@ function buildClampedTranscriptItemDtos(
     prevEndSec = clampedEnd;
 
     return {
-      text: it.surface || it.text || "",
+      text: cleanText,
       type:
         it.type?.toLowerCase() === "punctuation" ||
-        it.surface === "。" ||
-        it.surface === "、"
+        cleanText === "。" ||
+        cleanText === "、" ||
+        cleanText === "？" ||
+        cleanText === "！"
           ? "Punctuation"
           : "Pronunciation",
       startTime: secondsToTimeSpan(clampedStart),
@@ -100,7 +107,7 @@ function buildClampedTranscriptItemDtos(
         typeof it.confidence === "number"
           ? Math.min(1.0, Math.max(0.0, it.confidence))
           : 1.0,
-      sequence: it.sequence ?? idx + 1,
+      sequence: idx + 1,
     };
   });
 }
@@ -2833,21 +2840,27 @@ function CuratorStudioWorkspaceContent() {
 
     let resolvedSpeakerId = candidateSpeakerIds[0] || rawChosenId || "00000000-0000-0000-0000-000000000000";
 
-    // 2. Chuyển đổi transcriptItems sang CreateTranscriptItemDto (Bắt buộc sequence 1-indexed: 1, 2, 3...)
-    const itemsPayload: CreateTranscriptItemDto[] = (newSegmentData.transcriptItems || []).map((it, idx, arr) => ({
-      text: it.surface || it.text || "",
-      type:
-        it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、"
-          ? "Punctuation"
-          : "Pronunciation",
-      startTime: it.startTime || newSegmentData.startTime,
-      endTime: idx === arr.length - 1 ? newSegmentData.endTime : (it.endTime || newSegmentData.endTime),
-      confidence:
-        typeof it.confidence === "number"
-          ? Math.min(1.0, Math.max(0.0, it.confidence))
-          : 1.0,
-      sequence: idx + 1,
-    }));
+    // 2. Chuyển đổi transcriptItems sang CreateTranscriptItemDto (lọc bỏ item khoảng trắng/rỗng, sequence 1-indexed)
+    const clampedItemsPayload = buildClampedTranscriptItemDtos(
+      newSegmentData.transcriptItems,
+      startTime,
+      endTime
+    );
+    const itemsPayload: CreateTranscriptItemDto[] =
+      clampedItemsPayload.length > 0
+        ? clampedItemsPayload
+        : newSegmentData.text.trim()
+          ? [
+              {
+                text: newSegmentData.text.trim(),
+                type: "Pronunciation",
+                startTime: newSegmentData.startTime,
+                endTime: newSegmentData.endTime,
+                confidence: 1.0,
+                sequence: 1,
+              },
+            ]
+          : [];
 
     const sequenceNum =
       newSegmentData.sequence && newSegmentData.sequence > 0
@@ -4025,10 +4038,41 @@ function CuratorStudioWorkspaceContent() {
                 allCues={cues}
                 characters={characters}
                 currentVideoTime={currentTime}
+                videoDurationSeconds={duration > 0 ? duration : (video?.durationSeconds || 0)}
                 isProcessing={video?.status === "processing"}
                 videoStatus={video?.status}
                 onSeekTo={seekTo}
                 onSaveCue={handleSaveStepEditCue}
+                onLearningUnitsChange={(targetCueId, nextLus) => {
+                  const updateCueLus = (c: SubtitleCue): SubtitleCue =>
+                    c.id === targetCueId
+                      ? {
+                          ...c,
+                          learningUnits: nextLus,
+                          isLearningUnit: nextLus.length > 0,
+                          originalSegment: c.originalSegment
+                            ? {
+                                ...c.originalSegment,
+                                learningUnits: nextLus,
+                              }
+                            : undefined,
+                        }
+                      : c;
+
+                  setCues((prev) => {
+                    const nextCues = prev.map(updateCueLus);
+                    if (typeof window !== "undefined" && videoId) {
+                      try {
+                        localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(nextCues));
+                      } catch (_) { }
+                    }
+                    return nextCues;
+                  });
+                  setStepEditingCue((prev) => (prev ? updateCueLus(prev) : prev));
+                  setVideo((prev) =>
+                    prev ? { ...prev, cues: prev.cues.map(updateCueLus) } : prev
+                  );
+                }}
                 onCancel={() => setActiveStudioTab("list")}
                 onOpenAddCharacterModal={() => handleOpenCharManagementModal()}
                 onViewLearningUnitDetail={(cue, lu) =>
@@ -4116,13 +4160,25 @@ function CuratorStudioWorkspaceContent() {
           insertAfterId={createInsertAfterId}
           insertAfterSequence={createInsertAfterSequence}
           existingCues={cues}
+          videoDurationSeconds={duration > 0 ? duration : (video?.durationSeconds || 0)}
           videoStatus={video?.status}
           onOpenAssignSpeaker={() => handleOpenCharManagementModal()}
-          defaultStartTime={
-            createInsertAfterId
-              ? secondsToTimeSpan(cues.find((c) => c.id === createInsertAfterId)?.endTime ?? 0)
-              : undefined
-          }
+          defaultStartTime={(() => {
+            const refCue = createInsertAfterId
+              ? cues.find((c) => c.id === createInsertAfterId)
+              : cues[cues.length - 1];
+            const startSec = refCue ? (Math.round(refCue.endTime * 100) + 1) / 100 : 0;
+            return secondsToTimeSpan(startSec);
+          })()}
+          defaultEndTime={(() => {
+            const refCue = createInsertAfterId
+              ? cues.find((c) => c.id === createInsertAfterId)
+              : cues[cues.length - 1];
+            const startSec = refCue ? (Math.round(refCue.endTime * 100) + 1) / 100 : 0;
+            const maxDur = duration > 0 ? duration : (video?.durationSeconds || 0);
+            const endSec = maxDur > 0 && startSec < maxDur ? Math.min(startSec + 3, maxDur) : startSec + 3;
+            return secondsToTimeSpan(endSec);
+          })()}
         />
       )}
 
