@@ -132,6 +132,10 @@ export default function CuratorVideosPage() {
     id: string;
     title: string;
   } | null>(null);
+  const [archiveConfirmTarget, setArchiveConfirmTarget] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -657,6 +661,92 @@ export default function CuratorVideosPage() {
         );
       })(), document.body)}
 
+      {archiveConfirmTarget && isMounted && createPortal((() => {
+        const targetReq = requests.find((r) => r.id === archiveConfirmTarget.id);
+        const categoryLabel = targetReq?.videos?.[0]?.category || "Tuyển chọn";
+        const durationSeconds = targetReq?.videos?.reduce((acc, v) => acc + (v.durationSeconds || 0), 0) || 0;
+        const durationText = durationSeconds > 0 ? ` • ~${Math.round(durationSeconds / 60)} phút` : "";
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+          >
+            {/* Full-screen backdrop tràn viền 100% viewport */}
+            <div
+              onClick={() => {
+                if (actionLoadingId !== archiveConfirmTarget.id) {
+                  setArchiveConfirmTarget(null);
+                }
+              }}
+              className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+            />
+
+            <div
+              className="relative z-10 w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+                  <Archive className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Xác nhận xóa mềm video?
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Video này sẽ được chuyển vào trạng thái <strong>Lưu trữ (Đã xóa mềm)</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
+                <div className="font-bold text-sm text-slate-900 dark:text-white line-clamp-2">
+                  {archiveConfirmTarget.title}
+                </div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  {categoryLabel}{durationText}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setArchiveConfirmTarget(null)}
+                  disabled={actionLoadingId === archiveConfirmTarget.id}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const target = archiveConfirmTarget;
+                    setArchiveConfirmTarget(null);
+                    await handleReviewStatus(target.id, target.title, "Archived");
+                  }}
+                  disabled={actionLoadingId === archiveConfirmTarget.id}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+                >
+                  {actionLoadingId === archiveConfirmTarget.id ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang xử lý...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Archive className="w-3.5 h-3.5" />
+                      <span>Xác nhận xóa mềm</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })(), document.body)}
+
       {/* ── Breadcrumb Navigation & Primary Action ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <nav
@@ -1017,11 +1107,7 @@ export default function CuratorVideosPage() {
                                 {req.isCuratorUpload && (
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      if (window.confirm(`Bạn có chắc chắn muốn xóa mềm (lưu trữ) video「${req.title}」?`)) {
-                                        handleReviewStatus(req.id, req.title, "Archived");
-                                      }
-                                    }}
+                                    onClick={() => setArchiveConfirmTarget({ id: req.id, title: req.title })}
                                     disabled={actionLoadingId === req.id}
                                     className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-transparent hover:border-rose-400/30 cursor-pointer"
                                     title="Xóa mềm (Lưu trữ video này)"
@@ -1305,11 +1391,7 @@ export default function CuratorVideosPage() {
                           {req.isCuratorUpload && (
                             <button
                               type="button"
-                              onClick={() => {
-                                if (window.confirm(`Bạn có chắc chắn muốn xóa mềm (lưu trữ) video「${req.title}」?`)) {
-                                  handleReviewStatus(req.id, req.title, "Archived");
-                                }
-                              }}
+                              onClick={() => setArchiveConfirmTarget({ id: req.id, title: req.title })}
                               disabled={actionLoadingId === req.id}
                               className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
                               title="Xóa mềm (Lưu trữ video này)"

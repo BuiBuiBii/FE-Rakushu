@@ -26,7 +26,7 @@ import {
   timeSpanToSeconds,
   redistributeTimestampsEvenly,
 } from "@/services/kuromoji-service";
-import { SubtitleCue } from "@/components/curator/video/types";
+import { SubtitleCue, CharacterSpeaker } from "@/components/curator/video/types";
 
 export interface SplitSegmentPart {
   text: string;
@@ -51,8 +51,10 @@ interface SplitSegmentModalProps {
   isOpen: boolean;
   cue: SubtitleCue;
   cueSequence: number;
+  characters?: CharacterSpeaker[];
   onClose: () => void;
   onConfirmSplit: (splitData: SplitSegmentData) => Promise<void>;
+  onOpenAssignSpeaker?: () => void;
   isProcessing?: boolean;
   videoStatus?: string;
 }
@@ -321,14 +323,53 @@ export function SplitSegmentModal({
   isOpen,
   cue,
   cueSequence,
+  characters = [],
   onClose,
   onConfirmSplit,
+  onOpenAssignSpeaker,
   isProcessing = false,
   videoStatus,
 }: SplitSegmentModalProps) {
   const canShowVietnameseSubtitle = videoStatus
     ? videoStatus === "reviewing" || videoStatus === "approved"
     : !isProcessing;
+
+  const isMissingCharacterRole = useMemo(() => {
+    const rawSpeakerLabel = cue.originalSegment?.transcriptSpeaker?.speakerLabel;
+    const rawSpeakerId = cue.originalSegment?.transcriptSpeaker?.id;
+    const rawSpeakerSpkId =
+      (cue.originalSegment as any)?.speakerId ||
+      (cue.originalSegment?.transcriptSpeaker as any)?.speakerId;
+
+    const matchedChar =
+      characters.find((ch) => ch.id === cue.speakerId) ||
+      characters.find((ch) => (ch as any).label && (ch as any).label === cue.speakerId) ||
+      characters.find((ch) => (ch as any).speakerId && (ch as any).speakerId === cue.speakerId) ||
+      characters.find((ch) => rawSpeakerLabel && (ch.id === rawSpeakerLabel || (ch as any).label === rawSpeakerLabel)) ||
+      characters.find((ch) => rawSpeakerId && (ch.id === rawSpeakerId || (ch as any).label === rawSpeakerId)) ||
+      characters.find((ch) => rawSpeakerSpkId && ((ch as any).speakerId === rawSpeakerSpkId || ch.id === rawSpeakerSpkId));
+
+    const effectiveName = (
+      matchedChar?.name ||
+      cue.speakerName ||
+      cue.originalSegment?.transcriptSpeaker?.name ||
+      ""
+    )
+      .trim()
+      .toLowerCase();
+
+    if (
+      !effectiveName ||
+      effectiveName === "chưa gán vai" ||
+      effectiveName === "chưa gán" ||
+      effectiveName === "unassigned" ||
+      effectiveName.startsWith("spk_")
+    ) {
+      return true;
+    }
+
+    return false;
+  }, [cue, characters]);
   const [hasMounted, setHasMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -337,9 +378,9 @@ export function SplitSegmentModal({
 
   const rawText = cue.japaneseText || "";
   const rawMeaning = cue.vietnameseMeaning || "";
-  const cueStartSec = cue.startTime;
-  const cueEndSec = cue.endTime;
-  const totalDuration = Math.max(0.2, cueEndSec - cueStartSec);
+  const cueStartSec = Math.max(0, cue.startTime);
+  const cueEndSec = Math.max(cueStartSec, cue.endTime);
+  const totalDuration = Math.max(0, cueEndSec - cueStartSec);
 
   // Danh sách items hiện tại của cue
   const originalItems: TranscriptItem[] = useMemo(() => {
@@ -350,20 +391,22 @@ export function SplitSegmentModal({
     );
   }, [cue]);
 
-  // Phân rã token breakpoints
+  // Phân rã token breakpoints (bảo đảm mốc thời gian đơn điệu trong [cueStartSec, cueEndSec])
   const tokenBreakpoints = useMemo(() => {
     if (originalItems.length > 0) {
       let cumulativeText = "";
+      let cursorSec = cueStartSec;
       return originalItems.map((item, idx) => {
         const charStartIndex = cumulativeText.length;
         cumulativeText += item.surface || item.text || "";
         const charEndIndex = cumulativeText.length;
-        const itemEndSec = item.endTime
-          ? timeSpanToSeconds(item.endTime)
-          : cueStartSec + ((idx + 1) / originalItems.length) * totalDuration;
-        const itemStartSec = item.startTime
-          ? timeSpanToSeconds(item.startTime)
-          : cueStartSec + (idx / originalItems.length) * totalDuration;
+        const fallbackStart = cueStartSec + (idx / originalItems.length) * totalDuration;
+        const fallbackEnd = cueStartSec + ((idx + 1) / originalItems.length) * totalDuration;
+        const rawStart = item.startTime ? timeSpanToSeconds(item.startTime) : fallbackStart;
+        const rawEnd = item.endTime ? timeSpanToSeconds(item.endTime) : fallbackEnd;
+        const itemStartSec = Math.max(cueStartSec, Math.min(cueEndSec, Math.max(cursorSec, rawStart)));
+        const itemEndSec = Math.max(itemStartSec, Math.min(cueEndSec, rawEnd));
+        cursorSec = itemEndSec;
 
         return {
           index: idx,
@@ -799,6 +842,10 @@ export function SplitSegmentModal({
 
   // Kiểm tra tính hợp lệ tổng thể để xác nhận tách
   const validationError = useMemo<string | null>(() => {
+    if (isMissingCharacterRole) {
+      return "Hãy phân vai nhân vật trước khi tách phân đoạn.";
+    }
+
     if (segments.length < 2) {
       return "Cần ít nhất 2 phân đoạn để thực hiện tách.";
     }
@@ -818,7 +865,7 @@ export function SplitSegmentModal({
     }
 
     return null;
-  }, [segments, segmentDetails, unassignedCount]);
+  }, [isMissingCharacterRole, segments, segmentDetails, unassignedCount]);
 
   // Xác nhận tách phân đoạn
   const handleConfirm = async () => {
@@ -831,8 +878,38 @@ export function SplitSegmentModal({
       setIsSubmitting(true);
       setErrorMessage(null);
 
-      // Sắp xếp các phân đoạn theo thứ tự xuất hiện trong câu
-      const sortedDetails = [...segmentDetails].sort((a, b) => a.startChar - b.startChar);
+      // Sắp xếp các phân đoạn theo thứ tự xuất hiện trong câu và chuẩn hóa mốc thời gian luôn có startTime < endTime
+      const rawSorted = [...segmentDetails].sort((a, b) => a.startChar - b.startChar);
+      const minPartDur = 0.05;
+      const normalizedRanges = rawSorted.map((part) => ({
+        start: Math.max(cueStartSec, part.startTimeSec),
+        end: Math.max(cueStartSec, part.endTimeSec),
+      }));
+
+      for (let i = 0; i < normalizedRanges.length; i++) {
+        if (i > 0 && normalizedRanges[i].start < normalizedRanges[i - 1].end) {
+          normalizedRanges[i].start = normalizedRanges[i - 1].end;
+        }
+        if (normalizedRanges[i].end < normalizedRanges[i].start) {
+          normalizedRanges[i].end = normalizedRanges[i].start;
+        }
+        const dur = normalizedRanges[i].end - normalizedRanges[i].start;
+        if (dur < minPartDur) {
+          const need = minPartDur - dur;
+          if (i > 0 && normalizedRanges[i - 1].end - normalizedRanges[i - 1].start >= minPartDur + need) {
+            normalizedRanges[i - 1].end -= need;
+            normalizedRanges[i].start -= need;
+          } else {
+            normalizedRanges[i].end = normalizedRanges[i].start + minPartDur;
+          }
+        }
+      }
+
+      const sortedDetails = rawSorted.map((part, idx) => ({
+        ...part,
+        startTimeSec: normalizedRanges[idx].start,
+        endTimeSec: normalizedRanges[idx].end,
+      }));
 
       // Phân rã Kuromoji song song cho tất cả các phân đoạn
       const tokenizedParts = await Promise.all(
@@ -963,6 +1040,27 @@ export function SplitSegmentModal({
 
         {/* ── Modal Body (Scrollable) ── */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
+          {/* Cảnh báo bắt buộc phân vai nhân vật trước khi tách */}
+          {isMissingCharacterRole && (
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/70 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                <span className="font-semibold">
+                  Hãy phân vai nhân vật trước khi tách phân đoạn.
+                </span>
+              </div>
+              {onOpenAssignSpeaker && (
+                <button
+                  type="button"
+                  onClick={onOpenAssignSpeaker}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] transition-colors shrink-0 cursor-pointer"
+                >
+                  Phân vai ngay
+                </button>
+              )}
+            </div>
+          )}
+
           {/* ── Segment Selector Toolbar ── */}
           <div className="p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-[#121922] space-y-2.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1325,11 +1423,16 @@ export function SplitSegmentModal({
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={isSubmitting || Boolean(validationError)}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer ${
-              isSubmitting || Boolean(validationError)
+            disabled={isSubmitting || isMissingCharacterRole || Boolean(validationError)}
+            title={
+              isMissingCharacterRole
+                ? "Hãy phân vai nhân vật trước khi tách phân đoạn"
+                : validationError || undefined
+            }
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition-all ${
+              isSubmitting || isMissingCharacterRole || Boolean(validationError)
                 ? "bg-slate-300 dark:bg-slate-700 text-slate-500 cursor-not-allowed opacity-60"
-                : "bg-[#5B8267] hover:bg-[#476852] text-white active:scale-98"
+                : "bg-[#5B8267] hover:bg-[#476852] text-white active:scale-98 cursor-pointer"
             }`}
           >
             {isSubmitting ? (

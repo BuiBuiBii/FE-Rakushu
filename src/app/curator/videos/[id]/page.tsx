@@ -96,7 +96,10 @@ function buildClampedTranscriptItemDtos(
           : "Pronunciation",
       startTime: secondsToTimeSpan(clampedStart),
       endTime: secondsToTimeSpan(clampedEnd),
-      confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
+      confidence:
+        typeof it.confidence === "number"
+          ? Math.min(1.0, Math.max(0.0, it.confidence))
+          : 1.0,
       sequence: it.sequence ?? idx + 1,
     };
   });
@@ -1931,74 +1934,6 @@ function CuratorStudioWorkspaceContent() {
 
     const effectiveSpeakerId = candidateSpeakerIds[0] || rawSpeakerId || "00000000-0000-0000-0000-000000000000";
 
-    // Chuẩn hóa và dàn đều mốc thời gian cho toàn bộ item trong từng segment con,
-    // đảm bảo tuyệt đối không xảy ra lỗi StartTime >= EndTime hoặc EndTime < StartTime
-    const buildSanitizedItemDtos = (
-      rawItems: TranscriptItem[],
-      fallbackText: string,
-      segStartTime: string,
-      segEndTime: string
-    ): CreateTranscriptItemDto[] => {
-      const segStartSec = timeSpanToSeconds(segStartTime);
-      const segEndSec = timeSpanToSeconds(segEndTime);
-      const totalDur = Math.max(0.1, segEndSec - segStartSec);
-
-      let itemsToUse = (rawItems || []).filter((it) => Boolean(it.surface || it.text));
-      if (itemsToUse.length === 0) {
-        itemsToUse = [
-          {
-            id: `item-${Date.now()}`,
-            sequence: 1,
-            type: "Pronunciation",
-            surface: fallbackText,
-            confidence: 1.0,
-            startTime: segStartTime,
-            endTime: segEndTime,
-          },
-        ];
-      }
-
-      const totalChars =
-        itemsToUse.reduce((acc, it) => {
-          const isPunct =
-            it.type?.toLowerCase() === "punctuation" ||
-            it.surface === "。" ||
-            it.surface === "、" ||
-            it.surface === "？" ||
-            it.surface === "！";
-          return acc + (isPunct ? 0.3 : Math.max(1, (it.surface || it.text || "").length));
-        }, 0) || 1;
-
-      let currentOffset = segStartSec;
-      return itemsToUse.map((it, idx) => {
-        const isPunct =
-          it.type?.toLowerCase() === "punctuation" ||
-          it.surface === "。" ||
-          it.surface === "、" ||
-          it.surface === "？" ||
-          it.surface === "！" ||
-          it.surface === "." ||
-          it.surface === ",";
-        const weight = isPunct ? 0.3 : Math.max(1, (it.surface || it.text || "").length);
-        const itemDur = (weight / totalChars) * totalDur;
-        const itemStart = currentOffset;
-        let itemEnd = idx === itemsToUse.length - 1 ? segEndSec : currentOffset + itemDur;
-        if (itemEnd <= itemStart) {
-          itemEnd = itemStart + 0.05;
-        }
-        currentOffset = itemEnd;
-
-        return {
-          text: it.surface || it.text || fallbackText || "言葉",
-          type: isPunct ? "Punctuation" : "Pronunciation",
-          startTime: secondsToTimeSpan(itemStart),
-          endTime: secondsToTimeSpan(itemEnd),
-          confidence: typeof it.confidence === "number" ? Math.min(1.0, Math.max(0.0, it.confidence)) : 1.0,
-          sequence: idx + 1,
-        };
-      });
-    };
-
     const partsToCreate =
       splitData.parts && splitData.parts.length >= 2
         ? splitData.parts
@@ -2021,11 +1956,31 @@ function CuratorStudioWorkspaceContent() {
       // 1. Tạo N Segment con lần lượt theo thứ tự sequence
       for (let pIdx = 0; pIdx < partsToCreate.length; pIdx++) {
         const part = partsToCreate[pIdx];
-        const itemsDto = buildSanitizedItemDtos(
-          part.transcriptItems,
-          part.text,
-          part.startTime,
-          part.endTime
+        const partStartSec = Math.max(0, timeSpanToSeconds(part.startTime));
+        const rawEndSec = timeSpanToSeconds(part.endTime);
+        const partEndSec = rawEndSec > partStartSec ? rawEndSec : partStartSec + 0.05;
+        const safeStartTime = secondsToTimeSpan(partStartSec);
+        const safeEndTime = secondsToTimeSpan(partEndSec);
+
+        const rawPartItems: TranscriptItem[] =
+          part.transcriptItems && part.transcriptItems.length > 0
+            ? part.transcriptItems
+            : [
+                {
+                  id: `item-${Date.now()}-${pIdx}`,
+                  sequence: 1,
+                  type: "Pronunciation",
+                  surface: part.text || "言葉",
+                  confidence: 1.0,
+                  startTime: safeStartTime,
+                  endTime: safeEndTime,
+                },
+              ];
+
+        const itemsDto = buildClampedTranscriptItemDtos(
+          rawPartItems,
+          partStartSec,
+          partEndSec
         );
 
         let createdSeg: TranscriptSegmentDetailDto | null = null;
@@ -2034,8 +1989,8 @@ function CuratorStudioWorkspaceContent() {
             const payload: CreateTranscriptSegmentRequest = {
               speakerId: spkId,
               text: part.text,
-              startTime: part.startTime,
-              endTime: part.endTime,
+              startTime: safeStartTime,
+              endTime: safeEndTime,
               subtitle: part.subtitleText
                 ? { text: part.subtitleText, languageCode: "VN" }
                 : null,
@@ -2549,6 +2504,63 @@ function CuratorStudioWorkspaceContent() {
     return !isAssignedValid && !hasRawSegValidName;
   };
 
+  // Tự động mở popup Phân vai khi transcript đã có phân đoạn nhưng chưa gán nhân vật
+  const hasAutoOpenedSpeakerModalRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isMounted || loading || loadError || !video) return;
+    if (hasAutoOpenedSpeakerModalRef.current === videoId) return;
+
+    const isUnavailableStatus =
+      video.status === "draft" ||
+      video.status === "importing" ||
+      video.status === "moderating" ||
+      video.status === "archived" ||
+      video.status === "rejected" ||
+      (video.status === "pending" && cues.length === 0) ||
+      (video.status === "processing" && Boolean(video.isTranscriptReviewed));
+
+    if (isUnavailableStatus) {
+      hasAutoOpenedSpeakerModalRef.current = videoId;
+      return;
+    }
+
+    if (cues.length === 0) {
+      hasAutoOpenedSpeakerModalRef.current = videoId;
+      return;
+    }
+
+    hasAutoOpenedSpeakerModalRef.current = videoId;
+
+    if (stepParam === "speaker" || tabParam === "transcript") return;
+
+    const hasUnassignedCue = cues.some((cue) => isCueSpeakerUnassigned(cue, characters));
+    const hasUnassignedActiveTranscriptSpeaker = transcriptSpeakers.some((ts) => {
+      if (ts.speakerId || ts.speaker?.id) return false;
+      const tsCueCount =
+        cueCountsBySpeakerKey[ts.id] ||
+        (ts.label ? cueCountsBySpeakerKey[ts.label] : 0) ||
+        0;
+      return tsCueCount > 0;
+    });
+
+    if (hasUnassignedCue || hasUnassignedActiveTranscriptSpeaker) {
+      setIsCharModalOpen(true);
+    }
+  }, [
+    isMounted,
+    loading,
+    loadError,
+    video,
+    videoId,
+    cues,
+    characters,
+    transcriptSpeakers,
+    cueCountsBySpeakerKey,
+    stepParam,
+    tabParam,
+  ]);
+
   // Handler mở popup xác nhận hoàn tất kiểm định
   const handleOpenMarkReviewedModal = () => {
     if (video?.status === "draft" || video?.status === "pending") {
@@ -2830,7 +2842,10 @@ function CuratorStudioWorkspaceContent() {
           : "Pronunciation",
       startTime: it.startTime || newSegmentData.startTime,
       endTime: idx === arr.length - 1 ? newSegmentData.endTime : (it.endTime || newSegmentData.endTime),
-      confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
+      confidence:
+        typeof it.confidence === "number"
+          ? Math.min(1.0, Math.max(0.0, it.confidence))
+          : 1.0,
       sequence: idx + 1,
     }));
 
@@ -4177,10 +4192,12 @@ function CuratorStudioWorkspaceContent() {
       {splittingCue && (
         <SplitSegmentModal
           isOpen={!!splittingCue}
-          cue={splittingCue.cue}
+          cue={cues.find((c) => c.id === splittingCue.cue.id) || splittingCue.cue}
           cueSequence={splittingCue.sequence}
+          characters={characters}
           onClose={() => setSplittingCue(null)}
           onConfirmSplit={handleConfirmSplitSegment}
+          onOpenAssignSpeaker={() => handleOpenCharManagementModal()}
           isProcessing={video?.status === "processing"}
           videoStatus={video?.status}
         />
