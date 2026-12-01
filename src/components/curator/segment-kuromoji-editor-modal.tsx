@@ -69,6 +69,7 @@ export function SegmentKuromojiEditorModal({
   // Input states
   const [text, setText] = useState(segment.text);
   const [subtitleText, setSubtitleText] = useState(segment.subtitle?.text || "");
+  const isVietnameseEmpty = canShowVietnameseSubtitle && !subtitleText.trim();
 
   // Tokenization states
   const [isTokenizing, setIsTokenizing] = useState(false);
@@ -173,6 +174,11 @@ export function SegmentKuromojiEditorModal({
       setSaveError(
         "Văn bản không phải là tiếng Nhật! Vui lòng nhập câu tiếng Nhật (chứa Hiragana, Katakana hoặc Kanji)."
       );
+      return;
+    }
+
+    if (isVietnameseEmpty) {
+      setSaveError("Vui lòng nhập bản dịch phụ đề tiếng Việt (không được để trống)!");
       return;
     }
 
@@ -541,13 +547,14 @@ export function SegmentKuromojiEditorModal({
             )}
           </div>
 
-          {/* ── Step 3: Subtitle Update (Chỉ hiện khi Đang kiểm duyệt hoặc Sẵn sàng) ── */}
+          {/* ── Step 3: Subtitle Update (Chỉ hiện và bắt buộc khi Đang kiểm duyệt hoặc Sẵn sàng) ── */}
           {canShowVietnameseSubtitle && (
             <div className="space-y-2 p-4 rounded-2xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
                   <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
                   <span>3. Cập nhật Phụ đề Tiếng Việt (Subtitle)</span>
+                  <span className="text-red-500">*</span>
                 </label>
                 <span className="text-[11px] text-slate-400">
                   Nghĩa câu thay đổi cần cập nhật bản dịch tương ứng
@@ -557,10 +564,23 @@ export function SegmentKuromojiEditorModal({
               <input
                 type="text"
                 value={subtitleText}
-                onChange={(e) => setSubtitleText(e.target.value)}
+                onChange={(e) => {
+                  setSubtitleText(e.target.value);
+                  if (saveError) setSaveError(null);
+                }}
                 placeholder="Nhập bản dịch tiếng Việt chuẩn xác cho câu này..."
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                className={`w-full px-3.5 py-2.5 rounded-xl text-sm font-medium bg-white dark:bg-slate-900 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                  isVietnameseEmpty
+                    ? "border-red-500/80 dark:border-red-500/70 focus:ring-red-400"
+                    : "border-slate-200 dark:border-slate-700 focus:ring-[#5B8267]"
+                }`}
               />
+              {isVietnameseEmpty && (
+                <p className="text-[11px] text-red-500 dark:text-red-400 flex items-center gap-1 font-medium">
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                  <span>Vui lòng nhập bản dịch phụ đề tiếng Việt (không được để trống).</span>
+                </p>
+              )}
             </div>
           )}
 
@@ -673,8 +693,9 @@ export function SegmentKuromojiEditorModal({
             <button
               type="button"
               onClick={handleSave}
-              disabled={isSaving}
-              className="px-5 py-2 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+              disabled={isSaving || isVietnameseEmpty}
+              title={isVietnameseEmpty ? "Vui lòng nhập bản dịch tiếng Việt" : undefined}
+              className="px-5 py-2 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {isSaving ? "Đang lưu..." : "✓ Xác nhận & Lưu Segment"}
             </button>

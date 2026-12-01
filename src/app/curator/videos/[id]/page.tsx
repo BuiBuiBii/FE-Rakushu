@@ -1447,6 +1447,12 @@ function CuratorStudioWorkspaceContent() {
 
   const saveEditCue = (cueId: string) => {
     const isProcessingState = video?.status === "processing";
+    const isVietnameseRequired =
+      video?.status === "reviewing" || video?.status === "approved";
+    if (isVietnameseRequired && !editedMeaning.trim()) {
+      showTopToast("Vui lòng nhập bản dịch tiếng Việt (không được để trống)!", "error");
+      return;
+    }
     const cueIdx = cues.findIndex((c) => c.id === cueId);
     const cueNum = cueIdx !== -1 ? cueIdx + 1 : 1;
     setCues((prev) =>

@@ -183,6 +183,53 @@ function isValidSentenceEnding(subText: string): boolean {
 }
 
 /**
+ * Chuẩn hóa mốc thời gian cho các phân đoạn đã sắp xếp theo thứ tự câu:
+ * đảm bảo startTime của phân đoạn sau luôn lớn hơn endTime của phân đoạn trước ít nhất 0.01s
+ * (không bị trùng timestamp) và mỗi phân đoạn có thời lượng tối thiểu hợp lệ.
+ */
+function normalizeSplitTimeRanges(
+  rawRanges: Array<{ start: number; end: number }>,
+  cueStartSec: number
+): Array<{ start: number; end: number }> {
+  if (rawRanges.length === 0) return [];
+
+  const minPartDurCs = 5; // 0.05s tối thiểu cho mỗi phân đoạn
+  const minGapCs = 1; // +0.01s tách biệt để startTime không trùng endTime phân đoạn trước
+
+  const csRanges = rawRanges.map((r) => {
+    const startCs = Math.round(Math.max(cueStartSec, r.start) * 100);
+    const endCs = Math.max(startCs + 1, Math.round(Math.max(cueStartSec, r.end) * 100));
+    return { startCs, endCs };
+  });
+
+  for (let i = 0; i < csRanges.length; i++) {
+    if (i > 0 && csRanges[i].startCs <= csRanges[i - 1].endCs) {
+      const nextStartCs = csRanges[i - 1].endCs + minGapCs;
+      if (csRanges[i].endCs - nextStartCs >= minPartDurCs) {
+        csRanges[i].startCs = nextStartCs;
+      } else {
+        const maxPrevEndCs = csRanges[i].endCs - minPartDurCs - minGapCs;
+        if (maxPrevEndCs - csRanges[i - 1].startCs >= minPartDurCs) {
+          csRanges[i - 1].endCs = maxPrevEndCs;
+          csRanges[i].startCs = maxPrevEndCs + minGapCs;
+        } else {
+          csRanges[i].startCs = nextStartCs;
+        }
+      }
+    }
+
+    if (csRanges[i].endCs < csRanges[i].startCs + minPartDurCs) {
+      csRanges[i].endCs = csRanges[i].startCs + minPartDurCs;
+    }
+  }
+
+  return csRanges.map((r) => ({
+    start: Number((r.startCs / 100).toFixed(2)),
+    end: Number((r.endCs / 100).toFixed(2)),
+  }));
+}
+
+/**
  * Sinh danh sách các biến thể có thể xuất hiện trong câu của một Đơn vị học tập
  * (Hỗ trợ chia động từ, tính từ, thể liên từ te/masu/renyoukei, động từ đuôi suru...)
  */
@@ -725,7 +772,7 @@ export function SplitSegmentModal({
 
   // Tính toán dữ liệu chi tiết cho từng phân đoạn
   const segmentDetails = useMemo(() => {
-    return segments.map((seg, segIdx) => {
+    const baseDetails = segments.map((seg, segIdx) => {
       const theme = SEGMENT_COLOR_THEMES[segIdx % SEGMENT_COLOR_THEMES.length];
       const assignedTokenIndices: number[] = [];
 
@@ -819,6 +866,39 @@ export function SplitSegmentModal({
         isContiguous,
       };
     });
+
+    // Chuẩn hóa mốc thời gian theo thứ tự xuất hiện để không trùng endTime trước với startTime sau
+    const assignedChronological = baseDetails
+      .map((item, idx) => ({ idx, item }))
+      .filter(({ item }) => item.assignedTokenIndices.length > 0)
+      .sort((a, b) => a.item.startChar - b.item.startChar);
+
+    if (assignedChronological.length === 0) {
+      return baseDetails;
+    }
+
+    const normalized = normalizeSplitTimeRanges(
+      assignedChronological.map(({ item }) => ({
+        start: item.startTimeSec,
+        end: item.endTimeSec,
+      })),
+      cueStartSec
+    );
+
+    const adjustedByIdx = new Map<number, { start: number; end: number }>();
+    assignedChronological.forEach(({ idx }, nIdx) => {
+      adjustedByIdx.set(idx, normalized[nIdx]);
+    });
+
+    return baseDetails.map((item, idx) => {
+      const adj = adjustedByIdx.get(idx);
+      if (!adj) return item;
+      return {
+        ...item,
+        startTimeSec: adj.start,
+        endTimeSec: adj.end,
+      };
+    });
   }, [segments, assignedSegmentOfToken, tokenBreakpoints, rawText, cueStartSec, cueEndSec, mappedLearningUnits]);
 
   // Kiểm tra số lượng token chưa được gán
@@ -864,8 +944,16 @@ export function SplitSegmentModal({
       return `Còn ${unassignedCount} từ chưa được đưa vào phân đoạn nào. Vui lòng gán hết các từ trong câu.`;
     }
 
+    if (canShowVietnameseSubtitle) {
+      for (let i = 0; i < segmentDetails.length; i++) {
+        if (!segmentDetails[i].customMeaning.trim()) {
+          return `Bản dịch tiếng Việt cho ${segmentDetails[i].name} không được để trống.`;
+        }
+      }
+    }
+
     return null;
-  }, [isMissingCharacterRole, segments, segmentDetails, unassignedCount]);
+  }, [isMissingCharacterRole, segments, segmentDetails, unassignedCount, canShowVietnameseSubtitle]);
 
   // Xác nhận tách phân đoạn
   const handleConfirm = async () => {
@@ -878,32 +966,15 @@ export function SplitSegmentModal({
       setIsSubmitting(true);
       setErrorMessage(null);
 
-      // Sắp xếp các phân đoạn theo thứ tự xuất hiện trong câu và chuẩn hóa mốc thời gian luôn có startTime < endTime
+      // Sắp xếp các phân đoạn theo thứ tự xuất hiện trong câu và đảm bảo không trùng mốc start/end
       const rawSorted = [...segmentDetails].sort((a, b) => a.startChar - b.startChar);
-      const minPartDur = 0.05;
-      const normalizedRanges = rawSorted.map((part) => ({
-        start: Math.max(cueStartSec, part.startTimeSec),
-        end: Math.max(cueStartSec, part.endTimeSec),
-      }));
-
-      for (let i = 0; i < normalizedRanges.length; i++) {
-        if (i > 0 && normalizedRanges[i].start < normalizedRanges[i - 1].end) {
-          normalizedRanges[i].start = normalizedRanges[i - 1].end;
-        }
-        if (normalizedRanges[i].end < normalizedRanges[i].start) {
-          normalizedRanges[i].end = normalizedRanges[i].start;
-        }
-        const dur = normalizedRanges[i].end - normalizedRanges[i].start;
-        if (dur < minPartDur) {
-          const need = minPartDur - dur;
-          if (i > 0 && normalizedRanges[i - 1].end - normalizedRanges[i - 1].start >= minPartDur + need) {
-            normalizedRanges[i - 1].end -= need;
-            normalizedRanges[i].start -= need;
-          } else {
-            normalizedRanges[i].end = normalizedRanges[i].start + minPartDur;
-          }
-        }
-      }
+      const normalizedRanges = normalizeSplitTimeRanges(
+        rawSorted.map((part) => ({
+          start: part.startTimeSec,
+          end: part.endTimeSec,
+        })),
+        cueStartSec
+      );
 
       const sortedDetails = rawSorted.map((part, idx) => ({
         ...part,
@@ -1342,7 +1413,7 @@ export function SplitSegmentModal({
                       {canShowVietnameseSubtitle && (
                         <div className="space-y-1">
                           <label className="text-[10.5px] font-semibold text-slate-500">
-                            Bản dịch {part.name}:
+                            Bản dịch {part.name}: <span className="text-red-500">*</span>
                           </label>
                           <input
                             type="text"
@@ -1352,11 +1423,21 @@ export function SplitSegmentModal({
                               setSegments((prev) =>
                                 prev.map((s, sIdx) => (sIdx === idx ? { ...s, customMeaning: val } : s))
                               );
+                              setErrorMessage(null);
                             }}
                             onClick={(e) => e.stopPropagation()}
                             placeholder={`Nhập bản dịch cho ${part.name.toLowerCase()}...`}
-                            className={`w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16202a] text-slate-800 dark:text-white focus:outline-none ${theme.borderFocus}`}
+                            className={`w-full px-2.5 py-1.5 text-xs rounded-lg border bg-white dark:bg-[#16202a] text-slate-800 dark:text-white focus:outline-none ${
+                              !part.customMeaning.trim()
+                                ? "border-red-500/70 dark:border-red-500/70 focus:border-red-500"
+                                : `border-slate-200 dark:border-slate-700 ${theme.borderFocus}`
+                            }`}
                           />
+                          {!part.customMeaning.trim() && (
+                            <p className="text-[10.5px] font-medium text-red-500 dark:text-red-400">
+                              Bản dịch phân đoạn không được để trống.
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>
