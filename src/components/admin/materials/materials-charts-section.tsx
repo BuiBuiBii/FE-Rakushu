@@ -129,15 +129,46 @@ export function MaterialsChartsSection({
     fullName: string,
     color: string
   ) => {
+    const normalizedKey = key.toLowerCase();
     let matched = videos;
     let subtitle = `Tất cả bài học có tệp media "${fullName}" trên hệ thống máy chủ`;
-    if (key.includes("Audio") || key.includes("âm thanh")) {
-      matched = videos.filter((v) => {
-        const norm = normalizeVideoStatus(v.status);
-        return norm === "Ready" || norm === "Pending" || norm === "Reviewing";
-      });
-      subtitle = `Các bài học đã hoàn thành bóc tách tệp âm thanh MP3 để luyện nói Shadowing`;
+
+    if (normalizedKey.includes("audio") || normalizedKey.includes("âm thanh")) {
+      matched = videos.filter((v) =>
+        v.mediaAssets?.some((a) => {
+          const mediaType = (a.mediaType || "").toLowerCase();
+          const contentType = (a.contentType || "").toLowerCase();
+          return mediaType === "audio" || contentType.startsWith("audio/");
+        })
+      );
+      subtitle =
+        "Danh sách bài học có lưu trữ tệp âm thanh tách rời trên máy chủ đám mây";
+    } else if (normalizedKey.includes("thumb")) {
+      matched = videos.filter((v) =>
+        v.mediaAssets?.some((a) => {
+          const mediaType = (a.mediaType || "").toLowerCase();
+          const contentType = (a.contentType || "").toLowerCase();
+          return mediaType === "thumbnail" || contentType.startsWith("image/");
+        })
+      );
+      subtitle =
+        "Danh sách bài học có lưu trữ ảnh bìa đại diện trên máy chủ đám mây";
+    } else if (normalizedKey.includes("video")) {
+      matched = videos.filter((v) =>
+        v.mediaAssets?.some((a) => {
+          const mediaType = (a.mediaType || "").toLowerCase();
+          const contentType = (a.contentType || "").toLowerCase();
+          return (
+            mediaType === "video" ||
+            mediaType === "preview" ||
+            contentType.startsWith("video/")
+          );
+        })
+      );
+      subtitle =
+        "Danh sách bài học có lưu trữ tệp video gốc trên máy chủ đám mây";
     }
+
     setDrillDown({
       isOpen: true,
       title: `Tệp lưu trữ: ${fullName}`,
