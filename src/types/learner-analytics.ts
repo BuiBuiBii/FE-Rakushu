@@ -307,6 +307,7 @@ export interface F1VideoLearningSummaryDto {
   uploadedTotalDurationSeconds: number;
   aiReadyCount: number;
   aiProcessingCount: number;
+  rejectedCount?: number;
   totalSavedWords: number;
   totalTopicsCount: number;
   topCategoryName: string;
