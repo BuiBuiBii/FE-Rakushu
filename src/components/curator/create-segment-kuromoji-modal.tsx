@@ -99,6 +99,29 @@ interface CreateSegmentKuromojiModalProps {
   insertAfterId?: string;
   insertAfterSequence?: number;
   existingCues?: ExistingCueSummary[];
+  videoStatus?: string;
+  onOpenAssignSpeaker?: () => void;
+}
+
+function isSpeakerUnassigned(spk?: TranscriptSpeaker | null, fallbackValue?: string): boolean {
+  const name = (spk?.name || "").trim().toLowerCase();
+  const label = (spk?.speakerLabel || fallbackValue || "").trim().toLowerCase();
+  if (!spk) {
+    return (
+      !label ||
+      label.startsWith("spk_") ||
+      label === "unassigned" ||
+      label === "chưa gán vai" ||
+      label === "chưa gán"
+    );
+  }
+  if (!name || name === "chưa gán vai" || name === "chưa gán" || name === "unassigned") {
+    return true;
+  }
+  if (name.startsWith("spk_")) {
+    return true;
+  }
+  return false;
 }
 
 export function CreateSegmentKuromojiModal({
@@ -111,7 +134,11 @@ export function CreateSegmentKuromojiModal({
   insertAfterId,
   insertAfterSequence,
   existingCues,
+  videoStatus,
+  onOpenAssignSpeaker,
 }: CreateSegmentKuromojiModalProps) {
+  const canShowVietnameseSubtitle =
+    videoStatus === "reviewing" || videoStatus === "approved";
   const [hasMounted, setHasMounted] = useState(false);
   useEffect(() => {
     setHasMounted(true);
@@ -143,6 +170,23 @@ export function CreateSegmentKuromojiModal({
   // Selected speaker
   const [selectedSpeakerLabel, setSelectedSpeakerLabel] = useState(
     () => displaySpeakers[0]?.id || displaySpeakers[0]?.speakerLabel || availableSpeakers[0]?.id || availableSpeakers[0]?.speakerLabel || "spk_0"
+  );
+
+  const selectedSpeakerObj = useMemo(
+    () =>
+      displaySpeakers.find(
+        (s) => (s.id || s.speakerLabel) === selectedSpeakerLabel
+      ) ||
+      availableSpeakers.find(
+        (s) => (s.id || s.speakerLabel) === selectedSpeakerLabel
+      ) ||
+      null,
+    [displaySpeakers, availableSpeakers, selectedSpeakerLabel]
+  );
+
+  const isSelectedSpeakerUnassigned = useMemo(
+    () => isSpeakerUnassigned(selectedSpeakerObj, selectedSpeakerLabel),
+    [selectedSpeakerObj, selectedSpeakerLabel]
   );
 
   // Placement & Sequence states
@@ -316,6 +360,11 @@ export function CreateSegmentKuromojiModal({
 
   // ── Handler: Submit & Save ──────────────────────────────────────────────────
   const handleSubmit = async () => {
+    if (isSelectedSpeakerUnassigned) {
+      setErrorMessage("Bạn hãy phân vai nhân vật trước khi tạo phân đoạn!");
+      return;
+    }
+
     if (!text.trim()) {
       setErrorMessage("Vui lòng nhập câu thoại tiếng Nhật!");
       return;
@@ -368,7 +417,7 @@ export function CreateSegmentKuromojiModal({
 
       await onSave({
         text: text.trim(),
-        subtitleText: subtitleText.trim(),
+        subtitleText: canShowVietnameseSubtitle ? subtitleText.trim() : "",
         startTime,
         endTime,
         speaker: chosenSpeaker,
@@ -604,8 +653,15 @@ export function CreateSegmentKuromojiModal({
                 <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
                   value={selectedSpeakerLabel}
-                  onChange={(e) => setSelectedSpeakerLabel(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                  onChange={(e) => {
+                    setSelectedSpeakerLabel(e.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  className={`w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-[#0e1720] border text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                    isSelectedSpeakerUnassigned
+                      ? "border-amber-500 dark:border-amber-500/80 focus:ring-amber-400"
+                      : "border-slate-200 dark:border-slate-800 focus:ring-[#5B8267]"
+                  }`}
                 >
                   {displaySpeakers.map((spk) => {
                     const val = spk.id || spk.speakerLabel;
@@ -617,6 +673,23 @@ export function CreateSegmentKuromojiModal({
                   })}
                 </select>
               </div>
+              {isSelectedSpeakerUnassigned && (
+                <div className="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                  <span className="flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    <span>Bạn hãy phân vai nhân vật trước.</span>
+                  </span>
+                  {onOpenAssignSpeaker && (
+                    <button
+                      type="button"
+                      onClick={onOpenAssignSpeaker}
+                      className="text-[11px] font-bold text-[#5B8267] dark:text-[#88be96] hover:underline shrink-0 cursor-pointer"
+                    >
+                      Phân vai ngay
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -665,19 +738,21 @@ export function CreateSegmentKuromojiModal({
             )}
           </div>
 
-          {/* Vietnamese Subtitle Input */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Bản dịch phụ đề tiếng Việt
-            </label>
-            <input
-              type="text"
-              value={subtitleText}
-              onChange={(e) => setSubtitleText(e.target.value)}
-              placeholder="Nhập bản dịch tiếng Việt (ví dụ: Rất vui được gặp bạn, tôi tên là An.)"
-              className="w-full px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
-            />
-          </div>
+          {/* Vietnamese Subtitle Input (Chỉ hiện khi video Đang kiểm duyệt hoặc Sẵn sàng) */}
+          {canShowVietnameseSubtitle && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                Bản dịch phụ đề tiếng Việt
+              </label>
+              <input
+                type="text"
+                value={subtitleText}
+                onChange={(e) => setSubtitleText(e.target.value)}
+                placeholder="Nhập bản dịch tiếng Việt (ví dụ: Rất vui được gặp bạn, tôi tên là An.)"
+                className="w-full px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+              />
+            </div>
+          )}
 
           {/* Tokenization Preview Section */}
           {hasTokenized && (
@@ -796,8 +871,17 @@ export function CreateSegmentKuromojiModal({
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={isSaving || !text.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#2d5638] text-white hover:bg-[#22442c] disabled:opacity-50 transition-all cursor-pointer shadow-sm"
+              disabled={isSaving || !text.trim() || isSelectedSpeakerUnassigned}
+              title={
+                isSelectedSpeakerUnassigned
+                  ? "Bạn hãy phân vai nhân vật trước khi tạo phân đoạn"
+                  : undefined
+              }
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#2d5638] text-white transition-all shadow-sm ${
+                isSaving || !text.trim() || isSelectedSpeakerUnassigned
+                  ? "opacity-50 cursor-not-allowed"
+                  : "hover:bg-[#22442c] cursor-pointer"
+              }`}
             >
               {isSaving ? (
                 <>

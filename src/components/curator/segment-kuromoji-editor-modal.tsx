@@ -46,6 +46,7 @@ interface SegmentKuromojiEditorModalProps {
     learningUnits: TranscriptLearningUnit[];
   }) => Promise<void>;
   onJumpToTime?: (sec: number) => void;
+  videoStatus?: string;
 }
 
 export function SegmentKuromojiEditorModal({
@@ -54,7 +55,11 @@ export function SegmentKuromojiEditorModal({
   onClose,
   onSave,
   onJumpToTime,
+  videoStatus,
 }: SegmentKuromojiEditorModalProps) {
+  const canShowVietnameseSubtitle = videoStatus
+    ? videoStatus === "reviewing" || videoStatus === "approved"
+    : true;
   const [hasMounted, setHasMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -79,6 +84,7 @@ export function SegmentKuromojiEditorModal({
   // Validation state
   const [validation, setValidation] = useState<TimestampValidationResult | null>(null);
   const [hasTokenized, setHasTokenized] = useState(false);
+  const [lastTokenizedText, setLastTokenizedText] = useState(() => (segment.text || "").trim());
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -112,6 +118,7 @@ export function SegmentKuromojiEditorModal({
       setBunsetsus(result.bunsetsus);
       setValidation(result.timestampValidation);
       setHasTokenized(true);
+      setLastTokenizedText(text.trim());
 
       // Cập nhật danh sách Learning Units gợi ý mới
       if (result.suggestedLearningUnits.length > 0) {
@@ -156,23 +163,15 @@ export function SegmentKuromojiEditorModal({
 
   // ── Save Changes ───────────────────────────────────────────────────────────
   const handleSave = async () => {
-    if (!text.trim()) {
+    const trimmedText = text.trim();
+    if (!trimmedText) {
       setSaveError("Vui lòng nhập câu thoại tiếng Nhật!");
       return;
     }
 
-    if (!isJapaneseText(text.trim())) {
+    if (!isJapaneseText(trimmedText)) {
       setSaveError(
         "Văn bản không phải là tiếng Nhật! Vui lòng nhập câu tiếng Nhật (chứa Hiragana, Katakana hoặc Kanji)."
-      );
-      return;
-    }
-
-    // Ép curator kiểm tra timestamp: nếu có item nào chưa có timestamp thì ngăn chặn
-    const missingTimestamps = items.filter((it) => !it.startTime || !it.endTime);
-    if (missingTimestamps.length > 0) {
-      setSaveError(
-        `Có ${missingTimestamps.length} từ chưa có mốc timestamp! Bạn bắt buộc phải gán timestamp cho từng từ trước khi hoàn tất lưu.`
       );
       return;
     }
@@ -181,11 +180,37 @@ export function SegmentKuromojiEditorModal({
       setIsSaving(true);
       setSaveError(null);
 
+      let finalItems = items;
+      let finalBunsetsus = bunsetsus;
+
+      if (trimmedText !== lastTokenizedText || finalItems.length === 0) {
+        const result = await tokenizeJapaneseSegment(
+          trimmedText,
+          segment.startTime,
+          segment.endTime
+        );
+        finalItems = result.items;
+        finalBunsetsus = result.bunsetsus;
+        setTokens(result.tokens);
+        setItems(finalItems);
+        setBunsetsus(finalBunsetsus);
+        setLastTokenizedText(trimmedText);
+      }
+
+      // Ép curator kiểm tra timestamp: nếu có item nào chưa có timestamp thì ngăn chặn
+      const missingTimestamps = finalItems.filter((it) => !it.startTime || !it.endTime);
+      if (missingTimestamps.length > 0) {
+        setSaveError(
+          `Có ${missingTimestamps.length} từ chưa có mốc timestamp! Bạn bắt buộc phải gán timestamp cho từng từ trước khi hoàn tất lưu.`
+        );
+        return;
+      }
+
       await onSave({
-        text: text.trim(),
+        text: trimmedText,
         subtitleText: subtitleText.trim(),
-        transcriptItems: items,
-        bunsetsus,
+        transcriptItems: finalItems,
+        bunsetsus: finalBunsetsus,
         learningUnits,
       });
 
@@ -504,29 +529,32 @@ export function SegmentKuromojiEditorModal({
             )}
           </div>
 
-          {/* ── Step 3: Subtitle Update ── */}
-          <div className="space-y-2 p-4 rounded-2xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
-                <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
-                <span>3. Cập nhật Phụ đề Tiếng Việt (Subtitle)</span>
-              </label>
-              <span className="text-[11px] text-slate-400">
-                Nghĩa câu thay đổi cần cập nhật bản dịch tương ứng
-              </span>
-            </div>
+          {/* ── Step 3: Subtitle Update (Chỉ hiện khi Đang kiểm duyệt hoặc Sẵn sàng) ── */}
+          {canShowVietnameseSubtitle && (
+            <div className="space-y-2 p-4 rounded-2xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>3. Cập nhật Phụ đề Tiếng Việt (Subtitle)</span>
+                </label>
+                <span className="text-[11px] text-slate-400">
+                  Nghĩa câu thay đổi cần cập nhật bản dịch tương ứng
+                </span>
+              </div>
 
-            <input
-              type="text"
-              value={subtitleText}
-              onChange={(e) => setSubtitleText(e.target.value)}
-              placeholder="Nhập bản dịch tiếng Việt chuẩn xác cho câu này..."
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
-            />
-          </div>
+              <input
+                type="text"
+                value={subtitleText}
+                onChange={(e) => setSubtitleText(e.target.value)}
+                placeholder="Nhập bản dịch tiếng Việt chuẩn xác cho câu này..."
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+              />
+            </div>
+          )}
 
           {/* ── Step 4: Learning Units (Flashcard Units) ── */}
-          <div className="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800">
+          {videoStatus !== "processing" && (
+            <div className="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
                 <Layers className="w-3.5 h-3.5 text-purple-500" />
@@ -603,6 +631,7 @@ export function SegmentKuromojiEditorModal({
               </button>
             </div>
           </div>
+          )}
         </div>
 
         {/* ── Modal Footer ── */}

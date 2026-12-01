@@ -395,14 +395,15 @@ export async function POST(req: NextRequest) {
     const rawTokens = tokenizer.tokenize(text.trim());
 
     const segmentStartSec = timeSpanToSeconds(segmentStartTime);
-    const segmentEndSec = timeSpanToSeconds(segmentEndTime);
-    const duration = Math.max(0.5, segmentEndSec - segmentStartSec);
+    const segmentEndSec = Math.max(segmentStartSec, timeSpanToSeconds(segmentEndTime));
+    const duration = Math.max(0, segmentEndSec - segmentStartSec);
 
     // Tính tổng trọng số ký tự để chia tỉ lệ timestamp cho từng token
-    const totalCharWeight = rawTokens.reduce((acc, t) => {
-      const len = t.surface_form.length;
-      return acc + (t.pos === "記号" || t.pos === "補助記号" ? 0.3 : Math.max(1, len));
-    }, 0);
+    const totalCharWeight =
+      rawTokens.reduce((acc, t) => {
+        const len = t.surface_form.length;
+        return acc + (t.pos === "記号" || t.pos === "補助記号" ? 0.3 : Math.max(1, len));
+      }, 0) || 1;
 
     let currentOffset = segmentStartSec;
     let charIndex = 0;
@@ -428,9 +429,11 @@ export async function POST(req: NextRequest) {
 
       const weight = isPunctuation ? 0.3 : Math.max(1, surface.length);
       const tokenDuration = (weight / totalCharWeight) * duration;
-      const tokenStart = currentOffset;
+      const tokenStart = Math.min(currentOffset, segmentEndSec);
       const isLastToken = idx === rawTokens.length - 1;
-      const tokenEnd = isLastToken ? segmentEndSec : currentOffset + tokenDuration;
+      const tokenEnd = isLastToken
+        ? Math.max(tokenStart, segmentEndSec)
+        : Math.max(tokenStart, Math.min(segmentEndSec, tokenStart + tokenDuration));
       currentOffset = tokenEnd;
 
       const startTimeStr = secondsToTimeSpan(tokenStart);

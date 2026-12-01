@@ -54,6 +54,7 @@ interface SplitSegmentModalProps {
   onClose: () => void;
   onConfirmSplit: (splitData: SplitSegmentData) => Promise<void>;
   isProcessing?: boolean;
+  videoStatus?: string;
 }
 
 // Bảng màu cho các phân đoạn
@@ -323,7 +324,11 @@ export function SplitSegmentModal({
   onClose,
   onConfirmSplit,
   isProcessing = false,
+  videoStatus,
 }: SplitSegmentModalProps) {
+  const canShowVietnameseSubtitle = videoStatus
+    ? videoStatus === "reviewing" || videoStatus === "approved"
+    : !isProcessing;
   const [hasMounted, setHasMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -1235,25 +1240,27 @@ export function SplitSegmentModal({
                         )}
                       </div>
 
-                      {/* Vietnamese Translation */}
-                      <div className="space-y-1">
-                        <label className="text-[10.5px] font-semibold text-slate-500">
-                          Bản dịch {part.name}:
-                        </label>
-                        <input
-                          type="text"
-                          value={part.customMeaning}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setSegments((prev) =>
-                              prev.map((s, sIdx) => (sIdx === idx ? { ...s, customMeaning: val } : s))
-                            );
-                          }}
-                          onClick={(e) => e.stopPropagation()}
-                          placeholder={`Nhập bản dịch cho ${part.name.toLowerCase()}...`}
-                          className={`w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16202a] text-slate-800 dark:text-white focus:outline-none ${theme.borderFocus}`}
-                        />
-                      </div>
+                      {/* Vietnamese Translation (Chỉ hiện khi video Đang kiểm duyệt hoặc Sẵn sàng) */}
+                      {canShowVietnameseSubtitle && (
+                        <div className="space-y-1">
+                          <label className="text-[10.5px] font-semibold text-slate-500">
+                            Bản dịch {part.name}:
+                          </label>
+                          <input
+                            type="text"
+                            value={part.customMeaning}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setSegments((prev) =>
+                                prev.map((s, sIdx) => (sIdx === idx ? { ...s, customMeaning: val } : s))
+                              );
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                            placeholder={`Nhập bản dịch cho ${part.name.toLowerCase()}...`}
+                            className={`w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16202a] text-slate-800 dark:text-white focus:outline-none ${theme.borderFocus}`}
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {/* Preserved Learning Units */}

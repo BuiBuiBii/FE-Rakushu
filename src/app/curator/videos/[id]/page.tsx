@@ -66,6 +66,42 @@ import { VideoDescriptionCard } from "@/components/video/video-description-card"
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
+/** Chuẩn hóa danh sách item gửi PUT, bảo đảm mốc thời gian đơn điệu và EndTime >= StartTime */
+function buildClampedTranscriptItemDtos(
+  rawItems: TranscriptItem[] | undefined,
+  segmentStartSec: number,
+  segmentEndSec: number
+): CreateTranscriptItemDto[] {
+  const segStart = Math.max(0, segmentStartSec);
+  const segEnd = Math.max(segStart, segmentEndSec);
+  let prevEndSec = segStart;
+
+  return (rawItems || []).map((it, idx, arr) => {
+    const rawStart = it.startTime ? timeSpanToSeconds(it.startTime) : prevEndSec;
+    const rawEnd = it.endTime ? timeSpanToSeconds(it.endTime) : rawStart;
+    const clampedStart = Math.max(segStart, Math.min(segEnd, Math.max(prevEndSec, rawStart)));
+    const isLast = idx === arr.length - 1;
+    const clampedEnd = isLast
+      ? Math.max(clampedStart, segEnd)
+      : Math.max(clampedStart, Math.min(segEnd, rawEnd));
+    prevEndSec = clampedEnd;
+
+    return {
+      text: it.surface || it.text || "",
+      type:
+        it.type?.toLowerCase() === "punctuation" ||
+        it.surface === "。" ||
+        it.surface === "、"
+          ? "Punctuation"
+          : "Pronunciation",
+      startTime: secondsToTimeSpan(clampedStart),
+      endTime: secondsToTimeSpan(clampedEnd),
+      confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
+      sequence: it.sequence ?? idx + 1,
+    };
+  });
+}
+
 export type { CharacterSpeaker, StudioVideo, SubtitleCue };
 
 // Helper: Cập nhật trạng thái video an toàn (Hỗ trợ cả String Enum và Numeric Enum)
@@ -492,6 +528,36 @@ function CuratorStudioWorkspaceContent() {
     });
   }, [characters, cues]);
 
+  // Chỉ hiển thị trong bộ lọc những nhân vật đã được phân vai thực tế trong transcript (>= 1 câu)
+  const filterableCharactersWithCounts = useMemo(() => {
+    if (cues.length === 0) return [];
+    const seen = new Set<string>();
+    return charactersWithCounts.filter((c) => {
+      if (c.linesCount <= 0) return false;
+      const normalizedName = (c.name || "").trim();
+      if (
+        !normalizedName ||
+        normalizedName === "Chưa gán vai" ||
+        normalizedName.toLowerCase().startsWith("spk_")
+      ) {
+        return false;
+      }
+      if (seen.has(c.id)) return false;
+      seen.add(c.id);
+      return true;
+    });
+  }, [charactersWithCounts, cues.length]);
+
+  useEffect(() => {
+    if (
+      selectedSpeakerFilter !== "all" &&
+      selectedSpeakerFilter !== "unassigned" &&
+      !filterableCharactersWithCounts.some((c) => c.id === selectedSpeakerFilter)
+    ) {
+      setSelectedSpeakerFilter("all");
+    }
+  }, [selectedSpeakerFilter, filterableCharactersWithCounts]);
+
   // Đếm số câu cho từng key người nói/giọng nói (cho modal TranscriptSpeakerModal)
   const cueCountsBySpeakerKey = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -696,7 +762,7 @@ function CuratorStudioWorkspaceContent() {
           }
         });
 
-        // Nạp thêm người nói của video nếu chưa có trong map (chỉ thêm vào transcriptCharacterList nếu loadedTranscriptSpeakers rỗng)
+        // Nạp thêm người nói của video vào speakerMap để tra cứu
         videoSpeakersList.forEach((spk) => {
           if (!speakerMap.has(spk.id)) {
             const c: CharacterSpeaker = {
@@ -708,9 +774,7 @@ function CuratorStudioWorkspaceContent() {
               gender: "male",
             };
             speakerMap.set(spk.id, c);
-            if (transcriptCharacterList.length === 0) {
-              transcriptCharacterList.push(c);
-            }
+            if (spk.name) speakerMap.set(spk.name, c);
           }
         });
 
@@ -887,8 +951,8 @@ function CuratorStudioWorkspaceContent() {
           realCues = localSavedCues || [];
         }
 
-        // Ưu tiên hiển thị đầy đủ danh sách nhân vật/giọng nói thực tế thuộc kịch bản video
-        realCharacters = transcriptCharacterList.length > 0 ? transcriptCharacterList : Array.from(speakerMap.values());
+        // Chỉ giữ danh sách nhân vật/giọng nói thực tế thuộc transcript video (không trộn toàn bộ speaker hệ thống khi chưa có transcript)
+        realCharacters = transcriptCharacterList;
 
         // Nếu có video từ backend API
         if (apiVideo) {
@@ -1372,13 +1436,16 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const saveEditCue = (cueId: string) => {
+    const isProcessingState = video?.status === "processing";
+    const cueIdx = cues.findIndex((c) => c.id === cueId);
+    const cueNum = cueIdx !== -1 ? cueIdx + 1 : 1;
     setCues((prev) =>
       prev.map((c) =>
         c.id === cueId
           ? {
             ...c,
             japaneseText: editedText,
-            vietnameseMeaning: editedMeaning,
+            vietnameseMeaning: isProcessingState ? c.vietnameseMeaning : editedMeaning,
             furiganaHtml: editedText,
           }
           : c
@@ -1386,7 +1453,7 @@ function CuratorStudioWorkspaceContent() {
     );
     setEditingCueId(null);
     setHasUnsavedChanges(true);
-    showToast("Đã lưu cập nhật nội dung phụ đề!");
+    showToast(`✓ Đã cập nhật phân đoạn #${cueNum}!`);
   };
 
   const handleStartStepEdit = async (
@@ -1459,21 +1526,33 @@ function CuratorStudioWorkspaceContent() {
     candidateSpeakerIds: (string | null | undefined)[];
     allowSpeakerFallback?: boolean;
   }): Promise<string | null> => {
-    const itemsPayload: CreateTranscriptItemDto[] = (
-      cueData.transcriptItems || []
-    ).map((it, idx) => ({
-      text: it.surface || it.text || "",
-      type:
-        it.type?.toLowerCase() === "punctuation" ||
-          it.surface === "。" ||
-          it.surface === "、"
-          ? "Punctuation"
-          : "Pronunciation",
-      startTime: it.startTime || secondsToTimeSpan(cueData.startTime),
-      endTime: it.endTime || secondsToTimeSpan(cueData.endTime),
-      confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
-      sequence: it.sequence ?? idx + 1,
-    }));
+    const itemsPayload = buildClampedTranscriptItemDtos(
+      cueData.transcriptItems,
+      cueData.startTime,
+      cueData.endTime
+    );
+
+    // Khi video đang ở trạng thái Processing, chỉ cập nhật mốc thời gian và văn bản tiếng Nhật
+    if (video?.status === "processing") {
+      try {
+        await videoApi.updateTranscriptSegment(videoId, segmentId, {
+          text: cueData.japaneseText,
+          startTime: secondsToTimeSpan(cueData.startTime),
+          endTime: secondsToTimeSpan(cueData.endTime),
+          items: itemsPayload.length > 0 ? itemsPayload : undefined,
+          sequence,
+        });
+        return null;
+      } catch (err: any) {
+        return (
+          err?.response?.data?.message ||
+          err?.response?.data?.detail ||
+          err?.response?.data?.title ||
+          err?.message ||
+          "Lỗi máy chủ"
+        );
+      }
+    }
 
     const basePayload = {
       text: cueData.japaneseText,
@@ -1567,7 +1646,9 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleSaveStepEditCue = async (updatedCue: SubtitleCue) => {
-    // Tìm nhân vật tương ứng từ danh sách characters và transcriptSpeakers
+    const isProcessingState = video?.status === "processing";
+
+    // Tìm nhân vật tương ứng từ danh sách characters và transcriptSpeakers (khi không ở trạng thái Processing)
     const rawSpeakerId = updatedCue.speakerId;
     const matchedChar = characters.find(
       (c) =>
@@ -1601,35 +1682,43 @@ function CuratorStudioWorkspaceContent() {
         }
         : null);
 
-    // Cập nhật lại transcriptSpeaker trong originalSegment của updatedCue
-    const updatedCueWithSpeaker: SubtitleCue = {
-      ...updatedCue,
-      speakerId: resolvedChar?.id || rawSpeakerId || undefined,
-      originalSegment: updatedCue.originalSegment
-        ? {
-          ...updatedCue.originalSegment,
-          transcriptSpeaker: resolvedChar
-            ? {
-              speakerLabel:
-                (resolvedChar as any).label ||
-                updatedCue.originalSegment.transcriptSpeaker?.speakerLabel ||
-                "spk_0",
-              id: resolvedChar.id,
-              name: resolvedChar.name || null,
-              japaneseName: resolvedChar.japaneseName || null,
-              themeColor:
-                (resolvedChar as any).badgeColor ||
-                (resolvedChar as any).themeColor ||
-                null,
-              avatarKey: resolvedChar.avatarUrl || null,
-              description:
-                updatedCue.originalSegment.transcriptSpeaker?.description ||
-                null,
-            }
-            : updatedCue.originalSegment.transcriptSpeaker,
+    // Cập nhật lại transcriptSpeaker trong originalSegment của updatedCue (giữ nguyên khi Processing)
+    const updatedCueWithSpeaker: SubtitleCue = isProcessingState
+      ? {
+          ...updatedCue,
+          speakerId:
+            cues.find((c) => c.id === updatedCue.id)?.speakerId ?? updatedCue.speakerId,
+          vietnameseMeaning:
+            cues.find((c) => c.id === updatedCue.id)?.vietnameseMeaning ?? updatedCue.vietnameseMeaning,
         }
-        : undefined,
-    };
+      : {
+          ...updatedCue,
+          speakerId: resolvedChar?.id || rawSpeakerId || undefined,
+          originalSegment: updatedCue.originalSegment
+            ? {
+              ...updatedCue.originalSegment,
+              transcriptSpeaker: resolvedChar
+                ? {
+                  speakerLabel:
+                    (resolvedChar as any).label ||
+                    updatedCue.originalSegment.transcriptSpeaker?.speakerLabel ||
+                    "spk_0",
+                  id: resolvedChar.id,
+                  name: resolvedChar.name || null,
+                  japaneseName: resolvedChar.japaneseName || null,
+                  themeColor:
+                    (resolvedChar as any).badgeColor ||
+                    (resolvedChar as any).themeColor ||
+                    null,
+                  avatarKey: resolvedChar.avatarUrl || null,
+                  description:
+                    updatedCue.originalSegment.transcriptSpeaker?.description ||
+                    null,
+                }
+                : updatedCue.originalSegment.transcriptSpeaker,
+            }
+            : undefined,
+        };
 
     // 1. Cập nhật cue và sắp xếp lại toàn bộ danh sách theo mốc thời gian startTime
     const sortedCues = [
@@ -1721,18 +1810,8 @@ function CuratorStudioWorkspaceContent() {
 
     if (saveErrorMessage) {
       showToast(`⚠️ Không thể lưu phân đoạn: ${saveErrorMessage}`);
-    } else if (isSpeakerOnlyChange) {
-      showToast(
-        `✓ Đã cập nhật nhân vật cho phân đoạn #${newIndex}${
-          resolvedChar?.name ? ` (${resolvedChar.name})` : ""
-        }!`
-      );
     } else {
-      showToast(
-        `✓ Đã lưu thay đổi! Phân đoạn đã được sắp xếp đến vị trí #${newIndex} (${formatSecondsToTimestamp(
-          updatedCue.startTime
-        )} - ${formatSecondsToTimestamp(updatedCue.endTime)})`
-      );
+      showToast(`✓ Đã cập nhật phân đoạn #${newIndex}!`);
     }
   };
 
@@ -2244,16 +2323,17 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleAddNewCue = () => {
-    if (video?.status === "processing") {
-    } if (video?.status === "archived") {
+    if (video?.status === "draft" || (video?.status === "pending" && cues.length === 0)) {
+      showToast("⏳ Vui lòng tạo văn bản phân đoạn trước khi thêm phân đoạn mới!");
+      return;
+    }
+    if (video?.status === "archived") {
       showToast("🔒 Video đã lưu trữ. Không thể thêm phân đoạn nữa!");
       return;
-
     }
     if (video?.status === "processing" && video?.isTranscriptReviewed) {
       showToast("🔒 Video đã được xác nhận kiểm định trong trạng thái Processing. Không thể thêm phân đoạn nữa!");
       return;
-
     }
     setCreateInsertAfterId(undefined);
     setCreateInsertAfterSequence(cues.length);
@@ -2619,43 +2699,52 @@ function CuratorStudioWorkspaceContent() {
       try {
         const targetCue = cues.find((c) => c.id === cueId);
         const segmentId = targetCue?.originalSegment?.id || cueId;
-        const itemsPayload: CreateTranscriptItemDto[] = (updatedData.transcriptItems || []).map((it, idx) => ({
-          text: it.surface || it.text || "",
-          type:
-            it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、"
-              ? "Punctuation"
-              : "Pronunciation",
-          startTime: it.startTime || secondsToTimeSpan(targetCue?.startTime ?? 0),
-          endTime: it.endTime || secondsToTimeSpan(targetCue?.endTime ?? 0),
-          confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
-          sequence: it.sequence ?? idx + 1,
-        }));
+        const itemsPayload = buildClampedTranscriptItemDtos(
+          updatedData.transcriptItems,
+          targetCue?.startTime ?? 0,
+          targetCue?.endTime ?? 0
+        );
 
+        const isProcessingState = video?.status === "processing";
         videoApi
-          .updateTranscriptSegment(videoId, segmentId, {
-            text: updatedData.text,
-            subtitle: updatedData.subtitleText
+          .updateTranscriptSegment(
+            videoId,
+            segmentId,
+            isProcessingState
               ? {
-                text: updatedData.subtitleText,
-                languageCode: "VN",
-              }
-              : null,
-            items: itemsPayload.length > 0 ? itemsPayload : undefined,
-            speakerId:
-              targetCue?.speakerId && UUID_REGEX.test(targetCue.speakerId)
-                ? targetCue.speakerId
-                : undefined,
-            startTime: secondsToTimeSpan(targetCue?.startTime ?? 0),
-            endTime: secondsToTimeSpan(targetCue?.endTime ?? 0),
-            sequence: targetCue?.originalSegment?.sequence,
-          })
+                  text: updatedData.text,
+                  items: itemsPayload.length > 0 ? itemsPayload : undefined,
+                  startTime: secondsToTimeSpan(targetCue?.startTime ?? 0),
+                  endTime: secondsToTimeSpan(targetCue?.endTime ?? 0),
+                  sequence: targetCue?.originalSegment?.sequence,
+                }
+              : {
+                  text: updatedData.text,
+                  subtitle: updatedData.subtitleText
+                    ? {
+                      text: updatedData.subtitleText,
+                      languageCode: "VN",
+                    }
+                    : null,
+                  items: itemsPayload.length > 0 ? itemsPayload : undefined,
+                  speakerId:
+                    targetCue?.speakerId && UUID_REGEX.test(targetCue.speakerId)
+                      ? targetCue.speakerId
+                      : undefined,
+                  startTime: secondsToTimeSpan(targetCue?.startTime ?? 0),
+                  endTime: secondsToTimeSpan(targetCue?.endTime ?? 0),
+                  sequence: targetCue?.originalSegment?.sequence,
+                }
+          )
           .catch((err) => console.warn("[handleSaveKuromojiModal] Lỗi gọi PUT segment:", err));
       } catch (putErr) {
         console.warn("[handleSaveKuromojiModal] Không thể gọi PUT segment:", putErr);
       }
     }
 
-    showToast("✓ Đã cập nhật phân tích Kuromoji và bản dịch phụ đề!");
+    const cueIdx = cues.findIndex((c) => c.id === cueId);
+    const cueNum = editingKuromojiCue.sequence || (cueIdx !== -1 ? cueIdx + 1 : 1);
+    showToast(`✓ Đã cập nhật phân đoạn #${cueNum}!`);
   };
 
   const handleCreateSegmentSuccess = async (newSegmentData: {
@@ -3004,13 +3093,19 @@ function CuratorStudioWorkspaceContent() {
       })
     );
 
+    const cueIdx = cues.findIndex((c) => c.id === cueId);
+    const cueNum = timestampEnforceCue.sequence || (cueIdx !== -1 ? cueIdx + 1 : 1);
     setTimestampEnforceCue(null);
     setHasUnsavedChanges(true);
-    showToast("✓ Đã cập nhật và phân bổ mốc timestamp từng từ!");
+    showToast(`✓ Đã cập nhật phân đoạn #${cueNum}!`);
   };
 
   // Character Management Handlers
   const handleOpenCharManagementModal = (charToSelect?: CharacterSpeaker) => {
+    if (video?.status === "draft" || (video?.status === "pending" && cues.length === 0)) {
+      showToast("⏳ Vui lòng tạo văn bản phân đoạn trước khi phân vai nhân vật!");
+      return;
+    }
     if (charToSelect) {
       setEditingCharId(charToSelect.id);
       setEditCharName(charToSelect.name);
@@ -3802,8 +3897,8 @@ function CuratorStudioWorkspaceContent() {
             <>
               {/* 1. Character Roster & Dialogue Filter Card Component */}
               <CharacterRosterFilter
-                characters={characters}
-                charactersWithCounts={charactersWithCounts}
+                characters={filterableCharactersWithCounts}
+                charactersWithCounts={filterableCharactersWithCounts}
                 selectedSpeakerFilter={selectedSpeakerFilter}
                 totalCuesCount={cues.length}
                 onSelectSpeakerFilter={(filterId) => setSelectedSpeakerFilter(filterId)}
@@ -3838,6 +3933,7 @@ function CuratorStudioWorkspaceContent() {
                 isProcessing={video?.status === "processing"}
                 isReviewed={video?.status === "processing" && Boolean(video?.isTranscriptReviewed)}
                 videoStatus={video?.status}
+                isGeneratingTranscript={isGeneratingTranscript}
                 onStartGenerateTranscript={handleStartGenerateTranscript}
                 onSeekTo={seekTo}
                 onReplaySingle={handleReplaySingle}
@@ -3915,6 +4011,7 @@ function CuratorStudioWorkspaceContent() {
                 characters={characters}
                 currentVideoTime={currentTime}
                 isProcessing={video?.status === "processing"}
+                videoStatus={video?.status}
                 onSeekTo={seekTo}
                 onSaveCue={handleSaveStepEditCue}
                 onCancel={() => setActiveStudioTab("list")}
@@ -3966,6 +4063,7 @@ function CuratorStudioWorkspaceContent() {
           onClose={() => setEditingKuromojiCue(null)}
           onSave={handleSaveKuromojiModal}
           onJumpToTime={(sec) => seekTo(sec)}
+          videoStatus={video?.status}
         />
       )}
 
@@ -4003,6 +4101,8 @@ function CuratorStudioWorkspaceContent() {
           insertAfterId={createInsertAfterId}
           insertAfterSequence={createInsertAfterSequence}
           existingCues={cues}
+          videoStatus={video?.status}
+          onOpenAssignSpeaker={() => handleOpenCharManagementModal()}
           defaultStartTime={
             createInsertAfterId
               ? secondsToTimeSpan(cues.find((c) => c.id === createInsertAfterId)?.endTime ?? 0)
@@ -4082,6 +4182,7 @@ function CuratorStudioWorkspaceContent() {
           onClose={() => setSplittingCue(null)}
           onConfirmSplit={handleConfirmSplitSegment}
           isProcessing={video?.status === "processing"}
+          videoStatus={video?.status}
         />
       )}
 

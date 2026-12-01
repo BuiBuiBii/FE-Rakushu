@@ -136,13 +136,14 @@ export function redistributeTimestampsEvenly(
   segmentEndTime: string
 ): TranscriptItem[] {
   const segStartSec = timeSpanToSeconds(segmentStartTime);
-  const segEndSec = timeSpanToSeconds(segmentEndTime);
-  const totalDuration = Math.max(0.5, segEndSec - segStartSec);
+  const segEndSec = Math.max(segStartSec, timeSpanToSeconds(segmentEndTime));
+  const totalDuration = Math.max(0, segEndSec - segStartSec);
 
-  const totalCharWeight = items.reduce((acc, it) => {
-    const isPunct = it.type === "punctuation" || it.surface === "。" || it.surface === "、";
-    return acc + (isPunct ? 0.3 : Math.max(1, it.surface.length));
-  }, 0);
+  const totalCharWeight =
+    items.reduce((acc, it) => {
+      const isPunct = it.type === "punctuation" || it.surface === "。" || it.surface === "、";
+      return acc + (isPunct ? 0.3 : Math.max(1, it.surface.length));
+    }, 0) || 1;
 
   let currentOffset = segStartSec;
 
@@ -150,8 +151,11 @@ export function redistributeTimestampsEvenly(
     const isPunct = it.type === "punctuation" || it.surface === "。" || it.surface === "、";
     const weight = isPunct ? 0.3 : Math.max(1, it.surface.length);
     const duration = (weight / totalCharWeight) * totalDuration;
-    const startSec = currentOffset;
-    const endSec = idx === items.length - 1 ? segEndSec : currentOffset + duration;
+    const startSec = Math.min(currentOffset, segEndSec);
+    const endSec =
+      idx === items.length - 1
+        ? Math.max(startSec, segEndSec)
+        : Math.max(startSec, Math.min(segEndSec, startSec + duration));
     currentOffset = endSec;
 
     return {
@@ -228,9 +232,13 @@ function fallbackClientSideTokenize(
   const wordMatches = text.match(/[\u4e00-\u9faf]+|[\u3040-\u309f]+|[\u30a0-\u30ff]+|[0-9]+|[^\s\w]/g) || [text];
 
   const segStartSec = timeSpanToSeconds(segmentStartTime);
-  const segEndSec = timeSpanToSeconds(segmentEndTime);
-  const duration = Math.max(0.5, segEndSec - segStartSec);
-  const totalChars = wordMatches.reduce((acc, w) => acc + w.length, 0);
+  const segEndSec = Math.max(segStartSec, timeSpanToSeconds(segmentEndTime));
+  const duration = Math.max(0, segEndSec - segStartSec);
+  const totalChars =
+    wordMatches.reduce((acc, w) => {
+      const isPunct = /^[。、！？,.!?]$/.test(w);
+      return acc + (isPunct ? 0.3 : Math.max(1, w.length));
+    }, 0) || 1;
 
   let currentOffset = segStartSec;
   let charIdx = 0;
@@ -243,8 +251,11 @@ function fallbackClientSideTokenize(
     const isPunct = /^[。、！？,.!?]$/.test(word);
     const weight = isPunct ? 0.3 : Math.max(1, word.length);
     const wordDur = (weight / totalChars) * duration;
-    const startSec = currentOffset;
-    const endSec = currentOffset + wordDur;
+    const startSec = Math.min(currentOffset, segEndSec);
+    const endSec =
+      idx === wordMatches.length - 1
+        ? Math.max(startSec, segEndSec)
+        : Math.max(startSec, Math.min(segEndSec, startSec + wordDur));
     currentOffset = endSec;
 
     const startStr = secondsToTimeSpan(startSec);

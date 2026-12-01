@@ -236,6 +236,7 @@ interface CueWorkflowStepperProps {
   characters: CharacterSpeaker[];
   currentVideoTime: number;
   isProcessing?: boolean;
+  videoStatus?: string;
   onSeekTo: (seconds: number) => void;
   onSaveCue: (updatedCue: SubtitleCue) => void;
   onCancel: () => void;
@@ -255,12 +256,16 @@ export function CueWorkflowStepper({
   characters,
   currentVideoTime,
   isProcessing = false,
+  videoStatus,
   onSeekTo,
   onSaveCue,
   onCancel,
   onOpenAddCharacterModal,
   onViewLearningUnitDetail,
 }: CueWorkflowStepperProps) {
+  const canShowVietnameseSubtitle = videoStatus
+    ? videoStatus === "reviewing" || videoStatus === "approved"
+    : !isProcessing;
   // Current active step in stepper (Mặc định vào Tiếng Nhật nếu đang trong trạng thái processing)
   const [currentStep, setCurrentStep] = useState<StepperStepId>(() => {
     if (isProcessing) return "japanese";
@@ -293,10 +298,13 @@ export function CueWorkflowStepper({
   const [furiganaHtml, setFuriganaHtml] = useState<string>(cue.furiganaHtml);
   const [bunsetsuList, setBunsetsuList] = useState<Bunsetsu[]>(cue.bunsetsuList);
   const [transcriptItems, setTranscriptItems] = useState<TranscriptItem[]>(cue.transcriptItems || []);
+  const [lastTokenizedText, setLastTokenizedText] = useState<string>(() => (cue.japaneseText || "").trim());
   const [isTokenizing, setIsTokenizing] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
   const [tokenizeSuccessMsg, setTokenizeSuccessMsg] = useState<string | null>(null);
   const [tokenizeErrorMsg, setTokenizeErrorMsg] = useState<string | null>(null);
   const [isDependencyModalOpen, setIsDependencyModalOpen] = useState<boolean>(false);
+  const tokenizeRequestSeqRef = useRef<number>(0);
 
   // Step 3: Vietnamese Meaning
   const [vietnameseMeaning, setVietnameseMeaning] = useState<string>(cue.vietnameseMeaning);
@@ -454,6 +462,9 @@ export function CueWorkflowStepper({
     setFuriganaHtml(cue.furiganaHtml);
     setBunsetsuList(cue.bunsetsuList);
     setTranscriptItems(cue.transcriptItems || []);
+    setLastTokenizedText((cue.japaneseText || "").trim());
+    setTokenizeErrorMsg(null);
+    setTokenizeSuccessMsg(null);
     setVietnameseMeaning(cue.vietnameseMeaning);
     const cueSpkId =
       cue.speakerId ||
@@ -1058,18 +1069,31 @@ export function CueWorkflowStepper({
 
 
   // ── Step 2 Kuromoji Tokenizer ──────────────────────────────────────────────
-  const handleRunKuromojiTokenizer = async () => {
-    if (!japaneseText.trim()) return;
+  const runKuromojiTokenize = async (
+    targetText: string,
+    showSuccessBanner: boolean
+  ): Promise<{
+    bunsetsus: Bunsetsu[];
+    items: TranscriptItem[];
+    furiganaHtml: string;
+  } | null> => {
+    const trimmed = targetText.trim();
+    if (!trimmed) return null;
+
     setTokenizeErrorMsg(null);
-    setTokenizeSuccessMsg(null);
+    if (showSuccessBanner) {
+      setTokenizeSuccessMsg(null);
+    }
 
     // Validate nếu không phải là chữ Nhật thì không phân rã
-    if (!isJapaneseText(japaneseText.trim())) {
+    if (!isJapaneseText(trimmed)) {
       setTokenizeErrorMsg(
         "Văn bản không phải là chữ Nhật! Hệ thống chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
       );
-      return;
+      return null;
     }
+
+    const reqSeq = ++tokenizeRequestSeqRef.current;
 
     try {
       setIsTokenizing(true);
@@ -1077,7 +1101,12 @@ export function CueWorkflowStepper({
       const startSpan = secondsToTimeSpan(startTime);
       const endSpan = secondsToTimeSpan(endTime);
 
-      const result = await tokenizeJapaneseSegment(japaneseText.trim(), startSpan, endSpan);
+      const result = await tokenizeJapaneseSegment(trimmed, startSpan, endSpan);
+
+      // Bỏ qua kết quả cũ nếu người dùng tiếp tục gõ
+      if (reqSeq !== tokenizeRequestSeqRef.current) {
+        return null;
+      }
 
       const newBunsetsus: Bunsetsu[] = (result.bunsetsus || []).map((b, bIdx) => {
         const tokens: Token[] = (b.tokens || []).map((t) => ({
@@ -1103,29 +1132,66 @@ export function CueWorkflowStepper({
         };
       });
 
-      const newFurigana = generateFuriganaHtml(result.bunsetsus) || japaneseText.trim();
+      const newFurigana = generateFuriganaHtml(result.bunsetsus) || trimmed;
 
       setBunsetsuList(newBunsetsus);
       setTranscriptItems(result.items);
       setFuriganaHtml(newFurigana);
-      setTokenizeSuccessMsg(`✓ Đã phân tích thành ${newBunsetsus.length} Bunsetsu & ${result.items.length} Token.`);
-      setTimeout(() => setTokenizeSuccessMsg(null), 4000);
+      setLastTokenizedText(trimmed);
+
+      if (showSuccessBanner) {
+        setTokenizeSuccessMsg(`✓ Đã phân tích thành ${newBunsetsus.length} Bunsetsu & ${result.items.length} Token.`);
+        setTimeout(() => setTokenizeSuccessMsg(null), 4000);
+      }
+
+      return {
+        bunsetsus: newBunsetsus,
+        items: result.items,
+        furiganaHtml: newFurigana,
+      };
     } catch (err: any) {
-      console.warn("Lỗi phân tích Kuromoji:", err);
-      setTokenizeErrorMsg(err?.message || "Không thể phân rã từ. Vui lòng kiểm tra lại văn bản.");
+      if (reqSeq === tokenizeRequestSeqRef.current) {
+        console.warn("Lỗi phân tích Kuromoji:", err);
+        setTokenizeErrorMsg(err?.message || "Không thể phân rã từ. Vui lòng kiểm tra lại văn bản.");
+      }
+      return null;
     } finally {
-      setIsTokenizing(false);
+      if (reqSeq === tokenizeRequestSeqRef.current) {
+        setIsTokenizing(false);
+      }
     }
   };
 
+  const handleRunKuromojiTokenizer = async () => {
+    await runKuromojiTokenize(japaneseText, true);
+  };
+
+  // Tự động phân rã khi curator sửa văn bản tiếng Nhật (debounce 500ms để xem trước Furigana & Bunsetsu)
+  useEffect(() => {
+    const trimmed = japaneseText.trim();
+    if (!trimmed || trimmed === lastTokenizedText || !isJapaneseText(trimmed)) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void runKuromojiTokenize(trimmed, false);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [japaneseText, lastTokenizedText]);
+
   // ── Step Navigation ────────────────────────────────────────────────────────
-  const goToNextStep = () => {
+  const goToNextStep = async () => {
     if (currentStep === "timestamp" && isInvalidStep1) {
       return;
     }
     if (isProcessing && currentStep === "japanese") {
       // Đang ở trạng thái Processing thì các bước 3, 4, 5 không thể truy cập
       return;
+    }
+    if (currentStep === "japanese") {
+      const trimmed = japaneseText.trim();
+      if (trimmed && trimmed !== lastTokenizedText && isJapaneseText(trimmed)) {
+        await runKuromojiTokenize(trimmed, false);
+      }
     }
     if (currentStepIndex < STEPS.length - 1) {
       const nextStep = STEPS[currentStepIndex + 1];
@@ -1388,7 +1454,7 @@ export function CueWorkflowStepper({
   };
 
   // ── Final Save ─────────────────────────────────────────────────────────────
-  const handleCompleteAndSave = () => {
+  const handleCompleteAndSave = async () => {
     if (isInvalidStep1) {
       if (startTime >= endTime) {
         showTopToast("Thời điểm bắt đầu phải nhỏ hơn thời điểm kết thúc!", "error");
@@ -1398,43 +1464,77 @@ export function CueWorkflowStepper({
       return;
     }
 
-    const updatedCue: SubtitleCue = {
-      ...cue,
-      startTime,
-      endTime,
-      japaneseText: japaneseText.trim(),
-      furiganaHtml: furiganaHtml || japaneseText.trim(),
-      vietnameseMeaning: isProcessing ? cue.vietnameseMeaning : vietnameseMeaning.trim(),
-      bunsetsuList,
-      transcriptItems,
-      speakerId: isProcessing ? cue.speakerId : speakerId,
-      isLearningUnit: isProcessing ? cue.isLearningUnit : ((learningUnits && learningUnits.length > 0) || !!cue.isLearningUnit),
-      isOovPinned: !!cue.isOovPinned,
-      pinnedOovToken: cue.pinnedOovToken,
-      isDriftFlagged: startTime >= endTime,
-      learningUnits: isProcessing ? cue.learningUnits : learningUnits,
-      originalSegment: cue.originalSegment
-        ? {
-            ...cue.originalSegment,
-            transcriptSpeaker: selectedSpeaker
-              ? {
-                  speakerLabel:
-                    (selectedSpeaker as any).label ||
-                    cue.originalSegment.transcriptSpeaker?.speakerLabel ||
-                    "spk_0",
-                  id: selectedSpeaker.id,
-                  name: selectedSpeaker.name,
-                  japaneseName: selectedSpeaker.japaneseName || null,
-                  themeColor: (selectedSpeaker as any).badgeColor || (selectedSpeaker as any).themeColor || null,
-                  avatarKey: selectedSpeaker.avatarUrl || null,
-                  description: cue.originalSegment.transcriptSpeaker?.description || null,
-                }
-              : cue.originalSegment.transcriptSpeaker,
-          }
-        : undefined,
-    };
+    const trimmedJapanese = japaneseText.trim();
+    if (!trimmedJapanese) {
+      showTopToast("Vui lòng nhập câu thoại tiếng Nhật!", "error");
+      return;
+    }
 
-    onSaveCue(updatedCue);
+    if (!isJapaneseText(trimmedJapanese)) {
+      const errMsg = "Văn bản không phải là tiếng Nhật! Vui lòng nhập câu tiếng Nhật (chứa Hiragana, Katakana hoặc Kanji).";
+      setTokenizeErrorMsg(errMsg);
+      showTopToast(errMsg, "error");
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      let finalBunsetsuList = bunsetsuList;
+      let finalTranscriptItems = transcriptItems;
+      let finalFuriganaHtml = furiganaHtml;
+
+      // Tự động phân rã giống bên tạo transcript nếu văn bản tiếng Nhật đã thay đổi mà chưa phân rã lại
+      if (trimmedJapanese !== lastTokenizedText || finalTranscriptItems.length === 0) {
+        const tokenized = await runKuromojiTokenize(trimmedJapanese, false);
+        if (tokenized) {
+          finalBunsetsuList = tokenized.bunsetsus;
+          finalTranscriptItems = tokenized.items;
+          finalFuriganaHtml = tokenized.furiganaHtml;
+        }
+      }
+
+      const updatedCue: SubtitleCue = {
+        ...cue,
+        startTime,
+        endTime,
+        japaneseText: trimmedJapanese,
+        furiganaHtml: finalFuriganaHtml || trimmedJapanese,
+        vietnameseMeaning: isProcessing ? cue.vietnameseMeaning : vietnameseMeaning.trim(),
+        bunsetsuList: finalBunsetsuList,
+        transcriptItems: finalTranscriptItems,
+        speakerId: isProcessing ? cue.speakerId : speakerId,
+        isLearningUnit: isProcessing ? cue.isLearningUnit : ((learningUnits && learningUnits.length > 0) || !!cue.isLearningUnit),
+        isOovPinned: !!cue.isOovPinned,
+        pinnedOovToken: cue.pinnedOovToken,
+        isDriftFlagged: startTime >= endTime,
+        learningUnits: isProcessing ? cue.learningUnits : learningUnits,
+        originalSegment: isProcessing
+          ? cue.originalSegment
+          : cue.originalSegment
+            ? {
+                ...cue.originalSegment,
+                transcriptSpeaker: selectedSpeaker
+                  ? {
+                      speakerLabel:
+                        (selectedSpeaker as any).label ||
+                        cue.originalSegment.transcriptSpeaker?.speakerLabel ||
+                        "spk_0",
+                      id: selectedSpeaker.id,
+                      name: selectedSpeaker.name,
+                      japaneseName: selectedSpeaker.japaneseName || null,
+                      themeColor: (selectedSpeaker as any).badgeColor || (selectedSpeaker as any).themeColor || null,
+                      avatarKey: selectedSpeaker.avatarUrl || null,
+                      description: cue.originalSegment.transcriptSpeaker?.description || null,
+                    }
+                  : cue.originalSegment.transcriptSpeaker,
+              }
+            : undefined,
+      };
+
+      onSaveCue(updatedCue);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -1478,16 +1578,16 @@ export function CueWorkflowStepper({
           {/* Quick save button */}
           <button
             type="button"
-            onClick={handleCompleteAndSave}
-            disabled={isInvalidStep1}
-            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shadow-xs ${isInvalidStep1
+            onClick={() => void handleCompleteAndSave()}
+            disabled={isInvalidStep1 || isSaving}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shadow-xs ${isInvalidStep1 || isSaving
               ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
               : "bg-[#5B8267] text-white hover:bg-[#4a6b54] cursor-pointer"
               }`}
             title={isInvalidStep1 ? "Không thể lưu do có lỗi mốc thời gian" : "Lưu ngay thay đổi"}
           >
-            <Check className="w-3.5 h-3.5" />
-            <span>Lưu nhanh</span>
+            {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+            <span>{isSaving ? "Đang lưu..." : "Lưu nhanh"}</span>
           </button>
 
           {/* Close / Return to List */}
@@ -1509,7 +1609,9 @@ export function CueWorkflowStepper({
             const Icon = s.icon;
             const isCurrent = s.id === currentStep;
             const isCompleted = idx < currentStepIndex;
-            const isLockedInProcessing = isProcessing && (s.id === "vietnamese" || s.id === "speaker" || s.id === "learning-unit");
+            const isLockedInProcessing =
+              (isProcessing && (s.id === "vietnamese" || s.id === "speaker" || s.id === "learning-unit")) ||
+              (!canShowVietnameseSubtitle && s.id === "vietnamese");
 
             return (
               <button
@@ -1924,22 +2026,21 @@ export function CueWorkflowStepper({
               </p>
             </div>
 
-            {/* Vietnamese Input Area */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Bản dịch tiếng Việt (Ý nghĩa đàm thoại):
-              </label>
-              <textarea
-                rows={3}
-                value={vietnameseMeaning}
-                disabled={isProcessing}
-                onChange={(e) => setVietnameseMeaning(e.target.value)}
-                placeholder={isProcessing ? "Tạm khóa chỉnh sửa phụ đề khi video đang ở trạng thái Processing..." : "Nhập bản dịch tiếng Việt cho câu này..."}
-                className={`w-full p-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] shadow-xs ${
-                  isProcessing ? "opacity-60 cursor-not-allowed bg-slate-100/80 dark:bg-[#151f28]" : ""
-                }`}
-              />
-            </div>
+            {/* Vietnamese Input Area (Chỉ hiện khi video Đang kiểm duyệt hoặc Sẵn sàng) */}
+            {canShowVietnameseSubtitle && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Bản dịch tiếng Việt (Ý nghĩa đàm thoại):
+                </label>
+                <textarea
+                  rows={3}
+                  value={vietnameseMeaning}
+                  onChange={(e) => setVietnameseMeaning(e.target.value)}
+                  placeholder="Nhập bản dịch tiếng Việt cho câu này..."
+                  className="w-full p-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] shadow-xs"
+                />
+              </div>
+            )}
 
             {/* Bilingual preview card */}
             <div className="p-3.5 rounded-xl border border-[#5B8267]/25 dark:border-[#7da78c]/45 bg-[#5B8267]/8 dark:bg-[#5B8267]/20 space-y-1">
@@ -2922,15 +3023,16 @@ export function CueWorkflowStepper({
           ) : (
             <button
               type="button"
-              onClick={handleCompleteAndSave}
-              disabled={isInvalidStep1}
-              className={`inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${isInvalidStep1
+              onClick={() => void handleCompleteAndSave()}
+              disabled={isInvalidStep1 || isSaving}
+              className={`inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${isInvalidStep1 || isSaving
                 ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
                 : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-md cursor-pointer"
                 }`}
               title={isInvalidStep1 ? "Không thể lưu do có lỗi trùng mốc thời gian" : "Lưu thay đổi & Hoàn thành"}
             >
-              <span>Lưu thay đổi &amp; Hoàn thành</span>
+              {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{isSaving ? "Đang phân rã & lưu..." : "Lưu thay đổi & Hoàn thành"}</span>
             </button>
           )}
         </div>
