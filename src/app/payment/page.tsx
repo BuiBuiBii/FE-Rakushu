@@ -3,7 +3,7 @@
 import React, { Suspense, useState, useEffect, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { Home, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckoutBreadcrumb } from "@/components/payment/checkout-breadcrumb";
 import { OrderSummarySidebar } from "@/components/payment/order-summary-sidebar";
@@ -726,43 +726,40 @@ function PaymentCheckoutContent() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#2D3436] dark:text-slate-100 font-sans transition-colors duration-200 pb-16 overflow-x-hidden">
-      {/* Top Container with Back Arrow Link & Title */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
-        {/* Back Arrow Link */}
-        <div className="mb-2">
-          {currentStep === "payment" && (
+      {/* Top Breadcrumb + Stepper Row (No Thanh Toán header) */}
+      <div className="w-full pt-1">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 mb-6 border-b border-slate-200/80 dark:border-slate-800/80">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap"
+          >
+            <Link
+              href="/video_library"
+              className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors font-medium"
+            >
+              <Home className="w-3.5 h-3.5 shrink-0" />
+              <span>Kho video</span>
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <Link
               href="/subscription"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7da78c] transition-colors uppercase tracking-wider group"
+              className="hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors font-medium"
             >
-              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-              <span>Quay lại bảng giá</span>
+              Gói học &amp; Nâng cấp
             </Link>
-          )}
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
+              {currentStep === "confirm" ? "Kết quả giao dịch" : "Thanh toán"}
+            </span>
+          </nav>
 
-          {currentStep === "confirm" && (
-            <Link
-              href="/subscription"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7da78c] transition-colors uppercase tracking-wider group"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-              <span>Quay lại bảng giá</span>
-            </Link>
-          )}
-        </div>
-
-        {/* Page Title */}
-        <h1 className="text-2xl sm:text-3xl font-black text-[#2D3436] dark:text-neutral-100 tracking-tight">
-          Thanh Toán
-        </h1>
-
-        {/* Breadcrumb Steps (Non-clickable, animated gliding highlight) */}
-        <div className="mt-3 mb-7">
           <CheckoutBreadcrumb
             currentStep={currentStep}
             resultStatus={completedOrder?.status || "success"}
           />
         </div>
+
+        <div className="max-w-6xl mx-auto">
 
         {/* Main Content with Gliding Step Animation */}
         <div className="relative">
@@ -818,10 +815,16 @@ function PaymentCheckoutContent() {
               >
                 {completedOrder ? (
                   completedOrder.status === "success" ? (
-                    <CheckoutSuccessView orderSummary={completedOrder} />
+                    <CheckoutSuccessView
+                      orderSummary={completedOrder}
+                      planFeatures={selectedPlan?.features}
+                      periodLabel={selectedPlan?.periodLabel}
+                    />
                   ) : (
                     <CheckoutFailureView
                       orderSummary={completedOrder}
+                      planFeatures={selectedPlan?.features}
+                      periodLabel={selectedPlan?.periodLabel}
                       onRetry={handleRetryTransaction}
                       onCancel={handleCancelPayment}
                       isRetrying={isRetrying}
@@ -842,6 +845,7 @@ function PaymentCheckoutContent() {
         </div>
       </div>
     </div>
+  </div>
   );
 }
 

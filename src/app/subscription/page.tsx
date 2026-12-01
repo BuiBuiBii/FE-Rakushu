@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Sparkles, ChevronRight, CheckCircle2 } from "lucide-react";
+import { Home, ChevronRight, CheckCircle2 } from "lucide-react";
 import { PricingHeader } from "@/components/subscription/pricing-header";
 import { PricingCard } from "@/components/subscription/pricing-card";
 import { PricingCompareModal } from "@/components/subscription/pricing-compare-modal";
@@ -103,7 +103,25 @@ export default function SubscriptionPage() {
     : "";
 
   return (
-    <div className="pb-24 pt-2">
+    <div className="pb-24 pt-1">
+      {/* Breadcrumb */}
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 pb-2"
+      >
+        <Link
+          href="/video_library"
+          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors font-medium"
+        >
+          <Home className="w-3.5 h-3.5 shrink-0" />
+          <span>Kho video</span>
+        </Link>
+        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
+          Gói học &amp; Nâng cấp
+        </span>
+      </nav>
+
       {/* 1. Header with Title, Description & Compare */}
       <PricingHeader onOpenCompare={() => setIsCompareOpen(true)} />
 

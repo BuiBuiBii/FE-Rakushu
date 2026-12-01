@@ -7,8 +7,6 @@ import { planApi } from "@/api";
 import type { PlanEntitlement, PlanItem } from "@/types/plan";
 import { AmbientVideoWall } from "./ambient-video-wall";
 
-type LandingBillingCycle = "monthly" | "yearly";
-
 const sanitizePlanCopy = (text: string): string =>
   text
     .replace(/\bSmart\s*SRS\b/gi, "Ôn tập thông minh")
@@ -86,31 +84,12 @@ const getPlanFeatures = (plan: PlanItem): string[] => {
 
 const formatPlanPrice = (
   plan: PlanItem,
-  selectedCycle: LandingBillingCycle,
-  hasDedicatedYearlyPlans: boolean,
 ): { priceText: string; cycleText: string } => {
   const currency = !plan.currency || plan.currency.toUpperCase() === "VND" ? "đ" : ` ${plan.currency}`;
   const nativeCycle = (plan.billingCycle || "Monthly").toLowerCase();
 
   if (plan.price <= 0) {
     return { priceText: `0${currency}`, cycleText: "" };
-  }
-
-  if (selectedCycle === "yearly") {
-    if (nativeCycle === "yearly") {
-      return {
-        priceText: `${plan.price.toLocaleString("vi-VN")}${currency}`,
-        cycleText: "/ năm",
-      };
-    }
-
-    if (!hasDedicatedYearlyPlans && nativeCycle === "monthly") {
-      const discounted = Math.round(plan.price * 0.75);
-      return {
-        priceText: `${discounted.toLocaleString("vi-VN")}${currency}`,
-        cycleText: "/ tháng (thanh toán năm)",
-      };
-    }
   }
 
   const cycleSuffix =
@@ -144,8 +123,6 @@ const fetchNormalizedPlans = async (
 };
 
 export function LandingPricingSection() {
-  const [billingCycle, setBillingCycle] =
-    useState<LandingBillingCycle>("monthly");
   const [plans, setPlans] = useState<PlanItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
@@ -180,59 +157,40 @@ export function LandingPricingSection() {
     };
   }, []);
 
-  const { displayedPlans, hasDedicatedYearlyPlans } = useMemo(() => {
-    if (plans.length === 0) {
-      return { displayedPlans: [] as PlanItem[], hasDedicatedYearlyPlans: false };
-    }
+  const displayedPlans = useMemo(() => {
+    if (plans.length === 0) return [] as PlanItem[];
 
-    const freePlan = plans.find((p) => p.price <= 0);
-    const paidPlans = plans.filter((p) => p.price > 0);
-    const yearlyPaid = paidPlans.filter(
-      (p) => (p.billingCycle || "").toLowerCase() === "yearly",
-    );
-    const monthlyPaid = paidPlans.filter(
+    const nonYearlyPlans = plans.filter(
       (p) => (p.billingCycle || "monthly").toLowerCase() !== "yearly",
     );
+    const pool = nonYearlyPlans.length > 0 ? nonYearlyPlans : plans;
 
-    const hasSeparateCycles = yearlyPaid.length > 0 && monthlyPaid.length > 0;
-
-    if (plans.length <= 2) {
-      return {
-        displayedPlans: plans,
-        hasDedicatedYearlyPlans: hasSeparateCycles,
-      };
+    if (pool.length <= 2) {
+      return pool;
     }
 
-    const chosenPaid =
-      billingCycle === "yearly" && yearlyPaid.length > 0
-        ? pickFeaturedPaidPlan(yearlyPaid)
-        : pickFeaturedPaidPlan(monthlyPaid.length > 0 ? monthlyPaid : paidPlans);
+    const freePlan = pool.find((p) => p.price <= 0);
+    const paidPlans = pool.filter((p) => p.price > 0);
+    const chosenPaid = pickFeaturedPaidPlan(paidPlans);
 
-    const firstPlan = freePlan || plans[0];
+    const firstPlan = freePlan || pool[0];
     const secondPlan =
       chosenPaid && chosenPaid.id !== firstPlan.id
         ? chosenPaid
-        : plans.find((p) => p.id !== firstPlan.id);
+        : pool.find((p) => p.id !== firstPlan.id);
 
-    const pair = secondPlan ? [firstPlan, secondPlan] : [firstPlan];
-
-    return {
-      displayedPlans: pair,
-      hasDedicatedYearlyPlans: hasSeparateCycles,
-    };
-  }, [plans, billingCycle]);
-
-  const isYearly = billingCycle === "yearly";
+    return secondPlan ? [firstPlan, secondPlan] : [firstPlan];
+  }, [plans]);
 
   return (
     <section
       id="pricing"
-      className="relative bg-[#0e161e] text-white py-20 lg:py-28 overflow-hidden"
+      className="relative bg-slate-950 text-white py-20 lg:py-28 overflow-hidden"
     >
       <AmbientVideoWall variant="dark" />
 
       <div className="relative z-10 max-w-[1000px] mx-auto px-5 sm:px-8 space-y-14">
-        {/* Header & Billing Toggle */}
+        {/* Header */}
         <div data-landing-motion="blur" className="text-center space-y-4">
           <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">
             Sẵn sàng bất cứ khi nào{" "}
@@ -240,30 +198,6 @@ export function LandingPricingSection() {
               bạn muốn.
             </span>
           </h2>
-          <div className="inline-flex p-1 rounded-full bg-white/10 border border-white/15">
-            <button
-              type="button"
-              onClick={() => setBillingCycle("monthly")}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                !isYearly
-                  ? "bg-[#5B8267] text-white shadow-sm"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              Tháng
-            </button>
-            <button
-              type="button"
-              onClick={() => setBillingCycle("yearly")}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                isYearly
-                  ? "bg-[#5B8267] text-white shadow-sm"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              Năm (-25%)
-            </button>
-          </div>
         </div>
 
         {/* 2 Pricing Cards */}
@@ -274,7 +208,7 @@ export function LandingPricingSection() {
                 key={idx}
                 className={`rounded-3xl p-7 flex flex-col justify-between min-h-[300px] animate-pulse ${
                   idx === 1
-                    ? "bg-gradient-to-b from-[#1a2b23] to-[#121c18] border-2 border-[#5B8267]/60"
+                    ? "bg-slate-900/95 border-2 border-[#5B8267]/60"
                     : "bg-white/5 border border-white/15 backdrop-blur-sm"
                 }`}
               >
@@ -302,11 +236,7 @@ export function LandingPricingSection() {
             {displayedPlans.map((plan, idx) => {
               const isHighlighted =
                 displayedPlans.length === 1 ? plan.price > 0 : idx === 1;
-              const { priceText, cycleText } = formatPlanPrice(
-                plan,
-                billingCycle,
-                hasDedicatedYearlyPlans,
-              );
+              const { priceText, cycleText } = formatPlanPrice(plan);
               const features = getPlanFeatures(plan);
               const displayName = plan.japaneseName
                 ? `${plan.name} · ${plan.japaneseName}`
@@ -319,7 +249,7 @@ export function LandingPricingSection() {
                   data-delay={String(idx === 0 ? 80 : 200)}
                   className={
                     isHighlighted
-                      ? "is-visible rounded-3xl bg-gradient-to-b from-[#1a2b23] to-[#121c18] border-2 border-[#5B8267] p-7 flex flex-col justify-between shadow-xl"
+                      ? "is-visible rounded-3xl bg-slate-900/95 border-2 border-[#5B8267] p-7 flex flex-col justify-between shadow-xl"
                       : "is-visible rounded-3xl bg-white/5 border border-white/15 p-7 flex flex-col justify-between backdrop-blur-sm"
                   }
                 >
