@@ -1,12 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
-  Play,
-  Pause,
   Volume2,
-  VolumeX,
-  Repeat,
   BookOpen,
   ChevronLeft,
   ChevronRight,
@@ -18,6 +14,11 @@ import {
   SM2Grade,
   VideoContextClip,
 } from "@/types/srs";
+import {
+  FlashcardCinemaPlayer,
+  FlashcardPlaybackSpeed,
+} from "./flashcard-cinema-player";
+import { FlashcardSubtitlePanel } from "./flashcard-subtitle-panel";
 
 interface ImmersionVideoStudioProps {
   card: ImmersionFlashcard;
@@ -27,50 +28,6 @@ interface ImmersionVideoStudioProps {
   onPrevious: () => void;
   onNext: () => void;
   onRate: (grade: SM2Grade) => void;
-}
-
-/**
- * Helper: Đánh dấu (highlight) từ khóa mục tiêu trong câu Romaji hoặc câu dịch tiếng Việt
- * tạo sự đồng bộ thẩm mỹ với các ô badge ở dòng tiếng Nhật trên đầu.
- */
-function renderHighlightedText(
-  fullText: string,
-  searchPhrases: string[],
-  extraHighlightClass?: string
-): React.ReactNode {
-  if (!fullText) return fullText;
-
-  const validPhrases = searchPhrases
-    .map((p) => p.trim())
-    .filter((p) => p.length >= 2)
-    .sort((a, b) => b.length - a.length);
-
-  if (validPhrases.length === 0) return fullText;
-
-  const escaped = validPhrases.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const regex = new RegExp(`(${escaped.join("|")})`, "gi");
-
-  const parts = fullText.split(regex);
-  if (parts.length <= 1) return fullText;
-
-  return parts.map((part, idx) => {
-    const isMatch = validPhrases.some(
-      (phrase) => phrase.toLowerCase() === part.toLowerCase()
-    );
-    if (isMatch) {
-      return (
-        <span
-          key={idx}
-          className={`inline-flex items-center px-1.5 py-0.5 rounded-md border border-[#5B8267] dark:border-[#7da78c]/65 bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-bold mx-0.5 align-middle ${
-            extraHighlightClass || ""
-          }`}
-        >
-          {part}
-        </span>
-      );
-    }
-    return part;
-  });
 }
 
 /**
@@ -286,15 +243,17 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [playbackSpeed, setPlaybackSpeed] = useState<"0.75x" | "1.0x">("1.0x");
+  const [playbackSpeed, setPlaybackSpeed] = useState<FlashcardPlaybackSpeed>(1);
   const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
   const [isLoopEnabled, setIsLoopEnabled] = useState(false);
   const [showGrammarTip, setShowGrammarTip] = useState(false);
   const [progressPercent, setProgressPercent] = useState(0);
   const [currentSec, setCurrentSec] = useState<number>(0);
+  const [videoDurationSec, setVideoDurationSec] = useState<number>(0);
+  const [replayNonce, setReplayNonce] = useState<number>(0);
   const [selectedClipIndex, setSelectedClipIndex] = useState(0);
   const [videoLoadFailed, setVideoLoadFailed] = useState(false);
-  const [activeTokenIndex, setActiveTokenIndex] = useState<number>(-1);
 
   // Normalize clips collection from card
   const clips: VideoContextClip[] = useMemo(() => {
@@ -343,60 +302,19 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   }, [activeVideoUrl]);
   const hasRealVideo = Boolean(activeVideoUrl && !youtubeVideoId && !videoLoadFailed);
   const clipStartSec = activeClip.startTimeSeconds ?? card.startTimeSeconds ?? 0;
+  const rawClipEndSec = activeClip.endTimeSeconds ?? card.endTimeSeconds;
   const clipEndSec =
-    activeClip.endTimeSeconds ??
-    card.endTimeSeconds ??
-    (clipStartSec > 0 ? clipStartSec + 5 : 0);
+    rawClipEndSec !== undefined && rawClipEndSec > clipStartSec
+      ? rawClipEndSec
+      : videoDurationSec > clipStartSec
+      ? videoDurationSec
+      : clipStartSec + 5;
 
   // Danh sách token tiếng Nhật đã được xử lý tô sáng từ mục tiêu
   const displayTokens = useMemo(
     () => resolveHighlightedTokens(activeClip, card),
     [activeClip, card]
   );
-
-  // Phân bổ thời lượng theo số ký tự của từng từ để đồng bộ gạch chân theo thời gian thực (Karaoke Sync)
-  const tokenTimings = useMemo(() => {
-    if (!displayTokens || displayTokens.length === 0) return [];
-    const weights = displayTokens.map((t) => {
-      const len = (t.kanji || t.text || "").length;
-      return Math.max(2, len);
-    });
-    const totalWeight = weights.reduce((a, b) => a + b, 0);
-    let cur = 0;
-    return displayTokens.map((token, i) => {
-      const start = cur / totalWeight;
-      cur += weights[i];
-      const end = cur / totalWeight;
-      return { token, index: i, start, end };
-    });
-  }, [displayTokens]);
-
-  // Cập nhật từ đang được phát âm theo thời gian phát video thực tế
-  const updateActiveToken = useCallback(
-    (currentTimeSec: number) => {
-      if (!tokenTimings || tokenTimings.length === 0) return;
-      if (clipEndSec <= clipStartSec) return;
-      const duration = clipEndSec - clipStartSec;
-      const elapsed = Math.max(0, currentTimeSec - clipStartSec);
-      const ratio = Math.min(0.999, Math.max(0, elapsed / duration));
-
-      const found = tokenTimings.find(
-        (t) => ratio >= t.start && ratio < t.end
-      );
-      const nextIdx = found ? found.index : 0;
-      setActiveTokenIndex((prev) => (prev !== nextIdx ? nextIdx : prev));
-    },
-    [tokenTimings, clipStartSec, clipEndSec]
-  );
-
-  // Định dạng thời gian video mm:ss.s hiển thị mượt mà theo chuẩn trình phát video
-  const formatClipTime = (seconds: number) => {
-    if (isNaN(seconds) || seconds < 0) return "00:00.0";
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    const ms = Math.floor((seconds % 1) * 10);
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${ms}`;
-  };
 
   const isDraggingSeekRef = useRef(false);
 
@@ -420,17 +338,18 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       try {
         videoRef.current.currentTime = targetSec;
       } catch {}
-      updateActiveToken(targetSec);
       if (shouldAutoPlay && !isPlaying) {
-        videoRef.current.play().catch(() => {});
-        setIsPlaying(true);
+        videoRef.current
+          .play()
+          .then(() => setIsPlaying(true))
+          .catch(() => setIsPlaying(false));
       }
-    } else {
-      updateActiveToken(targetSec);
     }
   };
 
   const handlePointerDownScrubber = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
     isDraggingSeekRef.current = true;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -454,39 +373,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     const { ratio, targetSec } = calculateSeekFromPointer(e.clientX, e.currentTarget);
     applySeek(targetSec, ratio, true);
   };
-
-  // Bấm vào từ bất kỳ để tua video tới ngay từ đó và phát âm
-  const handleSeekToToken = (tokenIndex: number) => {
-    if (!tokenTimings[tokenIndex]) return;
-    const timing = tokenTimings[tokenIndex];
-    const duration = Math.max(0.1, clipEndSec - clipStartSec);
-    const targetSec = clipStartSec + duration * timing.start;
-
-    applySeek(targetSec, timing.start, true);
-    if (!hasRealVideo) {
-      const token = displayTokens[tokenIndex];
-      speakJapanese(token.kanji || token.text || card.word);
-    }
-    setActiveTokenIndex(tokenIndex);
-  };
-
-  // Danh sách các từ khóa mục tiêu để đánh dấu trong câu Romaji
-  const romajiCandidates = useMemo(() => {
-    const set = new Set<string>();
-    if (card.romaji) {
-      set.add(card.romaji.trim());
-      const parts = card.romaji.split(/[-–—/]/);
-      parts.forEach((p) => {
-        if (p.trim().length >= 3) set.add(p.trim());
-      });
-      if (card.romaji.toLowerCase().endsWith("eru") || card.romaji.toLowerCase().endsWith("iru")) {
-        set.add(card.romaji.slice(0, -2).trim());
-      } else if (card.romaji.toLowerCase().endsWith("u")) {
-        set.add(card.romaji.slice(0, -1).trim());
-      }
-    }
-    return Array.from(set).filter((s) => s.length >= 2).sort((a, b) => b.length - a.length);
-  }, [card.romaji]);
 
   // Danh sách các cụm từ nghĩa mục tiêu để đánh dấu trong câu dịch tiếng Việt
   const viCandidates = useMemo(() => {
@@ -516,57 +402,55 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     return Array.from(set).filter((s) => s.length >= 2).sort((a, b) => b.length - a.length);
   }, [card.meaning]);
 
+  const cancelSpeech = () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
   // Play audio using Web Speech API
   const speakJapanese = (text: string) => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "ja-JP";
-      utterance.rate = playbackSpeed === "0.75x" ? 0.8 : 1.0;
-
-      utterance.onboundary = (event) => {
-        if (event.name === "word" || event.charIndex !== undefined) {
-          const charIdx = event.charIndex;
-          let acc = 0;
-          for (let i = 0; i < displayTokens.length; i++) {
-            const len = (displayTokens[i].kanji || displayTokens[i].text || "").length;
-            if (charIdx >= acc && charIdx < acc + len) {
-              setActiveTokenIndex(i);
-              break;
-            }
-            acc += len;
-          }
-        }
-      };
-
-      utterance.onend = () => {
-        if (!isPlaying) {
-          setActiveTokenIndex(-1);
-        }
-      };
-
+      utterance.rate = playbackSpeed;
       window.speechSynthesis.speak(utterance);
     }
   };
 
-  // Reset states when card changes
+  // Stop speech synthesis cleanly on unmount
   useEffect(() => {
+    return () => {
+      cancelSpeech();
+    };
+  }, []);
+
+  // Reset states & pause active media cleanly when card changes
+  useEffect(() => {
+    if (videoRef.current) {
+      try {
+        videoRef.current.pause();
+      } catch {}
+    }
+    cancelSpeech();
     setIsPlaying(false);
     setShowGrammarTip(false);
     setProgressPercent(0);
+    setVideoDurationSec(0);
     const initialStart = card.videoClips?.[0]?.startTimeSeconds ?? card.startTimeSeconds ?? 0;
     setCurrentSec(initialStart);
     setSelectedClipIndex(0);
     setVideoLoadFailed(false);
-    setActiveTokenIndex(-1);
   }, [card.id]);
 
   // Đồng bộ tốc độ phát và âm lượng với thẻ <video> thật
   useEffect(() => {
     if (!videoRef.current) return;
-    videoRef.current.playbackRate = playbackSpeed === "0.75x" ? 0.75 : 1.0;
+    videoRef.current.playbackRate = playbackSpeed;
     videoRef.current.muted = isMuted;
-  }, [playbackSpeed, isMuted, hasRealVideo]);
+    videoRef.current.volume = volume;
+  }, [playbackSpeed, isMuted, volume, hasRealVideo]);
 
   // Khi chuyển thẻ hoặc chuyển giữa các cảnh video (Cảnh 1, Cảnh 2...), tự động tua đúng mốc startTime
   useEffect(() => {
@@ -591,29 +475,48 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     }
   }, [activeClip.id, clipStartSec, hasRealVideo]);
 
-  // Vòng lặp cập nhật tiến trình và từ đang phát theo thời gian thực (60 FPS mượt mà)
+  // Cập nhật thanh tiến trình & chặn chính xác mốc clipEndSec (tránh overshoot giữa các event timeupdate)
   useEffect(() => {
     if (!isPlaying || !hasRealVideo) return;
     let animId: number;
     const loop = () => {
       if (videoRef.current && !isDraggingSeekRef.current) {
         const vid = videoRef.current;
-        setCurrentSec(vid.currentTime);
-        if (clipEndSec > clipStartSec) {
-          const duration = Math.max(0.1, clipEndSec - clipStartSec);
-          const elapsed = Math.max(0, vid.currentTime - clipStartSec);
-          const pct = Math.min(100, Math.max(0, (elapsed / duration) * 100));
-          setProgressPercent(pct);
+        if (clipEndSec > clipStartSec && vid.currentTime >= clipEndSec) {
+          if (isLoopEnabled) {
+            vid.currentTime = clipStartSec;
+            vid.play().catch(() => setIsPlaying(false));
+            setCurrentSec(clipStartSec);
+            setProgressPercent(0);
+          } else {
+            vid.pause();
+            vid.currentTime = clipEndSec;
+            setCurrentSec(clipEndSec);
+            setProgressPercent(100);
+            setIsPlaying(false);
+            return;
+          }
+        } else {
+          const clamped =
+            clipEndSec > clipStartSec
+              ? Math.min(clipEndSec, Math.max(clipStartSec, vid.currentTime))
+              : vid.currentTime;
+          setCurrentSec(clamped);
+          if (clipEndSec > clipStartSec) {
+            const duration = Math.max(0.1, clipEndSec - clipStartSec);
+            const elapsed = Math.max(0, clamped - clipStartSec);
+            const pct = Math.min(100, Math.max(0, (elapsed / duration) * 100));
+            setProgressPercent(pct);
+          }
         }
-        updateActiveToken(vid.currentTime);
       }
       animId = requestAnimationFrame(loop);
     };
     animId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animId);
-  }, [isPlaying, hasRealVideo, updateActiveToken, clipStartSec, clipEndSec]);
+  }, [isPlaying, hasRealVideo, isLoopEnabled, clipStartSec, clipEndSec]);
 
-  // Điều khiển Play / Pause cho cả <video> thật lẫn mô phỏng
+  // Điều khiển Play / Pause cho cả <video> thật, YouTube embed và mô phỏng TTS
   const handleTogglePlay = () => {
     if (hasRealVideo && videoRef.current) {
       if (videoRef.current.paused) {
@@ -626,20 +529,23 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           setCurrentSec(clipStartSec);
           setProgressPercent(0);
         }
-        videoRef.current.play().catch(() => {});
-        setIsPlaying(true);
+        videoRef.current
+          .play()
+          .then(() => setIsPlaying(true))
+          .catch(() => setIsPlaying(false));
       } else {
         videoRef.current.pause();
         setIsPlaying(false);
-        setActiveTokenIndex(-1);
       }
+    } else if (youtubeVideoId) {
+      setIsPlaying((prev) => !prev);
     } else {
       const nextPlaying = !isPlaying;
       setIsPlaying(nextPlaying);
       if (nextPlaying) {
         speakJapanese(activeClip.subtitleJp || activeClip.sentenceRomaji || card.word);
       } else {
-        setActiveTokenIndex(-1);
+        cancelSpeech();
       }
     }
   };
@@ -650,26 +556,68 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     setCurrentSec(clipStartSec);
     if (hasRealVideo && videoRef.current) {
       videoRef.current.currentTime = clipStartSec;
-      videoRef.current.play().catch(() => {});
+      videoRef.current
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => setIsPlaying(false));
+    } else if (youtubeVideoId) {
+      setReplayNonce((prev) => prev + 1);
       setIsPlaying(true);
-      setActiveTokenIndex(0);
     } else {
       setIsPlaying(true);
-      setActiveTokenIndex(0);
       speakJapanese(activeClip.subtitleJp || activeClip.sentenceRomaji || card.word);
+    }
+  };
+
+  // Tua nhanh +/- deltaSeconds trong phạm vi clip
+  const handleSkipBy = (deltaSeconds: number) => {
+    const duration = Math.max(0.1, clipEndSec - clipStartSec);
+    const base = hasRealVideo && videoRef.current ? videoRef.current.currentTime : currentSec;
+    const nextSec = Math.min(clipEndSec, Math.max(clipStartSec, base + deltaSeconds));
+    const ratio = Math.min(1, Math.max(0, (nextSec - clipStartSec) / duration));
+    applySeek(nextSec, ratio, false);
+  };
+
+  const handleVideoEnded = () => {
+    if (!videoRef.current) return;
+    if (isLoopEnabled) {
+      videoRef.current.currentTime = clipStartSec;
+      setCurrentSec(clipStartSec);
+      setProgressPercent(0);
+      videoRef.current
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => setIsPlaying(false));
+    } else {
+      setIsPlaying(false);
+      setProgressPercent(100);
+    }
+  };
+
+  const handleCycleSpeed = () => {
+    setPlaybackSpeed((prev) => (prev === 0.75 ? 1 : prev === 1 ? 1.25 : 0.75));
+  };
+
+  const handleVolumeChange = (newVol: number) => {
+    setVolume(newVol);
+    if (isMuted && newVol > 0) {
+      setIsMuted(false);
+    } else if (!isMuted && newVol === 0) {
+      setIsMuted(true);
     }
   };
 
   // Switch clip handler
   const handleSelectClip = (index: number) => {
     if (index === selectedClipIndex) return;
+    cancelSpeech();
     setSelectedClipIndex(index);
     setIsPlaying(false);
     setProgressPercent(0);
+    setVideoDurationSec(0);
     const targetStart = clips[index]?.startTimeSeconds ?? 0;
     setCurrentSec(targetStart);
     setVideoLoadFailed(false);
-    setActiveTokenIndex(-1);
     if (videoRef.current) {
       try {
         videoRef.current.pause();
@@ -690,13 +638,13 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     }
   };
 
-  // Simulate playback loop when not using real HTML5 <video>
+  // Simulate playback loop ONLY when using neither HTML5 <video> nor YouTube iframe
   useEffect(() => {
-    if (hasRealVideo) return;
+    if (hasRealVideo || youtubeVideoId) return;
     let timer: NodeJS.Timeout;
     if (isPlaying) {
       let simElapsed = 0;
-      const totalSimDuration = 3.5;
+      const totalSimDuration = Math.max(2, clipEndSec - clipStartSec);
       const intervalMs = 60;
       timer = setInterval(() => {
         simElapsed += intervalMs / 1000;
@@ -707,7 +655,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             setCurrentSec(clipStartSec);
           } else {
             setIsPlaying(false);
-            setActiveTokenIndex(-1);
             return;
           }
         }
@@ -715,35 +662,24 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         const pct = Math.min(100, Math.max(0, ratio * 100));
         setProgressPercent(pct);
         setCurrentSec(clipStartSec + ratio * (clipEndSec - clipStartSec));
-
-        if (tokenTimings && tokenTimings.length > 0) {
-          const found = tokenTimings.find(
-            (t) => ratio >= t.start && ratio < t.end
-          );
-          if (found) {
-            setActiveTokenIndex((prev) => (prev !== found.index ? found.index : prev));
-          }
-        }
       }, intervalMs);
-    } else {
-      setActiveTokenIndex(-1);
     }
     return () => clearInterval(timer);
-  }, [isPlaying, hasRealVideo, isLoopEnabled, tokenTimings, clipStartSec, clipEndSec]);
+  }, [isPlaying, hasRealVideo, youtubeVideoId, isLoopEnabled, clipStartSec, clipEndSec]);
 
   return (
     <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row gap-3 lg:h-full overflow-visible lg:overflow-hidden">
-      {/* Cột giữa: Thẻ từ vựng chính + Trình phát Video + Câu ngữ cảnh & Đánh giá SM-2 */}
-      <div className="relative flex-1 min-w-0 lg:h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:px-4 sm:py-3 shadow-xs flex flex-col justify-between gap-2 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
-        {/* 1. Word Header (Centered) - Cố định chiều cao shrink-0 */}
+      {/* Cột giữa: Thẻ từ vựng chính + Khung Video 16:9 chuẩn Cinema + Transcript & Đánh giá SM-2 */}
+      <div className="relative flex-1 min-w-0 lg:h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:px-5 sm:py-3.5 shadow-xs flex flex-col justify-between gap-2.5 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+        {/* 1. Word Header (Centered) */}
         <div className="text-center space-y-0.5 shrink-0">
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+          <h1 className="font-japanese text-xl sm:text-2xl font-black tracking-normal text-slate-900 dark:text-white leading-tight">
             {card.word}
           </h1>
           <div className="flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium flex-wrap">
             {card.reading && card.reading !== card.word && (
               <>
-                <span className="font-bold text-[#5B8267] dark:text-emerald-400">
+                <span className="font-japanese font-bold text-[#5B8267] dark:text-[#a3c4ad]">
                   [{card.reading}]
                 </span>
                 <span className="text-slate-300 dark:text-slate-600">•</span>
@@ -754,7 +690,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             <button
               type="button"
               onClick={() => speakJapanese(card.word)}
-              className="inline-flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 hover:underline font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#a3c4ad] hover:underline font-semibold cursor-pointer"
             >
               <Volume2 className="w-3.5 h-3.5" />
               <span>Nghe từ</span>
@@ -762,305 +698,114 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           </div>
         </div>
 
-        {/* 2. Video Player Section (Cố định chiều cao để các phần dưới không bao giờ nhảy) */}
-        <div className="w-full max-w-[600px] xl:max-w-[650px] mx-auto space-y-1.5 shrink-0">
-          {/* Title Video Header (Outside, above video, no black overlay) */}
-          <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 px-1 h-5">
+        {/* 2. Unified Video Stage + Below-Video Furigana Transcript (Matches Watch / Shadowing / EmbeddedVideoClip) */}
+        <div className="w-full max-w-[540px] xl:max-w-[600px] 2xl:max-w-[680px] mx-auto space-y-2.5 shrink-0">
+          {/* Video Title Strip */}
+          <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 px-0.5">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              <span className="font-semibold text-xs tracking-wide truncate text-slate-800 dark:text-slate-200">
+              <span className="w-2 h-2 rounded-full bg-[#5B8267] shrink-0" />
+              <span className="font-japanese font-semibold text-xs truncate text-slate-800 dark:text-slate-200">
                 {activeClip.videoTitle}
               </span>
               {activeClip.characterSpeaker && (
-                <span className="hidden sm:inline-flex px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium shrink-0 border border-slate-200 dark:border-slate-700">
+                <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium shrink-0 border border-slate-200 dark:border-slate-700">
                   Nhân vật: {activeClip.characterSpeaker}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Video Canvas Box (Thu gọn nhẹ chiều cao theo Hướng 2 để nhường không gian cho câu dài mà không làm cuộn trang) */}
-          <div
-            onClick={handleTogglePlay}
-            className="relative w-full aspect-video h-[175px] sm:h-[195px] xl:h-[215px] bg-black rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center group overflow-hidden cursor-pointer select-none"
-            title={isPlaying ? "Bấm để tạm dừng" : "Bấm để phát"}
-          >
-          {youtubeVideoId ? (
-            <iframe
-              key={`${youtubeVideoId}-${selectedClipIndex}-${isPlaying ? "play" : "pause"}`}
-              src={`https://www.youtube.com/embed/${youtubeVideoId}?start=${Math.floor(
-                clipStartSec
-              )}&end=${Math.ceil(clipEndSec)}&autoplay=${
-                isPlaying ? 1 : 0
-              }&mute=${isMuted ? 1 : 0}&controls=0&modestbranding=1&rel=0`}
-              title={activeClip.videoTitle}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              className="w-full h-full border-0 pointer-events-none"
-            />
-          ) : hasRealVideo ? (
-            <video
-              key={activeVideoUrl}
-              ref={videoRef}
-              src={activeVideoUrl}
-              preload="auto"
-              muted={isMuted}
-              playsInline
-              disablePictureInPicture
-              controlsList="nodownload noplaybackrate nofullscreen noremoteplayback"
-              onContextMenu={(e) => e.preventDefault()}
-              onLoadedMetadata={(e) => {
-                const vid = e.currentTarget;
-                if (clipStartSec > 0) {
-                  vid.currentTime = clipStartSec;
-                }
-                vid.playbackRate = playbackSpeed === "0.75x" ? 0.75 : 1.0;
-                setCurrentSec(clipStartSec);
-                setProgressPercent(0);
-              }}
-              onTimeUpdate={(e) => {
-                const vid = e.currentTarget;
-                if (isDraggingSeekRef.current) return;
-                setCurrentSec(vid.currentTime);
-                if (clipEndSec > clipStartSec) {
-                  const duration = Math.max(0.1, clipEndSec - clipStartSec);
-                  const elapsed = Math.max(0, vid.currentTime - clipStartSec);
-                  const pct = Math.min(100, Math.max(0, (elapsed / duration) * 100));
-                  setProgressPercent(pct);
-                  updateActiveToken(vid.currentTime);
-
-                  if (vid.currentTime >= clipEndSec) {
-                    if (isLoopEnabled) {
-                      vid.currentTime = clipStartSec;
-                      vid.play().catch(() => {});
-                      setActiveTokenIndex(0);
-                      setCurrentSec(clipStartSec);
-                      setProgressPercent(0);
-                    } else {
-                      vid.pause();
-                      setIsPlaying(false);
-                      setActiveTokenIndex(-1);
-                    }
-                  }
-                }
-              }}
-              onPlay={() => setIsPlaying(true)}
-              onPause={() => setIsPlaying(false)}
-              onError={() => setVideoLoadFailed(true)}
-              className="w-full h-full object-contain pointer-events-none"
-            />
-          ) : (
-            <img
-              src={activeClip.videoThumbnail}
-              alt={card.word}
-              className="w-full h-full object-contain opacity-90 group-hover:scale-102 transition-transform duration-500 pointer-events-none"
-            />
-          )}
-
-          {/* Center Play button (Chỉ hiển thị khi video đang TẠM DỪNG, khi đang phát sẽ tự ẩn giống YouTube) */}
-          {!isPlaying && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleTogglePlay();
-              }}
-              className="absolute z-10 w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer animate-in fade-in duration-150"
-              title="Phát video"
-              aria-label="Phát video"
-            >
-              <Play className="w-5 h-5 fill-white ml-0.5" />
-            </button>
-          )}
-
-          {/* Subtitle Overlay Bar (Chỉ nhấn mạnh từ mục tiêu được lưu, không chạy karaoke từng từ) */}
-          <div className="absolute bottom-2.5 left-4 right-4 z-10 text-center pointer-events-none">
-            <div className="inline-block px-3.5 py-1.5 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs text-slate-100 tracking-wide shadow-xl max-w-xl leading-relaxed">
-              {displayTokens.map((token, idx) => {
-                if (token.isTargetWord) {
-                  return (
-                    <span
-                      key={idx}
-                      className="font-bold mx-1 px-1.5 py-0.5 rounded text-[#c7dccd] underline underline-offset-4 decoration-2 bg-[#5B8267]/30 ring-1 ring-[#7da78c]/40"
-                    >
-                      {token.kanji || token.text || token.ruby}
-                    </span>
-                  );
-                }
-
-                return (
-                  <span key={idx} className="text-slate-200">
-                    {token.kanji || token.text}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Video Scrubber & Playback Controls Bar (Placed OUTSIDE below the video) */}
-        <div className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200 dark:border-slate-700/80 flex items-center justify-between text-xs text-slate-700 dark:text-slate-200 gap-3 shadow-2xs">
-          {/* Left Controls: Play/Pause, Repeat, Time */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleTogglePlay}
-              className="p-1 rounded-md text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-              title={isPlaying ? "Tạm dừng" : "Phát"}
-            >
-              {isPlaying ? (
-                <Pause className="w-4 h-4" />
-              ) : (
-                <Play className="w-4 h-4 fill-current" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleReplaySegment}
-              className="p-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-              title="Lặp lại phân đoạn thoại"
-            >
-              <Repeat className="w-3.5 h-3.5" />
-            </button>
-
-            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 select-none">
-              {formatClipTime(currentSec > 0 ? currentSec : clipStartSec)} /{" "}
-              {activeClip.loopEnd || formatClipTime(clipEndSec)}
-            </span>
-          </div>
-
-          {/* Center: Scrubber timeline */}
-          <div
-            role="slider"
-            aria-label="Tua video"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progressPercent)}
-            tabIndex={0}
-            onPointerDown={handlePointerDownScrubber}
-            onPointerMove={handlePointerMoveScrubber}
-            onPointerUp={handlePointerUpScrubber}
-            onPointerCancel={() => {
+          {/* True 16:9 Cinema Video Player (No black pillarboxes, controls integrated inside bottom gradient) */}
+          <FlashcardCinemaPlayer
+            videoRef={videoRef}
+            activeVideoUrl={activeVideoUrl}
+            youtubeVideoId={youtubeVideoId}
+            replayNonce={replayNonce}
+            hasRealVideo={hasRealVideo}
+            videoTitle={activeClip.videoTitle}
+            videoThumbnail={activeClip.videoThumbnail}
+            fallbackAlt={card.word}
+            clipStartSec={clipStartSec}
+            clipEndSec={clipEndSec}
+            currentSec={currentSec}
+            progressPercent={progressPercent}
+            isPlaying={isPlaying}
+            isMuted={isMuted}
+            volume={volume}
+            playbackSpeed={playbackSpeed}
+            isLoopEnabled={isLoopEnabled}
+            onTogglePlay={handleTogglePlay}
+            onReplaySegment={handleReplaySegment}
+            onSkipBy={handleSkipBy}
+            onCycleSpeed={handleCycleSpeed}
+            onToggleLoop={() => setIsLoopEnabled((prev) => !prev)}
+            onToggleMute={() => setIsMuted((prev) => !prev)}
+            onVolumeChange={handleVolumeChange}
+            onPointerDownScrubber={handlePointerDownScrubber}
+            onPointerMoveScrubber={handlePointerMoveScrubber}
+            onPointerUpScrubber={handlePointerUpScrubber}
+            onPointerCancelScrubber={() => {
               isDraggingSeekRef.current = false;
             }}
-            className="group relative flex-1 h-6 flex items-center cursor-pointer touch-none select-none"
-          >
-            {/* Background Track */}
-            <div className="w-full h-1.5 group-hover:h-2 bg-slate-300/80 dark:bg-slate-700 rounded-full overflow-hidden transition-all duration-150 relative">
-              {/* Progress Fill */}
-              <div
-                className="absolute left-0 top-0 bottom-0 bg-[#5B8267] rounded-full"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-
-            {/* Playhead thumb (circle) */}
-            <div
-              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-md border-2 border-[#5B8267] transition-transform pointer-events-none group-hover:scale-125"
-              style={{ left: `${progressPercent}%` }}
-            />
-          </div>
-
-          {/* Right Controls: Speed, Loop, Volume, Fullscreen */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() =>
-                setPlaybackSpeed((prev) => (prev === "0.75x" ? "1.0x" : "0.75x"))
+            onLoadedMetadata={(e) => {
+              const vid = e.currentTarget;
+              if (Number.isFinite(vid.duration) && vid.duration > 0) {
+                setVideoDurationSec(vid.duration);
               }
-              className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-              title="Tốc độ phát"
-            >
-              {playbackSpeed}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsLoopEnabled((prev) => !prev)}
-              className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500 cursor-pointer transition-colors"
-              title="Bật/Tắt lặp lại video"
-            >
-              Loop:{" "}
-              <span className={isLoopEnabled ? "text-[#5B8267] dark:text-[#b5dec0] font-bold" : "text-slate-500 dark:text-slate-400"}>
-                {isLoopEnabled ? "ON" : "OFF"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsMuted(!isMuted)}
-              className="p-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-              title={isMuted ? "Bật âm thanh" : "Tắt âm thanh"}
-            >
-              {isMuted ? (
-                <VolumeX className="w-4 h-4 text-rose-500" />
-              ) : (
-                <Volume2 className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
-
-        {/* 3. Context Sentence Card (Không gian mở rộng thoải mái cho câu dài + Furigana, không bị bóp hay cắt xén) */}
-        <div className="w-full max-w-[600px] xl:max-w-[650px] mx-auto shrink-0 border border-slate-200/90 dark:border-slate-800 rounded-xl pt-2 pb-3.5 sm:pb-4 px-3 sm:px-4 bg-white dark:bg-slate-900/80 text-center flex flex-col justify-between gap-1.5 shadow-2xs">
-          <div className="min-h-[140px] sm:min-h-[155px] flex flex-col items-center justify-center gap-1.5 py-1">
-            {/* Japanese Furigana Sentence (line-height >= 2.0 per DESIGN.md) */}
-            <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-[2.05] flex items-center justify-center flex-wrap gap-x-1 gap-y-0.5 select-none">
-              {displayTokens.map((token, idx) => {
-                // Từ lưu mục tiêu: nổi bật cố định với khung viền xanh Matcha
-                if (token.isTargetWord) {
-                  return (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center px-2 py-0.5 rounded-md border border-[#5B8267] dark:border-[#7da78c]/70 bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-bold mx-0.5"
-                    >
-                      {token.ruby ? (
-                        <ruby className="ruby-align">
-                          {token.kanji || token.text}
-                          <rt className="text-[10px] font-bold text-[#5B8267] dark:text-[#c7dccd]">
-                            {token.ruby}
-                          </rt>
-                        </ruby>
-                      ) : (
-                        token.kanji || token.text
-                      )}
-                    </span>
-                  );
+              if (clipStartSec > 0) {
+                vid.currentTime = clipStartSec;
+              }
+              vid.playbackRate = playbackSpeed;
+              vid.volume = volume;
+              setCurrentSec(clipStartSec);
+              setProgressPercent(0);
+            }}
+            onTimeUpdate={(e) => {
+              const vid = e.currentTarget;
+              if (isDraggingSeekRef.current) return;
+              if (clipEndSec > clipStartSec && vid.currentTime >= clipEndSec) {
+                if (isLoopEnabled) {
+                  vid.currentTime = clipStartSec;
+                  vid.play().catch(() => setIsPlaying(false));
+                  setCurrentSec(clipStartSec);
+                  setProgressPercent(0);
+                } else {
+                  vid.pause();
+                  vid.currentTime = clipEndSec;
+                  setCurrentSec(clipEndSec);
+                  setProgressPercent(100);
+                  setIsPlaying(false);
                 }
+                return;
+              }
+              const clamped =
+                clipEndSec > clipStartSec
+                  ? Math.min(clipEndSec, Math.max(clipStartSec, vid.currentTime))
+                  : vid.currentTime;
+              setCurrentSec(clamped);
+              if (clipEndSec > clipStartSec) {
+                const duration = Math.max(0.1, clipEndSec - clipStartSec);
+                const elapsed = Math.max(0, clamped - clipStartSec);
+                const pct = Math.min(100, Math.max(0, (elapsed / duration) * 100));
+                setProgressPercent(pct);
+              }
+            }}
+            onVideoEnded={handleVideoEnded}
+            onVideoPlay={() => setIsPlaying(true)}
+            onVideoPause={() => setIsPlaying(false)}
+            onVideoError={() => setVideoLoadFailed(true)}
+          />
 
-                // Các từ bình thường trong câu: hiển thị tĩnh tự nhiên, không hover/karaoke
-                const tokenContent = token.ruby ? (
-                  <ruby className="ruby-align">
-                    {token.kanji || token.text}
-                    <rt className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
-                      {token.ruby}
-                    </rt>
-                  </ruby>
-                ) : (
-                  token.kanji || token.text
-                );
+          {/* 3. Below-Video Subtitle Panel (Watch / Curator Dark Frosted Furigana Pill + Clean Vietnamese Translation) */}
+          <FlashcardSubtitlePanel
+            tokens={displayTokens}
+            sentenceVi={activeClip.sentenceVi}
+            viCandidates={viCandidates}
+          />
+        </div>
 
-                return (
-                  <span
-                    key={idx}
-                    className="inline-block px-0.5 text-slate-800 dark:text-slate-200"
-                  >
-                    {tokenContent}
-                  </span>
-                );
-              })}
-            </div>
-
-            {/* Translation */}
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic leading-snug">
-              <span className="font-bold text-slate-400 mr-1.5 not-italic">文</span>
-              &ldquo;{renderHighlightedText(activeClip.sentenceVi, viCandidates, "not-italic")}&rdquo;
-            </p>
-          </div>
-
-          {/* SM-2 Rating Bar (Forgot Q1 | Hard Q3 | Easy Q5) */}
-          <div className="pt-1 shrink-0 flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap">
+        {/* 4. SM-2 Rating Bar (Forgot Q1 | Hard Q3 | Easy Q5) */}
+        <div className="w-full max-w-[540px] xl:max-w-[600px] 2xl:max-w-[680px] mx-auto pt-1 shrink-0 flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap">
             <button
               type="button"
               onClick={() => onRate("again")}
@@ -1108,12 +853,12 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
-                  <span>Ngữ pháp {activeClip.grammarPoint}</span>
+                  <span className="font-japanese">Ngữ pháp {activeClip.grammarPoint}</span>
                 </button>
 
                 {showGrammarTip && (
                   <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl border border-slate-700 z-20 space-y-1 text-left">
-                    <p className="font-bold text-[#b5dec0]">
+                    <p className="font-japanese font-bold text-[#b5dec0]">
                       Ngữ pháp: {activeClip.grammarPoint}
                     </p>
                     <p className="text-slate-300 text-[11px]">
@@ -1123,7 +868,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                 )}
               </div>
             )}
-          </div>
         </div>
 
         {/* Bottom Navigation Stepper (Cố định luôn ở yên dưới đáy thẻ giữa dù câu ngắn hay dài) */}
@@ -1159,8 +903,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 4. Cột phải (Ngang hàng, mở rộng chiều rộng & chiều dài thẻ): Bộ sưu tập video ngữ cảnh */}
-      <aside className="w-full lg:w-[320px] xl:w-[360px] 2xl:w-[400px] shrink-0 lg:h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-col overflow-hidden">
+      {/* 4. Cột phải: Bộ sưu tập video ngữ cảnh */}
+      <aside className="w-full lg:w-[260px] xl:w-[290px] 2xl:w-[325px] shrink-0 lg:h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-col overflow-hidden">
         {/* Header Bộ sưu tập */}
         <div className="pb-2.5 border-b border-slate-100 dark:border-slate-800 space-y-1.5 shrink-0">
           <div className="flex items-center justify-between gap-2">
@@ -1178,7 +922,11 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           </div>
 
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
-            Xem ngữ cảnh câu thoại thực tế trong video có chứa từ &ldquo;{card.word}&rdquo;
+            Xem ngữ cảnh câu thoại thực tế trong video có chứa từ &ldquo;
+            <span className="font-japanese font-semibold text-slate-700 dark:text-slate-200">
+              {card.word}
+            </span>
+            &rdquo;
           </p>
 
           {/* Stepper for clips */}
@@ -1231,7 +979,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                       <img
                         src={clip.videoThumbnail}
                         alt={clip.videoTitle}
-                        className="w-full h-full object-fill"
+                        className="w-full h-full object-cover"
                         onError={(e) => {
                           (e.target as HTMLElement).style.display = "none";
                         }}
@@ -1257,7 +1005,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                       )}
                     </div>
 
-                    <h4 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors">
+                    <h4 className="font-japanese text-sm sm:text-[15px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors">
                       {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
                     </h4>
 

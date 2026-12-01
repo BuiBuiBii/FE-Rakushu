@@ -1476,10 +1476,13 @@ function SrsFlashcardsContent() {
         }
       }
 
-      // Ignore if typing in input
+      // Ignore if typing in input, inside fullscreen video, or interacting with video player controls
+      const targetEl = e.target instanceof HTMLElement ? e.target : null;
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        targetEl?.closest("[data-video-player-controls]") ||
+        (typeof document !== "undefined" && Boolean(document.fullscreenElement))
       ) {
         return;
       }
