@@ -597,56 +597,74 @@ export function MaterialsChartsSection({
 
               {/* 2 Comparison Detail Cards (Right - Chiều cao chia đều h-[200px], fit kín không dư khoảng trống) */}
               <div className="sm:col-span-5 h-[200px] flex flex-col justify-between gap-2.5">
-                {sourceChartData.map((src) => (
-                  <div
-                    key={src.name}
-                    onClick={() =>
-                      handleSourceClick(src.sourceType, src.fullName, src.fill)
-                    }
-                    className="flex-1 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between cursor-pointer hover:border-[#5B8267]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-all group"
-                    title={`Bấm để mở danh sách bài học thuộc ${src.fullName}`}
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors min-w-0">
+                {isLoading ? (
+                  [1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="flex-1 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
+                    />
+                  ))
+                ) : (
+                  sourceChartData.map((src) => (
+                    <div
+                      key={src.name}
+                      onClick={() =>
+                        handleSourceClick(src.sourceType, src.fullName, src.fill)
+                      }
+                      className="flex-1 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between cursor-pointer hover:border-[#5B8267]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-all group"
+                      title={`Bấm để mở danh sách bài học thuộc ${src.fullName}`}
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: src.fill }}
+                          />
+                          <span className="truncate">{src.fullName}</span>
+                        </div>
                         <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: src.fill }}
-                        />
-                        <span className="truncate">{src.fullName}</span>
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ml-1.5"
+                          style={{
+                            backgroundColor: `${src.fill}15`,
+                            color: src.fill,
+                          }}
+                        >
+                          {src.percentage}%
+                        </span>
                       </div>
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ml-1.5"
-                        style={{
-                          backgroundColor: `${src.fill}15`,
-                          color: src.fill,
-                        }}
-                      >
-                        {src.percentage}%
+                      <div className="flex items-baseline gap-1 my-0.5">
+                        <span className="text-xl font-black text-slate-900 dark:text-white tabular-nums font-sans">
+                          {src.count}
+                        </span>
+                        <span className="text-xs text-slate-400">bài học</span>
+                      </div>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 line-clamp-1">
+                        {src.subtext}
                       </span>
                     </div>
-                    <div className="flex items-baseline gap-1 my-0.5">
-                      <span className="text-xl font-black text-slate-900 dark:text-white tabular-nums font-sans">
-                        {src.count}
-                      </span>
-                      <span className="text-xs text-slate-400">bài học</span>
-                    </div>
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500 line-clamp-1">
-                      {src.subtext}
-                    </span>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>
 
           {/* Card Footer */}
           <div className="pt-3 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
-            <span>Tổng số {totalVideosCount} bài học</span>
-            <span className="font-medium text-slate-700 dark:text-slate-300">
-              {sourceChartData[0]?.count ?? 0} bài Web ·{" "}
-              {sourceChartData[1]?.count ?? 0} bài Học viên
-              {sourceChartData[2] ? ` · ${sourceChartData[2].count} Import` : ""}
-            </span>
+            {isLoading ? (
+              <>
+                <div className="h-3.5 w-28 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
+                <div className="h-3.5 w-36 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
+              </>
+            ) : (
+              <>
+                <span>Tổng số {totalVideosCount} bài học</span>
+                <span className="font-medium text-slate-700 dark:text-slate-300">
+                  {sourceChartData[0]?.count ?? 0} bài Web ·{" "}
+                  {sourceChartData[1]?.count ?? 0} bài Học viên
+                  {sourceChartData[2] ? ` · ${sourceChartData[2].count} Import` : ""}
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -762,15 +780,24 @@ export function MaterialsChartsSection({
 
           {/* Card Footer */}
           <div className="pt-3 mt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-400">
-            <span>Hiển thị Top 5 thể loại bài học phổ biến</span>
-            {categoriesList.length > 5 ? (
-              <span className="text-slate-600 dark:text-slate-300 font-medium">
-                Toàn hệ thống: {categoriesList.length} Thể loại ({totalVideosCount} video)
-              </span>
+            {isLoading ? (
+              <>
+                <div className="h-3.5 w-44 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
+                <div className="h-3.5 w-28 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
+              </>
             ) : (
-              <span className="text-slate-600 dark:text-slate-300 font-medium">
-                Tổng cộng {totalVideosCount} video
-              </span>
+              <>
+                <span>Hiển thị Top 5 thể loại bài học phổ biến</span>
+                {categoriesList.length > 5 ? (
+                  <span className="text-slate-600 dark:text-slate-300 font-medium">
+                    Toàn hệ thống: {categoriesList.length} Thể loại ({totalVideosCount} video)
+                  </span>
+                ) : (
+                  <span className="text-slate-600 dark:text-slate-300 font-medium">
+                    Tổng cộng {totalVideosCount} video
+                  </span>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -876,57 +903,75 @@ export function MaterialsChartsSection({
 
               {/* Storage Metric Breakdown Cards (Right - Chiều cao chia đều h-[200px], triệt tiêu hoàn toàn tràn dòng) */}
               <div className="sm:col-span-6 h-[200px] flex flex-col justify-between gap-1.5 text-xs">
-                {storageBarData.map((item) => (
-                  <div
-                    key={item.name}
-                    onClick={() =>
-                      handleStorageClick(item.name, item.fullName, item.fill)
-                    }
-                    className="flex-1 p-2 sm:p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-all group min-w-0"
-                    title={`Bấm để mở danh sách bài học có ${item.fullName}`}
-                  >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors min-w-0">
+                {isLoading ? (
+                  [1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="flex-1 p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
+                    />
+                  ))
+                ) : (
+                  storageBarData.map((item) => (
+                    <div
+                      key={item.name}
+                      onClick={() =>
+                        handleStorageClick(item.name, item.fullName, item.fill)
+                      }
+                      className="flex-1 p-2 sm:p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-all group min-w-0"
+                      title={`Bấm để mở danh sách bài học có ${item.fullName}`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors min-w-0">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: item.fill }}
+                          />
+                          <span className="truncate">{item.fullName}</span>
+                        </div>
                         <span
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ backgroundColor: item.fill }}
-                        />
-                        <span className="truncate">{item.fullName}</span>
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ml-1"
+                          style={{
+                            backgroundColor: `${item.fill}15`,
+                            color: item.fill,
+                          }}
+                        >
+                          {item.percent}%
+                        </span>
                       </div>
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ml-1"
-                        style={{
-                          backgroundColor: `${item.fill}15`,
-                          color: item.fill,
-                        }}
-                      >
-                        {item.percent}%
-                      </span>
-                    </div>
 
-                    <div className="flex items-baseline justify-between mt-0.5 gap-2">
-                      <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums font-sans shrink-0">
-                        {item.mb} MB
-                      </span>
-                      <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate text-right">
-                        {item.subtext}
-                      </span>
+                      <div className="flex items-baseline justify-between mt-0.5 gap-2">
+                        <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums font-sans shrink-0">
+                          {item.mb} MB
+                        </span>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate text-right">
+                          {item.subtext}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>
 
           {/* Card Footer */}
           <div className="pt-3 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
-            <span>
-              Gồm {displayAudioAssets} tệp âm thanh ·{" "}
-              {displayVideoAndThumbAssets} tệp video &amp; thumbnail
-            </span>
-            <span className="text-slate-600 dark:text-slate-300 font-medium">
-              Tổng: {displayStorageSize}
-            </span>
+            {isLoading ? (
+              <>
+                <div className="h-3.5 w-48 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
+                <div className="h-3.5 w-24 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
+              </>
+            ) : (
+              <>
+                <span>
+                  Gồm {displayAudioAssets} tệp âm thanh ·{" "}
+                  {displayVideoAndThumbAssets} tệp video &amp; thumbnail
+                </span>
+                <span className="text-slate-600 dark:text-slate-300 font-medium">
+                  Tổng: {displayStorageSize}
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -945,7 +990,8 @@ export function MaterialsChartsSection({
                   </h3>
                 </div>
                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                  Trạng thái sẵn sàng học hay đang chờ duyệt phụ đề ({statusBreakdown.total} video)
+                  Trạng thái sẵn sàng học hay đang chờ duyệt phụ đề
+                  {!isLoading ? ` (${statusBreakdown.total} video)` : ""}
                 </p>
               </div>
             </div>
@@ -1029,46 +1075,64 @@ export function MaterialsChartsSection({
 
               {/* Status Breakdown Detail Rows (5 items chia đều h-[200px]) */}
               <div className="sm:col-span-6 h-[200px] flex flex-col justify-between gap-1 text-xs">
-                {lifecycleChartData.map((item) => (
-                  <div
-                    key={item.name}
-                    onClick={() => handleStatusClick(item.name, item.color)}
-                    className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 hover:z-10 transition-all group"
-                    title={`Bấm để mở danh sách bài học ở trạng thái ${item.name}`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span className="text-slate-700 dark:text-slate-300 font-semibold truncate group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
-                        {item.name}
-                      </span>
+                {isLoading ? (
+                  [1, 2, 3, 4].map((i) => (
+                    <div
+                      key={i}
+                      className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
+                    />
+                  ))
+                ) : (
+                  lifecycleChartData.map((item) => (
+                    <div
+                      key={item.name}
+                      onClick={() => handleStatusClick(item.name, item.color)}
+                      className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 hover:z-10 transition-all group"
+                      title={`Bấm để mở danh sách bài học ở trạng thái ${item.name}`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <span className="text-slate-700 dark:text-slate-300 font-semibold truncate group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
+                          {item.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 font-bold shrink-0 ml-2">
+                        <span className="text-slate-900 dark:text-white tabular-nums">
+                          {item.value} bài
+                        </span>
+                        <span className="text-slate-400 font-normal text-[11px] tabular-nums">
+                          ({item.percentage}%)
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 font-bold shrink-0 ml-2">
-                      <span className="text-slate-900 dark:text-white tabular-nums">
-                        {item.value} bài
-                      </span>
-                      <span className="text-slate-400 font-normal text-[11px] tabular-nums">
-                        ({item.percentage}%)
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>
 
           {/* Card Footer */}
           <div className="pt-3 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
-            <span>
-              {hasAiJobLogs
-                ? `Thời gian xử lý trung bình: ~${displayAiAvgSeconds}s / mỗi video`
-                : "Chưa ghi nhận nhật ký AI xử lý video"}
-            </span>
-            <span className="text-slate-600 dark:text-slate-300 font-medium">
-              {statusBreakdown.pending.count} bài chờ duyệt phụ đề
-            </span>
+            {isLoading ? (
+              <>
+                <div className="h-3.5 w-44 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
+                <div className="h-3.5 w-32 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
+              </>
+            ) : (
+              <>
+                <span>
+                  {hasAiJobLogs
+                    ? `Thời gian xử lý trung bình: ~${displayAiAvgSeconds}s / mỗi video`
+                    : "Chưa ghi nhận nhật ký AI xử lý video"}
+                </span>
+                <span className="text-slate-600 dark:text-slate-300 font-medium">
+                  {statusBreakdown.pending.count} bài chờ duyệt phụ đề
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>

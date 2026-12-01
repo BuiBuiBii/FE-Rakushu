@@ -138,21 +138,26 @@ export default function AdminMaterialsPage() {
         </div>
       )}
 
-      {/* HÀNG 1: HÀNG 4 THẺ KPI TÀI NGUYÊN & DUNG LƯỢNG HỌC LIỆU */}
-      <MaterialsKpiRow
-        analyticsKpis={materialsAnalytics?.kpis ?? null}
-        kpis={fallbackKpis}
-        isLoading={isLoading}
-      />
+      {/* HÀNG 1 & 2: Ẩn số 0 giả nếu mất kết nối ngay lần tải đầu chưa có dữ liệu */}
+      {!(!isLoading && error && !materialsAnalytics && videos.length === 0) && (
+        <>
+          {/* HÀNG 1: HÀNG 4 THẺ KPI TÀI NGUYÊN & DUNG LƯỢNG HỌC LIỆU */}
+          <MaterialsKpiRow
+            analyticsKpis={materialsAnalytics?.kpis ?? null}
+            kpis={fallbackKpis}
+            isLoading={isLoading}
+          />
 
-      {/* HÀNG 2 & 3: LƯỚI 4 KHỐI BIỂU ĐỒ THỐNG KÊ (GRID 2x2 CÂN ĐỐI) */}
-      <MaterialsChartsSection
-        materialsAnalytics={materialsAnalytics}
-        categoriesList={categoriesList}
-        videos={videos}
-        kpis={fallbackKpis}
-        isLoading={isLoading}
-      />
+          {/* HÀNG 2 & 3: LƯỚI 4 KHỐI BIỂU ĐỒ THỐNG KÊ (GRID 2x2 CÂN ĐỐI) */}
+          <MaterialsChartsSection
+            materialsAnalytics={materialsAnalytics}
+            categoriesList={categoriesList}
+            videos={videos}
+            kpis={fallbackKpis}
+            isLoading={isLoading}
+          />
+        </>
+      )}
     </div>
   );
 }
