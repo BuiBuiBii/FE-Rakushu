@@ -455,3 +455,217 @@ html:not(.dark) :is(.curator-portal, .learner-portal, .admin-portal) a.bg-teal-6
     transition: none;
   }
 }
+
+/* ===================================================================== */
+/* LOGO 5-ARC DIAL & MOTION SPOTLIGHT CHARTS (Kho Video Hero Stats)      */
+/* ===================================================================== */
+@keyframes statsStageReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.motion-stage-enter {
+  animation: statsStageReveal 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes statsDrawSvgLine {
+  from {
+    stroke-dashoffset: var(--line-len, 800);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.motion-draw-line {
+  stroke-dasharray: var(--line-len, 800);
+  stroke-dashoffset: var(--line-len, 800);
+  animation: statsDrawSvgLine 0.85s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes statsFadeAreaIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.motion-area-fade {
+  opacity: 0;
+  animation: statsFadeAreaIn 0.75s ease-out 0.25s forwards;
+}
+
+@keyframes statsPopNode {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.motion-pop-node {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: statsPopNode 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) var(--delay, 250ms) forwards;
+}
+
+@keyframes statsNodeRipple {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.motion-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: statsNodeRipple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes statsGrowBarY {
+  from {
+    transform: scaleY(0);
+    opacity: 0.2;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.motion-bar-y {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transform: scaleY(0);
+  animation: statsGrowBarY 0.58s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes statsGrowBarX {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.motion-bar-x {
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: statsGrowBarX 0.75s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 100ms) forwards;
+}
+
+@keyframes statsSweepDonut {
+  from {
+    stroke-dashoffset: var(--donut-c, 226);
+  }
+  to {
+    stroke-dashoffset: var(--donut-target, 45);
+  }
+}
+
+.motion-donut-sweep {
+  stroke-dashoffset: var(--donut-c, 226);
+  animation: statsSweepDonut 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+
+.logo-arc-path {
+  transform-origin: 110px 110px;
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease, filter 0.28s ease;
+  cursor: pointer;
+}
+
+.logo-arc-path:hover {
+  opacity: 1 !important;
+  transform: scale(1.04);
+}
+
+.logo-arc-active {
+  opacity: 1 !important;
+  transform: scale(1.06);
+}
+
+.logo-center-btn {
+  transform-origin: 110px 110px;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  cursor: pointer;
+}
+
+.logo-center-btn:hover {
+  transform: scale(1.08);
+}
+
+.logo-dial-shell {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transition: background 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.45s ease,
+              box-shadow 0.55s ease;
+}
+
+.logo-dial-shell[data-expanded="true"] {
+  background: #ffffff;
+  border-color: rgba(203, 213, 225, 0.9);
+  box-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.1);
+}
+
+.dark .logo-dial-shell {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.dark .logo-dial-shell[data-expanded="true"] {
+  background: #141926;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 35px -15px rgba(0, 0, 0, 0.45);
+}
+
+.logo-dock-pane {
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              padding 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.45s ease;
+}
+
+.logo-svg-wrap {
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.logo-chart-pane {
+  transition: flex-grow 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              max-width 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              max-height 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.42s ease,
+              transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              padding 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes statsRingFlash {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+  70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+.srs-highlight {
+  animation: statsRingFlash 0.9s ease-out 2;
+  border-color: rgba(245, 158, 11, 0.7) !important;
+}
