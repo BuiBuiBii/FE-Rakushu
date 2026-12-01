@@ -10,7 +10,7 @@ import {
   Clock,
   CheckCircle2,
   Loader2,
-  AlertCircle,
+  XCircle,
   Plus,
   Play,
   ExternalLink,
@@ -76,6 +76,7 @@ export interface F1DashboardSectionData {
   uploadedTotalDurationText: string; // "45p 30s"
   aiReadyCount: number; // 3
   aiProcessingCount: number; // 1
+  rejectedCount: number; // 0
 
   // Thẻ 2: Chủ đề & Lĩnh vực Video
   totalSavedWords: number; // 156
@@ -114,6 +115,7 @@ export const EMPTY_F1_SECTION_DATA: F1DashboardSectionData = {
   uploadedTotalDurationText: "0p 00s",
   aiReadyCount: 0,
   aiProcessingCount: 0,
+  rejectedCount: 0,
   totalSavedWords: 0,
   totalTopicsCount: 0,
   topCategoryName: "Chưa có dữ liệu",
@@ -170,6 +172,7 @@ function normalizeF1VideoData(
     uploadedTotalDurationText: formatTotalDurationText(dto.uploadedTotalDurationSeconds),
     aiReadyCount: dto.aiReadyCount ?? 0,
     aiProcessingCount: dto.aiProcessingCount ?? 0,
+    rejectedCount: dto.rejectedCount ?? 0,
     totalSavedWords: dto.totalSavedWords ?? 0,
     totalTopicsCount: dto.totalTopicsCount ?? (dto.topicDistribution?.length ?? 0),
     topCategoryName: dto.topCategoryName || "Chưa có dữ liệu",
@@ -266,10 +269,6 @@ export function F1VideoActivityCard({
   className?: string;
 }) {
   const router = useRouter();
-  const aiRejectedCount = Math.max(
-    0,
-    data.uploadedVideosCount - (data.aiReadyCount + data.aiProcessingCount)
-  );
 
   return (
     <section
@@ -356,23 +355,21 @@ export function F1VideoActivityCard({
           </div>
 
           {/* Tag trạng thái AI */}
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50">
               <CheckCircle2 className="w-3 h-3 text-[#5B8267] dark:text-[#a3c4ad]" />
               <span>{data.aiReadyCount} Sẵn sàng</span>
             </span>
 
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">
-              <Loader2 className="w-3 h-3 text-amber-500 animate-spin" />
+              <Loader2 className={cn("w-3 h-3 text-amber-500", data.aiProcessingCount > 0 && "animate-spin")} />
               <span>{data.aiProcessingCount} Đang xử lý</span>
             </span>
 
-            {aiRejectedCount > 0 && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60">
-                <AlertCircle className="w-3 h-3 text-rose-500" />
-                <span>{aiRejectedCount} Bị từ chối</span>
-              </span>
-            )}
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60">
+              <XCircle className="w-3 h-3 text-rose-500" />
+              <span>{data.rejectedCount} Bị từ chối</span>
+            </span>
           </div>
         </div>
       </div>

@@ -27,6 +27,7 @@ import {
   SRS_QUESTION_TYPES,
   SrsQuestionTypeInfo,
   resolveQuestionType,
+  isTypingQuestionType,
   extractApiErrorMessage,
 } from "@/types/question-bank";
 import { QuestionTypeSelect } from "@/components/curator/question-bank/question-type-select";
@@ -52,9 +53,9 @@ function CreateQuestionContent() {
   const [meaningId, setMeaningId] = useState<string>("");
 
   // Step 2: Question Type (Left Column)
-  const [questionTypeId, setQuestionTypeId] = useState<string>(
-    SRS_QUESTION_TYPES[0].id
-  );
+  const [questionTypeId, setQuestionTypeId] = useState<string>("");
+  const [selectedTypeInfo, setSelectedTypeInfo] =
+    useState<SrsQuestionTypeInfo | null>(null);
 
   // Step 3: Question Text & Content
   const [questionText, setQuestionText] = useState<string>("");
@@ -76,12 +77,13 @@ function CreateQuestionContent() {
   const [difficulty, setDifficulty] = useState<string>("EASY");
 
   const currentTypeInfo =
-    SRS_QUESTION_TYPES.find((t) => t.id === questionTypeId) ||
-    SRS_QUESTION_TYPES[0];
-  const isTypingQuestion = currentTypeInfo.code === "TYPE_READING";
+    selectedTypeInfo ||
+    resolveQuestionType(questionTypeId);
   const isAudioDictation = currentTypeInfo.code === "AUDIO_DICTATION";
   const isVideoCloze = currentTypeInfo.code === "VIDEO_CLOZE";
-  const isMultipleChoice = !isTypingQuestion && !isAudioDictation;
+  const isTypingMode = isTypingQuestionType(currentTypeInfo);
+  const isTypingQuestion = isTypingMode && !isAudioDictation;
+  const isMultipleChoice = !isTypingMode;
 
   const selectedMeaning = useMemo(() => {
     return meanings.find((m) => m.id === meaningId);
@@ -180,11 +182,23 @@ function CreateQuestionContent() {
     }
   };
 
-  // Handler: Đổi dạng câu hỏi -> Tự động nhận diện media context
+  // Handler: Đổi dạng câu hỏi -> Tự động nhận diện media context & AnswerMode
   const handleTypeChange = (typeId: string, info?: SrsQuestionTypeInfo) => {
     setQuestionTypeId(typeId);
+    if (!typeId) {
+      setSelectedTypeInfo(null);
+      return;
+    }
     const selectedType = info || resolveQuestionType(typeId);
+    setSelectedTypeInfo(selectedType);
     if (!selectedType) return;
+
+    const nextIsTyping = isTypingQuestionType(selectedType);
+    if (nextIsTyping && ["A", "B", "C", "D"].includes(correctAnswer.trim().toUpperCase())) {
+      setCorrectAnswer("");
+    } else if (!nextIsTyping && !["A", "B", "C", "D"].includes(correctAnswer.trim().toUpperCase())) {
+      setCorrectAnswer("A");
+    }
 
     if (selectedType.code === "VIDEO_CLOZE") {
       setMediaType("VIDEO");
@@ -292,6 +306,11 @@ function CreateQuestionContent() {
   // Handler: Submit Tạo câu hỏi mới
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+
+    if (!questionTypeId) {
+      toast.error("Hiện chưa có dạng câu hỏi nào đang hoạt động. Hãy kích hoạt ít nhất 1 dạng trước khi tạo!");
+      return;
+    }
 
     if (!meaningId) {
       toast.error("Vui lòng tra cứu và chọn 1 nghĩa từ vựng tiếng Việt (Bước 1)!");
@@ -409,7 +428,7 @@ function CreateQuestionContent() {
           <button
             type="submit"
             form="create-question-form"
-            disabled={isPending}
+            disabled={isPending || !questionTypeId}
             className="inline-flex items-center justify-center gap-2 px-5 py-2 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#486751] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
           >
             {isPending ? (
@@ -698,9 +717,11 @@ function CreateQuestionContent() {
                     value={correctAnswer}
                     onChange={(e) => setCorrectAnswer(e.target.value)}
                     placeholder={
-                      isTypingQuestion
+                      currentTypeInfo.code === "TYPE_READING"
                         ? "Nhập cách đọc Hiragana đúng..."
-                        : "Nhập câu/từ vựng đúng nghe được trong đoạn hội thoại..."
+                        : isAudioDictation
+                        ? "Nhập câu/từ vựng đúng nghe được trong đoạn hội thoại..."
+                        : "Nhập đáp án chính xác cần người học gõ lại..."
                     }
                     className="w-full px-4 py-2.5 font-japanese text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267]"
                   />
@@ -743,6 +764,7 @@ function CreateQuestionContent() {
           {/* SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
           <QuestionLivePreview
             questionTypeId={questionTypeId}
+            typeInfoOverride={currentTypeInfo}
             questionText={questionText}
             choices={choices}
             correctAnswer={correctAnswer}

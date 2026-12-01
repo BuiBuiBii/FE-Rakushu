@@ -1,4 +1,9 @@
-import { BankQuestionMediaType, QuestionAnswerDto } from "./srs-api";
+import {
+  BankQuestionMediaType,
+  QuestionAnswerDto,
+  QuestionAnswerMode,
+  QuestionSrsStage,
+} from "./srs-api";
 
 export interface SrsQuestionTypeInfo {
   id: string;
@@ -10,6 +15,85 @@ export interface SrsQuestionTypeInfo {
   badgeText: string;
   badgeBorder: string;
   expectedDurationSeconds?: number;
+  answerMode: QuestionAnswerMode;
+  srsStage: QuestionSrsStage;
+}
+
+export const QUESTION_ANSWER_MODE_META: Record<
+  QuestionAnswerMode,
+  { label: string; shortLabel: string; description: string }
+> = {
+  MultipleChoice: {
+    label: "Trắc nghiệm (A/B/C/D)",
+    shortLabel: "Trắc nghiệm",
+    description: "Người học chọn 1 phương án đúng từ 2–4 lựa chọn.",
+  },
+  Typing: {
+    label: "Gõ phím (Tự nhập)",
+    shortLabel: "Gõ phím",
+    description: "Người học tự gõ câu trả lời chính xác vào ô nhập.",
+  },
+};
+
+export const QUESTION_SRS_STAGE_META: Record<
+  QuestionSrsStage,
+  { label: string; shortLabel: string; description: string }
+> = {
+  Recognition: {
+    label: "Nhận diện",
+    shortLabel: "Nhận diện",
+    description: "Ưu tiên cho từ mới lưu hoặc mới ôn lần đầu.",
+  },
+  Contextual: {
+    label: "Ngữ cảnh",
+    shortLabel: "Ngữ cảnh",
+    description: "Ưu tiên cho từ đang củng cố qua câu thoại / ngữ cảnh.",
+  },
+  Production: {
+    label: "Chủ động",
+    shortLabel: "Chủ động",
+    description: "Ưu tiên cho từ đã quen thuộc cần tự nhớ và tái tạo.",
+  },
+};
+
+export function inferDefaultAnswerMode(code?: string | null): QuestionAnswerMode {
+  const upper = (code || "").trim().toUpperCase();
+  if (
+    upper === "TYPE_READING" ||
+    upper === "TYPE_MEANING" ||
+    upper === "AUDIO_DICTATION"
+  ) {
+    return "Typing";
+  }
+  return "MultipleChoice";
+}
+
+export function inferDefaultSrsStage(code?: string | null): QuestionSrsStage {
+  const upper = (code || "").trim().toUpperCase();
+  if (
+    upper === "TYPE_READING" ||
+    upper === "TYPE_MEANING" ||
+    upper === "AUDIO_DICTATION"
+  ) {
+    return "Production";
+  }
+  if (
+    upper === "READING_TO_KANJI" ||
+    upper === "TEXT_CLOZE" ||
+    upper === "VIDEO_CLOZE"
+  ) {
+    return "Contextual";
+  }
+  return "Recognition";
+}
+
+export function isTypingQuestionType(
+  type?: { code?: string | null; answerMode?: QuestionAnswerMode | null } | null
+): boolean {
+  if (!type) return false;
+  if (type.answerMode === "Typing") return true;
+  if (type.answerMode === "MultipleChoice") return false;
+  return inferDefaultAnswerMode(type.code) === "Typing";
 }
 
 export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
@@ -23,6 +107,8 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeText: "text-emerald-700 dark:text-emerald-300",
     badgeBorder: "border-emerald-200 dark:border-emerald-800",
     expectedDurationSeconds: 15,
+    answerMode: "MultipleChoice",
+    srsStage: "Recognition",
   },
   {
     id: "10000000-0000-0000-0000-000000000002",
@@ -34,6 +120,8 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeText: "text-sky-700 dark:text-sky-300",
     badgeBorder: "border-sky-200 dark:border-sky-800",
     expectedDurationSeconds: 15,
+    answerMode: "MultipleChoice",
+    srsStage: "Recognition",
   },
   {
     id: "10000000-0000-0000-0000-000000000003",
@@ -45,6 +133,8 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeText: "text-indigo-700 dark:text-indigo-300",
     badgeBorder: "border-indigo-200 dark:border-indigo-800",
     expectedDurationSeconds: 15,
+    answerMode: "MultipleChoice",
+    srsStage: "Contextual",
   },
   {
     id: "10000000-0000-0000-0000-000000000004",
@@ -56,6 +146,8 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeText: "text-amber-700 dark:text-amber-300",
     badgeBorder: "border-amber-200 dark:border-amber-800",
     expectedDurationSeconds: 20,
+    answerMode: "Typing",
+    srsStage: "Production",
   },
   {
     id: "10000000-0000-0000-0000-000000000005",
@@ -67,6 +159,8 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeText: "text-teal-700 dark:text-teal-300",
     badgeBorder: "border-teal-200 dark:border-teal-800",
     expectedDurationSeconds: 30,
+    answerMode: "MultipleChoice",
+    srsStage: "Contextual",
   },
   {
     id: "10000000-0000-0000-0000-000000000006",
@@ -78,6 +172,8 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeText: "text-purple-700 dark:text-purple-300",
     badgeBorder: "border-purple-200 dark:border-purple-800",
     expectedDurationSeconds: 45,
+    answerMode: "MultipleChoice",
+    srsStage: "Contextual",
   },
   {
     id: "10000000-0000-0000-0000-000000000007",
@@ -89,6 +185,8 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeText: "text-rose-700 dark:text-rose-300",
     badgeBorder: "border-rose-200 dark:border-rose-800",
     expectedDurationSeconds: 45,
+    answerMode: "Typing",
+    srsStage: "Production",
   },
 ];
 
@@ -130,6 +228,8 @@ export function resolveQuestionType(id?: string | null, code?: string | null): S
       badgeBg: "bg-slate-100 dark:bg-slate-800",
       badgeText: "text-slate-700 dark:text-slate-300",
       badgeBorder: "border-slate-200 dark:border-slate-700",
+      answerMode: inferDefaultAnswerMode(code),
+      srsStage: inferDefaultSrsStage(code),
     }
   );
 }

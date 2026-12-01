@@ -281,6 +281,8 @@ function mapQuizAttemptDtoToQuestions(
       title: `Câu hỏi ${seq}`,
       question: promptText,
       questionType: q.questionType || undefined,
+      questionTypeName: q.questionTypeName ?? null,
+      answerMode: q.answerMode ?? null,
       kanjiWord,
       reading,
       startTimeSeconds,
@@ -510,6 +512,8 @@ function buildFallbackQuestionFromAnswerResult(r: any, idx: number): SrsQuizQues
       nextReviewDate: new Date().toISOString(),
     },
     questionType: r.questionType || (options.length > 0 ? "MULTIPLE_CHOICE" : "TYPE_READING"),
+    questionTypeName: r.questionTypeName ?? null,
+    answerMode: r.answerMode ?? null,
     isSkipped: false,
   };
 }

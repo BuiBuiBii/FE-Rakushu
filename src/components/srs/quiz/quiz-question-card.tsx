@@ -48,6 +48,7 @@ const TYPE_ICONS: Record<
   VIDEO_CLOZE: Clapperboard,
   AUDIO_DICTATION: Headphones,
   TYPE_MEANING: PenLine,
+  GENERIC_TYPING: Keyboard,
   GENERIC_MC: ListChecks,
 };
 
@@ -237,12 +238,21 @@ export function QuizQuestionCard({
         useJapaneseFont: true,
       };
     }
+    if (canonicalType === "TYPE_MEANING") {
+      return {
+        label: "Nhập nghĩa tiếng Việt của từ vựng",
+        modeChip: "Tiếng Việt",
+        placeholder: "Gõ nghĩa tiếng Việt tại đây...",
+        hint: "Nhập ngắn gọn, rõ ý rồi nhấn Enter để tiếp tục",
+        useJapaneseFont: false,
+      };
+    }
     return {
-      label: "Nhập nghĩa tiếng Việt của từ vựng",
-      modeChip: "Tiếng Việt",
-      placeholder: "Gõ nghĩa tiếng Việt tại đây...",
-      hint: "Nhập ngắn gọn, rõ ý rồi nhấn Enter để tiếp tục",
-      useJapaneseFont: false,
+      label: "Nhập câu trả lời chính xác",
+      modeChip: "Gõ đáp án",
+      placeholder: "Gõ đáp án của bạn tại đây...",
+      hint: "Hỗ trợ bộ gõ tiếng Nhật (IME) và tiếng Việt · Nhấn Enter để tiếp tục",
+      useJapaneseFont: true,
     };
   }, [canonicalType]);
 

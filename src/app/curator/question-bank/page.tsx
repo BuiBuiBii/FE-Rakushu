@@ -7,6 +7,7 @@ import {
   Home,
   Layers,
   Clock,
+  SlidersHorizontal,
 } from "lucide-react";
 import { BankQuestionStatsDto } from "@/types/srs-api";
 import { KnowledgeCollectionDto } from "@/types/knowledge-collection";
@@ -20,16 +21,18 @@ import { QuestionBankCollectionSelector } from "@/components/curator/question-ba
 import { QuestionBankUnitList } from "@/components/curator/question-bank/question-bank-unit-list";
 import { QuestionBankMeaningAccordion } from "@/components/curator/question-bank/question-bank-meaning-accordion";
 import { QuestionBankReviewQueue } from "@/components/curator/question-bank/question-bank-review-queue";
+import { QuestionTypeManager } from "@/components/curator/question-bank/question-type-manager";
 
-type QuestionBankTab = "explorer" | "draft";
+type QuestionBankTab = "explorer" | "draft" | "types";
 
 function QuestionBankContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const tabParam = searchParams.get("tab");
   const activeTab: QuestionBankTab =
-    searchParams.get("tab") === "draft" ? "draft" : "explorer";
+    tabParam === "draft" ? "draft" : tabParam === "types" ? "types" : "explorer";
 
   // Selection states for hierarchy explorer: Collection -> Unit -> Meaning
   const [selectedCollection, setSelectedCollection] = useState<KnowledgeCollectionDto | null>(null);
@@ -38,9 +41,9 @@ function QuestionBankContent() {
   const handleSelectTab = useCallback(
     (tab: QuestionBankTab) => {
       if (tab === activeTab) return;
-      if (tab === "draft") {
+      if (tab === "draft" || tab === "types") {
         const next = new URLSearchParams();
-        next.set("tab", "draft");
+        next.set("tab", tab);
         router.replace(`${pathname}?${next.toString()}`, { scroll: false });
       } else {
         router.replace(pathname, { scroll: false });
@@ -109,6 +112,13 @@ function QuestionBankContent() {
             <span>/</span>
             <span className="text-slate-800 dark:text-slate-200 font-semibold">
               Chờ kiểm duyệt
+            </span>
+          </>
+        ) : activeTab === "types" ? (
+          <>
+            <span>/</span>
+            <span className="text-slate-800 dark:text-slate-200 font-semibold">
+              Quản lý Dạng câu hỏi
             </span>
           </>
         ) : (
@@ -190,12 +200,28 @@ function QuestionBankContent() {
               {isStatsLoading && bankStats.total === 0 ? "--" : bankStats.draft}
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab("types")}
+            className={cn(
+              "inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer",
+              activeTab === "types"
+                ? "bg-[#5B8267] text-white shadow-2xs"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            )}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span>Dạng câu hỏi</span>
+          </button>
         </div>
       </div>
 
       {/* ── 3. Workspace theo Tab đang chọn ── */}
       {activeTab === "draft" ? (
         <QuestionBankReviewQueue onStatsRefresh={() => loadStats(true)} />
+      ) : activeTab === "types" ? (
+        <QuestionTypeManager />
       ) : (
         <div className="space-y-4">
           {/* Step 1: Collection Selector Bar */}

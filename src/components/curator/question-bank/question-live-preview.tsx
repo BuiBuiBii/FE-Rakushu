@@ -12,13 +12,18 @@ import {
   Sparkles,
   Volume2,
 } from "lucide-react";
-import { resolveQuestionType } from "@/types/question-bank";
+import {
+  resolveQuestionType,
+  isTypingQuestionType,
+  SrsQuestionTypeInfo,
+} from "@/types/question-bank";
 import { SelectedMediaPreview } from "./selected-media-preview";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 import { cn } from "@/lib/utils";
 
 interface QuestionLivePreviewProps {
   questionTypeId: string;
+  typeInfoOverride?: SrsQuestionTypeInfo;
   questionText: string;
   choices: { id: string; text: string }[];
   correctAnswer: string;
@@ -34,6 +39,7 @@ interface QuestionLivePreviewProps {
 
 export function QuestionLivePreview({
   questionTypeId,
+  typeInfoOverride,
   questionText,
   choices,
   correctAnswer,
@@ -46,11 +52,10 @@ export function QuestionLivePreview({
   onClearMedia,
   onUseClozeSentence,
 }: QuestionLivePreviewProps) {
-  const typeInfo = resolveQuestionType(questionTypeId);
-  const isTypingQuestion = typeInfo.code === "TYPE_READING";
+  const typeInfo = typeInfoOverride ?? resolveQuestionType(questionTypeId);
   const isAudioDictation = typeInfo.code === "AUDIO_DICTATION";
   const isVideoCloze = typeInfo.code === "VIDEO_CLOZE";
-  const isMultipleChoice = !isTypingQuestion && !isAudioDictation;
+  const isMultipleChoice = !isTypingQuestionType(typeInfo);
 
   const hasMedia =
     (mediaType === "VIDEO" || mediaType === "AUDIO") && Boolean(mediaUrl);

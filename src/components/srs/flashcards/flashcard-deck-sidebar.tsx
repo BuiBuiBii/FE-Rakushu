@@ -36,7 +36,7 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
   className,
 }) => {
   return (
-    <aside className={`w-full lg:w-[290px] xl:w-[330px] 2xl:w-[360px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col shrink-0 overflow-hidden max-lg:h-[360px] lg:h-full ${className || ""}`}>
+    <aside className={`w-full lg:w-[240px] xl:w-[265px] 2xl:w-[295px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col shrink-0 overflow-hidden max-lg:h-[360px] lg:h-full ${className || ""}`}>
       {/* 1. Header */}
       <div className="p-3.5 sm:p-4 border-b border-slate-100 dark:border-slate-800 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -100,11 +100,11 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                     </div>
                   </div>
 
-                  <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
+                  <h3 className="font-japanese text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
                     {card.word}
                   </h3>
                   {card.reading && card.reading !== card.word && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="font-japanese text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {card.reading}
                     </p>
                   )}
@@ -145,7 +145,7 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm sm:text-[15px] font-bold text-slate-800 dark:text-slate-200 leading-snug truncate">
+                    <h3 className="font-japanese text-sm sm:text-[15px] font-bold text-slate-800 dark:text-slate-200 leading-snug truncate">
                       {card.word}
                     </h3>
                     <span className="px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 shrink-0">
@@ -153,7 +153,7 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                     </span>
                   </div>
                   {card.reading && card.reading !== card.word && (
-                    <p className="text-xs text-slate-400 mt-0.5 truncate">
+                    <p className="font-japanese text-xs text-slate-400 mt-0.5 truncate">
                       {card.reading}
                     </p>
                   )}
@@ -188,11 +188,11 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                   <Circle className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
                 </div>
 
-                <h3 className="text-sm sm:text-[15px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors leading-snug truncate">
+                <h3 className="font-japanese text-sm sm:text-[15px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors leading-snug truncate">
                   {card.word}
                 </h3>
                 {card.reading && card.reading !== card.word && (
-                  <p className="text-xs text-slate-400 mt-0.5 truncate">
+                  <p className="font-japanese text-xs text-slate-400 mt-0.5 truncate">
                     {card.reading}
                   </p>
                 )}

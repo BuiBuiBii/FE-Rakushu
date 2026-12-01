@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import {
   Film,
   Headphones,
@@ -10,14 +11,18 @@ import {
   Keyboard,
   FileText,
   ChevronDown,
-  Clock,
-  Sparkles,
   Check,
   Loader2,
+  AlertCircle,
 } from "lucide-react";
 import {
   SrsQuestionTypeInfo,
   SRS_QUESTION_TYPES,
+  QUESTION_ANSWER_MODE_META,
+  QUESTION_SRS_STAGE_META,
+  inferDefaultAnswerMode,
+  inferDefaultSrsStage,
+  isTypingQuestionType,
   registerDynamicQuestionTypes,
 } from "@/types/question-bank";
 import { srsApi } from "@/api/srs.api";
@@ -35,20 +40,26 @@ export function QuestionTypeSelect({
   disabled = false,
 }: QuestionTypeSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [types, setTypes] = useState<SrsQuestionTypeInfo[]>(SRS_QUESTION_TYPES);
-  const [loading, setLoading] = useState(false);
+  const [types, setTypes] = useState<SrsQuestionTypeInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   // Fetch active question types dynamically from API
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
+    setLoadError(null);
 
     srsApi
-      .getQuestionTypes()
+      .getQuestionTypesList({ includeInactive: false })
       .then((apiTypes) => {
-        if (!isMounted || !Array.isArray(apiTypes) || apiTypes.length === 0) return;
-        const activeTypes = apiTypes.filter((t) => t.isActive !== false);
+        if (!isMounted) return;
+        const rawList = Array.isArray(apiTypes) ? apiTypes : [];
+        const activeTypes = rawList.filter((t) => t.isActive !== false);
         const merged: SrsQuestionTypeInfo[] = activeTypes.map((item) => {
           const fallback = SRS_QUESTION_TYPES.find(
             (f) => f.code.toUpperCase() === item.code.toUpperCase()
@@ -64,16 +75,52 @@ export function QuestionTypeSelect({
             badgeBorder: fallback?.badgeBorder || "border-slate-200 dark:border-slate-800",
             expectedDurationSeconds:
               item.expectedDurationSeconds ?? fallback?.expectedDurationSeconds,
+            answerMode:
+              item.answerMode ??
+              fallback?.answerMode ??
+              inferDefaultAnswerMode(item.code),
+            srsStage:
+              item.srsStage ??
+              fallback?.srsStage ??
+              inferDefaultSrsStage(item.code),
           };
         });
 
-        if (merged.length > 0) {
-          registerDynamicQuestionTypes(merged);
-          setTypes(merged);
+        setTypes(merged);
+
+        if (merged.length === 0) {
+          onChangeRef.current("", undefined);
+          return;
+        }
+
+        registerDynamicQuestionTypes(merged);
+
+        const exactMatch = merged.find(
+          (t) => t.id.toLowerCase() === value?.toLowerCase()
+        );
+        if (exactMatch) {
+          onChangeRef.current(exactMatch.id, exactMatch);
+        } else {
+          const fallbackMatch = SRS_QUESTION_TYPES.find(
+            (f) => f.id.toLowerCase() === value?.toLowerCase()
+          );
+          const resolved =
+            (fallbackMatch &&
+              merged.find(
+                (t) => t.code.toUpperCase() === fallbackMatch.code.toUpperCase()
+              )) ||
+            merged[0];
+          if (resolved) {
+            onChangeRef.current(resolved.id, resolved);
+          }
         }
       })
       .catch((err) => {
-        console.warn("Không thể tải danh sách question-types từ API, dùng fallback:", err);
+        if (!isMounted) return;
+        console.warn("Không thể tải danh sách question-types từ API:", err);
+        setTypes([]);
+        setLoadError("Không thể tải danh sách dạng câu hỏi từ máy chủ. Vui lòng thử tải lại trang.");
+        onChangeRef.current("", undefined);
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -90,13 +137,8 @@ export function QuestionTypeSelect({
         t.id.toLowerCase() === value?.toLowerCase() ||
         t.code.toUpperCase() === value?.toUpperCase()
     ) ||
-    SRS_QUESTION_TYPES.find(
-      (t) =>
-        t.id.toLowerCase() === value?.toLowerCase() ||
-        t.code.toUpperCase() === value?.toUpperCase()
-    ) ||
     types[0] ||
-    SRS_QUESTION_TYPES[0];
+    null;
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -133,13 +175,57 @@ export function QuestionTypeSelect({
     }
   };
 
+  if (loading) {
+    return (
+      <div className="w-full px-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-[#151f28] border border-slate-200 dark:border-slate-700/80 flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+        <Loader2 className="w-4 h-4 animate-spin text-[#5B8267] shrink-0" />
+        <span>Đang tải danh sách dạng câu hỏi hoạt động...</span>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="w-full p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
+        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+        <span>{loadError}</span>
+      </div>
+    );
+  }
+
+  if (!selectedType || types.length === 0) {
+    return (
+      <div className="w-full p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-2 text-xs">
+        <div className="flex items-start gap-2.5 text-amber-800 dark:text-amber-300">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold">
+              Hiện không có dạng câu hỏi nào đang hoạt động
+            </p>
+            <p className="text-[11px] text-amber-700/90 dark:text-amber-300/80 leading-relaxed">
+              Tất cả dạng câu hỏi đang bị tạm ngưng hoặc chưa được tạo. Vui lòng kích hoạt ít nhất 1 dạng câu hỏi trước khi thêm câu hỏi mới.
+            </p>
+          </div>
+        </div>
+        <div className="pl-6.5">
+          <Link
+            href="/curator/question-bank?tab=types"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition-colors"
+          >
+            <span>Đi tới Quản lý Dạng câu hỏi</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const isMediaGroup =
     selectedType.code === "VIDEO_CLOZE" || selectedType.code === "AUDIO_DICTATION";
 
-  const mediaTypes = SRS_QUESTION_TYPES.filter(
+  const mediaTypes = types.filter(
     (t) => t.code === "VIDEO_CLOZE" || t.code === "AUDIO_DICTATION"
   );
-  const textTypes = SRS_QUESTION_TYPES.filter(
+  const textTypes = types.filter(
     (t) => t.code !== "VIDEO_CLOZE" && t.code !== "AUDIO_DICTATION"
   );
 
@@ -162,19 +248,25 @@ export function QuestionTypeSelect({
             {getIcon(selectedType.code)}
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                 {selectedType.name}
               </span>
-              {isMediaGroup ? (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]">
-                  Ngữ cảnh Video
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                  Chữ / Trắc nghiệm
-                </span>
-              )}
+              <span
+                className={cn(
+                  "px-2 py-0.5 rounded-full text-[10px] font-bold",
+                  isTypingQuestionType(selectedType)
+                    ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"
+                    : isMediaGroup
+                    ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                )}
+              >
+                {QUESTION_ANSWER_MODE_META[selectedType.answerMode].shortLabel}
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">
+                {QUESTION_SRS_STAGE_META[selectedType.srsStage].shortLabel}
+              </span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
               {selectedType.description}
@@ -201,6 +293,7 @@ export function QuestionTypeSelect({
       {isOpen && (
         <div className="absolute left-0 right-0 top-full mt-2 z-50 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700/80 shadow-xl overflow-hidden p-2 space-y-2">
           {/* GROUP 1: MEDIA CONTEXT (VIDEO & AUDIO) */}
+          {mediaTypes.length > 0 && (
           <div className="space-y-1">
             <div className="px-3 py-1.5 text-[10px] uppercase font-bold tracking-wider text-[#5B8267] dark:text-[#7ba989]">
               <span>Dạng câu hỏi Ngữ cảnh Video / Audio</span>
@@ -228,9 +321,24 @@ export function QuestionTypeSelect({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                        {t.name}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                        <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                          {t.name}
+                        </span>
+                        <span
+                          className={cn(
+                            "px-1.5 py-0.5 rounded text-[9.5px] font-bold",
+                            isTypingQuestionType(t)
+                              ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                          )}
+                        >
+                          {QUESTION_ANSWER_MODE_META[t.answerMode].shortLabel}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">
+                          {QUESTION_SRS_STAGE_META[t.srsStage].shortLabel}
+                        </span>
+                      </div>
                       {isSelected && <Check className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />}
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
@@ -241,10 +349,14 @@ export function QuestionTypeSelect({
               );
             })}
           </div>
+          )}
 
-          <div className="border-t border-slate-100 dark:border-slate-800" />
+          {mediaTypes.length > 0 && textTypes.length > 0 && (
+            <div className="border-t border-slate-100 dark:border-slate-800" />
+          )}
 
           {/* GROUP 2: STANDARD TEXT QUESTIONS */}
+          {textTypes.length > 0 && (
           <div className="space-y-1">
             <div className="px-3 py-1.5 text-[10px] uppercase font-bold tracking-wider text-slate-400">
               Dạng câu hỏi Trắc nghiệm & Chữ viết thông thường
@@ -272,9 +384,24 @@ export function QuestionTypeSelect({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                        {t.name}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                        <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                          {t.name}
+                        </span>
+                        <span
+                          className={cn(
+                            "px-1.5 py-0.5 rounded text-[9.5px] font-bold",
+                            isTypingQuestionType(t)
+                              ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                          )}
+                        >
+                          {QUESTION_ANSWER_MODE_META[t.answerMode].shortLabel}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">
+                          {QUESTION_SRS_STAGE_META[t.srsStage].shortLabel}
+                        </span>
+                      </div>
                       {isSelected && <Check className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />}
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
@@ -285,6 +412,7 @@ export function QuestionTypeSelect({
               );
             })}
           </div>
+          )}
         </div>
       )}
     </div>

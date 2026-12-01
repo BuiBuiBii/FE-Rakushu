@@ -55,6 +55,9 @@ import {
   GetBankQuestionReviewQueueParams,
   BankQuestionStatsDto,
   SrsQuestionTypeDto,
+  GetQuestionTypesParams,
+  CreateQuestionTypePayload,
+  UpdateQuestionTypePayload,
   SrsCoverageStatisticsDto,
   SrsHistorySummaryDto,
 } from "@/types/srs-api";
@@ -340,6 +343,8 @@ function normalizeQuizQuestion(q: any, idx: number): QuizQuestionDto {
     savedItemId: q?.savedItemId ?? null,
     sequence: q?.sequence ?? idx + 1,
     questionType: q?.questionType ?? null,
+    questionTypeName: q?.questionTypeName ?? null,
+    answerMode: q?.answerMode ?? null,
     question: q?.question ?? "",
     choices: Array.isArray(q?.choices) ? q.choices : [],
     selectedAnswer: q?.selectedAnswer ?? null,
@@ -422,6 +427,8 @@ function normalizeQuizAttemptResult(raw: any): QuizAttemptResultDto {
       feedback: item?.feedback ?? null,
       explanation: item?.explanation ?? null,
       questionType: item?.questionType ?? null,
+      questionTypeName: item?.questionTypeName ?? null,
+      answerMode: item?.answerMode ?? null,
       mediaType: item?.mediaType ?? "NONE",
       mediaUrl: item?.mediaUrl ?? null,
       mediaMetadata: item?.mediaMetadata ?? null,
@@ -505,6 +512,8 @@ function normalizeBankQuestion(raw: any): BankQuestionDto {
     mediaType: raw?.mediaType ?? "NONE",
     mediaUrl: raw?.mediaUrl ?? null,
     mediaMetadata: raw?.mediaMetadata ?? null,
+    questionTypeAnswerMode: raw?.questionTypeAnswerMode ?? null,
+    questionTypeSrsStage: raw?.questionTypeSrsStage ?? null,
   };
 }
 
@@ -610,14 +619,100 @@ export const srsApi = {
    * Endpoint: GET /api/srs/question-types
    * Auth: Bearer Token (Curator / Admin)
    */
-  getQuestionTypes: async (): Promise<SrsQuestionTypeDto[]> => {
+  getQuestionTypes: async (
+    params?: GetQuestionTypesParams
+  ): Promise<SrsQuestionTypeDto[]> => {
     try {
-      const response = await axiosClient.get<SrsQuestionTypeDto[]>("/api/srs/question-types");
+      const queryParams: Record<string, any> = {};
+      if (params?.includeInactive !== undefined) {
+        queryParams.includeInactive = params.includeInactive;
+      }
+      if (params?.searchTerm && params.searchTerm.trim() !== "") {
+        queryParams.searchTerm = params.searchTerm.trim();
+      }
+      const response = await axiosClient.get<SrsQuestionTypeDto[]>(
+        "/api/srs/question-types",
+        { params: queryParams }
+      );
       return Array.isArray(response.data) ? response.data : [];
     } catch (err: any) {
       console.warn("Lỗi khi tải danh sách question-types từ Backend:", err);
       return [];
     }
+  },
+
+  /**
+   * 1.0a Lấy danh sách dạng câu hỏi cho màn hình quản trị CRUD (throw lỗi khi API fail)
+   * Endpoint: GET /api/srs/question-types?includeInactive=true&searchTerm=...
+   */
+  getQuestionTypesList: async (
+    params?: GetQuestionTypesParams
+  ): Promise<SrsQuestionTypeDto[]> => {
+    const queryParams: Record<string, any> = {};
+    if (params?.includeInactive !== undefined) {
+      queryParams.includeInactive = params.includeInactive;
+    }
+    if (params?.searchTerm && params.searchTerm.trim() !== "") {
+      queryParams.searchTerm = params.searchTerm.trim();
+    }
+    const response = await axiosClient.get<SrsQuestionTypeDto[]>(
+      "/api/srs/question-types",
+      { params: queryParams }
+    );
+    return Array.isArray(response.data) ? response.data : [];
+  },
+
+  /**
+   * 1.0b Lấy chi tiết một dạng câu hỏi theo ID
+   * Endpoint: GET /api/srs/question-types/{id}
+   */
+  getQuestionTypeById: async (id: string): Promise<SrsQuestionTypeDto> => {
+    const response = await axiosClient.get<SrsQuestionTypeDto>(
+      `/api/srs/question-types/${encodeURIComponent(id)}`
+    );
+    return response.data;
+  },
+
+  /**
+   * 1.0c Tạo mới một dạng câu hỏi SRS
+   * Endpoint: POST /api/srs/question-types -> 201 Created
+   */
+  createQuestionType: async (
+    payload: CreateQuestionTypePayload
+  ): Promise<string> => {
+    const response = await axiosClient.post<string | { id?: string }>(
+      "/api/srs/question-types",
+      payload
+    );
+    const data = response.data;
+    if (typeof data === "string") {
+      return data;
+    }
+    return data?.id || "";
+  },
+
+  /**
+   * 1.0d Cập nhật dạng câu hỏi SRS (Code cố định sau khi tạo)
+   * Endpoint: PUT /api/srs/question-types/{id} -> 204 No Content
+   */
+  updateQuestionType: async (
+    id: string,
+    payload: UpdateQuestionTypePayload
+  ): Promise<void> => {
+    await axiosClient.put(
+      `/api/srs/question-types/${encodeURIComponent(id)}`,
+      payload
+    );
+  },
+
+  /**
+   * 1.0e Xóa dạng câu hỏi SRS (409 Conflict nếu đang có câu hỏi tham chiếu)
+   * Endpoint: DELETE /api/srs/question-types/{id} -> 204 No Content
+   */
+  deleteQuestionType: async (id: string): Promise<void> => {
+    await axiosClient.delete(
+      `/api/srs/question-types/${encodeURIComponent(id)}`
+    );
   },
 
   /**

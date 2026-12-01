@@ -245,8 +245,8 @@ export function groupTabConfigsIntoSections(
     if (promptItems.length > 0) {
       sections.push({
         id: "bedrock-prompt",
-        title: "AI Assistant System Prompt",
-        subtitle: "Chỉnh sửa từng tham số điều hướng trợ lý học tập AI.",
+        title: "AI System Prompts",
+        subtitle: "Chỉnh sửa các prompt điều hướng cho Trợ lý AI và hệ thống Quiz AI.",
         items: promptItems,
       });
     }

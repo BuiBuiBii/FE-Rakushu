@@ -168,7 +168,7 @@ export const curationApi = {
    */
   submitIssue: async (payload: SubmitIssuePayload): Promise<SubmitIssueResponse> => {
     const response = await axiosClient.post<SubmitIssueResponse>(
-      "/api/curation/issues",
+      "/api/reports/issues",
       payload
     );
     return response.data;
@@ -192,7 +192,7 @@ export const curationApi = {
     }
 
     const response = await axiosClient.get<any>(
-      "/api/curation/issues/my-history",
+      "/api/reports/issues/my-history",
       {
         params,
       }
@@ -285,7 +285,7 @@ export const curationApi = {
    */
   getMyIssueSummary: async (): Promise<LearnerIssueSummaryDto> => {
     const response = await axiosClient.get<LearnerIssueSummaryDto>(
-      "/api/curation/issues/my-summary"
+      "/api/reports/issues/my-summary"
     );
     return response.data;
   },
@@ -294,7 +294,7 @@ export const curationApi = {
    * Rút lại / hủy báo cáo lỗi đang ở trạng thái Pending
    */
   deleteMyIssue: async (id: string): Promise<void> => {
-    await axiosClient.delete(`/api/curation/issues/${id}`);
+    await axiosClient.delete(`/api/reports/issues/${id}`);
   },
 
   // ── Curator / Admin APIs ──
@@ -306,7 +306,7 @@ export const curationApi = {
     params?: GetCuratorReportsParams
   ): Promise<PaginatedList<CuratorReportSummaryDto>> => {
     const response = await axiosClient.get<any>(
-      "/api/curation/reports",
+      "/api/reports",
       {
         params: {
           status: params?.status,
@@ -355,7 +355,7 @@ export const curationApi = {
   getOovStats: async (
     params?: GetCuratorOovStatsParams
   ): Promise<PaginatedList<CuratorOovStatDto>> => {
-    const response = await axiosClient.get<any>("/api/curation/reports/oov-stats", {
+    const response = await axiosClient.get<any>("/api/reports/oov-stats", {
       params: {
         videoId: params?.videoId || undefined,
         status: params?.status || "Open",
@@ -403,7 +403,7 @@ export const curationApi = {
    */
   getReportDetail: async (id: string): Promise<CuratorReportDetailDto> => {
     const response = await axiosClient.get<any>(
-      `/api/curation/reports/${id}`
+      `/api/reports/${id}`
     );
     const raw = response.data;
     const canonicalId = raw.id || raw.reportId || id;
@@ -538,14 +538,14 @@ export const curationApi = {
    * Chuyển trạng thái vé sang InReview (Tiếp nhận thẩm định)
    */
   markInReview: async (id: string): Promise<void> => {
-    await axiosClient.patch(`/api/curation/reports/${id}/in-review`);
+    await axiosClient.patch(`/api/reports/${id}/in-review`);
   },
 
   /**
    * Giải quyết báo cáo (Đã sửa lỗi nội dung, kèm ghi chú giải trình)
    */
   resolveReport: async (id: string, curatorNotes: string): Promise<void> => {
-    await axiosClient.patch(`/api/curation/reports/${id}/resolve`, {
+    await axiosClient.patch(`/api/reports/${id}/resolve`, {
       curatorNotes,
     });
   },
@@ -554,7 +554,7 @@ export const curationApi = {
    * Bác bỏ báo cáo (Không có lỗi, kèm lý do và reset bộ đếm cộng dồn về 0)
    */
   dismissReport: async (id: string, reason: string): Promise<void> => {
-    await axiosClient.patch(`/api/curation/reports/${id}/dismiss`, {
+    await axiosClient.patch(`/api/reports/${id}/dismiss`, {
       reason,
     });
   },
