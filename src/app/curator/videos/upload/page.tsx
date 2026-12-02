@@ -197,6 +197,13 @@ export default function CuratorUploadVideoPage() {
   const [seriesList, setSeriesList] = useState<SeriesResponse[]>([]);
   const [isLoadingMetadata, setIsLoadingMetadata] = useState<boolean>(true);
 
+  // Tập slug & thứ tự bài đã tồn tại để kiểm tra trùng thời gian thực
+  const [existingFullSlugs, setExistingFullSlugs] = useState<Set<string>>(() => new Set());
+  const [existingMyVideosSlugs, setExistingMyVideosSlugs] = useState<Set<string>>(() => new Set());
+  const [seriesSortOrdersMap, setSeriesSortOrdersMap] = useState<Map<string, Set<number>>>(() => new Map());
+  const [standaloneSortOrders, setStandaloneSortOrders] = useState<Set<number>>(() => new Set());
+  const [selectedSeriesSortOrders, setSelectedSeriesSortOrders] = useState<Set<number>>(() => new Set());
+
   // Submit states
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -312,6 +319,136 @@ export default function CuratorUploadVideoPage() {
       isMounted = false;
     };
   }, []);
+
+  // 2b. Tải danh sách video hiện có để kiểm tra trùng slug & trùng thứ tự bài theo Series/Video lẻ
+  useEffect(() => {
+    let isMounted = true;
+    const fetchPaginatedVideos = async (
+      fetcher: (params: { pageNumber: number; pageSize: number }) => Promise<any>
+    ) => {
+      const collected: any[] = [];
+      const pageSize = 100;
+      const maxPages = 5;
+      for (let page = 1; page <= maxPages; page += 1) {
+        const res = await fetcher({ pageNumber: page, pageSize });
+        const items = Array.isArray(res?.items) ? res.items : [];
+        collected.push(...items);
+        const totalPages = typeof res?.totalPages === "number" ? res.totalPages : 1;
+        if (items.length < pageSize || page >= totalPages) break;
+      }
+      return collected;
+    };
+
+    const fetchExistingVideos = async () => {
+      try {
+        const [allRes, myRes, curatedRes] = await Promise.allSettled([
+          fetchPaginatedVideos((p) => videoApi.getAllVideos(p)),
+          fetchPaginatedVideos((p) => videoApi.getMyVideos(p)),
+          fetchPaginatedVideos((p) => videoApi.getCuratedVideos(p)),
+        ]);
+
+        if (!isMounted) return;
+
+        const fullSlugs = new Set<string>();
+        const mySlugs = new Set<string>();
+        const seriesOrders = new Map<string, Set<number>>();
+        const standaloneOrders = new Set<number>();
+
+        const collectItems = (
+          items: any[],
+          trackAsMine = false
+        ) => {
+          for (const item of items) {
+            const rawSlug = (item?.slug || "").trim().toLowerCase();
+            if (rawSlug) {
+              fullSlugs.add(rawSlug);
+              if (trackAsMine) {
+                mySlugs.add(rawSlug);
+              }
+            }
+            const order = Number(item?.sortOrder);
+            if (Number.isInteger(order) && order > 0) {
+              const sId = item?.series?.id || item?.seriesId || "";
+              if (sId) {
+                let set = seriesOrders.get(sId);
+                if (!set) {
+                  set = new Set<number>();
+                  seriesOrders.set(sId, set);
+                }
+                set.add(order);
+              } else {
+                standaloneOrders.add(order);
+              }
+            }
+          }
+        };
+
+        if (allRes.status === "fulfilled") collectItems(allRes.value, false);
+        if (curatedRes.status === "fulfilled") collectItems(curatedRes.value, false);
+        if (myRes.status === "fulfilled") collectItems(myRes.value, true);
+
+        setExistingFullSlugs(fullSlugs);
+        setExistingMyVideosSlugs(mySlugs);
+        setSeriesSortOrdersMap(seriesOrders);
+        setStandaloneSortOrders(standaloneOrders);
+      } catch (err) {
+        console.warn("Không thể tải danh sách video để kiểm tra trùng lặp:", err);
+      }
+    };
+
+    fetchExistingVideos();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // 2c. Tải riêng danh sách thứ tự bài khi Curator chọn một Series cụ thể
+  useEffect(() => {
+    if (!selectedSeriesId) {
+      setSelectedSeriesSortOrders(new Set());
+      return;
+    }
+
+    let isMounted = true;
+    const fetchSeriesVideos = async () => {
+      try {
+        const [allRes, myRes, curatedRes] = await Promise.allSettled([
+          videoApi.getAllVideos({ seriesId: selectedSeriesId, pageNumber: 1, pageSize: 100 }),
+          videoApi.getMyVideos({ seriesId: selectedSeriesId, pageNumber: 1, pageSize: 100 }),
+          videoApi.getCuratedVideos({ seriesId: selectedSeriesId, pageNumber: 1, pageSize: 100 }),
+        ]);
+
+        if (!isMounted) return;
+
+        const orders = new Set<number>();
+        const collect = (res: PromiseSettledResult<any>) => {
+          if (res.status !== "fulfilled" || !Array.isArray(res.value?.items)) return;
+          for (const item of res.value.items) {
+            const itemSeriesId = item?.series?.id || item?.seriesId || "";
+            if ((item?.series !== undefined || item?.seriesId !== undefined) && itemSeriesId !== selectedSeriesId) {
+              continue;
+            }
+            const order = Number(item?.sortOrder);
+            if (Number.isInteger(order) && order > 0) {
+              orders.add(order);
+            }
+          }
+        };
+
+        collect(allRes);
+        collect(myRes);
+        collect(curatedRes);
+        setSelectedSeriesSortOrders(orders);
+      } catch {
+        // Bỏ qua nếu API lỗi tạm thời; đã có seriesSortOrdersMap dự phòng
+      }
+    };
+
+    fetchSeriesVideos();
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedSeriesId]);
 
   // 3. Cleanup abort controller
   useEffect(() => {
@@ -617,7 +754,67 @@ export default function CuratorUploadVideoPage() {
     showToast("Đã hủy quá trình tải lên video.");
   };
 
-  const validateForm = (): {
+  // Kiểm tra trùng Slug & Thứ tự bài (tách riêng theo Series vs Video lẻ) theo thời gian thực
+  const effectiveUserSlug = useMemo(
+    () => (userSlug || toSlug(userFullName) || "curator").toLowerCase(),
+    [userSlug, userFullName]
+  );
+
+  const effectiveVideoSlug = useMemo(
+    () => (videoSlug.trim() || toSlug(title)).toLowerCase(),
+    [videoSlug, title]
+  );
+
+  const effectiveFullSlug = useMemo(
+    () => (effectiveVideoSlug ? `${effectiveUserSlug}/${effectiveVideoSlug}` : ""),
+    [effectiveUserSlug, effectiveVideoSlug]
+  );
+
+  const isDuplicateSlug = useMemo(() => {
+    if (!effectiveVideoSlug) return false;
+    if (existingFullSlugs.has(effectiveFullSlug) || existingFullSlugs.has(effectiveVideoSlug)) {
+      return true;
+    }
+    return Array.from(existingMyVideosSlugs).some((mySlug) => {
+      const tail = mySlug.includes("/") ? (mySlug.split("/").pop() || "") : mySlug;
+      return tail === effectiveVideoSlug;
+    });
+  }, [effectiveVideoSlug, effectiveFullSlug, existingFullSlugs, existingMyVideosSlugs]);
+
+  const activeUsedSortOrders = useMemo(() => {
+    if (selectedSeriesId) {
+      const merged = new Set<number>(seriesSortOrdersMap.get(selectedSeriesId) || []);
+      selectedSeriesSortOrders.forEach((order) => {
+        merged.add(order);
+      });
+      return merged;
+    }
+    return standaloneSortOrders;
+  }, [selectedSeriesId, seriesSortOrdersMap, selectedSeriesSortOrders, standaloneSortOrders]);
+
+  const suggestedSortOrder = useMemo(() => {
+    let candidate = 1;
+    while (activeUsedSortOrders.has(candidate)) {
+      candidate += 1;
+    }
+    return candidate;
+  }, [activeUsedSortOrders]);
+
+  const isDuplicateSortOrder = useMemo(() => {
+    const sortNum = Number(sortOrder);
+    if (!Number.isInteger(sortNum) || sortNum <= 0) return false;
+    return activeUsedSortOrders.has(sortNum);
+  }, [sortOrder, activeUsedSortOrders]);
+
+  const sortOrderDuplicateMessage = useMemo(() => {
+    if (!isDuplicateSortOrder) return "";
+    if (selectedSeriesId) {
+      return `Chuỗi "${selectedSeries?.name || "đã chọn"}" đã có video ở thứ tự ${sortOrder}. Vui lòng chọn số khác.`;
+    }
+    return `Video lẻ hiện đã có bài ở thứ tự ${sortOrder}. Vui lòng chọn số khác.`;
+  }, [isDuplicateSortOrder, selectedSeriesId, selectedSeries?.name, sortOrder]);
+
+  const formValidation = useMemo((): {
     isValid: boolean;
     firstError: string;
     fieldErrors: Record<string, string>;
@@ -654,13 +851,15 @@ export default function CuratorUploadVideoPage() {
       fieldErrors.title = "Tiêu đề video không được vượt quá 150 ký tự.";
     }
 
-    const currentVideoSlug = (videoSlug.trim() || toSlug(title)).toLowerCase();
-    if (!currentVideoSlug) {
+    if (!effectiveVideoSlug) {
       errs.push("Đường dẫn slug không được để trống.");
       fieldErrors.slug = "Đường dẫn slug là bắt buộc.";
-    } else if (!/^[a-z0-9-]+$/.test(currentVideoSlug)) {
+    } else if (!/^[a-z0-9-]+$/.test(effectiveVideoSlug)) {
       errs.push("Slug chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).");
       fieldErrors.slug = "Chỉ dùng chữ thường, số và dấu gạch nối (-).";
+    } else if (isDuplicateSlug) {
+      errs.push("Đường dẫn (slug) bị trùng với video đã có. Vui lòng đổi slug khác.");
+      fieldErrors.slug = "Đường dẫn (slug) bị trùng với video đã có. Vui lòng đổi slug khác.";
     }
 
     if (!selectedCategoryId || !selectedCategoryId.trim()) {
@@ -678,6 +877,9 @@ export default function CuratorUploadVideoPage() {
     if (isNaN(sortNum) || sortNum <= 0 || !Number.isInteger(sortNum)) {
       errs.push("Thứ tự sắp xếp phải là số nguyên lớn hơn 0 (bắt đầu từ 1 trở lên).");
       fieldErrors.sortOrder = "Thứ tự phải lớn hơn 0 (từ 1 trở lên).";
+    } else if (isDuplicateSortOrder) {
+      errs.push(sortOrderDuplicateMessage);
+      fieldErrors.sortOrder = sortOrderDuplicateMessage;
     }
 
     return {
@@ -685,13 +887,27 @@ export default function CuratorUploadVideoPage() {
       fieldErrors,
       firstError: errs[0] || "",
     };
-  };
+  }, [
+    sourceMode,
+    selectedFile,
+    videoKey,
+    sourceUrl,
+    title,
+    effectiveVideoSlug,
+    isDuplicateSlug,
+    selectedCategoryId,
+    youtubeVideoId,
+    thumbnailKey,
+    selectedThumbnailFile,
+    sortOrder,
+    isDuplicateSortOrder,
+    sortOrderDuplicateMessage,
+  ]);
 
   const handleSubmitVideo = async () => {
-    const check = validateForm();
-    if (!check.isValid) {
-      setFormFieldErrors(check.fieldErrors);
-      setSubmitError(check.firstError);
+    if (!formValidation.isValid) {
+      setFormFieldErrors(formValidation.fieldErrors);
+      setSubmitError(formValidation.firstError);
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
@@ -759,9 +975,7 @@ export default function CuratorUploadVideoPage() {
       const formattedDuration = resolvedDuration;
       const finalThumbnailKey = (activeThumbnailKey && activeThumbnailKey.trim()) || activeVideoKey || "";
       const cleanDescription = description.trim() || title.trim();
-      const currentVideoSlug = (videoSlug.trim() || toSlug(title)).toLowerCase();
-      const currentUserSlug = (userSlug || toSlug(userFullName) || "curator").toLowerCase();
-      const cleanSlug = `${currentUserSlug}/${currentVideoSlug}`;
+      const cleanSlug = effectiveFullSlug || `${effectiveUserSlug}/${effectiveVideoSlug}`;
 
       const guidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
       const validSeriesId = selectedSeriesId.trim() && guidRegex.test(selectedSeriesId.trim()) ? selectedSeriesId.trim() : undefined;
@@ -806,6 +1020,18 @@ export default function CuratorUploadVideoPage() {
       } else {
         console.error("Lỗi khi tải hoặc tạo video tuyển chọn:", err);
         const detailedErrorMsg = parseApiError(err);
+        const lowerErr = detailedErrorMsg.toLowerCase();
+        if (lowerErr.includes("slug") || lowerErr.includes("đường dẫn")) {
+          setFormFieldErrors((prev) => ({
+            ...prev,
+            slug: detailedErrorMsg,
+          }));
+        } else if (lowerErr.includes("thứ tự") || lowerErr.includes("sortorder") || lowerErr.includes("sort_order")) {
+          setFormFieldErrors((prev) => ({
+            ...prev,
+            sortOrder: detailedErrorMsg,
+          }));
+        }
         setSubmitError(detailedErrorMsg);
         setStatusText("Đăng tải thất bại. Vui lòng kiểm tra lại thông tin.");
       }
@@ -1049,7 +1275,14 @@ export default function CuratorUploadVideoPage() {
                     Tự động tạo
                   </button>
                 </div>
-                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-[#0e161e] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                <div
+                  className={cn(
+                    "flex items-center gap-1.5 bg-slate-50 dark:bg-[#0e161e] px-3 py-1.5 rounded-xl border text-xs transition-colors",
+                    isDuplicateSlug || formFieldErrors.slug
+                      ? "border-rose-400 ring-1 ring-rose-400/20"
+                      : "border-slate-200 dark:border-slate-700"
+                  )}
+                >
                   <span className="text-slate-400 font-mono select-none whitespace-nowrap">
                     rakushu.jp/video/
                   </span>
@@ -1075,10 +1308,13 @@ export default function CuratorUploadVideoPage() {
                     )}
                   />
                 </div>
-                {formFieldErrors.slug && (
+                {(formFieldErrors.slug || isDuplicateSlug) && (
                   <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{formFieldErrors.slug}</span>
+                    <span>
+                      {formFieldErrors.slug ||
+                        "Đường dẫn (slug) bị trùng với video đã có. Vui lòng đổi slug khác."}
+                    </span>
                   </span>
                 )}
               </div>
@@ -1297,9 +1533,24 @@ export default function CuratorUploadVideoPage() {
 
                 {/* Thứ tự */}
                 <div className="sm:col-span-4 space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between gap-1">
                     <span>Thứ tự bài</span>
-                    <span className="text-[10px] text-slate-400 font-mono">Bắt đầu từ 1</span>
+                    {isDuplicateSortOrder ? (
+                      <button
+                        type="button"
+                        disabled={isReadOnly}
+                        onClick={() => {
+                          if (isReadOnly) return;
+                          setSortOrder(suggestedSortOrder);
+                          setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
+                        }}
+                        className="text-[10px] font-semibold text-[#5B8267] dark:text-[#7ba989] hover:underline cursor-pointer disabled:opacity-50"
+                      >
+                        Dùng số {suggestedSortOrder}
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-slate-400 font-mono">Bắt đầu từ 1</span>
+                    )}
                   </label>
                   <input
                     type="number"
@@ -1315,12 +1566,18 @@ export default function CuratorUploadVideoPage() {
                     }}
                     className={cn(
                       "w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]",
-                      formFieldErrors.sortOrder
-                        ? "border-rose-400"
+                      isDuplicateSortOrder || formFieldErrors.sortOrder
+                        ? "border-rose-400 ring-1 ring-rose-400/20"
                         : "border-slate-200 dark:border-slate-700",
                       isReadOnly && "opacity-75 cursor-not-allowed"
                     )}
                   />
+                  {(formFieldErrors.sortOrder || isDuplicateSortOrder) && (
+                    <span className="text-[11px] font-semibold text-rose-600 flex items-start gap-1 leading-snug">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{formFieldErrors.sortOrder || sortOrderDuplicateMessage}</span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -1623,8 +1880,13 @@ export default function CuratorUploadVideoPage() {
                 <button
                   type="button"
                   onClick={handleSubmitVideo}
-                  disabled={isSubmitting || isUploading}
-                  className="w-full py-3 px-4 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer active:scale-[0.99]"
+                  disabled={isSubmitting || isUploading || !formValidation.isValid}
+                  className={cn(
+                    "w-full py-3 px-4 rounded-xl bg-[#5B8267] text-white text-xs sm:text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2",
+                    isSubmitting || isUploading || !formValidation.isValid
+                      ? "opacity-55 cursor-not-allowed"
+                      : "hover:bg-[#4a6b54] hover:shadow-lg cursor-pointer active:scale-[0.99]"
+                  )}
                 >
                   {isSubmitting || isUploading ? (
                     <>
@@ -1638,6 +1900,13 @@ export default function CuratorUploadVideoPage() {
                     </>
                   )}
                 </button>
+
+                {!isSubmitting && !isUploading && !formValidation.isValid && formValidation.firstError && (
+                  <p className="text-[11px] font-medium text-rose-500 flex items-start gap-1.5 leading-snug pt-0.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>{formValidation.firstError}</span>
+                  </p>
+                )}
 
                 {isUploading && (
                   <button
