@@ -85,7 +85,7 @@ export function AnalyticsHeader({
               title="Tải lại dữ liệu doanh thu mới nhất"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[#5B8267] dark:text-[#b5dec0]" : "text-slate-500"}`} />
-              <span>Làm mới</span>
+              <span>{isLoading ? "Đang tải..." : "Làm mới"}</span>
             </button>
           )}
 

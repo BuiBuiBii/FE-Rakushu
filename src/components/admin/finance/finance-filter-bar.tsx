@@ -312,7 +312,7 @@ export function FinanceFilterBar({
         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#496b53] disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
       >
         <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
-        <span>Làm mới</span>
+        <span>{isLoading ? "Đang tải..." : "Làm mới"}</span>
       </button>
     </div>
   );

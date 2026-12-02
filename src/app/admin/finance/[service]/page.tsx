@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import toast from "react-hot-toast";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { FinanceFilterBar } from "@/components/admin/finance/finance-filter-bar";
 import { ExternalServiceDetailView } from "@/components/admin/finance/external-service-inspector";
@@ -56,7 +57,7 @@ function AdminFinanceServiceDetailContent() {
     [selectedMonths]
   );
 
-  const fetchServiceDetail = useCallback(async () => {
+  const fetchServiceDetail = useCallback(async (showToast = false) => {
     setIsLoading(true);
     setError(null);
     try {
@@ -65,6 +66,9 @@ function AdminFinanceServiceDetailContent() {
         months: normalizedMonths,
       });
       setServiceUsage(data);
+      if (showToast) {
+        toast.success(`Đã làm mới chi tiết dịch vụ ${activeMeta?.label || serviceKey}.`);
+      }
     } catch (err: unknown) {
       setError(
         getApiErrorMessage(
@@ -75,10 +79,10 @@ function AdminFinanceServiceDetailContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [serviceKey, selectedYear, normalizedMonths]);
+  }, [serviceKey, selectedYear, normalizedMonths, activeMeta?.label]);
 
   useEffect(() => {
-    fetchServiceDetail();
+    fetchServiceDetail(false);
   }, [fetchServiceDetail]);
 
   const handleYearChange = (year: number) => {
@@ -118,7 +122,7 @@ function AdminFinanceServiceDetailContent() {
             onMonthsChange={handleMonthsChange}
             activeService={serviceKey}
             onSelectService={handleSelectService}
-            onRefresh={fetchServiceDetail}
+            onRefresh={() => fetchServiceDetail(true)}
             isLoading={isLoading}
           />
         }
@@ -130,7 +134,7 @@ function AdminFinanceServiceDetailContent() {
         serviceUsage={serviceUsage}
         isLoading={isLoading}
         error={error}
-        onRetry={fetchServiceDetail}
+        onRetry={() => fetchServiceDetail(false)}
       />
     </div>
   );
