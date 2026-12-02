@@ -450,7 +450,11 @@ export function LearnerSubmissionsAnalyticsSection({
                         </div>
 
                         <Link
-                          href={`/curator/question-bank/${q.bankQuestionId}?returnTo=${encodeURIComponent("/curator/dashboard")}`}
+                          href={`/curator/question-bank/${q.bankQuestionId}?returnTo=${encodeURIComponent(
+                            periodDays === 30
+                              ? "/curator/dashboard"
+                              : `/curator/dashboard?days=${periodDays}`
+                          )}`}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
                           <span>Kiểm tra</span>

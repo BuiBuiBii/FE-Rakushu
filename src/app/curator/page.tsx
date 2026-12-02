@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { CuratorDashboardClient } from "@/components/curator/dashboard/CuratorDashboardClient";
+import { CuratorDashboardSkeleton } from "@/components/curator/dashboard/CuratorDashboardSkeleton";
 
 export const metadata: Metadata = {
   title: "Thống kê số liệu kiểm định ngôn ngữ (Curator Analytics) | Rakushu",
@@ -8,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function CuratorPage() {
-  return <CuratorDashboardClient />;
+  return (
+    <Suspense fallback={<CuratorDashboardSkeleton />}>
+      <CuratorDashboardClient />
+    </Suspense>
+  );
 }

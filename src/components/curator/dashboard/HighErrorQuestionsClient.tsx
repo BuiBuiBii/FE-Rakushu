@@ -168,6 +168,8 @@ export function HighErrorQuestionsClient() {
 
   // Derive filter state from URL query params so Back navigation restores exact state
   const days = parsePeriod(searchParams.get("days"));
+  const dashboardBackHref =
+    days === 30 ? "/curator/dashboard" : `/curator/dashboard?days=${days}`;
   const level = parseLevel(searchParams.get("level"));
   const questionTypeCode = searchParams.get("questionTypeCode")?.trim() || "ALL";
   const minAnswers = parseMinAnswers(searchParams.get("minAnswers"));
@@ -184,6 +186,7 @@ export function HighErrorQuestionsClient() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Sync active question types dynamically from BE (fallback = exact 7 SRS_QUESTION_TYPES)
   useEffect(() => {
@@ -251,11 +254,17 @@ export function HighErrorQuestionsClient() {
     const trimmedUrl = urlSearch.trim();
     if (trimmedInput === trimmedUrl) return;
 
-    const timer = setTimeout(() => {
+    searchDebounceRef.current = setTimeout(() => {
+      searchDebounceRef.current = null;
       updateQueryParams({ search: trimmedInput || null }, true);
     }, 350);
 
-    return () => clearTimeout(timer);
+    return () => {
+      if (searchDebounceRef.current) {
+        clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = null;
+      }
+    };
   }, [searchInput, urlSearch, updateQueryParams]);
 
   const loadData = useCallback(
@@ -309,6 +318,10 @@ export function HighErrorQuestionsClient() {
     urlSearch.trim().length > 0;
 
   const handleResetFilters = () => {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
     setSearchInput("");
     updateQueryParams(
       {
@@ -388,7 +401,7 @@ export function HighErrorQuestionsClient() {
           </p>
           <div className="flex items-center justify-center gap-2 pt-1">
             <Link
-              href="/curator/dashboard"
+              href={dashboardBackHref}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -425,7 +438,7 @@ export function HighErrorQuestionsClient() {
           className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap"
         >
           <Link
-            href="/curator/dashboard"
+            href={dashboardBackHref}
             className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors font-medium"
           >
             <Home className="w-3.5 h-3.5 shrink-0" />
@@ -433,7 +446,7 @@ export function HighErrorQuestionsClient() {
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <Link
-            href="/curator/dashboard"
+            href={dashboardBackHref}
             className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors font-medium"
           >
             Tổng quan
@@ -499,7 +512,7 @@ export function HighErrorQuestionsClient() {
         </div>
 
         <Link
-          href="/curator/dashboard"
+          href={dashboardBackHref}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800 transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />

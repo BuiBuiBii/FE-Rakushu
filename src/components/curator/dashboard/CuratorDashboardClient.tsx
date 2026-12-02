@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { RefreshCw, AlertCircle, Home, ChevronRight } from "lucide-react";
 import { CuratorDashboardData } from "@/types/curator-dashboard";
 import { curatorDashboardService } from "@/services/curator-dashboard.service";
@@ -21,8 +22,17 @@ const PERIOD_OPTIONS: Array<{ value: PeriodFilter; label: string }> = [
   { value: 90, label: "90 ngày qua" },
 ];
 
+function parsePeriod(raw: string | null): PeriodFilter {
+  if (raw === "7") return 7;
+  if (raw === "90") return 90;
+  return 30;
+}
+
 export function CuratorDashboardClient() {
-  const [periodDays, setPeriodDays] = useState<PeriodFilter>(30);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const periodDays = parsePeriod(searchParams.get("days"));
   const [data, setData] = useState<CuratorDashboardData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -120,7 +130,19 @@ export function CuratorDashboardClient() {
                 key={opt.value}
                 type="button"
                 disabled={isRefreshing && periodDays === opt.value}
-                onClick={() => setPeriodDays(opt.value)}
+                onClick={() => {
+                  if (opt.value === periodDays) return;
+                  const next = new URLSearchParams(searchParams.toString());
+                  if (opt.value === 30) {
+                    next.delete("days");
+                  } else {
+                    next.set("days", String(opt.value));
+                  }
+                  const qs = next.toString();
+                  router.replace(qs ? `${pathname}?${qs}` : pathname, {
+                    scroll: false,
+                  });
+                }}
                 className={cn(
                   "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
                   periodDays === opt.value
