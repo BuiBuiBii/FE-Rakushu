@@ -1,12 +1,14 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowLeft, BarChart3, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2, RefreshCw } from "lucide-react";
+import toast from "react-hot-toast";
 import { QuizQuestionTypeAnalytics } from "@/components/analytics/quiz/QuizQuestionTypeAnalytics";
 import { learnerAnalyticsService } from "@/services/learner-analytics.service";
 import { QuestionTypeDetailResponse } from "@/types/quiz-evidence";
+import { cn } from "@/lib/utils";
 
 function QuizStatisticsContent() {
   const searchParams = useSearchParams();
@@ -17,9 +19,11 @@ function QuizStatisticsContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestSeqRef = useRef<number>(0);
 
   const loadQuizDiagnostics = useCallback(
-    async (days?: number, initial = false) => {
+    async (days?: number, initial = false, showToast = false) => {
+      const seq = ++requestSeqRef.current;
       try {
         if (initial) {
           setIsLoading(true);
@@ -32,13 +36,20 @@ function QuizStatisticsContent() {
           days,
           questionTypeCode: initialTypeCode || undefined,
         });
+        if (seq !== requestSeqRef.current) return;
         setData(res);
+        if (showToast) {
+          toast.success("Đã làm mới dữ liệu phân tích Quiz.");
+        }
       } catch (err) {
+        if (seq !== requestSeqRef.current) return;
         console.error("Failed to fetch quiz diagnostics:", err);
         setError("Không thể tải dữ liệu phân tích Quiz. Vui lòng thử lại.");
       } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
+        if (seq === requestSeqRef.current) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     },
     [initialTypeCode]
@@ -95,13 +106,15 @@ function QuizStatisticsContent() {
 
           <button
             type="button"
-            onClick={() => loadQuizDiagnostics(daysFilter, false)}
+            onClick={() => loadQuizDiagnostics(daysFilter, false, true)}
             disabled={isRefreshing || isLoading}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111923] text-slate-600 dark:text-slate-300 hover:border-[#5B8267]/50 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
             title="Làm mới dữ liệu"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#5B8267] ${isRefreshing ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Làm mới</span>
+            <span className="hidden sm:inline">
+              {isRefreshing ? "Đang tải..." : "Làm mới"}
+            </span>
           </button>
         </div>
       </div>
@@ -115,7 +128,7 @@ function QuizStatisticsContent() {
               Đang tải dữ liệu phân tích 7 dạng câu hỏi Quiz...
             </p>
           </div>
-        ) : error ? (
+        ) : error && !data ? (
           <div className="rounded-2xl bg-white dark:bg-[#111923] border border-rose-200/80 dark:border-rose-900/60 p-10 flex flex-col items-center justify-center text-center gap-3 min-h-[320px]">
             <AlertCircle className="w-7 h-7 text-rose-500" />
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -134,12 +147,34 @@ function QuizStatisticsContent() {
             </button>
           </div>
         ) : (
-          <QuizQuestionTypeAnalytics
-            typesOverview={data?.typesOverview ?? []}
-            wordsByType={data?.wordsByType ?? {}}
-            initialTypeCode={initialTypeCode}
-            defaultWeakestTypeCode={data?.defaultSelectedWeakestTypeId}
-          />
+          <div
+            className={cn(
+              "flex-1 min-h-0 w-full flex flex-col h-full transition-opacity duration-200",
+              isRefreshing && "opacity-60 pointer-events-none"
+            )}
+          >
+            {error && (
+              <div className="mb-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => loadQuizDiagnostics(daysFilter, false)}
+                  className="font-bold underline hover:no-underline cursor-pointer shrink-0"
+                >
+                  Thử lại
+                </button>
+              </div>
+            )}
+            <QuizQuestionTypeAnalytics
+              typesOverview={data?.typesOverview ?? []}
+              wordsByType={data?.wordsByType ?? {}}
+              initialTypeCode={initialTypeCode}
+              defaultWeakestTypeCode={data?.defaultSelectedWeakestTypeId}
+            />
+          </div>
         )}
       </div>
     </div>

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import {
   Mic,
   ArrowLeft,
@@ -29,9 +30,15 @@ export default function ShadowingAnalyticsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestSeqRef = useRef<number>(0);
 
   const fetchAnalytics = useCallback(
-    async (selectedPeriod: ShadowingAnalyticsPeriod, isInitial = false) => {
+    async (
+      selectedPeriod: ShadowingAnalyticsPeriod,
+      isInitial = false,
+      showToast = false
+    ) => {
+      const seq = ++requestSeqRef.current;
       if (isInitial) {
         setIsLoading(true);
       } else {
@@ -43,13 +50,20 @@ export default function ShadowingAnalyticsPage() {
         const response = await shadowingAnalyticsService.getShadowingAnalytics({
           period: selectedPeriod,
         });
+        if (seq !== requestSeqRef.current) return;
         setData(response);
+        if (showToast) {
+          toast.success("Đã làm mới dữ liệu thống kê Shadowing.");
+        }
       } catch (err) {
+        if (seq !== requestSeqRef.current) return;
         console.error("Failed to load shadowing analytics:", err);
         setError("Không thể tải dữ liệu thống kê Shadowing. Vui lòng thử lại sau.");
       } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
+        if (seq === requestSeqRef.current) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     },
     []
@@ -150,9 +164,25 @@ export default function ShadowingAnalyticsPage() {
       {data && (
         <ShadowingKpiStrip
           data={data}
-          onRefresh={() => fetchAnalytics(period, false)}
+          onRefresh={() => fetchAnalytics(period, false, true)}
           isRefreshing={isRefreshing}
         />
+      )}
+
+      {error && (
+        <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchAnalytics(period, false)}
+            className="font-bold underline hover:no-underline cursor-pointer shrink-0"
+          >
+            Thử lại
+          </button>
+        </div>
       )}
 
       {/* EMPTY STATE VIEW */}
@@ -183,7 +213,12 @@ export default function ShadowingAnalyticsPage() {
           </div>
         </div>
       ) : (
-        <>
+        <div
+          className={cn(
+            "space-y-5 transition-opacity duration-200",
+            isRefreshing && "opacity-60 pointer-events-none"
+          )}
+        >
           {/* KHỐI 2: KHU VỰC BIỂU ĐỒ TIẾN BỘ ĐIỂM SỐ */}
           <ShadowingScoreTrendChart
             scoreTrend={data.scoreTrend}
@@ -194,7 +229,7 @@ export default function ShadowingAnalyticsPage() {
 
           {/* KHỐI 3: BẢNG LỊCH SỬ TẤT CẢ CÁC BÀI ĐÃ LUYỆN TẬP */}
           <ShadowingHistoryTable history={data.history} />
-        </>
+        </div>
       )}
     </div>
   );

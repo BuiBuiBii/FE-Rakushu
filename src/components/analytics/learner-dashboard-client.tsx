@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
+import toast from "react-hot-toast";
 import {
   AnalyticsPeriodDays,
   LearnerAnalyticsBundle,
@@ -23,6 +24,7 @@ export function LearnerDashboardClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const requestSeqRef = useRef<number>(0);
 
   // Interactive filtering state between KnowledgeCoverageCard and KnowledgeItemsShowcaseCard
   const [selectedLevel, setSelectedLevel] = useState<string | "ALL">("ALL");
@@ -38,8 +40,10 @@ export function LearnerDashboardClient() {
   const loadAnalytics = useCallback(
     async (
       days: AnalyticsPeriodDays,
-      isInitialLoad = false
+      isInitialLoad = false,
+      showToast = false
     ) => {
+      const seq = ++requestSeqRef.current;
       if (isInitialLoad) {
         setIsLoading(true);
       } else {
@@ -56,15 +60,22 @@ export function LearnerDashboardClient() {
               ? Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh"
               : "Asia/Ho_Chi_Minh",
         });
+        if (seq !== requestSeqRef.current) return;
         setData(result);
+        if (showToast) {
+          toast.success("Đã làm mới dữ liệu thống kê học tập.");
+        }
       } catch (err) {
+        if (seq !== requestSeqRef.current) return;
         console.error("Failed to fetch learner analytics dashboard:", err);
         setErrorMessage(
           "Không thể tải dữ liệu thống kê học tập. Vui lòng kiểm tra kết nối và thử lại."
         );
       } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
+        if (seq === requestSeqRef.current) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     },
     []
@@ -132,7 +143,7 @@ export function LearnerDashboardClient() {
           periodDays={periodDays}
           onPeriodChange={setPeriodDays}
           isRefreshing={isRefreshing}
-          onRefresh={() => loadAnalytics(periodDays, false)}
+          onRefresh={() => loadAnalytics(periodDays, false, true)}
         />
 
         {/* Main Content Grid (dim gently while period switch reloads) */}
