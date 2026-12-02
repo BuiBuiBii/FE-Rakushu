@@ -333,7 +333,11 @@ export function LearnerSubmissionsAnalyticsSection({
                         maxBarSize={44}
                         className="cursor-pointer"
                         onClick={(entry) => {
-                          const code = (entry as unknown as { levelCode?: string })?.levelCode;
+                          const typed = entry as unknown as {
+                            levelCode?: string;
+                            payload?: { levelCode?: string };
+                          };
+                          const code = typed?.levelCode ?? typed?.payload?.levelCode;
                           if (code) {
                             setSelectedLevel((prev) => (prev === code ? "ALL" : code));
                           }
@@ -439,7 +443,7 @@ export function LearnerSubmissionsAnalyticsSection({
                         </div>
 
                         <Link
-                          href={`/curator/question-bank/${q.bankQuestionId}`}
+                          href={`/curator/question-bank/${q.bankQuestionId}?returnTo=${encodeURIComponent("/curator/dashboard")}`}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
                           <span>Kiểm tra</span>
@@ -453,7 +457,7 @@ export function LearnerSubmissionsAnalyticsSection({
                             {getQuestionTypeLabel(q.questionTypeCode, q.questionTypeName)}
                           </span>
                           {q.knowledgeUnitExpression && (
-                            <span className="font-japanese text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold truncate">
+                            <span className="font-japanese leading-[2] text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold truncate">
                               {q.knowledgeUnitExpression}
                             </span>
                           )}

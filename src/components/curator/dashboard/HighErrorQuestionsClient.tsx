@@ -354,8 +354,58 @@ export function HighErrorQuestionsClient() {
     return pages;
   }, [data?.page, data?.totalPages]);
 
+  const levelCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of data?.levelCounts ?? []) {
+      map.set(item.levelCode.toUpperCase(), item.questionCount);
+    }
+    return map;
+  }, [data?.levelCounts]);
+
+  const totalAllLevelsCount = useMemo(() => {
+    return (data?.levelCounts ?? []).reduce(
+      (sum, item) => sum + item.questionCount,
+      0
+    );
+  }, [data?.levelCounts]);
+
   if (isLoading && !data) {
     return <HighErrorQuestionsSkeleton />;
+  }
+
+  if (errorMessage && !data) {
+    return (
+      <div className="w-full py-16 flex flex-col items-center justify-center text-center px-4">
+        <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#151f28] border border-rose-200 dark:border-rose-900/60 p-6 space-y-3 shadow-xs">
+          <div className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-5 h-5" />
+          </div>
+          <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">
+            Không tải được danh sách câu hỏi hay làm sai
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {errorMessage}
+          </p>
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <Link
+              href="/curator/dashboard"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Quay lại Dashboard</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => loadData(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Thử lại</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const items = data?.items ?? [];
@@ -485,6 +535,10 @@ export function HighErrorQuestionsClient() {
 
             {JLPT_OPTIONS.map((lvl) => {
               const active = level === lvl;
+              const pillCount =
+                lvl === "ALL"
+                  ? totalAllLevelsCount
+                  : levelCountMap.get(lvl) ?? 0;
 
               return (
                 <button
@@ -492,13 +546,23 @@ export function HighErrorQuestionsClient() {
                   type="button"
                   onClick={() => updateQueryParams({ level: lvl }, true)}
                   className={cn(
-                    "px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border",
+                    "px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border inline-flex items-center gap-1",
                     active
                       ? "bg-[#5B8267] text-white border-[#5B8267] shadow-2xs"
                       : "bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/60"
                   )}
                 >
-                  {lvl === "ALL" ? "Tất cả" : lvl}
+                  <span>{lvl === "ALL" ? "Tất cả" : lvl}</span>
+                  {data && (
+                    <span
+                      className={cn(
+                        "font-mono text-[11px] tabular-nums",
+                        active ? "text-white/90" : "text-slate-400"
+                      )}
+                    >
+                      ({pillCount})
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -678,7 +742,7 @@ export function HighErrorQuestionsClient() {
                           {getQuestionTypeLabel(q.questionTypeCode, q.questionTypeName)}
                         </span>
                         {q.knowledgeUnitExpression && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-[11px] font-japanese font-semibold text-[#3d654a] dark:text-[#b5dec0]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-[11px] font-japanese leading-[2] font-semibold text-[#3d654a] dark:text-[#b5dec0]">
                             <span>{q.knowledgeUnitExpression}</span>
                             {q.knowledgeUnitReading &&
                               q.knowledgeUnitReading !== q.knowledgeUnitExpression && (
