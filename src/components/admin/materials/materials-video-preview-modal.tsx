@@ -10,7 +10,6 @@ import {
   FolderKanban,
   Tag,
   User,
-  HardDrive,
   ExternalLink,
   Loader2,
   AlertCircle,
@@ -189,26 +188,18 @@ export function VideoPreviewModal({
   const playableUrl = extractPlayableUrl(activeVideo);
   const posterUrl = extractPosterUrl(activeVideo, youtubeId);
 
-  const assetTypes = Array.from(
-    new Set(
-      (activeVideo.mediaAssets || [])
-        .map((a) => a.mediaType)
-        .filter(Boolean)
-    )
-  );
-
   return createPortal(
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200 cursor-pointer"
       onClick={onClose}
     >
       <div
         id="video-preview-modal-content"
-        className="relative w-full max-w-3xl bg-white dark:bg-[#0f1722] border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-200 cursor-default"
+        className="relative w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-200 cursor-default"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 shrink-0">
+        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
               className={cn(
@@ -249,12 +240,12 @@ export function VideoPreviewModal({
         </div>
 
         {/* 16:9 Video Player Stage */}
-        <div className="relative w-full aspect-video bg-neutral-950 flex items-center justify-center overflow-hidden">
+        <div className="relative w-full aspect-video bg-neutral-900 flex items-center justify-center overflow-hidden">
           {youtubeId ? (
             <iframe
               src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1`}
               title={activeVideo.title}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope"
               allowFullScreen
               className="w-full h-full absolute inset-0 border-0"
             />
@@ -271,8 +262,10 @@ export function VideoPreviewModal({
               controls
               autoPlay
               playsInline
+              disablePictureInPicture
+              controlsList="nodownload noplaybackrate noremoteplayback"
               onError={() => setPlaybackError(true)}
-              className="w-full h-full object-contain bg-black"
+              className="w-full h-full object-contain bg-neutral-900"
             />
           ) : (
             <div className="flex flex-col items-center justify-center text-center px-6 py-8 max-w-md space-y-3">
@@ -321,8 +314,8 @@ export function VideoPreviewModal({
           )}
         </div>
 
-        {/* Compact Infrastructure & Metadata Footer */}
-        <div className="px-5 py-3.5 bg-white dark:bg-[#0f1722] border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+        {/* Compact Metadata Footer */}
+        <div className="px-5 py-3.5 bg-slate-50/60 dark:bg-slate-800/30 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200 tabular-nums">
               <Clock className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
@@ -359,22 +352,6 @@ export function VideoPreviewModal({
               </span>
             )}
           </div>
-
-          {assetTypes.length > 0 && (
-            <div className="inline-flex items-center gap-1.5">
-              <HardDrive className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <div className="flex items-center gap-1">
-                {assetTypes.map((type) => (
-                  <span
-                    key={type}
-                    className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70"
-                  >
-                    {type}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>,

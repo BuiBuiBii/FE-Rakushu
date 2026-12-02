@@ -1193,6 +1193,7 @@ export function MaterialsChartsSection({
         badgeColor={drillDown.badgeColor}
         videos={drillDown.videos}
         onSelectVideo={(video) => setPreviewVideo(video)}
+        hideBackdrop={!!previewVideo}
       />
 
       {/* ========================================================================= */}

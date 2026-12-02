@@ -87,6 +87,7 @@ interface MaterialsDrilldownModalProps {
   badgeColor?: string;
   videos: LearnerVideoItem[];
   onSelectVideo?: (video: LearnerVideoItem) => void;
+  hideBackdrop?: boolean;
 }
 
 export function MaterialsDrilldownModal({
@@ -98,6 +99,7 @@ export function MaterialsDrilldownModal({
   badgeColor = "#5B8267",
   videos,
   onSelectVideo,
+  hideBackdrop = false,
 }: MaterialsDrilldownModalProps) {
   const [mounted, setMounted] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -185,7 +187,12 @@ export function MaterialsDrilldownModal({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm cursor-pointer"
+      className={cn(
+        "fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 cursor-pointer transition-colors duration-200",
+        hideBackdrop
+          ? "bg-transparent"
+          : "bg-slate-900/60 backdrop-blur-sm"
+      )}
       style={{ margin: 0, top: 0, left: 0, right: 0, bottom: 0 }}
     >
       <div
