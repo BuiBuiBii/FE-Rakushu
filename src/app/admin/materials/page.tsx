@@ -18,6 +18,7 @@ import toast from "react-hot-toast";
 
 export default function AdminMaterialsPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   // Server-aggregated analytics (primary source of truth)
@@ -32,6 +33,8 @@ export default function AdminMaterialsPage() {
   const fetchAllMaterialsData = useCallback(async (showToast = false) => {
     if (!hasLoadedRef.current) {
       setIsLoading(true);
+    } else {
+      setIsRefreshing(true);
     }
     setError(null);
 
@@ -103,6 +106,7 @@ export default function AdminMaterialsPage() {
       setError("Không thể tải toàn bộ dữ liệu quản trị học liệu từ máy chủ. Vui lòng thử lại.");
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
   }, []);
 
@@ -119,7 +123,10 @@ export default function AdminMaterialsPage() {
   return (
     <div className="space-y-6 pb-12 animate-fadeIn max-w-[1400px] mx-auto">
       {/* HEADER */}
-      <MaterialsHeader />
+      <MaterialsHeader
+        onRefresh={() => fetchAllMaterialsData(true)}
+        isRefreshing={isLoading || isRefreshing}
+      />
 
       {/* ERROR BANNER */}
       {error && (
