@@ -288,7 +288,16 @@ export function VideoAnalyticsSection({
               </div>
 
               <div className="w-full h-52 sm:h-56 pt-1">
-                {isMounted ? (
+                {!isMounted ? (
+                  <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
+                ) : analytics.totalVideos === 0 ? (
+                  <div className="h-full w-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 px-4">
+                    <Inbox className="w-7 h-7 text-slate-300 dark:text-slate-600 mb-2" />
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Chưa có video nào trong hệ thống
+                    </p>
+                  </div>
+                ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       layout="vertical"
@@ -359,8 +368,6 @@ export function VideoAnalyticsSection({
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
-                ) : (
-                  <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
                 )}
               </div>
             </div>
