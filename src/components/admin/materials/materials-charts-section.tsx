@@ -86,18 +86,9 @@ export function MaterialsChartsSection({
     label: string,
     color: string
   ) => {
-    const matched = videos.filter((v) => {
-      const normalized = normalizeSourceType(v.sourceType);
-      if (sourceType === "UploadedByLearner") {
-        // When external count is folded into learner card or clicked directly
-        const hasExternalCard =
-          (materialsAnalytics?.sourceBreakdown.externalImportedCount ?? 0) > 0;
-        return hasExternalCard
-          ? normalized === "UploadedByLearner"
-          : normalized === "UploadedByLearner" || normalized === "ImportedFromExternal";
-      }
-      return normalized === sourceType;
-    });
+    const matched = videos.filter(
+      (v) => normalizeSourceType(v.sourceType) === sourceType
+    );
     setDrillDown({
       isOpen: true,
       title: `Nguồn học liệu: ${label}`,
@@ -218,57 +209,47 @@ export function MaterialsChartsSection({
   const sourceChartData = useMemo(() => {
     if (materialsAnalytics?.sourceBreakdown) {
       const sb = materialsAnalytics.sourceBreakdown;
-      const rows: Array<{
-        name: string;
-        fullName: string;
-        sourceType: "Curated" | "UploadedByLearner" | "ImportedFromExternal";
-        count: number;
-        percentage: number;
-        fill: string;
-        subtext: string;
-      }> = [
+      return [
         {
           name: "Web biên soạn",
           fullName: "Web biên soạn chuẩn",
-          sourceType: "Curated",
+          sourceType: "Curated" as const,
           count: sb.curatedCount,
           percentage: sb.curatedPercentage,
           fill: "#5B8267",
-          subtext: "Đội ngũ chuyên môn tuyển chọn",
         },
         {
           name: "Học viên",
           fullName: "Học viên tự đóng góp",
-          sourceType: "UploadedByLearner",
+          sourceType: "UploadedByLearner" as const,
           count: sb.learnerUploadedCount,
           percentage: sb.learnerUploadedPercentage,
           fill: "#F59E0B",
-          subtext: "Học viên tải lên thực hành",
         },
-      ];
-
-      if (sb.externalImportedCount > 0) {
-        rows.push({
+        {
           name: "Import ngoài",
           fullName: "Nhập từ nguồn ngoài",
-          sourceType: "ImportedFromExternal",
+          sourceType: "ImportedFromExternal" as const,
           count: sb.externalImportedCount,
           percentage: sb.externalImportedPercentage,
           fill: "#E11D48",
-          subtext: "Video nhập từ YouTube / nguồn ngoài",
-        });
-      }
-
-      return rows;
+        },
+      ];
     }
 
-    const curated = kpis?.curatedCount ?? 0;
-    const learner = kpis?.learnerContributionCount ?? 0;
-    const total = curated + learner;
-    const curatedPct =
-      total > 0 ? parseFloat(((curated / total) * 100).toFixed(1)) : 0;
-    const learnerPct =
-      total > 0 ? parseFloat(((learner / total) * 100).toFixed(1)) : 0;
+    let curated = 0;
+    let learner = 0;
+    let external = 0;
+    videos.forEach((v) => {
+      const src = normalizeSourceType(v.sourceType);
+      if (src === "Curated") curated++;
+      else if (src === "UploadedByLearner") learner++;
+      else external++;
+    });
+
+    const total = curated + learner + external;
+    const calcPct = (c: number) =>
+      total > 0 ? parseFloat(((c / total) * 100).toFixed(1)) : 0;
 
     return [
       {
@@ -276,21 +257,27 @@ export function MaterialsChartsSection({
         fullName: "Web biên soạn chuẩn",
         sourceType: "Curated" as const,
         count: curated,
-        percentage: curatedPct,
+        percentage: calcPct(curated),
         fill: "#5B8267",
-        subtext: "Đội ngũ chuyên môn tuyển chọn",
       },
       {
         name: "Học viên",
         fullName: "Học viên tự đóng góp",
         sourceType: "UploadedByLearner" as const,
         count: learner,
-        percentage: learnerPct,
+        percentage: calcPct(learner),
         fill: "#F59E0B",
-        subtext: "Học viên tải lên thực hành",
+      },
+      {
+        name: "Import ngoài",
+        fullName: "Nhập từ nguồn ngoài",
+        sourceType: "ImportedFromExternal" as const,
+        count: external,
+        percentage: calcPct(external),
+        fill: "#E11D48",
       },
     ];
-  }, [materialsAnalytics?.sourceBreakdown, kpis]);
+  }, [materialsAnalytics?.sourceBreakdown, videos]);
 
   // -------------------------------------------------------------
   // CHART 2: CƠ CẤU CHỦ ĐỀ BÀI HỌC (TOP 5 THỂ LOẠI - SERVER-AGGREGATED)
@@ -561,7 +548,7 @@ export function MaterialsChartsSection({
                   </h3>
                 </div>
                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                  Quy mô bài học do Web biên soạn chuẩn so với học viên đóng góp
+                  Quy mô bài học theo 3 nguồn: Web biên soạn, Học viên tải lên và Import ngoài
                 </p>
               </div>
             </div>
@@ -645,13 +632,13 @@ export function MaterialsChartsSection({
                 )}
               </div>
 
-              {/* 2 Comparison Detail Cards (Right - Chiều cao chia đều h-[200px], fit kín không dư khoảng trống) */}
-              <div className="sm:col-span-5 h-[200px] flex flex-col justify-between gap-2.5">
+              {/* 3 Source Breakdown Cards (Right - 5/12 cột, fit kín h-[200px]) */}
+              <div className="sm:col-span-5 h-[200px] flex flex-col justify-between gap-1.5 text-xs">
                 {isLoading ? (
-                  [1, 2].map((i) => (
+                  [1, 2, 3].map((i) => (
                     <div
                       key={i}
-                      className="flex-1 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
+                      className="flex-1 p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
                     />
                   ))
                 ) : (
@@ -661,19 +648,19 @@ export function MaterialsChartsSection({
                       onClick={() =>
                         handleSourceClick(src.sourceType, src.fullName, src.fill)
                       }
-                      className="flex-1 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between cursor-pointer hover:border-[#5B8267]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-all group"
+                      className="flex-1 p-2 sm:p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-all group min-w-0"
                       title={`Bấm để mở danh sách bài học thuộc ${src.fullName}`}
                     >
-                      <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors min-w-0">
                           <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            className="w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: src.fill }}
                           />
                           <span className="truncate">{src.fullName}</span>
                         </div>
                         <span
-                          className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ml-1.5"
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ml-1"
                           style={{
                             backgroundColor: `${src.fill}15`,
                             color: src.fill,
@@ -682,15 +669,15 @@ export function MaterialsChartsSection({
                           {src.percentage}%
                         </span>
                       </div>
-                      <div className="flex items-baseline gap-1 my-0.5">
-                        <span className="text-xl font-black text-slate-900 dark:text-white tabular-nums font-sans">
+
+                      <div className="flex items-baseline justify-between mt-0.5 gap-2">
+                        <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums font-sans shrink-0">
                           {src.count}
                         </span>
-                        <span className="text-xs text-slate-400">bài học</span>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate text-right">
+                          bài học
+                        </span>
                       </div>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 line-clamp-1">
-                        {src.subtext}
-                      </span>
                     </div>
                   ))
                 )}
@@ -710,8 +697,8 @@ export function MaterialsChartsSection({
                 <span>Tổng số {totalVideosCount} bài học</span>
                 <span className="font-medium text-slate-700 dark:text-slate-300">
                   {sourceChartData[0]?.count ?? 0} bài Web ·{" "}
-                  {sourceChartData[1]?.count ?? 0} bài Học viên
-                  {sourceChartData[2] ? ` · ${sourceChartData[2].count} Import` : ""}
+                  {sourceChartData[1]?.count ?? 0} bài Học viên ·{" "}
+                  {sourceChartData[2]?.count ?? 0} Import
                 </span>
               </>
             )}
