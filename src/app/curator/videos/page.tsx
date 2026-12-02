@@ -457,15 +457,14 @@ export default function CuratorVideosPage() {
         rejected: videoSummary.rejectedCount,
       };
     }
-    const total = pagination.totalCount > 0 ? pagination.totalCount : requests.length;
     return {
-      total,
-      pending: requests.filter((r) => r.status === "pending_review" || r.status === "reviewing").length,
-      processing: requests.filter((r) => r.status === "engine_processing").length,
-      completed: requests.filter((r) => r.status === "completed").length,
-      rejected: requests.filter((r) => r.status === "rejected").length,
+      total: pagination.totalCount > 0 ? pagination.totalCount : null,
+      pending: null,
+      processing: null,
+      completed: null,
+      rejected: null,
     };
-  }, [videoSummary, requests, pagination.totalCount]);
+  }, [videoSummary, pagination.totalCount]);
 
   // Client-side filtering for UI tabs (status)
   const filteredRequests = useMemo(() => {
@@ -796,24 +795,24 @@ export default function CuratorVideosPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard
               title="Tổng video nạp"
-              value={`${stats.total} Videos`}
+              value={stats.total !== null ? `${stats.total} Videos` : "--"}
               subtitle="Yêu cầu từ học viên & tuyển chọn"
             />
             <KpiCard
               title="Chờ kiểm định"
-              value={`${stats.pending} Cần duyệt`}
+              value={stats.pending !== null ? `${stats.pending} Cần duyệt` : "--"}
               subtitle="Chờ curator xác minh & tiếp nhận"
-              accent={stats.pending > 0}
+              accent={(stats.pending ?? 0) > 0}
             />
             <KpiCard
               title="AI Đang xử lý"
-              value={`${stats.processing} Đang chạy`}
+              value={stats.processing !== null ? `${stats.processing} Đang chạy` : "--"}
               subtitle="Tách phụ đề ASR & bóc tách từ vựng"
-              accent={stats.processing > 0}
+              accent={(stats.processing ?? 0) > 0}
             />
             <KpiCard
               title="Đã xuất bản / Hoàn tất"
-              value={`${stats.completed} Video`}
+              value={stats.completed !== null ? `${stats.completed} Video` : "--"}
               subtitle="Đã sẵn sàng cho học viên học tập"
             />
           </div>

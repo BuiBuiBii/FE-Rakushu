@@ -99,7 +99,10 @@ export function CuratorSidebar() {
   const fetchPendingReportsCount = useCallback(async () => {
     try {
       const summary = await curatorAnalyticsApi.getSummary();
-      setPendingReportsCount(summary.reports.pendingCount ?? 0);
+      const unresolvedCount =
+        summary.reports.unresolvedReportsCount ??
+        summary.reports.pendingCount + summary.reports.inReviewCount;
+      setPendingReportsCount(unresolvedCount);
     } catch {
       // Bỏ qua nếu chưa tải được số vé chờ xử lý
     }
