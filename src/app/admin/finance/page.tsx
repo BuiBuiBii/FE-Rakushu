@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
+import toast from "react-hot-toast";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { FinanceFilterBar } from "@/components/admin/finance/finance-filter-bar";
 import { FinanceKpiCards } from "@/components/admin/finance/finance-kpi-cards";
@@ -45,7 +46,7 @@ function AdminFinanceOverviewContent() {
     [selectedMonths]
   );
 
-  const fetchSummary = useCallback(async () => {
+  const fetchSummary = useCallback(async (showToast = false) => {
     setIsLoadingSummary(true);
     setSummaryError(null);
     try {
@@ -55,6 +56,9 @@ function AdminFinanceOverviewContent() {
         sortByProfitAscending,
       });
       setSummary(data);
+      if (showToast) {
+        toast.success("Đã làm mới số liệu phân tích tài chính.");
+      }
     } catch (err: unknown) {
       setSummaryError(
         getApiErrorMessage(
@@ -68,7 +72,7 @@ function AdminFinanceOverviewContent() {
   }, [selectedYear, normalizedMonths, sortByProfitAscending]);
 
   useEffect(() => {
-    fetchSummary();
+    fetchSummary(false);
   }, [fetchSummary]);
 
   const handleYearChange = (year: number) => {
@@ -103,7 +107,7 @@ function AdminFinanceOverviewContent() {
             onMonthsChange={handleMonthsChange}
             activeService={null}
             onSelectService={handleSelectService}
-            onRefresh={fetchSummary}
+            onRefresh={() => fetchSummary(true)}
             isLoading={isLoadingSummary}
           />
         }
@@ -117,7 +121,7 @@ function AdminFinanceOverviewContent() {
           </div>
           <button
             type="button"
-            onClick={fetchSummary}
+            onClick={() => fetchSummary(false)}
             className="font-bold underline cursor-pointer shrink-0"
           >
             Thử lại

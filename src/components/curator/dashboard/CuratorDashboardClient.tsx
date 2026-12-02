@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { RefreshCw, AlertCircle, Home, ChevronRight } from "lucide-react";
+import toast from "react-hot-toast";
 import { CuratorDashboardData } from "@/types/curator-dashboard";
 import { curatorDashboardService } from "@/services/curator-dashboard.service";
 import { CuratorDashboardSkeleton } from "./CuratorDashboardSkeleton";
@@ -21,28 +23,41 @@ const PERIOD_OPTIONS: Array<{ value: PeriodFilter; label: string }> = [
   { value: 90, label: "90 ngày qua" },
 ];
 
+function parsePeriod(raw: string | null): PeriodFilter {
+  if (raw === "7") return 7;
+  if (raw === "90") return 90;
+  return 30;
+}
+
 export function CuratorDashboardClient() {
-  const [periodDays, setPeriodDays] = useState<PeriodFilter>(30);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const periodDays = parsePeriod(searchParams.get("days"));
   const [data, setData] = useState<CuratorDashboardData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
 
-  const loadData = useCallback(async (days: PeriodFilter, isInitial = false) => {
-    const seq = ++requestSeqRef.current;
-    if (isInitial) {
-      setIsLoading(true);
-    } else {
-      setIsRefreshing(true);
-    }
-    setErrorMessage(null);
+  const loadData = useCallback(
+    async (days: PeriodFilter, isInitial = false, showToast = false) => {
+      const seq = ++requestSeqRef.current;
+      if (isInitial) {
+        setIsLoading(true);
+      } else {
+        setIsRefreshing(true);
+      }
+      setErrorMessage(null);
 
-    try {
-      const res = await curatorDashboardService.getDashboardData(days);
-      if (seq !== requestSeqRef.current) return;
-      setData(res);
-    } catch (err: unknown) {
+      try {
+        const res = await curatorDashboardService.getDashboardData(days);
+        if (seq !== requestSeqRef.current) return;
+        setData(res);
+        if (showToast) {
+          toast.success("Đã làm mới số liệu kiểm định.");
+        }
+      } catch (err: unknown) {
       if (seq !== requestSeqRef.current) return;
       console.error("Lỗi tải dữ liệu thống kê kiểm định:", err);
       setErrorMessage("Không thể kết nối với máy chủ hoặc tải dữ liệu. Vui lòng thử lại.");
@@ -100,7 +115,7 @@ export function CuratorDashboardClient() {
           className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
         >
           <Link
-            href="/curator/videos"
+            href="/curator/dashboard"
             className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors font-medium"
           >
             <Home className="w-3.5 h-3.5 shrink-0" />
@@ -108,7 +123,7 @@ export function CuratorDashboardClient() {
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
-            Thống kê số liệu
+            Tổng quan
           </span>
         </nav>
 
@@ -120,7 +135,19 @@ export function CuratorDashboardClient() {
                 key={opt.value}
                 type="button"
                 disabled={isRefreshing && periodDays === opt.value}
-                onClick={() => setPeriodDays(opt.value)}
+                onClick={() => {
+                  if (opt.value === periodDays) return;
+                  const next = new URLSearchParams(searchParams.toString());
+                  if (opt.value === 30) {
+                    next.delete("days");
+                  } else {
+                    next.set("days", String(opt.value));
+                  }
+                  const qs = next.toString();
+                  router.replace(qs ? `${pathname}?${qs}` : pathname, {
+                    scroll: false,
+                  });
+                }}
                 className={cn(
                   "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
                   periodDays === opt.value
@@ -136,7 +163,7 @@ export function CuratorDashboardClient() {
           {/* Nút làm mới */}
           <button
             type="button"
-            onClick={() => loadData(periodDays, false)}
+            onClick={() => loadData(periodDays, false, true)}
             disabled={isRefreshing}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-800 transition-all disabled:opacity-50 shadow-2xs cursor-pointer"
           >
@@ -166,35 +193,42 @@ export function CuratorDashboardClient() {
         </div>
       )}
 
-      {/* 2. PHẦN 1: BÁO CÁO LỖI HỌC VIÊN (curation.reports) */}
-      <ReportAnalyticsSection
-        analytics={data.reports}
-        periodDays={data.periodDays}
-      />
+      <div
+        className={cn(
+          "space-y-6 transition-opacity duration-200",
+          isRefreshing && "opacity-60 pointer-events-none"
+        )}
+      >
+        {/* 2. PHẦN 1: BÁO CÁO LỖI HỌC VIÊN (curation.reports) */}
+        <ReportAnalyticsSection
+          analytics={data.reports}
+          periodDays={data.periodDays}
+        />
 
-      {/* 3. PHẦN 2: KHO VIDEO BÀI HỌC (material.videos) */}
-      <VideoAnalyticsSection
-        analytics={data.videos}
-        periodDays={data.periodDays}
-      />
+        {/* 3. PHẦN 2: KHO VIDEO BÀI HỌC (material.videos) */}
+        <VideoAnalyticsSection
+          analytics={data.videos}
+          periodDays={data.periodDays}
+        />
 
-      {/* 4. PHẦN 3: NGÂN HÀNG CÂU HỎI QUIZ SRS (srs.questions) */}
-      <QuizAnalyticsSection
-        analytics={data.questionBank}
-        periodDays={data.periodDays}
-      />
+        {/* 4. PHẦN 3: NGÂN HÀNG CÂU HỎI QUIZ SRS (srs.questions) */}
+        <QuizAnalyticsSection
+          analytics={data.questionBank}
+          periodDays={data.periodDays}
+        />
 
-      {/* 5. PHẦN 4: TRUNG TÂM TRI THỨC & KHO TỪ ĐIỂN (knowledge.*) */}
-      <KnowledgeAnalyticsSection
-        analytics={data.knowledge}
-        periodDays={data.periodDays}
-      />
+        {/* 5. PHẦN 4: TRUNG TÂM TRI THỨC & KHO TỪ ĐIỂN (knowledge.*) */}
+        <KnowledgeAnalyticsSection
+          analytics={data.knowledge}
+          periodDays={data.periodDays}
+        />
 
-      {/* 6. PHẦN 5: THỐNG KÊ BÀI LÀM CỦA HỌC VIÊN THEO LEVEL JLPT */}
-      <LearnerSubmissionsAnalyticsSection
-        analytics={data.learnerActivity}
-        periodDays={data.periodDays}
-      />
+        {/* 6. PHẦN 5: THỐNG KÊ BÀI LÀM CỦA HỌC VIÊN THEO LEVEL JLPT */}
+        <LearnerSubmissionsAnalyticsSection
+          analytics={data.learnerActivity}
+          periodDays={data.periodDays}
+        />
+      </div>
     </div>
   );
 }

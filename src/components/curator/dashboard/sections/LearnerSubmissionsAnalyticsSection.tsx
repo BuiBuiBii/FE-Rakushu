@@ -260,11 +260,20 @@ export function LearnerSubmissionsAnalyticsSection({
               </div>
 
               <div className="w-full h-44 sm:h-48 pt-1">
-                {isMounted ? (
+                {!isMounted ? (
+                  <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
+                ) : safeData.totalAnsweredItems === 0 ? (
+                  <div className="h-full w-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 px-4">
+                    <Inbox className="w-7 h-7 text-slate-300 dark:text-slate-600 mb-2" />
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Chưa có dữ liệu làm bài Quiz trong {periodDays} ngày qua
+                    </p>
+                  </div>
+                ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={levelChartData}
-                      margin={{ top: 10, right: 12, left: -20, bottom: 0 }}
+                      margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -287,6 +296,7 @@ export function LearnerSubmissionsAnalyticsSection({
                         axisLine={{ stroke: "#94A3B8", opacity: 0.2 }}
                         domain={[0, 100]}
                         tickFormatter={(v) => `${v}%`}
+                        width={42}
                       />
                       <RechartsTooltip
                         cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}
@@ -332,7 +342,11 @@ export function LearnerSubmissionsAnalyticsSection({
                         maxBarSize={44}
                         className="cursor-pointer"
                         onClick={(entry) => {
-                          const code = (entry as unknown as { levelCode?: string })?.levelCode;
+                          const typed = entry as unknown as {
+                            levelCode?: string;
+                            payload?: { levelCode?: string };
+                          };
+                          const code = typed?.levelCode ?? typed?.payload?.levelCode;
                           if (code) {
                             setSelectedLevel((prev) => (prev === code ? "ALL" : code));
                           }
@@ -352,8 +366,6 @@ export function LearnerSubmissionsAnalyticsSection({
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
-                ) : (
-                  <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
                 )}
               </div>
             </div>
@@ -438,7 +450,11 @@ export function LearnerSubmissionsAnalyticsSection({
                         </div>
 
                         <Link
-                          href={`/curator/question-bank/${q.bankQuestionId}`}
+                          href={`/curator/question-bank/${q.bankQuestionId}?returnTo=${encodeURIComponent(
+                            periodDays === 30
+                              ? "/curator/dashboard"
+                              : `/curator/dashboard?days=${periodDays}`
+                          )}`}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
                           <span>Kiểm tra</span>
@@ -452,7 +468,7 @@ export function LearnerSubmissionsAnalyticsSection({
                             {getQuestionTypeLabel(q.questionTypeCode, q.questionTypeName)}
                           </span>
                           {q.knowledgeUnitExpression && (
-                            <span className="font-japanese text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold truncate">
+                            <span className="font-japanese leading-[2] text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold truncate">
                               {q.knowledgeUnitExpression}
                             </span>
                           )}

@@ -34,6 +34,7 @@ export interface CuratorQuestionBankSummaryCountsDto {
   withImageCount: number;
   textOnlyCount: number;
   publishedRatePercent?: number;
+  draftRatePercent?: number;
 }
 
 export interface CuratorKnowledgeSummaryCountsDto {
@@ -106,6 +107,7 @@ export interface CuratorReportsAnalyticsDto {
 export interface CuratorStatusBreakdownDto {
   status: string;
   count: number;
+  percentage?: number;
 }
 
 export interface CuratorVideoQueueItemDto {
@@ -180,12 +182,14 @@ export interface CuratorQuestionBankAnalyticsDto {
   typeDistribution: CuratorQuestionTypeBreakdownDto[];
   recentDraftQuestions: CuratorDraftQuestionItemDto[];
   publishedRatePercent?: number;
+  draftRatePercent?: number;
 }
 
 export interface CuratorCollectionTypeBreakdownDto {
   collectionType: string;
   totalCount: number;
   activeCount: number;
+  percentage?: number;
 }
 
 export interface CuratorCollectionSummaryItemDto {

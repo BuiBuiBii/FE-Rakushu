@@ -103,8 +103,10 @@ export function KnowledgeAnalyticsSection({
         count: item.totalCount,
         activeCount: item.activeCount,
         percent:
-          analytics.totalCollections > 0
-            ? Math.round((item.totalCount / total) * 100)
+          typeof item.percentage === "number"
+            ? Number(item.percentage.toFixed(1))
+            : analytics.totalCollections > 0
+            ? Number(((item.totalCount / total) * 100).toFixed(1))
             : 0,
         color: meta.color,
         description: meta.description,
@@ -203,11 +205,20 @@ export function KnowledgeAnalyticsSection({
               </div>
 
               <div className="w-full h-48 sm:h-56 pt-1">
-                {isMounted ? (
+                {!isMounted ? (
+                  <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
+                ) : analytics.totalCollections === 0 ? (
+                  <div className="h-full w-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 px-4">
+                    <Inbox className="w-7 h-7 text-slate-300 dark:text-slate-600 mb-2" />
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Chưa có bộ sưu tập tri thức nào
+                    </p>
+                  </div>
+                ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={typeChartData}
-                      margin={{ top: 12, right: 10, left: -25, bottom: 0 }}
+                      margin={{ top: 12, right: 16, left: 0, bottom: 4 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -222,6 +233,7 @@ export function KnowledgeAnalyticsSection({
                         fontSize={10}
                         tickLine={false}
                         axisLine={{ stroke: "#94A3B8", opacity: 0.2 }}
+                        interval={0}
                       />
 
                       <YAxis
@@ -231,6 +243,7 @@ export function KnowledgeAnalyticsSection({
                         axisLine={{ stroke: "#94A3B8", opacity: 0.2 }}
                         domain={[0, maxY]}
                         allowDecimals={false}
+                        width={36}
                       />
 
                       <RechartsTooltip
@@ -276,8 +289,6 @@ export function KnowledgeAnalyticsSection({
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
-                ) : (
-                  <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
                 )}
               </div>
             </div>
@@ -341,7 +352,13 @@ export function KnowledgeAnalyticsSection({
                         </div>
 
                         <Link
-                          href="/curator/knowledge?tab=dictionary"
+                          href={`/curator/knowledge?tab=dictionary&collectionId=${encodeURIComponent(
+                            col.id
+                          )}&collectionName=${encodeURIComponent(
+                            col.name
+                          )}&collectionCode=${encodeURIComponent(
+                            col.code
+                          )}&collectionType=${encodeURIComponent(col.collectionType)}`}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
                           <span>Xem kho</span>

@@ -76,7 +76,7 @@ export interface F1DashboardSectionData {
   uploadedTotalDurationText: string; // "45p 30s"
   aiReadyCount: number; // 3
   aiProcessingCount: number; // 1
-  rejectedCount: number; // 0
+  rejectedCount?: number; // 0
 
   // Thẻ 2: Chủ đề & Lĩnh vực Video
   totalSavedWords: number; // 156
@@ -115,7 +115,7 @@ export const EMPTY_F1_SECTION_DATA: F1DashboardSectionData = {
   uploadedTotalDurationText: "0p 00s",
   aiReadyCount: 0,
   aiProcessingCount: 0,
-  rejectedCount: 0,
+  rejectedCount: undefined,
   totalSavedWords: 0,
   totalTopicsCount: 0,
   topCategoryName: "Chưa có dữ liệu",
@@ -172,7 +172,8 @@ function normalizeF1VideoData(
     uploadedTotalDurationText: formatTotalDurationText(dto.uploadedTotalDurationSeconds),
     aiReadyCount: dto.aiReadyCount ?? 0,
     aiProcessingCount: dto.aiProcessingCount ?? 0,
-    rejectedCount: dto.rejectedCount ?? 0,
+    rejectedCount:
+      typeof dto.rejectedCount === "number" ? dto.rejectedCount : undefined,
     totalSavedWords: dto.totalSavedWords ?? 0,
     totalTopicsCount: dto.totalTopicsCount ?? (dto.topicDistribution?.length ?? 0),
     topCategoryName: dto.topCategoryName || "Chưa có dữ liệu",
@@ -269,6 +270,7 @@ export function F1VideoActivityCard({
   className?: string;
 }) {
   const router = useRouter();
+  const weeklyGrowth = data.weeklyGrowthCount ?? 0;
 
   return (
     <section
@@ -319,10 +321,27 @@ export function F1VideoActivityCard({
               Từ mới đã lưu (7 ngày qua)
             </span>
             <span
-              className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50 tabular-nums"
-              title={`Tăng ${data.weeklyGrowthCount ?? 4} từ so với 7 ngày trước`}
+              className={cn(
+                "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border tabular-nums",
+                weeklyGrowth > 0
+                  ? "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#c7dccd] dark:border-[#7da78c]/50"
+                  : weeklyGrowth < 0
+                  ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200/70 dark:border-rose-800/60"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
+              )}
+              title={
+                weeklyGrowth > 0
+                  ? `Tăng ${weeklyGrowth} từ so với 7 ngày trước`
+                  : weeklyGrowth < 0
+                  ? `Giảm ${Math.abs(weeklyGrowth)} từ so với 7 ngày trước`
+                  : "Không đổi so với 7 ngày trước"
+              }
             >
-              ↑ {data.weeklyGrowthCount ?? 4} từ
+              {weeklyGrowth > 0
+                ? `↑ ${weeklyGrowth} từ`
+                : weeklyGrowth < 0
+                ? `↓ ${Math.abs(weeklyGrowth)} từ`
+                : "0 từ"}
             </span>
           </div>
 
@@ -366,10 +385,12 @@ export function F1VideoActivityCard({
               <span>{data.aiProcessingCount} Đang xử lý</span>
             </span>
 
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60">
-              <XCircle className="w-3 h-3 text-rose-500" />
-              <span>{data.rejectedCount} Bị từ chối</span>
-            </span>
+            {typeof data.rejectedCount === "number" && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60">
+                <XCircle className="w-3 h-3 text-rose-500" />
+                <span>{data.rejectedCount} Bị từ chối</span>
+              </span>
+            )}
           </div>
         </div>
       </div>

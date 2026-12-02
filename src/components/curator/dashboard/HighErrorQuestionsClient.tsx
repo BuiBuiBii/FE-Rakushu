@@ -27,6 +27,7 @@ import { curatorDashboardService } from "@/services/curator-dashboard.service";
 import { srsApi } from "@/api/srs.api";
 import { SRS_QUESTION_TYPES } from "@/types/question-bank";
 import { cn } from "@/lib/utils";
+import toast from "react-hot-toast";
 
 type PeriodFilter = 7 | 30 | 90;
 
@@ -168,6 +169,8 @@ export function HighErrorQuestionsClient() {
 
   // Derive filter state from URL query params so Back navigation restores exact state
   const days = parsePeriod(searchParams.get("days"));
+  const dashboardBackHref =
+    days === 30 ? "/curator/dashboard" : `/curator/dashboard?days=${days}`;
   const level = parseLevel(searchParams.get("level"));
   const questionTypeCode = searchParams.get("questionTypeCode")?.trim() || "ALL";
   const minAnswers = parseMinAnswers(searchParams.get("minAnswers"));
@@ -184,6 +187,7 @@ export function HighErrorQuestionsClient() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Sync active question types dynamically from BE (fallback = exact 7 SRS_QUESTION_TYPES)
   useEffect(() => {
@@ -251,15 +255,21 @@ export function HighErrorQuestionsClient() {
     const trimmedUrl = urlSearch.trim();
     if (trimmedInput === trimmedUrl) return;
 
-    const timer = setTimeout(() => {
+    searchDebounceRef.current = setTimeout(() => {
+      searchDebounceRef.current = null;
       updateQueryParams({ search: trimmedInput || null }, true);
     }, 350);
 
-    return () => clearTimeout(timer);
+    return () => {
+      if (searchDebounceRef.current) {
+        clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = null;
+      }
+    };
   }, [searchInput, urlSearch, updateQueryParams]);
 
   const loadData = useCallback(
-    async (isInitial = false) => {
+    async (isInitial = false, showToast = false) => {
       const seq = ++requestSeqRef.current;
       if (isInitial) {
         setIsLoading(true);
@@ -282,6 +292,9 @@ export function HighErrorQuestionsClient() {
 
         if (seq !== requestSeqRef.current) return;
         setData(res);
+        if (showToast) {
+          toast.success("Đã làm mới danh sách câu hỏi hay làm sai.");
+        }
       } catch (err: unknown) {
         if (seq !== requestSeqRef.current) return;
         console.error("Lỗi tải danh sách câu hỏi hay làm sai:", err);
@@ -309,6 +322,10 @@ export function HighErrorQuestionsClient() {
     urlSearch.trim().length > 0;
 
   const handleResetFilters = () => {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
     setSearchInput("");
     updateQueryParams(
       {
@@ -354,8 +371,58 @@ export function HighErrorQuestionsClient() {
     return pages;
   }, [data?.page, data?.totalPages]);
 
+  const levelCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of data?.levelCounts ?? []) {
+      map.set(item.levelCode.toUpperCase(), item.questionCount);
+    }
+    return map;
+  }, [data?.levelCounts]);
+
+  const totalAllLevelsCount = useMemo(() => {
+    return (data?.levelCounts ?? []).reduce(
+      (sum, item) => sum + item.questionCount,
+      0
+    );
+  }, [data?.levelCounts]);
+
   if (isLoading && !data) {
     return <HighErrorQuestionsSkeleton />;
+  }
+
+  if (errorMessage && !data) {
+    return (
+      <div className="w-full py-16 flex flex-col items-center justify-center text-center px-4">
+        <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#151f28] border border-rose-200 dark:border-rose-900/60 p-6 space-y-3 shadow-xs">
+          <div className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-5 h-5" />
+          </div>
+          <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">
+            Không tải được danh sách câu hỏi hay làm sai
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {errorMessage}
+          </p>
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <Link
+              href={dashboardBackHref}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Quay lại Dashboard</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => loadData(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Thử lại</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const items = data?.items ?? [];
@@ -375,7 +442,7 @@ export function HighErrorQuestionsClient() {
           className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap"
         >
           <Link
-            href="/curator/videos"
+            href={dashboardBackHref}
             className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors font-medium"
           >
             <Home className="w-3.5 h-3.5 shrink-0" />
@@ -383,10 +450,10 @@ export function HighErrorQuestionsClient() {
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <Link
-            href="/curator/dashboard"
+            href={dashboardBackHref}
             className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors font-medium"
           >
-            Thống kê số liệu
+            Tổng quan
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span className="font-semibold text-[#5B8267] dark:text-[#b5dec0]">
@@ -418,7 +485,7 @@ export function HighErrorQuestionsClient() {
           {/* Nút làm mới */}
           <button
             type="button"
-            onClick={() => loadData(false)}
+            onClick={() => loadData(false, true)}
             disabled={isRefreshing}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-800 transition-all disabled:opacity-50 shadow-2xs cursor-pointer"
           >
@@ -432,7 +499,7 @@ export function HighErrorQuestionsClient() {
         </div>
       </div>
 
-      {/* 2. TIÊU ĐỀ TRANG & NÚT QUAY LẠI */}
+      {/* 2. TIÊU ĐỀ TRANG */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
@@ -447,14 +514,6 @@ export function HighErrorQuestionsClient() {
             </span>
           </div>
         </div>
-
-        <Link
-          href="/curator/dashboard"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800 transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Quay lại Dashboard</span>
-        </Link>
       </div>
 
       {errorMessage && (
@@ -485,6 +544,10 @@ export function HighErrorQuestionsClient() {
 
             {JLPT_OPTIONS.map((lvl) => {
               const active = level === lvl;
+              const pillCount =
+                lvl === "ALL"
+                  ? totalAllLevelsCount
+                  : levelCountMap.get(lvl) ?? 0;
 
               return (
                 <button
@@ -492,13 +555,23 @@ export function HighErrorQuestionsClient() {
                   type="button"
                   onClick={() => updateQueryParams({ level: lvl }, true)}
                   className={cn(
-                    "px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border",
+                    "px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border inline-flex items-center gap-1",
                     active
                       ? "bg-[#5B8267] text-white border-[#5B8267] shadow-2xs"
                       : "bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/60"
                   )}
                 >
-                  {lvl === "ALL" ? "Tất cả" : lvl}
+                  <span>{lvl === "ALL" ? "Tất cả" : lvl}</span>
+                  {data && (
+                    <span
+                      className={cn(
+                        "font-mono text-[11px] tabular-nums",
+                        active ? "text-white/90" : "text-slate-400"
+                      )}
+                    >
+                      ({pillCount})
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -538,6 +611,10 @@ export function HighErrorQuestionsClient() {
                 type="button"
                 aria-label="Xóa từ khóa tìm kiếm"
                 onClick={() => {
+                  if (searchDebounceRef.current) {
+                    clearTimeout(searchDebounceRef.current);
+                    searchDebounceRef.current = null;
+                  }
                   setSearchInput("");
                   updateQueryParams({ search: null }, true);
                 }}
@@ -639,7 +716,7 @@ export function HighErrorQuestionsClient() {
                 className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Xóa bộ lọc</span>
+                <span>Đặt lại bộ lọc</span>
               </button>
             )}
           </div>
@@ -678,7 +755,7 @@ export function HighErrorQuestionsClient() {
                           {getQuestionTypeLabel(q.questionTypeCode, q.questionTypeName)}
                         </span>
                         {q.knowledgeUnitExpression && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-[11px] font-japanese font-semibold text-[#3d654a] dark:text-[#b5dec0]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-[#5B8267]/25 dark:border-[#7da78c]/45 text-[11px] font-japanese leading-[2] font-semibold text-[#3d654a] dark:text-[#b5dec0]">
                             <span>{q.knowledgeUnitExpression}</span>
                             {q.knowledgeUnitReading &&
                               q.knowledgeUnitReading !== q.knowledgeUnitExpression && (

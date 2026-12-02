@@ -22,6 +22,7 @@ import { SrsCoverageStatisticsDto, SrsItemDto } from "@/types/srs-api";
 import { CoverageStackedChart } from "@/components/analytics/coverage-stacked-chart";
 import { CoverageVocabularyTable } from "@/components/analytics/coverage-vocabulary-table";
 import { cn } from "@/lib/utils";
+import toast from "react-hot-toast";
 
 const KNOWLEDGE_TYPE_LABELS: Record<string, string> = {
   Word: "Từ vựng",
@@ -41,6 +42,7 @@ function KnowledgeCoverageContent() {
   const [totalPages, setTotalPages] = useState<number>(1);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isLoadingItems, setIsLoadingItems] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   // Bộ lọc đồng bộ giữa Biểu đồ cột và Bảng từ vựng
@@ -62,22 +64,24 @@ function KnowledgeCoverageContent() {
   }, [searchTerm]);
 
   // Nạp dữ liệu thống kê ma trận từ backend
-  const fetchCoverage = useCallback(async () => {
+  const fetchCoverage = useCallback(async (): Promise<boolean> => {
     setIsLoading(true);
     setError(null);
     try {
       const data = await srsApi.getCoverageStatistics();
       setCoverageData(data);
+      return true;
     } catch (err: any) {
       console.error("Lỗi tải thống kê độ phủ kiến thức:", err);
       setError("Không thể tải dữ liệu thống kê từ máy chủ. Vui lòng thử lại.");
+      return false;
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   // Nạp danh sách từ vựng chi tiết phân trang thực (server-side filtering & pagination)
-  const fetchItems = useCallback(async () => {
+  const fetchItems = useCallback(async (): Promise<boolean> => {
     setIsLoadingItems(true);
     try {
       const res = await srsApi.getSavedItemsPaged({
@@ -93,15 +97,31 @@ function KnowledgeCoverageContent() {
       setItems(res.items);
       setTotalCount(res.totalCount);
       setTotalPages(Math.max(1, res.totalPages));
+      return true;
     } catch (err: any) {
       console.error("Lỗi tải danh sách từ vựng chi tiết:", err);
       setItems([]);
       setTotalCount(0);
       setTotalPages(1);
+      return false;
     } finally {
       setIsLoadingItems(false);
     }
   }, [selectedLevel, selectedType, selectedStatus, debouncedSearch, page, pageSize]);
+
+  const handleManualRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const [covOk, itemsOk] = await Promise.all([fetchCoverage(), fetchItems()]);
+      if (covOk && itemsOk) {
+        toast.success("Đã làm mới thống kê độ phủ kiến thức.");
+      } else if (covOk && !itemsOk) {
+        toast.error("Không thể tải lại danh sách từ vựng. Vui lòng thử lại.");
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [fetchCoverage, fetchItems]);
 
   useEffect(() => {
     fetchCoverage();
@@ -226,16 +246,19 @@ function KnowledgeCoverageContent() {
 
         <button
           type="button"
-          onClick={() => {
-            fetchCoverage();
-            fetchItems();
-          }}
-          disabled={isLoading || isLoadingItems}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/50 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs shrink-0"
+          onClick={handleManualRefresh}
+          disabled={isRefreshing || isLoading || isLoadingItems}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/50 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs shrink-0 disabled:opacity-50"
           title="Tải lại dữ liệu từ máy chủ"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading || isLoadingItems ? "animate-spin text-[#5B8267]" : ""}`} />
-          <span>Làm mới</span>
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${
+              isRefreshing || isLoading || isLoadingItems ? "animate-spin text-[#5B8267]" : "text-[#5B8267]"
+            }`}
+          />
+          <span>
+            {isRefreshing || isLoading || isLoadingItems ? "Đang tải..." : "Làm mới"}
+          </span>
         </button>
       </div>
 
@@ -257,15 +280,22 @@ function KnowledgeCoverageContent() {
       )}
 
       {/* Biểu đồ Cột Phân Tầng Độ Phủ Kiến Thức (Lựa chọn chính thức) */}
-      <CoverageStackedChart
-        coverageData={coverageData}
-        selectedLevel={selectedLevel}
-        selectedType={selectedType}
-        onSelectCell={handleSelectCell}
-        onSelectLevelHeader={handleSelectLevelHeader}
-        onSelectTypeHeader={handleSelectTypeHeader}
-        onResetFilter={handleResetFilter}
-      />
+      <div
+        className={cn(
+          "transition-opacity duration-200",
+          isRefreshing && "opacity-60 pointer-events-none"
+        )}
+      >
+        <CoverageStackedChart
+          coverageData={coverageData}
+          selectedLevel={selectedLevel}
+          selectedType={selectedType}
+          onSelectCell={handleSelectCell}
+          onSelectLevelHeader={handleSelectLevelHeader}
+          onSelectTypeHeader={handleSelectTypeHeader}
+          onResetFilter={handleResetFilter}
+        />
+      </div>
 
       {/* Bảng Danh sách từ vựng chi tiết & Drill-down */}
       <CoverageVocabularyTable

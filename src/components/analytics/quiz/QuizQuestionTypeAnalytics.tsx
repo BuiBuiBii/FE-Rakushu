@@ -57,16 +57,24 @@ export function QuizQuestionTypeAnalytics({
     return [...typesOverview].sort((a, b) => a.accuracyRate - b.accuracyRate)[0];
   }, [typesOverview, defaultWeakestTypeCode]);
 
-  // State dạng câu hỏi đang được chọn (ưu tiên query param ?type= hoặc dạng yếu nhất từ Backend)
-  const [selectedTypeCode, setSelectedTypeCode] = useState<string>(() => {
+  // State dạng câu hỏi người dùng tự chọn (nếu chưa chọn tay thì tự theo ?type= hoặc dạng yếu nhất của kỳ hiện tại)
+  const [userSelectedCode, setUserSelectedCode] = useState<string | null>(null);
+
+  const selectedTypeCode = useMemo(() => {
     if (
-      initialTypeCode &&
-      typesOverview.some((t) => t.code.toUpperCase() === initialTypeCode.toUpperCase())
+      userSelectedCode &&
+      typesOverview.some((t) => t.code === userSelectedCode)
     ) {
-      return initialTypeCode.toUpperCase();
+      return userSelectedCode;
+    }
+    if (initialTypeCode) {
+      const matched = typesOverview.find(
+        (t) => t.code.toUpperCase() === initialTypeCode.toUpperCase()
+      );
+      if (matched) return matched.code;
     }
     return weakestType?.code || typesOverview[0]?.code || "WORD_TO_MEANING";
-  });
+  }, [userSelectedCode, initialTypeCode, typesOverview, weakestType]);
 
   // Tìm index (1-based) và thông tin của dạng đang chọn
   const activeIndex = useMemo(() => {
@@ -189,7 +197,7 @@ export function QuizQuestionTypeAnalytics({
                 return (
                   <tr
                     key={item.code}
-                    onClick={() => setSelectedTypeCode(item.code)}
+                    onClick={() => setUserSelectedCode(item.code)}
                     className={cn(
                       "group cursor-pointer select-none transition-all h-[14.28%]",
                       isSelected

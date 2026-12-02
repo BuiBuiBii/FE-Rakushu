@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { Receipt, ArrowRight, AlertCircle, RefreshCw } from "lucide-react";
+import { Receipt, ArrowRight, AlertCircle } from "lucide-react";
+import toast from "react-hot-toast";
 import { AnalyticsHeader } from "@/components/admin/analytics/analytics-header";
 import { AnalyticsKpiRow } from "@/components/admin/analytics/analytics-kpi-row";
 import { PerformanceOverviewChart } from "@/components/admin/analytics/performance-overview-chart";
@@ -37,7 +38,7 @@ export default function AdminDashboardPage() {
   };
 
   // Fetch real data from all 4 primary sources
-  const fetchDashboardData = useCallback(async () => {
+  const fetchDashboardData = useCallback(async (showToast = false) => {
     setIsLoading(true);
     setError(null);
 
@@ -49,28 +50,40 @@ export default function AdminDashboardPage() {
         planApi.getPlans(true),
       ]);
 
+      let successCount = 0;
+
       if (paymentsRes.status === "fulfilled") {
         setPayments(paymentsRes.value?.items || []);
+        successCount++;
       } else {
         console.warn("Could not fetch real payments:", paymentsRes.reason);
       }
 
       if (subsRes.status === "fulfilled") {
         setSubscriptions(subsRes.value?.items || []);
+        successCount++;
       } else {
         console.warn("Could not fetch real subscriptions:", subsRes.reason);
       }
 
       if (usersRes.status === "fulfilled") {
         setUsers(usersRes.value?.items || []);
+        successCount++;
       } else {
         console.warn("Could not fetch real users:", usersRes.reason);
       }
 
       if (plansRes.status === "fulfilled") {
         setPlans(plansRes.value || []);
+        successCount++;
       } else {
         console.warn("Could not fetch real plans:", plansRes.reason);
+      }
+
+      if (successCount === 0) {
+        setError("Không thể đồng bộ dữ liệu doanh thu thời gian thực. Vui lòng thử lại.");
+      } else if (showToast) {
+        toast.success("Đã làm mới dữ liệu tổng quan hệ thống.");
       }
     } catch (err: any) {
       console.error("Dashboard data fetching error:", err);
@@ -81,7 +94,7 @@ export default function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
-    fetchDashboardData();
+    fetchDashboardData(false);
   }, [fetchDashboardData]);
 
   // Calculations for Real Metrics
@@ -378,7 +391,7 @@ export default function AdminDashboardPage() {
     <div className="space-y-6 pb-12 animate-fadeIn max-w-[1400px] mx-auto">
       {/* 1. Dashboard Header */}
       <AnalyticsHeader
-        onRefresh={fetchDashboardData}
+        onRefresh={() => fetchDashboardData(true)}
         onExport={handleExportCsv}
         isLoading={isLoading}
       />
@@ -392,7 +405,7 @@ export default function AdminDashboardPage() {
           </div>
           <button
             type="button"
-            onClick={fetchDashboardData}
+            onClick={() => fetchDashboardData(false)}
             className="font-semibold underline hover:text-amber-900 ml-2"
           >
             Thử lại

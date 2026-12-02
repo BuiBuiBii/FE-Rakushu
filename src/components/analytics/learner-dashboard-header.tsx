@@ -79,9 +79,12 @@ export function LearnerDashboardHeader({
             disabled={isRefreshing}
             aria-label="Làm mới dữ liệu thống kê"
             title="Làm mới dữ liệu"
-            className="inline-flex items-center justify-center h-9 w-9 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/90 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267]/40 transition-colors disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 h-9 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/90 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267]/40 transition-colors disabled:opacity-50 cursor-pointer shadow-2xs"
           >
-            <RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin")} />
+            <RefreshCw className={cn("w-3.5 h-3.5 text-[#5B8267]", isRefreshing && "animate-spin")} />
+            <span className="hidden sm:inline">
+              {isRefreshing ? "Đang tải..." : "Làm mới"}
+            </span>
           </button>
         )}
       </div>

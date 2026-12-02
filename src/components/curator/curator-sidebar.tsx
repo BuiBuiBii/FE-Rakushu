@@ -18,7 +18,7 @@ import {
   LogOut,
   HelpCircle,
   Users2,
-  BarChart3,
+  LayoutDashboard,
   Workflow,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -99,7 +99,10 @@ export function CuratorSidebar() {
   const fetchPendingReportsCount = useCallback(async () => {
     try {
       const summary = await curatorAnalyticsApi.getSummary();
-      setPendingReportsCount(summary.reports.pendingCount ?? 0);
+      const unresolvedCount =
+        summary.reports.unresolvedReportsCount ??
+        summary.reports.pendingCount + summary.reports.inReviewCount;
+      setPendingReportsCount(unresolvedCount);
     } catch {
       // Bỏ qua nếu chưa tải được số vé chờ xử lý
     }
@@ -188,6 +191,14 @@ export function CuratorSidebar() {
     badge?: string;
     isActive: boolean;
   }> = [
+    {
+      id: "dashboard",
+      label: "Tổng quan",
+      shortLabel: "Tổng quan",
+      href: "/curator/dashboard",
+      icon: LayoutDashboard,
+      isActive: pathname === "/curator" || pathname.startsWith("/curator/dashboard"),
+    },
     {
       id: "videos",
       label: "Video & Phụ đề",
@@ -286,14 +297,6 @@ export function CuratorSidebar() {
       href: "/curator/processing-logs",
       icon: Workflow,
       isActive: pathname.startsWith("/curator/processing-logs"),
-    },
-    {
-      id: "analytics",
-      label: "Thống kê số liệu",
-      shortLabel: "Thống kê",
-      href: "/curator/dashboard",
-      icon: BarChart3,
-      isActive: pathname === "/curator" || pathname.startsWith("/curator/dashboard"),
     },
   ];
 

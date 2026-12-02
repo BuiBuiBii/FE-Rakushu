@@ -67,7 +67,21 @@ const VIDEO_STATUS_META: Record<
     color: "#64748B",
     description: "Video đã ngừng hiển thị và chuyển vào kho lưu trữ",
   },
+  Importing: {
+    label: "Đang nhập",
+    color: "#0EA5E9",
+    description: "Đang tải tệp video/phụ đề từ nguồn ngoài vào hệ thống",
+  },
+  Moderating: {
+    label: "Đang kiểm duyệt",
+    color: "#8B5CF6",
+    description: "Hệ thống đang kiểm tra an toàn nội dung và bản quyền",
+  },
 };
+
+function formatPercentValue(value: number): number {
+  return Number(value.toFixed(1));
+}
 
 function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "0p 00s";
@@ -88,9 +102,9 @@ export function VideoAnalyticsSection({
 
   const readyPercentage =
     typeof analytics.readyRatePercent === "number"
-      ? Math.round(analytics.readyRatePercent)
+      ? formatPercentValue(analytics.readyRatePercent)
       : analytics.totalVideos > 0
-      ? Math.round((analytics.readyCount / analytics.totalVideos) * 100)
+      ? formatPercentValue((analytics.readyCount / analytics.totalVideos) * 100)
       : 0;
 
   const pendingReviewTotal =
@@ -105,6 +119,29 @@ export function VideoAnalyticsSection({
         analytics.processingCount +
         analytics.rejectedCount +
         analytics.archivedCount;
+
+  const otherBreakdownText = useMemo(() => {
+    const knownExtra =
+      analytics.processingCount +
+      analytics.draftCount +
+      analytics.rejectedCount +
+      analytics.archivedCount;
+    const uncategorized = Math.max(0, otherStatusCount - knownExtra);
+    const parts = [
+      analytics.processingCount > 0 ? `${analytics.processingCount} xử lý` : null,
+      analytics.draftCount > 0 ? `${analytics.draftCount} nháp` : null,
+      analytics.rejectedCount > 0 ? `${analytics.rejectedCount} từ chối` : null,
+      analytics.archivedCount > 0 ? `${analytics.archivedCount} lưu trữ` : null,
+      uncategorized > 0 ? `${uncategorized} khác` : null,
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(" • ") : "0 nháp • 0 từ chối";
+  }, [
+    analytics.processingCount,
+    analytics.draftCount,
+    analytics.rejectedCount,
+    analytics.archivedCount,
+    otherStatusCount,
+  ]);
 
   const pipelineData = useMemo(() => {
     const items = analytics.statusBreakdown ?? [];
@@ -121,8 +158,10 @@ export function VideoAnalyticsSection({
           stage: meta.label,
           count: item.count,
           percent:
-            analytics.totalVideos > 0
-              ? Math.round((item.count / analytics.totalVideos) * 100)
+            typeof item.percentage === "number"
+              ? formatPercentValue(item.percentage)
+              : analytics.totalVideos > 0
+              ? formatPercentValue((item.count / analytics.totalVideos) * 100)
               : 0,
           color: meta.color,
           description: meta.description,
@@ -224,12 +263,12 @@ export function VideoAnalyticsSection({
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Khác (Nháp / Từ chối)</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Trạng thái khác</span>
                 <span className="text-xl font-black font-mono text-slate-600 dark:text-slate-300 block my-0.5">
                   {otherStatusCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  {analytics.draftCount} nháp • {analytics.rejectedCount} từ chối
+                  {otherBreakdownText}
                 </span>
               </div>
             </div>
@@ -249,12 +288,21 @@ export function VideoAnalyticsSection({
               </div>
 
               <div className="w-full h-52 sm:h-56 pt-1">
-                {isMounted ? (
+                {!isMounted ? (
+                  <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
+                ) : analytics.totalVideos === 0 ? (
+                  <div className="h-full w-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 px-4">
+                    <Inbox className="w-7 h-7 text-slate-300 dark:text-slate-600 mb-2" />
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Chưa có video nào trong hệ thống
+                    </p>
+                  </div>
+                ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       layout="vertical"
                       data={pipelineData}
-                      margin={{ top: 6, right: 25, left: 15, bottom: 4 }}
+                      margin={{ top: 6, right: 25, left: 4, bottom: 4 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -280,7 +328,7 @@ export function VideoAnalyticsSection({
                         fontSize={11}
                         tickLine={false}
                         axisLine={{ stroke: "#94A3B8", opacity: 0.2 }}
-                        width={95}
+                        width={118}
                       />
 
                       <RechartsTooltip
@@ -320,8 +368,6 @@ export function VideoAnalyticsSection({
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
-                ) : (
-                  <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
                 )}
               </div>
             </div>

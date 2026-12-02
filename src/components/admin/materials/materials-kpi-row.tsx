@@ -44,7 +44,9 @@ export function MaterialsKpiRow({
     );
   }
 
-  const activeVideoCount = analyticsKpis?.activeVideoCount ?? kpis?.activeVideoCount ?? 0;
+  const totalVideoCount =
+    analyticsKpis?.totalVideos ??
+    (kpis ? kpis.curatedCount + kpis.learnerContributionCount : 0);
   const totalHours = analyticsKpis?.totalHours ?? kpis?.totalHours ?? 0;
   const totalMinutes = analyticsKpis?.totalMinutes ?? kpis?.totalMinutes ?? 0;
   const recentAddedCount = analyticsKpis?.recentAddedCount ?? kpis?.recentAddedCount ?? 0;
@@ -77,7 +79,7 @@ export function MaterialsKpiRow({
         <div className="my-1">
           <div className="flex items-baseline gap-1.5">
             <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight font-sans">
-              {activeVideoCount.toLocaleString("vi-VN")}
+              {totalVideoCount.toLocaleString("vi-VN")}
             </span>
             <span className="text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0]">
               video

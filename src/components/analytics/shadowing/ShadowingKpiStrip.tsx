@@ -91,7 +91,9 @@ export function ShadowingKpiStrip({
             title="Tải lại số liệu luyện nói"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : "text-[#5B8267]"}`} />
-            <span className="hidden sm:inline">Làm mới</span>
+            <span className="hidden sm:inline">
+              {isRefreshing ? "Đang tải..." : "Làm mới"}
+            </span>
           </button>
         )}
       </div>

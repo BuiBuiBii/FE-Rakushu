@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import Image from "next/image";
 import {
   X,
   Film,
@@ -10,10 +9,10 @@ import {
   Calendar,
   Play,
   Search,
-  CheckCircle2,
   FolderOpen,
 } from "lucide-react";
 import { LearnerVideoItem } from "@/types/video-api";
+import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from "@/lib/youtube";
 import {
   formatDisplayDate,
   parseDurationToSeconds,
@@ -25,6 +24,60 @@ import {
 } from "@/services/admin-materials.service";
 import { cn } from "@/lib/utils";
 
+function resolveAssetUrl(raw?: string | null): string | null {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return null;
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("blob:") ||
+    trimmed.startsWith("data:")
+  ) {
+    return trimmed;
+  }
+  const baseUrl =
+    process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+  return `${baseUrl}/${trimmed.replace(/^\/+/, "")}`;
+}
+
+function resolveVideoThumbnailUrl(video: LearnerVideoItem): string | null {
+  const directThumb =
+    resolveAssetUrl(video.thumbnail) ||
+    resolveAssetUrl((video as { thumbnailUrl?: string }).thumbnailUrl);
+  if (directThumb) return directThumb;
+
+  const thumbAsset = video.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "thumbnail" ||
+      a.contentType?.toLowerCase().startsWith("image/")
+  );
+  const assetUrl =
+    resolveAssetUrl((thumbAsset as { url?: string } | undefined)?.url) ||
+    resolveAssetUrl(thumbAsset?.storageKey);
+  if (assetUrl) return assetUrl;
+
+  const seriesThumb = resolveAssetUrl(video.series?.thumbnailKey);
+  if (seriesThumb) return seriesThumb;
+
+  const ytId = extractYouTubeVideoId(video.sourceUrl);
+  if (ytId) return getYouTubeThumbnailUrl(ytId);
+
+  return null;
+}
+
+function resolveVideoPreviewUrl(video: LearnerVideoItem): string | null {
+  const videoAsset = video.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "video" ||
+      a.mediaType?.toLowerCase() === "preview" ||
+      a.contentType?.toLowerCase().startsWith("video/")
+  );
+  return (
+    resolveAssetUrl((videoAsset as { url?: string } | undefined)?.url) ||
+    resolveAssetUrl(videoAsset?.storageKey)
+  );
+}
+
 interface MaterialsDrilldownModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -34,6 +87,7 @@ interface MaterialsDrilldownModalProps {
   badgeColor?: string;
   videos: LearnerVideoItem[];
   onSelectVideo?: (video: LearnerVideoItem) => void;
+  hideBackdrop?: boolean;
 }
 
 export function MaterialsDrilldownModal({
@@ -45,9 +99,13 @@ export function MaterialsDrilldownModal({
   badgeColor = "#5B8267",
   videos,
   onSelectVideo,
+  hideBackdrop = false,
 }: MaterialsDrilldownModalProps) {
   const [mounted, setMounted] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>(
+    {}
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -109,7 +167,10 @@ export function MaterialsDrilldownModal({
 
   // Reset search when modal opens or closes
   useEffect(() => {
-    if (isOpen) setSearchTerm("");
+    if (isOpen) {
+      setSearchTerm("");
+      setFailedThumbIds({});
+    }
   }, [isOpen]);
 
   if (!isOpen || !mounted) return null;
@@ -126,7 +187,12 @@ export function MaterialsDrilldownModal({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm cursor-pointer"
+      className={cn(
+        "fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 cursor-pointer transition-colors duration-200",
+        hideBackdrop
+          ? "bg-transparent"
+          : "bg-slate-900/60 backdrop-blur-sm"
+      )}
       style={{ margin: 0, top: 0, left: 0, right: 0, bottom: 0 }}
     >
       <div
@@ -204,7 +270,12 @@ export function MaterialsDrilldownModal({
               const srcConfig = getSourceTypeLabel(normalizeSourceType(video.sourceType));
               const statusConfig = getVideoStatusConfig(normalizeVideoStatus(video.status));
               const durationSec = parseDurationToSeconds(video.duration);
-              const thumbUrl = video.thumbnail || (video as any).thumbnailUrl;
+              const thumbUrl = !failedThumbIds[video.id]
+                ? resolveVideoThumbnailUrl(video)
+                : null;
+              const videoPreviewUrl = !thumbUrl
+                ? resolveVideoPreviewUrl(video)
+                : null;
 
               return (
                 <div
@@ -215,12 +286,23 @@ export function MaterialsDrilldownModal({
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     <div className="relative w-16 sm:w-20 h-11 sm:h-12 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200/60 dark:border-slate-700/60">
                       {thumbUrl ? (
-                        <Image
+                        <img
                           src={thumbUrl}
                           alt={video.title || "Video thumbnail"}
-                          fill
-                          unoptimized
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          onError={() =>
+                            setFailedThumbIds((prev) =>
+                              prev[video.id] ? prev : { ...prev, [video.id]: true }
+                            )
+                          }
+                        />
+                      ) : videoPreviewUrl ? (
+                        <video
+                          src={`${videoPreviewUrl}#t=1`}
+                          preload="metadata"
+                          muted
+                          playsInline
+                          className="w-full h-full object-cover pointer-events-none"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-slate-400">

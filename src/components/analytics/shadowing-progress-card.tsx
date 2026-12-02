@@ -180,6 +180,18 @@ export function ShadowingProgressCard({
 
   const isEmpty = shadowing.assessedAttempts === 0;
 
+  const yAxisMin = useMemo(() => {
+    if (trendData.length === 0) return 50;
+    const minScore = Math.min(
+      ...trendData.flatMap((d) => [
+        d.overallScore,
+        d.accuracyScore,
+        d.pitchSimilarityScore,
+      ])
+    );
+    return minScore < 50 ? 0 : 50;
+  }, [trendData]);
+
   // State chọn hoặc hover vào một phiên luyện nói
   const defaultSelectedId = useMemo(() => {
     return trendData[trendData.length - 1]?.attemptId || "";
@@ -373,7 +385,7 @@ export function ShadowingProgressCard({
                 dy={4}
               />
               <YAxis
-                domain={[50, 100]}
+                domain={[yAxisMin, 100]}
                 tickLine={{ stroke: "#94A3B8", strokeOpacity: 0.4 }}
                 axisLine={{ stroke: "#94A3B8", strokeOpacity: 0.4 }}
                 tick={{ fontSize: 11 }}

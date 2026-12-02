@@ -76,6 +76,18 @@ export function ShadowingScoreTrendChart({
     }));
   };
 
+  const yAxisMin = useMemo(() => {
+    if (scoreTrend.length === 0) return 50;
+    const minScore = Math.min(
+      ...scoreTrend.flatMap((d) => [
+        d.overallScore,
+        d.accuracyScore,
+        d.pitchScore,
+      ])
+    );
+    return minScore < 50 ? 0 : 50;
+  }, [scoreTrend]);
+
   // Prefer server-computed 4-tier gradeDistribution from Backend; fallback to history loop only if absent
   const gradeDistribution = useMemo(() => {
     let pass = 0;
@@ -316,12 +328,12 @@ export function ShadowingScoreTrendChart({
                     axisLine={{ stroke: "#94A3B8", opacity: 0.3 }}
                   />
                   <YAxis
-                    domain={[50, 100]}
+                    domain={[yAxisMin, 100]}
                     stroke="#94A3B8"
                     fontSize={11}
                     tickLine={false}
                     axisLine={{ stroke: "#94A3B8", opacity: 0.3 }}
-                    ticks={[50, 60, 70, 80, 90, 100]}
+                    ticks={yAxisMin === 0 ? [0, 25, 50, 75, 100] : [50, 60, 70, 80, 90, 100]}
                     unit="đ"
                   />
                   <RechartsTooltip content={<CustomLineTooltip />} />

@@ -41,6 +41,10 @@ function getQuestionTypeLabel(code?: string | null, fallbackName?: string | null
   return QUESTION_TYPE_LABELS[upper] || fallbackName || code;
 }
 
+function formatPercentValue(value: number): number {
+  return Number(value.toFixed(1));
+}
+
 export function QuizAnalyticsSection({
   analytics,
   periodDays,
@@ -53,9 +57,16 @@ export function QuizAnalyticsSection({
 
   const publishedPercentage =
     typeof analytics.publishedRatePercent === "number"
-      ? Math.round(analytics.publishedRatePercent)
+      ? formatPercentValue(analytics.publishedRatePercent)
       : analytics.totalQuestions > 0
-      ? Math.round((analytics.publishedCount / analytics.totalQuestions) * 100)
+      ? formatPercentValue((analytics.publishedCount / analytics.totalQuestions) * 100)
+      : 0;
+
+  const draftPercentage =
+    typeof analytics.draftRatePercent === "number"
+      ? formatPercentValue(analytics.draftRatePercent)
+      : analytics.totalQuestions > 0
+      ? formatPercentValue((analytics.draftCount / analytics.totalQuestions) * 100)
       : 0;
 
   const pieData = useMemo(() => {
@@ -64,31 +75,24 @@ export function QuizAnalyticsSection({
     const total = published + draft;
 
     if (total === 0) {
-      return [
-        {
-          name: "Chưa có dữ liệu",
-          value: 1,
-          percent: 100,
-          color: "#94A3B8",
-        },
-      ];
+      return [];
     }
 
     return [
       {
         name: "Đã duyệt (Ôn tập)",
         value: published,
-        percent: Math.round((published / total) * 100),
+        percent: publishedPercentage,
         color: "#6b9678",
       },
       {
         name: "Chờ biên soạn (Draft)",
         value: draft,
-        percent: Math.round((draft / total) * 100),
+        percent: draftPercentage,
         color: "#F59E0B",
       },
-    ];
-  }, [analytics.publishedCount, analytics.draftCount]);
+    ].filter((item) => item.value > 0);
+  }, [analytics.publishedCount, analytics.draftCount, publishedPercentage, draftPercentage]);
 
   // Server-aggregated draft breakdown across ALL draft questions in DB (ưu tiên draftPercent từ Backend)
   const draftTypeBreakdown = useMemo(() => {
@@ -105,8 +109,8 @@ export function QuizAnalyticsSection({
         count: t.draftCount,
         percent:
           typeof t.draftPercent === "number"
-            ? Math.round(t.draftPercent)
-            : Math.round((t.draftCount / totalDrafts) * 100),
+            ? formatPercentValue(t.draftPercent)
+            : formatPercentValue((t.draftCount / totalDrafts) * 100),
       }))
       .sort((a, b) => b.count - a.count);
   }, [analytics.typeDistribution, analytics.draftCount]);
@@ -205,69 +209,80 @@ export function QuizAnalyticsSection({
 
               <div className="flex flex-col sm:flex-row items-center gap-4 pt-1">
                 <div className="relative w-36 h-36 sm:w-40 sm:h-40 shrink-0 flex items-center justify-center mx-auto sm:mx-0">
-                  {isMounted ? (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={pieData}
-                          dataKey="value"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={42}
-                          outerRadius={62}
-                          paddingAngle={3}
-                          stroke="transparent"
-                        >
-                          {pieData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <RechartsTooltip
-                          content={({ active, payload }) => {
-                            if (active && payload && payload.length) {
-                              const item = payload[0].payload;
-                              return (
-                                <div className="rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-2.5 shadow-lg text-xs space-y-1 z-50">
-                                  <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
-                                    <span
-                                      className="w-2.5 h-2.5 rounded-full"
-                                      style={{ backgroundColor: item.color }}
-                                    />
-                                    <span>{item.name}</span>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-400">
-                                    <span>Số lượng:</span>
-                                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                                      {item.value} câu
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-400">
-                                    <span>Tỷ trọng:</span>
-                                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                                      {item.percent}%
-                                    </span>
-                                  </div>
-                                </div>
-                              );
-                            }
-                            return null;
-                          }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  ) : (
+                  {!isMounted ? (
                     <div className="w-full h-full rounded-full bg-slate-100 dark:bg-slate-800 animate-pulse" />
-                  )}
+                  ) : pieData.length === 0 ? (
+                    <div className="w-32 h-32 rounded-full border-4 border-dashed border-slate-200 dark:border-slate-700/80 flex flex-col items-center justify-center text-center px-3">
+                      <span className="text-sm font-black font-mono text-slate-400 dark:text-slate-500">
+                        0 câu
+                      </span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 leading-tight">
+                        Chưa có dữ liệu
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={pieData}
+                            dataKey="value"
+                            nameKey="name"
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={42}
+                            outerRadius={62}
+                            paddingAngle={pieData.length > 1 ? 3 : 0}
+                            stroke="transparent"
+                          >
+                            {pieData.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <RechartsTooltip
+                            content={({ active, payload }) => {
+                              if (active && payload && payload.length) {
+                                const item = payload[0].payload;
+                                return (
+                                  <div className="rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-2.5 shadow-lg text-xs space-y-1 z-50">
+                                    <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
+                                      <span
+                                        className="w-2.5 h-2.5 rounded-full"
+                                        style={{ backgroundColor: item.color }}
+                                      />
+                                      <span>{item.name}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-400">
+                                      <span>Số lượng:</span>
+                                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                        {item.value} câu
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-400">
+                                      <span>Tỷ trọng:</span>
+                                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                        {item.percent}%
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              }
+                              return null;
+                            }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
 
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-base sm:text-lg font-black font-mono text-slate-900 dark:text-white">
-                      {publishedPercentage}%
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-medium">
-                      Đã duyệt
-                    </span>
-                  </div>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span className="text-base sm:text-lg font-black font-mono text-slate-900 dark:text-white">
+                          {publishedPercentage}%
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-medium">
+                          Đã duyệt
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div className="flex-1 w-full space-y-2 min-w-0">
@@ -297,7 +312,12 @@ export function QuizAnalyticsSection({
                           <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                             <div
                               className="h-full bg-amber-500 dark:bg-amber-400 rounded-full transition-all duration-500"
-                              style={{ width: `${item.percent}%` }}
+                              style={{
+                                width: `${Math.max(
+                                  item.count > 0 ? 4 : 0,
+                                  Math.min(100, Number.isFinite(item.percent) ? item.percent : 0)
+                                )}%`,
+                              }}
                             />
                           </div>
                         </div>
@@ -375,7 +395,7 @@ export function QuizAnalyticsSection({
                         </span>
                       </div>
                       {q.knowledgeUnitExpression && (
-                        <span className="font-japanese text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold shrink-0">
+                        <span className="font-japanese leading-[2] text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold shrink-0">
                           {q.knowledgeUnitExpression}
                         </span>
                       )}
