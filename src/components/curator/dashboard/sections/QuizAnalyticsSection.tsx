@@ -41,6 +41,10 @@ function getQuestionTypeLabel(code?: string | null, fallbackName?: string | null
   return QUESTION_TYPE_LABELS[upper] || fallbackName || code;
 }
 
+function formatPercentValue(value: number): number {
+  return Number(value.toFixed(1));
+}
+
 export function QuizAnalyticsSection({
   analytics,
   periodDays,
@@ -53,9 +57,16 @@ export function QuizAnalyticsSection({
 
   const publishedPercentage =
     typeof analytics.publishedRatePercent === "number"
-      ? Math.round(analytics.publishedRatePercent)
+      ? formatPercentValue(analytics.publishedRatePercent)
       : analytics.totalQuestions > 0
-      ? Math.round((analytics.publishedCount / analytics.totalQuestions) * 100)
+      ? formatPercentValue((analytics.publishedCount / analytics.totalQuestions) * 100)
+      : 0;
+
+  const draftPercentage =
+    typeof analytics.draftRatePercent === "number"
+      ? formatPercentValue(analytics.draftRatePercent)
+      : analytics.totalQuestions > 0
+      ? formatPercentValue((analytics.draftCount / analytics.totalQuestions) * 100)
       : 0;
 
   const pieData = useMemo(() => {
@@ -78,17 +89,17 @@ export function QuizAnalyticsSection({
       {
         name: "Đã duyệt (Ôn tập)",
         value: published,
-        percent: Math.round((published / total) * 100),
+        percent: publishedPercentage,
         color: "#6b9678",
       },
       {
         name: "Chờ biên soạn (Draft)",
         value: draft,
-        percent: Math.round((draft / total) * 100),
+        percent: draftPercentage,
         color: "#F59E0B",
       },
     ];
-  }, [analytics.publishedCount, analytics.draftCount]);
+  }, [analytics.publishedCount, analytics.draftCount, publishedPercentage, draftPercentage]);
 
   // Server-aggregated draft breakdown across ALL draft questions in DB (ưu tiên draftPercent từ Backend)
   const draftTypeBreakdown = useMemo(() => {
@@ -105,8 +116,8 @@ export function QuizAnalyticsSection({
         count: t.draftCount,
         percent:
           typeof t.draftPercent === "number"
-            ? Math.round(t.draftPercent)
-            : Math.round((t.draftCount / totalDrafts) * 100),
+            ? formatPercentValue(t.draftPercent)
+            : formatPercentValue((t.draftCount / totalDrafts) * 100),
       }))
       .sort((a, b) => b.count - a.count);
   }, [analytics.typeDistribution, analytics.draftCount]);
@@ -375,7 +386,7 @@ export function QuizAnalyticsSection({
                         </span>
                       </div>
                       {q.knowledgeUnitExpression && (
-                        <span className="font-japanese text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold shrink-0">
+                        <span className="font-japanese leading-[2] text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold shrink-0">
                           {q.knowledgeUnitExpression}
                         </span>
                       )}

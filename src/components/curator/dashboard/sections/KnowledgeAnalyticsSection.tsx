@@ -103,8 +103,10 @@ export function KnowledgeAnalyticsSection({
         count: item.totalCount,
         activeCount: item.activeCount,
         percent:
-          analytics.totalCollections > 0
-            ? Math.round((item.totalCount / total) * 100)
+          typeof item.percentage === "number"
+            ? Number(item.percentage.toFixed(1))
+            : analytics.totalCollections > 0
+            ? Number(((item.totalCount / total) * 100).toFixed(1))
             : 0,
         color: meta.color,
         description: meta.description,

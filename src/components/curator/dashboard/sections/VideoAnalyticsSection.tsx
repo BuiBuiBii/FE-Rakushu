@@ -67,7 +67,21 @@ const VIDEO_STATUS_META: Record<
     color: "#64748B",
     description: "Video đã ngừng hiển thị và chuyển vào kho lưu trữ",
   },
+  Importing: {
+    label: "Đang nhập",
+    color: "#0EA5E9",
+    description: "Đang tải tệp video/phụ đề từ nguồn ngoài vào hệ thống",
+  },
+  Moderating: {
+    label: "Đang kiểm duyệt",
+    color: "#8B5CF6",
+    description: "Hệ thống đang kiểm tra an toàn nội dung và bản quyền",
+  },
 };
+
+function formatPercentValue(value: number): number {
+  return Number(value.toFixed(1));
+}
 
 function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "0p 00s";
@@ -88,9 +102,9 @@ export function VideoAnalyticsSection({
 
   const readyPercentage =
     typeof analytics.readyRatePercent === "number"
-      ? Math.round(analytics.readyRatePercent)
+      ? formatPercentValue(analytics.readyRatePercent)
       : analytics.totalVideos > 0
-      ? Math.round((analytics.readyCount / analytics.totalVideos) * 100)
+      ? formatPercentValue((analytics.readyCount / analytics.totalVideos) * 100)
       : 0;
 
   const pendingReviewTotal =
@@ -121,8 +135,10 @@ export function VideoAnalyticsSection({
           stage: meta.label,
           count: item.count,
           percent:
-            analytics.totalVideos > 0
-              ? Math.round((item.count / analytics.totalVideos) * 100)
+            typeof item.percentage === "number"
+              ? formatPercentValue(item.percentage)
+              : analytics.totalVideos > 0
+              ? formatPercentValue((item.count / analytics.totalVideos) * 100)
               : 0,
           color: meta.color,
           description: meta.description,
