@@ -401,15 +401,26 @@ export function QuizDiagnosticsCard({
                 </div>
                 <div className="flex items-baseline gap-0.5 mt-1">
                   <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
-                    {quizSummary.averageScore.toFixed(1)}
+                    {quizSummary.totalCompletedAttempts > 0
+                      ? quizSummary.averageScore.toFixed(1)
+                      : "—"}
                   </span>
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    %
-                  </span>
+                  {quizSummary.totalCompletedAttempts > 0 && (
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      %
+                    </span>
+                  )}
                 </div>
               </div>
               <span className="text-[10.5px] text-slate-400 dark:text-slate-500 block mt-1 truncate">
-                SRS: {srsMode?.averageScore.toFixed(1) ?? "—"}% · Tự do: {practiceMode?.averageScore.toFixed(1) ?? "—"}%
+                SRS:{" "}
+                {srsMode && srsMode.completedCount > 0
+                  ? `${srsMode.averageScore.toFixed(1)}%`
+                  : "—"}
+                {" · "}Tự do:{" "}
+                {practiceMode && practiceMode.completedCount > 0
+                  ? `${practiceMode.averageScore.toFixed(1)}%`
+                  : "—"}
               </span>
             </div>
 
