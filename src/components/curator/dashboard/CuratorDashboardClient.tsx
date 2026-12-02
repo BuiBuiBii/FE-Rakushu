@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { RefreshCw, AlertCircle, Home, ChevronRight } from "lucide-react";
+import toast from "react-hot-toast";
 import { CuratorDashboardData } from "@/types/curator-dashboard";
 import { curatorDashboardService } from "@/services/curator-dashboard.service";
 import { CuratorDashboardSkeleton } from "./CuratorDashboardSkeleton";
@@ -39,20 +40,24 @@ export function CuratorDashboardClient() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
 
-  const loadData = useCallback(async (days: PeriodFilter, isInitial = false) => {
-    const seq = ++requestSeqRef.current;
-    if (isInitial) {
-      setIsLoading(true);
-    } else {
-      setIsRefreshing(true);
-    }
-    setErrorMessage(null);
+  const loadData = useCallback(
+    async (days: PeriodFilter, isInitial = false, showToast = false) => {
+      const seq = ++requestSeqRef.current;
+      if (isInitial) {
+        setIsLoading(true);
+      } else {
+        setIsRefreshing(true);
+      }
+      setErrorMessage(null);
 
-    try {
-      const res = await curatorDashboardService.getDashboardData(days);
-      if (seq !== requestSeqRef.current) return;
-      setData(res);
-    } catch (err: unknown) {
+      try {
+        const res = await curatorDashboardService.getDashboardData(days);
+        if (seq !== requestSeqRef.current) return;
+        setData(res);
+        if (showToast) {
+          toast.success("Đã làm mới số liệu kiểm định.");
+        }
+      } catch (err: unknown) {
       if (seq !== requestSeqRef.current) return;
       console.error("Lỗi tải dữ liệu thống kê kiểm định:", err);
       setErrorMessage("Không thể kết nối với máy chủ hoặc tải dữ liệu. Vui lòng thử lại.");
@@ -158,7 +163,7 @@ export function CuratorDashboardClient() {
           {/* Nút làm mới */}
           <button
             type="button"
-            onClick={() => loadData(periodDays, false)}
+            onClick={() => loadData(periodDays, false, true)}
             disabled={isRefreshing}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-800 transition-all disabled:opacity-50 shadow-2xs cursor-pointer"
           >

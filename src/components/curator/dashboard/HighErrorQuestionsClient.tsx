@@ -27,6 +27,7 @@ import { curatorDashboardService } from "@/services/curator-dashboard.service";
 import { srsApi } from "@/api/srs.api";
 import { SRS_QUESTION_TYPES } from "@/types/question-bank";
 import { cn } from "@/lib/utils";
+import toast from "react-hot-toast";
 
 type PeriodFilter = 7 | 30 | 90;
 
@@ -268,7 +269,7 @@ export function HighErrorQuestionsClient() {
   }, [searchInput, urlSearch, updateQueryParams]);
 
   const loadData = useCallback(
-    async (isInitial = false) => {
+    async (isInitial = false, showToast = false) => {
       const seq = ++requestSeqRef.current;
       if (isInitial) {
         setIsLoading(true);
@@ -291,6 +292,9 @@ export function HighErrorQuestionsClient() {
 
         if (seq !== requestSeqRef.current) return;
         setData(res);
+        if (showToast) {
+          toast.success("Đã làm mới danh sách câu hỏi hay làm sai.");
+        }
       } catch (err: unknown) {
         if (seq !== requestSeqRef.current) return;
         console.error("Lỗi tải danh sách câu hỏi hay làm sai:", err);
@@ -481,7 +485,7 @@ export function HighErrorQuestionsClient() {
           {/* Nút làm mới */}
           <button
             type="button"
-            onClick={() => loadData(false)}
+            onClick={() => loadData(false, true)}
             disabled={isRefreshing}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-800 transition-all disabled:opacity-50 shadow-2xs cursor-pointer"
           >
@@ -607,6 +611,10 @@ export function HighErrorQuestionsClient() {
                 type="button"
                 aria-label="Xóa từ khóa tìm kiếm"
                 onClick={() => {
+                  if (searchDebounceRef.current) {
+                    clearTimeout(searchDebounceRef.current);
+                    searchDebounceRef.current = null;
+                  }
                   setSearchInput("");
                   updateQueryParams({ search: null }, true);
                 }}
@@ -708,7 +716,7 @@ export function HighErrorQuestionsClient() {
                 className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Xóa bộ lọc</span>
+                <span>Đặt lại bộ lọc</span>
               </button>
             )}
           </div>
