@@ -209,7 +209,7 @@ export function KnowledgeAnalyticsSection({
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={typeChartData}
-                      margin={{ top: 12, right: 10, left: -25, bottom: 0 }}
+                      margin={{ top: 12, right: 10, left: 0, bottom: 0 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -233,6 +233,7 @@ export function KnowledgeAnalyticsSection({
                         axisLine={{ stroke: "#94A3B8", opacity: 0.2 }}
                         domain={[0, maxY]}
                         allowDecimals={false}
+                        width={36}
                       />
 
                       <RechartsTooltip

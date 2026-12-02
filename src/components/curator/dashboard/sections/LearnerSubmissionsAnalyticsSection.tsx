@@ -264,7 +264,7 @@ export function LearnerSubmissionsAnalyticsSection({
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={levelChartData}
-                      margin={{ top: 10, right: 12, left: -20, bottom: 0 }}
+                      margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -287,6 +287,7 @@ export function LearnerSubmissionsAnalyticsSection({
                         axisLine={{ stroke: "#94A3B8", opacity: 0.2 }}
                         domain={[0, 100]}
                         tickFormatter={(v) => `${v}%`}
+                        width={42}
                       />
                       <RechartsTooltip
                         cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}

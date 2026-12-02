@@ -120,6 +120,29 @@ export function VideoAnalyticsSection({
         analytics.rejectedCount +
         analytics.archivedCount;
 
+  const otherBreakdownText = useMemo(() => {
+    const knownExtra =
+      analytics.processingCount +
+      analytics.draftCount +
+      analytics.rejectedCount +
+      analytics.archivedCount;
+    const uncategorized = Math.max(0, otherStatusCount - knownExtra);
+    const parts = [
+      analytics.processingCount > 0 ? `${analytics.processingCount} xử lý` : null,
+      analytics.draftCount > 0 ? `${analytics.draftCount} nháp` : null,
+      analytics.rejectedCount > 0 ? `${analytics.rejectedCount} từ chối` : null,
+      analytics.archivedCount > 0 ? `${analytics.archivedCount} lưu trữ` : null,
+      uncategorized > 0 ? `${uncategorized} khác` : null,
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(" • ") : "0 nháp • 0 từ chối";
+  }, [
+    analytics.processingCount,
+    analytics.draftCount,
+    analytics.rejectedCount,
+    analytics.archivedCount,
+    otherStatusCount,
+  ]);
+
   const pipelineData = useMemo(() => {
     const items = analytics.statusBreakdown ?? [];
     return items
@@ -240,12 +263,12 @@ export function VideoAnalyticsSection({
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Khác (Nháp / Từ chối)</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Trạng thái khác</span>
                 <span className="text-xl font-black font-mono text-slate-600 dark:text-slate-300 block my-0.5">
                   {otherStatusCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  {analytics.draftCount} nháp • {analytics.rejectedCount} từ chối
+                  {otherBreakdownText}
                 </span>
               </div>
             </div>
