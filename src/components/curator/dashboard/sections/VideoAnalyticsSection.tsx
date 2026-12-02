@@ -302,7 +302,7 @@ export function VideoAnalyticsSection({
                     <BarChart
                       layout="vertical"
                       data={pipelineData}
-                      margin={{ top: 6, right: 25, left: 15, bottom: 4 }}
+                      margin={{ top: 6, right: 25, left: 4, bottom: 4 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -328,7 +328,7 @@ export function VideoAnalyticsSection({
                         fontSize={11}
                         tickLine={false}
                         axisLine={{ stroke: "#94A3B8", opacity: 0.2 }}
-                        width={95}
+                        width={118}
                       />
 
                       <RechartsTooltip

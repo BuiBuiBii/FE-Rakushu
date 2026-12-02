@@ -218,7 +218,7 @@ export function KnowledgeAnalyticsSection({
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={typeChartData}
-                      margin={{ top: 12, right: 10, left: 0, bottom: 0 }}
+                      margin={{ top: 12, right: 16, left: 0, bottom: 4 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -233,6 +233,7 @@ export function KnowledgeAnalyticsSection({
                         fontSize={10}
                         tickLine={false}
                         axisLine={{ stroke: "#94A3B8", opacity: 0.2 }}
+                        interval={0}
                       />
 
                       <YAxis
