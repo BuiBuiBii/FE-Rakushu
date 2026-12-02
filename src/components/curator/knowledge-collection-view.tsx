@@ -44,6 +44,8 @@ import {
 interface KnowledgeCollectionViewProps {
   onTotalCountChange?: (count: number) => void;
   onViewingDetailChange?: (isViewing: boolean) => void;
+  initialCollection?: KnowledgeUnitCollectionContext | null;
+  onClearInitialCollection?: () => void;
 }
 
 const TYPE_OPTIONS: { value: string; label: string }[] = [
@@ -67,6 +69,8 @@ const SCOPE_OPTIONS: { value: string; label: string }[] = [
 export function KnowledgeCollectionView({
   onTotalCountChange,
   onViewingDetailChange,
+  initialCollection = null,
+  onClearInitialCollection,
 }: KnowledgeCollectionViewProps) {
   // Data state from API (NO MOCK DATA)
   const [data, setData] = useState<KnowledgeCollectionDtoPaginatedList | null>(null);
@@ -77,8 +81,16 @@ export function KnowledgeCollectionView({
   const [selectedItem, setSelectedItem] = useState<KnowledgeCollectionDto | null>(null);
   const [editingItem, setEditingItem] = useState<KnowledgeCollectionDto | null>(null);
   const [deletingItem, setDeletingItem] = useState<KnowledgeCollectionDto | null>(null);
-  const [activeCollectionForUnits, setActiveCollectionForUnits] = useState<KnowledgeUnitCollectionContext | null>(null);
+  const [activeCollectionForUnits, setActiveCollectionForUnits] = useState<KnowledgeUnitCollectionContext | null>(
+    initialCollection
+  );
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (initialCollection) {
+      setActiveCollectionForUnits(initialCollection);
+    }
+  }, [initialCollection]);
 
   useEffect(() => {
     onViewingDetailChange?.(!!activeCollectionForUnits);
@@ -216,7 +228,10 @@ export function KnowledgeCollectionView({
     return (
       <KnowledgeUnitView
         collection={activeCollectionForUnits}
-        onBack={() => setActiveCollectionForUnits(null)}
+        onBack={() => {
+          setActiveCollectionForUnits(null);
+          onClearInitialCollection?.();
+        }}
       />
     );
   }

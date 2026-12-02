@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense, useCallback } from "react";
+import React, { useState, useEffect, Suspense, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import {
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { OovTabContent } from "@/components/curator/oov-tab-content";
 import { DictionaryTabContent } from "@/components/curator/dictionary-tab-content";
+import type { KnowledgeUnitCollectionContext } from "@/components/curator/knowledge-unit-view";
 import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
 
 // ─── KPI types ────────────────────────────────────────────────────────────────
@@ -84,6 +85,37 @@ function KnowledgeContent() {
 
   // Deep-link: candidateId in URL auto-opens the corresponding drawer
   const candidateId = searchParams?.get("candidateId") ?? undefined;
+
+  // Deep-link: collectionId in URL opens the corresponding Knowledge Collection directly
+  const collectionIdParam = searchParams?.get("collectionId");
+  const collectionNameParam = searchParams?.get("collectionName");
+  const collectionCodeParam = searchParams?.get("collectionCode");
+  const collectionTypeParam = searchParams?.get("collectionType");
+
+  const initialCollection = useMemo<KnowledgeUnitCollectionContext | null>(() => {
+    if (!collectionIdParam) return null;
+    return {
+      id: collectionIdParam,
+      name: collectionNameParam || collectionIdParam,
+      code: collectionCodeParam || "",
+      type: collectionTypeParam || undefined,
+    };
+  }, [
+    collectionIdParam,
+    collectionNameParam,
+    collectionCodeParam,
+    collectionTypeParam,
+  ]);
+
+  const handleClearInitialCollection = useCallback(() => {
+    if (!searchParams?.get("collectionId")) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("collectionId");
+    params.delete("collectionName");
+    params.delete("collectionCode");
+    params.delete("collectionType");
+    router.replace(`${pathname}?${params.toString()}`);
+  }, [searchParams, pathname, router]);
 
   // Automatically redirect old /curator/knowledge?tab=reports to standalone /curator/reports page
   useEffect(() => {
@@ -254,6 +286,9 @@ function KnowledgeContent() {
             )}
             {activeTab === "dictionary" && (
               <DictionaryTabContent
+                realDictionaryTotal={kpis?.dictionaryTotal ?? null}
+                initialCollection={initialCollection}
+                onClearInitialCollection={handleClearInitialCollection}
                 onTotalEntriesChange={handleDictionaryTotalChange}
                 onViewingCollectionDetailChange={setIsViewingCollectionDetail}
               />

@@ -344,7 +344,13 @@ export function KnowledgeAnalyticsSection({
                         </div>
 
                         <Link
-                          href="/curator/knowledge?tab=dictionary"
+                          href={`/curator/knowledge?tab=dictionary&collectionId=${encodeURIComponent(
+                            col.id
+                          )}&collectionName=${encodeURIComponent(
+                            col.name
+                          )}&collectionCode=${encodeURIComponent(
+                            col.code
+                          )}&collectionType=${encodeURIComponent(col.collectionType)}`}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                         >
                           <span>Xem kho</span>

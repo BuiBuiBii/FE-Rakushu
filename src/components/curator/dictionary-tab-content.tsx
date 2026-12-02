@@ -32,6 +32,7 @@ import {
 } from "@/components/curator/dictionary-category-view";
 import { ContentKnowledgeCollectionView } from "@/components/curator/content-knowledge-collection-view";
 import { KnowledgeCollectionView } from "@/components/curator/knowledge-collection-view";
+import type { KnowledgeUnitCollectionContext } from "@/components/curator/knowledge-unit-view";
 import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
 import {
   INITIAL_DICTIONARY_METRICS,
@@ -44,11 +45,20 @@ interface DictionaryTabContentProps {
   onTotalEntriesChange?: (count: number) => void;
   /** Called whenever curator drills into a collection detail/units view */
   onViewingCollectionDetailChange?: (isViewing: boolean) => void;
+  /** Database-wide active dictionary units count from Curator summary API */
+  realDictionaryTotal?: number | null;
+  /** Optional deep-linked collection from Curator Dashboard */
+  initialCollection?: KnowledgeUnitCollectionContext | null;
+  /** Callback to clear deep-linked collection params when navigating back */
+  onClearInitialCollection?: () => void;
 }
 
 export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
   onTotalEntriesChange,
   onViewingCollectionDetailChange,
+  realDictionaryTotal = null,
+  initialCollection = null,
+  onClearInitialCollection,
 }) => {
   const [entries, setEntries] = useState<CustomDictionaryEntry[]>(INITIAL_DICTIONARY_ENTRIES);
   const [isReindexing, setIsReindexing] = useState(false);
@@ -83,13 +93,17 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
   });
 
   // ── Sync total entries count with parent KPI ──────────────────────
-  const baseCount = 15240;
   const delta = entries.length - INITIAL_DICTIONARY_ENTRIES.length;
-  const currentTotal = baseCount + delta;
+  const currentTotal =
+    typeof realDictionaryTotal === "number"
+      ? realDictionaryTotal + delta
+      : entries.length;
 
   useEffect(() => {
-    onTotalEntriesChange?.(currentTotal);
-  }, [currentTotal, onTotalEntriesChange]);
+    if (typeof realDictionaryTotal === "number" || delta !== 0) {
+      onTotalEntriesChange?.(currentTotal);
+    }
+  }, [currentTotal, realDictionaryTotal, delta, onTotalEntriesChange]);
 
   // ── Toast notification ────────────────────────────────────────────
   const showToast = (msg: string) => {
@@ -350,7 +364,9 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
                     : "bg-slate-100 dark:bg-slate-800 text-slate-500"
                 )}
               >
-                {(currentTotal / 1000).toFixed(1)}k
+                {currentTotal >= 1000
+                  ? `${(currentTotal / 1000).toFixed(1)}k`
+                  : currentTotal}
               </span>
             </button>
           </div>
@@ -360,6 +376,8 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
       {/* ── SubTab 1: Kho Bộ sưu tập Tri thức Master (GET /api/knowledge-collections có phân trang) ── */}
       {subTab === "knowledge-collections" && (
         <KnowledgeCollectionView
+          initialCollection={initialCollection}
+          onClearInitialCollection={onClearInitialCollection}
           onTotalCountChange={(count: number) => setMasterCollectionsTotal(count)}
           onViewingDetailChange={(isViewing) => {
             setIsViewingCollectionDetail(isViewing);
