@@ -312,7 +312,12 @@ export function QuizAnalyticsSection({
                           <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                             <div
                               className="h-full bg-amber-500 dark:bg-amber-400 rounded-full transition-all duration-500"
-                              style={{ width: `${item.percent}%` }}
+                              style={{
+                                width: `${Math.max(
+                                  item.count > 0 ? 4 : 0,
+                                  Math.min(100, Number.isFinite(item.percent) ? item.percent : 0)
+                                )}%`,
+                              }}
                             />
                           </div>
                         </div>
