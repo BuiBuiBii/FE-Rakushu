@@ -153,7 +153,7 @@ function formatTotalDurationText(totalSeconds?: number): string {
   return `${mins}p ${String(secs).padStart(2, "0")}s`;
 }
 
-function normalizeF1VideoData(
+export function normalizeF1VideoData(
   raw?: F1DashboardSectionData | F1VideoLearningSummaryDto
 ): F1DashboardSectionData {
   if (!raw) return EMPTY_F1_SECTION_DATA;
@@ -264,32 +264,37 @@ const JLPT_COLOR_MAP: Record<
 export function F1VideoActivityCard({
   data = EMPTY_F1_SECTION_DATA,
   className,
+  embedded = false,
+  headerRight,
 }: {
   data?: F1DashboardSectionData;
   className?: string;
+  embedded?: boolean;
+  headerRight?: React.ReactNode;
 }) {
   const router = useRouter();
 
   return (
     <section
       className={cn(
-        "rounded-2xl p-4 sm:p-5",
-        "bg-white dark:bg-[#111923]",
-        "border border-slate-200/80 dark:border-slate-800",
-        "shadow-sm flex flex-col justify-between gap-3.5 h-full",
-        "transition-colors",
+        embedded
+          ? "flex flex-col justify-between gap-3.5 h-full"
+          : "rounded-2xl p-4 sm:p-5 bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3.5 h-full transition-colors",
         className
       )}
     >
       <div className="space-y-2.5">
         {/* Header */}
-        <div className="flex items-center gap-2">
-          <span className="w-7 h-7 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/20 text-[#6366F1] border border-[#6366F1]/20 flex items-center justify-center shrink-0">
-            <Tv className="w-3.5 h-3.5 text-[#6366F1]" />
-          </span>
-          <h2 className="text-sm font-bold text-slate-800 dark:text-[#F8FAFC] tracking-tight">
-            Học tập qua Video
-          </h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/20 text-[#6366F1] border border-[#6366F1]/20 flex items-center justify-center shrink-0">
+              <Tv className="w-3.5 h-3.5 text-[#6366F1]" />
+            </span>
+            <h2 className="text-sm font-bold text-slate-800 dark:text-[#F8FAFC] tracking-tight truncate">
+              Học tập qua Video
+            </h2>
+          </div>
+          {headerRight}
         </div>
 
         {/* 1. Video bài giảng đã học */}
