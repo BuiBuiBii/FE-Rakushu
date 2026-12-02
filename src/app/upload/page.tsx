@@ -181,6 +181,17 @@ function UploadContent() {
   const [mySeries, setMySeries] = useState<SeriesResponse[]>([]);
   const [isLoadingSeries, setIsLoadingSeries] = useState<boolean>(false);
 
+  // Danh sách slug & thứ tự bài đã tồn tại để kiểm tra trùng lặp real-time
+  const [existingFullSlugs, setExistingFullSlugs] = useState<Set<string>>(() => new Set());
+  const [existingMyShortSlugs, setExistingMyShortSlugs] = useState<Set<string>>(() => new Set());
+  const [seriesSortOrdersMap, setSeriesSortOrdersMap] = useState<Map<string, Set<number>>>(
+    () => new Map()
+  );
+  const [standaloneSortOrders, setStandaloneSortOrders] = useState<Set<number>>(() => new Set());
+  const [selectedSeriesSortOrders, setSelectedSeriesSortOrders] = useState<Set<number>>(
+    () => new Set()
+  );
+
   // Submit state
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -340,6 +351,108 @@ function UploadContent() {
       isMounted = false;
     };
   }, []);
+
+  // Tải danh sách slug & thứ tự bài hiện có để phát hiện trùng lặp ngay khi nhập
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadExistingVideoMetadata = async () => {
+      try {
+        const fullSet = new Set<string>();
+        const shortSet = new Set<string>();
+        const seriesMap = new Map<string, Set<number>>();
+        const standaloneSet = new Set<number>();
+
+        const collectMyVideo = (v: {
+          slug?: string | null;
+          sortOrder?: number | null;
+          series?: { id?: string | null } | null;
+        }) => {
+          const normalized = (v.slug || "").trim().toLowerCase();
+          if (normalized) {
+            fullSet.add(normalized);
+            const tail = normalized.includes("/") ? normalized.split("/").pop() || "" : normalized;
+            if (tail) shortSet.add(tail);
+          }
+
+          if (typeof v.sortOrder === "number" && Number.isInteger(v.sortOrder) && v.sortOrder > 0) {
+            const vSeriesId = v.series?.id?.trim();
+            if (vSeriesId) {
+              const set = seriesMap.get(vSeriesId) ?? new Set<number>();
+              set.add(v.sortOrder);
+              seriesMap.set(vSeriesId, set);
+            } else {
+              standaloneSet.add(v.sortOrder);
+            }
+          }
+        };
+
+        const firstMyPage = await videoApi.getMyVideos({ pageNumber: 1, pageSize: 100 }).catch(() => null);
+        if (firstMyPage?.items) {
+          firstMyPage.items.forEach(collectMyVideo);
+          const maxPages = Math.min(firstMyPage.totalPages || 1, 5);
+          if (maxPages > 1) {
+            const extraPages = await Promise.all(
+              Array.from({ length: maxPages - 1 }, (_, i) =>
+                videoApi.getMyVideos({ pageNumber: i + 2, pageSize: 100 }).catch(() => null)
+              )
+            );
+            extraPages.forEach((p) => {
+              p?.items?.forEach(collectMyVideo);
+            });
+          }
+        }
+
+        const curatedPage = await videoApi.getCuratedVideos({ pageNumber: 1, pageSize: 100 }).catch(() => null);
+        curatedPage?.items?.forEach((v) => {
+          const normalized = (v.slug || "").trim().toLowerCase();
+          if (normalized) fullSet.add(normalized);
+        });
+
+        if (isMounted) {
+          setExistingFullSlugs(fullSet);
+          setExistingMyShortSlugs(shortSet);
+          setSeriesSortOrdersMap(seriesMap);
+          setStandaloneSortOrders(standaloneSet);
+        }
+      } catch {
+        // Bỏ qua nhẹ nếu chưa lấy được danh sách; backend vẫn kiểm tra khi submit
+      }
+    };
+
+    loadExistingVideoMetadata();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Tải riêng danh sách thứ tự bài của series đang chọn để đảm bảo chính xác ngay cả khi series có nhiều video
+  useEffect(() => {
+    const trimmedSeriesId = seriesId.trim();
+    if (!trimmedSeriesId) {
+      setSelectedSeriesSortOrders(new Set());
+      return;
+    }
+
+    let isMounted = true;
+    videoApi
+      .getMyVideos({ seriesId: trimmedSeriesId, pageNumber: 1, pageSize: 100 })
+      .then((res) => {
+        if (!isMounted || !res?.items) return;
+        const orders = new Set<number>();
+        res.items.forEach((v) => {
+          if (typeof v.sortOrder === "number" && Number.isInteger(v.sortOrder) && v.sortOrder > 0) {
+            orders.add(v.sortOrder);
+          }
+        });
+        setSelectedSeriesSortOrders(orders);
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [seriesId]);
 
   // Cleanup abort controller khi rời trang
   useEffect(() => {
@@ -663,11 +776,62 @@ function UploadContent() {
     showToast("Đã hủy quá trình tải lên video.");
   };
 
-  const validateForm = (): {
+  const effectiveVideoSlug = useMemo(
+    () => (videoSlug.trim() || toSlug(title)).toLowerCase(),
+    [videoSlug, title]
+  );
+
+  const effectiveFullSlug = useMemo(() => {
+    const currentUserSlug = (userSlug || toSlug(userFullName) || "user").toLowerCase();
+    return effectiveVideoSlug ? `${currentUserSlug}/${effectiveVideoSlug}` : "";
+  }, [userSlug, userFullName, effectiveVideoSlug]);
+
+  const isDuplicateSlug = useMemo(() => {
+    if (!effectiveVideoSlug) return false;
+    return (
+      existingMyShortSlugs.has(effectiveVideoSlug) ||
+      (Boolean(effectiveFullSlug) && existingFullSlugs.has(effectiveFullSlug))
+    );
+  }, [effectiveVideoSlug, effectiveFullSlug, existingMyShortSlugs, existingFullSlugs]);
+
+  // Kiểm tra trùng thứ tự bài tách biệt theo Series hoặc Video lẻ
+  const activeUsedSortOrders = useMemo(() => {
+    const trimmedSeriesId = seriesId.trim();
+    if (trimmedSeriesId) {
+      const merged = new Set<number>(seriesSortOrdersMap.get(trimmedSeriesId) ?? []);
+      selectedSeriesSortOrders.forEach((n) => merged.add(n));
+      return merged;
+    }
+    return standaloneSortOrders;
+  }, [seriesId, seriesSortOrdersMap, selectedSeriesSortOrders, standaloneSortOrders]);
+
+  const suggestedSortOrder = useMemo(() => {
+    let candidate = 1;
+    while (activeUsedSortOrders.has(candidate)) {
+      candidate += 1;
+    }
+    return candidate;
+  }, [activeUsedSortOrders]);
+
+  const isDuplicateSortOrder = useMemo(() => {
+    const sortNum = Number(sortOrder);
+    if (isNaN(sortNum) || sortNum <= 0 || !Number.isInteger(sortNum)) return false;
+    return activeUsedSortOrders.has(sortNum);
+  }, [sortOrder, activeUsedSortOrders]);
+
+  const sortOrderDuplicateMessage = useMemo(() => {
+    if (!isDuplicateSortOrder) return "";
+    const sortNum = Number(sortOrder);
+    return seriesId.trim()
+      ? `Thứ tự bài ${sortNum} đã có trong chuỗi bài này. Vui lòng chọn thứ tự khác (gợi ý: ${suggestedSortOrder}).`
+      : `Thứ tự bài ${sortNum} đã có trong danh sách video lẻ của bạn. Vui lòng chọn thứ tự khác (gợi ý: ${suggestedSortOrder}).`;
+  }, [isDuplicateSortOrder, sortOrder, seriesId, suggestedSortOrder]);
+
+  const formValidation = useMemo<{
     isValid: boolean;
     firstError: string;
     fieldErrors: Record<string, string>;
-  } => {
+  }>(() => {
     const errs: string[] = [];
     const fieldErrors: Record<string, string> = {};
 
@@ -703,13 +867,16 @@ function UploadContent() {
       fieldErrors.title = "Tiêu đề video không được vượt quá 150 ký tự.";
     }
 
-    const currentVideoSlug = (videoSlug.trim() || toSlug(title)).toLowerCase();
+    const currentVideoSlug = effectiveVideoSlug;
     if (!currentVideoSlug) {
       errs.push("Đường dẫn slug không được để trống.");
       fieldErrors.slug = "Đường dẫn slug là bắt buộc.";
     } else if (!/^[a-z0-9-]+$/.test(currentVideoSlug)) {
       errs.push("Slug chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).");
       fieldErrors.slug = "Chỉ dùng chữ thường, số và dấu gạch nối (-).";
+    } else if (isDuplicateSlug) {
+      errs.push("Đường dẫn (slug) này đã tồn tại. Vui lòng nhập tên/slug khác không bị trùng.");
+      fieldErrors.slug = "Đường dẫn (slug) bị trùng với video đã có. Vui lòng đổi slug khác.";
     }
 
     if (!contentCategoryId || !contentCategoryId.trim()) {
@@ -726,6 +893,9 @@ function UploadContent() {
     if (isNaN(sortNum) || sortNum <= 0 || !Number.isInteger(sortNum)) {
       errs.push("Thứ tự sắp xếp phải là số nguyên lớn hơn 0 (bắt đầu từ 1 trở lên).");
       fieldErrors.sortOrder = "Thứ tự phải lớn hơn 0 (từ 1 trở lên).";
+    } else if (isDuplicateSortOrder) {
+      errs.push(sortOrderDuplicateMessage);
+      fieldErrors.sortOrder = sortOrderDuplicateMessage;
     }
 
     return {
@@ -733,13 +903,27 @@ function UploadContent() {
       fieldErrors,
       firstError: errs[0] || "",
     };
-  };
+  }, [
+    sourceMode,
+    selectedFile,
+    videoKey,
+    sourceUrl,
+    youtubeVideoId,
+    title,
+    effectiveVideoSlug,
+    isDuplicateSlug,
+    contentCategoryId,
+    thumbnailKey,
+    selectedThumbnailFile,
+    sortOrder,
+    isDuplicateSortOrder,
+    sortOrderDuplicateMessage,
+  ]);
 
   const handleSubmitVideo = async () => {
-    const check = validateForm();
-    if (!check.isValid) {
-      setFormFieldErrors(check.fieldErrors);
-      setSubmitError(check.firstError);
+    if (!formValidation.isValid) {
+      setFormFieldErrors(formValidation.fieldErrors);
+      setSubmitError(formValidation.firstError);
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
@@ -853,6 +1037,17 @@ function UploadContent() {
       } else {
         console.error("Lỗi khi tải video hoặc gọi POST /api/videos:", err);
         const detailedErrorMsg = parseApiError(err);
+        const rawErrText = JSON.stringify(err?.response?.data || err?.message || "").toLowerCase();
+        if (
+          rawErrText.includes("slug") ||
+          rawErrText.includes("video.already_exists") ||
+          (err?.response?.status === 409 && rawErrText.includes("already"))
+        ) {
+          setFormFieldErrors((prev) => ({
+            ...prev,
+            slug: "Đường dẫn (slug) này đã tồn tại trong hệ thống. Vui lòng đổi slug khác.",
+          }));
+        }
         setSubmitError(detailedErrorMsg);
         setStatusText("Đăng tải thất bại. Vui lòng kiểm tra lại thông tin.");
       }
@@ -1213,7 +1408,14 @@ function UploadContent() {
                     Tự động tạo
                   </button>
                 </div>
-                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-[#0e161e] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                <div
+                  className={cn(
+                    "flex items-center gap-1.5 bg-slate-50 dark:bg-[#0e161e] px-3 py-1.5 rounded-xl border text-xs transition-all",
+                    formFieldErrors.slug || isDuplicateSlug
+                      ? "border-rose-400 ring-1 ring-rose-400/20"
+                      : "border-slate-200 dark:border-slate-700"
+                  )}
+                >
                   <span className="text-slate-400 font-mono select-none whitespace-nowrap">
                     rakushu.jp/video/
                   </span>
@@ -1239,10 +1441,13 @@ function UploadContent() {
                     )}
                   />
                 </div>
-                {formFieldErrors.slug && (
+                {(formFieldErrors.slug || isDuplicateSlug) && (
                   <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{formFieldErrors.slug}</span>
+                    <span>
+                      {formFieldErrors.slug ||
+                        "Đường dẫn (slug) này bị trùng với video đã có. Vui lòng đổi slug khác."}
+                    </span>
                   </span>
                 )}
               </div>
@@ -1421,6 +1626,7 @@ function UploadContent() {
                           onClick={() => {
                             setSeriesId("");
                             setIsSeriesDropdownOpen(false);
+                            setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
                           }}
                           className={cn(
                             "w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between transition-colors cursor-pointer",
@@ -1441,6 +1647,7 @@ function UploadContent() {
                               onClick={() => {
                                 setSeriesId(s.id);
                                 setIsSeriesDropdownOpen(false);
+                                setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
                               }}
                               className={cn(
                                 "w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between transition-colors cursor-pointer",
@@ -1461,9 +1668,24 @@ function UploadContent() {
 
                 {/* Thứ tự */}
                 <div className="sm:col-span-4 space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2">
                     <span>Thứ tự bài</span>
-                    <span className="text-[10px] text-slate-400 font-mono">Bắt đầu từ 1</span>
+                    {(formFieldErrors.sortOrder || isDuplicateSortOrder) ? (
+                      <button
+                        type="button"
+                        disabled={isReadOnly}
+                        onClick={() => {
+                          if (isReadOnly) return;
+                          setSortOrder(suggestedSortOrder);
+                          setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
+                        }}
+                        className="text-[10.5px] text-[#5B8267] dark:text-[#7ba989] font-semibold hover:underline cursor-pointer"
+                      >
+                        Dùng số {suggestedSortOrder}
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-slate-400 font-mono">Bắt đầu từ 1</span>
+                    )}
                   </label>
                   <input
                     type="number"
@@ -1479,12 +1701,18 @@ function UploadContent() {
                     }}
                     className={cn(
                       "w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]",
-                      formFieldErrors.sortOrder
-                        ? "border-rose-400"
+                      formFieldErrors.sortOrder || isDuplicateSortOrder
+                        ? "border-rose-400 ring-1 ring-rose-400/20"
                         : "border-slate-200 dark:border-slate-700",
                       isReadOnly && "opacity-75 cursor-not-allowed"
                     )}
                   />
+                  {(formFieldErrors.sortOrder || isDuplicateSortOrder) && (
+                    <span className="text-[11px] font-semibold text-rose-600 flex items-start gap-1 leading-snug">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{formFieldErrors.sortOrder || sortOrderDuplicateMessage}</span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -1787,8 +2015,9 @@ function UploadContent() {
                 <button
                   type="button"
                   onClick={handleSubmitVideo}
-                  disabled={isSubmitting || isUploading}
-                  className="w-full py-3 px-4 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer active:scale-[0.99]"
+                  disabled={isSubmitting || isUploading || isCompleted || !formValidation.isValid}
+                  title={!formValidation.isValid ? formValidation.firstError : undefined}
+                  className="w-full py-3 px-4 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#5B8267] cursor-pointer active:scale-[0.99]"
                 >
                   {isSubmitting || isUploading ? (
                     <>
@@ -1802,6 +2031,13 @@ function UploadContent() {
                     </>
                   )}
                 </button>
+
+                {!formValidation.isValid && !isSubmitting && !isUploading && !isCompleted && (
+                  <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 flex items-start gap-1.5 px-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>{formValidation.firstError}</span>
+                  </p>
+                )}
 
                 {isUploading && (
                   <button

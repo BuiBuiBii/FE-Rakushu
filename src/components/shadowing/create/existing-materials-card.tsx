@@ -192,40 +192,42 @@ export function ExistingMaterialsCard({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      {onEditMaterial && (
+                    {isReady && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        {onEditMaterial && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditMaterial(mat);
+                            }}
+                            className={cn(
+                              "p-1 rounded-lg transition-all cursor-pointer",
+                              isEditing
+                                ? "text-amber-600 bg-amber-100 dark:bg-amber-950/40"
+                                : "text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10"
+                            )}
+                            title="Cập nhật trích đoạn"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onEditMaterial(mat);
-                          }}
-                          className={cn(
-                            "p-1 rounded-lg transition-all cursor-pointer",
-                            isEditing
-                              ? "text-amber-600 bg-amber-100 dark:bg-amber-950/40"
-                              : "text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10"
-                          )}
-                          title="Cập nhật trích đoạn"
+                          onClick={(e) => handleDeleteMaterial(mat, e)}
+                          disabled={isDeleting}
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all cursor-pointer"
+                          title="Xóa trích đoạn"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          {isDeleting ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
                         </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteMaterial(mat, e)}
-                        disabled={isDeleting}
-                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all cursor-pointer"
-                        title="Xóa trích đoạn"
-                      >
-                        {isDeleting ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                    </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Role Chips with Avatar & Theme Color */}

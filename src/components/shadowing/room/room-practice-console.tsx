@@ -28,13 +28,20 @@ import { storageApi } from "@/api/storage.api";
 import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
+  AttemptSummaryDto,
+} from "@/types/shadowing-attempt";
+import {
+  MemberSkipTrackingInfo,
   TimelineItem,
+  computeMemberSkipTracking,
+  computeTurnTimeoutInfo,
   getLeadInItems,
   getItemStepInfo,
   formatDuration,
   isSameId,
   parseSeconds,
 } from "./room-utils";
+import { HostCancelAttemptModal } from "./host-cancel-attempt-modal";
 
 interface RoomPracticeConsoleProps {
   sessionId: string;
@@ -46,6 +53,10 @@ interface RoomPracticeConsoleProps {
   totalLines: number;
   currentOwnerMember?: ShadowingSessionMemberDto | null;
   isMyTurn: boolean;
+  isHost?: boolean;
+  turnStartedAtMs?: number | null;
+  roleLines?: ShadowingRoleLineDto[];
+  allAttempts?: AttemptSummaryDto[];
   myMember?: ShadowingSessionMemberDto;
   timelineItems: TimelineItem[];
   members: ShadowingSessionMemberDto[];
@@ -60,6 +71,11 @@ interface RoomPracticeConsoleProps {
   onStopRecordingVideo?: () => void;
   onPlayReferenceAudio: (line: ShadowingRoleLineDto) => void;
   onLineCompleted: (roleLineId: string, isSkipped: boolean) => void;
+  onHostForceSkipLine?: (
+    line: ShadowingRoleLineDto,
+    owner?: ShadowingSessionMemberDto | null
+  ) => Promise<void>;
+  onHostCancelMemberAttempt?: (member: ShadowingSessionMemberDto) => Promise<void>;
   onCancelAttempt: () => Promise<void>;
   playbackText?: string;
 }
@@ -76,6 +92,10 @@ export function RoomPracticeConsole({
   totalLines,
   currentOwnerMember,
   isMyTurn,
+  isHost = false,
+  turnStartedAtMs = null,
+  roleLines = [],
+  allAttempts = [],
   myMember,
   timelineItems,
   members,
@@ -90,6 +110,8 @@ export function RoomPracticeConsole({
   onStopRecordingVideo,
   onPlayReferenceAudio,
   onLineCompleted,
+  onHostForceSkipLine,
+  onHostCancelMemberAttempt,
   onCancelAttempt,
   playbackText,
 }: RoomPracticeConsoleProps) {
@@ -100,8 +122,15 @@ export function RoomPracticeConsole({
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStepText, setSubmitStepText] = useState("");
-  const [confirmAction, setConfirmAction] = useState<"skip" | "cancelAttempt" | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"skip" | "hostSkip" | "cancelAttempt" | null>(null);
   const [isCancellingAttempt, setIsCancellingAttempt] = useState(false);
+  const [isHostSkipping, setIsHostSkipping] = useState(false);
+  const [cancelTargetMember, setCancelTargetMember] = useState<{
+    member: ShadowingSessionMemberDto;
+    skipStats: MemberSkipTrackingInfo;
+  } | null>(null);
+  const [isCancellingMemberAttempt, setIsCancellingMemberAttempt] = useState(false);
+  const [trackingNowMs, setTrackingNowMs] = useState<number>(() => Date.now());
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -460,6 +489,71 @@ export function RoomPracticeConsole({
   const isCancelled = sessionStatus === "Cancelled";
   const isCompleted = sessionStatus === "Completed" || (!currentLine && isInProgress);
 
+  const shouldTrackMemberTurn =
+    isHost && isInProgress && Boolean(currentLine) && !isMyTurn && Boolean(turnStartedAtMs);
+
+  useEffect(() => {
+    if (!shouldTrackMemberTurn) return;
+    setTrackingNowMs(Date.now());
+    const id = setInterval(() => {
+      setTrackingNowMs(Date.now());
+    }, 250);
+    return () => clearInterval(id);
+  }, [shouldTrackMemberTurn, currentLine?.id, turnStartedAtMs]);
+
+  const turnTimeoutInfo = useMemo(
+    () =>
+      computeTurnTimeoutInfo({
+        currentLine,
+        roleLines,
+        progressMap,
+      }),
+    [currentLine, roleLines, progressMap]
+  );
+
+  const ownerSkipStats = useMemo(() => {
+    if (!currentOwnerMember) return null;
+    return computeMemberSkipTracking({
+      member: currentOwnerMember,
+      roleLines,
+      progressMap,
+      attempts: allAttempts,
+      isHost,
+      isCurrentUser: isMyTurn,
+      sessionStatus,
+    });
+  }, [currentOwnerMember, roleLines, progressMap, allAttempts, isHost, isMyTurn, sessionStatus]);
+
+  const turnElapsedMs =
+    shouldTrackMemberTurn && turnStartedAtMs
+      ? Math.max(0, trackingNowMs - turnStartedAtMs)
+      : 0;
+  const isHostTurnTimedOut =
+    shouldTrackMemberTurn &&
+    turnTimeoutInfo.totalAllowedMs > 0 &&
+    turnElapsedMs >= turnTimeoutInfo.totalAllowedMs;
+  const turnRemainingMs = Math.max(0, turnTimeoutInfo.totalAllowedMs - turnElapsedMs);
+  const turnOvertimeMs = Math.max(0, turnElapsedMs - turnTimeoutInfo.totalAllowedMs);
+  const turnProgressPct =
+    turnTimeoutInfo.totalAllowedMs > 0
+      ? Math.min(100, (turnElapsedMs / turnTimeoutInfo.totalAllowedMs) * 100)
+      : 0;
+
+  const executeHostForceSkip = async () => {
+    if (!currentLine || !onHostForceSkipLine || !isHostTurnTimedOut) return;
+    try {
+      setIsHostSkipping(true);
+      await onHostForceSkipLine(currentLine, currentOwnerMember);
+      setConfirmAction(null);
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(err, "Không thể bỏ qua câu thoại của thành viên lúc này.")
+      );
+    } finally {
+      setIsHostSkipping(false);
+    }
+  };
+
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
       {/* Dynamic Turn Banner */}
@@ -519,6 +613,113 @@ export function RoomPracticeConsole({
           </p>
         )}
       </div>
+
+      {/* Host Turn Timeout Tracking & Force-Skip Panel */}
+      {shouldTrackMemberTurn && currentLine && onHostForceSkipLine && (
+        <div
+          className={`rounded-xl border p-3 space-y-2 transition-colors ${
+            isHostTurnTimedOut
+              ? "bg-rose-500/10 border-rose-500/35"
+              : "bg-slate-50 dark:bg-slate-800/45 border-slate-200 dark:border-slate-700"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+            <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+              <Clock
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isHostTurnTimedOut ? "text-rose-500 animate-pulse" : "text-[#5B8267]"
+                }`}
+              />
+              <span>Theo dõi lượt (Chủ phòng):</span>
+              <span className="font-mono tabular-nums text-slate-900 dark:text-white">
+                {(turnElapsedMs / 1000).toFixed(1)}s / {(turnTimeoutInfo.totalAllowedMs / 1000).toFixed(1)}s
+              </span>
+            </div>
+
+            {isHostTurnTimedOut ? (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30 tabular-nums">
+                Đã quá hạn +{(turnOvertimeMs / 1000).toFixed(1)}s
+              </span>
+            ) : (
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                Còn {Math.ceil(turnRemainingMs / 1000)}s
+              </span>
+            )}
+          </div>
+
+          {ownerSkipStats && ownerSkipStats.totalLines > 0 && ownerSkipStats.skippedLines > 0 && (
+            <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] pt-0.5">
+              <span
+                className={`font-semibold ${
+                  ownerSkipStats.isOverSkipLimit
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-amber-700 dark:text-amber-300"
+                }`}
+              >
+                Đã bỏ qua: {ownerSkipStats.skippedLines}/{ownerSkipStats.totalLines} câu ({ownerSkipStats.skipPercent}%
+                {ownerSkipStats.isOverSkipLimit ? " · đạt ngưỡng ≥ 50%" : ""})
+              </span>
+              {ownerSkipStats.canHostCancelAttempt && onHostCancelMemberAttempt && currentOwnerMember && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCancelTargetMember({
+                      member: currentOwnerMember,
+                      skipStats: ownerSkipStats,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition-colors cursor-pointer"
+                >
+                  <Ban className="w-3 h-3" />
+                  <span>Huỷ lượt thành viên</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+            <div
+              className={`h-full transition-[width] duration-200 ${
+                isHostTurnTimedOut ? "bg-rose-500" : "bg-[#5B8267]"
+              }`}
+              style={{ width: `${turnProgressPct}%` }}
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+              {turnTimeoutInfo.prevLine
+                ? `Line trước ${(turnTimeoutInfo.prevDurationMs / 1000).toFixed(1)}s + Câu này ${(turnTimeoutInfo.currentOrigMs / 1000).toFixed(1)}s × 150% = ${(turnTimeoutInfo.totalAllowedMs / 1000).toFixed(1)}s`
+                : `Câu này ${(turnTimeoutInfo.currentOrigMs / 1000).toFixed(1)}s × 150% = ${(turnTimeoutInfo.totalAllowedMs / 1000).toFixed(1)}s`}
+            </span>
+
+            <button
+              type="button"
+              disabled={!isHostTurnTimedOut || isHostSkipping}
+              onClick={() => setConfirmAction("hostSkip")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                isHostTurnTimedOut
+                  ? "bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer"
+                  : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-300/60 dark:border-slate-700 cursor-not-allowed"
+              }`}
+              title={
+                isHostTurnTimedOut
+                  ? "Thành viên đã quá thời hạn hoàn thành câu thoại. Bấm để đánh dấu Bỏ qua (isSkipped)."
+                  : "Chỉ được phép bỏ qua câu thoại của thành viên sau khi hết thời hạn tối đa"
+              }
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+              <span>
+                {isHostSkipping
+                  ? "Đang bỏ qua..."
+                  : isHostTurnTimedOut
+                    ? "Bỏ qua câu này (Quá hạn)"
+                    : `Bỏ qua sau ${Math.ceil(turnRemainingMs / 1000)}s`}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Lead-in Context Section */}
       {isInProgress && isMyTurn && currentLine && (
@@ -837,7 +1038,7 @@ export function RoomPracticeConsole({
               className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 text-center space-y-5 animate-in zoom-in-95 duration-150"
             >
               <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-500 dark:text-rose-400 mx-auto flex items-center justify-center">
-                {confirmAction === "skip" ? (
+                {confirmAction === "skip" || confirmAction === "hostSkip" ? (
                   <SkipForward className="w-5 h-5" />
                 ) : (
                   <Ban className="w-5 h-5" />
@@ -848,31 +1049,39 @@ export function RoomPracticeConsole({
                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                   {confirmAction === "skip"
                     ? "Xác nhận bỏ qua câu thoại?"
-                    : "Xác nhận huỷ lượt cá nhân?"}
+                    : confirmAction === "hostSkip"
+                      ? "Bỏ qua lượt của thành viên?"
+                      : "Xác nhận huỷ lượt cá nhân?"}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   {confirmAction === "skip"
                     ? "Bạn có chắc chắn muốn bỏ qua câu thoại này không? Câu thoại bỏ qua sẽ được chuyển sang phát âm thanh mẫu."
-                    : "Bạn có chắc chắn muốn huỷ lượt luyện tập cá nhân không? Các câu thoại còn lại của bạn sẽ được chuyển sang âm thanh mẫu."}
+                    : confirmAction === "hostSkip"
+                      ? `${currentOwnerMember?.user?.fullName || "Thành viên"} đã vượt quá tổng thời hạn ${(turnTimeoutInfo.totalAllowedMs / 1000).toFixed(1)}s cho câu thoại này. Xác nhận đánh dấu Bỏ qua (isSkipped) để chuyển sang lượt tiếp theo?`
+                      : "Bạn có chắc chắn muốn huỷ lượt luyện tập cá nhân không? Các câu thoại còn lại của bạn sẽ được chuyển sang âm thanh mẫu."}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <button
                   type="button"
-                  disabled={isSubmitting || isCancellingAttempt}
+                  disabled={isSubmitting || isCancellingAttempt || isHostSkipping}
                   onClick={() => setConfirmAction(null)}
                   className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  {confirmAction === "skip" ? "Giữ lại câu thoại" : "Giữ lại lượt"}
+                  {confirmAction === "skip" || confirmAction === "hostSkip"
+                    ? "Chờ thêm"
+                    : "Giữ lại lượt"}
                 </button>
                 <button
                   type="button"
-                  disabled={isSubmitting || isCancellingAttempt}
+                  disabled={isSubmitting || isCancellingAttempt || isHostSkipping}
                   onClick={async () => {
                     if (confirmAction === "skip") {
                       await handleSkipLine();
                       setConfirmAction(null);
+                    } else if (confirmAction === "hostSkip") {
+                      await executeHostForceSkip();
                     } else {
                       try {
                         setIsCancellingAttempt(true);
@@ -885,9 +1094,9 @@ export function RoomPracticeConsole({
                   }}
                   className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
                 >
-                  {isSubmitting || isCancellingAttempt
+                  {isSubmitting || isCancellingAttempt || isHostSkipping
                     ? "Đang xử lý..."
-                    : confirmAction === "skip"
+                    : confirmAction === "skip" || confirmAction === "hostSkip"
                       ? "Xác nhận bỏ qua"
                       : "Xác nhận huỷ lượt"}
                 </button>
@@ -896,6 +1105,25 @@ export function RoomPracticeConsole({
           </div>,
           document.body
         )}
+
+      <HostCancelAttemptModal
+        member={cancelTargetMember?.member || null}
+        skipStats={cancelTargetMember?.skipStats || null}
+        isLoading={isCancellingMemberAttempt}
+        onClose={() => {
+          if (!isCancellingMemberAttempt) setCancelTargetMember(null);
+        }}
+        onConfirm={async () => {
+          if (!cancelTargetMember || !onHostCancelMemberAttempt) return;
+          try {
+            setIsCancellingMemberAttempt(true);
+            await onHostCancelMemberAttempt(cancelTargetMember.member);
+            setCancelTargetMember(null);
+          } finally {
+            setIsCancellingMemberAttempt(false);
+          }
+        }}
+      />
     </div>
   );
 }

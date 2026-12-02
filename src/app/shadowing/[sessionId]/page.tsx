@@ -46,6 +46,9 @@ import {
   getLeadInItems,
   getItemStepInfo,
   getLineStepInfo,
+  parseServerTimestampMs,
+  resolveMemberAttemptId,
+  computeMemberSkipTracking,
   PlayStepInfo,
   TimelineItem,
 } from "@/components/shadowing/room/room-utils";
@@ -130,7 +133,12 @@ export default function ShadowingRoomPage() {
   const [isCompletionModalOpen, setIsCompletionModalOpen] = useState<boolean>(false);
   const [isPlayingGroupDub, setIsPlayingGroupDub] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [turnStartedAtMs, setTurnStartedAtMs] = useState<number | null>(null);
   const prevDialogueCompletedRef = useRef<boolean | null>(null);
+  const turnTrackingRef = useRef<{ lineId: string | null; startedAtMs: number }>({
+    lineId: null,
+    startedAtMs: 0,
+  });
 
   // References
   const videoRef = useRef<RoomVideoRef | null>(null);
@@ -782,26 +790,40 @@ export default function ShadowingRoomPage() {
       if (!isSubscribed) return;
       if (payload.sessionId && payload.sessionId !== sessionId) return;
 
-      // Optimistically update progress in local state
+      // Optimistically update progress in local state while preserving any detail/audioUrl
       setProgressMap((prevMap) => {
         const next = new Map(prevMap);
         const existing = next.get(payload.roleLineId);
+        const payloadDetail =
+          payload.detail ||
+          (payload.audioUrl
+            ? {
+                ...(existing?.detail || ({} as any)),
+                roleLineId: payload.roleLineId,
+                audioUrl: payload.audioUrl,
+                durationMs: payload.durationMs ?? existing?.detail?.durationMs,
+                isSkipped: Boolean(payload.isSkipped),
+              }
+            : existing?.detail);
+
         next.set(payload.roleLineId, {
           ...(existing || ({} as any)),
           roleLineId: payload.roleLineId,
           memberId: payload.memberId || existing?.memberId,
           state: (payload.isSkipped ? "Skipped" : "Completed") as any,
           sortOrder: existing?.sortOrder ?? 0,
+          detail: payloadDetail ?? null,
         });
         return next;
       });
 
-      // Reload fresh progress from server
+      // Reload fresh progress (including presigned audioUrl) immediately so next turn lead-in uses the recording
+      handleRefreshRef.current();
       setTimeout(() => {
         if (isSubscribed) {
           handleRefreshRef.current();
         }
-      }, 400);
+      }, 450);
     });
 
     const onInvitationRejected = (payload?: any) => {
@@ -828,6 +850,8 @@ export default function ShadowingRoomPage() {
     connection.on("SessionStarted", onServerRefresh);
     connection.on("SessionStatusChanged", onServerRefresh);
     connection.on("SessionUpdated", onServerRefresh);
+    connection.on("AttemptCancelled", onServerRefresh);
+    connection.on("AttemptCanceled", onServerRefresh);
     connection.on("MemberJoined", onServerRefresh);
     connection.on("MemberRoleUpdated", onServerRefresh);
     connection.on("RoleChosen", onServerRefresh);
@@ -969,6 +993,48 @@ export default function ShadowingRoomPage() {
     return isSameId(session?.host?.id, currentUserId);
   }, [session?.host?.id, currentUserId]);
 
+  // Theo dõi mốc thời gian bắt đầu lượt hiện tại để Host kiểm soát timeout hoàn thành câu thoại
+  useEffect(() => {
+    if (session?.status !== "InProgress" || !currentLine) {
+      turnTrackingRef.current = { lineId: null, startedAtMs: 0 };
+      setTurnStartedAtMs(null);
+      return;
+    }
+
+    if (turnTrackingRef.current.lineId === currentLine.id) {
+      return;
+    }
+
+    const hadTrackedLineBefore = Boolean(turnTrackingRef.current.lineId);
+    const nowMs = Date.now();
+    let startedMs = nowMs;
+
+    if (!hadTrackedLineBefore) {
+      const idx = roleLines.findIndex((l) => isSameId(l.id, currentLine.id));
+      const prevLine = idx > 0 ? roleLines[idx - 1] : null;
+      const prevProg = prevLine ? progressMap.get(prevLine.id) : undefined;
+      const serverTs =
+        idx > 0
+          ? parseServerTimestampMs(prevProg?.detail?.submittedAt)
+          : parseServerTimestampMs(session.startedAt) ||
+            parseServerTimestampMs(attempt?.startedAt);
+
+      if (serverTs && serverTs <= nowMs + 10000) {
+        startedMs = Math.min(serverTs, nowMs);
+      }
+    }
+
+    turnTrackingRef.current = { lineId: currentLine.id, startedAtMs: startedMs };
+    setTurnStartedAtMs(startedMs);
+  }, [
+    session?.status,
+    session?.startedAt,
+    currentLine?.id,
+    roleLines,
+    progressMap,
+    attempt?.startedAt,
+  ]);
+
   // Periodically sync while the host has pending invitations in a Scheduled session
   useEffect(() => {
     if (!isHost || session?.status !== "Scheduled" || pendingInvitations.length === 0) {
@@ -1060,15 +1126,19 @@ export default function ShadowingRoomPage() {
   // Auto Lead-In + current reference audio/video playback when my turn begins
   useEffect(() => {
     if (
-      autoPlayLeadIn &&
-      isMyTurn &&
-      currentLine &&
-      session?.status === "InProgress" &&
-      attempt?.status !== "Cancelled" &&
-      leadInDoneForLineRef.current !== currentLine.id
+      !autoPlayLeadIn ||
+      !isMyTurn ||
+      !currentLine ||
+      session?.status !== "InProgress" ||
+      attempt?.status === "Cancelled" ||
+      leadInDoneForLineRef.current === currentLine.id
     ) {
+      return;
+    }
+
+    const leadItems = getLeadInItems(currentLine, timelineItems, members, currentUserId);
+    const playLeadInNow = () => {
       leadInDoneForLineRef.current = currentLine.id;
-      const leadItems = getLeadInItems(currentLine, timelineItems, members, currentUserId);
       const leadSteps = leadItems.map((item) =>
         getItemStepInfo(item, members, progressMap)
       );
@@ -1079,7 +1149,30 @@ export default function ShadowingRoomPage() {
         "orig"
       );
       runSequentialSteps([...leadSteps, currentLineOrigStep]);
+    };
+
+    // If the previous role line just completed optimistically and server audioUrl hasn't loaded yet,
+    // wait briefly for progressMap refresh so auto lead-in plays the previous speaker's actual recording.
+    const isWaitingPrevRecording = leadItems.some((item) => {
+      if (item.kind !== "role" || !item.line) return false;
+      const prog = progressMap.get(item.line.id);
+      return (
+        prog?.state === "Completed" &&
+        !prog.detail?.isSkipped &&
+        !prog.detail?.audioUrl
+      );
+    });
+
+    if (isWaitingPrevRecording) {
+      const fallbackTimer = setTimeout(() => {
+        if (leadInDoneForLineRef.current !== currentLine.id) {
+          playLeadInNow();
+        }
+      }, 1500);
+      return () => clearTimeout(fallbackTimer);
     }
+
+    playLeadInNow();
   }, [
     autoPlayLeadIn,
     isMyTurn,
@@ -1494,24 +1587,174 @@ export default function ShadowingRoomPage() {
     }
   };
 
-  const handleLineCompleted = (roleLineId: string, isSkipped: boolean) => {
-    // Optimistically advance progress
-    setProgressMap((prev) => {
-      const next = new Map(prev);
-      const ex = next.get(roleLineId);
-      next.set(roleLineId, {
-        ...(ex || ({} as any)),
-        roleLineId,
-        memberId: myMember?.id,
-        state: isSkipped ? ("Skipped" as any) : ("Completed" as any),
-        sortOrder: ex?.sortOrder ?? 0,
+  const handleLineCompleted = useCallback(
+    (roleLineId: string, isSkipped: boolean, memberIdOverride?: string | null) => {
+      // Optimistically advance progress
+      setProgressMap((prev) => {
+        const next = new Map(prev);
+        const ex = next.get(roleLineId);
+        next.set(roleLineId, {
+          ...(ex || ({} as any)),
+          roleLineId,
+          memberId: memberIdOverride ?? ex?.memberId ?? myMember?.id,
+          state: isSkipped ? ("Skipped" as any) : ("Completed" as any),
+          sortOrder: ex?.sortOrder ?? 0,
+        });
+        return next;
       });
-      return next;
-    });
 
-    broadcastAction("LINE_COMPLETED");
-    handleRefresh();
-  };
+      broadcastAction("LINE_COMPLETED");
+      handleRefresh();
+    },
+    [myMember?.id, broadcastAction, handleRefresh]
+  );
+
+  // Tìm kiếm attemptId của thành viên từ cache hoặc làm mới API 1 lần nếu chưa có
+  const resolveOrFetchMemberAttemptId = useCallback(
+    async (options: {
+      member?: ShadowingSessionMemberDto | null;
+      line?: ShadowingRoleLineDto | null;
+    }): Promise<string | null> => {
+      const { member, line } = options;
+      const initial = resolveMemberAttemptId({
+        member,
+        roleId: line?.shadowingRoleId,
+        lineId: line?.id,
+        progressMap,
+        attempts: allAttempts,
+      });
+      if (initial.attemptId) return initial.attemptId;
+
+      try {
+        const [freshAttemptsRes, freshProgRes] = await Promise.all([
+          shadowingAttemptApi.getShadowingAttempts(sessionId).catch(() => null),
+          shadowingSessionApi
+            .getShadowingSessionProgress(sessionId, { pageNumber: 1, pageSize: 100 })
+            .catch(() => null),
+        ]);
+        const freshProgMap = new Map<string, SessionProgressLineDto>(progressMap);
+        if (freshProgRes?.lines?.items) {
+          freshProgRes.lines.items.forEach((item) => {
+            freshProgMap.set(item.roleLineId, {
+              ...item,
+              state: normalizeState(item.state) as any,
+            });
+          });
+        }
+        const freshAttempts = freshAttemptsRes?.attempts || allAttempts;
+        return resolveMemberAttemptId({
+          member,
+          roleId: line?.shadowingRoleId,
+          lineId: line?.id,
+          progressMap: freshProgMap,
+          attempts: freshAttempts,
+        }).attemptId;
+      } catch {
+        return null;
+      }
+    },
+    [sessionId, progressMap, allAttempts]
+  );
+
+  // Host bỏ qua (isSkipped = true) một câu thoại của thành viên khi đã vượt quá tổng thời hạn cho phép
+  const handleHostForceSkipLine = useCallback(
+    async (
+      line: ShadowingRoleLineDto,
+      ownerMember?: ShadowingSessionMemberDto | null
+    ) => {
+      if (!isHost || !line) return;
+
+      const targetAttemptId = await resolveOrFetchMemberAttemptId({
+        member: ownerMember,
+        line,
+      });
+
+      if (!targetAttemptId) {
+        toast.error(
+          "Không tìm thấy lượt luyện tập (Attempt) của thành viên để bỏ qua câu thoại này."
+        );
+        return;
+      }
+
+      await shadowingAttemptApi.createShadowingAttemptDetail(
+        sessionId,
+        targetAttemptId,
+        {
+          roleLineId: line.id,
+          isSkipped: true,
+        }
+      );
+
+      const ownerName =
+        ownerMember?.user?.fullName ||
+        ownerMember?.user?.email ||
+        ownerMember?.role?.speakerName ||
+        "thành viên";
+      toast.success(`Đã bỏ qua câu thoại của ${ownerName} do vượt quá thời hạn.`);
+      handleLineCompleted(line.id, true, ownerMember?.id);
+    },
+    [isHost, sessionId, resolveOrFetchMemberAttemptId, handleLineCompleted]
+  );
+
+  // Host huỷ lượt luyện tập của thành viên khi số câu đã bỏ qua >= 50% tổng số câu của thành viên đó
+  const handleHostCancelMemberAttempt = useCallback(
+    async (targetMember: ShadowingSessionMemberDto) => {
+      if (!isHost || !targetMember) return;
+
+      const skipStats = computeMemberSkipTracking({
+        member: targetMember,
+        roleLines,
+        progressMap,
+        attempts: allAttempts,
+        isHost,
+        isCurrentUser: isSameId(targetMember.user?.id, currentUserId),
+        sessionStatus: session?.status,
+      });
+
+      if (!skipStats.isOverSkipLimit) {
+        toast.error(
+          `Thành viên mới bỏ qua ${skipStats.skippedLines}/${skipStats.totalLines} câu (< 50%), chưa đủ điều kiện huỷ lượt.`
+        );
+        return;
+      }
+
+      const targetAttemptId =
+        skipStats.attemptId ||
+        (await resolveOrFetchMemberAttemptId({ member: targetMember }));
+
+      if (!targetAttemptId) {
+        toast.error(
+          "Không tìm thấy lượt luyện tập (Attempt) của thành viên để thực hiện huỷ."
+        );
+        return;
+      }
+
+      await shadowingAttemptApi.cancelShadowingAttempt(sessionId, targetAttemptId);
+
+      const memberName =
+        targetMember.user?.fullName ||
+        targetMember.user?.email ||
+        targetMember.role?.speakerName ||
+        "thành viên";
+      toast.success(
+        `Đã huỷ lượt luyện tập của ${memberName} (đã bỏ qua ${skipStats.skippedLines}/${skipStats.totalLines} câu).`
+      );
+      broadcastAction("ATTEMPT_CANCELLED");
+      await handleRefresh();
+    },
+    [
+      isHost,
+      roleLines,
+      progressMap,
+      allAttempts,
+      currentUserId,
+      session?.status,
+      sessionId,
+      resolveOrFetchMemberAttemptId,
+      broadcastAction,
+      handleRefresh,
+    ]
+  );
 
   const handleCancelAttempt = async () => {
     if (!attempt) return;
@@ -1598,6 +1841,8 @@ export default function ShadowingRoomPage() {
         onSelectRole={handleSelectRole}
         onSwapRoles={handleSwapRoles}
         onKickMember={handleKickMember}
+        allAttempts={allAttempts}
+        onHostCancelMemberAttempt={handleHostCancelMemberAttempt}
         isStarting={isStarting}
       />
 
@@ -1622,10 +1867,14 @@ export default function ShadowingRoomPage() {
               progressMap={progressMap}
               myMember={myMember}
               currentUserId={currentUserId}
+              isHost={isHost}
+              sessionStatus={session.status}
+              allAttempts={allAttempts}
               assessmentsByMember={assessmentsByMember}
               isAllDialogueCompleted={isAllDialogueCompleted}
               isLoadingAssessments={isLoadingAssessments}
               onRefreshAssessments={refreshAllAssessments}
+              onHostCancelMemberAttempt={handleHostCancelMemberAttempt}
               filterMode={timelineFilterMode}
               onSelectFilter={(mode) => {
                 setTimelineFilterMode(mode);
@@ -1653,6 +1902,10 @@ export default function ShadowingRoomPage() {
                   totalLines={roleLines.length}
                   currentOwnerMember={currentLineOwner}
                   isMyTurn={isMyTurn}
+                  isHost={isHost}
+                  turnStartedAtMs={turnStartedAtMs}
+                  roleLines={roleLines}
+                  allAttempts={allAttempts}
                   myMember={myMember}
                   timelineItems={timelineItems}
                   members={members}
@@ -1667,6 +1920,8 @@ export default function ShadowingRoomPage() {
                   onStopRecordingVideo={handleStopRecordingVideo}
                   onPlayReferenceAudio={(line) => handlePlayLine(line, "orig")}
                   onLineCompleted={handleLineCompleted}
+                  onHostForceSkipLine={handleHostForceSkipLine}
+                  onHostCancelMemberAttempt={handleHostCancelMemberAttempt}
                   onCancelAttempt={handleCancelAttempt}
                   playbackText={playbackText}
                 />

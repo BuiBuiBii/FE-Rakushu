@@ -1,14 +1,28 @@
 "use client";
 
-import React, { useMemo } from "react";
-import { Trophy, BarChart3, RefreshCw, RotateCcw, Sparkles, Play, Square } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Trophy, BarChart3, RefreshCw, RotateCcw, Sparkles, Play, Square, Ban } from "lucide-react";
 import {
   ShadowingSessionMemberDto,
   SessionRoleDto,
   SessionProgressLineDto,
 } from "@/types/shadowing-session";
-import { TimelineItem, getRoleColor, isSameId } from "./room-utils";
-import { MemberAssessmentEntry, isNum, round1 } from "./room-assessments";
+import { AttemptSummaryDto } from "@/types/shadowing-attempt";
+import {
+  MemberSkipTrackingInfo,
+  TimelineItem,
+  computeMemberSkipTracking,
+  getRoleColor,
+  isSameId,
+  normalizeState,
+} from "./room-utils";
+import {
+  MemberAssessmentEntry,
+  isNum,
+  round1,
+  selectPrimaryAssessment,
+} from "./room-assessments";
+import { HostCancelAttemptModal } from "./host-cancel-attempt-modal";
 import { cn } from "@/lib/utils";
 
 interface RoomRankingChartProps {
@@ -18,10 +32,14 @@ interface RoomRankingChartProps {
   progressMap: Map<string, SessionProgressLineDto>;
   myMember?: ShadowingSessionMemberDto;
   currentUserId?: string | null;
+  isHost?: boolean;
+  sessionStatus?: string;
+  allAttempts?: AttemptSummaryDto[];
   assessmentsByMember: Map<string, MemberAssessmentEntry>;
   isAllDialogueCompleted: boolean;
   isLoadingAssessments?: boolean;
   onRefreshAssessments?: () => void;
+  onHostCancelMemberAttempt?: (member: ShadowingSessionMemberDto) => Promise<void>;
   filterMode: string;
   onSelectFilter: (mode: string) => void;
   onOpenSummary?: () => void;
@@ -41,6 +59,8 @@ interface RankedMemberBar {
   score: number | null;
   doneLines: number;
   totalLines: number;
+  skipStats: MemberSkipTrackingInfo;
+  isAttemptCancelled: boolean;
   isLoading: boolean;
 }
 
@@ -61,10 +81,14 @@ export function RoomRankingChart({
   progressMap,
   myMember,
   currentUserId = null,
+  isHost = false,
+  sessionStatus,
+  allAttempts = [],
   assessmentsByMember,
   isAllDialogueCompleted,
   isLoadingAssessments = false,
   onRefreshAssessments,
+  onHostCancelMemberAttempt,
   filterMode,
   onSelectFilter,
   onOpenSummary,
@@ -73,9 +97,20 @@ export function RoomRankingChart({
   isPlayingGroupVideo = false,
   playbackText = "",
 }: RoomRankingChartProps) {
+  const [cancelTarget, setCancelTarget] = useState<{
+    member: ShadowingSessionMemberDto;
+    skipStats: MemberSkipTrackingInfo;
+  } | null>(null);
+  const [isCancellingTarget, setIsCancellingTarget] = useState(false);
+
   const roleItems = useMemo(
     () => timelineItems.filter((item) => item.kind === "role" && Boolean(item.line)),
     [timelineItems]
+  );
+
+  const roleLines = useMemo(
+    () => roleItems.map((it) => it.line!).filter(Boolean),
+    [roleItems]
   );
 
   const rankedItems = useMemo<RankedMemberBar[]>(() => {
@@ -86,33 +121,32 @@ export function RoomRankingChart({
             isSameId(member.user?.id, currentUserId)
         );
         const roleId = member.shadowingRoleId || member.role?.id || null;
-        const memberLines = roleItems.filter((item) => {
-          const line = item.line!;
-          const prog = progressMap.get(line.id);
-          if (roleId && isSameId(line.shadowingRoleId, roleId)) return true;
-          if (
-            prog?.memberId &&
-            (isSameId(prog.memberId, member.id) ||
-              isSameId(prog.memberId, member.user?.id))
-          ) {
-            return true;
-          }
-          return false;
+        const skipStats = computeMemberSkipTracking({
+          member,
+          roleLines,
+          progressMap,
+          attempts: allAttempts,
+          isHost,
+          isCurrentUser: isMine,
+          sessionStatus,
         });
 
-        const totalLines = memberLines.length;
-        const doneLines = memberLines.filter((item) => {
-          const st = progressMap.get(item.line!.id)?.state;
-          return st && st !== "Pending";
-        }).length;
+        const totalLines = skipStats.totalLines;
+        const doneLines = skipStats.doneLines;
 
         const entry = assessmentsByMember.get(member.id);
         const assessments = entry?.data?.assessments || [];
-        const latestAsm = assessments[assessments.length - 1];
+        const latestAsm = selectPrimaryAssessment(assessments);
         const score =
           latestAsm && isNum(latestAsm.overallScore)
             ? round1(latestAsm.overallScore)
             : null;
+        const attNorm = normalizeState(entry?.data?.attempt?.status);
+        const isAttemptCancelled =
+          skipStats.isAttemptCancelled ||
+          skipStats.isAllSkipped ||
+          attNorm === "Cancelled" ||
+          attNorm === "AttemptCancelled";
 
         const roleColor = getRoleColor(roleId, roles);
         const roleName =
@@ -130,6 +164,8 @@ export function RoomRankingChart({
           score,
           doneLines,
           totalLines,
+          skipStats,
+          isAttemptCancelled,
           isLoading: Boolean(entry?.loading),
         };
       })
@@ -150,10 +186,13 @@ export function RoomRankingChart({
   }, [
     members,
     roles,
-    roleItems,
+    roleLines,
     progressMap,
     myMember?.id,
     currentUserId,
+    allAttempts,
+    isHost,
+    sessionStatus,
     assessmentsByMember,
     isAllDialogueCompleted,
   ]);
@@ -314,117 +353,167 @@ export function RoomRankingChart({
                             : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700";
 
                     const valueLabel = isAllDialogueCompleted ? (
-                      item.isLoading && item.score == null ? (
-                        <span className="text-[10px] font-medium text-slate-400">
-                          ...
-                        </span>
-                      ) : item.score != null ? (
+                      item.score != null ? (
                         <>
                           {item.score}
                           <span className="text-[9.5px] font-medium text-slate-400 ml-0.5">
                             đ
                           </span>
                         </>
+                      ) : item.isAttemptCancelled ? (
+                        <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                          Đã huỷ
+                        </span>
+                      ) : item.isLoading ? (
+                        <span className="text-[10px] font-medium text-slate-400">
+                          ...
+                        </span>
                       ) : (
                         <span className="text-[10px] font-medium text-slate-400">
-                          Chờ
+                          Chờ chấm
                         </span>
                       )
+                    ) : item.isAttemptCancelled ? (
+                      <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                        Đã huỷ
+                      </span>
                     ) : (
                       <span>{pct}%</span>
                     );
 
                     return (
-                      <button
+                      <div
                         key={item.member.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() =>
-                          onSelectFilter(isSelected ? "all" : item.filterKey)
-                        }
-                        className="group flex-1 min-w-[84px] max-w-[150px] flex flex-col items-center cursor-pointer focus:outline-none"
+                        className="flex-1 min-w-[84px] max-w-[150px] flex flex-col items-center"
                       >
-                        {/* Plot Area (height 168px: top 28px headroom + 140px max bar) */}
-                        <div className="h-[168px] w-full flex flex-col items-center justify-end">
-                          <span className="text-[11px] font-extrabold tabular-nums text-slate-900 dark:text-slate-100 leading-none mb-1.5">
-                            {valueLabel}
-                          </span>
-                          <div
-                            className={cn(
-                              "w-12 sm:w-14 rounded-t-xl transition-all duration-500 ease-out relative flex items-end justify-center pb-1.5 shadow-xs group-hover:brightness-110",
-                              isSelected &&
-                                "ring-2 ring-offset-2 ring-[#5B8267] dark:ring-offset-slate-900"
-                            )}
-                            style={{
-                              height: `${barHeightPx}px`,
-                              backgroundColor: item.roleColor,
-                              opacity: pct > 0 ? 1 : 0.35,
-                            }}
-                          >
-                            {barHeightPx >= 28 && (
-                              <span className="text-[10px] font-bold text-white/95 drop-shadow-xs tabular-nums">
-                                {isAllDialogueCompleted && item.score != null
-                                  ? `${item.score}%`
-                                  : `${pct}%`}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* X-Axis Member Label Card */}
-                        <div
-                          className={cn(
-                            "mt-2 w-full rounded-xl px-2 py-1.5 border text-center transition-all space-y-1",
-                            isSelected
-                              ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 shadow-xs"
-                              : "border-transparent hover:border-slate-200 dark:hover:border-slate-800 hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
-                          )}
+                        <button
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() =>
+                            onSelectFilter(isSelected ? "all" : item.filterKey)
+                          }
+                          className="group w-full flex flex-col items-center cursor-pointer focus:outline-none"
                         >
-                          <div className="flex items-center justify-center gap-1">
-                            <span
+                          {/* Plot Area (height 168px: top 28px headroom + 140px max bar) */}
+                          <div className="h-[168px] w-full flex flex-col items-center justify-end">
+                            <span className="text-[11px] font-extrabold tabular-nums text-slate-900 dark:text-slate-100 leading-none mb-1.5">
+                              {valueLabel}
+                            </span>
+                            <div
                               className={cn(
-                                "px-1.5 py-0.5 rounded-md border text-[10px] font-extrabold leading-none shrink-0",
-                                rankBadgeClass
+                                "w-12 sm:w-14 rounded-t-xl transition-all duration-500 ease-out relative flex items-end justify-center pb-1.5 shadow-xs group-hover:brightness-110",
+                                isSelected &&
+                                  "ring-2 ring-offset-2 ring-[#5B8267] dark:ring-offset-slate-900"
                               )}
-                            >
-                              #{rank}
-                            </span>
-                            <span
-                              className="w-4 h-4 rounded-full text-white text-[8.5px] font-bold flex items-center justify-center shrink-0"
-                              style={{ backgroundColor: item.roleColor }}
-                            >
-                              {getInitials(item.name)}
-                            </span>
-                            <span className="text-[11px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                              {item.name}
-                              {item.isMine && (
-                                <span className="text-[#5B8267] dark:text-[#78A885] ml-0.5">
-                                  (Bạn)
-                                </span>
-                              )}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center justify-center gap-1 flex-wrap">
-                            <span
-                              className="px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold border truncate max-w-full"
                               style={{
-                                backgroundColor: `${item.roleColor}16`,
-                                borderColor: `${item.roleColor}35`,
-                                color: item.roleColor,
+                                height: `${barHeightPx}px`,
+                                backgroundColor: item.roleColor,
+                                opacity: pct > 0 ? 1 : 0.35,
                               }}
                             >
-                              {item.roleName}
-                            </span>
-                            {isSelected && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#5B8267] text-white">
-                                <Sparkles className="w-2.5 h-2.5" />
-                                <span>Lọc</span>
+                              {barHeightPx >= 28 && (
+                                <span className="text-[10px] font-bold text-white/95 drop-shadow-xs tabular-nums">
+                                  {isAllDialogueCompleted && item.score != null
+                                    ? `${item.score}%`
+                                    : `${pct}%`}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* X-Axis Member Label Card */}
+                          <div
+                            className={cn(
+                              "mt-2 w-full rounded-xl px-2 py-1.5 border text-center transition-all space-y-1",
+                              isSelected
+                                ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 shadow-xs"
+                                : "border-transparent hover:border-slate-200 dark:hover:border-slate-800 hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                            )}
+                          >
+                            <div className="flex items-center justify-center gap-1">
+                              <span
+                                className={cn(
+                                  "px-1.5 py-0.5 rounded-md border text-[10px] font-extrabold leading-none shrink-0",
+                                  rankBadgeClass
+                                )}
+                              >
+                                #{rank}
                               </span>
+                              <span
+                                className="w-4 h-4 rounded-full text-white text-[8.5px] font-bold flex items-center justify-center shrink-0"
+                                style={{ backgroundColor: item.roleColor }}
+                              >
+                                {getInitials(item.name)}
+                              </span>
+                              <span className="text-[11px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {item.name}
+                                {item.isMine && (
+                                  <span className="text-[#5B8267] dark:text-[#78A885] ml-0.5">
+                                    (Bạn)
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-center gap-1 flex-wrap">
+                              <span
+                                className="px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold border truncate max-w-full"
+                                style={{
+                                  backgroundColor: `${item.roleColor}16`,
+                                  borderColor: `${item.roleColor}35`,
+                                  color: item.roleColor,
+                                }}
+                              >
+                                {item.roleName}
+                              </span>
+                              {isSelected && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#5B8267] text-white">
+                                  <Sparkles className="w-2.5 h-2.5" />
+                                  <span>Lọc</span>
+                                </span>
+                              )}
+                            </div>
+
+                            {item.skipStats.totalLines > 0 && item.skipStats.skippedLines > 0 && (
+                              <div className="flex items-center justify-center gap-1 flex-wrap pt-0.5">
+                                <span
+                                  className={cn(
+                                    "px-1.5 py-0.2 rounded-full text-[9.5px] font-semibold border tabular-nums",
+                                    item.skipStats.isOverSkipLimit
+                                      ? "bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                                      : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                                  )}
+                                  title={`Đã bỏ qua ${item.skipStats.skippedLines}/${item.skipStats.totalLines} câu (${item.skipStats.skipPercent}%)`}
+                                >
+                                  Skip {item.skipStats.skippedLines}/{item.skipStats.totalLines} ({item.skipStats.skipPercent}%)
+                                </span>
+                                {item.skipStats.isAttemptCancelled && (
+                                  <span className="px-1.5 py-0.2 rounded-full text-[9.5px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+                                    Đã huỷ lượt
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </div>
-                        </div>
-                      </button>
+                        </button>
+
+                        {item.skipStats.canHostCancelAttempt && onHostCancelMemberAttempt && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCancelTarget({
+                                member: item.member,
+                                skipStats: item.skipStats,
+                              })
+                            }
+                            className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition-colors cursor-pointer"
+                            title={`Thành viên đã bỏ qua ${item.skipStats.skippedLines}/${item.skipStats.totalLines} câu (≥ 50%). Bấm để huỷ lượt.`}
+                          >
+                            <Ban className="w-2.5 h-2.5" />
+                            <span>Huỷ lượt</span>
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -433,6 +522,25 @@ export function RoomRankingChart({
           </div>
         )}
       </div>
+
+      <HostCancelAttemptModal
+        member={cancelTarget?.member || null}
+        skipStats={cancelTarget?.skipStats || null}
+        isLoading={isCancellingTarget}
+        onClose={() => {
+          if (!isCancellingTarget) setCancelTarget(null);
+        }}
+        onConfirm={async () => {
+          if (!cancelTarget || !onHostCancelMemberAttempt) return;
+          try {
+            setIsCancellingTarget(true);
+            await onHostCancelMemberAttempt(cancelTarget.member);
+            setCancelTarget(null);
+          } finally {
+            setIsCancellingTarget(false);
+          }
+        }}
+      />
     </div>
   );
 }

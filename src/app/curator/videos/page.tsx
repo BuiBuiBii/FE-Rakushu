@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -36,9 +36,12 @@ import {
   IngestionRequest,
   IngestionRequestStatus,
 } from "@/types/curator-requests";
-import { mapLearnerVideoToIngestionRequest } from "@/services/curator-requests-mapper";
+import {
+  extractValidVideoTimestamp,
+  mapLearnerVideoToIngestionRequest,
+} from "@/services/curator-requests-mapper";
 import { markVideoSoftDeleted } from "@/services/video-management-data";
-import { videoApi } from "@/api";
+import { processingJobLogApi, videoApi } from "@/api";
 import { curatorAnalyticsApi, CuratorVideosSummaryCountsDto } from "@/api/curator-analytics.api";
 import {
   LearnerVideoItem,
@@ -56,6 +59,39 @@ function getInitials(name: string) {
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   }
   return name.slice(0, 2).toUpperCase();
+}
+
+function formatUploadDateTime(rawDate?: string): { label: string; title: string } {
+  if (!rawDate) {
+    return {
+      label: "Chưa rõ ngày đăng",
+      title: "Chưa có dữ liệu ngày đăng từ máy chủ",
+    };
+  }
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime()) || parsed.getFullYear() < 2000) {
+    return {
+      label: "Chưa rõ ngày đăng",
+      title: "Chưa có dữ liệu ngày đăng từ máy chủ",
+    };
+  }
+  return {
+    label: parsed.toLocaleString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    title: `Đăng lúc ${parsed.toLocaleString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })}`,
+  };
 }
 
 // ─── KPI Card Primitive ───────────────────────────────────────────────────────
@@ -141,14 +177,6 @@ export default function CuratorVideosPage() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
-
-  // Quick Video Preview Modal
-  const [previewVideo, setPreviewVideo] = useState<{
-    title: string;
-    videoUrl: string;
-    uploaderName: string;
-    category?: string;
-  } | null>(null);
 
   const router = useRouter();
 
@@ -365,9 +393,12 @@ export default function CuratorVideosPage() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
+  const latestFetchIdRef = useRef<number>(0);
+
   // Fetch data from GET /api/videos
   const fetchRequests = useCallback(
     async (page: number = 1, showRefresh: boolean = false) => {
+      const fetchId = ++latestFetchIdRef.current;
       if (showRefresh) {
         setIsRefreshing(true);
       } else {
@@ -386,6 +417,7 @@ export default function CuratorVideosPage() {
         }
 
         const data = await videoApi.getAllVideos(params);
+        if (fetchId !== latestFetchIdRef.current) return;
 
         if (data && Array.isArray(data.items)) {
           if (data.items.length > 0) {
@@ -393,6 +425,66 @@ export default function CuratorVideosPage() {
               mapLearnerVideoToIngestionRequest(item)
             );
             setRequests(mapped);
+
+            // Nếu GET /api/videos chưa trả về createdAt, lấy ngày tạo thật từ chi tiết video hoặc processing log
+            const missingDateIds = mapped.filter((r) => !r.createdAt).map((r) => r.id);
+            if (missingDateIds.length > 0) {
+              void Promise.allSettled(
+                missingDateIds.map(async (videoId) => {
+                  try {
+                    const detailRes: any = await videoApi.getVideoById(videoId);
+                    const detail = detailRes?.data || detailRes;
+                    const detailTs = extractValidVideoTimestamp(
+                      detail?.createdAt,
+                      detail?.uploadedAt,
+                      detail?.createdDate,
+                      detail?.createdTime,
+                      detail?.createdOn,
+                      detail?.submittedAt,
+                      detail?.publishedAt,
+                      detail?.created_at,
+                      detail?.updatedAt
+                    );
+                    if (detailTs) return { videoId, createdAt: detailTs };
+                  } catch {
+                    // Thử fallback sang processing job log nếu chi tiết video không có timestamp
+                  }
+
+                  try {
+                    const logs = await processingJobLogApi.getProcessingJobLogs({
+                      targetId: videoId,
+                      targetType: "Video",
+                    });
+                    const earliestLogTs = logs
+                      .map((l) => extractValidVideoTimestamp(l.startAt, l.endAt))
+                      .filter(Boolean)
+                      .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0];
+                    if (earliestLogTs) return { videoId, createdAt: earliestLogTs };
+                  } catch {
+                    // Bỏ qua nếu không lấy được log
+                  }
+
+                  return null;
+                })
+              ).then((results) => {
+                if (fetchId !== latestFetchIdRef.current) return;
+                const resolvedDates = new Map<string, string>();
+                for (const result of results) {
+                  if (result.status === "fulfilled" && result.value?.createdAt) {
+                    resolvedDates.set(result.value.videoId, result.value.createdAt);
+                  }
+                }
+                if (resolvedDates.size === 0) return;
+                setRequests((prev) =>
+                  prev.map((req) => {
+                    const realCreatedAt = resolvedDates.get(req.id);
+                    return realCreatedAt && !req.createdAt
+                      ? { ...req, createdAt: realCreatedAt }
+                      : req;
+                  })
+                );
+              });
+            }
           } else {
             setRequests([]);
           }
@@ -935,6 +1027,7 @@ export default function CuratorVideosPage() {
 
                     const isPrePendingLocked =
                       req.status === "importing" || req.status === "moderating";
+                    const uploadDateInfo = formatUploadDateTime(req.createdAt);
 
                     return (
                       <tr
@@ -948,51 +1041,49 @@ export default function CuratorVideosPage() {
                         {/* Mã & Video nạp */}
                         <td className="py-3.5 pl-5 pr-3 align-middle">
                           <div className="flex items-center gap-3">
-                            {/* Thumbnail preview button */}
-                            <div
-                              onClick={
-                                isPrePendingLocked
-                                  ? undefined
-                                  : () =>
-                                      setPreviewVideo({
-                                        title: firstVideo?.title || req.title,
-                                        videoUrl: firstVideo?.videoUrl || "",
-                                        uploaderName: req.isCuratorUpload ? "" : req.learner.learnerName,
-                                        category: firstVideo?.category,
-                                      })
-                              }
-                              className={`relative w-16 h-10 rounded-md overflow-hidden bg-slate-900 shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs ${
-                                isPrePendingLocked ? "cursor-not-allowed" : "group cursor-pointer"
-                              }`}
-                              title={
-                                isPrePendingLocked
-                                  ? "Video đang nhập hoặc kiểm duyệt nội dung, tạm thời không thể xem"
-                                  : "Bấm để phát video xem nhanh"
-                              }
-                            >
-                              <img
-                                src={
-                                  firstVideo?.thumbnailUrl ||
-                                  "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop"
-                                }
-                                alt={req.title}
-                                className={`w-full h-full object-cover transition-transform duration-300 ${
-                                  isPrePendingLocked ? "opacity-60" : "group-hover:scale-105"
-                                }`}
-                              />
-                              {isPrePendingLocked ? (
+                            {/* Thumbnail direct detail link */}
+                            {isPrePendingLocked ? (
+                              <div
+                                className="relative w-16 h-10 rounded-md overflow-hidden bg-slate-900 shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs cursor-not-allowed"
+                                title="Video đang nhập hoặc kiểm duyệt nội dung, tạm thời không thể xem"
+                              >
+                                <img
+                                  src={
+                                    firstVideo?.thumbnailUrl ||
+                                    "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop"
+                                  }
+                                  alt={req.title}
+                                  className="w-full h-full object-cover opacity-60"
+                                />
                                 <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
                                   <Lock className="w-3.5 h-3.5 text-white/90" />
                                 </div>
-                              ) : (
+                                <span className="absolute bottom-0.5 right-0.5 px-1 py-0.2 rounded text-[8px] font-mono font-bold bg-black/80 text-white backdrop-blur-2xs">
+                                  {totalMinutes}m
+                                </span>
+                              </div>
+                            ) : (
+                              <Link
+                                href={`/curator/videos/${req.id}`}
+                                className="relative w-16 h-10 rounded-md overflow-hidden bg-slate-900 shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs group cursor-pointer block"
+                                title="Vào xem thông tin chi tiết video"
+                              >
+                                <img
+                                  src={
+                                    firstVideo?.thumbnailUrl ||
+                                    "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop"
+                                  }
+                                  alt={req.title}
+                                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                />
                                 <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                                   <Play className="w-3.5 h-3.5 text-white fill-white ml-0.5" />
                                 </div>
-                              )}
-                              <span className="absolute bottom-0.5 right-0.5 px-1 py-0.2 rounded text-[8px] font-mono font-bold bg-black/80 text-white backdrop-blur-2xs">
-                                {totalMinutes}m
-                              </span>
-                            </div>
+                                <span className="absolute bottom-0.5 right-0.5 px-1 py-0.2 rounded text-[8px] font-mono font-bold bg-black/80 text-white backdrop-blur-2xs">
+                                  {totalMinutes}m
+                                </span>
+                              </Link>
+                            )}
 
                             <div className="min-w-0 space-y-0.5">
                               {isPrePendingLocked ? (
@@ -1011,8 +1102,11 @@ export default function CuratorVideosPage() {
                                   {req.title}
                                 </Link>
                               )}
-                              <span className="text-[10px] text-slate-400 block font-mono">
-                                {req.createdAt ? new Date(req.createdAt).toLocaleDateString("vi-VN") : "Gần đây"}
+                              <span
+                                className="text-[10px] text-slate-400 block font-mono"
+                                title={uploadDateInfo.title}
+                              >
+                                {uploadDateInfo.label}
                               </span>
                             </div>
                           </div>
@@ -1038,17 +1132,18 @@ export default function CuratorVideosPage() {
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs truncate max-w-[110px] block leading-tight">
+                                <span
+                                  className={`font-semibold text-slate-800 dark:text-slate-200 text-xs truncate block leading-tight ${
+                                    req.isCuratorUpload ? "max-w-[110px]" : "max-w-[140px]"
+                                  }`}
+                                >
                                   {req.learner.learnerName}
                                 </span>
-                                <span
-                                  className={`text-[9px] font-semibold px-1.5 py-0.2 rounded-full shrink-0 border ${req.isCuratorUpload
-                                    ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
-                                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                                    }`}
-                                >
-                                  {req.isCuratorUpload ? "Curator" : req.learner.packageTier}
-                                </span>
+                                {req.isCuratorUpload && (
+                                  <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded-full shrink-0 border bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30">
+                                    Curator
+                                  </span>
+                                )}
                               </div>
                               <span className="text-[10px] text-slate-400 block font-mono truncate max-w-[140px] mt-0.5">
                                 {req.learner.learnerEmail}
@@ -1264,6 +1359,7 @@ export default function CuratorVideosPage() {
 
                 const isPrePendingLocked =
                   req.status === "importing" || req.status === "moderating";
+                const uploadDateInfo = formatUploadDateTime(req.createdAt);
 
                 return (
                   <div
@@ -1276,66 +1372,73 @@ export default function CuratorVideosPage() {
                   >
                     <div className="space-y-3">
                       {/* Thumbnail with overlay badges */}
-                      <div
-                        onClick={
-                          isPrePendingLocked
-                            ? undefined
-                            : () =>
-                                setPreviewVideo({
-                                  title: firstVideo?.title || req.title,
-                                  videoUrl: firstVideo?.videoUrl || "",
-                                  uploaderName: req.isCuratorUpload ? "" : req.learner.learnerName,
-                                  category: firstVideo?.category,
-                                })
-                        }
-                        className={`relative w-full aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-slate-700 shrink-0 ${
-                          isPrePendingLocked ? "cursor-not-allowed" : "group cursor-pointer"
-                        }`}
-                        title={
-                          isPrePendingLocked
-                            ? "Video đang nhập hoặc kiểm duyệt nội dung, tạm thời không thể xem"
-                            : "Bấm để phát xem nhanh"
-                        }
-                      >
-                        <img
-                          src={
-                            firstVideo?.thumbnailUrl ||
-                            "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop"
-                          }
-                          alt={req.title}
-                          className={`w-full h-full object-cover transition-transform duration-300 ${
-                            isPrePendingLocked ? "opacity-60" : "group-hover:scale-105"
-                          }`}
-                        />
-                        {isPrePendingLocked ? (
+                      {isPrePendingLocked ? (
+                        <div
+                          className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-slate-700 shrink-0 cursor-not-allowed"
+                          title="Video đang nhập hoặc kiểm duyệt nội dung, tạm thời không thể xem"
+                        >
+                          <img
+                            src={
+                              firstVideo?.thumbnailUrl ||
+                              "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop"
+                            }
+                            alt={req.title}
+                            className="w-full h-full object-cover opacity-60"
+                          />
                           <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
                             <div className="w-10 h-10 rounded-full bg-slate-900/80 text-white flex items-center justify-center border border-white/15 shadow-lg">
                               <Lock className="w-4 h-4" />
                             </div>
                           </div>
-                        ) : (
+
+                          {/* Top Left: Category */}
+                          <div className="absolute top-2 left-2 flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-black/70 text-white backdrop-blur-xs border border-white/10">
+                              {firstVideo?.category || "Tuyển chọn"}
+                            </span>
+                          </div>
+
+                          {/* Bottom Right: Duration */}
+                          <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-black/85 text-white backdrop-blur-xs">
+                            {totalMinutes}m
+                          </span>
+                        </div>
+                      ) : (
+                        <Link
+                          href={`/curator/videos/${req.id}`}
+                          className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-slate-700 shrink-0 group cursor-pointer block"
+                          title="Vào xem thông tin chi tiết video"
+                        >
+                          <img
+                            src={
+                              firstVideo?.thumbnailUrl ||
+                              "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop"
+                            }
+                            alt={req.title}
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
                           <div className="absolute inset-0 bg-black/35 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                             <div className="w-10 h-10 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-lg transform group-hover:scale-110 transition-transform">
                               <Play className="w-4 h-4 fill-white ml-0.5" />
                             </div>
                           </div>
-                        )}
 
-                        {/* Top Left: Category */}
-                        <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-black/70 text-white backdrop-blur-xs border border-white/10">
-                            {firstVideo?.category || "Tuyển chọn"}
+                          {/* Top Left: Category */}
+                          <div className="absolute top-2 left-2 flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-black/70 text-white backdrop-blur-xs border border-white/10">
+                              {firstVideo?.category || "Tuyển chọn"}
+                            </span>
+                          </div>
+
+                          {/* Bottom Right: Duration */}
+                          <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-black/85 text-white backdrop-blur-xs">
+                            {totalMinutes}m
                           </span>
-                        </div>
+                        </Link>
+                      )}
 
-                        {/* Bottom Right: Duration */}
-                        <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-black/85 text-white backdrop-blur-xs">
-                          {totalMinutes}m
-                        </span>
-                      </div>
-
-                      {/* Header Title */}
-                      <div>
+                      {/* Header Title & Upload Date */}
+                      <div className="space-y-1">
                         {isPrePendingLocked ? (
                           <span
                             className="font-bold text-sm text-slate-400 dark:text-slate-500 cursor-not-allowed line-clamp-2 block"
@@ -1352,6 +1455,12 @@ export default function CuratorVideosPage() {
                             {req.title}
                           </Link>
                         )}
+                        <span
+                          className="text-[10px] text-slate-400 block font-mono"
+                          title={uploadDateInfo.title}
+                        >
+                          {uploadDateInfo.label}
+                        </span>
                       </div>
 
                       {/* Uploader & Status Info */}
@@ -1579,78 +1688,6 @@ export default function CuratorVideosPage() {
             </div>
           </div>
         </>
-      )}
-
-      {/* ── Quick Video Preview Modal ── */}
-      {previewVideo && (
-        <div className="fixed inset-0 z-60 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-            {/* Modal Header */}
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Xem nhanh video ({previewVideo.category || "Tuyển chọn"})
-                </span>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-white truncate">
-                  {previewVideo.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewVideo(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Video Player Box */}
-            <div className="relative aspect-video bg-black flex items-center justify-center">
-              {previewVideo.videoUrl.includes("youtube.com") ||
-                previewVideo.videoUrl.includes("youtu.be") ? (
-                <iframe
-                  src={previewVideo.videoUrl}
-                  title={previewVideo.title}
-                  className="w-full h-full border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              ) : (
-                <video
-                  src={
-                    previewVideo.videoUrl ||
-                    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
-                  }
-                  controls
-                  autoPlay
-                  className="w-full h-full object-contain"
-                />
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] flex items-center justify-between gap-3">
-              {previewVideo.uploaderName && !/curator|biên tập|tuyển chọn|admin/i.test(previewVideo.uploaderName) ? (
-                <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Người nạp: <strong>{previewVideo.uploaderName}</strong></span>
-                </span>
-              ) : (
-                <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
-                  <span>Nội dung Tuyển chọn (Curated)</span>
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setPreviewVideo(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
       )}
     </div>
   );

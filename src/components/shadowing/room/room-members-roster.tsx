@@ -14,6 +14,7 @@ import {
   ArrowLeftRight,
   CheckCircle2,
   Loader2,
+  Ban,
 } from "lucide-react";
 import {
   ShadowingSessionMemberDto,
@@ -21,9 +22,16 @@ import {
   ShadowingSessionOverviewDto,
   SessionProgressLineDto,
 } from "@/types/shadowing-session";
+import { AttemptSummaryDto } from "@/types/shadowing-attempt";
 import { ShadowingRoleLineDto } from "@/types/shadowing";
 import { TranscriptSegmentLearningDto } from "@/types/video";
-import { getRoleColor, isSameId } from "./room-utils";
+import {
+  MemberSkipTrackingInfo,
+  computeMemberSkipTracking,
+  getRoleColor,
+  isSameId,
+} from "./room-utils";
+import { HostCancelAttemptModal } from "./host-cancel-attempt-modal";
 
 interface RoomMembersRosterProps {
   members: ShadowingSessionMemberDto[];
@@ -42,6 +50,8 @@ interface RoomMembersRosterProps {
   onSelectRole: (memberId: string, roleId: string) => Promise<void>;
   onSwapRoles?: (firstMemberId: string, secondMemberId: string) => Promise<void>;
   onKickMember: (memberId: string) => Promise<void>;
+  allAttempts?: AttemptSummaryDto[];
+  onHostCancelMemberAttempt?: (member: ShadowingSessionMemberDto) => Promise<void>;
 }
 
 interface RoleSelectDropdownProps {
@@ -365,6 +375,8 @@ export function RoomMembersRoster({
   onSelectRole,
   onSwapRoles,
   onKickMember,
+  allAttempts = [],
+  onHostCancelMemberAttempt,
 }: RoomMembersRosterProps) {
   const [isSwapOpen, setIsSwapOpen] = useState(false);
   const [firstMemberId, setFirstMemberId] = useState("");
@@ -373,6 +385,11 @@ export function RoomMembersRoster({
   const [confirmKickMember, setConfirmKickMember] =
     useState<ShadowingSessionMemberDto | null>(null);
   const [isKicking, setIsKicking] = useState(false);
+  const [cancelAttemptTarget, setCancelAttemptTarget] = useState<{
+    member: ShadowingSessionMemberDto;
+    skipStats: MemberSkipTrackingInfo;
+  } | null>(null);
+  const [isCancellingMemberAttempt, setIsCancellingMemberAttempt] = useState(false);
 
   useEffect(() => {
     if (!confirmKickMember) return;
@@ -743,14 +760,16 @@ export function RoomMembersRoster({
           const isCurrentUser = isSameId(member.user?.id, currentUserId);
           const isTurn = Boolean(currentRoleId && isSameId(roleId, currentRoleId));
 
-          // Lines owned by this member's role
-          const myLines = roleLines.filter((l) =>
-            isSameId(l.shadowingRoleId, roleId)
-          );
-          const myDoneCount = myLines.filter((l) => {
-            const state = progressMap.get(l.id)?.state;
-            return state && state !== "Pending";
-          }).length;
+          const skipStats = computeMemberSkipTracking({
+            member,
+            roleLines,
+            progressMap,
+            attempts: allAttempts,
+            isHost,
+            isCurrentUser,
+            sessionStatus,
+          });
+          const myDoneCount = skipStats.doneLines;
           const isImmediateNext = Boolean(
             !isTurn &&
             immediateNextLine &&
@@ -847,12 +866,29 @@ export function RoomMembersRoster({
                       >
                         {role?.speakerName || "Chưa chọn vai"}
                       </span>
-                      {!isScheduled && myLines.length > 0 && (
+                      {!isScheduled && skipStats.totalLines > 0 && (
                         <>
                           <span>•</span>
                           <span>
-                            {myDoneCount}/{myLines.length} câu
+                            {myDoneCount}/{skipStats.totalLines} câu
                           </span>
+                          {skipStats.skippedLines > 0 && (
+                            <span
+                              className={`px-1.5 py-0.2 rounded-full text-[10px] font-semibold border ${
+                                skipStats.isOverSkipLimit
+                                  ? "bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                                  : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                              }`}
+                              title={`Đã bỏ qua ${skipStats.skippedLines}/${skipStats.totalLines} câu (Ngưỡng huỷ lượt của Host: ≥ ${skipStats.thresholdCount} câu)`}
+                            >
+                              Bỏ qua {skipStats.skippedLines}/{skipStats.totalLines} ({skipStats.skipPercent}%)
+                            </span>
+                          )}
+                          {skipStats.isAttemptCancelled && (
+                            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+                              Đã huỷ lượt
+                            </span>
+                          )}
                         </>
                       )}
                     </div>
@@ -896,6 +932,23 @@ export function RoomMembersRoster({
                   isCurrentUser={isCurrentUser}
                   onSelect={(nextRoleId) => onSelectRole(member.id, nextRoleId)}
                 />
+              )}
+
+              {/* Host Cancel Member Attempt when skipped >= 50% */}
+              {skipStats.canHostCancelAttempt && onHostCancelMemberAttempt && (
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-rose-500/20">
+                  <span className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">
+                    Đạt ngưỡng bỏ qua ≥ 50% ({skipStats.skippedLines}/{skipStats.totalLines})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCancelAttemptTarget({ member, skipStats })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition-colors cursor-pointer"
+                  >
+                    <Ban className="w-3 h-3" />
+                    <span>Huỷ lượt</span>
+                  </button>
+                </div>
               )}
 
               {/* Kick button */}
@@ -991,6 +1044,25 @@ export function RoomMembersRoster({
           </div>,
           document.body
         )}
+
+      <HostCancelAttemptModal
+        member={cancelAttemptTarget?.member || null}
+        skipStats={cancelAttemptTarget?.skipStats || null}
+        isLoading={isCancellingMemberAttempt}
+        onClose={() => {
+          if (!isCancellingMemberAttempt) setCancelAttemptTarget(null);
+        }}
+        onConfirm={async () => {
+          if (!cancelAttemptTarget || !onHostCancelMemberAttempt) return;
+          try {
+            setIsCancellingMemberAttempt(true);
+            await onHostCancelMemberAttempt(cancelAttemptTarget.member);
+            setCancelAttemptTarget(null);
+          } finally {
+            setIsCancellingMemberAttempt(false);
+          }
+        }}
+      />
     </div>
   );
 }

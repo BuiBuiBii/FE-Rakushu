@@ -3,9 +3,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
+  AudioLines,
   Bot,
   Video,
-  Mic,
   RotateCw,
   ChevronRight,
   X,
@@ -347,22 +347,43 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
     });
   }, [subscriptions, subFilter]);
 
+  // Chuẩn hóa tên tính năng hiển thị cho đồng bộ (Tạo tài liệu shadowing -> Tạo học liệu, Luyện tập shadowing -> Luyện nói)
+  const formatFeatureDisplayName = (rawNameOrCode: string): string => {
+    const raw = rawNameOrCode || "Tính năng";
+    const s = raw.toUpperCase();
+    if (s.includes("MATERIAL") || s.includes("TẠO TÀI LIỆU") || s.includes("HỌC LIỆU")) {
+      return raw
+        .replace(/tài liệu\s+shadowing/gi, "học liệu")
+        .replace(/shadowing/gi, "học liệu");
+    }
+    if (s.includes("SHADOWING") || s.includes("PRONUNCIATION") || s.includes("TALK") || s.includes("LUYỆN TẬP")) {
+      return raw
+        .replace(/luyện\s*tập\s+shadowing/gi, "Luyện nói")
+        .replace(/shadowing/gi, "Luyện nói");
+    }
+    return raw;
+  };
+
   // Helper render icon tính năng theo loại
   const renderFeatureIcon = (nameOrCode: string, color: string) => {
     const s = (nameOrCode || "").toUpperCase();
     if (s.includes("VIDEO")) {
       return <Video className="w-4 h-4 shrink-0" style={{ color }} />;
     }
-    if (s.includes("QUIZ")) {
+    if (s.includes("QUIZ") || s.includes("KIỂM TRA")) {
       return <Sparkles className="w-4 h-4 shrink-0" style={{ color }} />;
+    }
+    if (s.includes("MATERIAL") || s.includes("TẠO TÀI LIỆU") || s.includes("HỌC LIỆU")) {
+      return <FileText className="w-4 h-4 shrink-0" style={{ color }} />;
     }
     if (
       s.includes("CHARACTER") ||
       s.includes("SHADOWING") ||
       s.includes("PRONUNCIATION") ||
-      s.includes("TALK")
+      s.includes("TALK") ||
+      s.includes("LUYỆN NÓI")
     ) {
-      return <Mic className="w-4 h-4 shrink-0" style={{ color }} />;
+      return <AudioLines className="w-4 h-4 shrink-0" style={{ color }} />;
     }
     return <Bot className="w-4 h-4 shrink-0" style={{ color }} />;
   };
@@ -371,15 +392,19 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
   const getFeatureColor = (nameOrCode: string, index: number) => {
     const s = (nameOrCode || "").toUpperCase();
     if (s.includes("VIDEO")) return "#E8A33D";
-    if (s.includes("QUIZ")) return "#2E90D9";
+    if (s.includes("QUIZ") || s.includes("KIỂM TRA")) return "#2E90D9";
     if (s.includes("CHAT") || s.includes("AI")) return "#5B8267";
+    if (s.includes("MATERIAL") || s.includes("TẠO TÀI LIỆU") || s.includes("HỌC LIỆU")) {
+      return "#8E44AD";
+    }
     if (
       s.includes("CHARACTER") ||
       s.includes("SHADOWING") ||
       s.includes("PRONUNCIATION") ||
-      s.includes("TALK")
+      s.includes("TALK") ||
+      s.includes("LUYỆN NÓI")
     ) {
-      return "#8E44AD";
+      return "#10B981";
     }
     return BRAND_COLORS[index % BRAND_COLORS.length];
   };
@@ -980,8 +1005,9 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
                         <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                           {group.items.map((item, idx) => {
-                            const featName = item.feature?.name || item.feature?.code || "Tính năng";
-                            const color = getFeatureColor(featName, idx);
+                            const rawFeatName = item.feature?.name || item.feature?.code || "Tính năng";
+                            const featName = formatFeatureDisplayName(rawFeatName);
+                            const color = getFeatureColor(rawFeatName, idx);
                             const maxVal = item.maxValue || 0;
                             const usedVal = item.usedValue || 0;
                             const remaining = Math.max(0, maxVal - usedVal);
@@ -1070,8 +1096,9 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
                     <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       {currentDayGroup.items.map((item, idx) => {
-                        const featName = item.feature?.name || item.feature?.code || "Tính năng";
-                        const color = getFeatureColor(featName, idx);
+                        const rawFeatName = item.feature?.name || item.feature?.code || "Tính năng";
+                        const featName = formatFeatureDisplayName(rawFeatName);
+                        const color = getFeatureColor(rawFeatName, idx);
                         const maxVal = item.maxValue || 0;
                         const usedVal = item.usedValue || 0;
                         const remaining = Math.max(0, maxVal - usedVal);

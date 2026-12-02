@@ -32,6 +32,7 @@ import {
   AttemptDetailDto,
   AttemptWithAssessmentsDto,
   AssessmentDetailDto,
+  AssessmentWithDetailsDto,
 } from "@/types/shadowing-attempt";
 import { formatDateTime, isSameId, normalizeState } from "./room-utils";
 
@@ -237,10 +238,81 @@ export function getScoreBadgeStyle(score?: number | null): React.CSSProperties {
   };
 }
 
+export function isCuratorAssessmentType(type?: string | null): boolean {
+  if (!type) return false;
+  const norm = type.toLowerCase().trim();
+  return norm === "curatorreevaluation" || norm.includes("curator");
+}
+
 export function getAssessmentTypeLabel(type?: string | null): string {
-  if (type === "Automated") return "Đánh giá AI tự động";
-  if (type === "CuratorReevaluation") return "Giảng viên đánh giá lại";
+  if (type === "Automated") return "Đánh giá ban đầu";
+  if (isCuratorAssessmentType(type)) return "Curator đánh giá lại";
   return type || "Đánh giá";
+}
+
+function getCreatedAtMs(createdAt?: string | null): number {
+  if (!createdAt) return 0;
+  const t = Date.parse(createdAt);
+  return Number.isNaN(t) ? 0 : t;
+}
+
+/**
+ * Sắp xếp danh sách đánh giá theo thứ tự ưu tiên:
+ * 1. Đánh giá của Curator (CuratorReevaluation) lên trước (ưu tiên mới nhất)
+ * 2. Đánh giá tự động của AI (Automated) phía sau để đối chiếu trước/sau chấm
+ */
+export function sortAssessmentsCuratorFirst(
+  assessments?: AssessmentWithDetailsDto[] | null
+): AssessmentWithDetailsDto[] {
+  if (!assessments || assessments.length === 0) return [];
+  return [...assessments].sort((a, b) => {
+    const aCur = isCuratorAssessmentType(a.type) ? 1 : 0;
+    const bCur = isCuratorAssessmentType(b.type) ? 1 : 0;
+    if (bCur !== aCur) return bCur - aCur;
+    const ta = getCreatedAtMs(a.createdAt);
+    const tb = getCreatedAtMs(b.createdAt);
+    if (tb !== ta) return tb - ta;
+    return 0;
+  });
+}
+
+/** Chọn bản đánh giá chính thức (luôn ưu tiên Curator trước AI tự động) */
+export function selectPrimaryAssessment(
+  assessments?: AssessmentWithDetailsDto[] | null
+): AssessmentWithDetailsDto | null {
+  return sortAssessmentsCuratorFirst(assessments)[0] ?? null;
+}
+
+export interface LineAssessmentEntry {
+  ad: AssessmentDetailDto;
+  type?: string | null;
+  createdAt?: string | null;
+  isCurator: boolean;
+}
+
+/**
+ * Trả về danh sách chi tiết đánh giá của một attemptDetail theo thứ tự ưu tiên Curator -> AI.
+ */
+export function resolveLineAssessmentEntries(
+  assessments?: AssessmentWithDetailsDto[] | null,
+  attemptDetailId?: string | null
+): LineAssessmentEntry[] {
+  if (!assessments?.length || !attemptDetailId) return [];
+  const sortedAsms = sortAssessmentsCuratorFirst(assessments);
+  const entries: LineAssessmentEntry[] = [];
+  sortedAsms.forEach((asm) => {
+    (asm.details || []).forEach((ad) => {
+      if (isSameId(ad.attemptDetailId, attemptDetailId)) {
+        entries.push({
+          ad,
+          type: asm.type,
+          createdAt: asm.createdAt,
+          isCurator: isCuratorAssessmentType(asm.type),
+        });
+      }
+    });
+  });
+  return entries;
 }
 
 export interface AssessmentDisplayScores {
@@ -1502,21 +1574,149 @@ function PitchContourChart({
   );
 }
 
+export type AssessmentPhaseKind =
+  | "after_curator"
+  | "before_ai"
+  | "curator_only"
+  | "ai_only";
+
 export function AssessmentDetailCard({
   ad,
   onHoverTooltip,
+  assessmentPhase,
+  createdAt,
+  previousTotalScore,
+  entries,
+  activeEntryIndex = 0,
+  onSelectEntryIndex,
 }: {
   ad: AssessmentDetailDto;
   onHoverTooltip?: (tip: TooltipState | null) => void;
+  assessmentPhase?: AssessmentPhaseKind;
+  createdAt?: string | null;
+  previousTotalScore?: number | null;
+  entries?: LineAssessmentEntry[];
+  activeEntryIndex?: number;
+  onSelectEntryIndex?: (idx: number) => void;
 }) {
   const [localTooltip, setLocalTooltip] = useState<TooltipState | null>(null);
   const handleHoverTooltip = onHoverTooltip ?? setLocalTooltip;
   const totalScore = getDetailTotalScore(ad);
   const { metrics } = useMemo(() => extractAssessmentMetricPoints(ad), [ad]);
 
+  const isCuratorCard =
+    assessmentPhase === "after_curator" || assessmentPhase === "curator_only";
+  const isBeforeCard = assessmentPhase === "before_ai";
+  const hasMultipleEntries = Boolean(entries && entries.length > 1 && onSelectEntryIndex);
+  const curatorScore = useMemo(() => {
+    const cur = entries?.find((e) => e.isCurator);
+    return cur ? getDetailTotalScore(cur.ad) : null;
+  }, [entries]);
+  const beforeScore = useMemo(() => {
+    const prev = entries?.find((e) => !e.isCurator);
+    return prev ? getDetailTotalScore(prev.ad) : previousTotalScore ?? null;
+  }, [entries, previousTotalScore]);
+
+  const displayAfterScore = isCuratorCard ? totalScore : curatorScore;
+  const hasDelta = isNum(displayAfterScore) && isNum(beforeScore);
+  const scoreDelta = hasDelta
+    ? round1((displayAfterScore as number) - (beforeScore as number))
+    : null;
+
   return (
-    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3">
+    <div
+      className={`rounded-xl p-3 space-y-3 transition-all ${
+        isCuratorCard
+          ? "border-2 border-[#5B8267]/60 dark:border-[#78A885]/60 bg-[#5B8267]/[0.05] dark:bg-[#5B8267]/[0.10] shadow-sm ring-1 ring-[#5B8267]/20"
+          : isBeforeCard
+            ? "border border-amber-500/45 dark:border-amber-500/35 bg-amber-500/[0.04] dark:bg-slate-950/40"
+            : "border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30"
+      }`}
+    >
       {!onHoverTooltip && <FloatingTooltipPortal tooltip={localTooltip} />}
+
+      {(assessmentPhase || hasMultipleEntries) && (
+        <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-800/80">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {hasMultipleEntries && entries && onSelectEntryIndex ? (
+              entries.map((entry, idx) => {
+                const isActive = idx === activeEntryIndex;
+                const label = entry.isCurator
+                  ? "Sau chấm · Curator đánh giá (Ưu tiên)"
+                  : "Trước chấm · Đánh giá ban đầu";
+                return (
+                  <button
+                    key={entry.ad.id}
+                    type="button"
+                    onClick={() => onSelectEntryIndex(idx)}
+                    aria-pressed={isActive}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-all cursor-pointer border ${
+                      entry.isCurator
+                        ? isActive
+                          ? "bg-[#5B8267] text-white border-[#5B8267] shadow-2xs"
+                          : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#78A885] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
+                        : isActive
+                          ? "bg-amber-500 text-slate-950 border-amber-500 shadow-2xs"
+                          : "bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20"
+                    }`}
+                  >
+                    {entry.isCurator ? (
+                      <Award className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Sparkles className="w-3 h-3 shrink-0" />
+                    )}
+                    <span>{label}</span>
+                  </button>
+                );
+              })
+            ) : isCuratorCard ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267] text-white shadow-2xs">
+                <Award className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {assessmentPhase === "after_curator"
+                    ? "Sau chấm · Curator đánh giá (Ưu tiên)"
+                    : "Curator đánh giá (Ưu tiên)"}
+                </span>
+              </span>
+            ) : isBeforeCard ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/35">
+                <Sparkles className="w-3 h-3 shrink-0" />
+                <span>Trước chấm · Đánh giá ban đầu</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                <Sparkles className="w-3 h-3 shrink-0 text-[#5B8267]" />
+                <span>Đánh giá ban đầu</span>
+              </span>
+            )}
+
+            {hasDelta && scoreDelta !== null && (
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border tabular-nums ${
+                  scoreDelta > 0
+                    ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                    : scoreDelta < 0
+                      ? "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300/60 dark:border-slate-700"
+                }`}
+              >
+                <span>
+                  Trước {beforeScore} → Sau {displayAfterScore}
+                </span>
+                <span>
+                  ({scoreDelta > 0 ? `+${scoreDelta}` : scoreDelta})
+                </span>
+              </span>
+            )}
+          </div>
+
+          {createdAt && (
+            <span className="text-[10.5px] text-slate-500 dark:text-slate-400 ml-auto shrink-0">
+              {formatDateTime(createdAt)}
+            </span>
+          )}
+        </div>
+      )}
       {/* Circle Graph (Điểm tổng) + Line Graph (Các chỉ số thành phần) */}
       {(isNum(totalScore) || metrics.length > 0) && (
         <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-3 flex flex-col sm:flex-row items-center gap-4">
@@ -1555,6 +1755,55 @@ export function AssessmentDetailCard({
         <PitchContourChart detail={ad} onHoverTooltip={handleHoverTooltip} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Hiển thị 1 thẻ đánh giá tại một thời điểm (luôn ưu tiên Curator ở vị trí đầu tiên),
+ * cho phép chuyển qua lại giữa "Sau chấm · Curator" và "Trước chấm · Đánh giá ban đầu" bằng nút mũi tên hoặc badge trên cùng 1 hàng.
+ */
+function AssessmentDetailSwitcher({
+  entries,
+  onHoverTooltip,
+  resetKey,
+}: {
+  entries: LineAssessmentEntry[];
+  onHoverTooltip: (tip: TooltipState | null) => void;
+  resetKey?: string | null;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [resetKey, entries.length]);
+
+  const safeIndex = activeIndex >= 0 && activeIndex < entries.length ? activeIndex : 0;
+  const activeEntry = entries[safeIndex];
+  if (!activeEntry) return null;
+
+  const hasCurator = entries.some((e) => e.isCurator);
+  const beforeEntry = entries.find((e) => !e.isCurator) || null;
+  const beforeScore = beforeEntry ? getDetailTotalScore(beforeEntry.ad) : null;
+
+  const phase: AssessmentPhaseKind = activeEntry.isCurator
+    ? beforeEntry
+      ? "after_curator"
+      : "curator_only"
+    : hasCurator
+      ? "before_ai"
+      : "ai_only";
+
+  return (
+    <AssessmentDetailCard
+      ad={activeEntry.ad}
+      onHoverTooltip={onHoverTooltip}
+      assessmentPhase={phase}
+      createdAt={activeEntry.createdAt}
+      previousTotalScore={activeEntry.isCurator ? beforeScore : null}
+      entries={entries}
+      activeEntryIndex={safeIndex}
+      onSelectEntryIndex={setActiveIndex}
+    />
   );
 }
 
@@ -1850,25 +2099,24 @@ export function RoomAssessments({
 
   if (!isVisible) return null;
 
+  const assessments = sortAssessmentsCuratorFirst(assessmentData?.assessments);
+  const isAllDetailsSkipped =
+    sortedDetails.length > 0 &&
+    sortedDetails.every((d) => Boolean(d.isSkipped)) &&
+    (assessmentData?.missingLines?.length ?? 0) === 0;
   const attemptStatus =
-    assessmentData?.attempt?.status || (isMine ? myAttempt?.status : undefined);
+    isAllDetailsSkipped && assessments.length === 0
+      ? "Cancelled"
+      : assessmentData?.attempt?.status || (isMine ? myAttempt?.status : undefined);
   const statusBadge = getAttemptStatusBadge(attemptStatus);
-
-  const assessments = assessmentData?.assessments || [];
+  const hasCuratorAssessment = assessments.some((a) => isCuratorAssessmentType(a.type));
+  const beforeAiOverallAsm = assessments.find((a) => !isCuratorAssessmentType(a.type)) || null;
 
   const missingLines = assessmentData?.missingLines || [];
   const activeMemberName = activeMember?.user?.fullName || "Thành viên";
 
-  const getMatchingDetails = (attemptDetailId: string): AssessmentDetailDto[] => {
-    const list: AssessmentDetailDto[] = [];
-    assessments.forEach((asm) => {
-      (asm.details || []).forEach((ad) => {
-        if (isSameId(ad.attemptDetailId, attemptDetailId)) {
-          list.push(ad);
-        }
-      });
-    });
-    return list;
+  const getMatchingEntries = (attemptDetailId: string): LineAssessmentEntry[] => {
+    return resolveLineAssessmentEntries(assessments, attemptDetailId);
   };
 
   return (
@@ -1980,54 +2228,109 @@ export function RoomAssessments({
             <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 px-4 py-3 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
               <Info className="w-4 h-4 text-amber-500 flex-none mt-0.5" />
               <span>
-                {normalizeState(assessmentData.attempt?.status) === "Cancelled"
-                  ? "Lượt luyện tập này đã bị huỷ nên không có kết quả đánh giá AI."
-                  : "Chưa có kết quả đánh giá AI. Nếu AI đang chấm điểm, hãy bấm nút “Tải đánh giá” để cập nhật kết quả mới nhất."}
+                {normalizeState(attemptStatus) === "Cancelled"
+                  ? "Lượt luyện tập này đã bị huỷ nên không có kết quả đánh giá."
+                  : "Chưa có kết quả đánh giá. Hãy bấm nút “Tải đánh giá” để cập nhật kết quả mới nhất."}
               </span>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3">
-              {assessments.map((asm) => (
-                <div
-                  key={asm.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-3.5 sm:p-4 space-y-2.5"
-                >
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      {isNum(asm.overallScore) && (
-                        <div
-                          style={getScoreBadgeStyle(asm.overallScore)}
-                          className="inline-flex items-center gap-2 px-3 py-1 rounded-xl border text-slate-900 dark:text-slate-100"
-                        >
-                          <Award className="w-4 h-4 shrink-0" />
-                          <span className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
-                            Điểm tổng quan
-                          </span>
-                          <span className="text-base font-extrabold leading-none">
-                            {round1(asm.overallScore)}
-                          </span>
-                          <span className="text-[11px] font-medium opacity-75">/ 100</span>
-                        </div>
-                      )}
+              {assessments.map((asm) => {
+                const isCurator = isCuratorAssessmentType(asm.type);
+                const isBeforeAi = !isCurator && hasCuratorAssessment;
+                const prevOverall =
+                  isCurator && beforeAiOverallAsm && isNum(beforeAiOverallAsm.overallScore)
+                    ? round1(beforeAiOverallAsm.overallScore)
+                    : null;
+                const curOverall = isNum(asm.overallScore) ? round1(asm.overallScore) : null;
+                const overallDelta =
+                  prevOverall !== null && curOverall !== null
+                    ? round1(curOverall - prevOverall)
+                    : null;
 
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#78A885]">
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>{getAssessmentTypeLabel(asm.type)}</span>
+                return (
+                  <div
+                    key={asm.id}
+                    className={`rounded-xl p-3.5 sm:p-4 space-y-2.5 transition-all ${
+                      isCurator
+                        ? "border-2 border-[#5B8267]/60 dark:border-[#78A885]/60 bg-[#5B8267]/[0.05] dark:bg-[#5B8267]/[0.10] shadow-sm ring-1 ring-[#5B8267]/20"
+                        : isBeforeAi
+                          ? "border border-amber-500/40 dark:border-amber-500/30 bg-amber-500/[0.03] dark:bg-slate-800/30"
+                          : "border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {isNum(asm.overallScore) && (
+                          <div
+                            style={getScoreBadgeStyle(asm.overallScore)}
+                            className="inline-flex items-center gap-2 px-3 py-1 rounded-xl border text-slate-900 dark:text-slate-100"
+                          >
+                            <Award className="w-4 h-4 shrink-0" />
+                            <span className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+                              Điểm tổng quan
+                            </span>
+                            <span className="text-base font-extrabold leading-none">
+                              {round1(asm.overallScore)}
+                            </span>
+                            <span className="text-[11px] font-medium opacity-75">/ 100</span>
+                          </div>
+                        )}
+
+                        {isCurator ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267] text-white shadow-2xs">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>
+                              {beforeAiOverallAsm
+                                ? "Sau chấm · Curator đánh giá (Ưu tiên)"
+                                : "Curator đánh giá (Ưu tiên)"}
+                            </span>
+                          </span>
+                        ) : isBeforeAi ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/35">
+                            <Sparkles className="w-3 h-3" />
+                            <span>Trước chấm · Đánh giá ban đầu</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#78A885]">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>{getAssessmentTypeLabel(asm.type)}</span>
+                          </span>
+                        )}
+
+                        {overallDelta !== null && prevOverall !== null && curOverall !== null && (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border tabular-nums ${
+                              overallDelta > 0
+                                ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                                : overallDelta < 0
+                                  ? "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300/60 dark:border-slate-700"
+                            }`}
+                          >
+                            <span>
+                              Trước {prevOverall} → Sau {curOverall}
+                            </span>
+                            <span>
+                              ({overallDelta > 0 ? `+${overallDelta}` : overallDelta})
+                            </span>
+                          </span>
+                        )}
+                      </div>
+
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {formatDateTime(asm.createdAt)}
                       </span>
                     </div>
 
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {formatDateTime(asm.createdAt)}
-                    </span>
+                    {asm.overallFeedback && (
+                      <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                        {asm.overallFeedback}
+                      </p>
+                    )}
                   </div>
-
-                  {asm.overallFeedback && (
-                    <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-                      {asm.overallFeedback}
-                    </p>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -2037,7 +2340,7 @@ export function RoomAssessments({
               (() => {
                 const line = roleLines.find((l) => isSameId(l.id, activeDetailItem.roleLineId));
                 const lineIndex = line ? roleLines.indexOf(line) + 1 : 0;
-                const matchingDetails = getMatchingDetails(activeDetailItem.id);
+                const matchingEntries = getMatchingEntries(activeDetailItem.id);
                 const lineRoleName =
                   roles.find((r) => isSameId(r.id, line?.shadowingRoleId))?.speakerName ||
                   activeRoleName;
@@ -2145,16 +2448,12 @@ export function RoomAssessments({
                     </div>
 
                     {/* Line Assessment Detail Body */}
-                    {matchingDetails.length > 0 ? (
-                      <div className="space-y-3">
-                        {matchingDetails.map((ad) => (
-                          <AssessmentDetailCard
-                            key={ad.id}
-                            ad={ad}
-                            onHoverTooltip={setTooltip}
-                          />
-                        ))}
-                      </div>
+                    {matchingEntries.length > 0 ? (
+                      <AssessmentDetailSwitcher
+                        entries={matchingEntries}
+                        onHoverTooltip={setTooltip}
+                        resetKey={activeDetailItem.id}
+                      />
                     ) : (
                       !activeDetailItem.isSkipped && (
                         <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -2205,8 +2504,13 @@ export function RoomAssessments({
                   {displayedDetails.map((detailItem) => {
                     const line = roleLines.find((l) => isSameId(l.id, detailItem.roleLineId));
                     const lineIndex = line ? roleLines.indexOf(line) + 1 : 0;
-                    const matchingDetails = getMatchingDetails(detailItem.id);
-                    const primaryDetail = matchingDetails[matchingDetails.length - 1] || null;
+                    const matchingEntries = getMatchingEntries(detailItem.id);
+                    const primaryEntry = matchingEntries[0] || null;
+                    const primaryDetail = primaryEntry?.ad || null;
+                    const beforeAiEntry = matchingEntries.find((e) => !e.isCurator) || null;
+                    const beforeAiScore = beforeAiEntry
+                      ? getDetailTotalScore(beforeAiEntry.ad)
+                      : null;
                     const {
                       accuracyScore: primaryAcc,
                       pitchScore: primaryPitch,
@@ -2290,13 +2594,25 @@ export function RoomAssessments({
                         <div className="flex items-center justify-between sm:justify-end gap-2.5 flex-none">
                           {isNum(lineTotalScore) ? (
                             <div className="flex flex-col sm:items-end gap-0.5">
-                              <span
-                                style={getScoreBadgeStyle(lineTotalScore)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
-                              >
-                                <span>{lineTotalScore}</span>
-                                <span className="text-[10px] font-medium opacity-75">/ 100</span>
-                              </span>
+                              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                {primaryEntry?.isCurator && (
+                                  <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#5B8267] text-white">
+                                    Curator
+                                  </span>
+                                )}
+                                <span
+                                  style={getScoreBadgeStyle(lineTotalScore)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                                >
+                                  <span>{lineTotalScore}</span>
+                                  <span className="text-[10px] font-medium opacity-75">/ 100</span>
+                                </span>
+                              </div>
+                              {primaryEntry?.isCurator && isNum(beforeAiScore) && (
+                                <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                                  Trước chấm: {beforeAiScore}/100
+                                </span>
+                              )}
                               {(isNum(primaryAcc) || isNum(primaryPitch)) && (
                                 <span className="text-[10px] text-slate-500 dark:text-slate-400">
                                   {isNum(primaryAcc) ? `Độ chính xác ${round1(primaryAcc)}` : ""}
@@ -2644,6 +2960,7 @@ export interface LineAssessmentDetailPanelProps {
   isMine: boolean;
   attemptDetail: AttemptDetailDto | null;
   matchingDetails: AssessmentDetailDto[];
+  matchingEntries?: LineAssessmentEntry[];
   isLoading?: boolean;
   error?: string | null;
   currentStepIndex: number;
@@ -2663,6 +2980,7 @@ export function LineAssessmentDetailPanel({
   isMine,
   attemptDetail,
   matchingDetails,
+  matchingEntries,
   isLoading = false,
   error = null,
   currentStepIndex,
@@ -2675,6 +2993,18 @@ export function LineAssessmentDetailPanel({
 }: LineAssessmentDetailPanelProps) {
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const ownerName = ownerMember?.user?.fullName || "Thành viên";
+
+  const orderedEntries: LineAssessmentEntry[] = useMemo(() => {
+    if (matchingEntries && matchingEntries.length > 0) {
+      return matchingEntries;
+    }
+    return matchingDetails.map((ad) => ({
+      ad,
+      type: null,
+      createdAt: null,
+      isCurator: false,
+    }));
+  }, [matchingEntries, matchingDetails]);
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3 scrollbar-thin">
@@ -2780,20 +3110,16 @@ export function LineAssessmentDetailPanel({
         </div>
       )}
 
-      {isLoading && matchingDetails.length === 0 ? (
+      {isLoading && orderedEntries.length === 0 ? (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 text-center text-xs text-slate-500 dark:text-slate-400">
           Đang tải chi tiết đánh giá phát âm...
         </div>
-      ) : matchingDetails.length > 0 ? (
-        <div className="space-y-3">
-          {matchingDetails.map((ad) => (
-            <AssessmentDetailCard
-              key={ad.id}
-              ad={ad}
-              onHoverTooltip={setTooltip}
-            />
-          ))}
-        </div>
+      ) : orderedEntries.length > 0 ? (
+        <AssessmentDetailSwitcher
+          entries={orderedEntries}
+          onHoverTooltip={setTooltip}
+          resetKey={line.id}
+        />
       ) : (
         !attemptDetail?.isSkipped && (
           <div className="rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 p-4 text-xs text-slate-500 dark:text-slate-400">
