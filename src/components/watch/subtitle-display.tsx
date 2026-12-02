@@ -29,7 +29,7 @@ export function SubtitleDisplay({
   if (!currentSubtitle?.japanese && (!currentSubtitle?.tokens || currentSubtitle.tokens.length === 0)) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center mt-2.5 gap-2 w-full max-w-4xl mx-auto px-2 pb-2 select-none relative z-40 min-h-[60px]">
-        <div className="rounded-2xl px-5 py-2 text-center bg-slate-900/60 backdrop-blur-md border border-slate-700/40 text-slate-400 text-xs">
+        <div className="px-4 py-2 text-center text-slate-500 dark:text-slate-400 text-xs">
           Chưa có phụ đề cho video này
         </div>
       </div>
@@ -52,15 +52,9 @@ export function SubtitleDisplay({
         />
       )}
 
-      <div className="min-w-0 max-w-full flex flex-col items-center gap-2 text-center">
-        {/* Active Subtitle Furigana Pill (Vừa khít theo độ dài câu tiếng Nhật) */}
-        <div
-          className={cn(
-            "w-fit max-w-3xl rounded-2xl px-6 py-3.5 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300 relative z-40 mx-auto",
-            "bg-slate-900/85 backdrop-blur-xl border border-slate-700/60",
-            isCinematic ? "shadow-2xl border-slate-600/70" : ""
-          )}
-        >
+      <div className="min-w-0 max-w-full flex flex-col items-center gap-1.5 text-center">
+        {/* Active Subtitle Furigana (không card nền) */}
+        <div className="w-fit max-w-3xl px-3 py-1 text-center transition-all duration-300 relative z-40 mx-auto">
         <div className="font-japanese text-xl sm:text-2xl font-bold tracking-normal inline-block text-center leading-[2.6]">
           {currentSubtitle.tokens.map((token) => {
             const isSelected = selectedTokenId ? token.id === selectedTokenId : false;
@@ -137,9 +131,13 @@ export function SubtitleDisplay({
                     className={cn(
                       "inline-block font-japanese cursor-pointer focus:outline-none transition-all align-baseline mx-0 px-0.5",
                       "border-b-2 border-dashed",
-                      isSelected
-                        ? "text-white border-[#7da78c] bg-[#5B8267]/30 rounded-xs"
-                        : "text-white border-[#7da78c]/90 hover:border-[#a3c4ad] hover:bg-[#5B8267]/25 rounded-xs"
+                      isCinematic
+                        ? isSelected
+                          ? "text-white border-[#7da78c] bg-[#5B8267]/30 rounded-xs"
+                          : "text-white border-[#7da78c]/90 hover:border-[#a3c4ad] hover:bg-[#5B8267]/25 rounded-xs"
+                        : isSelected
+                        ? "text-slate-900 dark:text-white border-[#5B8267] dark:border-[#7da78c] bg-[#5B8267]/15 dark:bg-[#5B8267]/30 rounded-xs"
+                        : "text-slate-900 dark:text-white border-[#5B8267]/80 dark:border-[#7da78c]/90 hover:border-[#476852] dark:hover:border-[#a3c4ad] hover:bg-[#5B8267]/12 dark:hover:bg-[#5B8267]/25 rounded-xs"
                     )}
                   >
                     {hasRuby ? (
@@ -148,9 +146,13 @@ export function SubtitleDisplay({
                         <rt
                           className={cn(
                             "text-[10px] sm:text-[11px] font-medium font-japanese select-none leading-none pb-0.5",
-                            isSelected
-                              ? "text-[#c7dccd] font-semibold"
-                              : "text-[#a3c4ad] font-semibold"
+                            isCinematic
+                              ? isSelected
+                                ? "text-[#c7dccd] font-semibold"
+                                : "text-[#a3c4ad] font-semibold"
+                              : isSelected
+                              ? "text-[#395342] dark:text-[#c7dccd] font-semibold"
+                              : "text-[#476852] dark:text-[#a3c4ad] font-semibold"
                           )}
                         >
                           {displayFurigana}
@@ -288,7 +290,10 @@ export function SubtitleDisplay({
             return (
               <span
                 key={token.id}
-                className="font-japanese text-white/95 align-baseline"
+                className={cn(
+                  "font-japanese align-baseline",
+                  isCinematic ? "text-white/95" : "text-slate-900 dark:text-white/95"
+                )}
               >
                 {token.kanji}
               </span>

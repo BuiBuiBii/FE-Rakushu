@@ -3,10 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Home } from "lucide-react";
+import { ArrowRight, ArrowUpRight, AudioLines, Bot, FileText, Home, Sparkles, Video } from "lucide-react";
 import { motion } from "framer-motion";
 import { getAccessToken } from "@/api/axios-client";
 import { srsApi } from "@/api/srs.api";
+import { subscriptionApi } from "@/api/subscription.api";
 import { learnerAnalyticsService } from "@/services/learner-analytics.service";
 import {
   KnowledgeTypeCoverageDto,
@@ -15,6 +16,7 @@ import {
   ProficiencyLevelCode,
 } from "@/types/learner-analytics";
 import { SrsItemDto } from "@/types/srs-api";
+import { SubscriptionItem, SubscriptionUsageItem } from "@/types/subscription-api";
 import { cn } from "@/lib/utils";
 
 type LogoArcId = "pink" | "yellow" | "green" | "blue" | "purple";
@@ -101,6 +103,113 @@ function formatRecordedSeconds(seconds: number): string {
   return `${mins}p ${secs}s`;
 }
 
+type UsageIconType = "video" | "quiz" | "audio" | "material" | "bot";
+
+const USAGE_FEATURE_META: Record<
+  string,
+  { label: string; unit: string; color: string; icon: UsageIconType }
+> = {
+  VIDEO: { label: "Video phân tích", unit: "video", color: "#ff7ea8", icon: "video" },
+  CHAT: { label: "Hỏi đáp AI", unit: "lượt", color: "#78a9ee", icon: "bot" },
+  QUIZ: { label: "Tạo bài Quiz", unit: "bài", color: "#ffd11a", icon: "quiz" },
+  CHARACTER: { label: "Ký tự phụ đề", unit: "ký tự", color: "#7ed957", icon: "audio" },
+};
+
+function getUsageFeatureMeta(usage: SubscriptionUsageItem): {
+  label: string;
+  unit: string;
+  color: string;
+  icon: UsageIconType;
+} {
+  const rawName = usage.feature?.name || "";
+  const combined = `${usage.feature?.code || ""} ${rawName}`.toUpperCase();
+
+  if (combined.includes("VIDEO")) {
+    return { ...USAGE_FEATURE_META.VIDEO, label: rawName || USAGE_FEATURE_META.VIDEO.label };
+  }
+  if (combined.includes("QUIZ") || combined.includes("KIỂM TRA")) {
+    return { ...USAGE_FEATURE_META.QUIZ, label: rawName || USAGE_FEATURE_META.QUIZ.label };
+  }
+  if (
+    combined.includes("MATERIAL") ||
+    combined.includes("TẠO TÀI LIỆU") ||
+    combined.includes("HỌC LIỆU")
+  ) {
+    const cleanLabel = rawName
+      ? rawName
+          .replace(/tài liệu\s+shadowing/gi, "học liệu")
+          .replace(/shadowing/gi, "học liệu")
+      : "Tạo học liệu";
+    return { label: cleanLabel, unit: "học liệu", color: "#c054ff", icon: "material" };
+  }
+  if (
+    combined.includes("SHADOWING") ||
+    combined.includes("PRONUNCIATION") ||
+    combined.includes("TALK") ||
+    combined.includes("LUYỆN TẬP")
+  ) {
+    const cleanLabel = rawName
+      ? rawName
+          .replace(/luyện\s*tập\s+shadowing/gi, "Luyện nói")
+          .replace(/shadowing/gi, "Luyện nói")
+      : "Luyện nói";
+    return {
+      label: cleanLabel,
+      unit: "phút",
+      color: "#7ed957",
+      icon: "audio",
+    };
+  }
+  if (combined.includes("CHARACTER")) {
+    return { ...USAGE_FEATURE_META.CHARACTER, label: rawName || USAGE_FEATURE_META.CHARACTER.label };
+  }
+  if (combined.includes("CHAT") || combined.includes("AI")) {
+    return { ...USAGE_FEATURE_META.CHAT, label: rawName || USAGE_FEATURE_META.CHAT.label };
+  }
+  return {
+    label: rawName || usage.feature?.code || "Tính năng",
+    unit: "lượt",
+    color: "#ff7ea8",
+    icon: "bot",
+  };
+}
+
+function extractTodaySubscriptionUsages(subscription: SubscriptionItem | null): SubscriptionUsageItem[] {
+  const rawUsages = subscription?.subscriptionUsages ?? [];
+  if (rawUsages.length === 0) return [];
+
+  const featureMap = new Map<string, SubscriptionUsageItem[]>();
+  for (const u of rawUsages) {
+    const key = (u.feature?.code || u.feature?.name || u.feature?.id || "FEATURE").toUpperCase();
+    const list = featureMap.get(key) ?? [];
+    list.push(u);
+    featureMap.set(key, list);
+  }
+
+  const orderedCodes = ["VIDEO", "CHAT", "QUIZ", "MATERIAL", "TẠO TÀI LIỆU", "SHADOWING", "CHARACTER"];
+  const picked: SubscriptionUsageItem[] = [];
+
+  featureMap.forEach((items) => {
+    const sorted = [...items].sort((a, b) => {
+      if (a.isExpired !== b.isExpired) return a.isExpired ? 1 : -1;
+      if (a.isCanceled !== b.isCanceled) return a.isCanceled ? 1 : -1;
+      const dateA = new Date(a.periodEnd || a.periodStart || a.updatedAt || a.createdAt || 0).getTime();
+      const dateB = new Date(b.periodEnd || b.periodStart || b.updatedAt || b.createdAt || 0).getTime();
+      if (dateA !== dateB) return dateB - dateA;
+      return 0;
+    });
+    if (sorted[0]) picked.push(sorted[0]);
+  });
+
+  return picked.sort((a, b) => {
+    const textA = `${a.feature?.code || ""} ${a.feature?.name || ""}`.toUpperCase();
+    const textB = `${b.feature?.code || ""} ${b.feature?.name || ""}`.toUpperCase();
+    const idxA = orderedCodes.findIndex((c) => textA.includes(c));
+    const idxB = orderedCodes.findIndex((c) => textB.includes(c));
+    return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+  });
+}
+
 function toLocalDateKey(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -172,10 +281,11 @@ export function VideoLibraryStatsStrip() {
   const [bundle, setBundle] = useState<LearnerAnalyticsBundle | null>(null);
   const [savedItems, setSavedItems] = useState<SrsItemDto[]>([]);
   const [dueItems, setDueItems] = useState<SrsItemDto[]>([]);
+  const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const [activeLogoArc, setActiveLogoArc] = useState<LogoArcId | null>(null);
-  const [isLogoExpanded, setIsLogoExpanded] = useState<boolean>(false);
+  const [activeLogoArc, setActiveLogoArc] = useState<LogoArcId>("pink");
+  const isLogoExpanded = true;
   const [logoAutoPlay, setLogoAutoPlay] = useState<boolean>(false);
   const [selectedJlptLevel, setSelectedJlptLevel] = useState<ProficiencyLevelCode>("N3");
   const [visibleSpeakingSeries, setVisibleSpeakingSeries] = useState({
@@ -203,7 +313,7 @@ export function VideoLibraryStatsStrip() {
       }
 
       try {
-        const [analyticsRes, itemsRes, dueRes] = await Promise.all([
+        const [analyticsRes, itemsRes, dueRes, subRes] = await Promise.all([
           learnerAnalyticsService.getLearnerDashboardBundle({
             days: 30,
             forecastDays: 14,
@@ -226,12 +336,14 @@ export function VideoLibraryStatsStrip() {
               pageSize: 4,
             })
             .catch(() => [] as SrsItemDto[]),
+          subscriptionApi.getActiveSubscription().catch(() => null),
         ]);
 
         if (!cancelled) {
           setBundle(analyticsRes);
           setSavedItems(Array.isArray(itemsRes) ? itemsRes : []);
           setDueItems(Array.isArray(dueRes) ? dueRes.slice(0, 4) : []);
+          setActiveSubscription(subRes);
 
           const levelsWithWords = [
             ...(analyticsRes.dashboard.knowledgeCoverage?.byProficiencyLevel ?? []),
@@ -252,8 +364,23 @@ export function VideoLibraryStatsStrip() {
     }
 
     loadStats();
+
+    const handleSubscriptionRefresh = () => {
+      subscriptionApi
+        .getActiveSubscription()
+        .then((subRes) => {
+          if (!cancelled) setActiveSubscription(subRes);
+        })
+        .catch(() => {});
+    };
+
+    window.addEventListener("rakushu_subscription_updated", handleSubscriptionRefresh);
+    window.addEventListener("storage", handleSubscriptionRefresh);
+
     return () => {
       cancelled = true;
+      window.removeEventListener("rakushu_subscription_updated", handleSubscriptionRefresh);
+      window.removeEventListener("storage", handleSubscriptionRefresh);
     };
   }, []);
 
@@ -277,36 +404,17 @@ export function VideoLibraryStatsStrip() {
     []
   );
 
-  const collapseLogoDial = useCallback(() => {
-    setIsLogoExpanded(false);
-    setActiveLogoArc(null);
-    setLogoAutoPlay(false);
-    hideChartTooltip();
-  }, [hideChartTooltip]);
-
   const selectLogoArc = useCallback(
-    (arcKey: LogoArcId, fromAuto = false) => {
-      if (!fromAuto && isLogoExpanded && activeLogoArc === arcKey) {
-        collapseLogoDial();
-        return;
-      }
+    (arcKey: LogoArcId) => {
       setActiveLogoArc(arcKey);
-      setIsLogoExpanded(true);
       hideChartTooltip();
     },
-    [activeLogoArc, collapseLogoDial, hideChartTooltip, isLogoExpanded]
+    [hideChartTooltip]
   );
 
   const toggleLogoAutoPlay = useCallback(() => {
-    setLogoAutoPlay((prev) => {
-      const next = !prev;
-      if (next && !isLogoExpanded) {
-        setActiveLogoArc("green");
-        setIsLogoExpanded(true);
-      }
-      return next;
-    });
-  }, [isLogoExpanded]);
+    setLogoAutoPlay((prev) => !prev);
+  }, []);
 
   useEffect(() => {
     if (autoTimerRef.current) {
@@ -317,10 +425,9 @@ export function VideoLibraryStatsStrip() {
 
     autoTimerRef.current = setInterval(() => {
       setActiveLogoArc((cur) => {
-        const curIdx = cur ? ARC_ORDER.indexOf(cur) : -1;
+        const curIdx = ARC_ORDER.indexOf(cur);
         return ARC_ORDER[(curIdx + 1) % ARC_ORDER.length];
       });
-      setIsLogoExpanded(true);
     }, 4500);
 
     return () => {
@@ -330,16 +437,6 @@ export function VideoLibraryStatsStrip() {
       }
     };
   }, [logoAutoPlay]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isLogoExpanded) {
-        collapseLogoDial();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [collapseLogoDial, isLogoExpanded]);
 
   const toggleSpeakingSeries = (seriesKey: keyof typeof visibleSpeakingSeries) => {
     setVisibleSpeakingSeries((prev) => {
@@ -442,13 +539,25 @@ export function VideoLibraryStatsStrip() {
         .map((l) => `${l.level}:${l.saved}`)
         .join(" • ") || "N5→N1";
 
+    const todayUsages = extractTodaySubscriptionUsages(activeSubscription);
+    const usedUsageFeaturesCount = todayUsages.filter((u) => u.usedValue > 0).length;
+    const nowDate = new Date();
+    const todayDdMm = `${String(nowDate.getDate()).padStart(2, "0")}/${String(
+      nowDate.getMonth() + 1
+    ).padStart(2, "0")}`;
+
     const logoArcs: LogoArcConfig[] = [
       {
         id: "pink",
-        name: "Từ mới đã lưu & Chủ đề",
-        short: "Từ mới",
-        metric: `${totalSavedWords} từ`,
-        sub: `+${weeklyHarvestCount} (7 ngày) • ${topCategoryName}`,
+        name: "Hạn mức sử dụng hôm nay",
+        short: "Gói hôm nay",
+        metric:
+          activeSubscription && todayUsages.length > 0
+            ? `${usedUsageFeaturesCount}/${todayUsages.length} dùng`
+            : activeSubscription?.plan?.name || "Chưa có gói",
+        sub: activeSubscription
+          ? `${activeSubscription.plan?.name || "Gói đang dùng"} • Hôm nay (${todayDdMm})`
+          : "Chưa kích hoạt gói cước",
         color: "#ff7ea8",
         textClass: "text-pink-600 dark:text-[#ff7ea8]",
         badgeTextClass: "bg-pink-500/12 text-pink-700 dark:bg-[#ff7ea8]/20 dark:text-[#ff7ea8]",
@@ -498,10 +607,10 @@ export function VideoLibraryStatsStrip() {
       },
       {
         id: "blue",
-        name: "Độ phủ kiến thức cốt lõi (N5 → N1)",
-        short: "Độ phủ JLPT",
-        metric: `${totalCoverageSaved} lưu`,
-        sub: `${nonZeroLevelsSub} • ${totalCoverageMastered} thạo`,
+        name: "Từ mới đã lưu & Độ phủ JLPT (N5 → N1)",
+        short: "Từ mới & JLPT",
+        metric: `${totalSavedWords} từ`,
+        sub: `+${weeklyHarvestCount} (7 ngày) • ${topCategoryName} • ${nonZeroLevelsSub}`,
         color: "#78a9ee",
         textClass: "text-blue-600 dark:text-[#78a9ee]",
         badgeTextClass: "bg-blue-500/12 text-blue-700 dark:bg-[#78a9ee]/20 dark:text-[#78a9ee]",
@@ -569,14 +678,17 @@ export function VideoLibraryStatsStrip() {
       levelsData,
       totalCoverageSaved,
       totalCoverageMastered,
+      todayUsages,
+      usedUsageFeaturesCount,
+      todayDdMm,
       logoArcs,
       vocab7dSeries,
     };
-  }, [bundle, savedItems]);
+  }, [bundle, savedItems, activeSubscription]);
 
   if (isLoading) {
     return (
-      <section aria-label="Đang tải bảng điều khiển thống kê" className="space-y-3 animate-pulse">
+      <section aria-label="Đang tải bảng điều khiển thống kê" className="space-y-2 animate-pulse">
         <div className="flex items-center justify-between px-0.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[#5B8267] dark:text-emerald-400">
             <Home className="w-3.5 h-3.5 shrink-0" />
@@ -584,14 +696,7 @@ export function VideoLibraryStatsStrip() {
           </div>
           <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
         </div>
-        <div className="flex flex-col items-center justify-center gap-3 py-3">
-          <div className="h-[144px] w-[144px] rounded-full border-[14px] border-slate-200/80 dark:border-slate-800" />
-          <div className="flex flex-wrap items-center justify-center gap-1.5">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-6 w-24 rounded-full bg-slate-200 dark:bg-slate-800" />
-            ))}
-          </div>
-        </div>
+        <div className="h-[272px] rounded-2xl bg-white dark:bg-[#141926] border border-slate-200/80 dark:border-white/[0.08]" />
       </section>
     );
   }
@@ -778,20 +883,7 @@ export function VideoLibraryStatsStrip() {
                 </svg>
               </div>
 
-              {/* 5 Color-Matched Pills (chỉ hiện ở đây khi thu gọn ở giữa; khi mở rộng sẽ chuyển lên cạnh nút Thu gọn) */}
-              {!isLogoExpanded && (
-                <>
-                  <LogoArcPills
-                    arcs={derived.logoArcs}
-                    activeLogoArc={activeLogoArc}
-                    isLogoExpanded={isLogoExpanded}
-                    onSelectArc={selectLogoArc}
-                  />
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
-                    Nhấn trực tiếp vào từng cung màu để kéo Logo sang trái và mở rộng biểu đồ chi tiết
-                  </p>
-                </>
-              )}
+              {/* 5 Color-Matched Pills (luôn hiển thị ở header bên phải khi mở mặc định) */}
             </div>
 
             {/* RIGHT EXPANDING CHART PANE */}
@@ -832,18 +924,8 @@ export function VideoLibraryStatsStrip() {
                       <LogoArcPills
                         arcs={derived.logoArcs}
                         activeLogoArc={activeLogoArc}
-                        isLogoExpanded={isLogoExpanded}
                         onSelectArc={selectLogoArc}
                       />
-
-                      <button
-                        type="button"
-                        onClick={collapseLogoDial}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-black/30 hover:bg-slate-100 dark:hover:bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer shadow-2xs dark:shadow-none shrink-0"
-                      >
-                        <span>Thu gọn về giữa</span>
-                        <span aria-hidden="true">✕</span>
-                      </button>
                     </div>
                   </div>
 
@@ -859,12 +941,17 @@ export function VideoLibraryStatsStrip() {
                   )}
 
                   {currentArc.id === "blue" && (
-                    <KnowledgeCoverageArcChart
+                    <KnowledgeAndVocabArcChart
                       levelsData={derived.levelsData}
                       totalSaved={derived.totalCoverageSaved}
                       totalMastered={derived.totalCoverageMastered}
                       selectedLevel={selectedJlptLevel}
                       onSelectLevel={setSelectedJlptLevel}
+                      totalSavedWords={derived.totalSavedWords}
+                      weeklyHarvestCount={derived.weeklyHarvestCount}
+                      topCategoryName={derived.topCategoryName}
+                      topCategoryPercentage={derived.topCategoryPercentage}
+                      series={derived.vocab7dSeries}
                       onShowTooltip={showChartTooltip}
                       onHideTooltip={hideChartTooltip}
                     />
@@ -884,14 +971,11 @@ export function VideoLibraryStatsStrip() {
                   )}
 
                   {currentArc.id === "pink" && (
-                    <VocabArcChart
-                      totalSavedWords={derived.totalSavedWords}
-                      weeklyHarvestCount={derived.weeklyHarvestCount}
-                      topCategoryName={derived.topCategoryName}
-                      topCategoryPercentage={derived.topCategoryPercentage}
-                      series={derived.vocab7dSeries}
-                      onShowTooltip={showChartTooltip}
-                      onHideTooltip={hideChartTooltip}
+                    <SubscriptionUsageArcChart
+                      subscription={activeSubscription}
+                      todayUsages={derived.todayUsages}
+                      usedFeaturesCount={derived.usedUsageFeaturesCount}
+                      todayDdMm={derived.todayDdMm}
                     />
                   )}
 
@@ -1272,12 +1356,17 @@ function SpeakingArcChart({
   );
 }
 
-function KnowledgeCoverageArcChart({
+function KnowledgeAndVocabArcChart({
   levelsData,
   totalSaved,
   totalMastered,
   selectedLevel,
   onSelectLevel,
+  totalSavedWords,
+  weeklyHarvestCount,
+  topCategoryName,
+  topCategoryPercentage,
+  series,
   onShowTooltip,
   onHideTooltip,
 }: {
@@ -1286,33 +1375,62 @@ function KnowledgeCoverageArcChart({
   totalMastered: number;
   selectedLevel: ProficiencyLevelCode;
   onSelectLevel: (level: ProficiencyLevelCode) => void;
+  totalSavedWords: number;
+  weeklyHarvestCount: number;
+  topCategoryName: string;
+  topCategoryPercentage: number;
+  series: Array<{
+    dateKey: string;
+    shortDay: string;
+    dateLabel: string;
+    added: number;
+    cumulative: number;
+    isToday: boolean;
+  }>;
   onShowTooltip: (e: React.MouseEvent<SVGElement>, title: string, body: string) => void;
   onHideTooltip: () => void;
 }) {
   const selObj = levelsData.find((l) => l.level === selectedLevel) ?? levelsData[2];
-  const width = 760;
-  const height = 152;
-  const padL = 28;
-  const padR = 18;
+
+  // Setup biểu đồ cột Độ phủ JLPT (bên phải)
+  const jlptWidth = 430;
+  const jlptHeight = 148;
+  const padL = 26;
+  const padR = 14;
   const padT = 18;
   const padB = 26;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
+  const plotW = jlptWidth - padL - padR;
+  const plotH = jlptHeight - padT - padB;
   const stepX = plotW / levelsData.length;
   const maxVal = Math.max(3, ...levelsData.map((l) => l.saved));
   const ticks = [0, Math.ceil(maxVal / 3), Math.ceil((2 * maxVal) / 3), maxVal];
 
+  // Setup biểu đồ đường Từ mới tích lũy 7 ngày (bên trái)
+  const vocabWidth = 430;
+  const vocabHeight = 148;
+  const maxY = Math.max(5, totalSavedWords, ...series.map((d) => d.cumulative));
+  const yOf = (val: number) => 118 - (val / maxY) * 90;
+  const xOf = (i: number) => 38 + i * 60;
+  const polyPts = series.map((d, i) => `${xOf(i)},${yOf(d.cumulative).toFixed(1)}`).join(" ");
+  const areaD =
+    `M ${xOf(0)},118 ` +
+    series.map((d, i) => `L ${xOf(i)},${yOf(d.cumulative).toFixed(1)}`).join(" ") +
+    ` L ${xOf(series.length - 1)},118 Z`;
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded bg-[#78a9ee]" />
-            Đã lưu: <strong className="text-slate-900 dark:text-white">{totalSaved}</strong>
+      {/* Hàng badge tổng hợp Từ mới + Độ phủ JLPT */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">
+          <span className="rounded-lg border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-black/30 px-2.5 py-0.5">
+            Từ mới: <strong className="text-blue-600 dark:text-[#78a9ee]">{totalSavedWords} từ</strong>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded bg-[#7ed957]" />
-            Thành thạo: <strong className="text-slate-900 dark:text-white">{totalMastered}</strong>
+          <span className="rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold bg-blue-500/12 text-blue-700 dark:bg-[#78a9ee]/20 dark:text-[#a6c8f7]">
+            +{weeklyHarvestCount} (7 ngày)
+          </span>
+          <span className="rounded-lg border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-black/30 px-2.5 py-0.5">
+            Chủ đạo: <strong className="text-slate-900 dark:text-white">{topCategoryName}</strong>{" "}
+            <span className="text-blue-600 dark:text-[#78a9ee]">({topCategoryPercentage}%)</span>
           </span>
           <span className="rounded-lg border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-black/30 px-2.5 py-0.5 text-slate-700 dark:text-slate-200">
             <strong className="text-blue-600 dark:text-[#78a9ee]">{selObj.level}:</strong>{" "}
@@ -1342,122 +1460,249 @@ function KnowledgeCoverageArcChart({
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.07] bg-white/80 dark:bg-black/25 p-3">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-[148px] overflow-visible">
-          {Array.from(new Set(ticks)).map((tick) => {
-            const y = padT + plotH - (tick / maxVal) * plotH;
-            return (
-              <g key={tick}>
-                <line
-                  x1={padL}
-                  y1={y}
-                  x2={width - padR}
-                  y2={y}
-                  className={
-                    tick === 0
-                      ? "stroke-slate-300 dark:stroke-white/[0.16]"
-                      : "stroke-slate-200 dark:stroke-white/[0.07]"
+      {/* 2 biểu đồ song song: Trái (Từ mới 7 ngày) + Phải (Độ phủ JLPT N5 → N1) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        {/* Trái: Tăng trưởng từ mới 7 ngày */}
+        <div className="lg:col-span-6 rounded-xl border border-slate-200/90 dark:border-white/[0.07] bg-white/80 dark:bg-black/25 p-3">
+          <div className="flex items-center justify-between mb-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+            <span className="font-semibold text-slate-700 dark:text-slate-200">
+              Từ mới tích lũy (7 ngày)
+            </span>
+            <span>{totalSavedWords} từ</span>
+          </div>
+          <svg viewBox={`0 0 ${vocabWidth} ${vocabHeight}`} className="w-full h-[132px] overflow-visible">
+            <line
+              x1="24"
+              y1="28"
+              x2={vocabWidth - 14}
+              y2="28"
+              className="stroke-slate-200 dark:stroke-white/[0.07]"
+              strokeDasharray="3 3"
+            />
+            <text x="16" y="32" textAnchor="end" fontSize="10" className="fill-slate-500 dark:fill-slate-400">
+              {maxY}
+            </text>
+            <line
+              x1="24"
+              y1="118"
+              x2={vocabWidth - 14}
+              y2="118"
+              className="stroke-slate-300 dark:stroke-white/[0.16]"
+            />
+            <text x="16" y="122" textAnchor="end" fontSize="10" className="fill-slate-500 dark:fill-slate-400">
+              0
+            </text>
+
+            <path className="motion-area-fade" d={areaD} fill="#78a9ee" fillOpacity={0.12} />
+            <polyline
+              fill="none"
+              stroke="#78a9ee"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="motion-draw-line"
+              style={{ "--line-len": 600, "--delay": "70ms" } as React.CSSProperties}
+              points={polyPts}
+            />
+
+            {series.map((d, i) => {
+              const x = xOf(i);
+              const y = yOf(d.cumulative);
+              return (
+                <g
+                  key={d.dateKey}
+                  className="cursor-pointer"
+                  onMouseMove={(e) =>
+                    onShowTooltip(
+                      e,
+                      `${d.shortDay} (${d.dateLabel})`,
+                      `Tổng từ mới tích lũy: ${d.cumulative} từ (+${d.added} trong ngày)`
+                    )
                   }
-                  strokeDasharray={tick > 0 ? "4 4" : undefined}
-                />
-                <text
-                  x={padL - 8}
-                  y={y + 3}
-                  textAnchor="end"
-                  fontSize="10"
-                  className="fill-slate-500 dark:fill-slate-400"
+                  onMouseLeave={onHideTooltip}
                 >
-                  {tick}
-                </text>
-              </g>
-            );
-          })}
-
-          {levelsData.map((item, idx) => {
-            const cx = padL + stepX * idx + stepX / 2;
-            const isSel = item.level === selectedLevel;
-            const savedH = item.saved > 0 ? Math.max(18, (item.saved / maxVal) * plotH) : 7;
-            const masterH = item.mastered > 0 ? Math.max(14, (item.mastered / maxVal) * plotH) : 7;
-            const barW = 26;
-
-            return (
-              <g
-                key={item.level}
-                className="cursor-pointer"
-                onClick={() => onSelectLevel(item.level)}
-                onMouseMove={(e) =>
-                  onShowTooltip(
-                    e,
-                    `Độ phủ ${item.level}`,
-                    `Đã lưu: ${item.saved} • Thành thạo: ${item.mastered} • ${item.coreSummary}`
-                  )
-                }
-                onMouseLeave={onHideTooltip}
-              >
-                <rect
-                  x={cx - barW - 3}
-                  y={padT + plotH - savedH}
-                  width={barW}
-                  height={savedH}
-                  rx="7"
-                  className={cn(
-                    "motion-bar-y",
-                    item.saved > 0
-                      ? isSel
-                        ? "fill-blue-500 dark:fill-[#78a9ee]"
-                        : "fill-blue-400/55 dark:fill-[#78a9ee]/45"
-                      : "fill-slate-200 dark:fill-white/[0.08]"
+                  {d.isToday && (
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r="7"
+                      fill="none"
+                      stroke="#78a9ee"
+                      strokeWidth="1.5"
+                      className="motion-ripple"
+                    />
                   )}
-                  style={{ "--delay": `${idx * 70}ms` } as React.CSSProperties}
-                />
-                <rect
-                  x={cx + 3}
-                  y={padT + plotH - masterH}
-                  width={barW}
-                  height={masterH}
-                  rx="7"
-                  className={cn(
-                    "motion-bar-y",
-                    item.mastered > 0
-                      ? "fill-emerald-500 dark:fill-[#7ed957]"
-                      : "fill-emerald-500/20 dark:fill-[#7ed957]/18"
-                  )}
-                  style={{ "--delay": `${idx * 70 + 50}ms` } as React.CSSProperties}
-                />
-                {item.saved > 0 && (
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={d.isToday ? 5.5 : 4}
+                    fill="#78a9ee"
+                    strokeWidth="2"
+                    className="motion-pop-node stroke-white dark:stroke-[#0f1420]"
+                    style={{ "--delay": `${140 + i * 55}ms` } as React.CSSProperties}
+                  />
                   <text
-                    x={cx - barW / 2 - 3}
-                    y={padT + plotH - savedH - 6}
+                    x={x}
+                    y={y - 9}
                     textAnchor="middle"
-                    fontSize="10.5"
-                    fontWeight="800"
+                    fontSize="10"
+                    fontWeight="700"
+                    className="fill-blue-600 dark:fill-[#a6c8f7]"
+                  >
+                    {d.cumulative}
+                  </text>
+                  <text
+                    x={x}
+                    y="138"
+                    textAnchor="middle"
+                    fontSize="9.5"
                     className={
-                      isSel
-                        ? "fill-blue-600 dark:fill-[#78a9ee]"
-                        : "fill-slate-600 dark:fill-slate-300"
+                      d.isToday
+                        ? "fill-slate-900 dark:fill-white font-semibold"
+                        : "fill-slate-500 dark:fill-slate-400"
                     }
                   >
-                    {item.saved}
+                    {d.shortDay} ({d.dateLabel})
                   </text>
-                )}
-                <text
-                  x={cx}
-                  y={padT + plotH + 18}
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontWeight={isSel ? "800" : "600"}
-                  className={
-                    isSel
-                      ? "fill-blue-600 dark:fill-[#a6c8f7]"
-                      : "fill-slate-500 dark:fill-slate-400"
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        {/* Phải: Độ phủ JLPT N5 -> N1 */}
+        <div className="lg:col-span-6 rounded-xl border border-slate-200/90 dark:border-white/[0.07] bg-white/80 dark:bg-black/25 p-3">
+          <div className="flex items-center justify-between mb-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+            <span className="font-semibold text-slate-700 dark:text-slate-200">
+              Độ phủ theo cấp độ N5 → N1
+            </span>
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-xs bg-[#78a9ee]" />
+                Đã lưu: <strong className="text-slate-900 dark:text-white">{totalSaved}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-xs bg-[#7ed957]" />
+                Thành thạo: <strong className="text-slate-900 dark:text-white">{totalMastered}</strong>
+              </span>
+            </div>
+          </div>
+          <svg viewBox={`0 0 ${jlptWidth} ${jlptHeight}`} className="w-full h-[132px] overflow-visible">
+            {Array.from(new Set(ticks)).map((tick) => {
+              const y = padT + plotH - (tick / maxVal) * plotH;
+              return (
+                <g key={tick}>
+                  <line
+                    x1={padL}
+                    y1={y}
+                    x2={jlptWidth - padR}
+                    y2={y}
+                    className={
+                      tick === 0
+                        ? "stroke-slate-300 dark:stroke-white/[0.16]"
+                        : "stroke-slate-200 dark:stroke-white/[0.07]"
+                    }
+                    strokeDasharray={tick > 0 ? "4 4" : undefined}
+                  />
+                  <text
+                    x={padL - 8}
+                    y={y + 3}
+                    textAnchor="end"
+                    fontSize="10"
+                    className="fill-slate-500 dark:fill-slate-400"
+                  >
+                    {tick}
+                  </text>
+                </g>
+              );
+            })}
+
+            {levelsData.map((item, idx) => {
+              const cx = padL + stepX * idx + stepX / 2;
+              const isSel = item.level === selectedLevel;
+              const savedH = item.saved > 0 ? Math.max(16, (item.saved / maxVal) * plotH) : 6;
+              const masterH = item.mastered > 0 ? Math.max(12, (item.mastered / maxVal) * plotH) : 6;
+              const barW = 18;
+
+              return (
+                <g
+                  key={item.level}
+                  className="cursor-pointer"
+                  onClick={() => onSelectLevel(item.level)}
+                  onMouseMove={(e) =>
+                    onShowTooltip(
+                      e,
+                      `Độ phủ ${item.level}`,
+                      `Đã lưu: ${item.saved} • Thành thạo: ${item.mastered} • ${item.coreSummary}`
+                    )
                   }
+                  onMouseLeave={onHideTooltip}
                 >
-                  {item.level}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+                  <rect
+                    x={cx - barW - 2}
+                    y={padT + plotH - savedH}
+                    width={barW}
+                    height={savedH}
+                    rx="5"
+                    className={cn(
+                      "motion-bar-y",
+                      item.saved > 0
+                        ? isSel
+                          ? "fill-blue-500 dark:fill-[#78a9ee]"
+                          : "fill-blue-400/55 dark:fill-[#78a9ee]/45"
+                        : "fill-slate-200 dark:fill-white/[0.08]"
+                    )}
+                    style={{ "--delay": `${idx * 70}ms` } as React.CSSProperties}
+                  />
+                  <rect
+                    x={cx + 2}
+                    y={padT + plotH - masterH}
+                    width={barW}
+                    height={masterH}
+                    rx="5"
+                    className={cn(
+                      "motion-bar-y",
+                      item.mastered > 0
+                        ? "fill-emerald-500 dark:fill-[#7ed957]"
+                        : "fill-emerald-500/20 dark:fill-[#7ed957]/18"
+                    )}
+                    style={{ "--delay": `${idx * 70 + 50}ms` } as React.CSSProperties}
+                  />
+                  {item.saved > 0 && (
+                    <text
+                      x={cx - barW / 2 - 2}
+                      y={padT + plotH - savedH - 5}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="800"
+                      className={
+                        isSel
+                          ? "fill-blue-600 dark:fill-[#78a9ee]"
+                          : "fill-slate-600 dark:fill-slate-300"
+                      }
+                    >
+                      {item.saved}
+                    </text>
+                  )}
+                  <text
+                    x={cx}
+                    y={padT + plotH + 17}
+                    textAnchor="middle"
+                    fontSize="10.5"
+                    fontWeight={isSel ? "800" : "600"}
+                    className={
+                      isSel
+                        ? "fill-blue-600 dark:fill-[#a6c8f7]"
+                        : "fill-slate-500 dark:fill-slate-400"
+                    }
+                  >
+                    {item.level}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
       </div>
     </div>
   );
@@ -1636,169 +1881,138 @@ function VideoArcChart({
   );
 }
 
-function VocabArcChart({
-  totalSavedWords,
-  weeklyHarvestCount,
-  topCategoryName,
-  topCategoryPercentage,
-  series,
-  onShowTooltip,
-  onHideTooltip,
+function SubscriptionUsageArcChart({
+  subscription,
+  todayUsages,
+  usedFeaturesCount,
+  todayDdMm,
 }: {
-  totalSavedWords: number;
-  weeklyHarvestCount: number;
-  topCategoryName: string;
-  topCategoryPercentage: number;
-  series: Array<{
-    dateKey: string;
-    shortDay: string;
-    dateLabel: string;
-    added: number;
-    cumulative: number;
-    isToday: boolean;
-  }>;
-  onShowTooltip: (e: React.MouseEvent<SVGElement>, title: string, body: string) => void;
-  onHideTooltip: () => void;
+  subscription: SubscriptionItem | null;
+  todayUsages: SubscriptionUsageItem[];
+  usedFeaturesCount: number;
+  todayDdMm: string;
 }) {
-  const maxY = Math.max(5, totalSavedWords, ...series.map((d) => d.cumulative));
-  const yOf = (val: number) => 120 - (val / maxY) * 94;
-  const xOf = (i: number) => 84 + i * 100;
-
-  const polyPts = series.map((d, i) => `${xOf(i)},${yOf(d.cumulative).toFixed(1)}`).join(" ");
-  const areaD =
-    `M ${xOf(0)},120 ` +
-    series.map((d, i) => `L ${xOf(i)},${yOf(d.cumulative).toFixed(1)}`).join(" ") +
-    ` L ${xOf(series.length - 1)},120 Z`;
+  const renderIcon = (iconType: UsageIconType, color: string) => {
+    if (iconType === "video") return <Video className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
+    if (iconType === "quiz") return <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
+    if (iconType === "material") return <FileText className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
+    if (iconType === "audio") return <AudioLines className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
+    return <Bot className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
+  };
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-lg border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-black/30 px-2.5 py-1 text-slate-600 dark:text-slate-300">
-            Từ mới lưu:{" "}
-            <strong className="text-pink-600 dark:text-[#ff7ea8]">{totalSavedWords} từ</strong>
+            Gói hiện tại:{" "}
+            <strong className="text-pink-600 dark:text-[#ff7ea8]">
+              {subscription?.plan?.name || "Chưa kích hoạt"}
+            </strong>
           </span>
-          <span className="rounded-lg border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-black/30 px-2.5 py-1 text-slate-600 dark:text-slate-300">
-            Chủ đạo: <strong className="text-slate-900 dark:text-white">{topCategoryName}</strong>{" "}
-            <span className="text-pink-600 dark:text-[#ff7ea8]">({topCategoryPercentage}%)</span>
-          </span>
+          {subscription && (
+            <span className="rounded-lg border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-black/30 px-2.5 py-1 text-slate-600 dark:text-slate-300">
+              Hôm nay ({todayDdMm}):{" "}
+              <strong className="text-slate-900 dark:text-white">
+                {usedFeaturesCount}/{todayUsages.length} tính năng đã dùng
+              </strong>
+            </span>
+          )}
         </div>
-        <span className="rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold bg-pink-500/12 text-pink-700 dark:bg-[#ff7ea8]/20 dark:text-[#ffb3cd]">
-          +{weeklyHarvestCount} (7 ngày)
-        </span>
+
+        <Link
+          href="/subscription"
+          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold bg-pink-500/12 text-pink-700 dark:bg-[#ff7ea8]/20 dark:text-[#ffb3cd] hover:underline"
+        >
+          <span>Quản lý gói</span>
+          <ArrowUpRight className="w-3 h-3" />
+        </Link>
       </div>
 
-      <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.07] bg-white/80 dark:bg-black/25 p-3">
-        <svg viewBox="0 0 760 150" className="w-full h-[146px] overflow-visible">
-          <line
-            x1="28"
-            y1="26"
-            x2="736"
-            y2="26"
-            className="stroke-slate-200 dark:stroke-white/[0.07]"
-            strokeDasharray="3 3"
-          />
-          <text
-            x="20"
-            y="30"
-            textAnchor="end"
-            fontSize="10"
-            className="fill-slate-500 dark:fill-slate-400"
-          >
-            {maxY}
-          </text>
-          <line
-            x1="28"
-            y1="120"
-            x2="736"
-            y2="120"
-            className="stroke-slate-300 dark:stroke-white/[0.16]"
-          />
-          <text
-            x="20"
-            y="124"
-            textAnchor="end"
-            fontSize="10"
-            className="fill-slate-500 dark:fill-slate-400"
-          >
-            0
-          </text>
+      <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.07] bg-white/80 dark:bg-black/25 p-3.5">
+        {!subscription || todayUsages.length === 0 ? (
+          <div className="flex h-[134px] flex-col items-center justify-center gap-2 text-center text-xs text-slate-500 dark:text-slate-400">
+            <p className="font-semibold text-slate-800 dark:text-slate-200">
+              Chưa có gói cước đang hoạt động cho hôm nay
+            </p>
+            <Link
+              href="/subscription"
+              className="inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:brightness-110"
+              style={{ backgroundColor: "#ff7ea8" }}
+            >
+              <span>Xem các gói học</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {todayUsages.map((usage, idx) => {
+              const meta = getUsageFeatureMeta(usage);
+              const maxVal = Math.max(0, usage.maxValue || 0);
+              const usedVal = Math.max(0, usage.usedValue || 0);
+              const pct = maxVal > 0 ? Math.min(100, Math.round((usedVal / maxVal) * 100)) : 0;
+              const isOver = usage.isOverLimit || (maxVal > 0 && usedVal >= maxVal);
+              const isWarn = !isOver && pct >= 80;
+              const remaining = Math.max(0, maxVal - usedVal);
+              const barColor = isOver ? "#f43f5e" : isWarn ? "#ffd11a" : "#ff7ea8";
 
-          <path className="motion-area-fade" d={areaD} fill="#ff7ea8" fillOpacity={0.1} />
-          <polyline
-            fill="none"
-            stroke="#ff7ea8"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="motion-draw-line"
-            style={{ "--line-len": 860, "--delay": "70ms" } as React.CSSProperties}
-            points={polyPts}
-          />
+              return (
+                <div
+                  key={usage.id || `${meta.label}-${idx}`}
+                  className="rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-white/[0.03] p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {renderIcon(meta.icon, meta.color)}
+                      <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                        {meta.label}
+                      </span>
+                    </div>
+                    <span className="font-mono text-[11px] font-bold text-slate-900 dark:text-white shrink-0">
+                      {usedVal.toLocaleString("vi-VN")} / {maxVal.toLocaleString("vi-VN")}{" "}
+                      <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                        {meta.unit}
+                      </span>
+                    </span>
+                  </div>
 
-          {series.map((d, i) => {
-            const x = xOf(i);
-            const y = yOf(d.cumulative);
-            return (
-              <g
-                key={d.dateKey}
-                className="cursor-pointer"
-                onMouseMove={(e) =>
-                  onShowTooltip(
-                    e,
-                    `${d.shortDay} (${d.dateLabel})`,
-                    `Tổng từ mới tích lũy: ${d.cumulative} từ (+${d.added} trong ngày)`
-                  )
-                }
-                onMouseLeave={onHideTooltip}
-              >
-                {d.isToday && (
-                  <circle
-                    cx={x}
-                    cy={y}
-                    r="7.5"
-                    fill="none"
-                    stroke="#ff7ea8"
-                    strokeWidth="1.6"
-                    className="motion-ripple"
-                  />
-                )}
-                <circle
-                  cx={x}
-                  cy={y}
-                  r={d.isToday ? 6 : 4.5}
-                  fill="#ff7ea8"
-                  strokeWidth="2"
-                  className="motion-pop-node stroke-white dark:stroke-[#0f1420]"
-                  style={{ "--delay": `${150 + i * 60}ms` } as React.CSSProperties}
-                />
-                <text
-                  x={x}
-                  y={y - 10}
-                  textAnchor="middle"
-                  fontSize="10.5"
-                  fontWeight="700"
-                  className="fill-pink-600 dark:fill-[#ffb3cd]"
-                >
-                  {d.cumulative}
-                </text>
-                <text
-                  x={x}
-                  y="140"
-                  textAnchor="middle"
-                  fontSize="10"
-                  className={
-                    d.isToday
-                      ? "fill-slate-900 dark:fill-white"
-                      : "fill-slate-500 dark:fill-slate-400"
-                  }
-                >
-                  {d.shortDay} ({d.dateLabel})
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+                  <div className="h-2 w-full rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="motion-bar-x h-full rounded-full"
+                      style={
+                        {
+                          width: `${pct}%`,
+                          backgroundColor: barColor,
+                          "--delay": `${idx * 70}ms`,
+                        } as React.CSSProperties
+                      }
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-[10.5px] text-slate-500 dark:text-slate-400">
+                    <span>
+                      {isOver
+                        ? "Đã đạt giới hạn hôm nay"
+                        : `Còn lại ${remaining.toLocaleString("vi-VN")} ${meta.unit}`}
+                    </span>
+                    <span
+                      className={cn(
+                        "font-semibold tabular-nums",
+                        isOver
+                          ? "text-rose-600 dark:text-rose-400"
+                          : isWarn
+                          ? "text-amber-600 dark:text-[#ffd11a]"
+                          : "text-pink-600 dark:text-[#ff7ea8]"
+                      )}
+                    >
+                      {pct}%
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -2011,18 +2225,16 @@ function SrsQuizArcChart({
 function LogoArcPills({
   arcs,
   activeLogoArc,
-  isLogoExpanded,
   onSelectArc,
 }: {
   arcs: LogoArcConfig[];
-  activeLogoArc: LogoArcId | null;
-  isLogoExpanded: boolean;
+  activeLogoArc: LogoArcId;
   onSelectArc: (arcId: LogoArcId) => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-1.5">
       {arcs.map((arc) => {
-        const isActive = isLogoExpanded && arc.id === activeLogoArc;
+        const isActive = arc.id === activeLogoArc;
         return (
           <button
             key={arc.id}

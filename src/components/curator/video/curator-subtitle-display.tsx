@@ -299,8 +299,8 @@ export function CuratorSubtitleDisplay({
   if (!currentCue) {
     return (
       <div className={cn("w-full flex flex-col items-center select-none py-2", className)}>
-        <div className="w-fit max-w-3xl rounded-2xl px-6 py-4 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] bg-slate-900/85 dark:bg-[#121920]/90 backdrop-blur-xl border border-slate-700/60">
-          <p className="text-slate-400 text-sm font-medium italic">
+        <div className="w-fit max-w-3xl px-4 py-2 text-center">
+          <p className="text-slate-500 dark:text-slate-400 text-sm font-medium italic">
             [Khoảng lặng âm thanh / Không có phụ đề ở mốc này]
           </p>
         </div>
@@ -337,13 +337,8 @@ export function CuratorSubtitleDisplay({
       )}
 
       <div className="min-w-0 max-w-full flex flex-col items-center gap-1.5">
-        {/* Active Subtitle Furigana Pill (Vừa khít theo độ dài câu tiếng Nhật) */}
-        <div
-          className={cn(
-            "w-fit max-w-3xl rounded-2xl px-6 py-3.5 sm:py-4 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300",
-            "bg-slate-900/90 dark:bg-[#121920]/95 backdrop-blur-xl border border-slate-700/60 relative z-40"
-          )}
-        >
+        {/* Active Subtitle Furigana (không card nền) */}
+        <div className="w-fit max-w-3xl px-3 py-1 text-center transition-all duration-300 relative z-40">
           {/* Japanese text with Furigana & interactive hover cards */}
           <div className="font-japanese text-xl sm:text-2xl font-bold tracking-normal inline-block text-center leading-[2.6]">
             {tokens.map((token) => {
@@ -370,14 +365,14 @@ export function CuratorSubtitleDisplay({
                       className={cn(
                         "inline-block font-japanese cursor-pointer focus:outline-none transition-all align-baseline mx-0 px-0.5",
                         "border-b-2 border-dashed",
-                        "text-white border-emerald-400/90 hover:border-emerald-300 hover:bg-emerald-500/20 rounded-xs"
+                        "text-slate-900 dark:text-white border-[#5B8267]/85 dark:border-emerald-400/90 hover:border-[#476852] dark:hover:border-emerald-300 hover:bg-[#5B8267]/12 dark:hover:bg-emerald-500/20 rounded-xs"
                       )}
                       title={`Xem chi tiết Đơn vị học tập: ${token.kanji}`}
                     >
                       {hasRuby ? (
                         <ruby className="font-japanese">
                           {token.kanji}
-                          <rt className="text-[10px] sm:text-[11px] font-medium font-japanese select-none leading-none pb-0.5 text-emerald-300 font-semibold">
+                          <rt className="text-[10px] sm:text-[11px] font-medium font-japanese select-none leading-none pb-0.5 text-[#476852] dark:text-emerald-300 font-semibold">
                             {token.furigana}
                           </rt>
                         </ruby>
@@ -507,10 +502,10 @@ export function CuratorSubtitleDisplay({
                 return (
                   <ruby
                     key={token.id}
-                    className="font-japanese text-white/95 align-baseline"
+                    className="font-japanese text-slate-900 dark:text-white/95 align-baseline"
                   >
                     {token.kanji}
-                    <rt className="text-[10px] sm:text-[11px] font-medium font-japanese text-slate-300/80 leading-none pb-0.5 select-none">
+                    <rt className="text-[10px] sm:text-[11px] font-medium font-japanese text-slate-500 dark:text-slate-300/80 leading-none pb-0.5 select-none">
                       {token.furigana}
                     </rt>
                   </ruby>
@@ -520,7 +515,7 @@ export function CuratorSubtitleDisplay({
               return (
                 <span
                   key={token.id}
-                  className="font-japanese text-white/95 align-baseline"
+                  className="font-japanese text-slate-900 dark:text-white/95 align-baseline"
                 >
                   {token.kanji}
                 </span>

@@ -88,7 +88,6 @@ export function HeroFeaturedSection({
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [isStopped, setIsStopped] = useState<boolean>(false);
   const [hasVideoLoaded, setHasVideoLoaded] = useState<boolean>(false);
-  const [isHovered, setIsHovered] = useState<boolean>(false);
   const [showAllRecommended, setShowAllRecommended] = useState<boolean>(false);
 
   // 2. Tải transcript thực tế và videoUrl của Hero Video
@@ -252,8 +251,6 @@ export function HeroFeaturedSection({
         {/* Khung video chạy nền với phụ đề transcript ở góc dưới */}
         <Link
           href={heroVideo.id ? `/watch/${heroVideo.id}` : "/upload"}
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
           className="relative block w-full aspect-[16/9.5] min-h-[320px] sm:min-h-[380px] lg:min-h-[420px] xl:min-h-[460px] rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-md group cursor-pointer"
         >
           {/* 1. Video chạy nền nếu có playableUrl */}
@@ -300,17 +297,14 @@ export function HeroFeaturedSection({
           {/* Gradient bóng đổ nhẹ */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent pointer-events-none" />
 
-          {/* Nút Play trung tâm (chỉ hiện khi hover hoặc khi đã dừng) */}
-          <div
-            className={cn(
-              "absolute inset-0 flex items-center justify-center pointer-events-none transition-opacity duration-300 z-10",
-              isStopped || isHovered ? "opacity-100" : "opacity-0"
-            )}
-          >
-            <div className="w-14 h-14 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-xl group-hover:scale-110 group-hover:bg-white transition-all">
-              <Play className="w-6 h-6 fill-slate-900 translate-x-0.5" />
+          {/* Nút Play trung tâm (chỉ hiện khi video đã dừng, ẩn hoàn toàn khi video đang chạy) */}
+          {isStopped && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none transition-opacity duration-300 z-10">
+              <div className="w-14 h-14 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-xl group-hover:scale-110 group-hover:bg-white transition-all">
+                <Play className="w-6 h-6 fill-slate-900 translate-x-0.5" />
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Mốc thời gian (Đã bỏ badge phân đoạn) */}
           <div className="absolute top-3 right-3 flex items-center gap-2 z-10">
@@ -319,8 +313,8 @@ export function HeroFeaturedSection({
             </span>
           </div>
 
-          {/* Phụ đề transcript tiếng Nhật hiện lên ở dưới video (ôm gọn vừa khít theo nội dung văn bản) */}
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[90%] w-fit px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-black/75 backdrop-blur-md border border-white/15 text-white shadow-xl z-10 text-center">
+          {/* Phụ đề transcript tiếng Nhật hiện lên ở dưới video (không nền hộp, dùng đổ bóng chữ để dễ đọc) */}
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[90%] w-fit px-3.5 py-1.5 sm:px-4 sm:py-2 text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.9)] z-10 text-center">
             {isStopped ? (
               /* Trạng thái khi dừng sau 5 hoặc 10 phân đoạn */
               <div className="flex items-center justify-between gap-3 animate-in fade-in duration-300">
