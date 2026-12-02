@@ -1,4 +1,5 @@
 import { ShadowingRoleLineDto } from "@/types/shadowing";
+import { AttemptSummaryDto } from "@/types/shadowing-attempt";
 import {
   ShadowingSessionDto,
   ShadowingSessionMemberDto,
@@ -314,4 +315,258 @@ export function getLeadInItems(
     );
     return !owner;
   });
+}
+
+export interface TurnTimeoutInfo {
+  prevLine: ShadowingRoleLineDto | null;
+  prevDurationMs: number;
+  currentOrigMs: number;
+  currentAllowanceMs: number;
+  totalAllowedMs: number;
+}
+
+/** Chuyển chuỗi thời gian server (ISO) sang epoch ms hợp lệ, trả null nếu không hợp lệ */
+export function parseServerTimestampMs(rawIso?: string | null): number | null {
+  if (!rawIso || typeof rawIso !== "string") return null;
+  const trimmed = rawIso.trim();
+  if (!trimmed) return null;
+  const ms = Date.parse(trimmed);
+  if (Number.isNaN(ms)) return null;
+  const year = new Date(ms).getFullYear();
+  if (year < 2000) return null;
+  return ms;
+}
+
+/**
+ * Tính tổng thời hạn hoàn thành một câu thoại:
+ * Tổng hạn = (Thời gian thực hiện câu thoại liền trước) + (Thời lượng câu hiện tại * 150%)
+ */
+export function computeTurnTimeoutInfo(params: {
+  currentLine: ShadowingRoleLineDto | null;
+  roleLines: ShadowingRoleLineDto[];
+  progressMap: Map<string, SessionProgressLineDto>;
+}): TurnTimeoutInfo {
+  const { currentLine, roleLines, progressMap } = params;
+  if (!currentLine) {
+    return {
+      prevLine: null,
+      prevDurationMs: 0,
+      currentOrigMs: 0,
+      currentAllowanceMs: 0,
+      totalAllowedMs: 0,
+    };
+  }
+
+  const currentIdx = roleLines.findIndex((l) => isSameId(l.id, currentLine.id));
+  const prevLine = currentIdx > 0 ? roleLines[currentIdx - 1] : null;
+
+  let prevDurationMs = 0;
+  if (prevLine) {
+    const prevProg = progressMap.get(prevLine.id);
+    const prevOrigMs = Math.max(
+      0,
+      (parseSeconds(prevLine.endTime) - parseSeconds(prevLine.startTime)) * 1000
+    );
+    const spokenMs = prevProg?.detail?.durationMs;
+    if (
+      prevProg?.state === "Completed" &&
+      !prevProg?.detail?.isSkipped &&
+      typeof spokenMs === "number" &&
+      spokenMs > 0
+    ) {
+      prevDurationMs = Math.round(spokenMs);
+    } else {
+      prevDurationMs = Math.round(prevOrigMs);
+    }
+  }
+
+  const rawCurOrigMs = Math.max(
+    0,
+    (parseSeconds(currentLine.endTime) - parseSeconds(currentLine.startTime)) * 1000
+  );
+  const currentOrigMs = Math.round(rawCurOrigMs > 0 ? rawCurOrigMs : 3000);
+  // Thời lượng thành viên cần hoàn thành = thời lượng câu gốc + 50% (x1.5)
+  const currentAllowanceMs = Math.round(currentOrigMs * 1.5);
+
+  return {
+    prevLine,
+    prevDurationMs,
+    currentOrigMs,
+    currentAllowanceMs,
+    totalAllowedMs: prevDurationMs + currentAllowanceMs,
+  };
+}
+
+export interface MemberSkipTrackingInfo {
+  totalLines: number;
+  skippedLines: number;
+  completedLines: number;
+  doneLines: number;
+  skipPercent: number;
+  thresholdCount: number;
+  isOverSkipLimit: boolean;
+  attemptId: string | null;
+  attemptStatus: string | null;
+  isAttemptCancelled: boolean;
+  canHostCancelAttempt: boolean;
+}
+
+/** Lấy danh sách câu thoại thuộc về một thành viên (theo vai diễn hoặc memberId) */
+export function getMemberRoleLines(
+  member: ShadowingSessionMemberDto,
+  roleLines: ShadowingRoleLineDto[],
+  progressMap: Map<string, SessionProgressLineDto>
+): ShadowingRoleLineDto[] {
+  const roleId = member.shadowingRoleId || member.role?.id || null;
+  return roleLines.filter((line) => {
+    if (roleId && isSameId(line.shadowingRoleId, roleId)) return true;
+    const prog = progressMap.get(line.id);
+    if (roleId && prog?.roleId && isSameId(prog.roleId, roleId)) return true;
+    if (
+      prog?.memberId &&
+      (isSameId(prog.memberId, member.id) || isSameId(prog.memberId, member.user?.id))
+    ) {
+      return true;
+    }
+    return false;
+  });
+}
+
+/** Tìm attemptId của một thành viên từ progressMap và danh sách attempts */
+export function resolveMemberAttemptId(params: {
+  member?: ShadowingSessionMemberDto | null;
+  roleId?: string | null;
+  lineId?: string | null;
+  progressMap: Map<string, SessionProgressLineDto>;
+  attempts?: AttemptSummaryDto[];
+}): { attemptId: string | null; attemptStatus: string | null } {
+  const { member, roleId, lineId, progressMap, attempts = [] } = params;
+
+  if (lineId) {
+    const lineProg = progressMap.get(lineId);
+    if (lineProg?.attemptId) {
+      return {
+        attemptId: lineProg.attemptId,
+        attemptStatus: lineProg.attemptStatus ? normalizeState(lineProg.attemptStatus) : null,
+      };
+    }
+  }
+
+  const targetRoleId =
+    roleId || member?.shadowingRoleId || member?.role?.id || (lineId ? progressMap.get(lineId)?.roleId : null) || null;
+  const targetMemberId = member?.id || (lineId ? progressMap.get(lineId)?.memberId : null) || null;
+  const targetUserId = member?.user?.id || null;
+
+  let matchedProg: SessionProgressLineDto | null = null;
+  progressMap.forEach((p) => {
+    if (matchedProg || !p.attemptId) return;
+    if (
+      (targetMemberId && isSameId(p.memberId, targetMemberId)) ||
+      (targetUserId && isSameId(p.memberId, targetUserId)) ||
+      (targetRoleId && isSameId(p.roleId, targetRoleId))
+    ) {
+      matchedProg = p;
+    }
+  });
+  if (matchedProg) {
+    const foundProg = matchedProg as SessionProgressLineDto;
+    return {
+      attemptId: foundProg.attemptId || null,
+      attemptStatus: foundProg.attemptStatus ? normalizeState(foundProg.attemptStatus) : null,
+    };
+  }
+
+  const matchedAttempt = attempts.find(
+    (a) =>
+      (targetMemberId && isSameId(a.memberId, targetMemberId)) ||
+      (targetUserId && isSameId(a.memberId, targetUserId)) ||
+      (targetRoleId && isSameId(a.roleId, targetRoleId))
+  );
+  if (matchedAttempt) {
+    return {
+      attemptId: matchedAttempt.id,
+      attemptStatus: matchedAttempt.status ? normalizeState(matchedAttempt.status) : null,
+    };
+  }
+
+  return { attemptId: null, attemptStatus: null };
+}
+
+/**
+ * Thống kê số câu đã bỏ qua (isSkipped) và kiểm tra quyền Host huỷ attempt
+ * khi số câu skipped >= 50% tổng số câu của thành viên đó.
+ */
+export function computeMemberSkipTracking(params: {
+  member: ShadowingSessionMemberDto;
+  roleLines: ShadowingRoleLineDto[];
+  progressMap: Map<string, SessionProgressLineDto>;
+  attempts?: AttemptSummaryDto[];
+  isHost?: boolean;
+  isCurrentUser?: boolean;
+  sessionStatus?: string;
+}): MemberSkipTrackingInfo {
+  const {
+    member,
+    roleLines,
+    progressMap,
+    attempts = [],
+    isHost = false,
+    isCurrentUser = false,
+    sessionStatus,
+  } = params;
+
+  const myLines = getMemberRoleLines(member, roleLines, progressMap);
+  const totalLines = myLines.length;
+
+  let skippedLines = 0;
+  let completedLines = 0;
+  let hasCancelledLine = false;
+
+  for (const line of myLines) {
+    const prog = progressMap.get(line.id);
+    const st = normalizeState(prog?.state);
+    if (st === "AttemptCancelled") {
+      hasCancelledLine = true;
+    } else if (st === "Skipped" || prog?.detail?.isSkipped === true) {
+      skippedLines += 1;
+    } else if (st === "Completed") {
+      completedLines += 1;
+    }
+  }
+
+  const { attemptId, attemptStatus } = resolveMemberAttemptId({
+    member,
+    progressMap,
+    attempts,
+  });
+
+  const isAttemptCancelled =
+    hasCancelledLine || attemptStatus === "Cancelled";
+
+  // Quy tắc: skipped >= 50% tổng line của thành viên (so sánh số nguyên skipped * 2 >= total)
+  const isOverSkipLimit = totalLines > 0 && skippedLines * 2 >= totalLines;
+  const skipPercent =
+    totalLines > 0 ? Math.round((skippedLines / totalLines) * 100) : 0;
+  const thresholdCount = totalLines > 0 ? Math.ceil(totalLines / 2) : 0;
+
+  const canHostCancelAttempt =
+    isHost &&
+    sessionStatus === "InProgress" &&
+    !isCurrentUser &&
+    !isAttemptCancelled &&
+    isOverSkipLimit;
+
+  return {
+    totalLines,
+    skippedLines,
+    completedLines,
+    doneLines: skippedLines + completedLines + (hasCancelledLine ? totalLines - skippedLines - completedLines : 0),
+    skipPercent,
+    thresholdCount,
+    isOverSkipLimit,
+    attemptId,
+    attemptStatus,
+    isAttemptCancelled,
+    canHostCancelAttempt,
+  };
 }

@@ -32,6 +32,7 @@ import {
   SessionProgressLineDto,
   ShadowingSessionOverviewDto,
 } from "@/types/shadowing-session";
+import { AttemptSummaryDto } from "@/types/shadowing-attempt";
 import { ShadowingRoleLineDto } from "@/types/shadowing";
 import { TranscriptSegmentLearningDto } from "@/types/video";
 import { formatDateTime, getRoleColor, isSameId } from "./room-utils";
@@ -85,6 +86,8 @@ interface RoomHeaderProps {
   onSelectRole: (memberId: string, roleId: string) => Promise<void>;
   onSwapRoles?: (firstMemberId: string, secondMemberId: string) => Promise<void>;
   onKickMember: (memberId: string) => Promise<void>;
+  allAttempts?: AttemptSummaryDto[];
+  onHostCancelMemberAttempt?: (member: ShadowingSessionMemberDto) => Promise<void>;
   isStarting?: boolean;
 }
 
@@ -114,6 +117,8 @@ export function RoomHeader({
   onSelectRole,
   onSwapRoles,
   onKickMember,
+  allAttempts = [],
+  onHostCancelMemberAttempt,
   isStarting = false,
 }: RoomHeaderProps) {
   const [isInviteOpen, setIsInviteOpen] = useState(false);
@@ -606,6 +611,8 @@ export function RoomHeader({
                   onSelectRole={onSelectRole}
                   onSwapRoles={onSwapRoles}
                   onKickMember={onKickMember}
+                  allAttempts={allAttempts}
+                  onHostCancelMemberAttempt={onHostCancelMemberAttempt}
                 />
               </div>
             )}
