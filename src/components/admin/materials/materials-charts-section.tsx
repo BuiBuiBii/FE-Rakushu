@@ -1048,121 +1048,127 @@ export function MaterialsChartsSection({
             </div>
 
             {/* Donut Chart & Status Breakdown List (Fit kín h-[200px]) */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-stretch my-1">
-              {/* Donut graphic with center text (h-[200px], innerRadius=52 outerRadius=78) */}
-              <div className="sm:col-span-6 relative h-[200px] flex items-center justify-center">
-                {isLoading ? (
-                  <div className="w-36 h-36 rounded-full border-8 border-slate-100 dark:border-slate-800 animate-pulse" />
-                ) : (
-                  <>
-                    {/* Center Text: 29 Bài học */}
-                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-0">
-                      <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums font-sans">
-                        {statusBreakdown.total}
-                      </span>
-                      <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mt-0.5">
-                        Bài học
-                      </span>
-                    </div>
-
-                    <ResponsiveContainer width="100%" height="100%" className="relative z-10">
-                      <PieChart>
-                        <Pie
-                          data={lifecycleChartData}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={52}
-                          outerRadius={78}
-                          paddingAngle={3}
-                          dataKey="value"
-                          onClick={(entry: any) => {
-                            if (entry && entry.name) {
-                              handleStatusClick(entry.name, entry.color);
-                            }
-                          }}
-                          className="cursor-pointer"
-                        >
-                          {lifecycleChartData.map((item, index) => (
-                            <Cell
-                              key={`lifecycle-cell-${index}`}
-                              fill={item.color}
-                              className="cursor-pointer hover:opacity-85 transition-opacity"
-                            />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          wrapperStyle={{ zIndex: 100, pointerEvents: "none" }}
-                          allowEscapeViewBox={{ x: true, y: true }}
-                          content={({ active, payload }) => {
-                            if (active && payload && payload.length) {
-                              const d = payload[0].payload;
-                              return (
-                                <div className="bg-slate-900 text-white p-2.5 rounded-xl text-xs shadow-2xl border border-slate-700/60 pointer-events-none z-50">
-                                  <div className="flex items-center gap-1.5 font-semibold">
-                                    <span
-                                      className="w-2 h-2 rounded-full shrink-0"
-                                      style={{ backgroundColor: d.color }}
-                                    />
-                                    <span>{d.name}</span>
-                                  </div>
-                                  <div className="mt-1 font-bold" style={{ color: d.color }}>
-                                    {d.value} bài ({d.percentage}%)
-                                  </div>
-                                  <div className="text-[10px] text-slate-300 mt-1 flex items-center gap-1">
-                                    <MousePointerClick className="w-3 h-3 text-[#5B8267] dark:text-[#b5dec0]" />
-                                    <span>Bấm để xem danh sách bài thật</span>
-                                  </div>
-                                </div>
-                              );
-                            }
-                            return null;
-                          }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </>
-                )}
+            {!isLoading && lifecycleChartData.length === 0 ? (
+              <div className="h-[200px] my-1 flex items-center justify-center text-xs text-slate-400">
+                Chưa có dữ liệu trạng thái bài học.
               </div>
-
-              {/* Status Breakdown Detail Rows (5 items chia đều h-[200px]) */}
-              <div className="sm:col-span-6 h-[200px] flex flex-col justify-between gap-1 text-xs">
-                {isLoading ? (
-                  [1, 2, 3, 4].map((i) => (
-                    <div
-                      key={i}
-                      className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
-                    />
-                  ))
-                ) : (
-                  lifecycleChartData.map((item) => (
-                    <div
-                      key={item.name}
-                      onClick={() => handleStatusClick(item.name, item.color)}
-                      className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 hover:z-10 transition-all group"
-                      title={`Bấm để mở danh sách bài học ở trạng thái ${item.name}`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: item.color }}
-                        />
-                        <span className="text-slate-700 dark:text-slate-300 font-semibold truncate group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
-                          {item.name}
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-stretch my-1">
+                {/* Donut graphic with center text (h-[200px], innerRadius=52 outerRadius=78) */}
+                <div className="sm:col-span-6 relative h-[200px] flex items-center justify-center">
+                  {isLoading ? (
+                    <div className="w-36 h-36 rounded-full border-8 border-slate-100 dark:border-slate-800 animate-pulse" />
+                  ) : (
+                    <>
+                      {/* Center Text */}
+                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-0">
+                        <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums font-sans">
+                          {statusBreakdown.total}
+                        </span>
+                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mt-0.5">
+                          Bài học
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 font-bold shrink-0 ml-2">
-                        <span className="text-slate-900 dark:text-white tabular-nums">
-                          {item.value} bài
-                        </span>
-                        <span className="text-slate-400 font-normal text-[11px] tabular-nums">
-                          ({item.percentage}%)
-                        </span>
+
+                      <ResponsiveContainer width="100%" height="100%" className="relative z-10">
+                        <PieChart>
+                          <Pie
+                            data={lifecycleChartData}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={52}
+                            outerRadius={78}
+                            paddingAngle={3}
+                            dataKey="value"
+                            onClick={(entry: any) => {
+                              if (entry && entry.name) {
+                                handleStatusClick(entry.name, entry.color);
+                              }
+                            }}
+                            className="cursor-pointer"
+                          >
+                            {lifecycleChartData.map((item, index) => (
+                              <Cell
+                                key={`lifecycle-cell-${index}`}
+                                fill={item.color}
+                                className="cursor-pointer hover:opacity-85 transition-opacity"
+                              />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            wrapperStyle={{ zIndex: 100, pointerEvents: "none" }}
+                            allowEscapeViewBox={{ x: true, y: true }}
+                            content={({ active, payload }) => {
+                              if (active && payload && payload.length) {
+                                const d = payload[0].payload;
+                                return (
+                                  <div className="bg-slate-900 text-white p-2.5 rounded-xl text-xs shadow-2xl border border-slate-700/60 pointer-events-none z-50">
+                                    <div className="flex items-center gap-1.5 font-semibold">
+                                      <span
+                                        className="w-2 h-2 rounded-full shrink-0"
+                                        style={{ backgroundColor: d.color }}
+                                      />
+                                      <span>{d.name}</span>
+                                    </div>
+                                    <div className="mt-1 font-bold" style={{ color: d.color }}>
+                                      {d.value} bài ({d.percentage}%)
+                                    </div>
+                                    <div className="text-[10px] text-slate-300 mt-1 flex items-center gap-1">
+                                      <MousePointerClick className="w-3 h-3 text-[#5B8267] dark:text-[#b5dec0]" />
+                                      <span>Bấm để xem danh sách bài thật</span>
+                                    </div>
+                                  </div>
+                                );
+                              }
+                              return null;
+                            }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </>
+                  )}
+                </div>
+
+                {/* Status Breakdown Detail Rows (chia đều min-h-[200px]) */}
+                <div className="sm:col-span-6 min-h-[200px] flex flex-col justify-between gap-1 text-xs">
+                  {isLoading ? (
+                    [1, 2, 3, 4].map((i) => (
+                      <div
+                        key={i}
+                        className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
+                      />
+                    ))
+                  ) : (
+                    lifecycleChartData.map((item) => (
+                      <div
+                        key={item.name}
+                        onClick={() => handleStatusClick(item.name, item.color)}
+                        className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 hover:z-10 transition-all group"
+                        title={`Bấm để mở danh sách bài học ở trạng thái ${item.name}`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: item.color }}
+                          />
+                          <span className="text-slate-700 dark:text-slate-300 font-semibold truncate group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
+                            {item.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 font-bold shrink-0 ml-2">
+                          <span className="text-slate-900 dark:text-white tabular-nums">
+                            {item.value} bài
+                          </span>
+                          <span className="text-slate-400 font-normal text-[11px] tabular-nums">
+                            ({item.percentage}%)
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  ))
-                )}
+                    ))
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Card Footer */}
