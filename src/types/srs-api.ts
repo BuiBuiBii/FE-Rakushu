@@ -209,6 +209,8 @@ export interface SrsCoverageStatisticsDto {
     masteredCount: number;
     masteryRate: number;
   }>;
+  unclassifiedSaved?: number;
+  unclassifiedMastered?: number;
 }
 
 export type QuestionAnswerMode = "MultipleChoice" | "Typing";

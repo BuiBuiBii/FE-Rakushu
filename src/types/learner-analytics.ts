@@ -116,6 +116,8 @@ export interface LearnerKnowledgeCoverageDto {
   byProficiencyLevel: ProficiencyLevelCoverageDto[];
   byKnowledgeType: KnowledgeTypeCoverageDto[];
   matrix?: KnowledgeMatrixCellDto[];
+  unclassifiedSaved?: number;
+  unclassifiedMastered?: number;
 }
 
 export interface QuizModeSummaryDto {
@@ -139,11 +141,13 @@ export interface QuizScoreTrendPointDto {
 }
 
 export interface QuizWeakWordDto {
-  savedItemId: string;
-  expression: string;
+  savedItemId?: string | null;
+  word?: string;
+  expression?: string;
   reading?: string | null;
   meaning: string;
   wrongCount: number;
+  totalTimesTested?: number;
   avgTimeSeconds: number;
   statsTag: string;
 }
