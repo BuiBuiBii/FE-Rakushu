@@ -100,7 +100,7 @@ export function CuratorDashboardClient() {
           className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
         >
           <Link
-            href="/curator/videos"
+            href="/curator/dashboard"
             className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors font-medium"
           >
             <Home className="w-3.5 h-3.5 shrink-0" />
@@ -108,7 +108,7 @@ export function CuratorDashboardClient() {
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
-            Thống kê số liệu
+            Tổng quan
           </span>
         </nav>
 

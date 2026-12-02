@@ -375,7 +375,7 @@ export function HighErrorQuestionsClient() {
           className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap"
         >
           <Link
-            href="/curator/videos"
+            href="/curator/dashboard"
             className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors font-medium"
           >
             <Home className="w-3.5 h-3.5 shrink-0" />
@@ -386,7 +386,7 @@ export function HighErrorQuestionsClient() {
             href="/curator/dashboard"
             className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors font-medium"
           >
-            Thống kê số liệu
+            Tổng quan
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span className="font-semibold text-[#5B8267] dark:text-[#b5dec0]">

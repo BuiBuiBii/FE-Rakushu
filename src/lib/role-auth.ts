@@ -105,7 +105,7 @@ export function clearStoredUserRole(): void {
 /**
  * Đường dẫn đích mặc định theo vai trò:
  * - Admin -> /admin
- * - Curator -> /curator/videos
+ * - Curator -> /curator/dashboard
  * - Learner -> /video_library
  */
 export function getRoleDefaultRedirect(role: UserRole): string {
@@ -113,7 +113,7 @@ export function getRoleDefaultRedirect(role: UserRole): string {
     case "admin":
       return "/admin";
     case "curator":
-      return "/curator";
+      return "/curator/dashboard";
     case "learner":
     default:
       return "/video_library";
