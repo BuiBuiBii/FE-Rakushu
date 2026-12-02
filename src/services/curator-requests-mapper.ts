@@ -1,6 +1,20 @@
 import { IngestionRequest, IngestionRequestStatus } from "@/types/curator-requests";
 import { LearnerVideoItem } from "@/types/video-api";
 
+/** Lấy timestamp ISO hợp lệ đầu tiên từ danh sách candidate; trả về "" nếu không có dữ liệu thật */
+export function extractValidVideoTimestamp(...candidates: unknown[]): string {
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") continue;
+    const trimmed = candidate.trim();
+    if (!trimmed) continue;
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime()) && parsed.getFullYear() >= 2000) {
+      return trimmed;
+    }
+  }
+  return "";
+}
+
 export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): IngestionRequest {
   const thumbnailAsset = item.mediaAssets?.find(
     (a) =>
@@ -89,6 +103,28 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
       normalizedSourceType !== "importedfromexternal") ||
     Boolean(item.learner?.fullName && /curator|biên tập|tuyển chọn|admin/i.test(item.learner.fullName));
 
+  const rawItem = item as any;
+  const resolvedCreatedAt = extractValidVideoTimestamp(
+    item.createdAt,
+    rawItem?.uploadedAt,
+    rawItem?.createdDate,
+    rawItem?.createdTime,
+    rawItem?.createdOn,
+    rawItem?.submittedAt,
+    rawItem?.publishedAt,
+    rawItem?.created_at,
+    rawItem?.created,
+    (videoAsset as any)?.createdAt,
+    (thumbnailAsset as any)?.createdAt,
+    item.updatedAt,
+    rawItem?.updated_at
+  );
+  const resolvedUpdatedAt = extractValidVideoTimestamp(
+    item.updatedAt,
+    rawItem?.updated_at,
+    resolvedCreatedAt
+  );
+
   return {
     id: item.id,
     requestNumber: reqNumber,
@@ -156,7 +192,7 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
       },
     ],
     selectedPolicyId: "POL-ASR-NLP-ANIME-01",
-    createdAt: item.createdAt || new Date().toISOString(),
-    updatedAt: item.updatedAt || new Date().toISOString(),
+    createdAt: resolvedCreatedAt,
+    updatedAt: resolvedUpdatedAt,
   };
 }
