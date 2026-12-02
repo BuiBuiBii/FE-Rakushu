@@ -166,35 +166,42 @@ export function CuratorDashboardClient() {
         </div>
       )}
 
-      {/* 2. PHẦN 1: BÁO CÁO LỖI HỌC VIÊN (curation.reports) */}
-      <ReportAnalyticsSection
-        analytics={data.reports}
-        periodDays={data.periodDays}
-      />
+      <div
+        className={cn(
+          "space-y-6 transition-opacity duration-200",
+          isRefreshing && "opacity-60 pointer-events-none"
+        )}
+      >
+        {/* 2. PHẦN 1: BÁO CÁO LỖI HỌC VIÊN (curation.reports) */}
+        <ReportAnalyticsSection
+          analytics={data.reports}
+          periodDays={data.periodDays}
+        />
 
-      {/* 3. PHẦN 2: KHO VIDEO BÀI HỌC (material.videos) */}
-      <VideoAnalyticsSection
-        analytics={data.videos}
-        periodDays={data.periodDays}
-      />
+        {/* 3. PHẦN 2: KHO VIDEO BÀI HỌC (material.videos) */}
+        <VideoAnalyticsSection
+          analytics={data.videos}
+          periodDays={data.periodDays}
+        />
 
-      {/* 4. PHẦN 3: NGÂN HÀNG CÂU HỎI QUIZ SRS (srs.questions) */}
-      <QuizAnalyticsSection
-        analytics={data.questionBank}
-        periodDays={data.periodDays}
-      />
+        {/* 4. PHẦN 3: NGÂN HÀNG CÂU HỎI QUIZ SRS (srs.questions) */}
+        <QuizAnalyticsSection
+          analytics={data.questionBank}
+          periodDays={data.periodDays}
+        />
 
-      {/* 5. PHẦN 4: TRUNG TÂM TRI THỨC & KHO TỪ ĐIỂN (knowledge.*) */}
-      <KnowledgeAnalyticsSection
-        analytics={data.knowledge}
-        periodDays={data.periodDays}
-      />
+        {/* 5. PHẦN 4: TRUNG TÂM TRI THỨC & KHO TỪ ĐIỂN (knowledge.*) */}
+        <KnowledgeAnalyticsSection
+          analytics={data.knowledge}
+          periodDays={data.periodDays}
+        />
 
-      {/* 6. PHẦN 5: THỐNG KÊ BÀI LÀM CỦA HỌC VIÊN THEO LEVEL JLPT */}
-      <LearnerSubmissionsAnalyticsSection
-        analytics={data.learnerActivity}
-        periodDays={data.periodDays}
-      />
+        {/* 6. PHẦN 5: THỐNG KÊ BÀI LÀM CỦA HỌC VIÊN THEO LEVEL JLPT */}
+        <LearnerSubmissionsAnalyticsSection
+          analytics={data.learnerActivity}
+          periodDays={data.periodDays}
+        />
+      </div>
     </div>
   );
 }
