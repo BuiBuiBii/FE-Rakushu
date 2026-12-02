@@ -632,13 +632,13 @@ export function MaterialsChartsSection({
                 )}
               </div>
 
-              {/* 3 Source Breakdown Cards (Right - 5/12 cột, fit kín h-[200px]) */}
-              <div className="sm:col-span-5 h-[200px] flex flex-col justify-between gap-1.5 text-xs">
+              {/* 3 Source Breakdown Cards (Right - 5/12 cột, fit kín min-h-[200px]) */}
+              <div className="sm:col-span-5 min-h-[200px] flex flex-col justify-between gap-1.5 text-xs">
                 {isLoading ? (
                   [1, 2, 3].map((i) => (
                     <div
                       key={i}
-                      className="flex-1 p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
+                      className="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
                     />
                   ))
                 ) : (
@@ -648,7 +648,7 @@ export function MaterialsChartsSection({
                       onClick={() =>
                         handleSourceClick(src.sourceType, src.fullName, src.fill)
                       }
-                      className="flex-1 p-2 sm:p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-all group min-w-0"
+                      className="flex-1 px-3 py-1.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-all group min-w-0"
                       title={`Bấm để mở danh sách bài học thuộc ${src.fullName}`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
@@ -670,8 +670,8 @@ export function MaterialsChartsSection({
                         </span>
                       </div>
 
-                      <div className="flex items-baseline justify-between mt-0.5 gap-2">
-                        <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums font-sans shrink-0">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-sm sm:text-base font-black leading-tight text-slate-900 dark:text-white tabular-nums font-sans shrink-0">
                           {src.count}
                         </span>
                         <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate text-right">
@@ -686,7 +686,7 @@ export function MaterialsChartsSection({
           </div>
 
           {/* Card Footer */}
-          <div className="pt-3 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="pt-3 mt-3.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
             {isLoading ? (
               <>
                 <div className="h-3.5 w-28 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
@@ -939,13 +939,13 @@ export function MaterialsChartsSection({
                 )}
               </div>
 
-              {/* Storage Metric Breakdown Cards (Right - 5/12 cột, fit kín h-[200px]) */}
+              {/* Storage Metric Breakdown Cards (Right - 5/12 cột, fit kín min-h-[200px]) */}
               <div className="sm:col-span-5 min-h-[200px] flex flex-col justify-between gap-1.5 text-xs">
                 {isLoading ? (
                   [1, 2, 3].map((i) => (
                     <div
                       key={i}
-                      className="flex-1 p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
+                      className="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-700/40 animate-pulse"
                     />
                   ))
                 ) : (
@@ -955,7 +955,7 @@ export function MaterialsChartsSection({
                       onClick={() =>
                         handleStorageClick(item.name, item.fullName, item.fill)
                       }
-                      className="flex-1 p-2 sm:p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-all group min-w-0"
+                      className="flex-1 px-3 py-1.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex flex-col justify-between cursor-pointer hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 hover:shadow-xs hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-all group min-w-0"
                       title={`Bấm để mở danh sách bài học có ${item.fullName}`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
@@ -977,8 +977,8 @@ export function MaterialsChartsSection({
                         </span>
                       </div>
 
-                      <div className="flex items-baseline justify-between mt-0.5 gap-2">
-                        <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums font-sans shrink-0">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-sm sm:text-base font-black leading-tight text-slate-900 dark:text-white tabular-nums font-sans shrink-0">
                           {item.formattedSize}
                         </span>
                         <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate text-right">
@@ -993,7 +993,7 @@ export function MaterialsChartsSection({
           </div>
 
           {/* Card Footer */}
-          <div className="pt-3 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="pt-3 mt-3.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
             {isLoading ? (
               <>
                 <div className="h-3.5 w-48 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
