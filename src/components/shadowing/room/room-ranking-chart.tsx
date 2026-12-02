@@ -14,8 +14,14 @@ import {
   computeMemberSkipTracking,
   getRoleColor,
   isSameId,
+  normalizeState,
 } from "./room-utils";
-import { MemberAssessmentEntry, isNum, round1 } from "./room-assessments";
+import {
+  MemberAssessmentEntry,
+  isNum,
+  round1,
+  selectPrimaryAssessment,
+} from "./room-assessments";
 import { HostCancelAttemptModal } from "./host-cancel-attempt-modal";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +60,7 @@ interface RankedMemberBar {
   doneLines: number;
   totalLines: number;
   skipStats: MemberSkipTrackingInfo;
+  isAttemptCancelled: boolean;
   isLoading: boolean;
 }
 
@@ -129,11 +136,17 @@ export function RoomRankingChart({
 
         const entry = assessmentsByMember.get(member.id);
         const assessments = entry?.data?.assessments || [];
-        const latestAsm = assessments[assessments.length - 1];
+        const latestAsm = selectPrimaryAssessment(assessments);
         const score =
           latestAsm && isNum(latestAsm.overallScore)
             ? round1(latestAsm.overallScore)
             : null;
+        const attNorm = normalizeState(entry?.data?.attempt?.status);
+        const isAttemptCancelled =
+          skipStats.isAttemptCancelled ||
+          skipStats.isAllSkipped ||
+          attNorm === "Cancelled" ||
+          attNorm === "AttemptCancelled";
 
         const roleColor = getRoleColor(roleId, roles);
         const roleName =
@@ -152,6 +165,7 @@ export function RoomRankingChart({
           doneLines,
           totalLines,
           skipStats,
+          isAttemptCancelled,
           isLoading: Boolean(entry?.loading),
         };
       })
@@ -339,22 +353,30 @@ export function RoomRankingChart({
                             : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700";
 
                     const valueLabel = isAllDialogueCompleted ? (
-                      item.isLoading && item.score == null ? (
-                        <span className="text-[10px] font-medium text-slate-400">
-                          ...
-                        </span>
-                      ) : item.score != null ? (
+                      item.score != null ? (
                         <>
                           {item.score}
                           <span className="text-[9.5px] font-medium text-slate-400 ml-0.5">
                             đ
                           </span>
                         </>
+                      ) : item.isAttemptCancelled ? (
+                        <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                          Đã huỷ
+                        </span>
+                      ) : item.isLoading ? (
+                        <span className="text-[10px] font-medium text-slate-400">
+                          ...
+                        </span>
                       ) : (
                         <span className="text-[10px] font-medium text-slate-400">
-                          Chờ
+                          Chờ chấm
                         </span>
                       )
+                    ) : item.isAttemptCancelled ? (
+                      <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                        Đã huỷ
+                      </span>
                     ) : (
                       <span>{pct}%</span>
                     );

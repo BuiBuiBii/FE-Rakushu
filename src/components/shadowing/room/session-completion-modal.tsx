@@ -24,7 +24,12 @@ import {
   isSameId,
   normalizeState,
 } from "./room-utils";
-import { MemberAssessmentEntry, isNum, round1 } from "./room-assessments";
+import {
+  MemberAssessmentEntry,
+  isNum,
+  round1,
+  selectPrimaryAssessment,
+} from "./room-assessments";
 import { cn } from "@/lib/utils";
 
 /**
@@ -314,7 +319,7 @@ export function SessionCompletionModal({
 
         const entry = assessmentsByMember.get(member.id);
         const assessments = entry?.data?.assessments || [];
-        const latestAsm = assessments[assessments.length - 1];
+        const latestAsm = selectPrimaryAssessment(assessments);
         const overallScore =
           latestAsm && isNum(latestAsm.overallScore)
             ? round1(latestAsm.overallScore)
@@ -503,11 +508,15 @@ export function SessionCompletionModal({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        {item.overallScore != null && (
+                        {item.overallScore != null ? (
                           <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 tabular-nums">
                             {item.overallScore} / 100 điểm
                           </span>
-                        )}
+                        ) : item.cancelledLines > 0 || (item.totalLines > 0 && item.skippedLines >= item.totalLines) ? (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300">
+                            Đã huỷ
+                          </span>
+                        ) : null}
                       </div>
                     </div>
 

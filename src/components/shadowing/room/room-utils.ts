@@ -291,8 +291,8 @@ export function getItemStepInfo(
 export function getLeadInItems(
   currentLine: ShadowingRoleLineDto,
   timelineItems: TimelineItem[],
-  members: ShadowingSessionMemberDto[],
-  myUserId?: string | null
+  _members?: ShadowingSessionMemberDto[],
+  _myUserId?: string | null
 ): TimelineItem[] {
   const currentIndex = timelineItems.findIndex((it) => it.id === currentLine.id);
   if (currentIndex <= 0) return [];
@@ -303,18 +303,9 @@ export function getLeadInItems(
     if (timelineItems[i].kind === "role") break;
   }
 
-  // Filter out own role lines from the lead-in to avoid listening to oneself
-  return out.filter((it) => {
-    if (it.kind !== "role" || !it.line) return true;
-    const roleId = it.line.shadowingRoleId;
-    const owner = members.find(
-      (m) =>
-        roleId &&
-        isSameId(m.shadowingRoleId || m.role?.id, roleId) &&
-        isSameId(m.user?.id, myUserId)
-    );
-    return !owner;
-  });
+  // Always preserve the immediately preceding role line (whether same speaker or another member)
+  // so the next turn hears the previous speaker's recorded voice as lead-in.
+  return out;
 }
 
 export interface TurnTimeoutInfo {
@@ -408,6 +399,7 @@ export interface MemberSkipTrackingInfo {
   attemptId: string | null;
   attemptStatus: string | null;
   isAttemptCancelled: boolean;
+  isAllSkipped: boolean;
   canHostCancelAttempt: boolean;
 }
 
@@ -542,6 +534,8 @@ export function computeMemberSkipTracking(params: {
 
   const isAttemptCancelled =
     hasCancelledLine || attemptStatus === "Cancelled";
+  const isAllSkipped =
+    totalLines > 0 && skippedLines === totalLines && completedLines === 0;
 
   // Quy tắc: skipped >= 50% tổng line của thành viên (so sánh số nguyên skipped * 2 >= total)
   const isOverSkipLimit = totalLines > 0 && skippedLines * 2 >= totalLines;
@@ -567,6 +561,7 @@ export function computeMemberSkipTracking(params: {
     attemptId,
     attemptStatus,
     isAttemptCancelled,
+    isAllSkipped,
     canHostCancelAttempt,
   };
 }

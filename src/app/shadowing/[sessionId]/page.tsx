@@ -790,26 +790,40 @@ export default function ShadowingRoomPage() {
       if (!isSubscribed) return;
       if (payload.sessionId && payload.sessionId !== sessionId) return;
 
-      // Optimistically update progress in local state
+      // Optimistically update progress in local state while preserving any detail/audioUrl
       setProgressMap((prevMap) => {
         const next = new Map(prevMap);
         const existing = next.get(payload.roleLineId);
+        const payloadDetail =
+          payload.detail ||
+          (payload.audioUrl
+            ? {
+                ...(existing?.detail || ({} as any)),
+                roleLineId: payload.roleLineId,
+                audioUrl: payload.audioUrl,
+                durationMs: payload.durationMs ?? existing?.detail?.durationMs,
+                isSkipped: Boolean(payload.isSkipped),
+              }
+            : existing?.detail);
+
         next.set(payload.roleLineId, {
           ...(existing || ({} as any)),
           roleLineId: payload.roleLineId,
           memberId: payload.memberId || existing?.memberId,
           state: (payload.isSkipped ? "Skipped" : "Completed") as any,
           sortOrder: existing?.sortOrder ?? 0,
+          detail: payloadDetail ?? null,
         });
         return next;
       });
 
-      // Reload fresh progress from server
+      // Reload fresh progress (including presigned audioUrl) immediately so next turn lead-in uses the recording
+      handleRefreshRef.current();
       setTimeout(() => {
         if (isSubscribed) {
           handleRefreshRef.current();
         }
-      }, 400);
+      }, 450);
     });
 
     const onInvitationRejected = (payload?: any) => {
@@ -1112,15 +1126,19 @@ export default function ShadowingRoomPage() {
   // Auto Lead-In + current reference audio/video playback when my turn begins
   useEffect(() => {
     if (
-      autoPlayLeadIn &&
-      isMyTurn &&
-      currentLine &&
-      session?.status === "InProgress" &&
-      attempt?.status !== "Cancelled" &&
-      leadInDoneForLineRef.current !== currentLine.id
+      !autoPlayLeadIn ||
+      !isMyTurn ||
+      !currentLine ||
+      session?.status !== "InProgress" ||
+      attempt?.status === "Cancelled" ||
+      leadInDoneForLineRef.current === currentLine.id
     ) {
+      return;
+    }
+
+    const leadItems = getLeadInItems(currentLine, timelineItems, members, currentUserId);
+    const playLeadInNow = () => {
       leadInDoneForLineRef.current = currentLine.id;
-      const leadItems = getLeadInItems(currentLine, timelineItems, members, currentUserId);
       const leadSteps = leadItems.map((item) =>
         getItemStepInfo(item, members, progressMap)
       );
@@ -1131,7 +1149,30 @@ export default function ShadowingRoomPage() {
         "orig"
       );
       runSequentialSteps([...leadSteps, currentLineOrigStep]);
+    };
+
+    // If the previous role line just completed optimistically and server audioUrl hasn't loaded yet,
+    // wait briefly for progressMap refresh so auto lead-in plays the previous speaker's actual recording.
+    const isWaitingPrevRecording = leadItems.some((item) => {
+      if (item.kind !== "role" || !item.line) return false;
+      const prog = progressMap.get(item.line.id);
+      return (
+        prog?.state === "Completed" &&
+        !prog.detail?.isSkipped &&
+        !prog.detail?.audioUrl
+      );
+    });
+
+    if (isWaitingPrevRecording) {
+      const fallbackTimer = setTimeout(() => {
+        if (leadInDoneForLineRef.current !== currentLine.id) {
+          playLeadInNow();
+        }
+      }, 1500);
+      return () => clearTimeout(fallbackTimer);
     }
+
+    playLeadInNow();
   }, [
     autoPlayLeadIn,
     isMyTurn,

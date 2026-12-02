@@ -33,12 +33,16 @@ import {
 import {
   MemberAssessmentEntry,
   LineAssessmentDetailPanel,
+  LineAssessmentEntry,
   getAssessmentDisplayScores,
   getDetailTotalScore,
   getScoreBadgeStyle,
   getAttemptStatusBadge,
+  isCuratorAssessmentType,
   isNum,
+  resolveLineAssessmentEntries,
   round1,
+  selectPrimaryAssessment,
 } from "./room-assessments";
 
 interface RoomTimelineLinesProps {
@@ -207,7 +211,7 @@ export function RoomTimelineLines({
     );
   }, [isAllDialogueCompleted, filterMode, timelineItems, filteredRoleEntries]);
 
-  // Resolve assessment data for a line via its ownerMember
+  // Resolve assessment data for a line via its ownerMember (prioritizing Curator reevaluation)
   const getLineAssessmentInfo = (
     lineId: string,
     ownerMember?: ShadowingSessionMemberDto | null
@@ -215,14 +219,20 @@ export function RoomTimelineLines({
     memberEntry?: MemberAssessmentEntry;
     attemptDetail: AttemptDetailDto | null;
     matchingDetails: AssessmentDetailDto[];
+    matchingEntries: LineAssessmentEntry[];
     primaryAd: AssessmentDetailDto | null;
+    isCuratorPrimary: boolean;
+    beforeAiScore: number | null;
     totalScore: number | null;
   } => {
     if (!ownerMember || !assessmentsByMember) {
       return {
         attemptDetail: null,
         matchingDetails: [],
+        matchingEntries: [],
         primaryAd: null,
+        isCuratorPrimary: false,
+        beforeAiScore: null,
         totalScore: null,
       };
     }
@@ -233,28 +243,31 @@ export function RoomTimelineLines({
         memberEntry,
         attemptDetail: null,
         matchingDetails: [],
+        matchingEntries: [],
         primaryAd: null,
+        isCuratorPrimary: false,
+        beforeAiScore: null,
         totalScore: null,
       };
     }
     const attemptDetail =
       (data.details?.items || []).find((d) => isSameId(d.roleLineId, lineId)) || null;
-    const matchingDetails: AssessmentDetailDto[] = [];
-    if (attemptDetail) {
-      (data.assessments || []).forEach((asm) => {
-        (asm.details || []).forEach((ad) => {
-          if (isSameId(ad.attemptDetailId, attemptDetail.id)) {
-            matchingDetails.push(ad);
-          }
-        });
-      });
-    }
-    const primaryAd = matchingDetails[matchingDetails.length - 1] || null;
+    const matchingEntries = attemptDetail
+      ? resolveLineAssessmentEntries(data.assessments, attemptDetail.id)
+      : [];
+    const matchingDetails = matchingEntries.map((e) => e.ad);
+    const primaryEntry = matchingEntries[0] || null;
+    const primaryAd = primaryEntry?.ad || null;
+    const beforeAiEntry = matchingEntries.find((e) => !e.isCurator) || null;
+    const beforeAiScore = beforeAiEntry ? getDetailTotalScore(beforeAiEntry.ad) : null;
     return {
       memberEntry,
       attemptDetail,
       matchingDetails,
+      matchingEntries,
       primaryAd,
+      isCuratorPrimary: Boolean(primaryEntry?.isCurator),
+      beforeAiScore,
       totalScore: getDetailTotalScore(primaryAd),
     };
   };
@@ -297,6 +310,7 @@ export function RoomTimelineLines({
         isMine={selectedEntry.mine}
         attemptDetail={info.attemptDetail}
         matchingDetails={info.matchingDetails}
+        matchingEntries={info.matchingEntries}
         isLoading={Boolean(info.memberEntry?.loading)}
         error={info.memberEntry?.error || null}
         currentStepIndex={selectedStepIndex}
@@ -323,16 +337,43 @@ export function RoomTimelineLines({
     roleEntries.some((e) => isSameId(e.ownerMember?.id, m.id))
   );
 
+  const isMemberCancelledOrAllSkipped = (
+    m: ShadowingSessionMemberDto,
+    entry?: MemberAssessmentEntry
+  ) => {
+    const attNorm = normalizeState(entry?.data?.attempt?.status);
+    if (attNorm === "Cancelled" || attNorm === "AttemptCancelled") return true;
+    const mLines = roleEntries.filter((e) => isSameId(e.ownerMember?.id, m.id));
+    if (mLines.length === 0) return false;
+    const hasCancelledLine = mLines.some(
+      (e) => normalizeState(e.prog?.state) === "AttemptCancelled"
+    );
+    const allSkipped = mLines.every(
+      (e) =>
+        normalizeState(e.prog?.state) === "Skipped" ||
+        e.prog?.detail?.isSkipped === true
+    );
+    return hasCancelledLine || allSkipped;
+  };
+
   const focusedEntry = focusedMember
     ? assessmentsByMember?.get(focusedMember.id)
     : undefined;
   const focusedAssessments = focusedEntry?.data?.assessments || [];
-  const focusedLatestAsm =
-    focusedAssessments[focusedAssessments.length - 1] || null;
+  const focusedLatestAsm = selectPrimaryAssessment(focusedAssessments);
+  const focusedBeforeAiAsm =
+    focusedLatestAsm && isCuratorAssessmentType(focusedLatestAsm.type)
+      ? focusedAssessments.find((a) => !isCuratorAssessmentType(a.type)) || null
+      : null;
+  const isFocusedCancelledOrAllSkipped = focusedMember
+    ? isMemberCancelledOrAllSkipped(focusedMember, focusedEntry)
+    : false;
   const focusedStatus = focusedEntry?.data?.attempt?.status;
-  const focusedStatusBadge = focusedStatus
-    ? getAttemptStatusBadge(focusedStatus)
-    : null;
+  const focusedStatusBadge = isFocusedCancelledOrAllSkipped && focusedAssessments.length === 0
+    ? getAttemptStatusBadge("Cancelled")
+    : focusedStatus
+      ? getAttemptStatusBadge(focusedStatus)
+      : null;
 
   const content = (
     <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5 scrollbar-thin">
@@ -434,13 +475,25 @@ export function RoomTimelineLines({
                   </span>
 
                   {focusedLatestAsm && isNum(focusedLatestAsm.overallScore) && (
-                    <span
-                      style={getScoreBadgeStyle(focusedLatestAsm.overallScore)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-extrabold text-slate-900 dark:text-slate-100"
-                    >
-                      <Award className="w-3.5 h-3.5" />
-                      <span>Tổng quan: {round1(focusedLatestAsm.overallScore)} / 100</span>
-                    </span>
+                    <div className="inline-flex items-center gap-1.5 flex-wrap">
+                      {isCuratorAssessmentType(focusedLatestAsm.type) && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267] text-white">
+                          Sau chấm (Curator)
+                        </span>
+                      )}
+                      <span
+                        style={getScoreBadgeStyle(focusedLatestAsm.overallScore)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-extrabold text-slate-900 dark:text-slate-100"
+                      >
+                        <Award className="w-3.5 h-3.5" />
+                        <span>Tổng quan: {round1(focusedLatestAsm.overallScore)} / 100</span>
+                      </span>
+                      {focusedBeforeAiAsm && isNum(focusedBeforeAiAsm.overallScore) && (
+                        <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                          Trước chấm: {round1(focusedBeforeAiAsm.overallScore)}/100
+                        </span>
+                      )}
+                    </div>
                   )}
 
                   {focusedStatusBadge && (
@@ -496,7 +549,7 @@ export function RoomTimelineLines({
                 !focusedEntry.loading &&
                 focusedAssessments.length === 0 && (
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {normalizeState(focusedEntry.data.attempt?.status) === "Cancelled"
+                    {isFocusedCancelledOrAllSkipped
                       ? "Lượt luyện tập đã bị huỷ nên không có kết quả đánh giá."
                       : "Chưa có điểm tổng quan. Bấm “Tải đánh giá” để cập nhật kết quả mới nhất."}
                   </p>
@@ -511,30 +564,38 @@ export function RoomTimelineLines({
                 </span>
                 {assessedMembersList.map((m) => {
                   const entry = assessmentsByMember?.get(m.id);
-                  const latestAsm =
-                    entry?.data?.assessments?.[entry.data.assessments.length - 1];
+                  const latestAsm = selectPrimaryAssessment(entry?.data?.assessments);
+                  const isCancelled = isMemberCancelledOrAllSkipped(m, entry);
                   const mine = isMemberMine(m);
                   const name = m.user?.fullName || m.role?.speakerName || "Thành viên";
+                  const hasScore = Boolean(latestAsm && isNum(latestAsm.overallScore));
+
                   return (
                     <span
                       key={m.id}
                       style={
-                        latestAsm && isNum(latestAsm.overallScore)
+                        hasScore && latestAsm
                           ? getScoreBadgeStyle(latestAsm.overallScore)
                           : undefined
                       }
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+                      className={
+                        !hasScore && isCancelled
+                          ? "inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-rose-500/30 bg-rose-500/10 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
+                          : "inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+                      }
                     >
                       <span>
                         {name}
                         {mine ? " (Bạn)" : ""}:
                       </span>
                       <span>
-                        {entry?.loading
-                          ? "..."
-                          : latestAsm && isNum(latestAsm.overallScore)
-                            ? `${round1(latestAsm.overallScore)}/100`
-                            : "Chờ chấm"}
+                        {hasScore && latestAsm && isNum(latestAsm.overallScore)
+                          ? `${round1(latestAsm.overallScore)}/100`
+                          : isCancelled
+                            ? "Đã huỷ"
+                            : entry?.loading
+                              ? "..."
+                              : "Chờ chấm"}
                       </span>
                     </span>
                   );
@@ -759,13 +820,25 @@ export function RoomTimelineLines({
                       className="flex flex-col items-end gap-0.5 cursor-pointer group"
                       title="Xem chi tiết đánh giá câu này"
                     >
-                      <span
-                        style={getScoreBadgeStyle(lineTotalScore)}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:ring-2 group-hover:ring-[#5B8267]/30 transition-all"
-                      >
-                        <span>{lineTotalScore}</span>
-                        <span className="text-[10px] font-medium opacity-75">/ 100</span>
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                        {assessInfo?.isCuratorPrimary && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#5B8267] text-white">
+                            Curator
+                          </span>
+                        )}
+                        <span
+                          style={getScoreBadgeStyle(lineTotalScore)}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:ring-2 group-hover:ring-[#5B8267]/30 transition-all"
+                        >
+                          <span>{lineTotalScore}</span>
+                          <span className="text-[10px] font-medium opacity-75">/ 100</span>
+                        </span>
+                      </div>
+                      {assessInfo?.isCuratorPrimary && isNum(assessInfo.beforeAiScore) && (
+                        <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                          Trước chấm: {assessInfo.beforeAiScore}/100
+                        </span>
+                      )}
                       {(isNum(accScore) || isNum(pitchScore)) && (
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">
                           {isNum(accScore) ? `Độ chính xác ${round1(accScore)}` : ""}
