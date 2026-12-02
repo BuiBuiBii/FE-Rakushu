@@ -38,6 +38,14 @@ const PERIOD_OPTIONS: Array<{ value: PeriodFilter; label: string }> = [
 ];
 
 const JLPT_OPTIONS = ["ALL", "N5", "N4", "N3", "N2", "N1"] as const;
+const VALID_JLPT_PARAMS = ["ALL", "N5", "N4", "N3", "N2", "N1", "UNKNOWN"] as const;
+
+function formatJlptLevelLabel(code?: string | null): string {
+  const upper = (code || "UNKNOWN").toUpperCase();
+  if (upper === "ALL") return "Tất cả";
+  if (upper === "UNKNOWN") return "Chưa phân cấp";
+  return upper;
+}
 
 const MIN_ANSWERS_OPTIONS: Array<{ value: number; label: string }> = [
   { value: 1, label: "≥ 1 lượt làm (Tất cả)" },
@@ -89,7 +97,7 @@ function parsePeriod(raw: string | null): PeriodFilter {
 function parseLevel(raw: string | null): string {
   if (!raw) return "ALL";
   const upper = raw.trim().toUpperCase();
-  return (JLPT_OPTIONS as readonly string[]).includes(upper) ? upper : "ALL";
+  return (VALID_JLPT_PARAMS as readonly string[]).includes(upper) ? upper : "ALL";
 }
 
 function parseMinAnswers(raw: string | null): number {
@@ -386,6 +394,11 @@ export function HighErrorQuestionsClient() {
     );
   }, [data?.levelCounts]);
 
+  const visibleLevelOptions = useMemo(() => {
+    const hasUnknown = (levelCountMap.get("UNKNOWN") ?? 0) > 0 || level === "UNKNOWN";
+    return hasUnknown ? [...JLPT_OPTIONS, "UNKNOWN"] : [...JLPT_OPTIONS];
+  }, [levelCountMap, level]);
+
   if (isLoading && !data) {
     return <HighErrorQuestionsSkeleton />;
   }
@@ -542,7 +555,7 @@ export function HighErrorQuestionsClient() {
               <span>Cấp độ:</span>
             </span>
 
-            {JLPT_OPTIONS.map((lvl) => {
+            {visibleLevelOptions.map((lvl) => {
               const active = level === lvl;
               const pillCount =
                 lvl === "ALL"
@@ -561,7 +574,7 @@ export function HighErrorQuestionsClient() {
                       : "bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/60"
                   )}
                 >
-                  <span>{lvl === "ALL" ? "Tất cả" : lvl}</span>
+                  <span>{formatJlptLevelLabel(lvl)}</span>
                   {data && (
                     <span
                       className={cn(
@@ -724,10 +737,10 @@ export function HighErrorQuestionsClient() {
           <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
             {items.map((q, idx) => {
               const rank = (currentPage - 1) * pageSize + idx + 1;
-              const lvlCode = (q.jlptLevel || "N3").toUpperCase();
+              const lvlCode = (q.jlptLevel || "UNKNOWN").toUpperCase();
               const lvlCls =
                 JLPT_BADGE_STYLES[lvlCode] ||
-                "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300";
+                "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
               const severity = getErrorSeverityClasses(q.errorRatePercent);
 
               return (
@@ -749,7 +762,7 @@ export function HighErrorQuestionsClient() {
                             lvlCls
                           )}
                         >
-                          {lvlCode}
+                          {formatJlptLevelLabel(lvlCode)}
                         </span>
                         <span className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                           {getQuestionTypeLabel(q.questionTypeCode, q.questionTypeName)}

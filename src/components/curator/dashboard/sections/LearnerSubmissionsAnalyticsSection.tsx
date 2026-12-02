@@ -31,6 +31,13 @@ interface LearnerSubmissionsAnalyticsSectionProps {
 
 const JLPT_FILTER_OPTIONS = ["ALL", "N5", "N4", "N3", "N2", "N1"] as const;
 
+function formatJlptLevelLabel(code?: string | null): string {
+  const upper = (code || "UNKNOWN").toUpperCase();
+  if (upper === "ALL") return "Tất cả";
+  if (upper === "UNKNOWN") return "Chưa phân cấp";
+  return upper;
+}
+
 const QUESTION_TYPE_LABELS: Record<string, string> = {
   WORD_TO_MEANING: "Từ vựng → Nghĩa",
   KANJI_TO_READING: "Hán tự → Cách đọc",
@@ -114,13 +121,21 @@ export function LearnerSubmissionsAnalyticsSection({
     }));
   }, [safeData.levelBreakdown]);
 
+  const visibleLevelFilters = useMemo(() => {
+    const hasUnknown =
+      (levelErrorCountMap.get("UNKNOWN") ?? 0) > 0 ||
+      levelChartData.some((item) => item.levelCode.toUpperCase() === "UNKNOWN") ||
+      selectedLevel === "UNKNOWN";
+    return hasUnknown ? [...JLPT_FILTER_OPTIONS, "UNKNOWN"] : [...JLPT_FILTER_OPTIONS];
+  }, [levelErrorCountMap, levelChartData, selectedLevel]);
+
   const filteredHighErrorQuestions = useMemo(() => {
     const all = safeData.highErrorQuestions ?? [];
     const scoped =
       selectedLevel === "ALL"
         ? all
         : all.filter(
-            (q) => (q.jlptLevel || "").toUpperCase() === selectedLevel.toUpperCase()
+            (q) => (q.jlptLevel || "UNKNOWN").toUpperCase() === selectedLevel.toUpperCase()
           );
     return scoped.slice(0, 4);
   }, [safeData.highErrorQuestions, selectedLevel]);
@@ -134,7 +149,7 @@ export function LearnerSubmissionsAnalyticsSection({
       return exactFromMap;
     }
     return (safeData.highErrorQuestions ?? []).filter(
-      (q) => (q.jlptLevel || "").toUpperCase() === selectedLevel.toUpperCase()
+      (q) => (q.jlptLevel || "UNKNOWN").toUpperCase() === selectedLevel.toUpperCase()
     ).length;
   }, [
     selectedLevel,
@@ -288,6 +303,7 @@ export function LearnerSubmissionsAnalyticsSection({
                         fontWeight={700}
                         tickLine={false}
                         axisLine={{ stroke: "#94A3B8", opacity: 0.2 }}
+                        tickFormatter={(v) => (String(v).toUpperCase() === "UNKNOWN" ? "Khác" : String(v))}
                       />
                       <YAxis
                         stroke="#94A3B8"
@@ -303,6 +319,7 @@ export function LearnerSubmissionsAnalyticsSection({
                         content={({ active, payload }) => {
                           if (active && payload && payload.length) {
                             const item = payload[0].payload;
+                            const isUnknown = String(item.levelCode).toUpperCase() === "UNKNOWN";
                             return (
                               <div className="rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-2.5 shadow-lg text-xs space-y-1 z-50">
                                 <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800 pb-1">
@@ -310,7 +327,7 @@ export function LearnerSubmissionsAnalyticsSection({
                                     className="w-2.5 h-2.5 rounded-full"
                                     style={{ backgroundColor: item.color }}
                                   />
-                                  <span>Cấp độ {item.levelCode}</span>
+                                  <span>{isUnknown ? "Chưa phân cấp JLPT" : `Cấp độ ${item.levelCode}`}</span>
                                 </div>
                                 <div className="flex items-center justify-between gap-4 text-slate-600 dark:text-slate-400">
                                   <span>Tỷ lệ đúng:</span>
@@ -346,7 +363,7 @@ export function LearnerSubmissionsAnalyticsSection({
                             levelCode?: string;
                             payload?: { levelCode?: string };
                           };
-                          const code = typed?.levelCode ?? typed?.payload?.levelCode;
+                          const code = (typed?.levelCode ?? typed?.payload?.levelCode)?.toUpperCase();
                           if (code) {
                             setSelectedLevel((prev) => (prev === code ? "ALL" : code));
                           }
@@ -357,7 +374,8 @@ export function LearnerSubmissionsAnalyticsSection({
                             key={`cell-${idx}`}
                             fill={entry.color}
                             opacity={
-                              selectedLevel === "ALL" || selectedLevel === entry.levelCode
+                              selectedLevel === "ALL" ||
+                              selectedLevel === entry.levelCode.toUpperCase()
                                 ? 1
                                 : 0.35
                             }
@@ -389,7 +407,7 @@ export function LearnerSubmissionsAnalyticsSection({
 
             {/* Bộ lọc Level JLPT */}
             <div className="flex items-center gap-1 flex-wrap">
-              {JLPT_FILTER_OPTIONS.map((lvl) => {
+              {visibleLevelFilters.map((lvl) => {
                 const active = selectedLevel === lvl;
 
                 return (
@@ -404,7 +422,7 @@ export function LearnerSubmissionsAnalyticsSection({
                         : "bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/60"
                     )}
                   >
-                    {lvl === "ALL" ? "Tất cả" : lvl}
+                    {formatJlptLevelLabel(lvl)}
                   </button>
                 );
               })}
@@ -418,16 +436,16 @@ export function LearnerSubmissionsAnalyticsSection({
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
                   {selectedLevel === "ALL"
                     ? "Chưa ghi nhận câu hỏi sai nổi bật"
-                    : `Không có câu hỏi ${selectedLevel} hay làm sai`}
+                    : `Không có câu hỏi ${formatJlptLevelLabel(selectedLevel)} hay làm sai`}
                 </p>
               </div>
             ) : (
               <div className="space-y-2">
                 {filteredHighErrorQuestions.map((q) => {
-                  const lvlCode = (q.jlptLevel || "N3").toUpperCase();
+                  const lvlCode = (q.jlptLevel || "UNKNOWN").toUpperCase();
                   const lvlCls =
                     JLPT_BADGE_STYLES[lvlCode] ||
-                    "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300";
+                    "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
 
                   return (
                     <div
@@ -442,7 +460,7 @@ export function LearnerSubmissionsAnalyticsSection({
                               lvlCls
                             )}
                           >
-                            {lvlCode}
+                            {formatJlptLevelLabel(lvlCode)}
                           </span>
                           <span className="font-bold text-slate-800 dark:text-slate-200 text-xs truncate">
                             {q.promptText || q.knowledgeUnitExpression || "Câu hỏi trắc nghiệm"}
@@ -495,8 +513,8 @@ export function LearnerSubmissionsAnalyticsSection({
                     ? `Xem tất cả câu sai (${totalFilteredCount} câu)`
                     : "Xem danh sách câu hỏi sai"
                   : totalFilteredCount > 0
-                    ? `Xem tất cả câu sai ${selectedLevel} (${totalFilteredCount} câu)`
-                    : `Xem danh sách câu sai ${selectedLevel}`}
+                    ? `Xem tất cả câu sai ${formatJlptLevelLabel(selectedLevel)} (${totalFilteredCount} câu)`
+                    : `Xem danh sách câu sai ${formatJlptLevelLabel(selectedLevel)}`}
               </span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
