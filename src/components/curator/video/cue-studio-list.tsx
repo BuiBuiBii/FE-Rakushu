@@ -27,6 +27,7 @@ import {
   CharacterSpeaker,
   formatSecondsToTimestamp,
   isPunctuationToken,
+  LOW_CONFIDENCE_THRESHOLD,
   TranscriptItem,
 } from "./types";
 import { TranscriptLearningUnit } from "@/types/curator-transcript";
@@ -41,7 +42,7 @@ function buildLowConfidenceSpanHtml(contentHtml: string, confPercent: number): s
 }
 
 /**
- * Khoanh vùng trực tiếp những từ có độ tin cậy thấp (< 80%) trong chuỗi furigana HTML.
+ * Khoanh vùng trực tiếp những từ có độ tin cậy thấp (< 70%) trong chuỗi furigana HTML.
  * Duyệt tuần tự theo vị trí token để tránh bọc lồng/xếp chồng thẻ <span> khi cùng một từ xuất hiện nhiều lần trong câu.
  */
 function highlightLowConfidenceInHtml(
@@ -51,7 +52,10 @@ function highlightLowConfidenceInHtml(
   if (!html || !transcriptItems || transcriptItems.length === 0) return html;
 
   const hasLowConf = transcriptItems.some(
-    (it) => !isPunctuationToken(it) && typeof it.confidence === "number" && it.confidence < 0.8
+    (it) =>
+      !isPunctuationToken(it) &&
+      typeof it.confidence === "number" &&
+      it.confidence < LOW_CONFIDENCE_THRESHOLD
   );
   if (!hasLowConf) return html;
 
@@ -82,7 +86,9 @@ function highlightLowConfidenceInHtml(
     if (!surface) continue;
 
     const isLowConf =
-      !isPunctuationToken(item) && typeof item.confidence === "number" && item.confidence < 0.8;
+      !isPunctuationToken(item) &&
+      typeof item.confidence === "number" &&
+      item.confidence < LOW_CONFIDENCE_THRESHOLD;
     const confPercent = Math.round((item.confidence ?? 0) * 100);
 
     for (let s = chunkIdx; s < chunks.length; s++) {
@@ -166,10 +172,12 @@ interface CueStudioListProps {
   editedMeaning: string;
   speakerMenuCueId: string | null;
   filterOnlyLearningUnits: boolean;
+  filterOnlyLowConfidence?: boolean;
   approvedLearningUnitsCount: number;
   isReadOnly?: boolean;
   isProcessing?: boolean;
   isReviewed?: boolean;
+  isTranscriptReviewed?: boolean;
   onSeekTo: (seconds: number) => void;
   onReplaySingle: (cue: SubtitleCue) => void;
   onToggleLearningUnit: (cue: SubtitleCue) => void;
@@ -210,10 +218,12 @@ export function CueStudioList({
   editedMeaning,
   speakerMenuCueId,
   filterOnlyLearningUnits,
+  filterOnlyLowConfidence = false,
   approvedLearningUnitsCount,
   isReadOnly = false,
   isProcessing,
   isReviewed = false,
+  isTranscriptReviewed = false,
   videoStatus,
   isGeneratingTranscript = false,
   onStartGenerateTranscript,
@@ -251,6 +261,13 @@ export function CueStudioList({
     (videoStatus === "processing" && cues.length === 0);
   const isAddCueDisabled =
     isReadOnly || isReviewed || isDraftOrPendingWithoutTranscript || isCreatingTranscript;
+  const shouldHighlightLowConfidence = !(
+    isReviewed ||
+    isTranscriptReviewed ||
+    videoStatus === "reviewing" ||
+    videoStatus === "approved" ||
+    videoStatus === "archived"
+  );
 
   // ─── Pagination State ───────────────────────────────────────────────────────
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -397,9 +414,11 @@ export function CueStudioList({
           <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
             <Bookmark className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
             <p className="text-xs">
-              {filterOnlyLearningUnits
-                ? "Chưa có câu thoại nào được duyệt làm Learning Unit. Bấm nút 'Duyệt Learning Unit' trên các câu đạt chuẩn để học viên lưu Flashcard."
-                : "Không có câu thoại nào phù hợp với bộ lọc nhân vật đã chọn."}
+              {filterOnlyLowConfidence
+                ? "Không có câu thoại nào có từ có độ tin cậy dưới 70%."
+                : filterOnlyLearningUnits
+                  ? "Chưa có câu thoại nào được duyệt làm Learning Unit. Bấm nút 'Duyệt Learning Unit' trên các câu đạt chuẩn để học viên lưu Flashcard."
+                  : "Không có câu thoại nào phù hợp với bộ lọc nhân vật đã chọn."}
             </p>
             <button
               type="button"
@@ -467,12 +486,14 @@ export function CueStudioList({
             const transcriptItems: TranscriptItem[] =
               cue.transcriptItems || (cue as any).originalSegment?.transcriptItems || [];
             const lowConfidenceTokens = transcriptItems.filter(
-              (it) => !isPunctuationToken(it) && typeof it.confidence === "number" && it.confidence < 0.8
+              (it) =>
+                !isPunctuationToken(it) &&
+                typeof it.confidence === "number" &&
+                it.confidence < LOW_CONFIDENCE_THRESHOLD
             );
-            const highlightedFuriganaHtml = highlightLowConfidenceInHtml(
-              cue.furiganaHtml,
-              transcriptItems
-            );
+            const highlightedFuriganaHtml = shouldHighlightLowConfidence
+              ? highlightLowConfidenceInHtml(cue.furiganaHtml, transcriptItems)
+              : cue.furiganaHtml;
 
             return (
               <div

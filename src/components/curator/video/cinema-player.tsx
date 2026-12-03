@@ -87,16 +87,21 @@ export function CinemaPlayer({
   const [hasError, setHasError] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
   const [ytBuffering, setYtBuffering] = useState(false);
+  const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [origin, setOrigin] = useState("");
   const autoRetryCountRef = useRef(0);
   const pendingResumeTimeRef = useRef<number | null>(null);
   const wasPlayingBeforeErrorRef = useRef(false);
 
+  const sliderRef = useRef<HTMLDivElement | null>(null);
+  const isScrubbingRef = useRef(false);
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
   const ytWidgetId = useId();
   const ytReadyRef = useRef(false);
+  const ytBufferingRef = useRef(false);
   const pendingYtPlayRef = useRef(false);
   const pendingYtSeekRef = useRef<number | null>(null);
+  const pendingSeekGuardRef = useRef<{ target: number; expiresAt: number } | null>(null);
   const ytTimeAnchorRef = useRef<{ baseTime: number; updatedAt: number }>({
     baseTime: 0,
     updatedAt: 0,
@@ -118,6 +123,20 @@ export function CinemaPlayer({
   const audioConfigRef = useRef({ volume, isMuted, playbackRate });
   audioConfigRef.current = { volume, isMuted, playbackRate };
 
+  const playbackStateRef = useRef({ isPlaying, currentTime, duration, playbackRate });
+  playbackStateRef.current = { isPlaying, currentTime, duration, playbackRate };
+
+  const getCurrentYtEstimate = () => {
+    const anchor = ytTimeAnchorRef.current;
+    const { currentTime: curT, duration: dur, playbackRate: rate } = playbackStateRef.current;
+    if (anchor.updatedAt > 0) {
+      const elapsed = ((performance.now() - anchor.updatedAt) / 1000) * rate;
+      const estimated = anchor.baseTime + elapsed;
+      return dur > 0 ? Math.min(estimated, dur) : estimated;
+    }
+    return anchor.baseTime > 0 ? anchor.baseTime : curT || 0;
+  };
+
   const youtubeVideoId = useMemo(
     () => extractYouTubeVideoId(video.src),
     [video.src]
@@ -133,9 +152,13 @@ export function CinemaPlayer({
     setHasError(false);
     setIsRecovering(false);
     setYtBuffering(false);
+    setScrubTime(null);
+    isScrubbingRef.current = false;
     ytReadyRef.current = false;
+    ytBufferingRef.current = false;
     pendingYtPlayRef.current = false;
     pendingYtSeekRef.current = null;
+    pendingSeekGuardRef.current = null;
     ytTimeAnchorRef.current = { baseTime: 0, updatedAt: 0 };
   }, [video.src]);
 
@@ -189,6 +212,10 @@ export function CinemaPlayer({
         play: () => {
           sendYouTubeListening();
           disableYouTubeCaptions();
+          ytTimeAnchorRef.current = {
+            baseTime: getCurrentYtEstimate(),
+            updatedAt: 0,
+          };
           if (!ytReadyRef.current) {
             pendingYtPlayRef.current = true;
           }
@@ -196,13 +223,24 @@ export function CinemaPlayer({
         },
         pause: () => {
           pendingYtPlayRef.current = false;
+          ytBufferingRef.current = false;
           setYtBuffering(false);
+          ytTimeAnchorRef.current = {
+            baseTime: getCurrentYtEstimate(),
+            updatedAt: 0,
+          };
           sendYouTubeCommand("pauseVideo");
         },
         seekTo: (seconds: number) => {
+          pendingSeekGuardRef.current = {
+            target: seconds,
+            expiresAt: performance.now() + 900,
+          };
           ytTimeAnchorRef.current = {
             baseTime: seconds,
-            updatedAt: performance.now(),
+            updatedAt: playbackStateRef.current.isPlaying && !ytBufferingRef.current
+              ? performance.now()
+              : 0,
           };
           if (!ytReadyRef.current) {
             pendingYtSeekRef.current = seconds;
@@ -222,6 +260,12 @@ export function CinemaPlayer({
           sendYouTubeCommand(muted ? "mute" : "unMute");
         },
         setPlaybackRate: (rate: number) => {
+          ytTimeAnchorRef.current = {
+            baseTime: getCurrentYtEstimate(),
+            updatedAt: playbackStateRef.current.isPlaying && !ytBufferingRef.current
+              ? performance.now()
+              : 0,
+          };
           sendYouTubeCommand("setPlaybackRate", [rate]);
         },
       };
@@ -331,25 +375,65 @@ export function CinemaPlayer({
         }
 
         if (typeof info.currentTime === "number") {
-          ytTimeAnchorRef.current = {
-            baseTime: info.currentTime,
-            updatedAt: performance.now(),
-          };
-          callbacksRef.current.onExternalTimeUpdate?.(info.currentTime);
+          const seekGuard = pendingSeekGuardRef.current;
+          const isStaleSeekPacket =
+            seekGuard !== null &&
+            performance.now() < seekGuard.expiresAt &&
+            Math.abs(info.currentTime - seekGuard.target) > 1.5;
+
+          if (!isStaleSeekPacket) {
+            if (seekGuard !== null) {
+              pendingSeekGuardRef.current = null;
+            }
+            const shouldAdvance =
+              typeof info.playerState === "number"
+                ? info.playerState === 1
+                : playbackStateRef.current.isPlaying && !ytBufferingRef.current;
+            ytTimeAnchorRef.current = {
+              baseTime: info.currentTime,
+              updatedAt: shouldAdvance ? performance.now() : 0,
+            };
+            if (!isScrubbingRef.current) {
+              callbacksRef.current.onExternalTimeUpdate?.(info.currentTime);
+            }
+          }
         }
 
         if (typeof info.playerState === "number") {
           if (info.playerState === 1) {
+            ytBufferingRef.current = false;
             setYtBuffering(false);
+            ytTimeAnchorRef.current = {
+              baseTime:
+                typeof info.currentTime === "number"
+                  ? ytTimeAnchorRef.current.baseTime
+                  : getCurrentYtEstimate(),
+              updatedAt: performance.now(),
+            };
             callbacksRef.current.onExternalPlayStateChange?.(true);
             disableYouTubeCaptions();
           } else if (info.playerState === 3) {
+            ytBufferingRef.current = true;
             setYtBuffering(true);
+            ytTimeAnchorRef.current = {
+              baseTime: getCurrentYtEstimate(),
+              updatedAt: 0,
+            };
           } else if (info.playerState === 2) {
+            ytBufferingRef.current = false;
             setYtBuffering(false);
+            ytTimeAnchorRef.current = {
+              baseTime: getCurrentYtEstimate(),
+              updatedAt: 0,
+            };
             callbacksRef.current.onExternalPlayStateChange?.(false);
           } else if (info.playerState === 0) {
+            ytBufferingRef.current = false;
             setYtBuffering(false);
+            ytTimeAnchorRef.current = {
+              baseTime: playbackStateRef.current.duration || getCurrentYtEstimate(),
+              updatedAt: 0,
+            };
             callbacksRef.current.onExternalPlayStateChange?.(false);
             callbacksRef.current.onEnded();
           }
@@ -368,12 +452,14 @@ export function CinemaPlayer({
     if (!youtubeVideoId || !isPlaying || ytBuffering) return;
     let rafId = 0;
     const step = () => {
-      const anchor = ytTimeAnchorRef.current;
-      if (anchor.updatedAt > 0) {
-        const elapsed = ((performance.now() - anchor.updatedAt) / 1000) * playbackRate;
-        const estimated = anchor.baseTime + elapsed;
-        const clamped = duration > 0 ? Math.min(estimated, duration) : estimated;
-        callbacksRef.current.onExternalTimeUpdate?.(clamped);
+      if (!isScrubbingRef.current) {
+        const anchor = ytTimeAnchorRef.current;
+        if (anchor.updatedAt > 0) {
+          const elapsed = ((performance.now() - anchor.updatedAt) / 1000) * playbackRate;
+          const estimated = anchor.baseTime + elapsed;
+          const clamped = duration > 0 ? Math.min(estimated, duration) : estimated;
+          callbacksRef.current.onExternalTimeUpdate?.(clamped);
+        }
       }
       rafId = requestAnimationFrame(step);
     };
@@ -564,81 +650,133 @@ export function CinemaPlayer({
       )}
 
       {/* Custom Cinema Controls Bar (z-20) */}
-      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-3 pt-6 flex flex-col gap-2">
-        {/* Scrub Progress Bar */}
-        <div
-          className="relative h-1.5 w-full bg-neutral-700/80 hover:h-2.5 rounded-full cursor-pointer transition-all group/slider"
-          onClick={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const clickRatio = (e.clientX - rect.left) / rect.width;
-            onSeekTo(clickRatio * duration);
-          }}
-        >
-          <div
-            className="absolute inset-y-0 left-0 bg-[#5B8267] rounded-full transition-all"
-            style={{ width: `${(currentTime / (duration || 1)) * 100}%` }}
-          />
-          <div
-            className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-white rounded-full shadow border-2 border-[#5B8267] opacity-0 group-hover/slider:opacity-100 transition-opacity"
-            style={{ left: `calc(${(currentTime / (duration || 1)) * 100}% - 7px)` }}
-          />
-        </div>
+      {(() => {
+        const effectiveDuration =
+          duration > 0 ? duration : video.durationSeconds > 0 ? video.durationSeconds : 0;
+        const displayedTime = scrubTime !== null ? scrubTime : currentTime;
+        const progressPct =
+          effectiveDuration > 0
+            ? Math.max(0, Math.min(100, (displayedTime / effectiveDuration) * 100))
+            : 0;
 
-        {/* Controls Action Row */}
-        <div className="flex items-center justify-between text-white text-xs">
-          <div className="flex items-center gap-1 sm:gap-2">
-            {/* Play / Pause (min 44px) */}
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-white/15 text-white transition-colors"
-              title={isPlaying ? "Tạm dừng (Space)" : "Phát (Space)"}
-            >
-              {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 fill-current" />}
-            </button>
+        const computeSeekTimeFromClientX = (clientX: number) => {
+          const el = sliderRef.current;
+          if (!el || effectiveDuration <= 0) return 0;
+          const rect = el.getBoundingClientRect();
+          if (rect.width <= 0) return 0;
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+          return ratio * effectiveDuration;
+        };
 
-            {/* Skip -5s */}
-            <button
-              type="button"
-              onClick={() => onSeekTo(currentTime - 5)}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-white/15 text-neutral-300 hover:text-white transition-colors"
-              title="Lùi 5s (J)"
-            >
-              <SkipBack className="w-4 h-4" />
-            </button>
-
-            {/* Skip +5s */}
-            <button
-              type="button"
-              onClick={() => onSeekTo(currentTime + 5)}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-white/15 text-neutral-300 hover:text-white transition-colors"
-              title="Tiến 5s (L)"
-            >
-              <SkipForward className="w-4 h-4" />
-            </button>
-
-            {/* Single Replay Button per DESIGN.md */}
-            <button
-              type="button"
-              onClick={() => {
-                if (activeCue) onReplaySingle(activeCue);
+        return (
+          <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-3 pt-6 flex flex-col gap-2">
+            {/* Scrub Progress Bar */}
+            <div
+              ref={sliderRef}
+              role="slider"
+              aria-label="Thanh tiến trình video"
+              aria-valuemin={0}
+              aria-valuemax={effectiveDuration}
+              aria-valuenow={displayedTime}
+              className="relative h-1.5 w-full bg-neutral-700/80 hover:h-2.5 rounded-full cursor-pointer transition-[height] group/slider touch-none select-none"
+              onPointerDown={(e) => {
+                if (effectiveDuration <= 0) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                isScrubbingRef.current = true;
+                const nextTime = computeSeekTimeFromClientX(e.clientX);
+                setScrubTime(nextTime);
               }}
-              className={`min-h-[44px] px-3 flex items-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                singleReplayCueId
-                  ? "bg-[#5B8267] text-white"
-                  : "bg-white/10 hover:bg-[#5B8267]/20 text-neutral-200 hover:text-[#b5dec0]"
-              }`}
-              title="Phát lại câu hiện tại 1 lần rồi dừng (R)"
+              onPointerMove={(e) => {
+                if (!isScrubbingRef.current) return;
+                const nextTime = computeSeekTimeFromClientX(e.clientX);
+                setScrubTime(nextTime);
+              }}
+              onPointerUp={(e) => {
+                if (!isScrubbingRef.current) return;
+                isScrubbingRef.current = false;
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+                const nextTime = computeSeekTimeFromClientX(e.clientX);
+                setScrubTime(null);
+                onSeekTo(nextTime);
+              }}
+              onPointerCancel={(e) => {
+                if (!isScrubbingRef.current) return;
+                isScrubbingRef.current = false;
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+                setScrubTime(null);
+              }}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Phát lại ↺ (1 lần)</span>
-            </button>
+              <div
+                className="absolute inset-y-0 left-0 bg-[#5B8267] rounded-full pointer-events-none"
+                style={{ width: `${progressPct}%` }}
+              />
+              <div
+                className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-white rounded-full shadow border-2 border-[#5B8267] pointer-events-none transition-opacity ${
+                  scrubTime !== null ? "opacity-100" : "opacity-0 group-hover/slider:opacity-100"
+                }`}
+                style={{ left: `calc(${progressPct}% - 7px)` }}
+              />
+            </div>
 
-            {/* Time indicator */}
-            <span className="font-mono text-[11px] text-neutral-300 ml-1">
-              {formatSecondsToTimestamp(currentTime)} / {formatSecondsToTimestamp(duration)}
-            </span>
-          </div>
+            {/* Controls Action Row */}
+            <div className="flex items-center justify-between text-white text-xs">
+              <div className="flex items-center gap-1 sm:gap-2">
+                {/* Play / Pause (min 44px) */}
+                <button
+                  type="button"
+                  onClick={onTogglePlay}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-white/15 text-white transition-colors"
+                  title={isPlaying ? "Tạm dừng (Space)" : "Phát (Space)"}
+                >
+                  {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 fill-current" />}
+                </button>
+
+                {/* Skip -5s */}
+                <button
+                  type="button"
+                  onClick={() => onSeekTo(currentTime - 5)}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-white/15 text-neutral-300 hover:text-white transition-colors"
+                  title="Lùi 5s (J)"
+                >
+                  <SkipBack className="w-4 h-4" />
+                </button>
+
+                {/* Skip +5s */}
+                <button
+                  type="button"
+                  onClick={() => onSeekTo(currentTime + 5)}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-white/15 text-neutral-300 hover:text-white transition-colors"
+                  title="Tiến 5s (L)"
+                >
+                  <SkipForward className="w-4 h-4" />
+                </button>
+
+                {/* Single Replay Button per DESIGN.md */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeCue) onReplaySingle(activeCue);
+                  }}
+                  className={`min-h-[44px] px-3 flex items-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                    singleReplayCueId
+                      ? "bg-[#5B8267] text-white"
+                      : "bg-white/10 hover:bg-[#5B8267]/20 text-neutral-200 hover:text-[#b5dec0]"
+                  }`}
+                  title="Phát lại câu hiện tại 1 lần rồi dừng (R)"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Phát lại ↺ (1 lần)</span>
+                </button>
+
+                {/* Time indicator */}
+                <span className="font-mono text-[11px] text-neutral-300 ml-1">
+                  {formatSecondsToTimestamp(displayedTime)} / {formatSecondsToTimestamp(effectiveDuration)}
+                </span>
+              </div>
 
           <div className="flex items-center gap-1 sm:gap-2">
             {/* Volume Control */}
@@ -683,9 +821,11 @@ export function CinemaPlayer({
                 </button>
               ))}
             </div>
+            </div>
           </div>
         </div>
-      </div>
+        );
+      })()}
     </div>
   );
 }
