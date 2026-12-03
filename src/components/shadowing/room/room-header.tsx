@@ -641,9 +641,8 @@ export function RoomHeader({
                   </span>
                 )}
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                    isHostMenuOpen ? "rotate-180" : ""
-                  }`}
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isHostMenuOpen ? "rotate-180" : ""
+                    }`}
                 />
               </button>
 

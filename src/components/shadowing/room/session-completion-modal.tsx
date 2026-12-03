@@ -512,9 +512,13 @@ export function SessionCompletionModal({
                           <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 tabular-nums">
                             {item.overallScore} / 100 điểm
                           </span>
-                        ) : item.cancelledLines > 0 || (item.totalLines > 0 && item.skippedLines >= item.totalLines) ? (
+                        ) : item.cancelledLines > 0 ? (
                           <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300">
                             Đã huỷ
+                          </span>
+                        ) : item.totalLines > 0 && item.skippedLines >= item.totalLines ? (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
+                            Đã hoàn thành
                           </span>
                         ) : null}
                       </div>
