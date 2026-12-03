@@ -31,8 +31,18 @@ import {
 } from "./types";
 import { TranscriptLearningUnit } from "@/types/curator-transcript";
 
+type HighlightHtmlChunk =
+  | { kind: "ruby"; html: string; text: string }
+  | { kind: "tag" | "highlighted"; html: string }
+  | { kind: "text"; text: string };
+
+function buildLowConfidenceSpanHtml(contentHtml: string, confPercent: number): string {
+  return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border-2 border-red-500 bg-red-50/90 dark:bg-red-950/60 text-red-600 dark:text-red-300 ring-2 ring-red-400/20 font-bold shadow-2xs mx-0.5 align-baseline" title="Độ tin cậy AI thấp: ${confPercent}% (Cần kiểm tra)">${contentHtml}<span class="text-[9.5px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900/80 text-red-800 dark:text-red-200 leading-none">${confPercent}%</span></span>`;
+}
+
 /**
- * Khoanh vùng trực tiếp những từ bị đỏ (độ tin cậy thấp < 80%) trong chuỗi furigana HTML
+ * Khoanh vùng trực tiếp những từ có độ tin cậy thấp (< 80%) trong chuỗi furigana HTML.
+ * Duyệt tuần tự theo vị trí token để tránh bọc lồng/xếp chồng thẻ <span> khi cùng một từ xuất hiện nhiều lần trong câu.
  */
 function highlightLowConfidenceInHtml(
   html: string,
@@ -40,54 +50,107 @@ function highlightLowConfidenceInHtml(
 ): string {
   if (!html || !transcriptItems || transcriptItems.length === 0) return html;
 
-  const lowConfItems = transcriptItems.filter(
+  const hasLowConf = transcriptItems.some(
     (it) => !isPunctuationToken(it) && typeof it.confidence === "number" && it.confidence < 0.8
   );
+  if (!hasLowConf) return html;
 
-  if (lowConfItems.length === 0) return html;
-
-  let result = html;
-
-  // Sắp xếp từ dài nhất trước để tránh xung đột chuỗi con
-  const sorted = [...lowConfItems].sort((a, b) => {
-    const aLen = (a.surface || a.text || "").length;
-    const bLen = (b.surface || b.text || "").length;
-    return bLen - aLen;
-  });
-
-  for (const item of sorted) {
-    const surface = item.surface || item.text;
-    if (!surface || !surface.trim()) continue;
-
-    const confPercent = Math.round((item.confidence ?? 0) * 100);
-
-    // Trường hợp 1: Từ tố nằm trong thẻ ruby, ví dụ: <ruby>surface<rt>reading</rt></ruby>
-    const rubyRegex = new RegExp(
-      `(<ruby>[^<]*?${surface}[^<]*?<rt>[^<]*?<\\/rt><\\/ruby>)`,
-      "g"
-    );
-
-    if (rubyRegex.test(result)) {
-      result = result.replace(
-        rubyRegex,
-        `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border-2 border-red-500 bg-red-50/90 dark:bg-red-950/60 text-red-600 dark:text-red-300 ring-2 ring-red-400/20 font-bold shadow-2xs mx-0.5 align-baseline" title="Độ tin cậy AI thấp: ${confPercent}% (Cần kiểm tra)">$1<span class="text-[9.5px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900/80 text-red-800 dark:text-red-200 leading-none">${confPercent}%</span></span>`
-      );
+  const rawParts = html.split(/(<ruby>[\s\S]*?<\/ruby>|<[^>]+>)/g);
+  const chunks: HighlightHtmlChunk[] = [];
+  for (const part of rawParts) {
+    if (!part) continue;
+    if (part.startsWith("<ruby>") && part.endsWith("</ruby>")) {
+      const baseText = part.replace(/<rt>[\s\S]*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+      chunks.push({ kind: "ruby", html: part, text: baseText });
+    } else if (part.startsWith("<") && part.endsWith(">")) {
+      chunks.push({ kind: "tag", html: part });
     } else {
-      // Trường hợp 2: Từ tố là văn bản thường nằm ngoài thẻ HTML
-      const parts = result.split(/(<[^>]+>)/g);
-      for (let i = 0; i < parts.length; i++) {
-        if (i % 2 === 0 && parts[i].includes(surface)) {
-          parts[i] = parts[i].replaceAll(
-            surface,
-            `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border-2 border-red-500 bg-red-50/90 dark:bg-red-950/60 text-red-600 dark:text-red-300 ring-2 ring-red-400/20 font-bold shadow-2xs mx-0.5 align-baseline" title="Độ tin cậy AI thấp: ${confPercent}% (Cần kiểm tra)">${surface}<span class="text-[9.5px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900/80 text-red-800 dark:text-red-200 leading-none">${confPercent}%</span></span>`
-          );
-        }
-      }
-      result = parts.join("");
+      chunks.push({ kind: "text", text: part });
     }
   }
 
-  return result;
+  const orderedItems = transcriptItems
+    .map((it, idx) => ({ it, idx }))
+    .sort((a, b) => (a.it.sequence ?? a.idx) - (b.it.sequence ?? b.idx))
+    .map((entry) => entry.it);
+
+  let chunkIdx = 0;
+  let textOffset = 0;
+
+  for (const item of orderedItems) {
+    const surface = (item.surface || item.text || "").trim();
+    if (!surface) continue;
+
+    const isLowConf =
+      !isPunctuationToken(item) && typeof item.confidence === "number" && item.confidence < 0.8;
+    const confPercent = Math.round((item.confidence ?? 0) * 100);
+
+    for (let s = chunkIdx; s < chunks.length; s++) {
+      const chunk = chunks[s];
+      const offset = s === chunkIdx ? textOffset : 0;
+
+      if (chunk.kind === "ruby") {
+        if (!chunk.text.includes(surface)) continue;
+
+        if (isLowConf) {
+          chunks[s] = {
+            kind: "highlighted",
+            html: buildLowConfidenceSpanHtml(chunk.html, confPercent),
+          };
+          chunkIdx = s + 1;
+          textOffset = 0;
+        } else if (chunk.text === surface || chunk.text.endsWith(surface)) {
+          chunkIdx = s + 1;
+          textOffset = 0;
+        } else {
+          chunkIdx = s;
+          textOffset = 0;
+        }
+        break;
+      }
+
+      if (chunk.kind !== "text") continue;
+
+      const foundAt = chunk.text.indexOf(surface, offset);
+      if (foundAt === -1) continue;
+
+      if (isLowConf) {
+        const replacement: HighlightHtmlChunk[] = [];
+        if (foundAt > 0) {
+          replacement.push({ kind: "text", text: chunk.text.slice(0, foundAt) });
+        }
+        replacement.push({
+          kind: "highlighted",
+          html: buildLowConfidenceSpanHtml(surface, confPercent),
+        });
+        const afterText = chunk.text.slice(foundAt + surface.length);
+        if (afterText) {
+          replacement.push({ kind: "text", text: afterText });
+        }
+
+        chunks.splice(s, 1, ...replacement);
+        if (afterText) {
+          chunkIdx = s + replacement.length - 1;
+          textOffset = 0;
+        } else {
+          chunkIdx = s + replacement.length;
+          textOffset = 0;
+        }
+      } else {
+        const nextOffset = foundAt + surface.length;
+        if (nextOffset >= chunk.text.length) {
+          chunkIdx = s + 1;
+          textOffset = 0;
+        } else {
+          chunkIdx = s;
+          textOffset = nextOffset;
+        }
+      }
+      break;
+    }
+  }
+
+  return chunks.map((chunk) => (chunk.kind === "text" ? chunk.text : chunk.html)).join("");
 }
 
 interface CueStudioListProps {
