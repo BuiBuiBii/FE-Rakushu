@@ -388,11 +388,15 @@ export function HighErrorQuestionsClient() {
   }, [data?.levelCounts]);
 
   const totalAllLevelsCount = useMemo(() => {
-    return (data?.levelCounts ?? []).reduce(
-      (sum, item) => sum + item.questionCount,
+    const sum = (data?.levelCounts ?? []).reduce(
+      (acc, item) => acc + item.questionCount,
       0
     );
-  }, [data?.levelCounts]);
+    if (level === "ALL" && typeof data?.totalCount === "number") {
+      return Math.max(sum, data.totalCount);
+    }
+    return sum;
+  }, [data?.levelCounts, data?.totalCount, level]);
 
   const visibleLevelOptions = useMemo(() => {
     const hasUnknown = (levelCountMap.get("UNKNOWN") ?? 0) > 0 || level === "UNKNOWN";

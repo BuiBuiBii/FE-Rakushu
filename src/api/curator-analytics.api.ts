@@ -233,7 +233,7 @@ export interface CuratorHighErrorQuestionItemDto {
   promptText: string;
   knowledgeUnitExpression: string | null;
   knowledgeUnitReading: string | null;
-  jlptLevel: string;
+  jlptLevel: string | null;
   totalAnswers: number;
   wrongAnswers: number;
   errorRatePercent: number;
