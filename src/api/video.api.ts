@@ -30,11 +30,32 @@ export const videoApi = {
   getMyVideos: async (
     params?: GetLearnerVideosParams
   ): Promise<GetLearnerVideosResponse> => {
-    const response = await axiosClient.get<GetLearnerVideosResponse>(
-      "/api/videos/me",
-      { params }
-    );
-    return response.data;
+    const response = await axiosClient.get<any>("/api/videos/me", { params });
+    const raw = response.data?.data || response.data;
+    const items: LearnerVideoItem[] = Array.isArray(raw?.items)
+      ? raw.items.map((item: LearnerVideoItem) => {
+          const normalizedRejectReason =
+            item.rejectReason ?? item.rejectionReason ?? null;
+          return {
+            ...item,
+            rejectReason: normalizedRejectReason,
+            rejectionReason:
+              item.rejectionReason ??
+              (typeof normalizedRejectReason === "string"
+                ? normalizedRejectReason
+                : undefined),
+          };
+        })
+      : [];
+
+    return {
+      items,
+      pageNumber: raw?.pageNumber ?? 1,
+      totalPages: raw?.totalPages ?? 1,
+      totalCount: raw?.totalCount ?? items.length,
+      hasPreviousPage: Boolean(raw?.hasPreviousPage),
+      hasNextPage: Boolean(raw?.hasNextPage),
+    };
   },
 
   /**

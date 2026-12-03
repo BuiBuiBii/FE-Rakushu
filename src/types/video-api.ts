@@ -57,6 +57,7 @@ export interface LearnerVideoItem {
   sourceType: string;
   sourceUrl?: string;
   status: string; // "Draft" | "Importing" | "Moderating" | "Pending" | "Approved" | "Rejected" | "Published" | "Processing"
+  rejectReason?: string | null;
   rejectionReason?: string;
   moderationReason?: string;
   failureReason?: string;
@@ -144,8 +145,8 @@ export const DEFAULT_VIDEO_REJECTION_REASON =
 export function resolveVideoRejectionReason(item: unknown): string {
   const rec = item as Record<string, unknown> | null | undefined;
   const raw =
-    (typeof rec?.rejectionReason === "string" && rec.rejectionReason) ||
     (typeof rec?.rejectReason === "string" && rec.rejectReason) ||
+    (typeof rec?.rejectionReason === "string" && rec.rejectionReason) ||
     (typeof rec?.moderationReason === "string" && rec.moderationReason) ||
     (typeof rec?.failureReason === "string" && rec.failureReason) ||
     (typeof rec?.reason === "string" && rec.reason) ||
