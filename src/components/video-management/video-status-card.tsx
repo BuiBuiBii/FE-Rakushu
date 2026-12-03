@@ -149,7 +149,7 @@ export function VideoStatusCard({
       <div className="flex-1 min-w-0 w-full flex flex-col justify-between space-y-3">
         <div>
           {/* Header Row: Category + Reject Reason & Status Badge */}
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+          <div className="flex items-start justify-between gap-2 flex-wrap mb-1.5">
             <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
               {/* Category Slug Badge với màu sắc Curator */}
               {video.category && video.category !== "Chưa phân loại" ? (
@@ -178,14 +178,13 @@ export function VideoStatusCard({
                 </span>
               )}
 
-              {/* Lý do từ chối cùng hàng với thể loại */}
+              {/* Lý do từ chối cùng hàng với thể loại (hiển thị đầy đủ, không cắt 3 chấm) */}
               {isRejected && video.rejectReason && (
                 <span
-                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 min-w-0 max-w-full"
-                  title={video.rejectReason}
+                  className="inline-flex items-start gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 min-w-0 max-w-full whitespace-normal break-words leading-relaxed"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-500" />
-                  <span className="truncate">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-500" />
+                  <span className="whitespace-normal break-words">
                     <strong className="font-bold">Lý do từ chối:</strong> {video.rejectReason}
                   </span>
                 </span>
