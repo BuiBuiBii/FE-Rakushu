@@ -13,7 +13,6 @@ import {
   ArrowLeft,
   ShieldCheck,
   MessageSquareQuote,
-  TrendingUp,
   Users,
   LogOut,
   HelpCircle,
@@ -273,14 +272,6 @@ export function CuratorSidebar() {
       href: "/curator/question-bank",
       icon: HelpCircle,
       isActive: pathname.startsWith("/curator/question-bank"),
-    },
-    {
-      id: "learner-levels",
-      label: "Level người học",
-      shortLabel: "Level",
-      href: "/curator/learner-levels",
-      icon: TrendingUp,
-      isActive: pathname.startsWith("/curator/learner-levels"),
     },
     {
       id: "linguistics",

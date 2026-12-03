@@ -6,18 +6,16 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import {
   Home,
   ChevronRight,
-  GraduationCap,
   Tag,
   Network,
   Users,
 } from "lucide-react";
-import { LinguisticsProficiencyTab } from "@/components/curator/linguistics-proficiency-tab";
 import { LinguisticsPosTab } from "@/components/curator/linguistics-pos-tab";
 import { LinguisticsDependenciesTab } from "@/components/curator/linguistics-dependencies-tab";
 
 // ─── Tab definitions ──────────────────────────────────────────────────────────
 
-export type LinguisticsTab = "proficiency" | "pos" | "dependencies";
+export type LinguisticsTab = "pos" | "dependencies";
 
 const TAB_CONFIG: {
   id: LinguisticsTab;
@@ -26,13 +24,6 @@ const TAB_CONFIG: {
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
 }[] = [
-  {
-    id: "proficiency",
-    label: "Proficiency Level",
-    shortLabel: "Proficiency Level",
-    icon: GraduationCap,
-    badge: "5 cấp độ (N5 → N1)",
-  },
   {
     id: "pos",
     label: "Từ loại",
@@ -66,18 +57,18 @@ function LinguisticsContent() {
 
   const tabParam = searchParams?.get("tab") as LinguisticsTab | null;
   const [activeTab, setActiveTab] = useState<LinguisticsTab>(
-    tabParam && ["proficiency", "pos", "dependencies"].includes(tabParam)
+    tabParam && ["pos", "dependencies"].includes(tabParam)
       ? tabParam
-      : "proficiency"
+      : "pos"
   );
   const [tabLoading, setTabLoading] = useState(false);
 
   // Tab param validation & normalization
   useEffect(() => {
-    if (tabParam && !["proficiency", "pos", "dependencies"].includes(tabParam)) {
-      setActiveTab("proficiency");
+    if (tabParam && !["pos", "dependencies"].includes(tabParam)) {
+      setActiveTab("pos");
       const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
-      params.set("tab", "proficiency");
+      params.set("tab", "pos");
       router.replace(`${pathname}?${params.toString()}`);
     }
   }, [tabParam, searchParams, pathname, router]);
@@ -132,7 +123,7 @@ function LinguisticsContent() {
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Quản trị chuẩn hóa cấp độ năng lực JLPT (N5 → N1), danh mục từ loại tiếng Nhật và cây quan hệ cú pháp 係り受け
+            Quản trị chuẩn hóa danh mục từ loại tiếng Nhật và cây quan hệ cú pháp 係り受け
           </p>
         </div>
 
@@ -190,7 +181,6 @@ function LinguisticsContent() {
           <SkeletonBlock rows={5} />
         ) : (
           <>
-            {activeTab === "proficiency" && <LinguisticsProficiencyTab />}
             {activeTab === "pos" && <LinguisticsPosTab />}
             {activeTab === "dependencies" && <LinguisticsDependenciesTab />}
           </>
@@ -210,7 +200,7 @@ export default function LinguisticsPage() {
           <div className="h-6 bg-slate-200 dark:bg-slate-800 rounded w-1/3" />
           <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/2" />
           <div className="flex gap-6 border-b border-slate-200 dark:border-slate-800 pb-3">
-            {Array.from({ length: 3 }).map((_, i) => (
+            {Array.from({ length: 2 }).map((_, i) => (
               <div key={i} className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-32" />
             ))}
           </div>
