@@ -148,34 +148,48 @@ export function VideoStatusCard({
       {/* 2. Video Details Content */}
       <div className="flex-1 min-w-0 w-full flex flex-col justify-between space-y-3">
         <div>
-          {/* Header Row: Category & Status Badge */}
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
-            {/* Category Slug Badge với màu sắc Curator */}
-            {video.category && video.category !== "Chưa phân loại" ? (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold transition-all shadow-2xs font-mono",
-                  isSoftDeleted && "bg-slate-200! text-slate-600! dark:bg-slate-800! dark:text-slate-400! border-slate-300! dark:border-slate-700!"
-                )}
-                style={
-                  isSoftDeleted
-                    ? undefined
-                    : {
-                        backgroundColor: `${video.categoryColor || "#5B8267"}18`,
-                        color: video.categoryColor || "#5B8267",
-                        border: `1px solid ${video.categoryColor || "#5B8267"}40`,
-                      }
-                }
-                title={video.category}
-              >
-                <Tag className="w-3 h-3 shrink-0" />
-                <span>{video.categorySlug || toSlug(video.category)}</span>
-              </span>
-            ) : (
-              <span className="text-xs font-semibold text-slate-400">
-                Chưa phân loại
-              </span>
-            )}
+          {/* Header Row: Category + Reject Reason & Status Badge */}
+          <div className="flex items-start justify-between gap-2 flex-wrap mb-1.5">
+            <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
+              {/* Category Slug Badge với màu sắc Curator */}
+              {video.category && video.category !== "Chưa phân loại" ? (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold transition-all shadow-2xs font-mono shrink-0",
+                    isSoftDeleted && "bg-slate-200! text-slate-600! dark:bg-slate-800! dark:text-slate-400! border-slate-300! dark:border-slate-700!"
+                  )}
+                  style={
+                    isSoftDeleted
+                      ? undefined
+                      : {
+                          backgroundColor: `${video.categoryColor || "#5B8267"}18`,
+                          color: video.categoryColor || "#5B8267",
+                          border: `1px solid ${video.categoryColor || "#5B8267"}40`,
+                        }
+                  }
+                  title={video.category}
+                >
+                  <Tag className="w-3 h-3 shrink-0" />
+                  <span>{video.categorySlug || toSlug(video.category)}</span>
+                </span>
+              ) : (
+                <span className="text-xs font-semibold text-slate-400 shrink-0">
+                  Chưa phân loại
+                </span>
+              )}
+
+              {/* Lý do từ chối cùng hàng với thể loại (hiển thị đầy đủ, không cắt 3 chấm) */}
+              {isRejected && video.rejectReason && (
+                <span
+                  className="inline-flex items-start gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 min-w-0 max-w-full whitespace-normal break-words leading-relaxed"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-500" />
+                  <span className="whitespace-normal break-words">
+                    <strong className="font-bold">Lý do từ chối:</strong> {video.rejectReason}
+                  </span>
+                </span>
+              )}
+            </div>
 
             {/* Status Pill chuẩn Figma */}
             <LearnerVideoStatusBadge
