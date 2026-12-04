@@ -313,6 +313,17 @@ export function CueWorkflowStepper({
   const [vietnameseMeaning, setVietnameseMeaning] = useState<string>(cue.vietnameseMeaning);
 
   // Step 4: Speaker / Character
+  const isUnassignedCharacter = (ch: CharacterSpeaker) => {
+    const name = (ch.name || "").trim().toLowerCase();
+    return (
+      !name ||
+      name === "chưa gán vai" ||
+      name === "chưa gán" ||
+      name === "unassigned" ||
+      name.startsWith("spk_")
+    );
+  };
+
   const validCharacters = useMemo(() => {
     return (characters || []).filter((ch) => {
       const name = (ch.name || "").trim().toLowerCase();
@@ -342,7 +353,7 @@ export function CueWorkflowStepper({
     if (cueSpkId && valid.some((c) => c.id === cueSpkId)) {
       return cueSpkId;
     }
-    return valid[0]?.id;
+    return valid.find((c) => !isUnassignedCharacter(c))?.id;
   });
   const [quickAddName, setQuickAddName] = useState<string>("");
   const [isQuickAddingChar, setIsQuickAddingChar] = useState<boolean>(false);
@@ -2324,19 +2335,28 @@ export function CueWorkflowStepper({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {validCharacters.map((ch) => {
-                  const isSelected = speakerId === ch.id;
+                  const isCharUnassigned = isUnassignedCharacter(ch);
+                  const isDisabledCard = isProcessing || isCharUnassigned;
+                  const isSelected = speakerId === ch.id && !isCharUnassigned;
 
                   return (
                     <button
                       key={ch.id}
                       type="button"
-                      disabled={isProcessing}
-                      onClick={() => !isProcessing && setSpeakerId(ch.id)}
+                      disabled={isDisabledCard}
+                      onClick={() => !isDisabledCard && setSpeakerId(ch.id)}
+                      title={
+                        isCharUnassigned
+                          ? "Chưa phân vai nhân vật cụ thể. Hãy bấm 'Thêm / Phân vai nhân vật' để gán vai trước khi chọn."
+                          : undefined
+                      }
                       className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 ${
-                        isProcessing ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                        isDisabledCard ? "opacity-45 cursor-not-allowed" : "cursor-pointer"
                       } ${isSelected
                         ? "bg-[#5B8267]/10 border-[#5B8267] shadow-xs"
-                        : "bg-white dark:bg-[#16202a] border-slate-200 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600"
+                        : isCharUnassigned
+                          ? "bg-slate-100/70 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-800"
+                          : "bg-white dark:bg-[#16202a] border-slate-200 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600"
                         }`}
                     >
                       <div className="flex items-center gap-2.5 truncate">
@@ -2358,11 +2378,15 @@ export function CueWorkflowStepper({
                           <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
                             {ch.name}
                           </p>
-                          {ch.japaneseName && (
+                          {isCharUnassigned ? (
+                            <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
+                              Chưa phân vai
+                            </p>
+                          ) : ch.japaneseName ? (
                             <p className="text-[10px] font-japanese text-slate-400 truncate">
                               {ch.japaneseName}
                             </p>
-                          )}
+                          ) : null}
                         </div>
                       </div>
 

@@ -337,23 +337,26 @@ export function RoomTimelineLines({
     roleEntries.some((e) => isSameId(e.ownerMember?.id, m.id))
   );
 
-  const isMemberCancelledOrAllSkipped = (
+  const getMemberCompletionStatus = (
     m: ShadowingSessionMemberDto,
     entry?: MemberAssessmentEntry
   ) => {
     const attNorm = normalizeState(entry?.data?.attempt?.status);
-    if (attNorm === "Cancelled" || attNorm === "AttemptCancelled") return true;
     const mLines = roleEntries.filter((e) => isSameId(e.ownerMember?.id, m.id));
-    if (mLines.length === 0) return false;
     const hasCancelledLine = mLines.some(
       (e) => normalizeState(e.prog?.state) === "AttemptCancelled"
     );
-    const allSkipped = mLines.every(
-      (e) =>
-        normalizeState(e.prog?.state) === "Skipped" ||
-        e.prog?.detail?.isSkipped === true
-    );
-    return hasCancelledLine || allSkipped;
+    const isCancelled =
+      attNorm === "Cancelled" || attNorm === "AttemptCancelled" || hasCancelledLine;
+    const isAllSkipped =
+      !isCancelled &&
+      mLines.length > 0 &&
+      mLines.every(
+        (e) =>
+          normalizeState(e.prog?.state) === "Skipped" ||
+          e.prog?.detail?.isSkipped === true
+      );
+    return { isCancelled, isAllSkipped };
   };
 
   const focusedEntry = focusedMember
@@ -365,15 +368,18 @@ export function RoomTimelineLines({
     focusedLatestAsm && isCuratorAssessmentType(focusedLatestAsm.type)
       ? focusedAssessments.find((a) => !isCuratorAssessmentType(a.type)) || null
       : null;
-  const isFocusedCancelledOrAllSkipped = focusedMember
-    ? isMemberCancelledOrAllSkipped(focusedMember, focusedEntry)
-    : false;
+  const focusedCompletionStatus = focusedMember
+    ? getMemberCompletionStatus(focusedMember, focusedEntry)
+    : { isCancelled: false, isAllSkipped: false };
   const focusedStatus = focusedEntry?.data?.attempt?.status;
-  const focusedStatusBadge = isFocusedCancelledOrAllSkipped && focusedAssessments.length === 0
-    ? getAttemptStatusBadge("Cancelled")
-    : focusedStatus
-      ? getAttemptStatusBadge(focusedStatus)
-      : null;
+  const focusedStatusBadge =
+    focusedCompletionStatus.isCancelled && focusedAssessments.length === 0
+      ? getAttemptStatusBadge("Cancelled")
+      : focusedCompletionStatus.isAllSkipped && focusedAssessments.length === 0
+        ? getAttemptStatusBadge("Completed")
+        : focusedStatus
+          ? getAttemptStatusBadge(focusedStatus)
+          : null;
 
   const content = (
     <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5 scrollbar-thin">
@@ -549,9 +555,11 @@ export function RoomTimelineLines({
                 !focusedEntry.loading &&
                 focusedAssessments.length === 0 && (
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {isFocusedCancelledOrAllSkipped
+                    {focusedCompletionStatus.isCancelled
                       ? "Lượt luyện tập đã bị huỷ nên không có kết quả đánh giá."
-                      : "Chưa có điểm tổng quan. Bấm “Tải đánh giá” để cập nhật kết quả mới nhất."}
+                      : focusedCompletionStatus.isAllSkipped
+                        ? "Thành viên đã bỏ qua toàn bộ câu thoại (đã hoàn thành lượt)."
+                        : "Chưa có điểm tổng quan. Bấm “Tải đánh giá” để cập nhật kết quả mới nhất."}
                   </p>
                 )}
             </div>
@@ -565,7 +573,7 @@ export function RoomTimelineLines({
                 {assessedMembersList.map((m) => {
                   const entry = assessmentsByMember?.get(m.id);
                   const latestAsm = selectPrimaryAssessment(entry?.data?.assessments);
-                  const isCancelled = isMemberCancelledOrAllSkipped(m, entry);
+                  const { isCancelled, isAllSkipped } = getMemberCompletionStatus(m, entry);
                   const mine = isMemberMine(m);
                   const name = m.user?.fullName || m.role?.speakerName || "Thành viên";
                   const hasScore = Boolean(latestAsm && isNum(latestAsm.overallScore));
@@ -581,7 +589,9 @@ export function RoomTimelineLines({
                       className={
                         !hasScore && isCancelled
                           ? "inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-rose-500/30 bg-rose-500/10 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
-                          : "inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+                          : !hasScore && isAllSkipped
+                            ? "inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                            : "inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-semibold text-slate-800 dark:text-slate-100"
                       }
                     >
                       <span>
@@ -593,9 +603,11 @@ export function RoomTimelineLines({
                           ? `${round1(latestAsm.overallScore)}/100`
                           : isCancelled
                             ? "Đã huỷ"
-                            : entry?.loading
-                              ? "..."
-                              : "Chờ chấm"}
+                            : isAllSkipped
+                              ? "Đã hoàn thành"
+                              : entry?.loading
+                                ? "..."
+                                : "Chờ chấm"}
                       </span>
                     </span>
                   );

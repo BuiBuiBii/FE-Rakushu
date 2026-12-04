@@ -52,6 +52,7 @@ import {
   katakanaToHiragana,
   generateFuriganaHtml,
   cueToTranscriptLineDetail,
+  hasLowConfidenceToken,
 } from "@/components/curator/video";
 import type { StepperStepId } from "@/components/curator/video/cue-workflow-stepper";
 import { OovCandidate } from "@/types/curator";
@@ -503,8 +504,9 @@ function CuratorStudioWorkspaceContent() {
   const [speakerMenuCueId, setSpeakerMenuCueId] = useState<string | null>(null);
   const [selectedSpeakerFilter, setSelectedSpeakerFilter] = useState<string>("all");
 
-  // Learning Unit (Flashcard) Filter
+  // Learning Unit (Flashcard) & Low Confidence Filter
   const [filterOnlyLearningUnits, setFilterOnlyLearningUnits] = useState<boolean>(false);
+  const [filterOnlyLowConfidence, setFilterOnlyLowConfidence] = useState<boolean>(false);
 
   // Refs
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -607,6 +609,10 @@ function CuratorStudioWorkspaceContent() {
     return cues.filter((c) => c.isLearningUnit).length;
   }, [cues]);
 
+  const lowConfidenceCuesCount = useMemo(() => {
+    return cues.filter((c) => hasLowConfidenceToken(c)).length;
+  }, [cues]);
+
   // Đánh giá trạng thái hoàn thiện của từng bước trong video
   const completionInfo = useMemo(() => {
     return evaluateVideoStepCompletion(video, cues);
@@ -655,8 +661,11 @@ function CuratorStudioWorkspaceContent() {
     if (filterOnlyLearningUnits) {
       result = result.filter((c) => c.isLearningUnit);
     }
+    if (filterOnlyLowConfidence) {
+      result = result.filter((c) => hasLowConfidenceToken(c));
+    }
     return result;
-  }, [cues, selectedSpeakerFilter, filterOnlyLearningUnits, characters]);
+  }, [cues, selectedSpeakerFilter, filterOnlyLearningUnits, filterOnlyLowConfidence, characters]);
 
 
 
@@ -3935,7 +3944,17 @@ function CuratorStudioWorkspaceContent() {
                 charactersWithCounts={filterableCharactersWithCounts}
                 selectedSpeakerFilter={selectedSpeakerFilter}
                 totalCuesCount={cues.length}
-                onSelectSpeakerFilter={(filterId) => setSelectedSpeakerFilter(filterId)}
+                onSelectSpeakerFilter={(filterId) => {
+                  setSelectedSpeakerFilter(filterId);
+                  if (filterId === "all") {
+                    setFilterOnlyLowConfidence(false);
+                  }
+                }}
+                filterOnlyLowConfidence={filterOnlyLowConfidence}
+                lowConfidenceCuesCount={lowConfidenceCuesCount}
+                onToggleLowConfidenceFilter={() =>
+                  setFilterOnlyLowConfidence((prev) => !prev)
+                }
                 onOpenCharManagementModal={() => handleOpenCharManagementModal()}
                 videoStatus={video?.status}
                 isTranscriptReviewed={video?.isTranscriptReviewed}
@@ -3962,10 +3981,12 @@ function CuratorStudioWorkspaceContent() {
                 editedMeaning={editedMeaning}
                 speakerMenuCueId={speakerMenuCueId}
                 filterOnlyLearningUnits={filterOnlyLearningUnits}
+                filterOnlyLowConfidence={filterOnlyLowConfidence}
                 approvedLearningUnitsCount={approvedLearningUnitsCount}
                 isReadOnly={video?.status === "archived"}
                 isProcessing={video?.status === "processing"}
                 isReviewed={video?.status === "processing" && Boolean(video?.isTranscriptReviewed)}
+                isTranscriptReviewed={video?.isTranscriptReviewed}
                 videoStatus={video?.status}
                 isGeneratingTranscript={isGeneratingTranscript}
                 onStartGenerateTranscript={handleStartGenerateTranscript}
@@ -4019,6 +4040,7 @@ function CuratorStudioWorkspaceContent() {
                 onResetFilters={() => {
                   setSelectedSpeakerFilter("all");
                   setFilterOnlyLearningUnits(false);
+                  setFilterOnlyLowConfidence(false);
                 }}
                 onViewLearningUnitDetail={(cue, lu) =>
                   setViewingLearningUnit({

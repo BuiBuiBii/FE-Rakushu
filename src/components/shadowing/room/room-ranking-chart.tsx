@@ -61,6 +61,7 @@ interface RankedMemberBar {
   totalLines: number;
   skipStats: MemberSkipTrackingInfo;
   isAttemptCancelled: boolean;
+  isAllSkipped: boolean;
   isLoading: boolean;
 }
 
@@ -144,9 +145,9 @@ export function RoomRankingChart({
         const attNorm = normalizeState(entry?.data?.attempt?.status);
         const isAttemptCancelled =
           skipStats.isAttemptCancelled ||
-          skipStats.isAllSkipped ||
           attNorm === "Cancelled" ||
           attNorm === "AttemptCancelled";
+        const isAllSkipped = skipStats.isAllSkipped && !isAttemptCancelled;
 
         const roleColor = getRoleColor(roleId, roles);
         const roleName =
@@ -166,6 +167,7 @@ export function RoomRankingChart({
           totalLines,
           skipStats,
           isAttemptCancelled,
+          isAllSkipped,
           isLoading: Boolean(entry?.loading),
         };
       })
@@ -364,6 +366,10 @@ export function RoomRankingChart({
                         <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
                           Đã huỷ
                         </span>
+                      ) : item.isAllSkipped ? (
+                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                          Đã hoàn thành
+                        </span>
                       ) : item.isLoading ? (
                         <span className="text-[10px] font-medium text-slate-400">
                           ...
@@ -376,6 +382,10 @@ export function RoomRankingChart({
                     ) : item.isAttemptCancelled ? (
                       <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
                         Đã huỷ
+                      </span>
+                    ) : item.isAllSkipped ? (
+                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                        Đã hoàn thành
                       </span>
                     ) : (
                       <span>{pct}%</span>
