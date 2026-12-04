@@ -2833,7 +2833,8 @@ export function useSessionAssessments({
         attemptId: string;
         mine: boolean;
         key: string;
-      }[]
+      }[],
+      silent = false
     ) => {
       if (!sessionId || targets.length === 0) return;
 
@@ -2841,6 +2842,7 @@ export function useSessionAssessments({
         const next = new Map(prev);
         targets.forEach(({ member, attemptId }) => {
           const existing = next.get(member.id);
+          if (silent && existing?.data) return;
           next.set(member.id, {
             memberId: member.id,
             attemptId,
@@ -2936,10 +2938,14 @@ export function useSessionAssessments({
     fetchForTargets(pending);
   }, [isVisible, allTargets, fetchForTargets]);
 
-  const refreshAllAssessments = useCallback(() => {
-    if (allTargets.length === 0) return;
-    fetchForTargets(allTargets);
-  }, [allTargets, fetchForTargets]);
+  const refreshAllAssessments = useCallback(
+    (silentOrEvent?: boolean | unknown) => {
+      if (allTargets.length === 0) return;
+      const isSilent = silentOrEvent === true;
+      fetchForTargets(allTargets, isSilent);
+    },
+    [allTargets, fetchForTargets]
+  );
 
   const isAnyLoading = useMemo(() => {
     return Array.from(assessmentsByMember.values()).some((entry) => entry.loading);

@@ -341,6 +341,12 @@ export default function ShadowingRoomPage() {
           const audio = new Audio(step.url);
           activeAudioRef.current = audio;
           let finished = false;
+          const canFallbackToVideo =
+            Boolean(step.fallbackToVideoOnError) &&
+            step.start != null &&
+            step.end != null &&
+            step.end > step.start &&
+            Boolean(videoRef.current);
           const hasVideoSegment =
             step.start != null &&
             step.end != null &&
@@ -377,39 +383,23 @@ export default function ShadowingRoomPage() {
             }
           };
 
-          const fallbackToSegment = () => {
+          const triggerFallbackOrError = () => {
             if (finished) return;
-            if (
-              step.fallbackToVideoSegment &&
-              hasVideoSegment &&
-              videoRef.current &&
-              token === playerTokenRef.current
-            ) {
-              cleanupAudio();
-              activeCancelStepRef.current = () => {
-                if (!finished) {
-                  finished = true;
-                  if (activeCancelStepRef.current) {
-                    activeCancelStepRef.current = null;
-                  }
-                  videoRef.current?.pause();
-                  videoRef.current?.setMuted(false);
-                  resolve();
-                }
-              };
-              videoRef.current.setMuted(false);
-              videoRef.current.playSegment(step.start!, step.end!).then(() => {
-                if (!finished) {
-                  finished = true;
-                  activeCancelStepRef.current = null;
-                  resolve();
-                }
-              });
+            if (token !== playerTokenRef.current) {
+              done();
               return;
             }
-            if (token === playerTokenRef.current) {
-              toast.error(`Không thể phát bản thu: ${step.label}`);
+            if (canFallbackToVideo && step.start != null && step.end != null && videoRef.current) {
+              finished = true;
+              if (activeCancelStepRef.current === done) {
+                activeCancelStepRef.current = null;
+              }
+              cleanupAudio();
+              videoRef.current.setMuted(false);
+              videoRef.current.playSegment(step.start, step.end).then(resolve);
+              return;
             }
+            toast.error(`Không thể phát bản thu: ${step.label}`);
             done();
           };
 
@@ -427,14 +417,10 @@ export default function ShadowingRoomPage() {
           };
           audio.onended = done;
           audio.onpause = done;
-          audio.onerror = fallbackToSegment;
+          audio.onerror = triggerFallbackOrError;
 
-          audio.play().catch((err: any) => {
-            if (err?.name === "AbortError") {
-              done();
-              return;
-            }
-            fallbackToSegment();
+          audio.play().catch(() => {
+            triggerFallbackOrError();
           });
         } else if (step.start != null && step.end != null && videoRef.current) {
           videoRef.current.setMuted(false);
@@ -731,49 +717,43 @@ export default function ShadowingRoomPage() {
     roleLinesRef.current = roleLines;
   }, [roleLines]);
 
-  // Refresh Session state & material audio URLs helper
+  // Refresh Material lines helper (keeps sample audioUrl fresh after dialogue completes)
   const refreshMaterialLines = useCallback(async () => {
-    if (!sessionId) return roleLinesRef.current;
     try {
       let matPage = 1;
-      let freshLines: ShadowingRoleLineDto[] = [];
+      let loadedLines: ShadowingRoleLineDto[] = [];
       while (matPage <= 50) {
         const matRes = await shadowingSessionApi.getShadowingSessionMaterial(sessionId, {
           linePageNumber: matPage,
           linePageSize: 100,
         });
         if (matRes.roleLines?.items) {
-          freshLines = freshLines.concat(matRes.roleLines.items);
+          loadedLines = loadedLines.concat(matRes.roleLines.items);
         }
         if (!matRes.roleLines?.hasNextPage) break;
         matPage++;
       }
-      if (freshLines.length > 0) {
-        freshLines.sort((a, b) => a.sortOrder - b.sortOrder);
-        setRoleLines(freshLines);
-        return freshLines;
+      if (loadedLines.length > 0) {
+        setRoleLines(loadedLines.sort((a, b) => a.sortOrder - b.sortOrder));
       }
-    } catch (err) {
-      console.warn("Lỗi làm mới âm thanh mẫu bài tập:", err);
+    } catch {
+      // Ignore silent material refresh errors
     }
-    return roleLinesRef.current;
   }, [sessionId]);
 
+  // Refresh Session state helper
   const handleRefresh = useCallback(async () => {
     try {
-      const [sess, freshLines] = await Promise.all([
-        shadowingSessionApi.getShadowingSessionById(sessionId),
-        refreshMaterialLines(),
-      ]);
+      const sess = await shadowingSessionApi.getShadowingSessionById(sessionId);
       sess.status = normalizeState(sess.status) as any;
       syncMemberAndInvitationNotificationsRef.current(sess, false);
       setSession(sess);
       setMembers(sess.members || []);
-      await loadState(sess, freshLines);
+      await loadState(sess, roleLinesRef.current);
     } catch (err: any) {
       console.warn("Lỗi làm mới trạng thái phòng:", err);
     }
-  }, [sessionId, loadState, refreshMaterialLines]);
+  }, [sessionId, loadState]);
 
   const handleRefreshRef = useRef(handleRefresh);
   useEffect(() => {
@@ -1104,17 +1084,6 @@ export default function ShadowingRoomPage() {
     attempt?.startedAt,
   ]);
 
-  // Periodically sync while the host has pending invitations in a Scheduled session
-  useEffect(() => {
-    if (!isHost || session?.status !== "Scheduled" || pendingInvitations.length === 0) {
-      return;
-    }
-    const timer = setInterval(() => {
-      handleRefreshRef.current();
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [isHost, session?.status, pendingInvitations.length]);
-
   const timelineItems = useMemo(() => {
     return buildTimelineItems(roleLines, segments);
   }, [roleLines, segments]);
@@ -1130,7 +1099,25 @@ export default function ShadowingRoomPage() {
     );
   }, [session, roleLines, progressMap]);
 
-  // Single-fetch (zero polling) pronunciation assessments for all members once session completes
+  const isAllDialogueCompletedRef = useRef(isAllDialogueCompleted);
+  useEffect(() => {
+    isAllDialogueCompletedRef.current = isAllDialogueCompleted;
+  }, [isAllDialogueCompleted]);
+
+  // Refresh material lines once when dialogue completes so sample audioUrls are fresh
+  const refreshedCompletedMaterialRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (!isAllDialogueCompleted) {
+      refreshedCompletedMaterialRef.current = false;
+      return;
+    }
+    if (!refreshedCompletedMaterialRef.current) {
+      refreshedCompletedMaterialRef.current = true;
+      refreshMaterialLines();
+    }
+  }, [isAllDialogueCompleted, refreshMaterialLines]);
+
+  // Pronunciation assessments for all members once session completes
   const {
     assessmentsByMember,
     refreshAllAssessments,
@@ -1146,6 +1133,37 @@ export default function ShadowingRoomPage() {
     currentUserId,
   });
 
+  const refreshAllAssessmentsRef = useRef(refreshAllAssessments);
+  useEffect(() => {
+    refreshAllAssessmentsRef.current = refreshAllAssessments;
+  }, [refreshAllAssessments]);
+
+  // Poll session state (and silent assessments when completed) every 3 seconds
+  useEffect(() => {
+    if (!sessionId || isLoading || !session || session.status === "Cancelled") {
+      return;
+    }
+
+    let inFlight = false;
+    const pollTimer = setInterval(async () => {
+      if (inFlight) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      inFlight = true;
+      try {
+        await handleRefreshRef.current();
+        if (isAllDialogueCompletedRef.current) {
+          refreshAllAssessmentsRef.current(true);
+        }
+      } finally {
+        inFlight = false;
+      }
+    }, 3000);
+
+    return () => clearInterval(pollTimer);
+  }, [sessionId, isLoading, session?.status]);
+
   // Reset completion modal state when switching sessions
   useEffect(() => {
     prevDialogueCompletedRef.current = null;
@@ -1159,10 +1177,6 @@ export default function ShadowingRoomPage() {
     prevDialogueCompletedRef.current = isAllDialogueCompleted;
 
     if (!isAllDialogueCompleted) return;
-
-    if (prev === false) {
-      void refreshMaterialLines();
-    }
 
     const seenKey = `shadowing_celebration_seen:${sessionId}`;
     const alreadySeen =
@@ -2067,10 +2081,7 @@ export default function ShadowingRoomPage() {
                   currentUserId={currentUserId}
                   assessmentsByMember={assessmentsByMember}
                   isLoadingAssessments={isLoadingAssessments}
-                  onRefreshAssessments={() => {
-                    void refreshMaterialLines();
-                    refreshAllAssessments();
-                  }}
+                  onRefreshAssessments={refreshAllAssessments}
                   onPlayAudioUrl={handlePlayAudioUrl}
                   filterMode={timelineFilterMode}
                   onFilterModeChange={setTimelineFilterMode}

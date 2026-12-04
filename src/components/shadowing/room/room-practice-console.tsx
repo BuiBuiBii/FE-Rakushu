@@ -686,7 +686,13 @@ export function RoomPracticeConsole({
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 flex-wrap">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+              {turnTimeoutInfo.prevLine
+                ? `Line trước ${(turnTimeoutInfo.prevDurationMs / 1000).toFixed(1)}s + Câu này ${(turnTimeoutInfo.currentOrigMs / 1000).toFixed(1)}s × 150% = ${(turnTimeoutInfo.totalAllowedMs / 1000).toFixed(1)}s`
+                : `Câu này ${(turnTimeoutInfo.currentOrigMs / 1000).toFixed(1)}s × 150% = ${(turnTimeoutInfo.totalAllowedMs / 1000).toFixed(1)}s`}
+            </span>
+
             <button
               type="button"
               disabled={!isHostTurnTimedOut || isHostSkipping}

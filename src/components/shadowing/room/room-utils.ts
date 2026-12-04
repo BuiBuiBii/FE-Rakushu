@@ -194,16 +194,14 @@ export interface PlayStepInfo {
   label: string;
   who: string;
   text?: string | null;
-  fallbackToVideoSegment?: boolean;
+  fallbackToVideoOnError?: boolean;
 }
 
-export function resolveShadowingAudioUrl(rawUrl?: string | null): string | null {
-  if (!rawUrl || typeof rawUrl !== "string") return null;
-  const trimmed = rawUrl.trim();
+export function resolveAudioUrl(raw?: string | null): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
   if (!trimmed) return null;
-  if (/^(https?:|blob:|data:|\/)/i.test(trimmed)) {
-    return trimmed;
-  }
+  if (/^(https?:|blob:|data:|\/)/i.test(trimmed)) return trimmed;
   const mediaBase = (process.env.NEXT_PUBLIC_MEDIA_BASE_URL || "").replace(/\/+$/, "");
   return mediaBase ? `${mediaBase}/${trimmed.replace(/^\/+/, "")}` : trimmed;
 }
@@ -230,8 +228,8 @@ export function getLineStepInfo(
 
   const who = owner?.user?.fullName || owner?.role?.speakerName || "Thành viên";
   const memberAudioUrl =
-    prog?.state === "Completed" && prog.detail && !prog.detail.isSkipped
-      ? resolveShadowingAudioUrl(prog.detail.audioUrl)
+    prog?.state === "Completed" && prog.detail && !prog.detail.isSkipped && prog.detail.audioUrl
+      ? resolveAudioUrl(prog.detail.audioUrl)
       : null;
 
   if (source === "default" && memberAudioUrl) {
@@ -245,7 +243,7 @@ export function getLineStepInfo(
     };
   }
 
-  const origAudio = resolveShadowingAudioUrl(line.audioUrl);
+  const origAudio = resolveAudioUrl(line.audioUrl);
   const why =
     prog?.state === "Skipped"
       ? " (đã bỏ qua)"
@@ -261,7 +259,7 @@ export function getLineStepInfo(
       label: `Âm thanh mẫu gốc${why}`,
       who,
       text: line.text,
-      fallbackToVideoSegment: true,
+      fallbackToVideoOnError: true,
     };
   }
 
