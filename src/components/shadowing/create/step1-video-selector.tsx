@@ -1,10 +1,45 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Film, Video, Search, Clock, Check, Loader2, Sparkles, BookOpen } from "lucide-react";
+import { Film, Video, Search, Clock, Check, Loader2 } from "lucide-react";
 import { LearnerVideoItem, VideoStatus } from "@/types/video-api";
 import { videoApi } from "@/api/video.api";
 import { cn } from "@/lib/utils";
+import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from "@/lib/youtube";
+
+export function resolveVideoThumbnail(video: LearnerVideoItem | null): string {
+  if (!video) return "";
+  if (
+    video.thumbnail &&
+    (video.thumbnail.startsWith("http://") ||
+      video.thumbnail.startsWith("https://") ||
+      video.thumbnail.startsWith("blob:") ||
+      video.thumbnail.startsWith("/"))
+  ) {
+    return video.thumbnail;
+  }
+  const thumbAsset = video.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "thumbnail" ||
+      a.contentType?.toLowerCase().startsWith("image/")
+  );
+  const rawThumb = thumbAsset?.storageKey || video.series?.thumbnailKey || "";
+  if (rawThumb) {
+    if (
+      rawThumb.startsWith("http://") ||
+      rawThumb.startsWith("https://") ||
+      rawThumb.startsWith("blob:") ||
+      rawThumb.startsWith("/")
+    ) {
+      return rawThumb;
+    }
+    const baseUrl =
+      process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+    return `${baseUrl}/${rawThumb.replace(/^\/+/, "")}`;
+  }
+  const ytId = extractYouTubeVideoId(video.sourceUrl);
+  return ytId ? getYouTubeThumbnailUrl(ytId) : "";
+}
 
 function isReadyVideo(video: LearnerVideoItem): boolean {
   const rec = video as unknown as { isDeleted?: boolean; deletedAt?: string | null };
@@ -36,6 +71,7 @@ export function Step1VideoSelector({
   const [videos, setVideos] = useState<LearnerVideoItem[]>([]);
   const [isLoadingVideos, setIsLoadingVideos] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let isMounted = true;
@@ -138,8 +174,8 @@ export function Step1VideoSelector({
         </div>
       </div>
 
-      {/* Video Selection Grid / List */}
-      <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+      {/* Video Selection List */}
+      <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
         {isLoadingVideos ? (
           <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
             <Loader2 className="w-5 h-5 animate-spin text-[#5B8267]" />
@@ -152,43 +188,56 @@ export function Step1VideoSelector({
         ) : (
           filteredVideos.map((v) => {
             const isSelected = v.id === selectedVideoId;
+            const thumbUrl = resolveVideoThumbnail(v);
+            const showImage = Boolean(thumbUrl) && !failedThumbIds[v.id];
+
             return (
               <div
                 key={v.id}
                 onClick={() => onSelectVideo(v)}
                 className={cn(
-                  "p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 text-left",
+                  "p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 text-left",
                   isSelected
-                    ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/10"
+                    ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/10 ring-1 ring-[#5B8267]/25"
                     : "border-slate-200 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800/60"
                 )}
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={cn(
-                      "w-9 h-9 rounded-lg flex items-center justify-center shrink-0",
-                      isSelected
-                        ? "bg-[#5B8267] text-white"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  {/* Video Thumbnail (16:9) + Duration overlay */}
+                  <div className="relative w-28 sm:w-32 aspect-video rounded-lg overflow-hidden shrink-0 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-center">
+                    {showImage ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={thumbUrl}
+                        alt={v.title || "Video thumbnail"}
+                        onError={() =>
+                          setFailedThumbIds((prev) => ({ ...prev, [v.id]: true }))
+                        }
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Film className="w-5 h-5 text-slate-400" />
                     )}
-                  >
-                    <Film className="w-4 h-4" />
+                    {v.duration && (
+                      <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-white font-mono text-[10px] leading-none flex items-center gap-1">
+                        <Clock className="w-2.5 h-2.5 shrink-0" />
+                        <span>{v.duration}</span>
+                      </span>
+                    )}
                   </div>
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+
+                  {/* Title + Category pill */}
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug">
                       {v.title || "Video không có tiêu đề"}
                     </p>
-                    <div className="flex items-center gap-2 text-xs text-slate-400">
-                      {v.duration && (
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          <span>{v.duration}</span>
+                    {v.contentCategory?.name && (
+                      <div>
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-[#5B8267]/12 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/25 truncate max-w-full">
+                          {v.contentCategory.name}
                         </span>
-                      )}
-                      {v.contentCategory?.name && (
-                        <span>• {v.contentCategory.name}</span>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 

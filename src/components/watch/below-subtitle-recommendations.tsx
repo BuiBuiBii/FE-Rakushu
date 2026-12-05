@@ -106,7 +106,7 @@ export function BelowSubtitleRecommendations({
   // Nếu người dùng đã bấm thu gọn/đóng
   if (isDismissed) {
     return (
-      <div className="w-full max-w-4xl mx-auto mt-2 px-2 animate-in fade-in duration-300">
+      <div className="w-full mt-2 animate-in fade-in duration-300">
         <button
           type="button"
           onClick={onReopen}
@@ -131,7 +131,7 @@ export function BelowSubtitleRecommendations({
   }
 
   return (
-    <div className="w-full max-w-4xl mx-auto mt-3 px-2 pb-3 animate-in fade-in slide-in-from-bottom-3 duration-500">
+    <div className="w-full mt-3 pb-3 animate-in fade-in slide-in-from-bottom-3 duration-500">
       <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121a24] p-4 sm:p-5 shadow-sm space-y-4">
         {/* Header với Tabs chuyển đổi & Nút thu gọn (Đã bỏ badge đã xem 90%) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -192,8 +192,8 @@ export function BelowSubtitleRecommendations({
           <div className="space-y-3.5">
             {/* Highlight tập kế tiếp */}
             {nextVideo && (
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row items-center gap-4 hover:border-[#5B8267]/50 transition-colors">
-                <div className="relative w-full sm:w-48 aspect-video rounded-lg overflow-hidden bg-slate-800 shrink-0">
+              <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row items-center gap-4 hover:border-[#5B8267]/50 transition-colors">
+                <div className="relative w-full sm:w-64 aspect-video rounded-xl overflow-hidden bg-slate-800 shrink-0">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={getThumbnailUrl(nextVideo)}
@@ -251,7 +251,7 @@ export function BelowSubtitleRecommendations({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   {displayedSeriesVideos.map((item) => {
                     const isCurrent = item.id === currentVideoId;
                     const episodeNumber =
@@ -264,22 +264,25 @@ export function BelowSubtitleRecommendations({
                           if (isCurrent) e.preventDefault();
                         }}
                         className={cn(
-                          "p-2 rounded-xl border flex items-center gap-2.5 transition-all text-left",
+                          "p-2.5 rounded-xl border flex flex-col gap-2 transition-all text-left",
                           isCurrent
                             ? "bg-[#5B8267]/10 border-[#5B8267]/40 ring-1 ring-[#5B8267]/30 opacity-90 cursor-default"
                             : "bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/40 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 cursor-pointer"
                         )}
                       >
-                        <div className="relative w-16 aspect-video rounded-md overflow-hidden bg-slate-800 shrink-0">
+                        <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-slate-800 shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={getThumbnailUrl(item)}
                             alt={item.title}
                             className="w-full h-full object-cover"
                           />
+                          <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 font-mono text-[10px] text-white">
+                            {formatDuration(item.duration)}
+                          </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1 text-[10px] text-slate-400">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1 text-[10.5px] text-slate-400">
                             <span className="font-semibold text-slate-600 dark:text-slate-300">
                               Tập {episodeNumber}
                             </span>
@@ -289,7 +292,7 @@ export function BelowSubtitleRecommendations({
                               </span>
                             )}
                           </div>
-                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate line-clamp-1">
+                          <p className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 line-clamp-2 leading-snug">
                             {item.title}
                           </p>
                         </div>
@@ -317,7 +320,7 @@ export function BelowSubtitleRecommendations({
             </div>
 
             {hasKrashen ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {displayedKrashen.map((rec) => {
                   const matchedFallback =
                     seriesVideos.find((v) => v.id === rec.videoId) ||
@@ -331,38 +334,38 @@ export function BelowSubtitleRecommendations({
                       key={rec.videoId}
                       href={`/watch/${rec.videoId}`}
                       title={rec.recommendationReason}
-                      className="group rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-2 hover:border-[#5B8267]/50 hover:shadow-xs transition-all flex flex-col justify-between"
+                      className="group rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 hover:border-[#5B8267]/50 hover:shadow-sm transition-all flex flex-col justify-between"
                     >
-                      <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-slate-800 mb-2">
+                      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-800 mb-3">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={thumb}
                           alt={rec.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#5B8267]/95 text-white text-[9.5px] font-bold backdrop-blur-xs">
+                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[11px] font-bold backdrop-blur-xs shadow-xs">
                           Phù hợp {rec.comprehensibilityScore}%
                         </div>
-                        <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 font-mono text-[9.5px] text-white">
+                        <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 font-mono text-[11px] text-white">
                           {rec.durationFormatted}
                         </div>
                       </div>
 
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <h5
-                          className="text-xs font-bold text-slate-800 dark:text-slate-200 line-clamp-2 group-hover:text-[#5B8267] transition-colors leading-snug"
+                          className="text-sm font-bold text-slate-800 dark:text-slate-200 line-clamp-2 group-hover:text-[#5B8267] transition-colors leading-snug"
                           title={rec.title}
                         >
                           {rec.title}
                         </h5>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
                           Đã biết {Math.round(rec.knownRatio * 100)}% ({rec.knownVocabularyCount}/{rec.totalVocabularyCount} từ)
                         </div>
-                        <div className="pt-0.5 flex items-center gap-1 flex-wrap">
-                          <span className="inline-block px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] truncate max-w-full">
+                        <div className="pt-0.5 flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] truncate max-w-full">
                             {rec.categoryName || "Tuyển chọn"}
                           </span>
-                          <span className="inline-block px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                          <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300">
                             +{rec.newVocabularyCount} từ mới
                           </span>
                         </div>
@@ -372,34 +375,34 @@ export function BelowSubtitleRecommendations({
                 })}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {displayedRecommended.map((item) => (
                   <Link
                     key={item.id}
                     href={`/watch/${item.id}`}
-                    className="group rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-2 hover:border-[#5B8267]/50 hover:shadow-xs transition-all flex flex-col justify-between"
+                    className="group rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 hover:border-[#5B8267]/50 hover:shadow-sm transition-all flex flex-col justify-between"
                   >
-                    <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-slate-800 mb-2">
+                    <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-800 mb-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={getThumbnailUrl(item)}
                         alt={item.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 font-mono text-[9.5px] text-white">
+                      <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 font-mono text-[11px] text-white">
                         {formatDuration(item.duration)}
                       </div>
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <h5
-                        className="text-xs font-bold text-slate-800 dark:text-slate-200 line-clamp-2 group-hover:text-[#5B8267] transition-colors leading-snug"
+                        className="text-sm font-bold text-slate-800 dark:text-slate-200 line-clamp-2 group-hover:text-[#5B8267] transition-colors leading-snug"
                         title={item.title}
                       >
                         {item.title}
                       </h5>
                       <div className="pt-0.5">
-                        <span className="inline-block px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] truncate max-w-full">
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] truncate max-w-full">
                           {item.contentCategory?.name || "Tuyển chọn"}
                         </span>
                       </div>

@@ -107,7 +107,7 @@ export function ExistingMaterialsCard({
   };
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 space-y-4">
+    <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 flex flex-col gap-4 flex-1">
       {/* Header */}
       <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -135,16 +135,16 @@ export function ExistingMaterialsCard({
 
       {/* Content */}
       {!videoId ? (
-        <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400">
+        <div className="flex-1 min-h-[140px] p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-center text-center text-xs text-slate-400">
           Vui lòng chọn video ở Bước 1 để xem các trích đoạn đã tạo.
         </div>
       ) : isLoadingMaterials ? (
-        <div className="py-8 flex items-center justify-center text-slate-400 gap-2">
+        <div className="flex-1 min-h-[140px] py-8 flex items-center justify-center text-slate-400 gap-2">
           <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
           <span className="text-xs">Đang tải danh sách trích đoạn...</span>
         </div>
       ) : materials.length === 0 ? (
-        <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400">
+        <div className="flex-1 min-h-[140px] p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-center text-center text-xs text-slate-400">
           Video này chưa có trích đoạn nào. Hãy tạo trích đoạn đầu tiên ở Bước 2 bên phải.
         </div>
       ) : (
