@@ -108,6 +108,7 @@ function AdminFinanceOverviewContent() {
             activeService={null}
             onSelectService={handleSelectService}
             onRefresh={() => fetchSummary(true)}
+            onSynced={() => fetchSummary(false)}
             isLoading={isLoadingSummary}
           />
         }

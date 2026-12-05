@@ -1061,13 +1061,6 @@ export function ContextualPanel({
                   const isActive = sub.id === activeSubtitleId;
                   const isReplaying = replayingSubtitleId === sub.id;
 
-                  // Câu thoại chưa đến lượt so với timestamp hiện tại video đang chạy
-                  const isUpcoming =
-                    !isActive &&
-                    (currentTime !== undefined
-                      ? sub.timeInSeconds > currentTime + 0.1
-                      : false);
-
                   const isSpeakerUnassigned =
                     !sub.speaker?.name ||
                     sub.speaker.name === "Chưa gán vai" ||
@@ -1088,8 +1081,6 @@ export function ContextualPanel({
                         "cursor-pointer rounded-xl p-2.5 sm:p-3 transition-all duration-200 border",
                         isActive
                           ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border-l-4 shadow-xs"
-                          : isUpcoming
-                          ? "bg-slate-50/50 dark:bg-slate-900/30 border-slate-200/50 dark:border-slate-800/40 opacity-50 hover:opacity-85 shadow-none"
                           : "bg-white dark:bg-[#16202c] hover:bg-slate-50 dark:hover:bg-slate-800/80 border-slate-200/80 dark:border-slate-800 shadow-2xs"
                       )}
                       style={
@@ -1098,8 +1089,6 @@ export function ContextualPanel({
                               borderLeftColor: activeSpeakerColor || "#5B8267",
                               borderLeftWidth: "4px",
                             }
-                          : isUpcoming
-                          ? undefined
                           : activeSpeakerColor
                           ? {
                               borderLeftColor: activeSpeakerColor,
@@ -1117,8 +1106,6 @@ export function ContextualPanel({
                               "text-xs font-mono font-medium flex items-center gap-1.5",
                               isActive
                                 ? "text-[#5B8267] font-bold"
-                                : isUpcoming
-                                ? "text-slate-300 dark:text-slate-600"
                                 : "text-slate-400"
                             )}
                           >
@@ -1152,7 +1139,6 @@ export function ContextualPanel({
                                 }}
                                 className={cn(
                                   "inline-flex items-center gap-1.5 text-[10.5px] px-2 py-0.5 rounded-md font-semibold border transition-all cursor-pointer hover:opacity-85 shadow-2xs max-w-[160px] truncate select-none",
-                                  isUpcoming && "opacity-60",
                                   isUnassigned
                                     ? "bg-slate-100/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-400"
                                     : ""
@@ -1204,8 +1190,6 @@ export function ContextualPanel({
                               "p-1 rounded text-[10px] font-bold transition-all active:scale-95",
                               isReplaying
                                 ? "bg-[#E8A33D] text-white shadow-xs animate-pulse"
-                                : isUpcoming
-                                ? "text-slate-300 dark:text-slate-600 hover:text-[#E8A33D] border border-slate-200 dark:border-slate-800"
                                 : "text-[#E8A33D] hover:bg-[#E8A33D]/10 border border-[#E8A33D]/30"
                             )}
                             title="Phát lại câu này 1 lần (Shadowing repeat)"
@@ -1231,12 +1215,7 @@ export function ContextualPanel({
                                 speaker: sub.speaker,
                               });
                             }}
-                            className={cn(
-                              "p-1 rounded text-[10px] transition-all cursor-pointer",
-                              isUpcoming
-                                ? "text-slate-300 dark:text-slate-600 hover:text-rose-500 border border-slate-200 dark:border-slate-800"
-                                : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900"
-                            )}
+                            className="p-1 rounded text-[10px] transition-all cursor-pointer text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900"
                             title="Báo cáo sai sót về câu thoại / phụ đề này"
                           >
                             <Flag className="w-3 h-3 text-rose-500" />
@@ -1250,8 +1229,6 @@ export function ContextualPanel({
                           "font-japanese text-sm leading-snug transition-colors",
                           isActive
                             ? "font-bold text-slate-950 dark:text-white"
-                            : isUpcoming
-                            ? "text-slate-400 dark:text-slate-500 font-normal"
                             : "text-slate-800 dark:text-slate-200 font-medium"
                         )}
                         style={
@@ -1266,14 +1243,12 @@ export function ContextualPanel({
                         {sub.japanese}
                       </p>
 
-                      {/* Vietnamese Translation với màu 🔵 Xanh trời (#2E90D9) khi đang phát và màu xám nhạt khi chưa đến */}
+                      {/* Vietnamese Translation với màu 🔵 Xanh trời (#2E90D9) khi đang phát */}
                       <p
                         className={cn(
                           "text-xs mt-0.5 leading-normal transition-colors",
                           isActive
                             ? "text-[#2E90D9] font-medium"
-                            : isUpcoming
-                            ? "text-slate-400/80 dark:text-slate-600 font-normal"
                             : "text-slate-500 dark:text-slate-400"
                         )}
                       >
@@ -1282,12 +1257,7 @@ export function ContextualPanel({
 
                       {/* Clickable Learning Units under each subtitle */}
                       {sub.learningUnits && sub.learningUnits.length > 0 && (
-                        <div
-                          className={cn(
-                            "flex flex-wrap gap-1 mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800 transition-opacity",
-                            isUpcoming ? "opacity-45" : "opacity-100"
-                          )}
-                        >
+                        <div className="flex flex-wrap gap-1 mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
                           {sub.learningUnits.map((lu) => (
                             <button
                               key={lu.id}

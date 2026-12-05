@@ -34,6 +34,7 @@ import {
   MemberAssessmentEntry,
   LineAssessmentDetailPanel,
   LineAssessmentEntry,
+  formatLineMetricSubLabel,
   getAssessmentDisplayScores,
   getDetailTotalScore,
   getScoreBadgeStyle,
@@ -43,6 +44,7 @@ import {
   resolveLineAssessmentEntries,
   round1,
   selectPrimaryAssessment,
+  useShadowingPassAccuracyScore,
 } from "./room-assessments";
 
 interface RoomTimelineLinesProps {
@@ -92,6 +94,7 @@ export function RoomTimelineLines({
 }: RoomTimelineLinesProps) {
   const currentLineRef = useRef<HTMLDivElement | null>(null);
   const prevCompletedRef = useRef<boolean>(false);
+  const passAccuracyScore = useShadowingPassAccuracyScore();
 
   const [internalFilterMode, setInternalFilterMode] = useState<string>("all");
   const filterMode = controlledFilterMode ?? internalFilterMode;
@@ -259,7 +262,9 @@ export function RoomTimelineLines({
     const primaryEntry = matchingEntries[0] || null;
     const primaryAd = primaryEntry?.ad || null;
     const beforeAiEntry = matchingEntries.find((e) => !e.isCurator) || null;
-    const beforeAiScore = beforeAiEntry ? getDetailTotalScore(beforeAiEntry.ad) : null;
+    const beforeAiScore = beforeAiEntry
+      ? getDetailTotalScore(beforeAiEntry.ad, passAccuracyScore)
+      : null;
     return {
       memberEntry,
       attemptDetail,
@@ -268,7 +273,7 @@ export function RoomTimelineLines({
       primaryAd,
       isCuratorPrimary: Boolean(primaryEntry?.isCurator),
       beforeAiScore,
-      totalScore: getDetailTotalScore(primaryAd),
+      totalScore: getDetailTotalScore(primaryAd, passAccuracyScore),
     };
   };
 
@@ -700,9 +705,17 @@ export function RoomTimelineLines({
             ? getLineAssessmentInfo(line.id, ownerMember)
             : null;
           const primaryAd = assessInfo?.primaryAd || null;
-          const displayScores = getAssessmentDisplayScores(primaryAd);
+          const displayScores = getAssessmentDisplayScores(
+            primaryAd,
+            passAccuracyScore
+          );
           const accScore = displayScores.accuracyScore;
           const pitchScore = displayScores.pitchScore;
+          const subMetricLabel = formatLineMetricSubLabel(
+            accScore,
+            pitchScore,
+            passAccuracyScore
+          );
           const lineTotalScore =
             assessInfo?.totalScore ?? displayScores.totalScore ?? null;
 
@@ -851,11 +864,9 @@ export function RoomTimelineLines({
                           Trước chấm: {assessInfo.beforeAiScore}/100
                         </span>
                       )}
-                      {(isNum(accScore) || isNum(pitchScore)) && (
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                          {isNum(accScore) ? `Độ chính xác ${round1(accScore)}` : ""}
-                          {isNum(accScore) && isNum(pitchScore) ? " · " : ""}
-                          {isNum(pitchScore) ? `Cao độ ${round1(pitchScore)}` : ""}
+                      {subMetricLabel && (
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 text-right">
+                          {subMetricLabel}
                         </span>
                       )}
                     </button>

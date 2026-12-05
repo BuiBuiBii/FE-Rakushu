@@ -59,6 +59,15 @@ import {
   YouTubePreviewPlayer,
   type YouTubePreviewPlayerHandle,
 } from "@/components/upload/youtube-preview-player";
+import {
+  DEFAULT_MAX_UPLOAD_DURATION_MINUTES,
+  DURATION_EXCEEDED_TOAST,
+  extractVideoDurationInfo,
+  fetchMaxUploadDurationMinutes,
+  isDurationExceededApiError,
+  parseTimeSpanToSeconds,
+  secondsToClockString,
+} from "@/components/upload";
 
 // ─── Tiện ích định dạng byte & thời gian ─────────────────────────────────────
 
@@ -95,32 +104,7 @@ function formatToTimeSpan(dur: string): string {
   return "00:00:00";
 }
 
-function extractVideoDuration(file: File): Promise<string> {
-  return new Promise((resolve) => {
-    try {
-      const video = document.createElement("video");
-      video.preload = "metadata";
-      video.onloadedmetadata = () => {
-        window.URL.revokeObjectURL(video.src);
-        const totalSecs = Math.round(video.duration);
-        if (isNaN(totalSecs) || totalSecs <= 0) {
-          resolve("00:00:00");
-          return;
-        }
-        const hours = Math.floor(totalSecs / 3600);
-        const mins = Math.floor((totalSecs % 3600) / 60);
-        const secs = totalSecs % 60;
-        resolve(
-          `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
-        );
-      };
-      video.onerror = () => resolve("00:00:00");
-      video.src = URL.createObjectURL(file);
-    } catch {
-      resolve("00:00:00");
-    }
-  });
-}
+
 
 function getCategoryColor(category?: ContentCategoryResponse | null): string {
   if (!category) return "#5B8267";
@@ -182,6 +166,18 @@ export default function CuratorUploadVideoPage() {
   const [userSlug, setUserSlug] = useState<string>("curator");
   const [description, setDescription] = useState<string>("");
   const [duration, setDuration] = useState<string>("00:00:00");
+  const [exactVideoDurationSeconds, setExactVideoDurationSeconds] = useState<number>(0);
+  const [maxUploadDurationMinutes, setMaxUploadDurationMinutes] = useState<number>(
+    DEFAULT_MAX_UPLOAD_DURATION_MINUTES
+  );
+  const exactVideoDurationSecondsRef = useRef<number>(0);
+  const maxUploadDurationMinutesRef = useRef<number>(DEFAULT_MAX_UPLOAD_DURATION_MINUTES);
+  const fileSelectionSeqRef = useRef<number>(0);
+  const rejectedYoutubeIdRef = useRef<string>("");
+
+  useEffect(() => {
+    maxUploadDurationMinutesRef.current = maxUploadDurationMinutes;
+  }, [maxUploadDurationMinutes]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [selectedSeriesId, setSelectedSeriesId] = useState<string>("");
   const [sortOrder, setSortOrder] = useState<number>(1);
@@ -262,6 +258,82 @@ export default function CuratorUploadVideoPage() {
   const showToast = (msg: string) => {
     showTopToast(msg);
   };
+
+  const getMaxAllowedDurationSeconds = () => {
+    const limitMinutes = maxUploadDurationMinutesRef.current;
+    return limitMinutes > 0 ? limitMinutes * 60 : 0;
+  };
+
+  const handleDurationExceeded = () => {
+    showTopToast(DURATION_EXCEEDED_TOAST, "error");
+    setSubmitError(DURATION_EXCEEDED_TOAST);
+    setFormFieldErrors((prev) => ({
+      ...prev,
+      duration: DURATION_EXCEEDED_TOAST,
+    }));
+    setStatusText("");
+  };
+
+  const rejectOversizedLocalFile = () => {
+    setSelectedFile(null);
+    setFileName("");
+    setFileSize(0);
+    setVideoKey("");
+    setVideoPreviewUrl("");
+    setDuration("00:00:00");
+    exactVideoDurationSecondsRef.current = 0;
+    setExactVideoDurationSeconds(0);
+    setUploadError(null);
+    setFormFieldErrors((prev) => ({
+      ...prev,
+      video: DURATION_EXCEEDED_TOAST,
+      duration: "",
+    }));
+    showTopToast(DURATION_EXCEEDED_TOAST, "error");
+  };
+
+  const rejectOversizedYoutube = (blockedVideoId: string) => {
+    if (!blockedVideoId) return;
+    if (rejectedYoutubeIdRef.current !== blockedVideoId) {
+      rejectedYoutubeIdRef.current = blockedVideoId;
+      showTopToast(DURATION_EXCEEDED_TOAST, "error");
+    }
+    setSourceUrl("");
+    setYoutubeMeta(null);
+    setIsFetchingYoutubeMeta(false);
+    setDuration("00:00:00");
+    exactVideoDurationSecondsRef.current = 0;
+    setExactVideoDurationSeconds(0);
+    const autoTitle = autoFilledYoutubeTitleRef.current;
+    if (autoTitle) {
+      setTitle((prevTitle) => (prevTitle === autoTitle ? "" : prevTitle));
+      if (!isSlugEditedManuallyRef.current) {
+        setVideoSlug("");
+      }
+      autoFilledYoutubeTitleRef.current = "";
+    }
+    if (!selectedThumbnailFileRef.current && !thumbnailKeyRef.current) {
+      setThumbnailPreviewUrl("");
+    }
+    setFormFieldErrors((prev) => ({
+      ...prev,
+      sourceUrl: DURATION_EXCEEDED_TOAST,
+      duration: "",
+    }));
+  };
+
+  // Load cấu hình thời lượng tối đa upload video (Operation_MaxDurationUploadInMinutes)
+  useEffect(() => {
+    let isMounted = true;
+    fetchMaxUploadDurationMinutes().then((minutes) => {
+      if (isMounted) {
+        setMaxUploadDurationMinutes(minutes);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // 1. Tải Categories & Series từ API
   useEffect(() => {
@@ -503,6 +575,9 @@ export default function CuratorUploadVideoPage() {
   useEffect(() => {
     if (sourceMode === "youtube") {
       setDuration("00:00:00");
+      exactVideoDurationSecondsRef.current = 0;
+      setExactVideoDurationSeconds(0);
+      setFormFieldErrors((prev) => ({ ...prev, duration: "" }));
     }
   }, [sourceMode, youtubeVideoId]);
 
@@ -523,18 +598,35 @@ export default function CuratorUploadVideoPage() {
     setFormFieldErrors((prev) => ({ ...prev, thumbnail: "" }));
 
     const controller = new AbortController();
+    let isBlockedByDuration = false;
     setIsFetchingYoutubeMeta(true);
 
     fetchYouTubeDurationSeconds(youtubeVideoId, controller.signal).then((sec) => {
       if (controller.signal.aborted || sec <= 0) return;
+      const maxAllowedSeconds = getMaxAllowedDurationSeconds();
+      if (maxAllowedSeconds > 0 && sec > maxAllowedSeconds) {
+        isBlockedByDuration = true;
+        controller.abort();
+        rejectOversizedYoutube(youtubeVideoId);
+        return;
+      }
+      exactVideoDurationSecondsRef.current = sec;
+      setExactVideoDurationSeconds(sec);
       setDuration((prev) =>
         isPositiveTimeSpan(prev) ? prev : secondsToTimeSpanString(sec)
       );
+      setFormFieldErrors((prev) => ({ ...prev, duration: "" }));
     });
 
     fetchYouTubeOEmbedMetadata(normalizeYouTubeWatchUrl(youtubeVideoId), controller.signal)
       .then((meta) => {
-        if (controller.signal.aborted) return;
+        if (
+          controller.signal.aborted ||
+          isBlockedByDuration ||
+          rejectedYoutubeIdRef.current === youtubeVideoId
+        ) {
+          return;
+        }
         setYoutubeMeta(meta);
         const metaTitle = meta?.title?.trim();
         if (metaTitle) {
@@ -607,7 +699,7 @@ export default function CuratorUploadVideoPage() {
   };
 
   // 6. Xử lý khi chọn File Video
-  const handleSelectVideoFile = (file: File) => {
+  const handleSelectVideoFile = async (file: File) => {
     if (!file.type.startsWith("video/") && !/\.(mp4|mkv|mov|webm|avi)$/i.test(file.name)) {
       setUploadError("Vui lòng chọn định dạng video hợp lệ (MP4, MKV, MOV, WEBM).");
       return;
@@ -622,11 +714,28 @@ export default function CuratorUploadVideoPage() {
       return;
     }
 
+    const selectionSeq = ++fileSelectionSeqRef.current;
+    const { timeSpan, seconds } = await extractVideoDurationInfo(file);
+    if (selectionSeq !== fileSelectionSeqRef.current) return;
+
+    const maxAllowedSeconds = getMaxAllowedDurationSeconds();
+    if (maxAllowedSeconds > 0 && seconds > maxAllowedSeconds) {
+      rejectOversizedLocalFile();
+      return;
+    }
+
     setSelectedFile(file);
     setFileName(file.name);
     setFileSize(file.size);
     setVideoKey("");
     setUploadError(null);
+    exactVideoDurationSecondsRef.current = seconds > 0 ? seconds : 0;
+    setExactVideoDurationSeconds(seconds > 0 ? seconds : 0);
+    setDuration(
+      timeSpan && timeSpan !== "00:00:00" && timeSpan !== "00:00"
+        ? timeSpan
+        : "00:00:00"
+    );
 
     if (!title) {
       const cleanTitle = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
@@ -636,13 +745,7 @@ export default function CuratorUploadVideoPage() {
       }
     }
 
-    extractVideoDuration(file).then((dur) => {
-      if (dur && dur !== "00:00:00" && dur !== "00:00") {
-        setDuration(dur);
-      }
-    });
-
-    setFormFieldErrors((prev) => ({ ...prev, video: "" }));
+    setFormFieldErrors((prev) => ({ ...prev, video: "", duration: "" }));
     showToast("Đã chọn video học liệu!");
   };
 
@@ -882,6 +985,17 @@ export default function CuratorUploadVideoPage() {
       fieldErrors.sortOrder = sortOrderDuplicateMessage;
     }
 
+    const maxAllowedSeconds =
+      maxUploadDurationMinutes > 0 ? maxUploadDurationMinutes * 60 : 0;
+    const currentDurationSeconds =
+      exactVideoDurationSeconds > 0
+        ? exactVideoDurationSeconds
+        : parseTimeSpanToSeconds(formatToTimeSpan(duration));
+    if (maxAllowedSeconds > 0 && currentDurationSeconds > maxAllowedSeconds) {
+      errs.push(DURATION_EXCEEDED_TOAST);
+      fieldErrors.duration = DURATION_EXCEEDED_TOAST;
+    }
+
     return {
       isValid: errs.length === 0,
       fieldErrors,
@@ -902,6 +1016,9 @@ export default function CuratorUploadVideoPage() {
     sortOrder,
     isDuplicateSortOrder,
     sortOrderDuplicateMessage,
+    duration,
+    exactVideoDurationSeconds,
+    maxUploadDurationMinutes,
   ]);
 
   const handleSubmitVideo = async () => {
@@ -923,6 +1040,40 @@ export default function CuratorUploadVideoPage() {
 
     try {
       let resolvedDuration = formatToTimeSpan(duration);
+      let resolvedSeconds = exactVideoDurationSecondsRef.current;
+
+      if (sourceMode === "upload" && selectedFile) {
+        const playerDuration = Number(videoPlayerRef.current?.duration || 0);
+        if (Number.isFinite(playerDuration) && playerDuration > 0) {
+          resolvedSeconds = Math.max(resolvedSeconds, playerDuration);
+          if (!isPositiveTimeSpan(resolvedDuration)) {
+            resolvedDuration = secondsToClockString(playerDuration);
+            setDuration(resolvedDuration);
+          }
+        }
+        if (!isPositiveTimeSpan(resolvedDuration) || resolvedSeconds <= 0) {
+          const info = await extractVideoDurationInfo(selectedFile);
+          if (info.seconds > 0) {
+            resolvedSeconds = info.seconds;
+            exactVideoDurationSecondsRef.current = info.seconds;
+            setExactVideoDurationSeconds(info.seconds);
+          }
+          if (!isPositiveTimeSpan(resolvedDuration) && isPositiveTimeSpan(info.timeSpan)) {
+            resolvedDuration = info.timeSpan;
+            setDuration(resolvedDuration);
+          }
+        }
+      } else if (sourceMode === "youtube" || youtubeVideoId) {
+        const previewDuration = Number(ytPreviewRef.current?.getDuration() || 0);
+        if (Number.isFinite(previewDuration) && previewDuration > 0) {
+          resolvedSeconds = Math.max(resolvedSeconds, previewDuration);
+          if (!isPositiveTimeSpan(resolvedDuration)) {
+            resolvedDuration = secondsToTimeSpanString(previewDuration);
+            setDuration(resolvedDuration);
+          }
+        }
+      }
+
       if (!isPositiveTimeSpan(resolvedDuration)) {
         if (sourceMode === "youtube" || youtubeVideoId) {
           setStatusText("Đang lấy thời lượng video YouTube...");
@@ -939,6 +1090,15 @@ export default function CuratorUploadVideoPage() {
         }
         resolvedDuration = fetchedDuration;
         setDuration(fetchedDuration);
+      }
+
+      const maxAllowedSeconds = getMaxAllowedDurationSeconds();
+      const effectiveDurationSeconds =
+        resolvedSeconds > 0 ? resolvedSeconds : parseTimeSpanToSeconds(resolvedDuration);
+
+      if (maxAllowedSeconds > 0 && effectiveDurationSeconds > maxAllowedSeconds) {
+        handleDurationExceeded();
+        return;
       }
 
       // 1. Upload thumbnail lên S3 nếu có file ảnh mới hoặc tự tải thumbnail từ YouTube
@@ -1019,6 +1179,10 @@ export default function CuratorUploadVideoPage() {
         setStatusText("Đã hủy tải lên.");
       } else {
         console.error("Lỗi khi tải hoặc tạo video tuyển chọn:", err);
+        if (isDurationExceededApiError(err)) {
+          handleDurationExceeded();
+          return;
+        }
         const detailedErrorMsg = parseApiError(err);
         const lowerErr = detailedErrorMsg.toLowerCase();
         if (lowerErr.includes("slug") || lowerErr.includes("đường dẫn")) {
@@ -1197,6 +1361,14 @@ export default function CuratorUploadVideoPage() {
                             setFileName("");
                             setFileSize(0);
                             setVideoKey("");
+                            setDuration("00:00:00");
+                            exactVideoDurationSecondsRef.current = 0;
+                            setExactVideoDurationSeconds(0);
+                            setFormFieldErrors((prev) => ({
+                              ...prev,
+                              video: "",
+                              duration: "",
+                            }));
                           }}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                           title="Gỡ video"
@@ -1432,15 +1604,24 @@ export default function CuratorUploadVideoPage() {
                       placeholder="00:00:00"
                       className={cn(
                         "w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]",
+                        formFieldErrors.duration
+                          ? "border-rose-400 ring-1 ring-rose-400/20"
+                          : "border-slate-200 dark:border-slate-700",
                         sourceMode === "upload" || sourceMode === "youtube" || isReadOnly
-                          ? "bg-slate-100 dark:bg-slate-800/80 cursor-not-allowed border-slate-200 dark:border-slate-700 pr-9"
-                          : "bg-slate-50 dark:bg-[#0e161e] border-slate-200 dark:border-slate-700"
+                          ? "bg-slate-100 dark:bg-slate-800/80 cursor-not-allowed pr-9"
+                          : "bg-slate-50 dark:bg-[#0e161e]"
                       )}
                     />
                     {(sourceMode === "upload" || sourceMode === "youtube") && (
                       <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     )}
                   </div>
+                  {formFieldErrors.duration && (
+                    <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{formFieldErrors.duration}</span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -1756,7 +1937,15 @@ export default function CuratorUploadVideoPage() {
                     controllerRef={ytPreviewRef}
                     onDurationDetected={(dur) => {
                       if (dur > 0) {
+                        const maxAllowedSeconds = getMaxAllowedDurationSeconds();
+                        if (maxAllowedSeconds > 0 && dur > maxAllowedSeconds && youtubeVideoId) {
+                          rejectOversizedYoutube(youtubeVideoId);
+                          return;
+                        }
+                        exactVideoDurationSecondsRef.current = dur;
+                        setExactVideoDurationSeconds(dur);
                         setDuration(secondsToTimeSpanString(dur));
+                        setFormFieldErrors((prev) => ({ ...prev, duration: "" }));
                       }
                     }}
                   />
@@ -1772,6 +1961,18 @@ export default function CuratorUploadVideoPage() {
                       src={videoPreviewUrl}
                       controls
                       playsInline
+                      onLoadedMetadata={(e) => {
+                        const dur = Number(e.currentTarget.duration || 0);
+                        if (!Number.isFinite(dur) || dur <= 0) return;
+                        const maxAllowedSeconds = getMaxAllowedDurationSeconds();
+                        if (maxAllowedSeconds > 0 && dur > maxAllowedSeconds) {
+                          rejectOversizedLocalFile();
+                          return;
+                        }
+                        exactVideoDurationSecondsRef.current = dur;
+                        setExactVideoDurationSeconds(dur);
+                        setDuration(secondsToClockString(dur));
+                      }}
                       onError={() => setVideoPlaybackError(true)}
                       className="w-full h-full object-contain"
                     />
