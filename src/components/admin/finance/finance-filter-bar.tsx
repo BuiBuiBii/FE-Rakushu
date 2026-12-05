@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { SlidersHorizontal, ChevronDown, RefreshCw, Check } from "lucide-react";
+import { SlidersHorizontal, ChevronDown, RefreshCw, Check, Cloud, Loader2 } from "lucide-react";
+import toast from "react-hot-toast";
+import { financeAnalyticsApi } from "@/api/finance-analytics.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { ExternalServiceName } from "@/types/finance-analytics";
 import { EXTERNAL_SERVICES_META } from "./finance-constants";
 import { cn } from "@/lib/utils";
@@ -23,6 +26,7 @@ interface FinanceFilterBarProps {
   activeService: ExternalServiceName | null;
   onSelectService: (service: ExternalServiceName | null) => void;
   onRefresh: () => void;
+  onSynced?: () => Promise<void> | void;
   isLoading?: boolean;
 }
 
@@ -34,9 +38,11 @@ export function FinanceFilterBar({
   activeService,
   onSelectService,
   onRefresh,
+  onSynced,
   isLoading = false,
 }: FinanceFilterBarProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
   const currentYear = useMemo(() => new Date().getFullYear(), []);
@@ -108,6 +114,49 @@ export function FinanceFilterBar({
       selectedMonths.length === quarterMonths.length &&
       quarterMonths.every((m) => selectedMonths.includes(m));
     onMonthsChange(isExact ? [] : quarterMonths);
+  };
+
+  const handleSyncBilling = async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    try {
+      const syncedPeriods = await financeAnalyticsApi.syncCloudBilling();
+      toast.success(
+        syncedPeriods > 0
+          ? `Đã đồng bộ dữ liệu chi phí AWS/Azure (${syncedPeriods} chu kỳ).`
+          : "Đã đồng bộ dữ liệu chi phí AWS/Azure thành công."
+      );
+      if (onSynced) {
+        await onSynced();
+      } else {
+        onRefresh();
+      }
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number; data?: unknown } })?.response?.status;
+      const rawText = JSON.stringify(
+        (err as { response?: { data?: unknown } })?.response?.data || ""
+      ).toLowerCase();
+      const isAlreadySyncedToday =
+        status === 400 ||
+        rawText.includes("already synced") ||
+        rawText.includes("once per day") ||
+        rawText.includes("synced today");
+
+      if (isAlreadySyncedToday) {
+        toast.error(
+          "Dữ liệu chi phí hôm nay đã được đồng bộ rồi (mỗi ngày chỉ đồng bộ tối đa 1 lần theo giờ Việt Nam)."
+        );
+      } else {
+        toast.error(
+          getApiErrorMessage(
+            err,
+            "Không thể đồng bộ dữ liệu chi phí AWS/Azure. Vui lòng thử lại sau."
+          )
+        );
+      }
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   return (
@@ -304,12 +353,28 @@ export function FinanceFilterBar({
         )}
       </div>
 
+      {/* Manual Cloud Billing Sync Button */}
+      <button
+        type="button"
+        onClick={handleSyncBilling}
+        disabled={isSyncing || isLoading}
+        title="Đồng bộ thủ công dữ liệu chi phí AWS / Azure (tối đa 1 lần/ngày theo giờ Việt Nam)"
+        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-[#5B8267]/40 dark:border-[#7da78c]/45 text-[#3d654a] dark:text-[#b5dec0] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 disabled:opacity-60 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:cursor-not-allowed"
+      >
+        {isSyncing ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        ) : (
+          <Cloud className="w-3.5 h-3.5" />
+        )}
+        <span>{isSyncing ? "Đang đồng bộ..." : "Đồng bộ chi phí"}</span>
+      </button>
+
       {/* Refresh Button */}
       <button
         type="button"
         onClick={onRefresh}
-        disabled={isLoading}
-        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#496b53] disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
+        disabled={isLoading || isSyncing}
+        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#496b53] disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer disabled:cursor-not-allowed"
       >
         <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
         <span>{isLoading ? "Đang tải..." : "Làm mới"}</span>

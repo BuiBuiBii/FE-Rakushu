@@ -123,6 +123,7 @@ function AdminFinanceServiceDetailContent() {
             activeService={serviceKey}
             onSelectService={handleSelectService}
             onRefresh={() => fetchServiceDetail(true)}
+            onSynced={() => fetchServiceDetail(false)}
             isLoading={isLoading}
           />
         }
