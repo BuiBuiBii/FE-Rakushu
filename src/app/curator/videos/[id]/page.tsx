@@ -52,6 +52,7 @@ import {
   katakanaToHiragana,
   generateFuriganaHtml,
   cueToTranscriptLineDetail,
+  hasLowConfidenceToken,
 } from "@/components/curator/video";
 import type { StepperStepId } from "@/components/curator/video/cue-workflow-stepper";
 import { OovCandidate } from "@/types/curator";
@@ -503,8 +504,9 @@ function CuratorStudioWorkspaceContent() {
   const [speakerMenuCueId, setSpeakerMenuCueId] = useState<string | null>(null);
   const [selectedSpeakerFilter, setSelectedSpeakerFilter] = useState<string>("all");
 
-  // Learning Unit (Flashcard) Filter
+  // Learning Unit (Flashcard) & Low Confidence Filter
   const [filterOnlyLearningUnits, setFilterOnlyLearningUnits] = useState<boolean>(false);
+  const [filterOnlyLowConfidence, setFilterOnlyLowConfidence] = useState<boolean>(false);
 
   // Refs
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -607,6 +609,10 @@ function CuratorStudioWorkspaceContent() {
     return cues.filter((c) => c.isLearningUnit).length;
   }, [cues]);
 
+  const lowConfidenceCuesCount = useMemo(() => {
+    return cues.filter((c) => hasLowConfidenceToken(c)).length;
+  }, [cues]);
+
   // Đánh giá trạng thái hoàn thiện của từng bước trong video
   const completionInfo = useMemo(() => {
     return evaluateVideoStepCompletion(video, cues);
@@ -655,19 +661,42 @@ function CuratorStudioWorkspaceContent() {
     if (filterOnlyLearningUnits) {
       result = result.filter((c) => c.isLearningUnit);
     }
+    if (filterOnlyLowConfidence) {
+      result = result.filter((c) => hasLowConfidenceToken(c));
+    }
     return result;
-  }, [cues, selectedSpeakerFilter, filterOnlyLearningUnits, characters]);
+  }, [cues, selectedSpeakerFilter, filterOnlyLearningUnits, filterOnlyLowConfidence, characters]);
 
 
 
-  // ─── Initialize Data ────────────────────────────────────────────────────────
+  // ─── Initialize & Poll Data ───────────────────────────────────────────────────
+  const isMountedRef = useRef<boolean>(true);
+  const activeVideoIdRef = useRef<string>(videoId);
+  activeVideoIdRef.current = videoId;
 
-  useEffect(() => {
-    let isMounted = true;
-    setLoading(true);
-    setLoadError(false);
+  const isActivelyEditingRef = useRef<boolean>(false);
+  isActivelyEditingRef.current = Boolean(
+    editingCueId ||
+      activeStudioTab === "edit-stepper" ||
+      editingKuromojiCue ||
+      timestampEnforceCue ||
+      isCreateSegmentOpen ||
+      deletingCue ||
+      splittingCue ||
+      isCharModalOpen ||
+      isConfirmReviewedModalOpen ||
+      hasUnsavedChanges
+  );
 
-    async function fetchVideo() {
+  const fetchVideoData = useCallback(
+    async (options?: { silent?: boolean }) => {
+      const targetVideoId = videoId;
+      const silent = Boolean(options?.silent);
+      if (!silent) {
+        setLoading(true);
+        setLoadError(false);
+      }
+
       try {
         // 1. Gọi đồng thời:
         // - GET /api/videos/{id}
@@ -677,15 +706,15 @@ function CuratorStudioWorkspaceContent() {
         // - GET /api/content-categories
         // - GET /api/series
         const [videoRes, transcriptRes, speakersRes, transcriptSpeakersRes, categoriesRes, seriesRes] = await Promise.allSettled([
-          videoApi.getVideoById(videoId),
-          videoApi.getVideoTranscriptDetail(videoId, { pageNumber: 1, pageSize: 100 }),
-          speakerApi.getVideoSpeakers(videoId),
-          transcriptSpeakerApi.getTranscriptSpeakers(videoId),
+          videoApi.getVideoById(targetVideoId),
+          videoApi.getVideoTranscriptDetail(targetVideoId, { pageNumber: 1, pageSize: 100 }),
+          speakerApi.getVideoSpeakers(targetVideoId),
+          transcriptSpeakerApi.getTranscriptSpeakers(targetVideoId),
           contentCategoryApi.getAll(),
           seriesApi.getAll(),
         ]);
 
-        if (!isMounted) return;
+        if (!isMountedRef.current || activeVideoIdRef.current !== targetVideoId) return;
 
         let apiVideo: LearnerVideoItem | null = null;
         if (videoRes.status === "fulfilled" && videoRes.value?.id) {
@@ -700,7 +729,9 @@ function CuratorStudioWorkspaceContent() {
           transcriptSpeakersRes.status === "fulfilled" && Array.isArray(transcriptSpeakersRes.value)
             ? transcriptSpeakersRes.value
             : [];
-        setTranscriptSpeakers(loadedTranscriptSpeakers);
+        if (!silent || !isActivelyEditingRef.current) {
+          setTranscriptSpeakers(loadedTranscriptSpeakers);
+        }
 
         // 2. Lấy danh sách người nói đã gắn vào video (GET /api/videos/{id}/speakers)
         const videoSpeakersList =
@@ -719,7 +750,9 @@ function CuratorStudioWorkspaceContent() {
         } catch (spkListErr) {
           console.warn("Không thể tải danh sách người nói từ /api/speakers:", spkListErr);
         }
-        setSystemSpeakers(systemSpeakersList);
+        if (!silent || !isActivelyEditingRef.current) {
+          setSystemSpeakers(systemSpeakersList);
+        }
 
         // 4. Khởi tạo speakerMap hợp nhất và danh sách các nhân vật thuộc transcript video
         const speakerMap = new Map<string, CharacterSpeaker>();
@@ -993,35 +1026,94 @@ function CuratorStudioWorkspaceContent() {
             studioVideo.isTranscriptReviewed = true;
           }
 
-          setVideo(studioVideo);
-          setCues(studioVideo.cues);
-          setCharacters(studioVideo.characterSpeakers || []);
-          setDuration(studioVideo.durationSeconds);
-          setLoading(false);
-          return;
+          if (!isMountedRef.current || activeVideoIdRef.current !== targetVideoId) return;
 
+          const canSyncCues = !silent || !isActivelyEditingRef.current;
+
+          setVideo((prev) => {
+            if (!silent || !prev) return studioVideo;
+            return {
+              ...studioVideo,
+              // Giữ nguyên URL phát video nếu đã có để tránh reload/reset player khi polling ngầm
+              src:
+                prev.src && prev.src !== "/sample-video.mp4"
+                  ? prev.src
+                  : studioVideo.src,
+              thumbnailUrl: prev.thumbnailUrl || studioVideo.thumbnailUrl,
+              cues: canSyncCues ? studioVideo.cues : prev.cues,
+              characterSpeakers: canSyncCues
+                ? studioVideo.characterSpeakers
+                : prev.characterSpeakers,
+            };
+          });
+
+          if (canSyncCues) {
+            setCues(studioVideo.cues);
+            setCharacters(studioVideo.characterSpeakers || []);
+          }
+
+          if (!silent) {
+            setDuration(studioVideo.durationSeconds);
+            setLoading(false);
+          } else if (studioVideo.durationSeconds > 0) {
+            setDuration((prevDur) => (prevDur > 0 ? prevDur : studioVideo.durationSeconds));
+          }
+          return;
         }
 
         // Không tìm thấy video trong hệ thống
-        setLoadError(true);
+        if (!silent) {
+          setLoadError(true);
+        }
       } catch (err) {
         console.warn(
-          `[CuratorStudio] Lỗi khi nạp dữ liệu từ backend cho video ${videoId}:`,
+          `[CuratorStudio] Lỗi khi nạp dữ liệu từ backend cho video ${targetVideoId}:`,
           err
         );
-        setLoadError(true);
+        if (!silent) {
+          setLoadError(true);
+        }
       }
 
-      if (!isMounted) return;
-      setLoading(false);
-    }
+      if (!isMountedRef.current || activeVideoIdRef.current !== targetVideoId) return;
+      if (!silent) {
+        setLoading(false);
+      }
+    },
+    [videoId]
+  );
 
-    fetchVideo();
+  const fetchVideoDataRef = useRef(fetchVideoData);
+  fetchVideoDataRef.current = fetchVideoData;
 
+  useEffect(() => {
+    isMountedRef.current = true;
+    void fetchVideoData({ silent: false });
     return () => {
-      isMounted = false;
+      isMountedRef.current = false;
     };
-  }, [videoId]);
+  }, [fetchVideoData]);
+
+  // Polling mỗi 5 giây để tự động cập nhật trạng thái xử lý & transcript mới nhất
+  useEffect(() => {
+    if (!videoId || loading) return;
+
+    let inFlight = false;
+    const pollTimer = setInterval(async () => {
+      if (inFlight) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      inFlight = true;
+      try {
+        await fetchVideoDataRef.current({ silent: true });
+      } finally {
+        inFlight = false;
+      }
+    }, 5000);
+
+    return () => clearInterval(pollTimer);
+  }, [videoId, loading]);
 
   // Handle timestamp query param
   const hasHandledDeepLink = useRef(false);
@@ -3935,7 +4027,17 @@ function CuratorStudioWorkspaceContent() {
                 charactersWithCounts={filterableCharactersWithCounts}
                 selectedSpeakerFilter={selectedSpeakerFilter}
                 totalCuesCount={cues.length}
-                onSelectSpeakerFilter={(filterId) => setSelectedSpeakerFilter(filterId)}
+                onSelectSpeakerFilter={(filterId) => {
+                  setSelectedSpeakerFilter(filterId);
+                  if (filterId === "all") {
+                    setFilterOnlyLowConfidence(false);
+                  }
+                }}
+                filterOnlyLowConfidence={filterOnlyLowConfidence}
+                lowConfidenceCuesCount={lowConfidenceCuesCount}
+                onToggleLowConfidenceFilter={() =>
+                  setFilterOnlyLowConfidence((prev) => !prev)
+                }
                 onOpenCharManagementModal={() => handleOpenCharManagementModal()}
                 videoStatus={video?.status}
                 isTranscriptReviewed={video?.isTranscriptReviewed}
@@ -3962,10 +4064,12 @@ function CuratorStudioWorkspaceContent() {
                 editedMeaning={editedMeaning}
                 speakerMenuCueId={speakerMenuCueId}
                 filterOnlyLearningUnits={filterOnlyLearningUnits}
+                filterOnlyLowConfidence={filterOnlyLowConfidence}
                 approvedLearningUnitsCount={approvedLearningUnitsCount}
                 isReadOnly={video?.status === "archived"}
                 isProcessing={video?.status === "processing"}
                 isReviewed={video?.status === "processing" && Boolean(video?.isTranscriptReviewed)}
+                isTranscriptReviewed={video?.isTranscriptReviewed}
                 videoStatus={video?.status}
                 isGeneratingTranscript={isGeneratingTranscript}
                 onStartGenerateTranscript={handleStartGenerateTranscript}
@@ -4019,6 +4123,7 @@ function CuratorStudioWorkspaceContent() {
                 onResetFilters={() => {
                   setSelectedSpeakerFilter("all");
                   setFilterOnlyLearningUnits(false);
+                  setFilterOnlyLowConfidence(false);
                 }}
                 onViewLearningUnitDetail={(cue, lu) =>
                   setViewingLearningUnit({

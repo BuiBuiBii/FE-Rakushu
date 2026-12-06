@@ -28,39 +28,10 @@ import {
   Step2MaterialCreator,
   Step3SessionCreator,
   ExistingMaterialsCard,
+  resolveVideoThumbnail,
 } from "@/components/shadowing/create";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { saveCreatedInvitations } from "@/lib/shadowing-invitations";
-
-function resolveVideoThumbnail(video: LearnerVideoItem | null): string {
-  if (!video) return "";
-  if (
-    video.thumbnail &&
-    (video.thumbnail.startsWith("http://") ||
-      video.thumbnail.startsWith("https://") ||
-      video.thumbnail.startsWith("blob:") ||
-      video.thumbnail.startsWith("/"))
-  ) {
-    return video.thumbnail;
-  }
-  const thumbAsset = video.mediaAssets?.find(
-    (a) =>
-      a.mediaType?.toLowerCase() === "thumbnail" ||
-      a.contentType?.toLowerCase().startsWith("image/")
-  );
-  const rawThumb = thumbAsset?.storageKey || video.series?.thumbnailKey || "";
-  if (!rawThumb) return "";
-  if (
-    rawThumb.startsWith("http://") ||
-    rawThumb.startsWith("https://") ||
-    rawThumb.startsWith("blob:")
-  ) {
-    return rawThumb;
-  }
-  const baseUrl =
-    process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-  return `${baseUrl}/${rawThumb.replace(/^\/+/, "")}`;
-}
 
 export default function CreateShadowingSessionPage() {
   const router = useRouter();
@@ -422,7 +393,7 @@ export default function CreateShadowingSessionPage() {
   };
 
   return (
-    <div className="w-full space-y-4 px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
+    <div className="w-full min-h-[calc(100vh-1.5rem)] flex flex-col space-y-4 px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
       {/* Project Standard Breadcrumb Navigation */}
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
         <nav
@@ -455,9 +426,9 @@ export default function CreateShadowingSessionPage() {
       </div>
 
       {/* Main Form Grid: Left (4 cols) Step 1 + Existing Materials (4/page); Right (8 cols) Step 2; Step 3 Pop-up */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Cột 1 (Bên trái): Chọn video + Các trích đoạn đã có (phân trang 4 trích đoạn/trang) */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 flex flex-col gap-6 h-full">
           <Step1VideoSelector
             selectedVideoId={selectedVideo?.id || null}
             onSelectVideo={handleSelectVideo}
@@ -489,7 +460,7 @@ export default function CreateShadowingSessionPage() {
         </div>
 
         {/* Cột 2 (Bên phải): Hiển thị Bước 3 (Thiết lập phòng & mời email) khi đã chọn trích đoạn, ngược lại hiển thị Bước 2 (Tạo / Cập nhật trích đoạn) */}
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-8 flex flex-col h-full">
           {selectedMaterial ? (
             <Step3SessionCreator
               selectedMaterial={selectedMaterial}

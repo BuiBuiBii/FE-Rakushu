@@ -67,4 +67,21 @@ export const financeAnalyticsApi = {
     );
     return response.data;
   },
+
+  /**
+   * POST /api/analytics/finance/billing/sync
+   * Đồng bộ dữ liệu chi phí từ AWS Cost Explorer / Azure Cost Management (tối đa 1 lần/ngày theo Asia/Ho_Chi_Minh).
+   * Trả về số chu kỳ (periods) đã được đồng bộ.
+   */
+  syncCloudBilling: async (): Promise<number> => {
+    const response = await axiosClient.post<number | { data?: number }>(
+      "/api/analytics/finance/billing/sync"
+    );
+    const raw = response.data;
+    const value =
+      typeof raw === "object" && raw !== null && "data" in raw
+        ? raw.data
+        : raw;
+    return Number(value ?? 0);
+  },
 };

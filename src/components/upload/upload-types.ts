@@ -1,5 +1,99 @@
 import { ContentCategoryItem } from "@/types/profile";
 import { SeriesResponse } from "@/types/series";
+import { systemConfigurationApi } from "@/api";
+
+export const MAX_DURATION_CONFIG_KEY = "Operation_MaxDurationUploadInMinutes";
+export const DEFAULT_MAX_UPLOAD_DURATION_MINUTES = 1;
+export const DURATION_EXCEEDED_TOAST = "video vượt quá thời lượng cho phép";
+
+export function secondsToClockString(rawSeconds: number): string {
+  const totalSecs = Math.round(rawSeconds);
+  if (isNaN(totalSecs) || totalSecs <= 0) {
+    return "00:00:00";
+  }
+  const hours = Math.floor(totalSecs / 3600);
+  const mins = Math.floor((totalSecs % 3600) / 60);
+  const secs = totalSecs % 60;
+  return `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+}
+
+export function parseTimeSpanToSeconds(timeSpan: string): number {
+  const parts = timeSpan
+    .trim()
+    .split(":")
+    .map((part) => Number(part));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n) || n < 0)) {
+    return 0;
+  }
+  return parts[0] * 3600 + parts[1] * 60 + parts[2];
+}
+
+export function isDurationExceededApiError(err: any): boolean {
+  const rawErrText = JSON.stringify(err?.response?.data || err?.message || "").toLowerCase();
+  return (
+    rawErrText.includes("maxduration") ||
+    rawErrText.includes("duration_exceeded") ||
+    rawErrText.includes("video.duration") ||
+    ((rawErrText.includes("duration") || rawErrText.includes("thời lượng")) &&
+      (rawErrText.includes("exceed") ||
+        rawErrText.includes("limit") ||
+        rawErrText.includes("max") ||
+        rawErrText.includes("too long") ||
+        rawErrText.includes("vượt quá") ||
+        rawErrText.includes("tối đa") ||
+        rawErrText.includes("minute") ||
+        rawErrText.includes("phút")))
+  );
+}
+
+export function extractVideoDurationInfo(
+  file: File
+): Promise<{ timeSpan: string; seconds: number }> {
+  return new Promise((resolve) => {
+    try {
+      const video = document.createElement("video");
+      video.preload = "metadata";
+      video.onloadedmetadata = () => {
+        window.URL.revokeObjectURL(video.src);
+        const rawDuration = Number(video.duration);
+        if (!Number.isFinite(rawDuration) || rawDuration <= 0) {
+          resolve({ timeSpan: "00:00:00", seconds: 0 });
+          return;
+        }
+        resolve({
+          timeSpan: secondsToClockString(rawDuration),
+          seconds: rawDuration,
+        });
+      };
+      video.onerror = () => resolve({ timeSpan: "00:00:00", seconds: 0 });
+      video.src = URL.createObjectURL(file);
+    } catch {
+      resolve({ timeSpan: "00:00:00", seconds: 0 });
+    }
+  });
+}
+
+export async function fetchMaxUploadDurationMinutes(): Promise<number> {
+  try {
+    const groups = await systemConfigurationApi.getSystemConfigurations();
+    if (!Array.isArray(groups)) return DEFAULT_MAX_UPLOAD_DURATION_MINUTES;
+    for (const group of groups) {
+      const matchedConfig = group.configurations?.find(
+        (cfg) => cfg.configKey?.toLowerCase() === MAX_DURATION_CONFIG_KEY.toLowerCase()
+      );
+      if (matchedConfig) {
+        const parsedMinutes = Number(matchedConfig.configValue);
+        if (Number.isFinite(parsedMinutes) && parsedMinutes > 0) {
+          return parsedMinutes;
+        }
+        break;
+      }
+    }
+  } catch {
+    // Tài khoản không có quyền Admin giữ giá trị mặc định
+  }
+  return DEFAULT_MAX_UPLOAD_DURATION_MINUTES;
+}
 
 export interface SourceTypeOption {
   value: string;

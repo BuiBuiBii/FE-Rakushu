@@ -355,6 +355,8 @@ export function buildStudioCharactersFromTranscript(rawItems: any[]): CharacterS
   return Array.from(map.values());
 }
 
+export const LOW_CONFIDENCE_THRESHOLD = 0.7;
+
 export function isPunctuationToken(it: TranscriptItem | any): boolean {
   const surface = it.surface || it.text || "";
   return (
@@ -365,6 +367,20 @@ export function isPunctuationToken(it: TranscriptItem | any): boolean {
     surface === "！" ||
     surface === "." ||
     surface === ","
+  );
+}
+
+/** Kiểm tra câu thoại có ít nhất 1 từ không phải dấu câu có độ tin cậy dưới ngưỡng (mặc định 70%) */
+export function hasLowConfidenceToken(
+  cue: SubtitleCue,
+  threshold = LOW_CONFIDENCE_THRESHOLD
+): boolean {
+  const items = cue.transcriptItems || cue.originalSegment?.transcriptItems || [];
+  return items.some(
+    (it) =>
+      !isPunctuationToken(it) &&
+      typeof it.confidence === "number" &&
+      it.confidence < threshold
   );
 }
 

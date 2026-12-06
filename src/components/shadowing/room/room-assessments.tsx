@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
+import { systemConfigurationApi } from "@/api/system-configuration.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { ShadowingRoleLineDto } from "@/types/shadowing";
 import {
@@ -115,6 +116,60 @@ interface TooltipState {
   x: number;
   y: number;
   content: React.ReactNode;
+}
+
+export const SHADOWING_PASS_ACCURACY_CONFIG_KEY =
+  "Operation_ShadowingPassAccuracyScore";
+export const DEFAULT_SHADOWING_PASS_ACCURACY_SCORE = 50;
+
+let cachedPassAccuracyPromise: Promise<number> | null = null;
+
+export function fetchShadowingPassAccuracyScore(): Promise<number> {
+  if (!cachedPassAccuracyPromise) {
+    cachedPassAccuracyPromise = (async () => {
+      try {
+        const groups = await systemConfigurationApi.getSystemConfigurations();
+        if (Array.isArray(groups)) {
+          for (const group of groups) {
+            const matched = group.configurations?.find(
+              (cfg) =>
+                cfg.configKey?.toLowerCase() ===
+                SHADOWING_PASS_ACCURACY_CONFIG_KEY.toLowerCase()
+            );
+            if (matched) {
+              const parsed = Number(matched.configValue);
+              if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 100) {
+                return parsed;
+              }
+              break;
+            }
+          }
+        }
+      } catch {
+        // Tài khoản Learner có thể không có quyền gọi endpoint Admin, giữ ngưỡng mặc định
+      }
+      return DEFAULT_SHADOWING_PASS_ACCURACY_SCORE;
+    })();
+  }
+  return cachedPassAccuracyPromise;
+}
+
+export function useShadowingPassAccuracyScore(): number {
+  const [passAccuracyScore, setPassAccuracyScore] = useState<number>(
+    DEFAULT_SHADOWING_PASS_ACCURACY_SCORE
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+    fetchShadowingPassAccuracyScore().then((score) => {
+      if (isMounted) setPassAccuracyScore(score);
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  return passAccuracyScore;
 }
 
 export const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -319,13 +374,20 @@ export interface AssessmentDisplayScores {
   accuracyScore: number | null;
   pitchScore: number | null;
   totalScore: number | null;
+  isPitchThresholdMet: boolean;
 }
 
 export function getAssessmentDisplayScores(
-  ad?: AssessmentDetailDto | null
+  ad?: AssessmentDetailDto | null,
+  passAccuracyScore: number = DEFAULT_SHADOWING_PASS_ACCURACY_SCORE
 ): AssessmentDisplayScores {
   if (!ad) {
-    return { accuracyScore: null, pitchScore: null, totalScore: null };
+    return {
+      accuracyScore: null,
+      pitchScore: null,
+      totalScore: null,
+      isPitchThresholdMet: false,
+    };
   }
   const azure = safeJsonParse<AzureAssessmentJson>(ad.accuracyAssessmentResponse);
   const pitchJson = safeJsonParse<PitchAssessmentJson>(ad.pitchSimilarityAssessmentResponse);
@@ -337,13 +399,19 @@ export function getAssessmentDisplayScores(
     toNum(nbest?.PronScore) ??
     null;
   const resolvedPitch = resolvePitchScore(ad, pitchJson);
-  const pitchScore = resolvedPitch ?? (accuracyScore != null ? 0 : null);
+  const isPitchThresholdMet =
+    accuracyScore != null
+      ? accuracyScore >= passAccuracyScore
+      : resolvedPitch != null;
+  const pitchScore =
+    isPitchThresholdMet && resolvedPitch != null ? resolvedPitch : null;
 
   let totalScore: number | null = null;
   if (accuracyScore != null && pitchScore != null) {
     totalScore = round1((accuracyScore + pitchScore) / 2);
   } else if (accuracyScore != null) {
-    totalScore = round1(accuracyScore);
+    // Khi không chấm cao độ (độ chính xác dưới ngưỡng), phần cao độ tính là 0 -> (accuracy + 0) / 2 để khớp với overallScore từ backend
+    totalScore = round1(accuracyScore / 2);
   } else if (pitchScore != null) {
     totalScore = round1(pitchScore);
   }
@@ -352,11 +420,32 @@ export function getAssessmentDisplayScores(
     accuracyScore: accuracyScore != null ? round1(accuracyScore) : null,
     pitchScore: pitchScore != null ? round1(pitchScore) : null,
     totalScore,
+    isPitchThresholdMet,
   };
 }
 
-export function getDetailTotalScore(ad?: AssessmentDetailDto | null): number | null {
-  return getAssessmentDisplayScores(ad).totalScore;
+export function getDetailTotalScore(
+  ad?: AssessmentDetailDto | null,
+  passAccuracyScore: number = DEFAULT_SHADOWING_PASS_ACCURACY_SCORE
+): number | null {
+  return getAssessmentDisplayScores(ad, passAccuracyScore).totalScore;
+}
+
+export function formatLineMetricSubLabel(
+  accuracyScore: number | null,
+  pitchScore: number | null,
+  passAccuracyScore: number = DEFAULT_SHADOWING_PASS_ACCURACY_SCORE
+): string {
+  const parts: string[] = [];
+  if (isNum(accuracyScore)) {
+    parts.push(`Độ chính xác ${round1(accuracyScore)}`);
+  }
+  if (isNum(pitchScore)) {
+    parts.push(`Cao độ ${round1(pitchScore)}`);
+  } else if (isNum(accuracyScore) && accuracyScore < passAccuracyScore) {
+    parts.push(`Chưa đánh giá cao độ (< ${passAccuracyScore}%)`);
+  }
+  return parts.join(" · ");
 }
 
 export function getAttemptStatusBadge(status?: string | null): { label: string; className: string } {
@@ -510,9 +599,13 @@ interface ScoreMetricPoint {
   key: string;
   label: string;
   score: number | null;
+  emptyReason?: string;
 }
 
-function extractAssessmentMetricPoints(ad: AssessmentDetailDto): {
+function extractAssessmentMetricPoints(
+  ad: AssessmentDetailDto,
+  passAccuracyScore: number = DEFAULT_SHADOWING_PASS_ACCURACY_SCORE
+): {
   metrics: ScoreMetricPoint[];
   pitchScore: number | null;
 } {
@@ -520,11 +613,13 @@ function extractAssessmentMetricPoints(ad: AssessmentDetailDto): {
   const pitchJson = safeJsonParse<PitchAssessmentJson>(ad.pitchSimilarityAssessmentResponse);
   const nbest = azure?.NBest?.[0];
 
-  const acc = toNum(ad.accuracyScore) ?? toNum(nbest?.AccuracyScore);
+  const acc = toNum(ad.accuracyScore) ?? toNum(nbest?.AccuracyScore) ?? toNum(nbest?.PronScore);
   const fluency = toNum(nbest?.FluencyScore);
   const completeness = toNum(nbest?.CompletenessScore);
   const pron = toNum(nbest?.PronScore);
-  const pitch = resolvePitchScore(ad, pitchJson) ?? (acc != null ? 0 : null);
+  const resolvedPitch = resolvePitchScore(ad, pitchJson);
+  const isAccuracyBelowThreshold = acc != null && acc < passAccuracyScore;
+  const pitch = !isAccuracyBelowThreshold ? resolvedPitch : null;
 
   const metrics: ScoreMetricPoint[] = [];
   if (acc != null) metrics.push({ key: "accuracy", label: "Độ chính xác", score: round1(acc) });
@@ -537,6 +632,9 @@ function extractAssessmentMetricPoints(ad: AssessmentDetailDto): {
     key: "pitch",
     label: "Cao độ",
     score: pitch != null ? round1(pitch) : null,
+    emptyReason: isAccuracyBelowThreshold
+      ? `Độ chính xác (${round1(acc)}%) cần đạt từ ${passAccuracyScore}% trở lên để đánh giá cao độ.`
+      : undefined,
   });
 
   return {
@@ -817,7 +915,7 @@ function MetricsLineGraph({
                     Điểm: <strong className="text-white">{p.score}</strong> / 100
                   </>
                 ) : (
-                  <span>Chưa có điểm {p.label} cho câu này</span>
+                  <span>{p.emptyReason || `Chưa có điểm ${p.label} cho câu này`}</span>
                 )}
               </div>
             </div>
@@ -1550,9 +1648,7 @@ function PitchContourChart({
           Độ giống cao độ:{" "}
           <strong className="text-slate-800 dark:text-slate-200">
             {(() => {
-              const p =
-                resolvePitchScore(detail, pitchData) ??
-                (toNum(detail.accuracyScore) != null ? 0 : null);
+              const p = resolvePitchScore(detail, pitchData);
               return p != null ? round1(p) : "—";
             })()}
           </strong>
@@ -1601,8 +1697,16 @@ export function AssessmentDetailCard({
 }) {
   const [localTooltip, setLocalTooltip] = useState<TooltipState | null>(null);
   const handleHoverTooltip = onHoverTooltip ?? setLocalTooltip;
-  const totalScore = getDetailTotalScore(ad);
-  const { metrics } = useMemo(() => extractAssessmentMetricPoints(ad), [ad]);
+  const passAccuracyScore = useShadowingPassAccuracyScore();
+  const displayScores = useMemo(
+    () => getAssessmentDisplayScores(ad, passAccuracyScore),
+    [ad, passAccuracyScore]
+  );
+  const totalScore = displayScores.totalScore;
+  const { metrics } = useMemo(
+    () => extractAssessmentMetricPoints(ad, passAccuracyScore),
+    [ad, passAccuracyScore]
+  );
 
   const isCuratorCard =
     assessmentPhase === "after_curator" || assessmentPhase === "curator_only";
@@ -1610,12 +1714,12 @@ export function AssessmentDetailCard({
   const hasMultipleEntries = Boolean(entries && entries.length > 1 && onSelectEntryIndex);
   const curatorScore = useMemo(() => {
     const cur = entries?.find((e) => e.isCurator);
-    return cur ? getDetailTotalScore(cur.ad) : null;
-  }, [entries]);
+    return cur ? getDetailTotalScore(cur.ad, passAccuracyScore) : null;
+  }, [entries, passAccuracyScore]);
   const beforeScore = useMemo(() => {
     const prev = entries?.find((e) => !e.isCurator);
-    return prev ? getDetailTotalScore(prev.ad) : previousTotalScore ?? null;
-  }, [entries, previousTotalScore]);
+    return prev ? getDetailTotalScore(prev.ad, passAccuracyScore) : previousTotalScore ?? null;
+  }, [entries, previousTotalScore, passAccuracyScore]);
 
   const displayAfterScore = isCuratorCard ? totalScore : curatorScore;
   const hasDelta = isNum(displayAfterScore) && isNum(beforeScore);
@@ -1752,7 +1856,19 @@ export function AssessmentDetailCard({
           <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
           <span>Đường cao độ (căn DTW)</span>
         </div>
-        <PitchContourChart detail={ad} onHoverTooltip={handleHoverTooltip} />
+        {isNum(displayScores.accuracyScore) && !displayScores.isPitchThresholdMet ? (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
+            <Info className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <div className="font-semibold">Chưa đánh giá cao độ cho câu này</div>
+              <p className="text-[11px] opacity-90">
+                Độ chính xác hiện tại ({displayScores.accuracyScore}%) chưa đạt ngưỡng tối thiểu {passAccuracyScore}% để đánh giá cao độ.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <PitchContourChart detail={ad} onHoverTooltip={handleHoverTooltip} />
+        )}
       </div>
     </div>
   );
@@ -1838,6 +1954,7 @@ export function RoomAssessments({
   onPlayAudioUrl,
   onPlayOriginalLine,
 }: RoomAssessmentsProps) {
+  const passAccuracyScore = useShadowingPassAccuracyScore();
   const [selectedMemberId, setSelectedMemberId] = useState<string>("");
   const [assessmentData, setAssessmentData] = useState<AttemptWithAssessmentsDto | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -2509,13 +2626,18 @@ export function RoomAssessments({
                     const primaryDetail = primaryEntry?.ad || null;
                     const beforeAiEntry = matchingEntries.find((e) => !e.isCurator) || null;
                     const beforeAiScore = beforeAiEntry
-                      ? getDetailTotalScore(beforeAiEntry.ad)
+                      ? getDetailTotalScore(beforeAiEntry.ad, passAccuracyScore)
                       : null;
                     const {
                       accuracyScore: primaryAcc,
                       pitchScore: primaryPitch,
                       totalScore: lineTotalScore,
-                    } = getAssessmentDisplayScores(primaryDetail);
+                    } = getAssessmentDisplayScores(primaryDetail, passAccuracyScore);
+                    const subMetricLabel = formatLineMetricSubLabel(
+                      primaryAcc,
+                      primaryPitch,
+                      passAccuracyScore
+                    );
                     const lineRoleName =
                       roles.find((r) => isSameId(r.id, line?.shadowingRoleId))?.speakerName ||
                       activeRoleName;
@@ -2613,11 +2735,9 @@ export function RoomAssessments({
                                   Trước chấm: {beforeAiScore}/100
                                 </span>
                               )}
-                              {(isNum(primaryAcc) || isNum(primaryPitch)) && (
+                              {subMetricLabel && (
                                 <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                                  {isNum(primaryAcc) ? `Độ chính xác ${round1(primaryAcc)}` : ""}
-                                  {isNum(primaryAcc) && isNum(primaryPitch) ? " · " : ""}
-                                  {isNum(primaryPitch) ? `Cao độ ${round1(primaryPitch)}` : ""}
+                                  {subMetricLabel}
                                 </span>
                               )}
                             </div>
@@ -2833,7 +2953,8 @@ export function useSessionAssessments({
         attemptId: string;
         mine: boolean;
         key: string;
-      }[]
+      }[],
+      silent = false
     ) => {
       if (!sessionId || targets.length === 0) return;
 
@@ -2841,6 +2962,7 @@ export function useSessionAssessments({
         const next = new Map(prev);
         targets.forEach(({ member, attemptId }) => {
           const existing = next.get(member.id);
+          if (silent && existing?.data) return;
           next.set(member.id, {
             memberId: member.id,
             attemptId,
@@ -2936,10 +3058,14 @@ export function useSessionAssessments({
     fetchForTargets(pending);
   }, [isVisible, allTargets, fetchForTargets]);
 
-  const refreshAllAssessments = useCallback(() => {
-    if (allTargets.length === 0) return;
-    fetchForTargets(allTargets);
-  }, [allTargets, fetchForTargets]);
+  const refreshAllAssessments = useCallback(
+    (silentOrEvent?: boolean | unknown) => {
+      if (allTargets.length === 0) return;
+      const isSilent = silentOrEvent === true;
+      fetchForTargets(allTargets, isSilent);
+    },
+    [allTargets, fetchForTargets]
+  );
 
   const isAnyLoading = useMemo(() => {
     return Array.from(assessmentsByMember.values()).some((entry) => entry.loading);

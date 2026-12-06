@@ -170,8 +170,8 @@ export default function ShadowingRoomPage() {
 
       const matchedPending = normalizedInvId
         ? pendingInvitationsRef.current.find((inv) =>
-            isSameId(inv.id, normalizedInvId)
-          )
+          isSameId(inv.id, normalizedInvId)
+        )
         : undefined;
       const who =
         matchedPending?.learnerName ||
@@ -341,11 +341,32 @@ export default function ShadowingRoomPage() {
           const audio = new Audio(step.url);
           activeAudioRef.current = audio;
           let finished = false;
+          const canFallbackToVideo =
+            Boolean(step.fallbackToVideoOnError) &&
+            step.start != null &&
+            step.end != null &&
+            step.end > step.start &&
+            Boolean(videoRef.current);
           const hasVideoSegment =
             step.start != null &&
             step.end != null &&
             step.end > step.start &&
             Boolean(videoRef.current);
+
+          const cleanupAudio = () => {
+            if (activeAudioRef.current === audio) {
+              activeAudioRef.current = null;
+            }
+            try {
+              audio.onplay = null;
+              audio.onended = null;
+              audio.onpause = null;
+              audio.onerror = null;
+              audio.pause();
+              audio.removeAttribute("src");
+              audio.load();
+            } catch { }
+          };
 
           const done = () => {
             if (!finished) {
@@ -353,24 +374,33 @@ export default function ShadowingRoomPage() {
               if (activeCancelStepRef.current === done) {
                 activeCancelStepRef.current = null;
               }
-              if (activeAudioRef.current === audio) {
-                activeAudioRef.current = null;
-              }
-              try {
-                audio.onplay = null;
-                audio.onended = null;
-                audio.onpause = null;
-                audio.onerror = null;
-                audio.pause();
-                audio.removeAttribute("src");
-                audio.load();
-              } catch { }
+              cleanupAudio();
               if (hasVideoSegment) {
                 videoRef.current?.pause();
                 videoRef.current?.setMuted(false);
               }
               resolve();
             }
+          };
+
+          const triggerFallbackOrError = () => {
+            if (finished) return;
+            if (token !== playerTokenRef.current) {
+              done();
+              return;
+            }
+            if (canFallbackToVideo && step.start != null && step.end != null && videoRef.current) {
+              finished = true;
+              if (activeCancelStepRef.current === done) {
+                activeCancelStepRef.current = null;
+              }
+              cleanupAudio();
+              videoRef.current.setMuted(false);
+              videoRef.current.playSegment(step.start, step.end).then(resolve);
+              return;
+            }
+            toast.error(`Không thể phát bản thu: ${step.label}`);
+            done();
           };
 
           activeCancelStepRef.current = done;
@@ -387,15 +417,10 @@ export default function ShadowingRoomPage() {
           };
           audio.onended = done;
           audio.onpause = done;
-          audio.onerror = () => {
-            if (token === playerTokenRef.current) {
-              toast.error(`Không thể phát bản thu: ${step.label}`);
-            }
-            done();
-          };
+          audio.onerror = triggerFallbackOrError;
 
           audio.play().catch(() => {
-            done();
+            triggerFallbackOrError();
           });
         } else if (step.start != null && step.end != null && videoRef.current) {
           videoRef.current.setMuted(false);
@@ -692,6 +717,30 @@ export default function ShadowingRoomPage() {
     roleLinesRef.current = roleLines;
   }, [roleLines]);
 
+  // Refresh Material lines helper (keeps sample audioUrl fresh after dialogue completes)
+  const refreshMaterialLines = useCallback(async () => {
+    try {
+      let matPage = 1;
+      let loadedLines: ShadowingRoleLineDto[] = [];
+      while (matPage <= 50) {
+        const matRes = await shadowingSessionApi.getShadowingSessionMaterial(sessionId, {
+          linePageNumber: matPage,
+          linePageSize: 100,
+        });
+        if (matRes.roleLines?.items) {
+          loadedLines = loadedLines.concat(matRes.roleLines.items);
+        }
+        if (!matRes.roleLines?.hasNextPage) break;
+        matPage++;
+      }
+      if (loadedLines.length > 0) {
+        setRoleLines(loadedLines.sort((a, b) => a.sortOrder - b.sortOrder));
+      }
+    } catch {
+      // Ignore silent material refresh errors
+    }
+  }, [sessionId]);
+
   // Refresh Session state helper
   const handleRefresh = useCallback(async () => {
     try {
@@ -798,12 +847,12 @@ export default function ShadowingRoomPage() {
           payload.detail ||
           (payload.audioUrl
             ? {
-                ...(existing?.detail || ({} as any)),
-                roleLineId: payload.roleLineId,
-                audioUrl: payload.audioUrl,
-                durationMs: payload.durationMs ?? existing?.detail?.durationMs,
-                isSkipped: Boolean(payload.isSkipped),
-              }
+              ...(existing?.detail || ({} as any)),
+              roleLineId: payload.roleLineId,
+              audioUrl: payload.audioUrl,
+              durationMs: payload.durationMs ?? existing?.detail?.durationMs,
+              isSkipped: Boolean(payload.isSkipped),
+            }
             : existing?.detail);
 
         next.set(payload.roleLineId, {
@@ -1017,7 +1066,7 @@ export default function ShadowingRoomPage() {
         idx > 0
           ? parseServerTimestampMs(prevProg?.detail?.submittedAt)
           : parseServerTimestampMs(session.startedAt) ||
-            parseServerTimestampMs(attempt?.startedAt);
+          parseServerTimestampMs(attempt?.startedAt);
 
       if (serverTs && serverTs <= nowMs + 10000) {
         startedMs = Math.min(serverTs, nowMs);
@@ -1035,17 +1084,6 @@ export default function ShadowingRoomPage() {
     attempt?.startedAt,
   ]);
 
-  // Periodically sync while the host has pending invitations in a Scheduled session
-  useEffect(() => {
-    if (!isHost || session?.status !== "Scheduled" || pendingInvitations.length === 0) {
-      return;
-    }
-    const timer = setInterval(() => {
-      handleRefreshRef.current();
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [isHost, session?.status, pendingInvitations.length]);
-
   const timelineItems = useMemo(() => {
     return buildTimelineItems(roleLines, segments);
   }, [roleLines, segments]);
@@ -1061,7 +1099,25 @@ export default function ShadowingRoomPage() {
     );
   }, [session, roleLines, progressMap]);
 
-  // Single-fetch (zero polling) pronunciation assessments for all members once session completes
+  const isAllDialogueCompletedRef = useRef(isAllDialogueCompleted);
+  useEffect(() => {
+    isAllDialogueCompletedRef.current = isAllDialogueCompleted;
+  }, [isAllDialogueCompleted]);
+
+  // Refresh material lines once when dialogue completes so sample audioUrls are fresh
+  const refreshedCompletedMaterialRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (!isAllDialogueCompleted) {
+      refreshedCompletedMaterialRef.current = false;
+      return;
+    }
+    if (!refreshedCompletedMaterialRef.current) {
+      refreshedCompletedMaterialRef.current = true;
+      refreshMaterialLines();
+    }
+  }, [isAllDialogueCompleted, refreshMaterialLines]);
+
+  // Pronunciation assessments for all members once session completes
   const {
     assessmentsByMember,
     refreshAllAssessments,
@@ -1076,6 +1132,37 @@ export default function ShadowingRoomPage() {
     allAttempts,
     currentUserId,
   });
+
+  const refreshAllAssessmentsRef = useRef(refreshAllAssessments);
+  useEffect(() => {
+    refreshAllAssessmentsRef.current = refreshAllAssessments;
+  }, [refreshAllAssessments]);
+
+  // Poll session state (and silent assessments when completed) every 3 seconds
+  useEffect(() => {
+    if (!sessionId || isLoading || !session || session.status === "Cancelled") {
+      return;
+    }
+
+    let inFlight = false;
+    const pollTimer = setInterval(async () => {
+      if (inFlight) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      inFlight = true;
+      try {
+        await handleRefreshRef.current();
+        if (isAllDialogueCompletedRef.current) {
+          refreshAllAssessmentsRef.current(true);
+        }
+      } finally {
+        inFlight = false;
+      }
+    }, 3000);
+
+    return () => clearInterval(pollTimer);
+  }, [sessionId, isLoading, session?.status]);
 
   // Reset completion modal state when switching sessions
   useEffect(() => {
@@ -1504,11 +1591,11 @@ export default function ShadowingRoomPage() {
     setSession((prev) =>
       prev?.invitations
         ? {
-            ...prev,
-            invitations: prev.invitations.filter(
-              (inv) => !isSameId(inv.id, invitationId)
-            ),
-          }
+          ...prev,
+          invitations: prev.invitations.filter(
+            (inv) => !isSameId(inv.id, invitationId)
+          ),
+        }
         : prev
     );
   };
@@ -1561,10 +1648,10 @@ export default function ShadowingRoomPage() {
         prev.map((inv) =>
           isSameId(inv.id, invitationId)
             ? {
-                ...inv,
-                email: trimmedEmail,
-                learnerName: learnerName !== undefined ? learnerName : null,
-              }
+              ...inv,
+              email: trimmedEmail,
+              learnerName: learnerName !== undefined ? learnerName : null,
+            }
             : inv
         )
       );

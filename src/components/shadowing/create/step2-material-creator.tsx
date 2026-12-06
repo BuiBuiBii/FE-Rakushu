@@ -369,7 +369,7 @@ export function Step2MaterialCreator({
 
   if (!videoId || !video) {
     return (
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-10 text-center text-slate-400">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-10 text-center text-slate-400 flex-1 flex flex-col items-center justify-center min-h-[360px]">
         <Film className="w-10 h-10 mx-auto mb-3 opacity-50" />
         <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
           Chưa chọn video bài học
@@ -385,7 +385,7 @@ export function Step2MaterialCreator({
     segments.length > 0 ? normalizedRange.to - normalizedRange.from + 1 : 0;
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 space-y-5">
+    <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 space-y-5 flex-1">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80">
         <div className="flex items-center gap-2.5">

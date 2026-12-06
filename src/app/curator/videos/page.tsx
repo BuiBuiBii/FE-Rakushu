@@ -158,6 +158,7 @@ export default function CuratorVideosPage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"all" | IngestionRequestStatus>("all");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "learner" | "curator">("all");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{
@@ -558,20 +559,24 @@ export default function CuratorVideosPage() {
     };
   }, [videoSummary, pagination.totalCount]);
 
-  // Client-side filtering for UI tabs (status)
+  // Client-side filtering for UI tabs (status & owner source)
   const filteredRequests = useMemo(() => {
     return requests.filter((req) => {
       // Status
       if (statusFilter !== "all" && req.status !== statusFilter) return false;
+      // Owner source (Learner vs Curator)
+      if (sourceFilter === "curator" && !req.isCuratorUpload) return false;
+      if (sourceFilter === "learner" && req.isCuratorUpload) return false;
       return true;
     });
-  }, [requests, statusFilter]);
+  }, [requests, statusFilter, sourceFilter]);
 
   const hasActiveFilters =
-    statusFilter !== "all" || searchQuery.trim() !== "";
+    statusFilter !== "all" || sourceFilter !== "all" || searchQuery.trim() !== "";
 
   const resetFilters = () => {
     setStatusFilter("all");
+    setSourceFilter("all");
     setSearchQuery("");
   };
 
@@ -923,6 +928,18 @@ export default function CuratorVideosPage() {
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267]"
                 />
               </div>
+
+              {/* Source Filter (Learner vs Curator) */}
+              <select
+                value={sourceFilter}
+                onChange={(e) => setSourceFilter(e.target.value as "all" | "learner" | "curator")}
+                aria-label="Lọc theo nguồn video (Learner hoặc Curator)"
+                className="text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
+              >
+                <option value="all">Tất cả nguồn</option>
+                <option value="learner">Video của Learner</option>
+                <option value="curator">Video của Curator</option>
+              </select>
 
               {/* Status Filter */}
               <select
