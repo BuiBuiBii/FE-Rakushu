@@ -73,7 +73,7 @@ export const ProfileSectionSelector: React.FC<ProfileSectionSelectorProps> = ({
   isEditing = false,
 }) => {
   return (
-    <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl border-2 border-slate-200 dark:border-slate-800 p-2 shadow-xs transition-all">
+    <div className="bg-white/95 dark:bg-[#151f28]/95 backdrop-blur-md rounded-2xl border-2 border-slate-200 dark:border-slate-800 p-2 shadow-xs transition-all">
       <div className="flex items-center justify-between px-2 pt-1 pb-2">
         <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />

@@ -22,12 +22,12 @@ export function AuthCardLayout({
   maxWidthClassName = "max-w-[460px]",
 }: AuthCardLayoutProps) {
   return (
-    <div className="relative min-h-screen w-full overflow-hidden flex items-center justify-center p-4 sm:p-8 bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="relative min-h-screen w-full overflow-hidden flex items-center justify-center p-4 sm:p-8 bg-[#f8fafc] dark:bg-[#0e161e] text-slate-900 dark:text-slate-100">
       <AmbientVideoWall variant="hero" animated={false} />
 
       <div
         className={cn(
-          "relative z-10 w-full rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-2xl p-8 sm:p-10",
+          "relative z-10 w-full rounded-3xl bg-white/95 dark:bg-[#151f28]/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-2xl p-8 sm:p-10",
           maxWidthClassName
         )}
       >

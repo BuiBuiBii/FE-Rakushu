@@ -102,7 +102,7 @@ export function MaterialsTaxonomyTabs({
   }, [filteredCategories, categoryPage]);
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-sm">
+    <div className="bg-white dark:bg-[#151f28] border border-slate-100 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-sm">
       {/* Header & Tabs Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4 mb-5">
         <div>
@@ -122,7 +122,7 @@ export function MaterialsTaxonomyTabs({
             className={cn(
               "flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer",
               activeTab === "series"
-                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-[#b5dec0] shadow-xs"
+                ? "bg-white dark:bg-[#151f28] text-[#5B8267] dark:text-[#b5dec0] shadow-xs"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             )}
           >
@@ -139,7 +139,7 @@ export function MaterialsTaxonomyTabs({
             className={cn(
               "flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer",
               activeTab === "category"
-                ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-[#b5dec0] shadow-xs"
+                ? "bg-white dark:bg-[#151f28] text-[#5B8267] dark:text-[#b5dec0] shadow-xs"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             )}
           >

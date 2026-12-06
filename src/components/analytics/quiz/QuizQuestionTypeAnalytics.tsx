@@ -175,7 +175,7 @@ export function QuizQuestionTypeAnalytics({
         <div className="overflow-x-auto flex-1 flex flex-col min-h-0 -mx-4 sm:mx-0">
           <table className="w-full text-left text-xs border-collapse flex-1 h-full table-fixed">
             <thead className="shrink-0">
-              <tr className="border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-900/60 uppercase tracking-wider">
+              <tr className="border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-[#0e161e]/60 uppercase tracking-wider">
                 <th className="py-2.5 px-3 font-semibold w-[34%] min-w-[170px]">Dạng câu hỏi</th>
                 <th className="py-2.5 px-3 font-semibold text-center w-[13%]">Đã làm</th>
                 <th className="py-2.5 px-3 font-semibold text-center w-[16%]">Tỷ lệ đúng</th>
@@ -201,7 +201,7 @@ export function QuizQuestionTypeAnalytics({
                     className={cn(
                       "group cursor-pointer select-none transition-all h-[14.28%]",
                       isSelected
-                        ? "bg-slate-50 dark:bg-slate-900/80 ring-2 ring-inset ring-[#5B8267] font-semibold"
+                        ? "bg-slate-50 dark:bg-[#0e161e]/80 ring-2 ring-inset ring-[#5B8267] font-semibold"
                         : "hover:bg-slate-50/90 dark:hover:bg-slate-900/50",
                       item.isWeakest && !isSelected && "bg-rose-50/30 dark:bg-rose-950/15"
                     )}

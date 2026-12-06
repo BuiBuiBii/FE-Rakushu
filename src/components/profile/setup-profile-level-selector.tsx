@@ -174,7 +174,7 @@ export function SetupProfileLevelSelector({
   const currentDetail = SETUP_LEVEL_DETAILS[currentLevel];
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md space-y-6">
+    <div className="bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md space-y-6">
       {/* 1. Header Section */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1">
@@ -212,7 +212,7 @@ export function SetupProfileLevelSelector({
                 className={cn(
                   "flex items-center gap-1.5 px-2.5 py-1 rounded-xl transition-all cursor-pointer border",
                   isCurr
-                    ? "bg-slate-100 dark:bg-slate-800 border-slate-400 dark:border-slate-600 shadow-2xs font-extrabold ring-1 ring-slate-400"
+                    ? "bg-slate-100 dark:bg-[#0e161e] border-slate-400 dark:border-slate-600 shadow-2xs font-extrabold ring-1 ring-slate-400"
                     : "border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60 opacity-80 hover:opacity-100"
                 )}
               >
@@ -394,7 +394,7 @@ export function SetupProfileLevelSelector({
                   </div>
                 </div>
                 <span
-                  className="px-2.5 py-1 rounded-full text-[10px] font-black border shadow-2xs whitespace-nowrap bg-white/90 dark:bg-slate-900/90"
+                  className="px-2.5 py-1 rounded-full text-[10px] font-black border shadow-2xs whitespace-nowrap bg-white/90 dark:bg-[#151f28]/90"
                   style={{
                     borderColor: activeLevelConfig.hex,
                     color: activeLevelConfig.darkHex,
@@ -406,7 +406,7 @@ export function SetupProfileLevelSelector({
               </div>
 
               {/* Tóm tắt năng lực */}
-              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-medium bg-white/70 dark:bg-slate-900/70 p-3 rounded-2xl border border-white/60 dark:border-slate-800">
+              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-medium bg-white/70 dark:bg-[#151f28]/70 p-3 rounded-2xl border border-white/60 dark:border-slate-800">
                 "{currentDetail.summary}"
               </p>
 
@@ -423,7 +423,7 @@ export function SetupProfileLevelSelector({
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 sm:gap-2.5 text-xs">
-                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
+                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-[#151f28]/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
                     <div className="flex items-center gap-1.5 text-slate-500">
                       <Clock className="w-3.5 h-3.5 text-[#2E90D9] shrink-0" />
                       <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
@@ -435,7 +435,7 @@ export function SetupProfileLevelSelector({
                     </strong>
                   </div>
 
-                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
+                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-[#151f28]/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
                     <div className="flex items-center gap-1.5 text-slate-500">
                       <BookOpen className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
                       <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
@@ -447,7 +447,7 @@ export function SetupProfileLevelSelector({
                     </strong>
                   </div>
 
-                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
+                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-[#151f28]/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
                     <div className="flex items-center gap-1.5 text-slate-500">
                       <Mic2 className="w-3.5 h-3.5 text-[#F4A261] shrink-0" />
                       <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
@@ -462,7 +462,7 @@ export function SetupProfileLevelSelector({
               </div>
 
               {/* Đối tượng phù hợp */}
-              <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 flex items-start gap-2">
+              <div className="p-2.5 rounded-xl bg-white/80 dark:bg-[#151f28]/80 border border-slate-200/60 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 flex items-start gap-2">
                 <Users className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
                 <span>
                   <strong className="text-slate-800 dark:text-slate-100 font-bold">Phù hợp: </strong>

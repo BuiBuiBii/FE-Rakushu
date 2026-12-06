@@ -159,7 +159,7 @@ export function KnowledgeAnalyticsSection({
 
             {/* 1. Ba ô tóm tắt quy mô */}
             <div className="grid grid-cols-3 gap-2.5 text-center">
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Tổng số bộ sưu tập</span>
                 <span className="text-xl font-black font-mono text-purple-600 dark:text-purple-400 block my-0.5">
                   {analytics.totalCollections}
@@ -169,7 +169,7 @@ export function KnowledgeAnalyticsSection({
                 </span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Mục từ điển hoạt động</span>
                 <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5">
                   {analytics.activeUnitsCount}
@@ -179,7 +179,7 @@ export function KnowledgeAnalyticsSection({
                 </span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ duyệt / Độ tin cậy thấp</span>
                 <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
                   {analytics.pendingUnitsCount}
@@ -191,7 +191,7 @@ export function KnowledgeAnalyticsSection({
             </div>
 
             {/* 2. BIỂU ĐỒ CỘT PHÂN BỔ ĐỦ 6 LOẠI BỘ SƯU TẬP (GỒM PROPERNOUN) */}
-            <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
+            <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
@@ -208,7 +208,7 @@ export function KnowledgeAnalyticsSection({
                 {!isMounted ? (
                   <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
                 ) : analytics.totalCollections === 0 ? (
-                  <div className="h-full w-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 px-4">
+                  <div className="h-full w-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0e161e]/30 px-4">
                     <Inbox className="w-7 h-7 text-slate-300 dark:text-slate-600 mb-2" />
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       Chưa có bộ sưu tập tri thức nào
@@ -332,7 +332,7 @@ export function KnowledgeAnalyticsSection({
                   return (
                     <div
                       key={col.id}
-                      className="rounded-xl border p-2.5 transition-all text-xs flex flex-col justify-between gap-1.5 bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70"
+                      className="rounded-xl border p-2.5 transition-all text-xs flex flex-col justify-between gap-1.5 bg-slate-50/60 dark:bg-[#0e161e]/40 border-slate-200/70 dark:border-slate-800/70"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">

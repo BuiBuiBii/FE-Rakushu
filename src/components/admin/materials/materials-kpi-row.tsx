@@ -30,7 +30,7 @@ export function MaterialsKpiRow({
         {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-[#7da78c]/30 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between animate-pulse min-h-[92px]"
+            className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-[#84b393]/60 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between animate-pulse min-h-[92px]"
           >
             <div className="flex items-center justify-between">
               <div className="w-24 h-3.5 bg-slate-200 dark:bg-slate-800 rounded" />
@@ -66,12 +66,12 @@ export function MaterialsKpiRow({
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       {/* Thẻ 1: Tổng số bài học (Màu rêu gốc chuẩn tương phản cao) */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-[#7da78c]/35 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 transition-all">
+      <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-[#84b393]/60 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between hover:border-[#5B8267]/50 dark:hover:border-[#9ee0af]/90 transition-all">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             Tổng số bài học
           </span>
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#5B8267]/12 dark:bg-[#6fb082]/25 text-[#3d654a] dark:text-[#a8e6b8] border border-transparent dark:border-[#8fd1a0]/60 flex items-center justify-center shrink-0">
             <Film className="w-4 h-4" />
           </div>
         </div>
@@ -81,7 +81,7 @@ export function MaterialsKpiRow({
             <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight font-sans">
               {totalVideoCount.toLocaleString("vi-VN")}
             </span>
-            <span className="text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0]">
+            <span className="text-xs font-bold text-[#3d654a] dark:text-[#9ee0af]">
               video
             </span>
           </div>
@@ -93,12 +93,12 @@ export function MaterialsKpiRow({
       </div>
 
       {/* Thẻ 2: Bài mới cập nhật (Tăng trưởng kho học liệu) */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-[#7da78c]/35 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 transition-all">
+      <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-[#84b393]/60 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between hover:border-[#5B8267]/50 dark:hover:border-[#9ee0af]/90 transition-all">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             Bài mới cập nhật
           </span>
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#5B8267]/12 dark:bg-[#6fb082]/25 text-[#3d654a] dark:text-[#a8e6b8] border border-transparent dark:border-[#8fd1a0]/60 flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
         </div>
@@ -108,7 +108,7 @@ export function MaterialsKpiRow({
             <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight font-sans">
               +{recentAddedCount.toLocaleString("vi-VN")}
             </span>
-            <span className="text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0]">
+            <span className="text-xs font-bold text-[#3d654a] dark:text-[#9ee0af]">
               bài mới
             </span>
           </div>
@@ -120,12 +120,12 @@ export function MaterialsKpiRow({
       </div>
 
       {/* Thẻ 3: Dung lượng máy chủ Cloud */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-[#7da78c]/35 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 transition-all">
+      <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-[#84b393]/60 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between hover:border-[#5B8267]/50 dark:hover:border-[#9ee0af]/90 transition-all">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             Dung lượng máy chủ
           </span>
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#5B8267]/12 dark:bg-[#6fb082]/25 text-[#3d654a] dark:text-[#a8e6b8] border border-transparent dark:border-[#8fd1a0]/60 flex items-center justify-center shrink-0">
             <HardDrive className="w-4 h-4" />
           </div>
         </div>
@@ -144,12 +144,12 @@ export function MaterialsKpiRow({
       </div>
 
       {/* Thẻ 4: Tốc độ AI tạo phụ đề */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-[#7da78c]/35 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between hover:border-[#5B8267]/50 dark:hover:border-[#7da78c]/60 transition-all">
+      <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-[#84b393]/60 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between hover:border-[#5B8267]/50 dark:hover:border-[#9ee0af]/90 transition-all">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             Tốc độ AI tạo phụ đề
           </span>
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#5B8267]/12 dark:bg-[#6fb082]/25 text-[#3d654a] dark:text-[#a8e6b8] border border-transparent dark:border-[#8fd1a0]/60 flex items-center justify-center shrink-0">
             <Workflow className="w-4 h-4" />
           </div>
         </div>
@@ -161,7 +161,7 @@ export function MaterialsKpiRow({
                 <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight font-sans">
                   ~{aiAvgProcessingSeconds}s
                 </span>
-                <span className="text-xs font-semibold text-[#3d654a] dark:text-[#b5dec0]">
+                <span className="text-xs font-bold text-[#3d654a] dark:text-[#9ee0af]">
                   / mỗi bài
                 </span>
               </>

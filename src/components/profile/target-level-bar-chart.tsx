@@ -135,7 +135,7 @@ const BASE_MILESTONES = [
 
 export const TargetLevelBarChartSkeleton: React.FC = () => {
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm space-y-6 animate-pulse">
+    <div className="bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm space-y-6 animate-pulse">
       {/* 1. Header Section Skeleton */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-2">
@@ -265,7 +265,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
   const selectedLevelConfig = LEVEL_COLORS[selectedData.level];
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md space-y-6">
+    <div className="bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md space-y-6">
       {/* 1. Header Section: Tiêu đề + Trình độ hiện tại + Bảng CEFR */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1">
@@ -495,7 +495,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
         </div>
 
         {/* 3. Detail Milestone Card (Right side of bar chart) */}
-        <div className="lg:col-span-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 space-y-4">
+        <div className="lg:col-span-4 bg-slate-50 dark:bg-[#0e161e]/60 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700">
             <div className="flex items-center gap-2">
               <span
@@ -544,7 +544,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
           {/* Detailed Progress Comparison: Đã tích lũy vs Yêu cầu */}
           <div className="space-y-2.5 pt-1">
             {/* 1. Giờ học */}
-            <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
+            <div className="bg-white dark:bg-[#0e161e]/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="text-slate-500 font-medium flex items-center gap-1">
                   <Clock className="w-3 h-3 text-[#5B8267]" />
@@ -565,7 +565,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
             </div>
 
             {/* 2. Từ vựng */}
-            <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
+            <div className="bg-white dark:bg-[#0e161e]/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="text-slate-500 font-medium flex items-center gap-1">
                   <BookOpen className="w-3 h-3 text-[#2E90D9]" />
@@ -586,7 +586,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
             </div>
 
             {/* 3. Số lần shadowing với các learner khác */}
-            <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
+            <div className="bg-white dark:bg-[#0e161e]/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="text-slate-500 font-medium flex items-center gap-1">
                   <Users className="w-3 h-3 text-[#E8A33D]" />

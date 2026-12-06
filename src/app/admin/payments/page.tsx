@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import {
   Receipt,
@@ -34,6 +34,13 @@ import {
 } from "@/types/payment";
 import { paymentApi } from "@/api/payment.api";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
+import {
+  PaymentsReconcileFilter,
+  PaymentsFilterState,
+  DEFAULT_PAYMENTS_FILTER,
+  hasActiveReconcileFilter,
+  formatPaymentsFilterSummary,
+} from "@/components/admin/payments/payments-reconcile-filter";
 import { showTopToast } from "@/lib/toast-helper";
 
 export default function AdminPaymentsPage() {
@@ -53,6 +60,19 @@ export default function AdminPaymentsPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"date_desc" | "date_asc" | "amount_desc">("date_desc");
   const [isSortOpen, setIsSortOpen] = useState<boolean>(false);
+  const [reconcileFilter, setReconcileFilter] = useState<PaymentsFilterState>(
+    DEFAULT_PAYMENTS_FILTER
+  );
+  const [allReconcilePayments, setAllReconcilePayments] = useState<AdminPaymentItem[]>([]);
+
+  const isReconcileMode = useMemo(
+    () => hasActiveReconcileFilter(reconcileFilter),
+    [reconcileFilter]
+  );
+  const reconcileSummary = useMemo(
+    () => formatPaymentsFilterSummary(reconcileFilter),
+    [reconcileFilter]
+  );
 
   // Detail Modal State
   const [selectedPayment, setSelectedPayment] = useState<AdminPaymentItem | null>(null);
@@ -107,6 +127,7 @@ export default function AdminPaymentsPage() {
     // Hệ thống hiện tại không có danh sách pending cho thanh toán -> trả về danh sách rỗng (null / empty)
     if (statusFilter === "pending") {
       setPayments([]);
+      setAllReconcilePayments([]);
       setPageNumber(1);
       setTotalPages(1);
       setTotalCount(0);
@@ -117,23 +138,48 @@ export default function AdminPaymentsPage() {
     }
 
     try {
-      const res = await paymentApi.getAllPayments({
-        pageNumber,
-        pageSize,
-        status: statusFilter !== "all" ? statusFilter : undefined,
-        search: searchQuery.trim() || undefined,
-      });
+      if (isReconcileMode) {
+        // Khi bật bộ lọc đối soát: tải toàn bộ các trang (pageSize=100) để lọc chính xác và cộng tổng doanh thu
+        const collected: AdminPaymentItem[] = [];
+        let currentPage = 1;
+        let maxPages = 1;
+        const SAFETY_PAGE_CAP = 20;
 
-      const items = res?.items || [];
-      setPayments(items);
-      setPageNumber(res?.pageNumber || 1);
-      setTotalPages(res?.totalPages || 1);
-      setTotalCount(res?.totalCount || items.length);
-      setHasPreviousPage(Boolean(res?.hasPreviousPage));
-      setHasNextPage(Boolean(res?.hasNextPage));
+        do {
+          const res = await paymentApi.getAllPayments({
+            pageNumber: currentPage,
+            pageSize: 100,
+            status: statusFilter !== "all" ? statusFilter : undefined,
+            search: searchQuery.trim() || undefined,
+          });
+          const batch = res?.items || [];
+          collected.push(...batch);
+          maxPages = Math.min(res?.totalPages || 1, SAFETY_PAGE_CAP);
+          if (!res?.hasNextPage || batch.length === 0) break;
+          currentPage += 1;
+        } while (currentPage <= maxPages);
+
+        setAllReconcilePayments(collected);
+      } else {
+        const res = await paymentApi.getAllPayments({
+          pageNumber,
+          pageSize,
+          status: statusFilter !== "all" ? statusFilter : undefined,
+          search: searchQuery.trim() || undefined,
+        });
+
+        const items = res?.items || [];
+        setPayments(items);
+        setPageNumber(res?.pageNumber || 1);
+        setTotalPages(res?.totalPages || 1);
+        setTotalCount(res?.totalCount || items.length);
+        setHasPreviousPage(Boolean(res?.hasPreviousPage));
+        setHasNextPage(Boolean(res?.hasNextPage));
+      }
     } catch (err: any) {
       if (err?.response?.status === 400 || err?.response?.status === 404) {
         setPayments([]);
+        setAllReconcilePayments([]);
         setPageNumber(1);
         setTotalPages(1);
         setTotalCount(0);
@@ -146,7 +192,7 @@ export default function AdminPaymentsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [pageNumber, pageSize, statusFilter, searchQuery]);
+  }, [pageNumber, pageSize, statusFilter, searchQuery, isReconcileMode]);
 
   useEffect(() => {
     fetchPayments();
@@ -200,40 +246,131 @@ export default function AdminPaymentsPage() {
     );
   };
 
-  // Sort
-  const sortedPayments = [...payments].sort((a, b) => {
-    if (sortBy === "amount_desc") {
-      return b.amount - a.amount;
-    }
-    const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-    const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-    if (sortBy === "date_asc") {
-      return timeA - timeB;
-    }
-    return timeB - timeA;
-  });
+  // Available plans for filter dropdown
+  const availablePlans = useMemo(() => {
+    const source = isReconcileMode ? allReconcilePayments : payments;
+    const map = new Map<string, string>();
+    source.forEach((p) => {
+      const code = p.plan?.code || p.plan?.name;
+      if (code && !map.has(code)) {
+        map.set(code, p.plan?.name ? `${p.plan.name}${p.plan?.code ? ` (${p.plan.code})` : ""}` : code);
+      }
+    });
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
+  }, [isReconcileMode, allReconcilePayments, payments]);
 
-  // Calculate local quick KPIs
-  const totalRevenue = payments
+  // Filter & Sort (reconcile mode filters across all fetched orders)
+  const reconciledFilteredPayments = useMemo(() => {
+    const source = isReconcileMode ? allReconcilePayments : payments;
+
+    const minAmt = reconcileFilter.minAmount.trim() !== "" ? Number(reconcileFilter.minAmount) : null;
+    const maxAmt = reconcileFilter.maxAmount.trim() !== "" ? Number(reconcileFilter.maxAmount) : null;
+    const fromTime =
+      reconcileFilter.timeMode === "range" && reconcileFilter.fromDate
+        ? new Date(`${reconcileFilter.fromDate}T00:00:00`).getTime()
+        : null;
+    const toTime =
+      reconcileFilter.timeMode === "range" && reconcileFilter.toDate
+        ? new Date(`${reconcileFilter.toDate}T23:59:59.999`).getTime()
+        : null;
+
+    const filtered = isReconcileMode
+      ? source.filter((p) => {
+          const created = p.createdAt ? new Date(p.createdAt) : null;
+          const createdTime = created && !Number.isNaN(created.getTime()) ? created.getTime() : null;
+
+          if (reconcileFilter.timeMode === "period") {
+            if (reconcileFilter.selectedYear !== null) {
+              if (!created || created.getFullYear() !== reconcileFilter.selectedYear) {
+                return false;
+              }
+            }
+            if (reconcileFilter.selectedMonths.length > 0) {
+              if (!created || !reconcileFilter.selectedMonths.includes(created.getMonth() + 1)) {
+                return false;
+              }
+            }
+          } else {
+            if (fromTime !== null && (createdTime === null || createdTime < fromTime)) {
+              return false;
+            }
+            if (toTime !== null && (createdTime === null || createdTime > toTime)) {
+              return false;
+            }
+          }
+
+          if (reconcileFilter.planCode !== "all") {
+            const code = p.plan?.code || p.plan?.name || "";
+            if (code !== reconcileFilter.planCode) return false;
+          }
+
+          if (reconcileFilter.billingCycle !== "all") {
+            const cycle = (p.plan?.billingCycle || "").toLowerCase();
+            if (cycle !== reconcileFilter.billingCycle) return false;
+          }
+
+          if (minAmt !== null && !Number.isNaN(minAmt) && (p.amount || 0) < minAmt) {
+            return false;
+          }
+          if (maxAmt !== null && !Number.isNaN(maxAmt) && (p.amount || 0) > maxAmt) {
+            return false;
+          }
+
+          return true;
+        })
+      : source;
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "amount_desc") {
+        return b.amount - a.amount;
+      }
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (sortBy === "date_asc") {
+        return timeA - timeB;
+      }
+      return timeB - timeA;
+    });
+  }, [isReconcileMode, allReconcilePayments, payments, reconcileFilter, sortBy]);
+
+  const displayTotalCount = isReconcileMode ? reconciledFilteredPayments.length : totalCount;
+  const displayTotalPages = isReconcileMode
+    ? Math.max(1, Math.ceil(reconciledFilteredPayments.length / pageSize))
+    : totalPages || 1;
+  const safePageNumber = Math.min(pageNumber, displayTotalPages);
+  const displayHasPrev = isReconcileMode ? safePageNumber > 1 : hasPreviousPage;
+  const displayHasNext = isReconcileMode ? safePageNumber < displayTotalPages : hasNextPage;
+
+  const sortedPayments = useMemo(() => {
+    if (!isReconcileMode) return reconciledFilteredPayments;
+    const start = (safePageNumber - 1) * pageSize;
+    return reconciledFilteredPayments.slice(start, start + pageSize);
+  }, [isReconcileMode, reconciledFilteredPayments, safePageNumber, pageSize]);
+
+  // Calculate KPIs (across all matched orders in reconcile mode, or current page in default mode)
+  const kpiSource = isReconcileMode ? reconciledFilteredPayments : payments;
+
+  const totalRevenue = kpiSource
     .filter((i) => {
       const s = (i.status || "").toLowerCase();
       return s === "completed" || s === "success" || s === "paid";
     })
     .reduce((sum, i) => sum + (i.amount || 0), 0);
 
-  const completedCount = payments.filter((i) => {
+  const completedCount = kpiSource.filter((i) => {
     const s = (i.status || "").toLowerCase();
     return s === "completed" || s === "success" || s === "paid";
   }).length;
 
-  const pendingCount = payments.filter((i) => {
+  const pendingCount = kpiSource.filter((i) => {
     const s = (i.status || "").toLowerCase();
     return s === "pending" || s === "processing";
   }).length;
 
   // Export CSV
   const handleExportCsv = () => {
-    if (payments.length === 0) {
+    const exportList = isReconcileMode ? reconciledFilteredPayments : payments;
+    if (exportList.length === 0) {
       showTopToast("Không có dữ liệu đơn hàng để xuất CSV.", "warning");
       return;
     }
@@ -248,7 +385,7 @@ export default function AdminPaymentsPage() {
       "Trạng thái",
       "Thời gian tạo",
     ];
-    const rows = payments.map((p) => [
+    const rows = exportList.map((p) => [
       `"${p.id}"`,
       `"${p.plan?.name || p.plan?.code || ""}"`,
       `"${p.user?.fullName || ""}"`,
@@ -281,6 +418,15 @@ export default function AdminPaymentsPage() {
         items={[{ label: "Lịch sử thanh toán" }]}
         rightSlot={
           <>
+            <PaymentsReconcileFilter
+              value={reconcileFilter}
+              onChange={(next) => {
+                setReconcileFilter(next);
+                setPageNumber(1);
+              }}
+              availablePlans={availablePlans}
+            />
+
             <button
               type="button"
               onClick={fetchPayments}
@@ -308,7 +454,9 @@ export default function AdminPaymentsPage() {
         {/* KPI 1: Total Revenue */}
         <div className="rounded-3xl bg-gradient-to-br from-[#5B8267] via-[#4d7258] to-[#3a5843] p-5 text-white shadow-lg shadow-[#5B8267]/20 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-white/80">Doanh thu trang này</span>
+            <span className="text-xs font-medium text-white/80">
+              {isReconcileMode ? "Tổng doanh thu đối soát" : "Doanh thu trang này"}
+            </span>
             <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
               <TrendingUp className="w-4 h-4 text-white" />
             </div>
@@ -321,26 +469,32 @@ export default function AdminPaymentsPage() {
               }).format(totalRevenue)}
             </div>
           </div>
-          <div className="text-[11px] text-white/70">
-            Từ các đơn đã thanh toán thành công
+          <div className="text-[11px] text-white/80 truncate" title={isReconcileMode ? `Kỳ đối soát: ${reconcileSummary}` : undefined}>
+            {isReconcileMode
+              ? `Kỳ đối soát: ${reconcileSummary}`
+              : "Từ các đơn đã thanh toán thành công"}
           </div>
         </div>
 
         {/* KPI 2: Total Orders */}
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Tổng số đơn hàng</span>
+            <span className="text-xs font-medium text-slate-500">
+              {isReconcileMode ? "Đơn khớp bộ lọc" : "Tổng số đơn hàng"}
+            </span>
             <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center">
               <Receipt className="w-4 h-4" />
             </div>
           </div>
           <div className="my-3">
             <div className="text-2xl font-black text-slate-900 dark:text-white">
-              {totalCount.toLocaleString("vi-VN")}
+              {displayTotalCount.toLocaleString("vi-VN")}
             </div>
           </div>
           <div className="text-[11px] text-slate-400">
-            Toàn bộ phiên thanh toán hệ thống
+            {isReconcileMode
+              ? "Tổng giao dịch trong kỳ đã chọn"
+              : "Toàn bộ phiên thanh toán hệ thống"}
           </div>
         </div>
 
@@ -417,7 +571,10 @@ export default function AdminPaymentsPage() {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPageNumber(1);
+                }}
                 placeholder="Tìm mã đơn, gói, học viên..."
                 className="w-full pl-9 pr-4 py-2 text-xs rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
               />
@@ -656,15 +813,15 @@ export default function AdminPaymentsPage() {
         {/* Pagination Footer */}
         <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
           <div>
-            Trang <span className="font-semibold text-slate-800 dark:text-slate-200">{pageNumber}</span> /{" "}
-            <span className="font-semibold text-slate-800 dark:text-slate-200">{totalPages || 1}</span> (Tổng cộng{" "}
-            <span className="font-semibold text-slate-800 dark:text-slate-200">{totalCount}</span> giao dịch)
+            Trang <span className="font-semibold text-slate-800 dark:text-slate-200">{safePageNumber}</span> /{" "}
+            <span className="font-semibold text-slate-800 dark:text-slate-200">{displayTotalPages}</span> (Tổng cộng{" "}
+            <span className="font-semibold text-slate-800 dark:text-slate-200">{displayTotalCount}</span> giao dịch)
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-auto">
             <button
               type="button"
-              disabled={!hasPreviousPage || pageNumber <= 1 || isLoading}
+              disabled={!displayHasPrev || safePageNumber <= 1 || isLoading}
               onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed font-medium"
             >
@@ -673,7 +830,7 @@ export default function AdminPaymentsPage() {
             </button>
             <button
               type="button"
-              disabled={!hasNextPage || pageNumber >= totalPages || isLoading}
+              disabled={!displayHasNext || safePageNumber >= displayTotalPages || isLoading}
               onClick={() => setPageNumber((p) => p + 1)}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed font-medium"
             >

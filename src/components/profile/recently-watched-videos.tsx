@@ -32,7 +32,7 @@ export const RecentlyWatchedVideosSkeleton: React.FC = () => {
         {[1, 2, 3].map((i) => (
           <div
             key={i}
-            className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121924] p-4 sm:p-5 flex flex-col lg:flex-row gap-5"
+            className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] p-4 sm:p-5 flex flex-col lg:flex-row gap-5"
           >
             <div className="w-full lg:w-72 aspect-video rounded-2xl bg-slate-200 dark:bg-slate-800 shrink-0" />
             <div className="flex-1 space-y-3 py-1">
@@ -92,7 +92,7 @@ export const RecentlyWatchedVideos: React.FC<RecentlyWatchedVideosProps> = ({
 
       {/* 2. Real Horizontal Watch History List */}
       {visibleVideos.length === 0 ? (
-        <div className="p-10 rounded-3xl bg-white dark:bg-[#121924] border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-3">
+        <div className="p-10 rounded-3xl bg-white dark:bg-[#151f28] border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-3">
           <History className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
           <div className="space-y-1">
             <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">

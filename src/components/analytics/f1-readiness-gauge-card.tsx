@@ -92,7 +92,7 @@ export function F1ReadinessGaugeCard({
 
           {/* Breakdown Stats */}
           <div className="sm:col-span-7 space-y-2.5 text-xs">
-            <div className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 space-y-1">
+            <div className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800 space-y-1">
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[11px]">
                 <span>Trình độ mục tiêu:</span>
                 <span className="font-bold text-slate-700 dark:text-slate-200">

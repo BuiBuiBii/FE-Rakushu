@@ -133,7 +133,7 @@ export function MaterialsVideoTable({
     selectedStatus !== "ALL";
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-sm">
+    <div className="bg-white dark:bg-[#151f28] border border-slate-100 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-sm">
       {/* Title & Stats Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div>
@@ -244,7 +244,7 @@ export function MaterialsVideoTable({
       <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+            <tr className="bg-slate-50/70 dark:bg-[#0e161e]/60 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
               <th className="py-3 px-3.5 w-24">Ảnh bài học</th>
               <th className="py-3 px-4 min-w-[200px]">Tên bài giảng & Tuyển tập</th>
               <th className="py-3 px-3.5 w-32">Chủ đề</th>

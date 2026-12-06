@@ -124,7 +124,7 @@ export function ReportAnalyticsSection({
               </div>
               <div className="flex items-center gap-2">
                 {analytics.dismissedCount > 0 && (
-                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 px-2 py-0.5 rounded-full">
+                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800 px-2 py-0.5 rounded-full">
                     Bỏ qua: {analytics.dismissedCount}
                   </span>
                 )}
@@ -136,7 +136,7 @@ export function ReportAnalyticsSection({
 
             {/* 1. Bốn chỉ số trạng thái & SLA */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã giải quyết</span>
                 <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5">
                   {analytics.resolvedCount}
@@ -146,7 +146,7 @@ export function ReportAnalyticsSection({
                 </span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đang xử lý</span>
                 <span className="text-xl font-black font-mono text-sky-600 dark:text-sky-400 block my-0.5">
                   {analytics.inReviewCount}
@@ -154,7 +154,7 @@ export function ReportAnalyticsSection({
                 <span className="text-[11px] text-slate-400">đang xem</span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ tiếp nhận</span>
                 <span className="text-xl font-black font-mono text-rose-600 dark:text-rose-400 block my-0.5">
                   {analytics.pendingCount}
@@ -164,7 +164,7 @@ export function ReportAnalyticsSection({
                 </span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium truncate" title="Thời gian xử lý trung bình">
                   Thời gian xử lý
                 </span>
@@ -178,7 +178,7 @@ export function ReportAnalyticsSection({
             </div>
 
             {/* 2. BIỂU ĐỒ XU HƯỚNG TIẾP NHẬN & XỬ LÝ THEO NGÀY */}
-            <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
+            <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
@@ -355,7 +355,7 @@ export function ReportAnalyticsSection({
                           ? "bg-rose-50/20 dark:bg-rose-950/15 border-rose-200/70 dark:border-rose-900/40"
                           : isInReview
                           ? "bg-sky-50/20 dark:bg-sky-950/15 border-sky-200/70 dark:border-sky-900/40"
-                          : "bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70"
+                          : "bg-slate-50/60 dark:bg-[#0e161e]/40 border-slate-200/70 dark:border-slate-800/70"
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">

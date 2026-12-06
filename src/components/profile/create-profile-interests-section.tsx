@@ -582,7 +582,7 @@ export function CreateProfileInterestsSection({
   }, [displayCategories, selectedInterests]);
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md animate-in fade-in slide-in-from-bottom-3 duration-500 space-y-6">
+    <div className="bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md animate-in fade-in slide-in-from-bottom-3 duration-500 space-y-6">
       {/* 1. Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
@@ -590,7 +590,7 @@ export function CreateProfileInterestsSection({
             <h3 className="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white uppercase">
               2. Sở thích nội dung học tập
             </h3>
-            <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-[#0e161e] font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
               Đã chọn {selectedCount} thể loại
             </span>
           </div>
@@ -629,7 +629,7 @@ export function CreateProfileInterestsSection({
                 "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 group select-none active:scale-98",
                 isSelected
                   ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/20 ring-2 ring-[#5B8267]/30 shadow-xs"
-                  : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
+                  : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-[#0e161e]/40 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
               )}
             >
               <div className="min-w-0">
@@ -653,7 +653,7 @@ export function CreateProfileInterestsSection({
                     "w-5 h-5 rounded-full flex items-center justify-center transition-all",
                     isSelected
                       ? "bg-[#5B8267] text-white shadow-2xs"
-                      : "border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                      : "border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-[#151f28]"
                   )}
                 >
                   {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}

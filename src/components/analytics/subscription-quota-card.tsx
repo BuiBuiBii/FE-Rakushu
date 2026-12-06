@@ -101,7 +101,7 @@ export function SubscriptionQuotaCard({ subscription }: SubscriptionQuotaCardPro
       </div>
 
       {/* Active Plan Summary Strip - Thu gọn tinh tế */}
-      <div className="rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5 shrink-0">
+      <div className="rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-baseline gap-1.5 min-w-0">
             <span className="text-base font-extrabold text-[#2D3436] dark:text-white truncate">
@@ -168,7 +168,7 @@ export function SubscriptionQuotaCard({ subscription }: SubscriptionQuotaCardPro
           return (
             <div
               key={usage.id}
-              className="p-2.5 sm:p-3 rounded-xl bg-slate-50/70 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800/80 space-y-1.5"
+              className="p-2.5 sm:p-3 rounded-xl bg-slate-50/70 dark:bg-[#0e161e]/50 border border-slate-100 dark:border-slate-800/80 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">

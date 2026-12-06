@@ -199,7 +199,7 @@ export function CoverageVocabularyTable({
                 onPageChange(1);
               }}
               placeholder="Tìm Kanji, Kana hoặc tiếng Việt..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-[#5B8267] transition-all"
+              className="w-full pl-9 pr-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-[#5B8267] transition-all"
             />
           </div>
 
@@ -211,7 +211,7 @@ export function CoverageVocabularyTable({
               onPageChange(1);
             }}
             aria-label="Chọn cấp độ JLPT"
-            className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#5B8267] transition-all cursor-pointer font-medium"
+            className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#5B8267] transition-all cursor-pointer font-medium"
           >
             <option value="ALL">Tất cả cấp độ (N5 → N1)</option>
             <option value="N5">Cấp độ N5</option>
@@ -229,7 +229,7 @@ export function CoverageVocabularyTable({
               onPageChange(1);
             }}
             aria-label="Chọn loại kiến thức"
-            className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#5B8267] transition-all cursor-pointer font-medium"
+            className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#5B8267] transition-all cursor-pointer font-medium"
           >
             <option value="ALL">Tất cả loại kiến thức</option>
             <option value="Word">Từ vựng</option>
@@ -247,7 +247,7 @@ export function CoverageVocabularyTable({
               onPageChange(1);
             }}
             aria-label="Chọn trạng thái"
-            className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#5B8267] transition-all cursor-pointer font-medium"
+            className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#5B8267] transition-all cursor-pointer font-medium"
           >
             <option value="ALL">Tất cả đơn vị đã lưu</option>
             <option value="Mastered">Thành thạo (≥ 21 ngày)</option>
@@ -260,7 +260,7 @@ export function CoverageVocabularyTable({
       <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
         <table className="w-full border-collapse text-left table-fixed min-w-[800px]">
           <thead>
-            <tr className="bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            <tr className="bg-slate-50/80 dark:bg-[#0e161e]/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
               <th className="p-3 w-[5%] min-w-[44px] text-center">#</th>
               <th className="p-3 w-[22%] min-w-[160px]">Từ vựng / Cách đọc</th>
               <th className="p-3 w-[25%] min-w-[180px]">Nghĩa tiếng Việt</th>
@@ -366,7 +366,7 @@ export function CoverageVocabularyTable({
                             {item.jlptLevel}
                           </span>
                         )}
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/50 dark:border-slate-800">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-50 dark:bg-[#0e161e] text-slate-500 dark:text-slate-400 border border-slate-200/50 dark:border-slate-800">
                           {TYPE_NAMES[item.knowledgeType || ""] || item.knowledgeType || "Kiến thức"}
                         </span>
                       </div>

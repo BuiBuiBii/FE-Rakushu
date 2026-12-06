@@ -107,7 +107,7 @@ export function MaterialsPipelineMonitor({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-sm">
+    <div className="bg-white dark:bg-[#151f28] border border-slate-100 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-sm">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4 mb-5">
         <div>
@@ -120,7 +120,7 @@ export function MaterialsPipelineMonitor({
         </div>
 
         {/* Filter buttons */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800 self-start sm:self-auto shrink-0">
+        <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-[#0e161e] rounded-2xl border border-slate-200/60 dark:border-slate-800 self-start sm:self-auto shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -186,7 +186,7 @@ export function MaterialsPipelineMonitor({
       </div>
 
       {/* 5-STAGE PIPELINE ROADMAP BANNER */}
-      <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 mb-5">
+      <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/80 dark:border-slate-800 mb-5">
         {PIPELINE_STAGES.map((stg) => (
           <div
             key={stg.step}
@@ -209,7 +209,7 @@ export function MaterialsPipelineMonitor({
       <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+            <tr className="bg-slate-50/70 dark:bg-[#0e161e]/60 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
               <th className="py-3 px-4 min-w-[200px]">Tên bài học & ID</th>
               <th className="py-3 px-4 min-w-[220px]">Bước xử lý hiện tại</th>
               <th className="py-3 px-4 w-32 text-center">Thời gian xử lý</th>
@@ -443,7 +443,7 @@ function ErrorLogModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[85vh]">
+      <div className="w-full max-w-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[85vh]">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0">

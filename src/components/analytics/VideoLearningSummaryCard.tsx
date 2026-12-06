@@ -300,7 +300,7 @@ export function F1VideoActivityCard({
         </div>
 
         {/* 1. Video bài giảng đã học */}
-        <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+        <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
               Video bài giảng đã học
@@ -320,7 +320,7 @@ export function F1VideoActivityCard({
         </div>
 
         {/* 2. Từ mới đã lưu (7 ngày qua) */}
-        <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+        <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               Từ mới đã lưu (7 ngày qua)
@@ -368,7 +368,7 @@ export function F1VideoActivityCard({
         </div>
 
         {/* 3. Video cá nhân */}
-        <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 space-y-2">
+        <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-slate-700 dark:text-slate-200 text-xs">
               Video cá nhân
@@ -487,7 +487,7 @@ export function F1VideoTopicsCard({
         </div>
 
         {/* 1. Tổng từ vựng theo chủ đề */}
-        <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+        <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
           <div className="flex items-center justify-between">
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -517,7 +517,7 @@ export function F1VideoTopicsCard({
         {/* 2. 4 Thể loại Video dạng Nút Bấm Tương Tác (Tăng kích thước để fit khoảng trống) */}
         <div className="space-y-2">
           {topics.length === 0 && (
-            <div className="py-5 px-3 rounded-xl bg-slate-50/70 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="py-5 px-3 rounded-xl bg-slate-50/70 dark:bg-[#0e161e]/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
               Chưa có từ vựng nào theo chủ đề video.
             </div>
           )}
@@ -529,7 +529,7 @@ export function F1VideoTopicsCard({
                 onClick={() => handleTopicClick(item)}
                 className={cn(
                   "w-full min-h-[44px] sm:min-h-[46px] px-3.5 py-2.5 rounded-xl border text-left",
-                  "bg-slate-50/70 dark:bg-slate-900/50",
+                  "bg-slate-50/70 dark:bg-[#0e161e]/50",
                   "border-slate-200/60 dark:border-slate-800",
                   "hover:border-[#5B8267] dark:hover:border-[#7da78c]",
                   "hover:bg-[#5B8267]/5 dark:hover:bg-[#5B8267]/20",
@@ -628,7 +628,7 @@ export function F1TopHarvestVideosCard({
           {/* Top 4 Video Cards */}
           <div className="space-y-2">
             {topVideos.length === 0 && (
-              <div className="py-8 px-4 rounded-xl bg-slate-50/70 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+              <div className="py-8 px-4 rounded-xl bg-slate-50/70 dark:bg-[#0e161e]/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
                 Chưa có video nào thu hoạch từ vựng. Hãy xem video và lưu từ vào sổ tay SRS!
               </div>
             )}
@@ -638,7 +638,7 @@ export function F1TopHarvestVideosCard({
                   key={video.id}
                   className={cn(
                     "group p-2.5 sm:p-3 rounded-xl border",
-                    "bg-slate-50/80 dark:bg-slate-900/50",
+                    "bg-slate-50/80 dark:bg-[#0e161e]/50",
                     "border-slate-200/70 dark:border-slate-800",
                     "hover:border-indigo-300 dark:hover:border-indigo-600/50",
                     "hover:bg-indigo-50/30 dark:hover:bg-slate-800/60",

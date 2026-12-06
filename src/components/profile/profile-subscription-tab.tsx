@@ -686,7 +686,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
       {isLoading ? (
         /* Loading Skeleton */
         <div className="space-y-6 animate-pulse">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs">
+          <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs">
             <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6">
               <div className="space-y-2">
                 <div className="h-3.5 w-20 bg-slate-200 dark:bg-slate-800 rounded" />
@@ -703,11 +703,11 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs space-y-4">
+          <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs space-y-4">
             <div className="h-5 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
             <div className="space-y-3">
               {[1, 2, 3].map((k) => (
-                <div key={k} className="h-10 w-full bg-slate-100 dark:bg-slate-800/60 rounded-xl" />
+                <div key={k} className="h-10 w-full bg-slate-100 dark:bg-[#0e161e]/60 rounded-xl" />
               ))}
             </div>
           </div>
@@ -717,7 +717,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
           {activeSubscription ? (
             <>
               {/* 2. CARD 1: Gói hiện tại - Gộp chung 1 dòng: Gói (trái) - Giá (giữa) - Hạn sử dụng (phải) */}
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs">
+              <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs">
                 <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6">
                   {/* Cột 1 (Trái): Tên gói + Trạng thái */}
                   <div>
@@ -784,7 +784,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
           </div>
 
           {/* 3. CARD 2: Hạn mức AI & Tính năng */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs space-y-6">
+          <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs space-y-6">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-[#2D3436] dark:text-white">
@@ -904,7 +904,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                             className="fixed inset-0 z-40"
                             onClick={() => setIsOlderDaysDropdownOpen(false)}
                           />
-                          <div className="absolute left-0 mt-1.5 w-60 max-h-64 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 p-1.5 space-y-1">
+                          <div className="absolute left-0 mt-1.5 w-60 max-h-64 overflow-y-auto bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 p-1.5 space-y-1">
                             <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                               <span>Lịch sử các ngày trước</span>
                               <span>{olderDays.length} ngày</span>
@@ -966,7 +966,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
               <div className="space-y-6 divide-y divide-slate-100 dark:divide-slate-800">
                 {dayGroups.map((group, gIdx) => (
                   <div key={group.dateKey} className={cn("space-y-3", gIdx > 0 && "pt-6")}>
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-100 dark:border-slate-800 text-xs">
                       <div className="flex items-center gap-2">
                         <Calendar className="w-4 h-4 text-[#5B8267]" />
                         <span className="font-bold text-[#2D3436] dark:text-white">
@@ -1057,7 +1057,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             ) : currentDayGroup ? (
               /* Hiển thị một ngày được chọn cụ thể (Mặc định là Hôm nay) */
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#0e161e]/60 border border-slate-100 dark:border-slate-800 text-xs">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <Calendar className="w-4 h-4 text-[#5B8267]" />
                     <span className="font-bold text-[#2D3436] dark:text-white text-sm">
@@ -1157,7 +1157,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             </>
           ) : (
             /* Thông báo khi không có gói nào đang active (đã hủy) */
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <h3 className="text-base sm:text-lg font-bold text-[#2D3436] dark:text-white">
                   Hiện tại bạn không có gói học tập nào đang hoạt động
@@ -1177,7 +1177,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
           )}
 
           {/* 4. CARD 3: DANH SÁCH CÁC GÓI ĐÃ MUA & THÔNG TIN PAYMENT */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs space-y-5">
+          <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs space-y-5">
             {/* Card 3 Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div>
@@ -1248,7 +1248,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                     <Link
                       key={sub.id || index}
                       href={detailUrl}
-                      className="group block rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-800/60 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-md transition-all overflow-hidden cursor-pointer"
+                      className="group block rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#0e161e]/60 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-md transition-all overflow-hidden cursor-pointer"
                     >
                       <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                         {/* Cột 1: Thông tin gói & trạng thái */}
@@ -1285,7 +1285,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
                         {/* Cột 2: Tóm tắt thanh toán nhanh */}
                         <div className="flex items-center gap-4 text-xs">
-                          <div className="bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2 rounded-xl border border-slate-100 dark:border-slate-700/60 space-y-0.5 min-w-[130px]">
+                          <div className="bg-slate-50 dark:bg-[#0e161e]/80 px-3.5 py-2 rounded-xl border border-slate-100 dark:border-slate-700/60 space-y-0.5 min-w-[130px]">
                             <span className="text-[11px] text-slate-400 block">
                               Số tiền thanh toán
                             </span>
@@ -1316,7 +1316,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         </>
       ) : (
         /* Empty State: Chưa có gói đăng ký */
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-8 text-center space-y-4 shadow-xs">
+        <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-8 text-center space-y-4 shadow-xs">
           <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 mx-auto flex items-center justify-center border border-emerald-200/60 dark:border-emerald-800">
             <Sparkles className="w-7 h-7" />
           </div>
@@ -1347,7 +1347,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
       {/* 7. MODAL: XÁC NHẬN HỦY GÓI (PATCH /api/subscriptions/{id}/status) */}
       {showCancelModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />

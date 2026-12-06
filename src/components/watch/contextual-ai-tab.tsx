@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Sparkles,
   ArrowUp,
@@ -142,6 +143,10 @@ export function ContextualAiTab({
   onCaptureVideoFrame,
   onCaptureHdVideoFrame,
 }: ContextualAiTabProps) {
+  const searchParams = useSearchParams();
+  const isAssistantPreview =
+    process.env.NODE_ENV === "development" &&
+    searchParams.get("preview") === "assistant";
   const [messages, setMessages] = useState<AiUiMessage[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
@@ -487,9 +492,10 @@ export function ContextualAiTab({
   }, [activeLearningUnit?.expression, effectiveSub?.japanese]);
 
   const loadMessages = useCallback(async () => {
-    if (!videoId) {
+    if (!videoId || isAssistantPreview) {
       setMessages([]);
       setHasMoreHistory(false);
+      setHistoryError(null);
       return;
     }
 
@@ -512,7 +518,7 @@ export function ContextualAiTab({
     } finally {
       setIsLoadingHistory(false);
     }
-  }, [videoId]);
+  }, [videoId, isAssistantPreview]);
 
   useEffect(() => {
     loadMessages();
@@ -637,6 +643,32 @@ export function ContextualAiTab({
     const text = (textToSend ?? inputValue).trim();
     if (!text && !pendingImageFile) return;
     if (isAiResponding || isUploadingAttachment) return;
+
+    if (isAssistantPreview) {
+      if (!text) return;
+      const now = new Date();
+      const message = {
+        transcriptSegmentId: effectiveSub?.id || "",
+        createdAt: now.toISOString(),
+        status: "Completed",
+      };
+      setInputValue("");
+      shouldScrollToBottomRef.current = true;
+      setMessages((previous) => [
+        ...previous,
+        { ...message, id: `demo-user-${now.getTime()}`, role: "user", content: text },
+        {
+          ...message,
+          id: `demo-assistant-${now.getTime()}`,
+          role: "assistant",
+          content:
+            "Ví dụ: 「お預かりします」 dùng mẫu khiêm nhường 「お＋gốc động từ thể ます＋します」. " +
+            "「預かる」 nghĩa là nhận giữ. Nhân viên hạ mình khi nói về hành động của mình với khách. " +
+            "Trong tình huống này, có thể dịch là ‘Tôi xin nhận giữ giúp quý khách ạ.’",
+        },
+      ]);
+      return;
+    }
 
     if (!videoId || !UUID_REGEX.test(videoId)) {
       toast.error("Không xác định được video để gửi câu hỏi tới AI.");
@@ -904,6 +936,11 @@ export function ContextualAiTab({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-[#fcfcfc] dark:bg-[#111923]">
+      {isAssistantPreview && (
+        <p className="shrink-0 border-b border-[#5B8267]/25 bg-[#5B8267]/10 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+          Chế độ demo · Câu trả lời soạn sẵn
+        </p>
+      )}
       {/* ── Chat Messages Scroll Area ── */}
       <div
         ref={scrollContainerRef}
@@ -1488,7 +1525,7 @@ export function ContextualAiTab({
 
           <div className="flex items-center justify-between pt-1">
             <div className="flex items-center gap-2">
-              {onCaptureVideoFrame && (
+              {onCaptureVideoFrame && !isAssistantPreview && (
                 <button
                   type="button"
                   disabled={

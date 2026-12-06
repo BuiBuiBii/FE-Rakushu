@@ -154,7 +154,7 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
   return (
     <div className="w-full h-full">
       {/* Card: THÔNG TIN ĐĂNG NHẬP & BẢO MẬT */}
-      <div className="h-full bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-xs flex flex-col justify-between gap-5 transition-all">
+      <div className="h-full bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-xs flex flex-col justify-between gap-5 transition-all">
         <div className="space-y-5">
           {/* Header của bảng */}
           <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
@@ -175,7 +175,7 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">
                 Địa chỉ Email liên kết
               </label>
-              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e]/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
                 <span className="truncate">{profile.email || "minhhanh.nihon@rakushu.app"}</span>
                 <span className="text-[11px] font-bold text-[#5B8267] dark:text-[#b5dec0] shrink-0">
                   Email chính
@@ -189,7 +189,7 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
                 Mật khẩu tài khoản
               </label>
 
-              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e]/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="font-mono text-sm tracking-widest text-slate-700 dark:text-slate-300 select-none">
                     {currentPassword}
@@ -237,11 +237,11 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
       {/* Modal Popup: ĐỔI MẬT KHẨU TÀI KHOẢN (POST /api/auth/change-password) */}
       {showChangePasswordModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#151f28] border-2 border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200">
             {/* Header Modal */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shadow-xs">
+                <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/15 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center shadow-xs">
                   <KeyRound className="w-5 h-5" />
                 </div>
                 <div>
@@ -276,7 +276,7 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
 
               {/* Thông báo thành công */}
               {changePasswordSuccess && (
-                <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in">
+                <div className="p-3.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 text-[#3d654a] dark:text-[#b5dec0] text-xs font-semibold flex items-center gap-2.5 animate-in fade-in">
                   <ShieldCheck className="w-4 h-4 shrink-0" />
                   <span>Đổi mật khẩu thành công!</span>
                 </div>
@@ -294,7 +294,7 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
                     onChange={(e) => setCurrentPasswordInput(e.target.value)}
                     placeholder="Nhập mật khẩu đang sử dụng..."
                     disabled={isChangingPassword}
-                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-[#5B8267] bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#5B8267]/25 shadow-xs transition-all disabled:opacity-60"
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-[#5B8267] bg-white dark:bg-[#0e161e] text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#5B8267]/25 shadow-xs transition-all disabled:opacity-60"
                   />
                   <button
                     type="button"
@@ -319,7 +319,7 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
                     onChange={(e) => setNewPasswordInput(e.target.value)}
                     placeholder="Tối thiểu 6 ký tự..."
                     disabled={isChangingPassword}
-                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-[#5B8267] bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#5B8267]/25 shadow-xs transition-all disabled:opacity-60"
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-[#5B8267] bg-white dark:bg-[#0e161e] text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#5B8267]/25 shadow-xs transition-all disabled:opacity-60"
                   />
                   <button
                     type="button"
@@ -345,7 +345,7 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
                     placeholder="Nhập lại mật khẩu mới..."
                     disabled={isChangingPassword}
                     className={cn(
-                      "w-full px-3.5 py-2.5 pr-10 rounded-xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 shadow-xs transition-all disabled:opacity-60",
+                      "w-full px-3.5 py-2.5 pr-10 rounded-xl border bg-white dark:bg-[#0e161e] text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 shadow-xs transition-all disabled:opacity-60",
                       confirmPasswordInput && newPasswordInput !== confirmPasswordInput
                         ? "border-rose-400 focus:border-rose-500 focus:ring-rose-400/25"
                         : "border-slate-300 dark:border-slate-700 focus:border-[#5B8267] focus:ring-[#5B8267]/25"
@@ -409,7 +409,7 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
       {/* Modal Popup xác nhận Đăng xuất */}
       {showLogoutConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200 text-center">
+          <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#151f28] border-2 border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200 text-center">
             <div className="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto shadow-xs">
               <LogOut className="w-6 h-6" />
             </div>

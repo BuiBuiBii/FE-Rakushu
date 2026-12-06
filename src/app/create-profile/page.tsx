@@ -454,7 +454,7 @@ function CreateProfileContent() {
       )}
 
       {/* 1. Stepper / Onboarding Progress Banner */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs">
+      <div className="bg-white dark:bg-[#151f28] rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -501,7 +501,7 @@ function CreateProfileContent() {
       </div>
 
       {/* 2. Profile Header Banner - Thiết kế chuẩn theo layout ProfileHeader của trang Profile */}
-      <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
+      <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-[#151f28] border-2 border-slate-300 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
         {/* Góc trên cùng bên phải: Badge Subscription / Plan */}
         <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
           <span
@@ -525,7 +525,7 @@ function CreateProfileContent() {
             />
 
             <div className="relative group">
-              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/40 bg-white dark:bg-slate-800 relative">
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/40 bg-white dark:bg-[#0e161e] relative">
                 <img
                   src={resolveAvatarSrc(avatarUrl, true)}
                   alt={name || "Học viên"}
@@ -598,7 +598,7 @@ function CreateProfileContent() {
           </div>
 
           {/* Đường kẻ phân cách kế bên Avatar (chuẩn profile-header.tsx) */}
-          <div className="w-full md:w-px h-px md:h-auto md:self-stretch bg-slate-200 dark:bg-slate-800 shrink-0" />
+          <div className="w-full md:w-px h-px md:h-auto md:self-stretch bg-slate-200 dark:bg-[#0e161e] shrink-0" />
 
           {/* Cột phải: Toàn bộ phần bên phải Avatar - Gồm Tên và Badges thể loại nội dung */}
           <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
@@ -617,7 +617,7 @@ function CreateProfileContent() {
                   value={name}
                   readOnly
                   aria-readonly="true"
-                  className="w-full sm:w-80 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-slate-800/60 text-slate-900 dark:text-white font-black text-lg cursor-default focus:outline-none"
+                  className="w-full sm:w-80 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-[#0e161e]/60 text-slate-900 dark:text-white font-black text-lg cursor-default focus:outline-none"
                   placeholder="Tên tài khoản mặc định"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
@@ -680,7 +680,7 @@ function CreateProfileContent() {
       />
 
       {/* 5. Sticky Bottom Action Bar - Nút hoàn tất tạo profile */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-3.5 px-4 sm:px-6 lg:px-8 xl:px-10 shadow-xl">
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#151f28]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-3.5 px-4 sm:px-6 lg:px-8 xl:px-10 shadow-xl">
         <div className="w-full flex items-center justify-end">
           <button
             type="button"

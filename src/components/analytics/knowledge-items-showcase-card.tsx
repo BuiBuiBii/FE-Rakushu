@@ -130,7 +130,7 @@ export function KnowledgeItemsShowcaseCard({
       {/* Top 5 Cards Container - cố định chiều cao 62px mỗi thẻ để dù còn 4, 3 hay 2 thẻ cũng không bị phình to */}
       <div className="flex-1 flex flex-col gap-2 min-h-0 justify-start">
         {isLoadingItems ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-2 rounded-xl bg-slate-50/50 dark:bg-slate-900/30 border border-slate-200/70 dark:border-slate-800">
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-2 rounded-xl bg-slate-50/50 dark:bg-[#0e161e]/30 border border-slate-200/70 dark:border-slate-800">
             <Loader2 className="w-6 h-6 text-[#5B8267] animate-spin" />
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Đang tải dữ liệu thẻ kiến thức...
@@ -144,7 +144,7 @@ export function KnowledgeItemsShowcaseCard({
             </p>
           </div>
         ) : top5Items.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-2 rounded-xl bg-slate-50/50 dark:bg-slate-900/30 border border-dashed border-slate-200 dark:border-slate-800">
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-2 rounded-xl bg-slate-50/50 dark:bg-[#0e161e]/30 border border-dashed border-slate-200 dark:border-slate-800">
             <BookOpen className="w-8 h-8 text-slate-300 dark:text-slate-600" />
             <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
               Chưa có đơn vị kiến thức nào ở danh mục này
@@ -174,7 +174,7 @@ export function KnowledgeItemsShowcaseCard({
               <Link
                 key={item.id}
                 href={`/srs/detail/${item.id}`}
-                className="h-[62px] shrink-0 px-3 py-2 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 hover:border-[#5B8267]/40 dark:hover:border-[#5B8267]/50 transition-colors flex items-center justify-between gap-3 group"
+                className="h-[62px] shrink-0 px-3 py-2 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800 hover:border-[#5B8267]/40 dark:hover:border-[#5B8267]/50 transition-colors flex items-center justify-between gap-3 group"
               >
                 {/* Rank & Word info */}
                 <div className="flex items-center gap-2.5 min-w-0">

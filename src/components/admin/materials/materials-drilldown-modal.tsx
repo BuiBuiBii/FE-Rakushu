@@ -197,7 +197,7 @@ export function MaterialsDrilldownModal({
     >
       <div
         id="drilldown-modal-content"
-        className="relative w-full max-w-3xl max-h-[85vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden cursor-default my-auto"
+        className="relative w-full max-w-3xl max-h-[85vh] bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden cursor-default my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* MODAL HEADER */}
