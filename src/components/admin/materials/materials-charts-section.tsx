@@ -216,7 +216,7 @@ export function MaterialsChartsSection({
           sourceType: "Curated" as const,
           count: sb.curatedCount,
           percentage: sb.curatedPercentage,
-          fill: "#5B8267",
+          fill: "var(--matcha-chart)",
         },
         {
           name: "Học viên",
@@ -258,7 +258,7 @@ export function MaterialsChartsSection({
         sourceType: "Curated" as const,
         count: curated,
         percentage: calcPct(curated),
-        fill: "#5B8267",
+        fill: "var(--matcha-chart)",
       },
       {
         name: "Học viên",
@@ -330,7 +330,7 @@ export function MaterialsChartsSection({
         japaneseName: cat.japaneseName,
         count,
         percentage,
-        color: "#5B8267",
+        color: "var(--matcha-chart)",
       };
     });
 
@@ -477,7 +477,7 @@ export function MaterialsChartsSection({
         name: "Sẵn sàng học",
         value: statusBreakdown.ready.count,
         percentage: statusBreakdown.ready.pct,
-        color: "#5B8267",
+        color: "var(--matcha-chart)",
       },
       {
         name: "Chờ duyệt phụ đề",
@@ -532,22 +532,22 @@ export function MaterialsChartsSection({
 
   return (
     <>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch [--matcha-chart:#5B8267] dark:[--matcha-chart:#82C995]">
         {/* ========================================================================= */}
         {/* KHỐI 1 (CHART 1): NGUỒN GỐC KHO BÀI GIẢNG (RECHARTS BAR CHART - CỘT ĐÔI)   */}
         {/* ========================================================================= */}
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-[#7da78c]/35 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+        <div className="rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-[#84b393]/60 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
           <div>
             {/* Card Header */}
             <div className="flex items-center justify-between mb-2.5">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] dark:bg-[#6b9678]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] dark:bg-[#82C995]" />
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                     Nguồn gốc kho bài giảng
                   </h3>
                 </div>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Quy mô bài học theo 3 nguồn: Web biên soạn, Học viên tải lên và Import ngoài
                 </p>
               </div>
@@ -556,7 +556,7 @@ export function MaterialsChartsSection({
             {/* Bar Chart & Comparison Detail Cards (Fit kín thẻ, không dư khoảng trống) */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-stretch my-1">
               {/* Recharts Bar Chart (Left - 7/12 cột, fit chuẩn h-[200px]) */}
-              <div className="sm:col-span-7 h-[200px]">
+              <div className="sm:col-span-7 h-[200px] [&_.recharts-cartesian-axis-tick_text]:!fill-slate-600 dark:[&_.recharts-cartesian-axis-tick_text]:!fill-slate-300 [&_.recharts-text.recharts-label]:!fill-slate-600 dark:[&_.recharts-text.recharts-label]:!fill-slate-300">
                 {isLoading ? (
                   <div className="h-full bg-slate-50 dark:bg-slate-800/40 rounded-2xl animate-pulse" />
                 ) : (
@@ -660,11 +660,19 @@ export function MaterialsChartsSection({
                           <span className="truncate">{src.fullName}</span>
                         </div>
                         <span
-                          className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ml-1"
-                          style={{
-                            backgroundColor: `${src.fill}15`,
-                            color: src.fill,
-                          }}
+                          className={cn(
+                            "px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ml-1",
+                            src.fill === "var(--matcha-chart)" &&
+                              "bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#6fb082]/30 dark:text-[#b8f0c6] dark:border dark:border-[#8fd1a0]/60"
+                          )}
+                          style={
+                            src.fill === "var(--matcha-chart)"
+                              ? undefined
+                              : {
+                                  backgroundColor: `${src.fill}15`,
+                                  color: src.fill,
+                                }
+                          }
                         >
                           {src.percentage}%
                         </span>
@@ -708,25 +716,25 @@ export function MaterialsChartsSection({
         {/* ========================================================================= */}
         {/* KHỐI 2 (CHART 2): CƠ CẤU CHỦ ĐỀ BÀI HỌC (RECHARTS HORIZONTAL BAR CHART)    */}
         {/* ========================================================================= */}
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-[#7da78c]/35 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+        <div className="rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-[#84b393]/60 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
           <div>
             {/* Card Header */}
             <div className="flex items-center justify-between mb-2.5">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] dark:bg-[#6b9678]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] dark:bg-[#82C995]" />
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                     Cơ cấu chủ đề bài học
                   </h3>
                 </div>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Top 5 chuyên ngành có số lượng bài học nhiều nhất hệ thống
                 </p>
               </div>
             </div>
 
             {/* Recharts Horizontal Bar Chart (h-[200px], cột dày 20px lấp đầy không gian) */}
-            <div className="h-[200px] my-1">
+            <div className="h-[200px] my-1 [&_.recharts-cartesian-axis-tick_text]:!fill-slate-600 dark:[&_.recharts-cartesian-axis-tick_text]:!fill-slate-300 [&_.recharts-text.recharts-label]:!fill-slate-600 dark:[&_.recharts-text.recharts-label]:!fill-slate-300">
               {isLoading ? (
                 <div className="w-full h-full bg-slate-50 dark:bg-slate-800/40 rounded-2xl animate-pulse" />
               ) : categoryChartData.length === 0 ? (
@@ -842,18 +850,18 @@ export function MaterialsChartsSection({
         {/* ========================================================================= */}
         {/* KHỐI 3 (CHART 3): TIÊU HAO Ổ CỨNG CLOUD (RECHARTS MB STORAGE BAR CHART)   */}
         {/* ========================================================================= */}
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-[#7da78c]/35 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+        <div className="rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-[#84b393]/60 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
           <div>
             {/* Card Header */}
             <div className="flex items-center justify-between mb-2.5">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] dark:bg-[#6b9678]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] dark:bg-[#82C995]" />
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                     Tiêu hao ổ cứng máy chủ Cloud
                   </h3>
                 </div>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Đo lường dung lượng lưu trữ thực tế theo từng loại tệp media (MB / GB)
                 </p>
               </div>
@@ -862,7 +870,7 @@ export function MaterialsChartsSection({
             {/* Bar Chart Measuring Storage & Asset Cards (7:5 ratio) */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-stretch my-1">
               {/* Recharts Bar Chart (Left - 7/12 cột, h-[200px]) */}
-              <div className="sm:col-span-7 h-[200px]">
+              <div className="sm:col-span-7 h-[200px] [&_.recharts-cartesian-axis-tick_text]:!fill-slate-600 dark:[&_.recharts-cartesian-axis-tick_text]:!fill-slate-300 [&_.recharts-text.recharts-label]:!fill-slate-600 dark:[&_.recharts-text.recharts-label]:!fill-slate-300">
                 {isLoading ? (
                   <div className="h-full bg-slate-50 dark:bg-slate-800/40 rounded-2xl animate-pulse" />
                 ) : (
@@ -967,11 +975,19 @@ export function MaterialsChartsSection({
                           <span className="truncate">{item.fullName}</span>
                         </div>
                         <span
-                          className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ml-1"
-                          style={{
-                            backgroundColor: `${item.fill}15`,
-                            color: item.fill,
-                          }}
+                          className={cn(
+                            "px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ml-1",
+                            item.fill === "#64748B" &&
+                              "bg-slate-500/15 text-slate-600 dark:bg-slate-500/25 dark:text-slate-300"
+                          )}
+                          style={
+                            item.fill === "#64748B"
+                              ? undefined
+                              : {
+                                  backgroundColor: `${item.fill}15`,
+                                  color: item.fill,
+                                }
+                          }
                         >
                           {item.percent}%
                         </span>
@@ -981,7 +997,7 @@ export function MaterialsChartsSection({
                         <span className="text-sm sm:text-base font-black leading-tight text-slate-900 dark:text-white tabular-nums font-sans shrink-0">
                           {item.formattedSize}
                         </span>
-                        <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate text-right">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate text-right">
                           {item.subtext}
                         </span>
                       </div>
@@ -1016,18 +1032,18 @@ export function MaterialsChartsSection({
         {/* ========================================================================= */}
         {/* KHỐI 4 (CHART 4): TIẾN ĐỘ KIỂM DUYỆT & TRẠNG THÁI BÀI HỌC (DONUT CHART)     */}
         {/* ========================================================================= */}
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-[#7da78c]/35 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+        <div className="rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-[#84b393]/60 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
           <div>
             {/* Card Header */}
             <div className="flex items-center justify-between mb-2.5">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] dark:bg-[#6b9678]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] dark:bg-[#82C995]" />
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                     Tiến độ kiểm duyệt bài học
                   </h3>
                 </div>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Trạng thái sẵn sàng học hay đang chờ duyệt phụ đề
                   {!isLoading ? ` (${statusBreakdown.total} video)` : ""}
                 </p>
@@ -1052,7 +1068,7 @@ export function MaterialsChartsSection({
                         <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums font-sans">
                           {statusBreakdown.total}
                         </span>
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mt-0.5">
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-0.5">
                           Bài học
                         </span>
                       </div>

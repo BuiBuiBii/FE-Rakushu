@@ -230,7 +230,7 @@ export function SrsTopDueWordsCard({
             <span className="text-xs">Đang tải danh sách từ cần ôn...</span>
           </div>
         ) : displayWords.length === 0 ? (
-          <div className="py-10 px-4 rounded-xl bg-slate-50/70 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center text-center gap-2">
+          <div className="py-10 px-4 rounded-xl bg-slate-50/70 dark:bg-[#0e161e]/40 border border-dashed border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center text-center gap-2">
             <CheckCircle2 className="w-7 h-7 text-[#5B8267]/70" />
             <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
               Không có thẻ nào đến hạn vào {currentDayLabel.toLowerCase()}
@@ -254,7 +254,7 @@ export function SrsTopDueWordsCard({
                 title={`Bấm để xem chi tiết "${item.expression}"`}
                 className={cn(
                   compactRows ? "h-[38px] px-2.5" : "h-[54px] px-3",
-                  "rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700 hover:bg-amber-50/40 dark:hover:bg-amber-950/20 transition-all flex items-center justify-between gap-2 group cursor-pointer shadow-2xs min-w-0"
+                  "rounded-xl bg-slate-50/90 dark:bg-[#0e161e]/60 border border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700 hover:bg-amber-50/40 dark:hover:bg-amber-950/20 transition-all flex items-center justify-between gap-2 group cursor-pointer shadow-2xs min-w-0"
                 )}
               >
                 {/* Số thứ tự 1-8 & Từ vựng */}

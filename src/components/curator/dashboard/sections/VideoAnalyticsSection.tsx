@@ -211,7 +211,7 @@ export function VideoAnalyticsSection({
 
             {/* 1. Hai thẻ chất lượng kiểm định phụ đề & tỷ lệ đạt chuẩn */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-2.5">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-2.5">
                 <div className="min-w-0">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">
                     Phụ đề &amp; đơn vị học chưa duyệt
@@ -227,7 +227,7 @@ export function VideoAnalyticsSection({
                 </div>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-2.5">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-2.5">
                 <div className="min-w-0">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">
                     Tỷ lệ video đạt chuẩn phát hành
@@ -244,7 +244,7 @@ export function VideoAnalyticsSection({
 
             {/* 2. Ba thẻ trạng thái quy mô video */}
             <div className="grid grid-cols-3 gap-2.5 text-center">
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã sẵn sàng</span>
                 <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5">
                   {analytics.readyCount}
@@ -252,7 +252,7 @@ export function VideoAnalyticsSection({
                 <span className="text-[11px] text-slate-400">sẵn sàng học</span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ kiểm định</span>
                 <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
                   {pendingReviewTotal}
@@ -262,7 +262,7 @@ export function VideoAnalyticsSection({
                 </span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Trạng thái khác</span>
                 <span className="text-xl font-black font-mono text-slate-600 dark:text-slate-300 block my-0.5">
                   {otherStatusCount}
@@ -274,7 +274,7 @@ export function VideoAnalyticsSection({
             </div>
 
             {/* 3. BIỂU ĐỒ PHỄU TIẾN ĐỘ (ĐỦ TẤT CẢ TRẠNG THÁI) */}
-            <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
+            <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
@@ -291,7 +291,7 @@ export function VideoAnalyticsSection({
                 {!isMounted ? (
                   <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
                 ) : analytics.totalVideos === 0 ? (
-                  <div className="h-full w-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 px-4">
+                  <div className="h-full w-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0e161e]/30 px-4">
                     <Inbox className="w-7 h-7 text-slate-300 dark:text-slate-600 mb-2" />
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       Chưa có video nào trong hệ thống
@@ -417,7 +417,7 @@ export function VideoAnalyticsSection({
                           ? "bg-amber-50/20 dark:bg-amber-950/15 border-amber-200/70 dark:border-amber-900/40"
                           : isPending
                           ? "bg-sky-50/20 dark:bg-sky-950/15 border-sky-200/70 dark:border-sky-900/40"
-                          : "bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70"
+                          : "bg-slate-50/60 dark:bg-[#0e161e]/40 border-slate-200/70 dark:border-slate-800/70"
                       )}
                     >
                       <div className="flex items-center gap-1.5 min-w-0">

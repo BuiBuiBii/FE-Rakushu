@@ -131,7 +131,7 @@ export function LearnerDashboardClient() {
             <button
               type="button"
               onClick={() => loadAnalytics(periodDays, false)}
-              className="px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100/50 transition-colors shrink-0"
+              className="px-3 py-1 rounded-lg bg-white dark:bg-[#151f28] border border-rose-200 dark:border-rose-800 font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100/50 transition-colors shrink-0"
             >
               Thử lại
             </button>

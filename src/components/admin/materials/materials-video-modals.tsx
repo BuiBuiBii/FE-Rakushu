@@ -55,7 +55,7 @@ export function PromoteVideoModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
+      <div className="w-full max-w-md bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
         <div className="flex items-center gap-3 mb-3">
           <div className="w-10 h-10 rounded-2xl flex items-center justify-center bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45 shrink-0">
             <Sparkles className="w-5 h-5 text-[#5B8267] dark:text-[#b5dec0]" />
@@ -70,7 +70,7 @@ export function PromoteVideoModal({
           </div>
         </div>
 
-        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 mb-4 text-xs">
+        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0e161e]/80 border border-slate-200/80 dark:border-slate-800 mb-4 text-xs">
           <div className="font-semibold text-slate-900 dark:text-white mb-1 line-clamp-1">
             {video.title}
           </div>
@@ -170,7 +170,7 @@ export function AssignSeriesCategoryModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
+      <div className="w-full max-w-lg bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
         <h3 className="text-base font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
           <FolderKanban className="w-4 h-4 text-[#5B8267]" />
           <span>Gán Tuyển tập & Thể loại Video</span>
@@ -189,7 +189,7 @@ export function AssignSeriesCategoryModal({
             <select
               value={selectedSeriesId}
               onChange={(e) => setSelectedSeriesId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 text-slate-900 dark:text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 text-slate-900 dark:text-white"
             >
               <option value="">-- Không thuộc tuyển tập nào (Video đơn) --</option>
               {seriesList.map((s) => (
@@ -209,7 +209,7 @@ export function AssignSeriesCategoryModal({
             <select
               value={selectedCategoryId}
               onChange={(e) => setSelectedCategoryId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-[#a3c4ad]/40 text-slate-900 dark:text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-[#a3c4ad]/40 text-slate-900 dark:text-white"
             >
               <option value="">-- Chọn thể loại nội dung --</option>
               {categoriesList.map((c) => (
@@ -230,7 +230,7 @@ export function AssignSeriesCategoryModal({
               min="0"
               value={sortOrder}
               onChange={(e) => setSortOrder(parseInt(e.target.value, 10) || 0)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 text-slate-900 dark:text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 text-slate-900 dark:text-white"
             />
           </div>
 
@@ -299,7 +299,7 @@ export function ArchiveVideoModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
+      <div className="w-full max-w-md bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
         <div className="flex items-center gap-3 mb-3">
           <div className="w-10 h-10 rounded-2xl flex items-center justify-center bg-rose-50 dark:bg-rose-950/60 text-rose-600 border border-rose-200 dark:border-rose-900 shrink-0">
             <Lock className="w-5 h-5" />
@@ -314,7 +314,7 @@ export function ArchiveVideoModal({
           </div>
         </div>
 
-        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 mb-4 text-xs">
+        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0e161e]/80 border border-slate-200/80 dark:border-slate-800 mb-4 text-xs">
           <div className="font-semibold text-slate-900 dark:text-white mb-1 line-clamp-1">
             {video.title}
           </div>

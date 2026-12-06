@@ -138,7 +138,7 @@ export default function AdminMaterialsPage() {
           <button
             type="button"
             onClick={() => fetchAllMaterialsData(true)}
-            className="px-3 py-1 rounded-xl bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-800 hover:bg-rose-100 font-semibold transition-colors shrink-0 cursor-pointer"
+            className="px-3 py-1 rounded-xl bg-white dark:bg-[#151f28] border border-rose-300 dark:border-rose-800 hover:bg-rose-100 font-semibold transition-colors shrink-0 cursor-pointer"
           >
             Thử lại
           </button>

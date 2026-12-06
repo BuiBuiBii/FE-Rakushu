@@ -240,7 +240,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
       <div
-        className="w-full max-w-xl max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden"
+        className="w-full max-w-xl max-h-[90vh] flex flex-col bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -264,7 +264,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
         {/* Small Navigation Tabs */}
         <div className="px-6 pt-3 shrink-0">
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl">
+          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-[#0e161e]/80 rounded-2xl">
             <button
               type="button"
               onClick={() => setActiveTab("general")}
@@ -292,7 +292,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
               <span
                 className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                   activeTab === "interests"
-                    ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300"
+                    ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#b5dec0]"
                     : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                 }`}
               >
@@ -318,7 +318,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                 />
 
                 {/* Avatar selector & File upload */}
-                <div className="space-y-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800">
+                <div className="space-y-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0e161e]/50 border border-slate-200/80 dark:border-slate-800">
                   <div className="flex items-center justify-between">
                     <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                       <Camera className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -330,7 +330,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                   </div>
 
                   {/* Vùng tải file từ máy tính */}
-                  <div className="flex items-center gap-3.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B8267] dark:hover:border-[#5B8267] transition-all">
+                  <div className="flex items-center gap-3.5 p-3 rounded-xl bg-white dark:bg-[#0e161e] border border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B8267] dark:hover:border-[#5B8267] transition-all">
                     <div className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-[#5B8267] shrink-0 bg-slate-100 dark:bg-slate-800 shadow-sm">
                       <img
                         src={resolveAvatarSrc(avatar, true)}
@@ -429,7 +429,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white font-medium focus:border-[#5B8267] focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e]/80 text-slate-900 dark:text-white font-medium focus:border-[#5B8267] focus:bg-white dark:focus:bg-[#0e161e] focus:outline-none transition-all"
                   />
                 </div>
 
@@ -462,7 +462,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
             {activeTab === "interests" && (
               <div className="space-y-3.5 animate-in fade-in duration-150">
                 {/* Guidance & Quick actions */}
-                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-750">
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/80 dark:border-slate-750">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#5B8267]" />
                     <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
@@ -491,7 +491,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                         className={`group relative p-3 rounded-2xl border transition-all cursor-pointer select-none flex items-start gap-2.5 ${
                           isSelected
                             ? "bg-[#5B8267]/5 border-[#5B8267] dark:bg-[#5B8267]/10 dark:border-[#5B8267]"
-                            : "bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-600"
+                            : "bg-white dark:bg-[#0e161e] border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-600"
                         }`}
                       >
                         {/* Left Icon */}
@@ -511,7 +511,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                             <h4
                               className={`text-xs font-bold truncate ${
                                 isSelected
-                                  ? "text-[#5B8267] dark:text-emerald-400"
+                                  ? "text-[#5B8267] dark:text-[#b5dec0]"
                                   : "text-slate-800 dark:text-slate-200"
                               }`}
                             >
@@ -531,7 +531,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           className={`w-5 h-5 rounded-lg flex items-center justify-center border transition-all shrink-0 ${
                             isSelected
                               ? "bg-[#5B8267] border-[#5B8267] text-white shadow-2xs"
-                              : "border-slate-300 dark:border-slate-650 bg-slate-50 dark:bg-slate-800/80"
+                              : "border-slate-300 dark:border-slate-650 bg-slate-50 dark:bg-[#0e161e]/80"
                           }`}
                         >
                           {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -549,7 +549,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
           </div>
 
           {/* Modal Actions Footer */}
-          <div className="px-6 py-3.5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 shrink-0">
+          <div className="px-6 py-3.5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0e161e]/50 shrink-0">
             <span className="text-[11px] text-slate-400 dark:text-slate-500">
               {activeTab === "interests" ? `${interests.length} thể loại đã chọn` : "Thông tin cá nhân"}
             </span>

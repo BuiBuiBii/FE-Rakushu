@@ -27,7 +27,7 @@ interface ContentCategoryInterestsProps {
 
 export const ContentCategoryInterestsSkeleton: React.FC = () => {
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm space-y-6 animate-pulse">
+    <div className="bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm space-y-6 animate-pulse">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-2">
           <div className="h-6 w-52 bg-slate-200 dark:bg-slate-700 rounded-lg" />
@@ -37,12 +37,12 @@ export const ContentCategoryInterestsSkeleton: React.FC = () => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {[1, 2, 3, 4, 5, 6].map((i) => (
-          <div key={i} className="h-16 w-full rounded-2xl bg-slate-100 dark:bg-slate-800/60" />
+          <div key={i} className="h-16 w-full rounded-2xl bg-slate-100 dark:bg-[#0e161e]/60" />
         ))}
       </div>
 
       <div className="pt-2">
-        <div className="h-48 rounded-2xl bg-slate-100 dark:bg-slate-800/60" />
+        <div className="h-48 rounded-2xl bg-slate-100 dark:bg-[#0e161e]/60" />
       </div>
     </div>
   );
@@ -197,7 +197,7 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
   }
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md animate-in fade-in slide-in-from-bottom-3 duration-500">
+    <div className="bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md animate-in fade-in slide-in-from-bottom-3 duration-500">
       {/* 1. Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
@@ -248,7 +248,7 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
                     "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 group select-none active:scale-98",
                     isSelected
                       ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/20 ring-2 ring-[#5B8267]/30 shadow-xs"
-                      : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
+                      : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-[#0e161e]/40 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
                   )}
                 >
                   <div className="min-w-0">
@@ -272,7 +272,7 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
                         "w-5 h-5 rounded-full flex items-center justify-center transition-all",
                         isSelected
                           ? "bg-[#5B8267] text-white shadow-2xs"
-                          : "border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                          : "border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-[#151f28]"
                       )}
                     >
                       {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -305,7 +305,7 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
                   className={cn(
                     "p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 select-none",
                     isSelected
-                      ? "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs hover:shadow-xs group"
+                      ? "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xs hover:shadow-xs group"
                       : "border-slate-200/60 dark:border-slate-800/50 bg-slate-100/40 dark:bg-slate-800/20 opacity-60"
                   )}
                 >

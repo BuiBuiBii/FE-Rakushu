@@ -27,8 +27,12 @@ function ForgotPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialEmail = searchParams.get("email") || "";
+  const showSuccessPreview =
+    process.env.NODE_ENV === "development" &&
+    searchParams.get("preview") === "success";
 
-  const [step, setStep] = useState<ForgotStep>("request");
+  const [currentStep, setStep] = useState<ForgotStep>("request");
+  const step = showSuccessPreview ? "success" : currentStep;
   const [email, setEmail] = useState(initialEmail);
 
   // 6 ô nhập mã khôi phục
@@ -248,7 +252,7 @@ function ForgotPasswordContent() {
                     }}
                     disabled={isSendingCode}
                     placeholder="learner@rakushu.app"
-                    className="w-full px-4 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-emerald-500/40 focus:bg-white dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 outline-none disabled:opacity-60"
+                    className="w-full px-4 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-[#0e161e]/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-[#7da78c]/45 focus:bg-white dark:focus:bg-[#0e161e] transition-all placeholder:text-slate-400 outline-none disabled:opacity-60"
                     required
                   />
                 </div>
@@ -256,7 +260,7 @@ function ForgotPasswordContent() {
                 <button
                   type="submit"
                   disabled={isSendingCode}
-                  className="w-full py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-75 disabled:cursor-not-allowed text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] disabled:opacity-75 disabled:cursor-not-allowed text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isSendingCode ? (
                     <>
@@ -292,7 +296,7 @@ function ForgotPasswordContent() {
                       setStep("reset");
                       focusFirstDigit();
                     }}
-                    className="font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer"
+                    className="font-semibold text-[#5B8267] dark:text-[#b5dec0] hover:underline cursor-pointer"
                   >
                     Đã có mã khôi phục?
                   </button>
@@ -313,7 +317,7 @@ function ForgotPasswordContent() {
 
                 {/* Email hiển thị gọn + nút đổi email */}
                 <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  <Mail className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                  <Mail className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                   <span className="truncate max-w-[230px]">{email}</span>
                   <button
                     type="button"
@@ -332,7 +336,7 @@ function ForgotPasswordContent() {
               <form onSubmit={handleResetPassword} className="space-y-4">
                 {infoMessage && (
                   <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-start gap-2.5 animate-in fade-in duration-200">
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-[#b5dec0]" />
                     <span>{infoMessage}</span>
                   </div>
                 )}
@@ -359,7 +363,7 @@ function ForgotPasswordContent() {
                         type="button"
                         onClick={() => handleSendResetCode()}
                         disabled={isSendingCode}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B8267] dark:text-[#b5dec0] hover:underline cursor-pointer disabled:opacity-50"
                       >
                         <RefreshCw
                           className={cn("w-3 h-3", isSendingCode && "animate-spin")}
@@ -417,7 +421,7 @@ function ForgotPasswordContent() {
                       }}
                       disabled={isResetting}
                       placeholder="Tối thiểu 6 ký tự..."
-                      className="w-full pl-4 pr-11 py-3 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-emerald-500/40 focus:bg-white dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 outline-none disabled:opacity-60"
+                      className="w-full pl-4 pr-11 py-3 rounded-2xl bg-slate-100/90 dark:bg-[#0e161e]/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-[#7da78c]/45 focus:bg-white dark:focus:bg-[#0e161e] transition-all placeholder:text-slate-400 outline-none disabled:opacity-60"
                     />
                     <button
                       type="button"
@@ -454,7 +458,7 @@ function ForgotPasswordContent() {
                       }}
                       disabled={isResetting}
                       placeholder="Nhập lại mật khẩu mới..."
-                      className="w-full pl-4 pr-11 py-3 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-emerald-500/40 focus:bg-white dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 outline-none disabled:opacity-60"
+                      className="w-full pl-4 pr-11 py-3 rounded-2xl bg-slate-100/90 dark:bg-[#0e161e]/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-[#7da78c]/45 focus:bg-white dark:focus:bg-[#0e161e] transition-all placeholder:text-slate-400 outline-none disabled:opacity-60"
                     />
                     <button
                       type="button"
@@ -476,7 +480,7 @@ function ForgotPasswordContent() {
                     </span>
                   )}
                   {confirmPassword && newPassword && newPassword === confirmPassword && (
-                    <span className="text-[11px] text-[#5B8267] dark:text-emerald-400 font-semibold mt-1 flex items-center gap-1">
+                    <span className="text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold mt-1 flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" /> Mật khẩu khớp
                     </span>
                   )}
@@ -485,7 +489,7 @@ function ForgotPasswordContent() {
                 <button
                   type="submit"
                   disabled={isResetting}
-                  className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-75 disabled:cursor-not-allowed text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] disabled:opacity-75 disabled:cursor-not-allowed text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isResetting ? (
                     <>
@@ -515,7 +519,7 @@ function ForgotPasswordContent() {
 
           {step === "success" && (
             <div className="space-y-6 animate-in fade-in duration-300">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shadow-xs">
+              <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center shadow-xs">
                 <CheckCircle2 className="w-7 h-7" />
               </div>
 
@@ -524,35 +528,20 @@ function ForgotPasswordContent() {
                   Đặt lại mật khẩu thành công!
                 </h1>
                 <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Mật khẩu mới cho tài khoản <span className="font-semibold text-slate-700 dark:text-slate-200">{email}</span> đã được cập nhật. Bạn có thể đăng nhập lại ngay bây giờ.
+                  Mật khẩu mới cho tài khoản <span className="font-semibold text-slate-700 dark:text-slate-200">{showSuccessPreview ? "demo@example.com" : email}</span> đã được cập nhật. Bạn có thể đăng nhập lại ngay bây giờ.
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={() => router.push("/login")}
-                className="w-full py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>Đăng nhập ngay</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           )}
-        {/* Bottom Legal Footer */}
-        <div className="mt-8 pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 gap-2">
-          <span>&copy; 2024 Rakushu</span>
-          <div className="flex items-center gap-4">
-            <Link href="#" className="hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
-              Điều khoản
-            </Link>
-            <Link href="#" className="hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
-              Chính sách bảo mật
-            </Link>
-            <Link href="#" className="hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
-              Hỗ trợ
-            </Link>
-          </div>
-        </div>
     </AuthCardLayout>
   );
 }
@@ -561,7 +550,7 @@ export default function ForgotPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-[#0e161e]">
           <Loader2 className="w-6 h-6 animate-spin text-[#5B8267]" />
         </div>
       }

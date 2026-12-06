@@ -339,7 +339,7 @@ function VerifyEmailContent() {
       <AuthCardLayout>
         {/* Icon Hộp thư & Xác thực */}
         <div className="text-center sm:text-left space-y-3 mb-7">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#5B8267]/15 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 text-[#5B8267] dark:text-emerald-400 shadow-sm mb-2">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#5B8267]/15 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 text-[#5B8267] dark:text-[#b5dec0] shadow-sm mb-2">
             <Mail className="w-7 h-7 stroke-[2]" />
           </div>
 
@@ -353,7 +353,7 @@ function VerifyEmailContent() {
 
           {/* Email Pill Badge (Readonly) */}
           <div className="pt-1">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-2xs select-all">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-2xs select-all">
               <span className="font-bold">{email}</span>
             </div>
           </div>
@@ -363,7 +363,7 @@ function VerifyEmailContent() {
         {isAlreadyVerified && (
           <div className="mb-6 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600 dark:text-[#b5dec0]" />
               <div>
                 <p className="font-bold">Tài khoản này đã được xác thực trước đó.</p>
                 <p className="text-[11px] font-normal text-emerald-700 dark:text-emerald-300 mt-0.5">
@@ -419,7 +419,7 @@ function VerifyEmailContent() {
                       "flex-1 min-w-0 h-12 sm:h-14 text-center text-lg sm:text-2xl font-black font-mono rounded-2xl border-2 transition-all outline-none",
                       digit
                         ? "border-[#5B8267] bg-[#5B8267]/5 text-slate-900 dark:text-white ring-2 ring-[#5B8267]/20 shadow-xs"
-                        : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 hover:border-slate-300 focus:border-[#5B8267] focus:ring-4 focus:ring-[#5B8267]/20 focus:bg-white dark:focus:bg-slate-800",
+                        : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e]/90 text-slate-800 dark:text-slate-200 hover:border-slate-300 focus:border-[#5B8267] focus:ring-4 focus:ring-[#5B8267]/20 focus:bg-white dark:focus:bg-[#0e161e]",
                       errorMessage && "border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/50 dark:bg-rose-950/20"
                     )}
                   />
@@ -444,7 +444,7 @@ function VerifyEmailContent() {
 
             {/* Thông báo thành công */}
             {isSuccess && (
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#5B8267] dark:text-emerald-400 mt-3 animate-in fade-in duration-200">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#5B8267] dark:text-[#b5dec0] mt-3 animate-in fade-in duration-200">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>Xác thực thành công! Đang chuyển hướng vào Rakushu...</span>
               </div>
@@ -458,10 +458,10 @@ function VerifyEmailContent() {
             className={cn(
               "w-full py-3.5 px-6 rounded-2xl font-bold text-sm transition-all shadow-sm flex items-center justify-center gap-2",
               isSuccess
-                ? "bg-emerald-600 text-white cursor-default"
+                ? "bg-[#5B8267] text-white cursor-default"
                 : digits.every((d) => d !== "")
                   ? "bg-[#5B8267] hover:bg-[#4a6b54] text-white active:scale-[0.99] cursor-pointer shadow-md shadow-[#5B8267]/20"
-                  : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed"
+                  : "bg-slate-200 dark:bg-[#0e161e]/80 text-slate-400 dark:text-slate-500 border border-transparent dark:border-slate-800 cursor-not-allowed"
             )}
           >
             {isSubmitting ? (
@@ -490,7 +490,7 @@ function VerifyEmailContent() {
                 <button
                   type="button"
                   onClick={handleResendCode}
-                  className="font-bold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer"
+                  className="font-bold text-[#5B8267] dark:text-[#b5dec0] hover:underline cursor-pointer"
                 >
                   Gửi lại mã ngay
                 </button>
@@ -532,7 +532,7 @@ export default function VerifyEmailPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-xs text-slate-400">
+        <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-[#0e161e] text-xs text-slate-400">
           Đang tải trang xác thực email...
         </div>
       }

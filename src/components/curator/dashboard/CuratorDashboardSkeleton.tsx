@@ -33,11 +33,11 @@ export function CuratorDashboardSkeleton() {
               </div>
               <div className="w-full h-4 bg-slate-200 dark:bg-slate-800 rounded" />
               <div className="grid grid-cols-3 gap-2 pt-2">
-                <div className="h-16 bg-slate-100 dark:bg-slate-900/60 rounded-xl" />
-                <div className="h-16 bg-slate-100 dark:bg-slate-900/60 rounded-xl" />
-                <div className="h-16 bg-slate-100 dark:bg-slate-900/60 rounded-xl" />
+                <div className="h-16 bg-slate-100 dark:bg-[#0e161e]/60 rounded-xl" />
+                <div className="h-16 bg-slate-100 dark:bg-[#0e161e]/60 rounded-xl" />
+                <div className="h-16 bg-slate-100 dark:bg-[#0e161e]/60 rounded-xl" />
               </div>
-              <div className="h-12 bg-slate-100 dark:bg-slate-900/60 rounded-xl" />
+              <div className="h-12 bg-slate-100 dark:bg-[#0e161e]/60 rounded-xl" />
             </div>
 
             {/* Phải: Bảng chứng minh (40%) */}
@@ -46,10 +46,10 @@ export function CuratorDashboardSkeleton() {
                 <div className="w-36 h-4 bg-slate-200 dark:bg-slate-800 rounded" />
                 <div className="w-16 h-4 bg-slate-100 dark:bg-slate-800 rounded-full" />
               </div>
-              <div className="w-full h-8 bg-slate-100 dark:bg-slate-900/60 rounded-lg" />
+              <div className="w-full h-8 bg-slate-100 dark:bg-[#0e161e]/60 rounded-lg" />
               <div className="space-y-2 pt-1">
-                <div className="h-12 bg-slate-50 dark:bg-slate-900/40 rounded-xl" />
-                <div className="h-12 bg-slate-50 dark:bg-slate-900/40 rounded-xl" />
+                <div className="h-12 bg-slate-50 dark:bg-[#0e161e]/40 rounded-xl" />
+                <div className="h-12 bg-slate-50 dark:bg-[#0e161e]/40 rounded-xl" />
               </div>
             </div>
           </div>

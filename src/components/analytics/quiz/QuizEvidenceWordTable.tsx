@@ -230,7 +230,7 @@ export function QuizEvidenceWordTable({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm từ, cách đọc, nghĩa..."
-              className="w-full pl-8 pr-7 py-1.5 rounded-xl text-xs bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1.5 focus:ring-[#5B8267] focus:border-[#5B8267] transition-all"
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl text-xs bg-slate-50/90 dark:bg-[#0e161e]/60 border border-slate-200/80 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1.5 focus:ring-[#5B8267] focus:border-[#5B8267] transition-all"
             />
             {searchQuery && (
               <button
@@ -253,7 +253,7 @@ export function QuizEvidenceWordTable({
                 "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap shadow-2xs select-none",
                 isFiltered || isDropdownOpen
                   ? "bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border-[#5B8267]/40 dark:border-emerald-500/30"
-                  : "bg-slate-50 dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  : "bg-slate-50 dark:bg-[#0e161e] border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               )}
               title="Lọc và sắp xếp theo mức độ đúng/sai, tốc độ phản xạ"
             >
@@ -431,7 +431,7 @@ export function QuizEvidenceWordTable({
                   "shrink-0 h-[98px] rounded-xl border p-3 transition-all text-xs flex flex-col justify-between",
                   hasWrong
                     ? "bg-rose-50/25 dark:bg-rose-950/20 border-rose-200/70 dark:border-rose-900/50 hover:border-rose-300"
-                    : "bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800 hover:border-[#5B8267]/40"
+                    : "bg-slate-50/60 dark:bg-[#0e161e]/40 border-slate-200/70 dark:border-slate-800 hover:border-[#5B8267]/40"
                 )}
               >
                 {/* Dòng trên: Từ vựng + Cách đọc + Nghĩa + Nút xem chi tiết từ */}

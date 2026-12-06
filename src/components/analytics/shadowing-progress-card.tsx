@@ -100,7 +100,7 @@ function ShadowingTooltip({
   const isCurator = row.assessmentType === "CuratorReevaluation";
 
   return (
-    <div className="max-w-[270px] rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm px-3.5 py-2.5 text-xs shadow-lg space-y-2">
+    <div className="max-w-[270px] rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-[#0e161e]/95 backdrop-blur-sm px-3.5 py-2.5 text-xs shadow-lg space-y-2">
       <div className="space-y-1 border-b border-slate-100 dark:border-slate-800 pb-1.5">
         <p className="font-japanese font-bold text-[#2D3436] dark:text-slate-100 leading-snug">
           {row.materialName}
@@ -241,7 +241,7 @@ export function ShadowingProgressCard({
           </div>
         </div>
 
-        <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800">
+        <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-4 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/50 border border-dashed border-slate-200 dark:border-slate-800">
           <div className="w-12 h-12 rounded-full bg-[#5B8267]/10 dark:bg-[#5B8267]/25 flex items-center justify-center mb-3.5">
             <Mic className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad]" />
           </div>
@@ -283,7 +283,7 @@ export function ShadowingProgressCard({
           </div>
 
           {/* 3 Mini KPIs Strip */}
-          <div className="grid grid-cols-3 gap-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3 text-xs tabular-nums">
+          <div className="grid grid-cols-3 gap-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/70 dark:border-slate-800 p-3 text-xs tabular-nums">
             <div>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
                 Lượt đã chấm
@@ -642,14 +642,14 @@ export function ShadowingProgressCard({
               {/* Danh sách từ vựng có thanh cuộn chuột, tăng giới hạn chiều cao để fit phần trống trên nút xem chi tiết */}
               <div className="max-h-[255px] sm:max-h-[265px] lg:max-h-[270px] overflow-y-auto pr-1 space-y-1.5 scrollbar-thin">
                 {weakPronunciationWords.length === 0 ? (
-                  <div className="py-6 px-3 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <div className="py-6 px-3 rounded-xl bg-slate-50/90 dark:bg-[#0e161e]/60 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
                     Chưa ghi nhận từ cần cải thiện nổi bật trong bài luyện này.
                   </div>
                 ) : (
                   weakPronunciationWords.map((item, idx) => (
                   <div
                     key={`${activeItem.attemptId}-${idx}`}
-                    className="p-2 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5"
+                    className="p-2 rounded-xl bg-slate-50/90 dark:bg-[#0e161e]/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5"
                   >
                     {/* Số thứ tự & Từ vựng */}
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">

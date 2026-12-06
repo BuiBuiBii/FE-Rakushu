@@ -26,7 +26,7 @@ export function WatchedVideoHistoryRow({
   const isCompleted = item.watchCoveragePercent >= 90;
 
   return (
-    <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121924] p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-[#5B8267]/40 transition-all flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-5 group">
+    <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-[#5B8267]/40 transition-all flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-5 group">
       {/* ── Left: Video Thumbnail with Duration & Coverage badges ── */}
       <div className="relative w-full lg:w-72 aspect-video rounded-2xl overflow-hidden bg-slate-900 shrink-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -105,7 +105,7 @@ export function WatchedVideoHistoryRow({
         </div>
 
         {/* ── Visual Timeline Heatmap (Continuous Playback Intervals) ── */}
-        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0c131b] border border-slate-200/70 dark:border-slate-800 space-y-2">
+        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/70 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-700 dark:text-slate-200 text-[11.5px] flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[#5B8267]" />

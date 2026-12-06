@@ -33,7 +33,7 @@ export const DailyLearningSession: React.FC<DailyLearningSessionProps> = ({
     data.activities.find((a) => a.id === activeActivityId) || null;
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md animate-in fade-in slide-in-from-bottom-3 duration-500">
+    <div className="bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md animate-in fade-in slide-in-from-bottom-3 duration-500">
       {/* 1. Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1">
@@ -54,7 +54,7 @@ export const DailyLearningSession: React.FC<DailyLearningSessionProps> = ({
         </div>
 
         {/* Badge tổng thời gian lớn */}
-        <div className="flex items-center gap-2 self-start sm:self-auto bg-slate-50 dark:bg-slate-800/80 px-3.5 py-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
+        <div className="flex items-center gap-2 self-start sm:self-auto bg-slate-50 dark:bg-[#0e161e]/80 px-3.5 py-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
           <Flame className="w-4 h-4 text-[#E8A33D] fill-[#E8A33D] animate-bounce duration-1000" />
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Hôm nay:</span>
           <span className="text-sm font-black text-slate-900 dark:text-white">{data.totalMinutes} phút</span>
@@ -64,7 +64,7 @@ export const DailyLearningSession: React.FC<DailyLearningSessionProps> = ({
       {/* 2. Main Content: Pie Chart bên trái + Chi tiết hoạt động bên phải (theo đúng phác thảo) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
         {/* Cột trái: Donut / Circle Graph (như phác thảo hình tròn chia các góc) */}
-        <div className="lg:col-span-5 flex flex-col items-center justify-center p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-200/80 dark:border-slate-700/60">
+        <div className="lg:col-span-5 flex flex-col items-center justify-center p-4 bg-slate-50/70 dark:bg-[#0e161e]/40 rounded-2xl border border-slate-200/80 dark:border-slate-700/60">
           <div className="relative w-48 h-48 flex items-center justify-center">
             {/* SVG Donut Chart có Animation */}
             <svg className="w-full h-full -rotate-90 transform transition-transform duration-700" viewBox="0 0 160 160">
@@ -162,7 +162,7 @@ export const DailyLearningSession: React.FC<DailyLearningSessionProps> = ({
                   "p-4 rounded-2xl border-2 transition-all duration-300 cursor-pointer flex flex-col gap-2.5",
                   isHovered
                     ? "border-slate-400 dark:border-slate-500 bg-white dark:bg-slate-800 shadow-md scale-[1.01]"
-                    : "border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800"
+                    : "border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-[#0e161e]/40 hover:bg-white dark:hover:bg-slate-800"
                 )}
                 style={{
                   transitionDelay: `${index * 50}ms`,

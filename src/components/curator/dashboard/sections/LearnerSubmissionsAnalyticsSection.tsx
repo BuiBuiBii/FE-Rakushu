@@ -200,7 +200,7 @@ export function LearnerSubmissionsAnalyticsSection({
 
             {/* 1. Bốn KPI chuyên sâu cho Quiz */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">
                   Bài làm Quiz
                 </span>
@@ -212,7 +212,7 @@ export function LearnerSubmissionsAnalyticsSection({
                 </span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">
                   Tổng lượt trả lời
                 </span>
@@ -224,7 +224,7 @@ export function LearnerSubmissionsAnalyticsSection({
                 </span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">
                   Tỷ lệ đúng TB
                 </span>
@@ -236,7 +236,7 @@ export function LearnerSubmissionsAnalyticsSection({
                 </span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">
                   Câu hay làm sai
                 </span>
@@ -250,7 +250,7 @@ export function LearnerSubmissionsAnalyticsSection({
             </div>
 
             {/* 2. BIỂU ĐỒ TỶ LỆ ĐÚNG QUIZ THEO LEVEL N5 -> N1 */}
-            <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
+            <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
@@ -278,7 +278,7 @@ export function LearnerSubmissionsAnalyticsSection({
                 {!isMounted ? (
                   <div className="w-full h-full bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse" />
                 ) : safeData.totalAnsweredItems === 0 ? (
-                  <div className="h-full w-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 px-4">
+                  <div className="h-full w-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0e161e]/30 px-4">
                     <Inbox className="w-7 h-7 text-slate-300 dark:text-slate-600 mb-2" />
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       Chưa có dữ liệu làm bài Quiz trong {periodDays} ngày qua
@@ -419,7 +419,7 @@ export function LearnerSubmissionsAnalyticsSection({
                       "px-2.5 py-0.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border",
                       active
                         ? "bg-[#5B8267] text-white border-[#5B8267]"
-                        : "bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/60"
+                        : "bg-slate-50 dark:bg-[#0e161e]/60 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/60"
                     )}
                   >
                     {formatJlptLevelLabel(lvl)}

@@ -173,7 +173,7 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
   });
 
   return (
-    <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
+    <section className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
       {/* 1. Header with Tab Switcher & "+ Tạo Series" button */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800/80 pb-4">
         <div className="space-y-1">
@@ -197,7 +197,7 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
               type="button"
               onClick={() => setActiveTab("series")}
               className={`px-3 py-1.5 rounded-lg transition-all ${activeTab === "series"
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold"
+                  ? "bg-white dark:bg-[#151f28] text-slate-900 dark:text-white shadow-xs font-bold"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                 }`}
             >
@@ -207,7 +207,7 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
               type="button"
               onClick={() => setActiveTab("saved")}
               className={`px-3 py-1.5 rounded-lg transition-all ${activeTab === "saved"
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold"
+                  ? "bg-white dark:bg-[#151f28] text-slate-900 dark:text-white shadow-xs font-bold"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                 }`}
             >
@@ -249,7 +249,7 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
               return (
                 <div
                   key={series.id}
-                  className={`group relative rounded-2xl border transition-all duration-200 bg-white dark:bg-slate-900 p-4 shadow-xs hover:shadow-md flex flex-col justify-between space-y-3.5 ${colorAccent}`}
+                  className={`group relative rounded-2xl border transition-all duration-200 bg-white dark:bg-[#151f28] p-4 shadow-xs hover:shadow-md flex flex-col justify-between space-y-3.5 ${colorAccent}`}
                 >
                   {/* Series Cover & Stacked look */}
                   <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-950 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
@@ -404,7 +404,7 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
               return (
                 <div
                   key={video.id}
-                  className="group bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 hover:border-slate-300 rounded-2xl p-3.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between space-y-3"
+                  className="group bg-slate-50/70 dark:bg-[#0e161e]/40 hover:bg-white dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 hover:border-slate-300 rounded-2xl p-3.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between space-y-3"
                 >
                   <div>
                     {/* Thumbnail Frame */}
@@ -506,7 +506,7 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
       {/* 4. MODAL: TẠO SERIES MỚI */}
       {isCreateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
@@ -618,7 +618,7 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
                   </span>
                 </label>
 
-                <div className="max-h-48 overflow-y-auto space-y-1.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                <div className="max-h-48 overflow-y-auto space-y-1.5 p-2 rounded-xl bg-slate-50 dark:bg-[#0e161e]/50 border border-slate-200 dark:border-slate-700">
                   {savedVideos.map((video) => {
                     const isSelected = selectedVideoIdsForNewSeries.includes(video.id);
 
@@ -690,7 +690,7 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
       {/* 5. MODAL: GHÉP VIDEO VÀO SERIES */}
       {assigningVideo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">

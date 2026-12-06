@@ -82,7 +82,7 @@ function QuizStatisticsContent() {
 
         {/* Period Filter & Refresh */}
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs">
+          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 text-xs">
             {[
               { label: "Tất cả", value: undefined },
               { label: "7 ngày", value: 7 },

@@ -211,7 +211,7 @@ export default function LoginPage() {
             onChange={(e) => setEmail(e.target.value)}
             disabled={isLoading}
             placeholder="Email"
-            className="w-full px-4 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-emerald-500/40 focus:bg-white dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+            className="w-full px-4 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-[#0e161e]/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-[#7da78c]/45 focus:bg-white dark:focus:bg-[#0e161e] transition-all placeholder:text-slate-400 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
           />
         </div>
 
@@ -228,7 +228,7 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               disabled={isLoading}
               placeholder="Mật khẩu"
-              className="w-full pl-4 pr-11 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-emerald-500/40 focus:bg-white dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full pl-4 pr-11 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-[#0e161e]/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-[#7da78c]/45 focus:bg-white dark:focus:bg-[#0e161e] transition-all placeholder:text-slate-400 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
             />
             <button
               type="button"
@@ -254,7 +254,7 @@ export default function LoginPage() {
           >
             Quên mật khẩu?
           </Link>
-          <Link href="/register" className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline">
+          <Link href="/register" className="text-xs font-semibold text-[#5B8267] dark:text-[#b5dec0] hover:underline">
             Đăng ký
           </Link>
         </div>
@@ -264,7 +264,7 @@ export default function LoginPage() {
           type="submit"
           disabled={isLoading}
           aria-busy={isLoading}
-          className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-75 disabled:cursor-not-allowed text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] disabled:opacity-75 disabled:cursor-not-allowed text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
         >
           {isLoading ? (
             <>

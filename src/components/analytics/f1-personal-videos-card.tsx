@@ -108,7 +108,7 @@ export function F1PersonalVideosCard({ personalVideos }: F1PersonalVideosCardPro
 
         {/* 3 Mini KPI Strip */}
         <div className="grid grid-cols-3 gap-2.5">
-          <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+          <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
               Đã tải lên
             </span>
@@ -125,7 +125,7 @@ export function F1PersonalVideosCard({ personalVideos }: F1PersonalVideosCardPro
             )}
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+          <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
               Tổng thời lượng
             </span>
@@ -139,7 +139,7 @@ export function F1PersonalVideosCard({ personalVideos }: F1PersonalVideosCardPro
             </span>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+          <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
               Trạng thái AI
             </span>
@@ -170,7 +170,7 @@ export function F1PersonalVideosCard({ personalVideos }: F1PersonalVideosCardPro
           </div>
 
           {isEmpty ? (
-            <div className="py-6 flex flex-col items-center justify-center text-center px-4 space-y-2 rounded-xl bg-slate-50/60 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-800">
+            <div className="py-6 flex flex-col items-center justify-center text-center px-4 space-y-2 rounded-xl bg-slate-50/60 dark:bg-[#0e161e]/40 border border-dashed border-slate-200 dark:border-slate-800">
               <UploadCloud className="w-6 h-6 text-slate-300 dark:text-slate-600" />
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Chưa có video cá nhân nào được nạp vào kho học liệu.
@@ -194,7 +194,7 @@ export function F1PersonalVideosCard({ personalVideos }: F1PersonalVideosCardPro
                 return (
                   <div
                     key={video.id}
-                    className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3 text-xs"
+                    className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-[#0e161e]/50 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <p className="font-bold text-[#2D3436] dark:text-slate-200 truncate">

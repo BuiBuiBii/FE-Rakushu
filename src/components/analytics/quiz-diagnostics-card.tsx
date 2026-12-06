@@ -144,7 +144,7 @@ function QuizDiagnosticTooltip({
   const row = payload[0].payload;
 
   return (
-    <div className="min-w-[220px] rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm px-3.5 py-2.5 text-xs shadow-lg space-y-1.5">
+    <div className="min-w-[220px] rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-[#0e161e]/95 backdrop-blur-sm px-3.5 py-2.5 text-xs shadow-lg space-y-1.5">
       <div className="border-b border-slate-100 dark:border-slate-800 pb-1.5">
         <p className="font-bold text-[#2D3436] dark:text-slate-100">
           {row.questionTypeName}
@@ -353,7 +353,7 @@ export function QuizDiagnosticsCard({
           </div>
 
           {/* Thanh 3 chỉ số Tóm tắt (Mini Stat Strip) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-2.5 text-xs tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/70 dark:border-slate-800 p-2.5 text-xs tabular-nums">
             {/* 1. Tổng lượt làm Quiz */}
             <div className="sm:pr-3.5 flex flex-col justify-between">
               <div>
@@ -662,7 +662,7 @@ export function QuizDiagnosticsCard({
                       <option
                         key={item.questionTypeCode}
                         value={item.questionTypeCode}
-                        className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 py-1.5 text-xs font-semibold"
+                        className="bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-100 py-1.5 text-xs font-semibold"
                       >
                         {item.questionTypeName}
                       </option>
@@ -823,7 +823,7 @@ export function QuizDiagnosticsCard({
 
             <div className="space-y-1 max-h-[220px] overflow-y-auto pr-1">
               {(activeItem.weakWords ?? []).length === 0 ? (
-                <div className="py-5 px-3 rounded-lg bg-slate-50/80 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="py-5 px-3 rounded-lg bg-slate-50/80 dark:bg-[#0e161e]/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
                   Chưa ghi nhận lỗi sai nổi bật ở dạng câu hỏi này.
                 </div>
               ) : (
@@ -831,7 +831,7 @@ export function QuizDiagnosticsCard({
                   <Link
                     key={`${activeItem.questionTypeCode}-${item.savedItemId || idx}`}
                     href={item.savedItemId ? `/srs/detail/${item.savedItemId}` : "/srs"}
-                    className="py-1.5 px-2.5 rounded-lg bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/50 transition-colors flex items-center justify-between gap-2.5 group"
+                    className="py-1.5 px-2.5 rounded-lg bg-slate-50/90 dark:bg-[#0e161e]/60 border border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/50 transition-colors flex items-center justify-between gap-2.5 group"
                   >
                     {/* Số thứ tự & Từ vựng */}
                     <div className="flex items-center gap-2 min-w-0">

@@ -51,7 +51,7 @@ export function F1VocabHarvestedCard({
         </div>
 
         {/* Hero Indicator Box */}
-        <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3">
           <div>
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
               Từ vựng nhặt từ Video
@@ -83,7 +83,7 @@ export function F1VocabHarvestedCard({
           </div>
 
           {byCategory.length === 0 ? (
-            <div className="py-6 flex flex-col items-center justify-center text-center px-4 rounded-xl bg-slate-50/60 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+            <div className="py-6 flex flex-col items-center justify-center text-center px-4 rounded-xl bg-slate-50/60 dark:bg-[#0e161e]/40 border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400">
               Chưa có dữ liệu từ vựng theo chủ đề video.
             </div>
           ) : (

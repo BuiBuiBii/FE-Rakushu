@@ -135,7 +135,7 @@ export const LearningTimeLineChart: React.FC<LearningTimeLineChartProps> = ({
   const activeSession = hoveredIndex !== null ? sessionPoints[hoveredIndex] : null;
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 md:p-5 shadow-2xs space-y-4 transition-all">
+    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e]/40 p-4 md:p-5 shadow-2xs space-y-4 transition-all">
       {/* 1. Header */}
       <div className="pb-3 border-b border-slate-200/70 dark:border-slate-800">
         <div>
@@ -154,7 +154,7 @@ export const LearningTimeLineChart: React.FC<LearningTimeLineChartProps> = ({
         {isEditing ? (
           <div className="w-full md:w-72 lg:w-80 shrink-0 space-y-3">
             {/* Điều chỉnh Mục tiêu học hàng ngày */}
-            <div className="p-3 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 space-y-2">
+            <div className="p-3 rounded-xl bg-white dark:bg-[#151f28]/80 border border-slate-200 dark:border-slate-700 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-white">
                   <Flame className="w-3.5 h-3.5 text-amber-500" />
@@ -174,7 +174,7 @@ export const LearningTimeLineChart: React.FC<LearningTimeLineChartProps> = ({
                       "px-2.5 py-1 rounded-lg text-xs font-bold transition-all",
                       dailyLearningMinutes === mins
                         ? "bg-amber-500 text-white shadow-xs"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-amber-400"
+                        : "bg-slate-100 dark:bg-[#0e161e] text-slate-600 dark:text-slate-300 hover:border-amber-400"
                     )}
                   >
                     {mins}p
@@ -184,7 +184,7 @@ export const LearningTimeLineChart: React.FC<LearningTimeLineChartProps> = ({
             </div>
 
             {/* Điều chỉnh Thời lượng mỗi phiên */}
-            <div className="p-3 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 space-y-2">
+            <div className="p-3 rounded-xl bg-white dark:bg-[#151f28]/80 border border-slate-200 dark:border-slate-700 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-white">
                   <Clock className="w-3.5 h-3.5 text-sky-500" />
@@ -204,7 +204,7 @@ export const LearningTimeLineChart: React.FC<LearningTimeLineChartProps> = ({
                       "px-2.5 py-1 rounded-lg text-xs font-bold transition-all",
                       sessionDurationMinutes === mins
                         ? "bg-sky-500 text-white shadow-xs"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-sky-400"
+                        : "bg-slate-100 dark:bg-[#0e161e] text-slate-600 dark:text-slate-300 hover:border-sky-400"
                     )}
                   >
                     {mins}p
@@ -214,7 +214,7 @@ export const LearningTimeLineChart: React.FC<LearningTimeLineChartProps> = ({
             </div>
 
             {/* Tóm tắt nhanh nhịp học khi edit */}
-            <div className="p-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <div className="p-2.5 rounded-xl bg-slate-100/70 dark:bg-[#151f28]/40 border border-slate-200/60 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
               <span>Mục tiêu tuần: <strong className="text-slate-800 dark:text-white font-mono">{dailyLearningMinutes * 7}p</strong></span>
               <span>•</span>
               <span>Đề xuất: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">~{Math.max(1, Math.round(dailyLearningMinutes / (sessionDurationMinutes || 10)))} phiên</strong></span>
@@ -224,7 +224,7 @@ export const LearningTimeLineChart: React.FC<LearningTimeLineChartProps> = ({
           /* View Mode: 3 thẻ thống số nằm bên trái bảng Line Chart */
           <div className="w-full md:w-64 lg:w-72 shrink-0 grid grid-cols-1 sm:grid-cols-3 md:flex md:flex-col md:justify-between gap-2.5">
             {/* 1. Mục tiêu tuần */}
-            <div className="p-3 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3 shadow-2xs hover:shadow-xs transition-shadow">
+            <div className="p-3 rounded-xl bg-white dark:bg-[#151f28]/80 border border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3 shadow-2xs hover:shadow-xs transition-shadow">
               <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
                 <Flame className="w-4 h-4" />
               </div>
@@ -239,7 +239,7 @@ export const LearningTimeLineChart: React.FC<LearningTimeLineChartProps> = ({
             </div>
 
             {/* 2. Độ dài phiên */}
-            <div className="p-3 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3 shadow-2xs hover:shadow-xs transition-shadow">
+            <div className="p-3 rounded-xl bg-white dark:bg-[#151f28]/80 border border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3 shadow-2xs hover:shadow-xs transition-shadow">
               <div className="w-9 h-9 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0 border border-sky-500/20">
                 <Clock className="w-4 h-4" />
               </div>
@@ -254,7 +254,7 @@ export const LearningTimeLineChart: React.FC<LearningTimeLineChartProps> = ({
             </div>
 
             {/* 3. Nhịp độ đề xuất */}
-            <div className="p-3 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3 shadow-2xs hover:shadow-xs transition-shadow">
+            <div className="p-3 rounded-xl bg-white dark:bg-[#151f28]/80 border border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3 shadow-2xs hover:shadow-xs transition-shadow">
               <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
                 <Zap className="w-4 h-4" />
               </div>

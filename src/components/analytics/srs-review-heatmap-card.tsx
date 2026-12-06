@@ -278,7 +278,7 @@ export function SrsReviewHeatmapCard({ className }: SrsReviewHeatmapCardProps) {
   return (
     <section
       className={cn(
-        "rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 shadow-xs flex flex-col justify-between gap-2 h-full",
+        "rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 p-3.5 shadow-xs flex flex-col justify-between gap-2 h-full",
         className
       )}
     >

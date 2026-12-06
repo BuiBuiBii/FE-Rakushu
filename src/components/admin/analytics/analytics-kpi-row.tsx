@@ -51,7 +51,7 @@ export function AnalyticsKpiRow({
 
     if (isDarkBg) {
       return (
-        <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white backdrop-blur-sm">
+        <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/25 text-white border border-white/20 backdrop-blur-sm">
           <ArrowUpRight className={`w-3 h-3 ${!isPositive ? "rotate-90" : ""}`} />
           {formatted}
         </span>
@@ -62,7 +62,7 @@ export function AnalyticsKpiRow({
       <span
         className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
           isPositive
-            ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45"
+            ? "bg-[#5B8267]/15 text-[#2f523a] border border-[#5B8267]/25 dark:bg-[#5B8267]/30 dark:text-[#c7ebd0] dark:border-[#8fbf9e]/55"
             : "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400"
         }`}
       >
@@ -75,12 +75,12 @@ export function AnalyticsKpiRow({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-3 gap-4 sm:gap-5">
       {/* Card 1: Featured Primary Card with Brand Green Gradient */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#5B8267] via-[#4d7258] to-[#3a5843] dark:from-[#5B8267] dark:via-[#496d54] dark:to-[#35513e] p-5 sm:p-6 text-white shadow-lg shadow-[#5B8267]/20 dark:shadow-[#5B8267]/25 border border-transparent dark:border-[#7da78c]/40 flex flex-col justify-between min-h-[160px] transition-transform hover:-translate-y-0.5">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#476b52] via-[#395843] to-[#294231] dark:from-[#3d5e47] dark:via-[#2f4b38] dark:to-[#223829] p-5 sm:p-6 text-white shadow-lg shadow-[#395843]/25 dark:shadow-black/40 border border-transparent dark:border-[#8fbf9e]/45 flex flex-col justify-between min-h-[160px] transition-transform hover:-translate-y-0.5">
         <div className="flex items-center justify-between">
-          <span className="text-xs sm:text-sm font-medium text-white/80">
+          <span className="text-xs sm:text-sm font-semibold text-white/95">
             Học viên trả phí
           </span>
-          <div className="w-10 h-10 rounded-full bg-white text-[#5B8267] dark:text-[#3d654a] flex items-center justify-center shadow-md">
+          <div className="w-10 h-10 rounded-full bg-white text-[#2f523a] flex items-center justify-center shadow-md">
             <ShoppingCart className="w-5 h-5" />
           </div>
         </div>
@@ -90,7 +90,7 @@ export function AnalyticsKpiRow({
             <div className="h-9 w-32 bg-white/20 rounded-xl animate-pulse" />
           ) : (
             <div className="flex items-baseline gap-2.5">
-              <span className="text-3xl sm:text-4xl font-black tracking-tight">
+              <span className="text-3xl sm:text-4xl font-black tracking-tight text-white">
                 {totalSubscribers.toLocaleString("vi-VN")}
               </span>
               {renderChangeBadge(subscribersChange, true)}
@@ -98,7 +98,7 @@ export function AnalyticsKpiRow({
           )}
         </div>
 
-        <div className="text-xs text-white/70 font-medium">
+        <div className="text-xs text-white/85 font-medium">
           Tháng trước: {lastMonthSubscribers.toLocaleString("vi-VN")} học viên
         </div>
       </div>
@@ -138,7 +138,7 @@ export function AnalyticsKpiRow({
           <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
             Doanh thu định kỳ (MRR)
           </span>
-          <div className="w-10 h-10 rounded-full bg-[#5B8267] dark:bg-[#5B8267] text-white flex items-center justify-center shadow-md shadow-[#5B8267]/20 dark:shadow-[#5B8267]/30 dark:ring-1 dark:ring-[#a3c4ad]/40">
+          <div className="w-10 h-10 rounded-full bg-[#476b52] dark:bg-[#3d5e47] text-white flex items-center justify-center shadow-md shadow-[#395843]/20 dark:shadow-black/30 dark:ring-1 dark:ring-[#8fbf9e]/50">
             <CircleDollarSign className="w-5 h-5" />
           </div>
         </div>

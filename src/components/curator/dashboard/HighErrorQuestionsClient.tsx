@@ -153,14 +153,14 @@ export function HighErrorQuestionsSkeleton() {
       </div>
       <div className="h-28 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
         <div className="h-7 w-80 rounded-lg bg-slate-200 dark:bg-slate-800" />
-        <div className="h-9 w-full rounded-xl bg-slate-100 dark:bg-slate-900/70" />
+        <div className="h-9 w-full rounded-xl bg-slate-100 dark:bg-[#0e161e]/70" />
       </div>
       <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80">
         {Array.from({ length: 6 }).map((_, idx) => (
           <div key={idx} className="p-4 flex items-center justify-between gap-4">
             <div className="space-y-2 flex-1">
               <div className="h-4 w-48 rounded bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-3/4 rounded bg-slate-100 dark:bg-slate-900" />
+              <div className="h-4 w-3/4 rounded bg-slate-100 dark:bg-[#0e161e]" />
             </div>
             <div className="h-8 w-24 rounded-xl bg-slate-200 dark:bg-slate-800 shrink-0" />
           </div>
@@ -575,7 +575,7 @@ export function HighErrorQuestionsClient() {
                     "px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border inline-flex items-center gap-1",
                     active
                       ? "bg-[#5B8267] text-white border-[#5B8267] shadow-2xs"
-                      : "bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/60"
+                      : "bg-slate-50 dark:bg-[#0e161e]/60 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/60"
                   )}
                 >
                   <span>{formatJlptLevelLabel(lvl)}</span>
@@ -621,7 +621,7 @@ export function HighErrorQuestionsClient() {
                 }
               }}
               placeholder="Tìm nội dung câu hỏi, từ vựng hoặc cách đọc..."
-              className="w-full h-9 pl-9 pr-8 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] transition-colors"
+              className="w-full h-9 pl-9 pr-8 rounded-xl bg-slate-50 dark:bg-[#0e161e]/70 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] transition-colors"
             />
             {searchInput && (
               <button
@@ -650,7 +650,7 @@ export function HighErrorQuestionsClient() {
               onChange={(e) =>
                 updateQueryParams({ questionTypeCode: e.target.value }, true)
               }
-              className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] transition-colors cursor-pointer"
+              className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/70 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] transition-colors cursor-pointer"
             >
               {questionTypeOptions.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -668,7 +668,7 @@ export function HighErrorQuestionsClient() {
               onChange={(e) =>
                 updateQueryParams({ minAnswers: Number(e.target.value) }, true)
               }
-              className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] transition-colors cursor-pointer"
+              className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/70 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] transition-colors cursor-pointer"
             >
               {MIN_ANSWERS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -689,7 +689,7 @@ export function HighErrorQuestionsClient() {
                   true
                 )
               }
-              className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] transition-colors cursor-pointer"
+              className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/70 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] transition-colors cursor-pointer"
             >
               {SORT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -709,7 +709,7 @@ export function HighErrorQuestionsClient() {
         )}
       >
         {/* Header cột trên desktop */}
-        <div className="hidden lg:grid lg:grid-cols-12 gap-4 px-5 py-2.5 bg-slate-50/90 dark:bg-slate-900/70 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <div className="hidden lg:grid lg:grid-cols-12 gap-4 px-5 py-2.5 bg-slate-50/90 dark:bg-[#0e161e]/70 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           <div className="col-span-7">Câu hỏi & Đơn vị kiến thức</div>
           <div className="col-span-3">Tỷ lệ sai & Mức ảnh hưởng</div>
           <div className="col-span-2 text-right">Thao tác</div>
@@ -845,7 +845,7 @@ export function HighErrorQuestionsClient() {
 
         {/* 5. THANH PHÂN TRANG */}
         {totalCount > 0 && (
-          <div className="px-5 py-3 bg-slate-50/70 dark:bg-slate-900/50 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-5 py-3 bg-slate-50/70 dark:bg-[#0e161e]/50 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               Hiển thị{" "}
               <strong className="font-mono text-slate-800 dark:text-slate-200">
