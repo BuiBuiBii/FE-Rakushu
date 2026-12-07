@@ -29,12 +29,23 @@ import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-un
 import toast, { Toaster } from "react-hot-toast";
 import { BelowSubtitleRecommendations } from "@/components/watch/below-subtitle-recommendations";
 import { cn } from "@/lib/utils";
-import { videoApi, speakerApi, videoTrackingApi } from "@/api";
+import {
+  videoApi,
+  speakerApi,
+  videoTrackingApi,
+  learningUnitApi,
+  proficiencyLevelApi,
+} from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
 import { KrashenVideoRecommendationDto } from "@/types/video-tracking";
+import { LearningUnitSummaryDto } from "@/types/learning-unit";
+import { ProficiencyLevelResponse } from "@/types/proficiency-level";
 import {
   fetchLearnerTranscript,
   mapLearnerTranscriptToSubtitleItems,
+  buildTokensFromLearningUnits,
+  normalizeJlptLevelLabel,
+  extractRawProficiencyLevel,
 } from "@/services/learner-transcript-service";
 import { watchHistoryService } from "@/services/watch-history-service";
 
@@ -274,12 +285,47 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     let isMounted = true;
     if (!params.videoId) return;
 
-    // Fetch transcript, video speakers & system speakers concurrently so speakers are fully enriched
+    const fetchAllVideoLearningUnits = async (
+      videoId: string
+    ): Promise<LearningUnitSummaryDto[]> => {
+      const collected: LearningUnitSummaryDto[] = [];
+      try {
+        const firstPage = await learningUnitApi.getVideoLearningUnits(videoId, {
+          pageNumber: 1,
+          pageSize: 100,
+        });
+        if (Array.isArray(firstPage?.items)) {
+          collected.push(...firstPage.items);
+        }
+        const totalPages = Math.min(firstPage?.totalPages || 1, 10);
+        if (totalPages > 1) {
+          const restPages = await Promise.all(
+            Array.from({ length: totalPages - 1 }, (_, i) =>
+              learningUnitApi
+                .getVideoLearningUnits(videoId, { pageNumber: i + 2, pageSize: 100 })
+                .catch(() => null)
+            )
+          );
+          restPages.forEach((res) => {
+            if (Array.isArray(res?.items)) {
+              collected.push(...res.items);
+            }
+          });
+        }
+      } catch {
+        // Bỏ qua nếu video chưa có learning units hoặc không truy cập được
+      }
+      return collected;
+    };
+
+    // Fetch transcript, video speakers, system speakers, learning units & proficiency levels concurrently
     Promise.allSettled([
       fetchLearnerTranscript(params.videoId),
       speakerApi.getVideoSpeakers(params.videoId).catch(() => []),
       speakerApi.getSpeakers({ pageSize: 100 }).catch(() => ({ items: [] })),
-    ]).then(([transcriptRes, videoSpeakersRes, allSpeakersRes]) => {
+      fetchAllVideoLearningUnits(params.videoId),
+      proficiencyLevelApi.getAll().catch(() => [] as ProficiencyLevelResponse[]),
+    ]).then(([transcriptRes, videoSpeakersRes, allSpeakersRes, learningUnitsRes, proficiencyLevelsRes]) => {
       if (!isMounted) return;
 
       const speakerNameMap = new Map<string, string>();
@@ -355,9 +401,78 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       if (transcriptRes.status === "fulfilled" && transcriptRes.value?.items && transcriptRes.value.items.length > 0) {
         const mapped = mapLearnerTranscriptToSubtitleItems(transcriptRes.value.items);
 
-        // Bổ sung name, avatarUrl & themeColor nếu transcript chưa có sẵn hoặc bị thiếu
+        const proficiencyLevels: ProficiencyLevelResponse[] =
+          proficiencyLevelsRes.status === "fulfilled" && Array.isArray(proficiencyLevelsRes.value)
+            ? proficiencyLevelsRes.value
+            : [];
+        const unitSummaries: LearningUnitSummaryDto[] =
+          learningUnitsRes.status === "fulfilled" && Array.isArray(learningUnitsRes.value)
+            ? learningUnitsRes.value
+            : [];
+
+        const summaryById = new Map<string, LearningUnitSummaryDto>();
+        const summaryBySegExpr = new Map<string, LearningUnitSummaryDto>();
+        const summaryByExpr = new Map<string, LearningUnitSummaryDto>();
+        unitSummaries.forEach((summary) => {
+          if (summary.id) summaryById.set(summary.id, summary);
+          const expr = summary.knowledgeUnit?.expression?.trim();
+          if (expr) {
+            if (summary.transcriptSegmentId) {
+              summaryBySegExpr.set(`${summary.transcriptSegmentId}::${expr}`, summary);
+            }
+            if (!summaryByExpr.has(expr)) {
+              summaryByExpr.set(expr, summary);
+            }
+          }
+        });
+
+        // Bổ sung name, avatarUrl, themeColor & dữ liệu JLPT/LearningUnit mới nhất từ API
         const enriched = mapped.map((sub) => {
-          if (!sub.speaker) return sub;
+          const enrichedUnits = sub.learningUnits?.map((lu) => {
+            const expr = lu.expression?.trim();
+            const matchedSummary =
+              summaryById.get(lu.id) ||
+              (expr
+                ? summaryBySegExpr.get(`${sub.id}::${expr}`) ||
+                  summaryBySegExpr.get(`${lu.transcriptSegmentId}::${expr}`) ||
+                  summaryByExpr.get(expr)
+                : undefined);
+
+            const resolvedJlpt =
+              normalizeJlptLevelLabel(
+                extractRawProficiencyLevel(matchedSummary),
+                proficiencyLevels
+              ) ||
+              normalizeJlptLevelLabel(lu.jlptLevel, proficiencyLevels) ||
+              "";
+
+            return {
+              ...lu,
+              meaningId: matchedSummary?.knowledgeMeaning?.id || lu.meaningId,
+              collection:
+                matchedSummary?.knowledgeUnit?.knowledgeCollection?.name || lu.collection,
+              type: matchedSummary?.knowledgeUnit?.knowledgeType || lu.type,
+              reading: matchedSummary?.knowledgeUnit?.reading || lu.reading,
+              meaning: matchedSummary?.knowledgeMeaning?.meaning || lu.meaning,
+              japaneseMeaning:
+                matchedSummary?.knowledgeMeaning?.japaneseMeaning ?? lu.japaneseMeaning,
+              description:
+                matchedSummary?.knowledgeMeaning?.description ?? lu.description,
+              jlptLevel: resolvedJlpt,
+            };
+          });
+
+          const refreshedTokens = enrichedUnits
+            ? buildTokensFromLearningUnits(sub.id, sub.japanese, enrichedUnits)
+            : sub.tokens;
+
+          if (!sub.speaker) {
+            return {
+              ...sub,
+              learningUnits: enrichedUnits,
+              tokens: refreshedTokens,
+            };
+          }
 
           const currentName = sub.speaker.name;
           const isCurrentUnassigned =
@@ -386,6 +501,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
           return {
             ...sub,
+            learningUnits: enrichedUnits,
+            tokens: refreshedTokens,
             speaker: {
               ...sub.speaker,
               name: finalName,
@@ -624,7 +741,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               expression: tok.kanji,
               reading: tok.furigana,
               meaningVi: tok.meaning || sub.vietnamese,
-              jlptLevel: tok.jlpt || "N3",
+              jlptLevel: tok.jlpt || undefined,
               pos: tok.partOfSpeech,
               startTime: sub.timeInSeconds,
               endTime: sub.timeInSeconds + (sub.durationInSeconds || 4),

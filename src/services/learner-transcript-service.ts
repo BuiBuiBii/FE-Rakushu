@@ -7,7 +7,93 @@ import {
   ParsedTextChunk,
 } from "@/types/learner-transcript";
 import { SubtitleItem, WordToken } from "@/types/watch";
+import { ProficiencyLevelResponse } from "@/types/proficiency-level";
 import { videoApi } from "@/api";
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Chuẩn hóa giá trị JLPT (N5–N1) từ object ProficiencyLevel, string hoặc UUID ID.
+ * Tuyệt đối không fallback giả sang "N3" khi backend không trả cấp độ.
+ */
+export function normalizeJlptLevelLabel(
+  raw: unknown,
+  levels?: ProficiencyLevelResponse[]
+): string | undefined {
+  if (!raw) return undefined;
+
+  if (typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    const byId =
+      typeof obj.id === "string" && levels?.length
+        ? levels.find((lv) => lv.id === obj.id)
+        : undefined;
+    const candidate =
+      (typeof obj.code === "string" && obj.code.trim()) ||
+      (byId?.code && byId.code.trim()) ||
+      (typeof obj.name === "string" && obj.name.trim()) ||
+      (byId?.name && byId.name.trim()) ||
+      (typeof obj.proficiencyLevelCode === "string" && obj.proficiencyLevelCode.trim()) ||
+      (typeof obj.proficiencyLevelName === "string" && obj.proficiencyLevelName.trim());
+
+    if (candidate) {
+      return normalizeJlptLevelLabel(candidate, levels);
+    }
+
+    if (typeof obj.proficiencyLevelId === "string") {
+      return normalizeJlptLevelLabel(obj.proficiencyLevelId, levels);
+    }
+    return undefined;
+  }
+
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+
+    if (levels?.length) {
+      const matched = levels.find(
+        (lv) =>
+          lv.id === trimmed ||
+          lv.code?.trim().toLowerCase() === trimmed.toLowerCase() ||
+          lv.name?.trim().toLowerCase() === trimmed.toLowerCase()
+      );
+      if (matched) {
+        const resolved = (matched.code || matched.name || "").trim();
+        const jlptMatch = resolved.match(/\b(n[1-5])\b/i);
+        return jlptMatch ? jlptMatch[1].toUpperCase() : resolved || undefined;
+      }
+    }
+
+    const jlptMatch = trimmed.match(/\b(n[1-5])\b/i);
+    if (jlptMatch) {
+      return jlptMatch[1].toUpperCase();
+    }
+
+    if (UUID_REGEX.test(trimmed)) {
+      return undefined;
+    }
+
+    return trimmed;
+  }
+
+  return undefined;
+}
+
+export function extractRawProficiencyLevel(source: any): unknown {
+  if (!source || typeof source !== "object") return undefined;
+  return (
+    source.knowledgeUnit?.proficiencyLevel ??
+    source.knowledgeUnit?.proficiencyLevelCode ??
+    source.knowledgeUnit?.proficiencyLevelName ??
+    source.knowledgeUnit?.proficiencyLevelId ??
+    source.proficiencyLevel ??
+    source.proficiencyLevelCode ??
+    source.proficiencyLevelName ??
+    source.proficiencyLevelId ??
+    source.jlptLevel ??
+    source.level
+  );
+}
 
 // ============================================================================
 // CONFIGURATION
@@ -83,10 +169,7 @@ export function mapLearningItemToLearnerUnit(
     expression: item.knowledgeUnit?.expression || "",
     meaning: item.knowledgeMeaning?.meaning || "",
     reading: item.knowledgeUnit?.reading,
-    jlptLevel:
-      (typeof item.knowledgeUnit?.proficiencyLevel === "object"
-        ? item.knowledgeUnit?.proficiencyLevel?.name || item.knowledgeUnit?.proficiencyLevel?.code
-        : item.knowledgeUnit?.proficiencyLevel) || "N3",
+    jlptLevel: normalizeJlptLevelLabel(extractRawProficiencyLevel(item)) || "",
     japaneseMeaning: item.knowledgeMeaning?.japaneseMeaning,
     description: item.knowledgeMeaning?.description,
     confidence: item.confidence,
@@ -99,39 +182,7 @@ export function mapLearningItemToLearnerUnit(
 // ============================================================================
 export const SPEAKER_MAP: Record<string, { name: string; japaneseName: string; themeColor: string; avatarUrl?: string }> = {};
 
-export const EXPRESSION_METADATA: Record<string, { reading: string; jlptLevel: string; sampleSentence?: string }> = {
-  "初回訪問": { reading: "しょかいほうもん", jlptLevel: "N1", sampleSentence: "初回訪問の挨拶を行います。" },
-  "挨拶": { reading: "あいさつ", jlptLevel: "N4", sampleSentence: "朝の挨拶を交わす。" },
-  "PM": { reading: "ピーエム", jlptLevel: "IT", sampleSentence: "プロジェクトのPMを務める。" },
-  "と申します": { reading: "ともうします", jlptLevel: "N4", sampleSentence: "アンと申します。" },
-  "申します": { reading: "もうします", jlptLevel: "N4", sampleSentence: "アンと申します。" },
-  "よろしくお願いいたします": { reading: "よろしくおねがいいたします", jlptLevel: "N3", sampleSentence: "今後ともよろしくお願いいたします。" },
-  "今回": { reading: "こんかい", jlptLevel: "N3", sampleSentence: "今回のプロジェクト責任者です。" },
-  "プロジェクト": { reading: "プロジェクト", jlptLevel: "N3", sampleSentence: "ITプロジェクトを管理する。" },
-  "ましょう": { reading: "ましょう", jlptLevel: "N5", sampleSentence: "一緒に始めましょう。" },
-  "誠にありがとうございます": { reading: "まことにありがとうございます", jlptLevel: "N2", sampleSentence: "ご来社誠にありがとうございます。" },
-  "ご来社くださり": { reading: "ごらいしゃくださり", jlptLevel: "N1", sampleSentence: "弊社にご来社くださり感謝申し上げます。" },
-  "この度は": { reading: "このたびは", jlptLevel: "N2", sampleSentence: "この度はありがとうございます。" },
-  "ております": { reading: "ております", jlptLevel: "N3", sampleSentence: "開発を担当しております。" },
-  "システム開発": { reading: "システムかいはつ", jlptLevel: "N2", sampleSentence: "システム開発プロジェクトを進める。" },
-  "管理する": { reading: "かんりする", jlptLevel: "N3", sampleSentence: "進捗を管理する。" },
-  "関連": { reading: "かんれん", jlptLevel: "N2", sampleSentence: "IT関連の業務に従事する。" },
-  "IT": { reading: "アイティー", jlptLevel: "IT", sampleSentence: "IT部門で働いています。" },
-  "SES": { reading: "エスイーエス", jlptLevel: "IT", sampleSentence: "SES事業を展開する。" },
-  "小牧": { reading: "こまき", jlptLevel: "Proper", sampleSentence: "小牧と申します。" },
-  "担当する": { reading: "たんとうする", jlptLevel: "N3", sampleSentence: "プロジェクトを主に担当する。" },
-  "お客様": { reading: "おきゃくさま", jlptLevel: "N3", sampleSentence: "日本のお客様向けサービス。" },
-  "ことになる": { reading: "ことになる", jlptLevel: "N3", sampleSentence: "PMを務めることになりました。" },
-  "皆さん": { reading: "みなさん", jlptLevel: "N4", sampleSentence: "皆さんとキックオフを行う。" },
-  "キックオフ": { reading: "キックオフ", jlptLevel: "IT", sampleSentence: "プロジェクトのキックオフ会議。" },
-  "参りました": { reading: "まいりました", jlptLevel: "N3", sampleSentence: "ベトナムに参りました。" },
-  "ベトナム": { reading: "ベトナム", jlptLevel: "Proper", sampleSentence: "ベトナムでの開発拠点。" },
-  "し": { reading: "し", jlptLevel: "N4", sampleSentence: "綺麗だし、親切です。" },
-  "前回": { reading: "ぜんかい", jlptLevel: "N3", sampleSentence: "前回訪問した担当者。" },
-  "と申しておりました": { reading: "ともうしておりました", jlptLevel: "N2", sampleSentence: "よろしくと申しておりました。" },
-  "黒田": { reading: "くろだ", jlptLevel: "Proper", sampleSentence: "黒田もよろしくと申しておりました。" },
-  "是非": { reading: "ぜひ", jlptLevel: "N3", sampleSentence: "是非よろしくお願いいたします。" },
-};
+export const EXPRESSION_METADATA: Record<string, { reading: string; jlptLevel: string; sampleSentence?: string }> = {};
 
 /**
  * Xử lý dữ liệu transcript học tập từ API
@@ -157,7 +208,6 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
     const rawUnits = Array.isArray(line.learningUnits) ? line.learningUnits : [];
     const learningUnits: LearnerLearningUnit[] = rawUnits.map((lu: any) => {
       const expr = lu.expression || lu.knowledgeUnit?.expression || "";
-      const meta = EXPRESSION_METADATA[expr] || {};
       const resolvedMeaningId =
         lu.knowledgeMeaning?.id ||
         lu.knowledgeMeaningId ||
@@ -176,17 +226,11 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
         collection: lu.collection || lu.knowledgeUnit?.knowledgeCollection?.name || "Từ vựng chung",
         type: lu.type || lu.knowledgeUnit?.knowledgeType || "Word",
         expression: expr,
-        meaning: lu.meaning || lu.knowledgeMeaning?.meaning || meta.sampleSentence || "",
-        reading: lu.reading || lu.knowledgeUnit?.reading || meta.reading || expr,
-        jlptLevel:
-          (typeof lu.knowledgeUnit?.proficiencyLevel === "object"
-            ? lu.knowledgeUnit?.proficiencyLevel?.name || lu.knowledgeUnit?.proficiencyLevel?.code
-            : lu.knowledgeUnit?.proficiencyLevel) ||
-          (typeof lu.jlptLevel === "string" ? lu.jlptLevel : lu.jlptLevel?.name) ||
-          meta.jlptLevel ||
-          "N3",
+        meaning: lu.meaning || lu.knowledgeMeaning?.meaning || "",
+        reading: lu.reading || lu.knowledgeUnit?.reading || expr,
+        jlptLevel: normalizeJlptLevelLabel(extractRawProficiencyLevel(lu)) || "",
         japaneseMeaning: lu.japaneseMeaning || lu.knowledgeMeaning?.japaneseMeaning,
-        description: lu.description || lu.knowledgeMeaning?.description || meta.sampleSentence,
+        description: lu.description || lu.knowledgeMeaning?.description,
         confidence: lu.confidence ?? 0.98,
         detectionMethod: lu.detectionMethod || "LinguisticRule",
       };
@@ -483,6 +527,39 @@ export function getCollectionTheme(collectionName: string) {
 }
 
 /**
+ * Tạo danh sách WordToken từ text câu thoại và danh sách LearnerLearningUnit
+ */
+export function buildTokensFromLearningUnits(
+  segmentId: string,
+  text: string,
+  learningUnits?: LearnerLearningUnit[]
+): WordToken[] {
+  const chunks = parseSegmentTextWithLearningUnits(text, learningUnits);
+  return chunks.map((chunk, idx) => {
+    if (chunk.isLearningUnit && chunk.learningUnit) {
+      return {
+        id: chunk.learningUnit.id,
+        meaningId: chunk.learningUnit.meaningId || chunk.learningUnit.id,
+        transcriptSegmentId: chunk.learningUnit.transcriptSegmentId || segmentId,
+        kanji: chunk.text,
+        furigana: chunk.learningUnit.reading,
+        meaning: chunk.learningUnit.meaning,
+        japaneseMeaning: chunk.learningUnit.japaneseMeaning,
+        description: chunk.learningUnit.description,
+        jlpt: chunk.learningUnit.jlptLevel || undefined,
+        collection: chunk.learningUnit.collection,
+        type: chunk.learningUnit.type,
+      };
+    }
+    return {
+      id: `tok-${segmentId}-${idx}`,
+      transcriptSegmentId: segmentId,
+      kanji: chunk.text,
+    };
+  });
+}
+
+/**
  * Chuyển đổi LearnerTranscriptLine sang SubtitleItem tương thích với Player và Panel
  */
 export function mapLearnerLineToSubtitleItem(line: LearnerTranscriptLine): SubtitleItem {
@@ -490,30 +567,7 @@ export function mapLearnerLineToSubtitleItem(line: LearnerTranscriptLine): Subti
   const endSec = timeSpanToSeconds(line.endTime);
   const durationInSeconds = Math.max(1, endSec - startSec);
   const timestamp = formatTimeSpanDisplay(line.startTime);
-
-  const chunks = parseSegmentTextWithLearningUnits(line.text, line.learningUnits);
-  const tokens: WordToken[] = chunks.map((chunk, idx) => {
-    if (chunk.isLearningUnit && chunk.learningUnit) {
-      return {
-        id: chunk.learningUnit.id,
-        meaningId: chunk.learningUnit.meaningId || chunk.learningUnit.id,
-        transcriptSegmentId: chunk.learningUnit.transcriptSegmentId || line.id,
-        kanji: chunk.text,
-        furigana: chunk.learningUnit.reading,
-        meaning: chunk.learningUnit.meaning,
-        japaneseMeaning: chunk.learningUnit.japaneseMeaning,
-        description: chunk.learningUnit.description,
-        jlpt: chunk.learningUnit.jlptLevel,
-        collection: chunk.learningUnit.collection,
-        type: chunk.learningUnit.type,
-      };
-    }
-    return {
-      id: `tok-${line.id}-${idx}`,
-      transcriptSegmentId: line.id,
-      kanji: chunk.text,
-    };
-  });
+  const tokens = buildTokensFromLearningUnits(line.id, line.text, line.learningUnits);
 
   return {
     id: line.id,

@@ -15,9 +15,15 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { learningUnitApi } from "@/api/learning-unit.api";
+import { proficiencyLevelApi } from "@/api/proficiency-levels.api";
 import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { LearningUnitDto } from "@/types/learning-unit";
+import { ProficiencyLevelResponse } from "@/types/proficiency-level";
+import {
+  normalizeJlptLevelLabel,
+  extractRawProficiencyLevel,
+} from "@/services/learner-transcript-service";
 import { LearnerReportModal } from "./learner-report-modal";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +62,7 @@ export function LearnerLearningUnitModal({
   onSavedStateChange,
 }: LearnerLearningUnitModalProps) {
   const [data, setData] = useState<LearningUnitDto | null>(null);
+  const [proficiencyLevels, setProficiencyLevels] = useState<ProficiencyLevelResponse[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isSavedFlashcard, setIsSavedFlashcard] = useState<boolean>(false);
@@ -88,11 +95,16 @@ export function LearnerLearningUnitModal({
     setIsSavedFlashcard(false);
     setSavedItemId(null);
 
-    learningUnitApi
-      .getLearningUnitById(videoId, segmentId, learningUnitId)
-      .then((res) => {
+    Promise.all([
+      learningUnitApi.getLearningUnitById(videoId, segmentId, learningUnitId),
+      proficiencyLevelApi.getAll().catch(() => [] as ProficiencyLevelResponse[]),
+    ])
+      .then(([res, levels]) => {
         if (!isMounted) return;
         setData(res);
+        if (Array.isArray(levels)) {
+          setProficiencyLevels(levels);
+        }
       })
       .catch((err) => {
         if (!isMounted) return;
@@ -299,10 +311,10 @@ export function LearnerLearningUnitModal({
   const expr = data?.knowledgeUnit?.expression || "Đơn vị học tập";
   const reading = data?.knowledgeUnit?.reading;
   const kType = data?.knowledgeUnit?.knowledgeType || "Word";
-  const jlpt =
-    data?.knowledgeUnit?.proficiencyLevel?.name ||
-    data?.knowledgeUnit?.proficiencyLevel?.code ||
-    "N3";
+  const jlpt = normalizeJlptLevelLabel(
+    extractRawProficiencyLevel(data),
+    proficiencyLevels
+  );
   const meaningVi = data?.knowledgeMeaning?.meaning || "Chưa có giải nghĩa";
   const meaningJa = data?.knowledgeMeaning?.japaneseMeaning;
   const colName = data?.knowledgeUnit?.knowledgeCollection?.name;
