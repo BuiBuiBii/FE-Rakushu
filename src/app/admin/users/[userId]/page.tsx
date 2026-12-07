@@ -10,11 +10,8 @@ import {
   BookOpen,
   UserCheck,
   Clock,
-  Calendar,
   Mail,
   Phone,
-  Monitor,
-  Globe,
   Flame,
   AlertTriangle,
   PlayCircle,
@@ -610,281 +607,110 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
               </div>
             </div>
 
-            {/* 3. Main Details Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column (8 cols): Quota & Activity Logs & Billing */}
-              <div className="lg:col-span-8 space-y-6">
-                {/* Quota & Usage Limits Overview */}
-                <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
-                    <div className="flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-[#5B8267]" />
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        Hạn mức sử dụng gói dịch vụ ({userDetail.tier.toUpperCase()})
-                      </h3>
-                    </div>
-                    <span className="text-xs text-slate-400">Chu kỳ hàng tháng</span>
-                  </div>
-
-                  <div className="space-y-4">
-                    {/* Progress 1: Video Bài Học */}
-                    <div>
-                      <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
-                          Video bài học tương tác / tháng
-                        </span>
-                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                          {learningStats.monthlyVideosUsed} /{" "}
-                          {learningStats.monthlyVideosLimit === "unlimited"
-                            ? "Không giới hạn"
-                            : `${learningStats.monthlyVideosLimit} video`}
-                        </span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[#5B8267]"
-                          style={{
-                            width:
-                              learningStats.monthlyVideosLimit === "unlimited"
-                                ? "100%"
-                                : `${Math.min(
-                                  100,
-                                  (learningStats.monthlyVideosUsed /
-                                    (learningStats.monthlyVideosLimit as number)) *
-                                  100
-                                )}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Progress 2: Lượt hỏi Trợ lý AI */}
-                    <div>
-                      <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
-                          Lượt hỏi Trợ lý AI giải nghĩa ngữ cảnh / ngày
-                        </span>
-                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                          {learningStats.aiQueriesUsedToday} /{" "}
-                          {learningStats.aiQueriesLimit === "unlimited"
-                            ? "Không giới hạn"
-                            : `${learningStats.aiQueriesLimit} câu hỏi`}
-                        </span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[#2E90D9]"
-                          style={{
-                            width:
-                              learningStats.aiQueriesLimit === "unlimited"
-                                ? "100%"
-                                : `${Math.min(
-                                  100,
-                                  (learningStats.aiQueriesUsedToday /
-                                    (learningStats.aiQueriesLimit as number)) *
-                                  100
-                                )}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Progress 3: Flashcard SRS */}
-                    <div>
-                      <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
-                          Bộ nhớ Flashcard SRS lưu trữ
-                        </span>
-                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                          {learningStats.srsCardsCount} /{" "}
-                          {learningStats.srsCardsLimit === "unlimited"
-                            ? "Không giới hạn"
-                            : `${learningStats.srsCardsLimit} thẻ`}
-                        </span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[#E8A33D]"
-                          style={{
-                            width:
-                              learningStats.srsCardsLimit === "unlimited"
-                                ? "100%"
-                                : `${Math.min(
-                                  100,
-                                  (learningStats.srsCardsCount /
-                                    (learningStats.srsCardsLimit as number)) *
-                                  100
-                                )}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
+            {/* 3. Quota & Usage Limits Overview */}
+            <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-[#5B8267]" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Hạn mức sử dụng gói dịch vụ ({userDetail.tier.toUpperCase()})
+                  </h3>
                 </div>
-
-                {/* Recent Activity Log */}
-                <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3.5">
-                    <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-[#5B8267]" />
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        Nhật ký hoạt động học tập gần đây
-                      </h3>
-                    </div>
-                    <span className="text-xs text-slate-400">Ghi nhận thời gian thực</span>
-                  </div>
-
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    {userDetail.recentActivities.map((act) => (
-                      <div key={act.id} className="py-3 flex items-start gap-3">
-                        <div className="mt-0.5 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
-                          {act.type === "watch" && <PlayCircle className="w-4 h-4 text-[#5B8267]" />}
-                          {act.type === "ai_query" && <Bot className="w-4 h-4 text-[#2E90D9]" />}
-                          {act.type === "srs_review" && <Layers className="w-4 h-4 text-[#E8A33D]" />}
-                          {act.type === "login" && <Monitor className="w-4 h-4 text-slate-500" />}
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-slate-800 dark:text-white">
-                            {act.title}
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {act.description}
-                          </p>
-                        </div>
-
-                        <span className="text-[11px] text-slate-400 font-mono shrink-0">
-                          {act.timestamp}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Billing & Order History */}
-                <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3.5">
-                    <div className="flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-[#5B8267]" />
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        Lịch sử thanh toán & đơn hàng
-                      </h3>
-                    </div>
-                  </div>
-
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    {userDetail.billingHistory.map((bill) => (
-                      <div key={bill.id} className="py-3 flex items-center justify-between gap-3 text-xs">
-                        <div>
-                          <p className="font-bold text-slate-800 dark:text-white">{bill.planName}</p>
-                          <p className="text-slate-400 text-[11px]">
-                            Chu kỳ: {bill.billingCycle} • Ngày: {bill.date}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-bold font-mono text-[#5B8267] dark:text-[#b5dec0]">
-                            {bill.formattedAmount}
-                          </p>
-                          <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45">
-                            Thành công
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <span className="text-xs text-slate-400">Chu kỳ hàng tháng</span>
               </div>
 
-              {/* Right Column (4 cols): Device Info & Security Management */}
-              <div className="lg:col-span-4 space-y-6">
-                {/* Device & System Environment */}
-                <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3">
-                    Thông tin kỹ thuật & Thiết bị
-                  </h3>
-
-                  <div className="space-y-3 text-xs">
-                    <div className="flex items-start gap-2.5">
-                      <Monitor className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Thiết bị & Trình duyệt</span>
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
-                          {userDetail.deviceInfo}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-2.5">
-                      <Globe className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Địa chỉ IP gần nhất</span>
-                        <span className="font-mono font-medium text-slate-700 dark:text-slate-300">
-                          {userDetail.lastLoginIp}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-2.5">
-                      <Calendar className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Thời điểm tạo tài khoản</span>
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
-                          {userDetail.createdAt}
-                        </span>
-                      </div>
-                    </div>
+              <div className="space-y-4">
+                {/* Progress 1: Video Bài Học */}
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-1.5">
+                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                      Video bài học tương tác / tháng
+                    </span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                      {learningStats.monthlyVideosUsed} /{" "}
+                      {learningStats.monthlyVideosLimit === "unlimited"
+                        ? "Không giới hạn"
+                        : `${learningStats.monthlyVideosLimit} video`}
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#5B8267]"
+                      style={{
+                        width:
+                          learningStats.monthlyVideosLimit === "unlimited"
+                            ? "100%"
+                            : `${Math.min(
+                              100,
+                              (learningStats.monthlyVideosUsed /
+                                (learningStats.monthlyVideosLimit as number)) *
+                              100
+                            )}%`,
+                      }}
+                    />
                   </div>
                 </div>
 
-                {/* Quick Management Actions */}
-                <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-100 dark:border-slate-800/80">
-                    Thao tác quản trị viên
-                  </h3>
-
-                  <button
-                    onClick={() => setIsModalOpen(true)}
-                    className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Edit2 className="w-3.5 h-3.5 text-[#5B8267]" />
-                      Đổi trạng thái tài khoản
+                {/* Progress 2: Lượt hỏi Trợ lý AI */}
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-1.5">
+                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                      Lượt hỏi Trợ lý AI giải nghĩa ngữ cảnh / ngày
                     </span>
-                    <span className="text-[10px] text-slate-400">Modal</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      showTopToast(`Đã gửi email khôi phục quyền truy cập cho ${userDetail.email}`, "success");
-                    }}
-                    className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Mail className="w-3.5 h-3.5 text-[#2E90D9]" />
-                      Gửi email thông báo
+                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                      {learningStats.aiQueriesUsedToday} /{" "}
+                      {learningStats.aiQueriesLimit === "unlimited"
+                        ? "Không giới hạn"
+                        : `${learningStats.aiQueriesLimit} câu hỏi`}
                     </span>
-                    <span className="text-[10px] text-slate-400">System Mail</span>
-                  </button>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#2E90D9]"
+                      style={{
+                        width:
+                          learningStats.aiQueriesLimit === "unlimited"
+                            ? "100%"
+                            : `${Math.min(
+                              100,
+                              (learningStats.aiQueriesUsedToday /
+                                (learningStats.aiQueriesLimit as number)) *
+                              100
+                            )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
 
-                  <button
-                    onClick={() => {
-                      setUserOverride({
-                        ...userDetail,
-                        learningStats: {
-                          ...userDetail.learningStats,
-                          aiQueriesUsedToday: 0,
-                        },
-                      });
-                      showTopToast(`Đã làm mới lượt hỏi AI hôm nay cho ${userDetail.name}`, "success");
-                    }}
-                    className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Bot className="w-3.5 h-3.5 text-purple-600" />
-                      Làm mới lượt hỏi AI Tutor
+                {/* Progress 3: Flashcard SRS */}
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-1.5">
+                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                      Bộ nhớ Flashcard SRS lưu trữ
                     </span>
-                    <span className="text-[10px] text-[#5B8267] dark:text-[#b5dec0] font-bold">Reset</span>
-                  </button>
+                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                      {learningStats.srsCardsCount} /{" "}
+                      {learningStats.srsCardsLimit === "unlimited"
+                        ? "Không giới hạn"
+                        : `${learningStats.srsCardsLimit} thẻ`}
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#E8A33D]"
+                      style={{
+                        width:
+                          learningStats.srsCardsLimit === "unlimited"
+                            ? "100%"
+                            : `${Math.min(
+                              100,
+                              (learningStats.srsCardsCount /
+                                (learningStats.srsCardsLimit as number)) *
+                              100
+                            )}%`,
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>

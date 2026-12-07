@@ -153,6 +153,16 @@ export default function ShadowingRoomPage() {
   const hasMembersSnapshotRef = useRef<boolean>(false);
   const notifiedRejectedInvIdsRef = useRef<Set<string>>(new Set());
   const pendingInvitationsRef = useRef<PendingSessionInvitation[]>([]);
+  const currentUserIdRef = useRef<string | null>(currentUserId);
+  const currentUserEmailRef = useRef<string | null>(currentUserEmail);
+  const sessionHostIdRef = useRef<string | null>(null);
+  const wasMemberInRoomRef = useRef<boolean>(false);
+  const myMemberIdRef = useRef<string | null>(null);
+  const hasBeenEjectedRef = useRef<boolean>(false);
+
+  currentUserIdRef.current = currentUserId;
+  currentUserEmailRef.current = currentUserEmail;
+  sessionHostIdRef.current = session?.host?.id || null;
 
   useEffect(() => {
     pendingInvitationsRef.current = pendingInvitations;
@@ -327,6 +337,22 @@ export default function ShadowingRoomPage() {
     setIsPlayingGroupDub(false);
     setPlaybackText("");
   }, []);
+
+  const ejectRemovedUser = useCallback(
+    (message: string) => {
+      if (hasBeenEjectedRef.current) return;
+      hasBeenEjectedRef.current = true;
+      stopPlayer();
+      toast.error(message);
+      router.replace("/shadowing");
+    },
+    [stopPlayer, router]
+  );
+
+  const ejectRemovedUserRef = useRef(ejectRemovedUser);
+  useEffect(() => {
+    ejectRemovedUserRef.current = ejectRemovedUser;
+  }, [ejectRemovedUser]);
 
   // Play a single step (either audio URL or video segment)
   const playStep = useCallback(
@@ -564,21 +590,35 @@ export default function ShadowingRoomPage() {
       const token = getAccessToken();
       const decoded = token ? parseJwt(token) : null;
       const uid = currentUserId || decoded?.sub || decoded?.uid;
+      const uemail = currentUserEmail || decoded?.email || null;
 
       const isHostUser = isSameId(sess.host?.id, uid);
-      const isAlreadyMember = (sess.members || []).some(
-        (m) => isSameId(m.user?.id, uid)
-      );
+      const findMatchingMember = (list?: ShadowingSessionMemberDto[] | null) =>
+        (list || []).find(
+          (m) =>
+            isSameId(m.user?.id, uid) ||
+            (uemail &&
+              m.user?.email &&
+              m.user.email.toLowerCase() === uemail.toLowerCase())
+        );
 
-      if (!isAlreadyMember && !isHostUser && sess.status === "Scheduled") {
+      let matchedSelf = findMatchingMember(sess.members);
+
+      if (!matchedSelf && !isHostUser && sess.status === "Scheduled") {
         try {
           await shadowingMemberApi.joinShadowingSession(sessionId);
           const freshSess = await shadowingSessionApi.getShadowingSessionById(sessionId);
           sess.members = freshSess.members;
+          matchedSelf = findMatchingMember(sess.members);
           broadcastAction("MEMBER_JOINED");
         } catch (joinErr) {
           console.warn("Auto-join phòng thất bại:", joinErr);
         }
+      }
+
+      if (matchedSelf && !isHostUser) {
+        wasMemberInRoomRef.current = true;
+        myMemberIdRef.current = matchedSelf.id;
       }
 
       syncMemberAndInvitationNotificationsRef.current(sess, true);
@@ -746,11 +786,42 @@ export default function ShadowingRoomPage() {
     try {
       const sess = await shadowingSessionApi.getShadowingSessionById(sessionId);
       sess.status = normalizeState(sess.status) as any;
+
+      const uid = currentUserIdRef.current;
+      const uemail = currentUserEmailRef.current;
+      const isHostNow = isSameId(sess.host?.id, uid);
+      const matchedSelf = (sess.members || []).find(
+        (m) =>
+          isSameId(m.user?.id, uid) ||
+          (uemail &&
+            m.user?.email &&
+            m.user.email.toLowerCase() === uemail.toLowerCase())
+      );
+
+      if (!isHostNow && wasMemberInRoomRef.current && !matchedSelf) {
+        ejectRemovedUserRef.current("Bạn đã bị chủ phòng xoá khỏi phòng luyện tập.");
+        return;
+      }
+
+      if (matchedSelf && !isHostNow) {
+        wasMemberInRoomRef.current = true;
+        myMemberIdRef.current = matchedSelf.id;
+      }
+
       syncMemberAndInvitationNotificationsRef.current(sess, false);
       setSession(sess);
       setMembers(sess.members || []);
       await loadState(sess, roleLinesRef.current);
     } catch (err: any) {
+      const status = err?.response?.status;
+      if ((status === 403 || status === 404) && wasMemberInRoomRef.current) {
+        ejectRemovedUserRef.current(
+          status === 404
+            ? "Phòng luyện tập không còn tồn tại hoặc bạn đã bị xoá khỏi phòng."
+            : "Bạn đã bị chủ phòng xoá khỏi phòng luyện tập."
+        );
+        return;
+      }
       console.warn("Lỗi làm mới trạng thái phòng:", err);
     }
   }, [sessionId, loadState]);
@@ -896,6 +967,21 @@ export default function ShadowingRoomPage() {
       handleRefreshRef.current();
     };
 
+    const onMemberRemoved = (payload?: any) => {
+      if (!isSubscribed) return;
+      if (payload?.sessionId && !isSameId(payload.sessionId, sessionId)) return;
+      const removedMemberId = payload?.memberId || payload?.id;
+      const removedUserId = payload?.userId;
+      const matchesMe =
+        (removedUserId && isSameId(removedUserId, currentUserIdRef.current)) ||
+        (removedMemberId && isSameId(removedMemberId, myMemberIdRef.current));
+      if (matchesMe && !isSameId(sessionHostIdRef.current, currentUserIdRef.current)) {
+        ejectRemovedUserRef.current("Bạn đã bị chủ phòng xoá khỏi phòng luyện tập.");
+        return;
+      }
+      handleRefreshRef.current();
+    };
+
     connection.on("SessionStarted", onServerRefresh);
     connection.on("SessionStatusChanged", onServerRefresh);
     connection.on("SessionUpdated", onServerRefresh);
@@ -907,6 +993,14 @@ export default function ShadowingRoomPage() {
     connection.on("RoleSelected", onServerRefresh);
     connection.on("RolesSwapped", onServerRefresh);
     connection.on("MemberLeft", onServerRefresh);
+    connection.on("MemberRemoved", onMemberRemoved);
+    connection.on("MemberKicked", onMemberRemoved);
+    connection.on("SessionMemberRemoved", onMemberRemoved);
+    connection.on("MemberDeleted", onMemberRemoved);
+    connection.on("SessionDeleted", () => {
+      if (!isSubscribed) return;
+      ejectRemovedUserRef.current("Phòng luyện tập đã bị xoá.");
+    });
     connection.on("InvitationAccepted", onServerRefresh);
     connection.on("InvitationRejected", onInvitationRejected);
     connection.on("InvitationResponded", onInvitationResponded);
@@ -1007,8 +1101,18 @@ export default function ShadowingRoomPage() {
     hasMembersSnapshotRef.current = false;
     prevMembersSnapshotRef.current = [];
     notifiedRejectedInvIdsRef.current.clear();
+    wasMemberInRoomRef.current = false;
+    myMemberIdRef.current = null;
+    hasBeenEjectedRef.current = false;
     setIsRoleSelectionOpen(false);
   }, [sessionId]);
+
+  useEffect(() => {
+    if (myMember && !isSameId(session?.host?.id, currentUserId)) {
+      wasMemberInRoomRef.current = true;
+      myMemberIdRef.current = myMember.id;
+    }
+  }, [myMember, session?.host?.id, currentUserId]);
 
   useEffect(() => {
     if (!session || session.status !== "Scheduled") {
