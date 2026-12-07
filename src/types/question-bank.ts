@@ -91,9 +91,10 @@ export function isTypingQuestionType(
   type?: { code?: string | null; answerMode?: QuestionAnswerMode | null } | null
 ): boolean {
   if (!type) return false;
+  if (inferDefaultAnswerMode(type.code) === "Typing") return true;
   if (type.answerMode === "Typing") return true;
   if (type.answerMode === "MultipleChoice") return false;
-  return inferDefaultAnswerMode(type.code) === "Typing";
+  return false;
 }
 
 export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [

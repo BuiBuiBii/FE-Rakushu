@@ -99,13 +99,23 @@ export default function CuratorQuestionDetailPage() {
         setMediaUrl(data.mediaUrl || "");
         setMediaMetadata(data.mediaMetadata || null);
 
-        // Chuẩn hóa danh sách choices từ API (A, B, C, D)
+        // Chuẩn hóa danh sách choices từ API (luôn ép nhãn ô vuông về A, B, C, D)
         if (Array.isArray(data.answers) && data.answers.length > 0) {
           setChoices(
-            data.answers.slice(0, 4).map((ans, idx) => ({
-              id: ans.id || String.fromCharCode(65 + idx),
-              text: ans.text || "",
-            }))
+            data.answers.slice(0, 4).map((ans: any, idx) => {
+              const fallbackId = String.fromCharCode(65 + idx);
+              const rawId =
+                typeof ans === "string" ? "" : String(ans?.id ?? "").trim().toUpperCase();
+              const normalizedId = ["A", "B", "C", "D"].includes(rawId)
+                ? rawId
+                : fallbackId;
+              const normalizedText =
+                typeof ans === "string" ? ans : String(ans?.text ?? "");
+              return {
+                id: normalizedId,
+                text: normalizedText,
+              };
+            })
           );
         } else {
           setChoices([
