@@ -354,12 +354,25 @@ export function Step2MaterialCreator({
         onRefreshMaterials();
       }
     } catch (err: unknown) {
-      const msg = getApiErrorMessage(
+      const rawErr = JSON.stringify(
+        (err as { response?: { data?: unknown } })?.response?.data || ""
+      ).toLowerCase();
+      let msg = getApiErrorMessage(
         err,
         editingMaterial
           ? "Không thể cập nhật trích đoạn. Vui lòng thử lại."
           : "Không thể tạo trích đoạn. Vui lòng thử lại."
       );
+      if (
+        editingMaterial &&
+        (rawErr.includes("has_sessions") ||
+          rawErr.includes("already has sessions") ||
+          rawErr.includes("material.in_use") ||
+          rawErr.includes("material is in use") ||
+          msg.toLowerCase().includes("không thể xóa"))
+      ) {
+        msg = "Trích đoạn này đã có phòng được tạo nên không thể cập nhật.";
+      }
       setFormError(msg);
       toast.error(msg);
     } finally {
