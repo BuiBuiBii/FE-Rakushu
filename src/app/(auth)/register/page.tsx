@@ -48,6 +48,11 @@ export default function RegisterPage() {
       return;
     }
 
+    if (password.length < 6) {
+      setErrorMessage("Mật khẩu phải có ít nhất 6 ký tự!");
+      return;
+    }
+
     if (password !== confirmPassword) {
       setErrorMessage("Mật khẩu xác nhận không khớp!");
       return;
