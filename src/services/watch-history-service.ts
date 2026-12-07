@@ -20,7 +20,7 @@ export interface HistoryLearningUnit {
   reading?: string;
   meaningVi: string;
   japaneseMeaning?: string;
-  jlptLevel: "N5" | "N4" | "N3" | "N2" | "N1";
+  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
   pos?: string; // Loại từ: Danh từ, Động từ, Ngữ pháp, Thành ngữ,...
   startTime: number; // in seconds
   endTime: number;   // in seconds

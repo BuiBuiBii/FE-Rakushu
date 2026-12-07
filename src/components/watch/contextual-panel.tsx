@@ -19,6 +19,13 @@ import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
 import { learningUnitApi } from "@/api/learning-unit.api";
+import { proficiencyLevelApi } from "@/api/proficiency-levels.api";
+import { LearningUnitDto } from "@/types/learning-unit";
+import { ProficiencyLevelResponse } from "@/types/proficiency-level";
+import {
+  normalizeJlptLevelLabel,
+  extractRawProficiencyLevel,
+} from "@/services/learner-transcript-service";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { LearnerReportModal } from "./learner-report-modal";
 import { ContextualAiTab } from "./contextual-ai-tab";
@@ -94,6 +101,24 @@ export function ContextualPanel({
   const [savedTokenIds, setSavedTokenIds] = useState<Set<string>>(new Set());
   const [savedItemMap, setSavedItemMap] = useState<Map<string, string>>(new Map()); // tokenId/meaningId -> srsItemId
   const [isSavingToken, setIsSavingToken] = useState<boolean>(false);
+  const [proficiencyLevels, setProficiencyLevels] = useState<ProficiencyLevelResponse[]>([]);
+  const unitDetailCacheRef = useRef<Map<string, LearningUnitDto>>(new Map());
+  const [liveUnitDetail, setLiveUnitDetail] = useState<LearningUnitDto | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    proficiencyLevelApi
+      .getAll()
+      .then((levels) => {
+        if (isMounted && Array.isArray(levels)) {
+          setProficiencyLevels(levels);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Tự động đồng bộ các từ vựng đã có trong Sổ tay SRS của người học
   useEffect(() => {
@@ -275,7 +300,7 @@ export function ContextualPanel({
 
   const activeSub = subtitles.find((s) => s.id === activeSubtitleId) || subtitles[0];
 
-  const currentToken: WordToken | null =
+  const baseToken: WordToken | null =
     selectedToken ||
     (activeSub?.learningUnits?.[0]
       ? {
@@ -290,11 +315,81 @@ export function ContextualPanel({
           meaning: activeSub.learningUnits[0].meaning,
           japaneseMeaning: activeSub.learningUnits[0].japaneseMeaning,
           description: activeSub.learningUnits[0].description,
-          jlpt: activeSub.learningUnits[0].jlptLevel,
+          jlpt: activeSub.learningUnits[0].jlptLevel || undefined,
           collection: activeSub.learningUnits[0].collection,
           type: activeSub.learningUnits[0].type,
         }
       : activeSub?.tokens?.find((t) => t.meaning) || null);
+
+  useEffect(() => {
+    const segId =
+      baseToken?.segmentId || baseToken?.transcriptSegmentId || activeSub?.id;
+    const luId = baseToken?.id;
+    if (!videoId || !segId || !luId || luId.startsWith("tok-") || luId.startsWith("lu-")) {
+      setLiveUnitDetail(null);
+      return;
+    }
+
+    const cacheKey = `${videoId}::${segId}::${luId}`;
+    const cached = unitDetailCacheRef.current.get(cacheKey);
+    if (cached) {
+      setLiveUnitDetail(cached);
+      return;
+    }
+
+    let isMounted = true;
+    learningUnitApi
+      .getLearningUnitById(videoId, segId, luId)
+      .then((detail) => {
+        if (!isMounted || !detail) return;
+        unitDetailCacheRef.current.set(cacheKey, detail);
+        setLiveUnitDetail(detail);
+      })
+      .catch(() => {
+        if (isMounted) setLiveUnitDetail(null);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [videoId, baseToken?.id, baseToken?.segmentId, baseToken?.transcriptSegmentId, activeSub?.id]);
+
+  const currentToken: WordToken | null = useMemo(() => {
+    if (!baseToken) return null;
+    const matchedDetail =
+      liveUnitDetail && liveUnitDetail.id === baseToken.id ? liveUnitDetail : null;
+
+    const resolvedJlpt =
+      normalizeJlptLevelLabel(
+        extractRawProficiencyLevel(matchedDetail),
+        proficiencyLevels
+      ) ||
+      normalizeJlptLevelLabel(baseToken.jlpt, proficiencyLevels);
+
+    if (!matchedDetail) {
+      return {
+        ...baseToken,
+        jlpt: resolvedJlpt,
+      };
+    }
+
+    return {
+      ...baseToken,
+      meaningId: matchedDetail.knowledgeMeaning?.id || baseToken.meaningId,
+      kanji: matchedDetail.knowledgeUnit?.expression || baseToken.kanji,
+      furigana: matchedDetail.knowledgeUnit?.reading || baseToken.furigana,
+      meaning: matchedDetail.knowledgeMeaning?.meaning || baseToken.meaning,
+      japaneseMeaning:
+        matchedDetail.knowledgeMeaning?.japaneseMeaning ?? baseToken.japaneseMeaning,
+      description:
+        matchedDetail.knowledgeMeaning?.description ?? baseToken.description,
+      collection:
+        matchedDetail.knowledgeUnit?.knowledgeCollection?.name ||
+        baseToken.collection,
+      type: matchedDetail.knowledgeUnit?.knowledgeType || baseToken.type,
+      jlpt: resolvedJlpt,
+    };
+  }, [baseToken, liveUnitDetail, proficiencyLevels]);
 
   const isTokenSaved = currentToken
     ? savedTokenIds.has(currentToken.id) ||
