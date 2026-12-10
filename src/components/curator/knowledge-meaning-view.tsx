@@ -503,6 +503,10 @@ function CreateKnowledgeMeaningModal({
       setErrorBanner("Vui lòng nhập nội dung ý nghĩa chính.");
       return;
     }
+    if (!japaneseMeaning.trim()) {
+      setErrorBanner("Vui lòng nhập giải nghĩa bằng tiếng Nhật.");
+      return;
+    }
     if (isNaN(sortOrder) || sortOrder < 1) {
       setErrorBanner("Thứ tự hiển thị phải là số nguyên dương lớn hơn 0.");
       return;
@@ -516,7 +520,7 @@ function CreateKnowledgeMeaningModal({
         knowledgeUnitId: parentUnit.id,
         sortOrder: Number(sortOrder),
         meaning: meaning.trim() || null,
-        japaneseMeaning: japaneseMeaning.trim() || null,
+        japaneseMeaning: japaneseMeaning.trim(),
         description: description.trim() || null,
       };
 
@@ -645,10 +649,11 @@ function CreateKnowledgeMeaningModal({
           {/* Japanese Meaning (日本語の語義) */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Giải nghĩa bằng tiếng Nhật (Tùy chọn)
+              Giải nghĩa bằng tiếng Nhật <span className="text-rose-500">*</span>
             </label>
             <textarea
               rows={2}
+              required
               placeholder="VD: 新しいものや技術を作り出すこと。実用化すること。"
               value={japaneseMeaning}
               onChange={(e) => setJapaneseMeaning(e.target.value)}
@@ -682,7 +687,7 @@ function CreateKnowledgeMeaningModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || !meaning.trim()}
+              disabled={isSubmitting || !meaning.trim() || !japaneseMeaning.trim()}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
@@ -956,6 +961,10 @@ function EditKnowledgeMeaningModal({
       setErrorBanner("Vui lòng nhập nội dung ý nghĩa chính.");
       return;
     }
+    if (!japaneseMeaning.trim()) {
+      setErrorBanner("Vui lòng nhập giải nghĩa bằng tiếng Nhật.");
+      return;
+    }
     if (isNaN(sortOrder) || sortOrder < 1) {
       setErrorBanner("Thứ tự hiển thị phải là số nguyên dương lớn hơn 0.");
       return;
@@ -968,7 +977,7 @@ function EditKnowledgeMeaningModal({
       const payload: UpdateKnowledgeMeaningRequestDto = {
         sortOrder: Number(sortOrder),
         meaning: meaningText.trim() || null,
-        japaneseMeaning: japaneseMeaning.trim() || null,
+        japaneseMeaning: japaneseMeaning.trim(),
         description: description.trim() || null,
       };
 
@@ -1088,10 +1097,11 @@ function EditKnowledgeMeaningModal({
           {/* Japanese Meaning (日本語の語義) */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Giải nghĩa bằng tiếng Nhật (Tùy chọn)
+              Giải nghĩa bằng tiếng Nhật <span className="text-rose-500">*</span>
             </label>
             <textarea
               rows={2}
+              required
               placeholder="VD: 新しいものや技術を作り出すこと。実用化すること。"
               value={japaneseMeaning}
               onChange={(e) => setJapaneseMeaning(e.target.value)}
@@ -1125,7 +1135,7 @@ function EditKnowledgeMeaningModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || !meaningText.trim()}
+              disabled={isSubmitting || !meaningText.trim() || !japaneseMeaning.trim()}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
