@@ -13,6 +13,7 @@ import {
   Copy,
   Check,
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   Sparkles,
   BookOpen,
@@ -56,6 +57,11 @@ export function KnowledgeMeaningView({
   const [editingMeaning, setEditingMeaning] = useState<KnowledgeMeaningDto | null>(null);
   const [deletingMeaning, setDeletingMeaning] = useState<KnowledgeMeaningDto | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+  const [isParentUnitActive, setIsParentUnitActive] = useState<boolean>(unit.isActive);
+
+  useEffect(() => {
+    setIsParentUnitActive(unit.isActive);
+  }, [unit.id, unit.isActive]);
 
   // Debounce search input
   useEffect(() => {
@@ -382,12 +388,13 @@ export function KnowledgeMeaningView({
       {/* ── 8. Modal Thêm Tầng Ý Nghĩa Mới ── */}
       {isCreateModalOpen && (
         <CreateKnowledgeMeaningModal
-          parentUnit={unit}
+          parentUnit={{ ...unit, isActive: isParentUnitActive }}
           defaultSortOrder={nextSortOrder}
           isOpen={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
           onSuccess={(msg) => {
             setIsCreateModalOpen(false);
+            setIsParentUnitActive(false);
             showTopToast(msg || "Thêm tầng ý nghĩa thành công!", "success");
             fetchMeanings();
           }}
@@ -431,10 +438,16 @@ export function KnowledgeMeaningView({
       {deletingMeaning && (
         <DeleteKnowledgeMeaningModal
           meaning={deletingMeaning}
+          isLastMeaning={meanings.length === 1}
+          parentUnitActive={isParentUnitActive}
           isOpen={!!deletingMeaning}
           onClose={() => setDeletingMeaning(null)}
           onSuccess={(msg) => {
+            const wasLastMeaning = meanings.length === 1;
             setDeletingMeaning(null);
+            if (wasLastMeaning) {
+              setIsParentUnitActive(false);
+            }
             showTopToast(msg || "Xóa tầng ý nghĩa thành công!", "success");
             fetchMeanings();
           }}
@@ -575,6 +588,15 @@ function CreateKnowledgeMeaningModal({
               </span>
             </div>
           </div>
+
+          {parentUnit.isActive && (
+            <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 text-amber-800 dark:text-amber-200 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="text-[11px] leading-relaxed">
+                Từ vựng này đang <span className="font-semibold">Hoạt động</span>. Việc thêm tầng ý nghĩa mới sẽ tự động chuyển từ vựng sang trạng thái <span className="font-semibold">Chưa kích hoạt</span> cho đến khi tầng ý nghĩa mới có ít nhất 1 câu hỏi Published & Active.
+              </div>
+            </div>
+          )}
 
           {/* Sort Order */}
           <div className="space-y-1.5">
@@ -1120,6 +1142,8 @@ function EditKnowledgeMeaningModal({
 
 interface DeleteMeaningModalProps {
   meaning: KnowledgeMeaningDto;
+  isLastMeaning?: boolean;
+  parentUnitActive?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (message?: string) => void;
@@ -1127,6 +1151,8 @@ interface DeleteMeaningModalProps {
 
 function DeleteKnowledgeMeaningModal({
   meaning,
+  isLastMeaning = false,
+  parentUnitActive = false,
   isOpen,
   onClose,
   onSuccess,
@@ -1189,6 +1215,15 @@ function DeleteKnowledgeMeaningModal({
             </div>
           )}
         </div>
+
+        {isLastMeaning && parentUnitActive && (
+          <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 text-amber-800 dark:text-amber-200 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-[11px] leading-relaxed">
+              Đây là tầng ý nghĩa cuối cùng. Khi xóa, từ vựng sẽ tự động chuyển sang trạng thái <span className="font-semibold">Chưa kích hoạt</span>.
+            </div>
+          </div>
+        )}
 
         {errorMessage && (
           <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2">
