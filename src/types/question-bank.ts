@@ -256,6 +256,15 @@ export interface BankQuestionFormValues {
 export function extractApiErrorMessage(err: any, fallbackMessage: string): string {
   if (!err) return fallbackMessage;
 
+  const data = err?.response?.data;
+  const rawDetailText = String(data?.detail || data?.message || "");
+  if (
+    data?.errorCode === "BANK_QUESTION.CANNOT_DELETE_LAST_QUESTION" ||
+    /cannot delete the last/i.test(rawDetailText)
+  ) {
+    return "Không thể xóa câu hỏi cuối cùng của tầng ý nghĩa này khi từ vựng đang hoạt động. Hãy tắt kích hoạt từ vựng trước hoặc thêm câu hỏi thay thế.";
+  }
+
   // 1. Kiểm tra validation errors từ ASP.NET Core ValidationProblemDetails:
   // err.response?.data?.errors = { Answers: ["Answer choices cannot have identical text."], ... }
   const errorsObj = err?.response?.data?.errors;
@@ -296,7 +305,6 @@ export function extractApiErrorMessage(err: any, fallbackMessage: string): strin
   }
 
   // 2. Kiểm tra message / detail / title
-  const data = err?.response?.data;
   if (typeof data === "string" && data.trim()) {
     return data;
   }

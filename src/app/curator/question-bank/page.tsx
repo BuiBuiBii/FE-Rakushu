@@ -37,6 +37,7 @@ function QuestionBankContent() {
   // Selection states for hierarchy explorer: Collection -> Unit -> Meaning
   const [selectedCollection, setSelectedCollection] = useState<KnowledgeCollectionDto | null>(null);
   const [selectedUnit, setSelectedUnit] = useState<KnowledgeUnitDto | null>(null);
+  const [unitRefreshKey, setUnitRefreshKey] = useState<number>(0);
 
   const handleSelectTab = useCallback(
     (tab: QuestionBankTab) => {
@@ -238,6 +239,10 @@ function QuestionBankContent() {
                 collectionId={selectedCollection?.id || null}
                 selectedUnit={selectedUnit}
                 onSelectUnit={(unit) => setSelectedUnit(unit)}
+                refreshKey={unitRefreshKey}
+                onUnitSynced={(synced) =>
+                  setSelectedUnit((prev) => (prev && prev.id === synced.id ? synced : prev))
+                }
               />
             </div>
 
@@ -245,7 +250,10 @@ function QuestionBankContent() {
             <div className="lg:col-span-7 xl:col-span-8">
               <QuestionBankMeaningAccordion
                 unit={selectedUnit}
-                onQuestionUpdated={() => loadStats(true)}
+                onQuestionUpdated={() => {
+                  loadStats(true);
+                  setUnitRefreshKey((k) => k + 1);
+                }}
               />
             </div>
           </div>
