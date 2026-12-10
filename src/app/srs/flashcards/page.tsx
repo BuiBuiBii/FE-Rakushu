@@ -614,9 +614,15 @@ function SrsFlashcardsContent() {
           // 2. Xác định danh sách itemIds cần đưa vào phiên học Flashcard
           let targetItemIds = validGuidIds;
           if (targetItemIds.length === 0) {
-            const dueItems = await srsApi.getSavedItems({ isActive: true, dueOnly: true });
+            const dueItems = (await srsApi.getSavedItems({ isActive: true, dueOnly: true })).filter(
+              (it) => !it.isRevoked && it.isKnowledgeUnitActive !== false
+            );
             const pool =
-              dueItems.length > 0 ? dueItems : await srsApi.getSavedItems({ isActive: true });
+              dueItems.length > 0
+                ? dueItems
+                : (await srsApi.getSavedItems({ isActive: true })).filter(
+                    (it) => !it.isRevoked && it.isKnowledgeUnitActive !== false
+                  );
             targetItemIds = pool
               .map((it) => ("id" in it && it.id ? it.id : (it as any).cardId))
               .filter(Boolean);
@@ -678,6 +684,23 @@ function SrsFlashcardsContent() {
       const status = err?.response?.status;
       const errData = err?.response?.data;
       const errCode = errData?.errorCode || errData?.code || "";
+      const errDetailLower = String(errData?.detail || errData?.message || "").toLowerCase();
+
+      // Phải kiểm tra INACTIVE_KNOWLEDGE_UNIT trước nhánh 409 bên dưới (vì .includes("active") khớp nhầm chuỗi "inactive")
+      if (
+        errCode === "FLASHCARD_SESSION.INACTIVE_KNOWLEDGE_UNIT" ||
+        errDetailLower.includes("flashcard_session.inactive_knowledge_unit") ||
+        errDetailLower.includes("currently inactive")
+      ) {
+        const msg =
+          "Một số từ vựng bạn chọn hiện đang tạm ẩn hoặc ngừng sử dụng nên không thể bắt đầu phiên Flashcard. Vui lòng quay lại Sổ tay SRS để bỏ chọn hoặc xóa các từ này.";
+        toast.error(msg, { id: "srs-flashcards-inactive", duration: 5000 });
+        setDeck([]);
+        setSelectedCardId("");
+        setSessionLoadNotice(msg);
+        setIsLoadingSession(false);
+        return;
+      }
 
       // Xử lý tự động khi đang có phiên Flashcard dở dang (409 ACTIVE_SESSION_EXISTS)
       if (
@@ -775,7 +798,9 @@ function SrsFlashcardsContent() {
 
       // Nếu Backend chưa có thẻ đến hạn hoặc ngoại tuyến -> nạp dữ liệu từ GET /api/srs/saved-items hoặc bộ thẻ fallback
       try {
-        const items = await srsApi.getSavedItems({ isActive: true });
+        const items = (await srsApi.getSavedItems({ isActive: true })).filter(
+          (it) => !it.isRevoked && it.isKnowledgeUnitActive !== false
+        );
         const filteredItems =
           validGuidIds.length > 0
             ? items.filter((it) => {

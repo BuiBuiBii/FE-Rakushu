@@ -435,6 +435,9 @@ export interface SrsItemDto {
   /** Cờ đánh dấu từ vựng đã bị thu hồi từ kho tri thức (SRS 2.0) */
   isRevoked?: boolean;
 
+  /** Trạng thái hoạt động của KnowledgeUnit cha (false = tạm ẩn vì chưa đủ câu hỏi hoặc bị curator tắt) */
+  isKnowledgeUnitActive?: boolean;
+
   /** Thời điểm đến hạn ôn tập (chuẩn ISO 8601) */
   dueAt: string;
 
