@@ -726,6 +726,7 @@ export interface ParsedQuizError {
   technicalDetail?: string;
   type: "timeout" | "network" | "server" | "auth" | "eligibility" | "active_attempt" | "unknown";
   canRetry: boolean;
+  showSuggestion?: boolean;
 }
 
 /**
@@ -826,6 +827,7 @@ function parseQuizApiError(err: any): ParsedQuizError {
       technicalDetail: `HTTP ${status}: ${backendDetail || errRes?.errorCode || "QUIZ.INACTIVE_KNOWLEDGE_UNIT"}`,
       type: "eligibility",
       canRetry: false,
+      showSuggestion: true,
     };
   }
 
@@ -2866,8 +2868,8 @@ function SrsQuizContent() {
           </p>
         </div>
 
-        {/* Khung gợi ý xử lý thân thiện (Ẩn với các trường hợp eligibility/chưa có câu hỏi duyệt) */}
-        {quizLoadError.suggestion && !isEligibility && (
+        {/* Khung gợi ý xử lý thân thiện (Ẩn với các trường hợp eligibility/chưa có câu hỏi duyệt trừ khi có gợi ý cụ thể) */}
+        {quizLoadError.suggestion && (!isEligibility || quizLoadError.showSuggestion) && (
           <div
             className={cn(
               "p-3.5 rounded-2xl text-left space-y-1 border",

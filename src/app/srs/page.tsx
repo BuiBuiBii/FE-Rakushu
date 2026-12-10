@@ -2657,8 +2657,8 @@ export default function SrsUnifiedHubPage() {
                 <Check className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>
                   {activeFilter !== "all" || searchQuery.trim()
-                    ? `Chọn đang lọc (${filteredWords.length})`
-                    : `Chọn tất cả (${filteredWords.length})`}
+                    ? `Chọn đang lọc (${filteredWords.filter((w) => !isSrsWordUnavailable(w)).length})`
+                    : `Chọn tất cả (${filteredWords.filter((w) => !isSrsWordUnavailable(w)).length})`}
                 </span>
               </button>
 

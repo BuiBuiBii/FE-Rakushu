@@ -58,9 +58,11 @@ export function KnowledgeMeaningView({
   const [deletingMeaning, setDeletingMeaning] = useState<KnowledgeMeaningDto | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [isParentUnitActive, setIsParentUnitActive] = useState<boolean>(unit.isActive);
+  const [unfilteredMeaningCount, setUnfilteredMeaningCount] = useState<number | null>(null);
 
   useEffect(() => {
     setIsParentUnitActive(unit.isActive);
+    setUnfilteredMeaningCount(null);
   }, [unit.id, unit.isActive]);
 
   // Debounce search input
@@ -87,6 +89,9 @@ export function KnowledgeMeaningView({
         ? [...data].sort((a, b) => a.sortOrder - b.sortOrder)
         : [];
       setMeanings(sorted);
+      if (!debouncedSearchTerm.trim()) {
+        setUnfilteredMeaningCount(sorted.length);
+      }
     } catch (err: any) {
       console.error("Lỗi khi tải danh sách tầng ý nghĩa:", err);
       const res = err.response?.data;
@@ -395,6 +400,7 @@ export function KnowledgeMeaningView({
           onSuccess={(msg) => {
             setIsCreateModalOpen(false);
             setIsParentUnitActive(false);
+            setUnfilteredMeaningCount((c) => (c !== null ? c + 1 : c));
             showTopToast(msg || "Thêm tầng ý nghĩa thành công!", "success");
             fetchMeanings();
           }}
@@ -435,24 +441,29 @@ export function KnowledgeMeaningView({
       )}
 
       {/* ── 11. Modal Xóa Tầng Ý Nghĩa ── */}
-      {deletingMeaning && (
-        <DeleteKnowledgeMeaningModal
-          meaning={deletingMeaning}
-          isLastMeaning={meanings.length === 1}
-          parentUnitActive={isParentUnitActive}
-          isOpen={!!deletingMeaning}
-          onClose={() => setDeletingMeaning(null)}
-          onSuccess={(msg) => {
-            const wasLastMeaning = meanings.length === 1;
-            setDeletingMeaning(null);
-            if (wasLastMeaning) {
-              setIsParentUnitActive(false);
-            }
-            showTopToast(msg || "Xóa tầng ý nghĩa thành công!", "success");
-            fetchMeanings();
-          }}
-        />
-      )}
+      {deletingMeaning && (() => {
+        const isLastActiveMeaning = debouncedSearchTerm.trim()
+          ? unfilteredMeaningCount === 1
+          : meanings.length === 1;
+        return (
+          <DeleteKnowledgeMeaningModal
+            meaning={deletingMeaning}
+            isLastMeaning={isLastActiveMeaning}
+            parentUnitActive={isParentUnitActive}
+            isOpen={!!deletingMeaning}
+            onClose={() => setDeletingMeaning(null)}
+            onSuccess={(msg) => {
+              setDeletingMeaning(null);
+              setUnfilteredMeaningCount((c) => (c !== null ? Math.max(0, c - 1) : c));
+              if (isLastActiveMeaning) {
+                setIsParentUnitActive(false);
+              }
+              showTopToast(msg || "Xóa tầng ý nghĩa thành công!", "success");
+              fetchMeanings();
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }
