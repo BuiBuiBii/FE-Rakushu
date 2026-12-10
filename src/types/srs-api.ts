@@ -156,6 +156,7 @@ export interface SavedItemSummaryDto {
   dueAt?: string | null;
   savedAt: string;
   isRevoked: boolean;
+  isKnowledgeUnitActive?: boolean;
   /** Cấp độ JLPT từ knowledge.proficiency_levels: N5 | N4 | N3 | N2 | N1 */
   jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string | null;
   /** Loại kiến thức từ knowledge.knowledge_units: Word | Collocation | Grammar | Terminology | ProperNoun */
@@ -271,6 +272,7 @@ export interface SavedItemDetailDto {
   savedAt: string;
   videoContexts?: SrsVideoContextDto[] | null;
   isRevoked: boolean;
+  isKnowledgeUnitActive?: boolean;
 }
 
 /**

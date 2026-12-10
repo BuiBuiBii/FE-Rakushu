@@ -264,7 +264,18 @@ export function mapSrsCardToSavedWord(
       typeof (card as any).recentEncounterCount === "number"
         ? (card as any).recentEncounterCount
         : 0,
+    isRevoked: Boolean((card as any).isRevoked),
+    isKnowledgeUnitActive:
+      typeof (card as any).isKnowledgeUnitActive === "boolean"
+        ? (card as any).isKnowledgeUnitActive
+        : true,
   };
+}
+
+export function isSrsWordUnavailable(
+  word: Pick<SavedSrsWord, "isRevoked" | "isKnowledgeUnitActive">
+): boolean {
+  return Boolean(word.isRevoked) || word.isKnowledgeUnitActive === false;
 }
 
 export interface WordDueEvaluation {

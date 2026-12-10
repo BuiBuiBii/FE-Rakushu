@@ -67,7 +67,12 @@ import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
 import { SrsDashboardMetricsDto, SrsItemDto } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { mapSrsCardToSavedWord, evaluateWordDueStatus, getLocalDateKey } from "@/lib/srs-mapper";
+import {
+  mapSrsCardToSavedWord,
+  evaluateWordDueStatus,
+  getLocalDateKey,
+  isSrsWordUnavailable,
+} from "@/lib/srs-mapper";
 import {
   DEFAULT_SRS_PAGE_SIZE,
   getCachedSrsPageSize,
@@ -289,6 +294,7 @@ export default function SrsUnifiedHubPage() {
   const [isCountAnimating, setIsCountAnimating] = useState<boolean>(false);
   const [deletedCardIds, setDeletedCardIds] = useState<string[]>([]);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState<boolean>(false);
+  const [pendingSingleDeleteWord, setPendingSingleDeleteWord] = useState<SavedSrsWord | null>(null);
 
   // State phiên Quiz & Flashcard đang làm dở (InProgress < 60 phút) khi vào trang SRS
   const [activeQuizAttemptId, setActiveQuizAttemptId] = useState<string | null>(null);
@@ -695,6 +701,11 @@ export default function SrsUnifiedHubPage() {
         } else {
           targetWords = activeWords;
         }
+        targetWords = targetWords.filter((w) => !isSrsWordUnavailable(w));
+        if (targetWords.length === 0) {
+          toast.error("Đã hủy bài thi cũ. Không có từ vựng khả dụng để bắt đầu bài mới!", { id: toastId });
+          return;
+        }
         const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id))).slice(0, 50);
         const dueWordIds = targetWords
           .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
@@ -763,6 +774,11 @@ export default function SrsUnifiedHubPage() {
           targetWords = filteredWords;
         } else {
           targetWords = activeWords;
+        }
+        targetWords = targetWords.filter((w) => !isSrsWordUnavailable(w));
+        if (targetWords.length === 0) {
+          toast.error("Đã hủy phiên cũ. Không có từ vựng khả dụng để ôn Flashcard mới!", { id: toastId });
+          return;
         }
         const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id))).slice(0, 50);
         const dueWordIds = targetWords
@@ -1242,6 +1258,19 @@ export default function SrsUnifiedHubPage() {
     [words, deletedCardIds]
   );
 
+  // Tự động bỏ chọn các từ vừa chuyển sang trạng thái tạm ẩn hoặc ngừng sử dụng
+  useEffect(() => {
+    if (activeWords.length === 0) return;
+    const unavailableIds = new Set(
+      activeWords.filter((w) => isSrsWordUnavailable(w)).map((w) => w.id)
+    );
+    if (unavailableIds.size === 0) return;
+    setSelectedWordIds((prev) => {
+      const next = prev.filter((id) => !unavailableIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [activeWords]);
+
   // Nhóm từ đến hạn & quá hạn phục vụ Hero Spotlight và chọn từ mặc định
   const { dueWords, overdueWords, dueTodayWords } = useMemo(() => {
     const overdue = activeWords.filter((w) => evaluateWordDueStatus(w).isOverdue);
@@ -1623,21 +1652,37 @@ export default function SrsUnifiedHubPage() {
   }, [activeWords, searchQuery, activeFilter, sortBy, sortOrder]);
 
   // Toggle single selection
-  const handleToggleSelect = useCallback((id: string) => {
-    setSelectedWordIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  }, []);
+  const handleToggleSelect = useCallback(
+    (id: string) => {
+      const target = activeWords.find((w) => w.id === id);
+      if (target && isSrsWordUnavailable(target)) {
+        toast.error(
+          target.isRevoked
+            ? "Ý nghĩa từ vựng này đã ngừng sử dụng, không thể chọn để ôn."
+            : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi, không thể chọn để ôn."
+        );
+        return;
+      }
+      setSelectedWordIds((prev) =>
+        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+    },
+    [activeWords]
+  );
 
-  // Quick preset: Chọn thêm toàn bộ các từ đang hiển thị theo bộ lọc / tìm kiếm hiện tại vào danh sách đã chọn
+  // Quick preset: Chọn thêm toàn bộ các từ đang hiển thị theo bộ lọc / tìm kiếm hiện tại vào danh sách đã chọn (loại trừ từ tạm ẩn/ngừng sử dụng)
   const handleSelectFiltered = useCallback(() => {
-    const filteredIds = filteredWords.map((w) => w.id);
+    const filteredIds = filteredWords
+      .filter((w) => !isSrsWordUnavailable(w))
+      .map((w) => w.id);
     setSelectedWordIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
   }, [filteredWords]);
 
-  // Quick preset: Chọn toàn bộ từ vựng trong sổ tay
+  // Quick preset: Chọn toàn bộ từ vựng khả dụng trong sổ tay
   const handleSelectAllWords = useCallback(() => {
-    setSelectedWordIds(activeWords.map((w) => w.id));
+    setSelectedWordIds(
+      activeWords.filter((w) => !isSrsWordUnavailable(w)).map((w) => w.id)
+    );
   }, [activeWords]);
 
   // Deselect all
@@ -1645,10 +1690,17 @@ export default function SrsUnifiedHubPage() {
     setSelectedWordIds([]);
   }, []);
 
+  const handleRequestSingleDelete = useCallback((word: SavedSrsWord) => {
+    setPendingSingleDeleteWord(word);
+    setConfirmDeleteModal(true);
+  }, []);
+
   // Xử lý xác nhận xóa vĩnh viễn từ vựng đã chọn khỏi sổ tay (Gọi DELETE /api/srs/saved-items/{id})
   const handleConfirmDelete = useCallback(async () => {
-    if (selectedWordIds.length === 0) return;
-    const targetIds = [...selectedWordIds];
+    const targetIds = pendingSingleDeleteWord
+      ? [pendingSingleDeleteWord.id]
+      : [...selectedWordIds];
+    if (targetIds.length === 0) return;
     const count = targetIds.length;
 
     const toastId = toast.loading(`Đang xóa ${count} từ vựng...`);
@@ -1685,11 +1737,13 @@ export default function SrsUnifiedHubPage() {
         });
       }
       setConfirmDeleteModal(false);
+      setPendingSingleDeleteWord(null);
     } catch (err: any) {
       toast.error(getApiErrorMessage(err, "Lỗi khi xóa từ vựng."), { id: toastId });
       setConfirmDeleteModal(false);
+      setPendingSingleDeleteWord(null);
     }
-  }, [selectedWordIds, deletedCardIds]);
+  }, [selectedWordIds, deletedCardIds, pendingSingleDeleteWord]);
 
   // Navigate to Flashcards Studio
   const handleStartFlashcards = useCallback(() => {
@@ -1702,10 +1756,15 @@ export default function SrsUnifiedHubPage() {
       targetWords = activeWords;
     }
 
+    targetWords = targetWords.filter((w) => !isSrsWordUnavailable(w));
+
     if (targetWords.length === 0) {
-      toast.error("Bạn chưa có từ vựng nào trong danh sách để ôn Flashcard!", {
-        id: "srs-flashcards-empty",
-      });
+      toast.error(
+        "Không có từ vựng khả dụng nào để ôn Flashcard (các từ đang tạm ẩn hoặc ngừng sử dụng đã được loại trừ).",
+        {
+          id: "srs-flashcards-empty",
+        }
+      );
       return;
     }
 
@@ -1725,10 +1784,18 @@ export default function SrsUnifiedHubPage() {
     });
     markSrsInternalNavigation();
     router.push("/srs/flashcards");
-  }, [selectedWordIds, filteredWords, activeWords, router]);
+  }, [selectedWordIds, filteredWords, activeWords, activeFlashcardSessionId, router]);
 
   const handlePracticeSingleFlashcard = useCallback(
     (word: SavedSrsWord) => {
+      if (isSrsWordUnavailable(word)) {
+        toast.error(
+          word.isRevoked
+            ? "Ý nghĩa từ vựng này đã ngừng sử dụng."
+            : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi, không thể ôn tập."
+        );
+        return;
+      }
       const isWordDue =
         word.isDue || word.dueStatus === "due_today" || word.dueStatus === "overdue";
       savePendingFlashcardLaunch({
@@ -1743,6 +1810,14 @@ export default function SrsUnifiedHubPage() {
 
   const handlePracticeSingleQuiz = useCallback(
     (word: SavedSrsWord) => {
+      if (isSrsWordUnavailable(word)) {
+        toast.error(
+          word.isRevoked
+            ? "Ý nghĩa từ vựng này đã ngừng sử dụng."
+            : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi, không thể làm Quiz."
+        );
+        return;
+      }
       const uniqueIds = [word.id];
       const isWordDue =
         word.isDue || word.dueStatus === "due_today" || word.dueStatus === "overdue";
@@ -1775,13 +1850,18 @@ export default function SrsUnifiedHubPage() {
         targetWords = activeWords;
       }
 
+      targetWords = targetWords.filter((w) => !isSrsWordUnavailable(w));
+
       const toastPosition = triggerPosition === "bottom" ? "bottom-center" : "top-center";
 
       if (targetWords.length === 0) {
-        toast.error("Bạn chưa có từ vựng nào trong danh sách để làm bài Quiz. Hãy lưu từ mới nhé!", {
-          id: "srs-quiz-empty",
-          position: toastPosition,
-        });
+        toast.error(
+          "Không có từ vựng khả dụng nào để làm Quiz (các từ đang tạm ẩn hoặc ngừng sử dụng đã được loại trừ).",
+          {
+            id: "srs-quiz-empty",
+            position: toastPosition,
+          }
+        );
         return;
       }
 
@@ -1819,7 +1899,7 @@ export default function SrsUnifiedHubPage() {
       markSrsInternalNavigation();
       router.push("/srs/quiz");
     },
-    [selectedWordIds, filteredWords, activeWords, router]
+    [selectedWordIds, filteredWords, activeWords, activeQuizAttemptId, router]
   );
 
   // Toast thông báo xuất hiện từ trên xuống, thu ngược từ dưới lên (3s), tự động thu lại khi bấm nút khác (chống spam)
@@ -1988,6 +2068,7 @@ export default function SrsUnifiedHubPage() {
                         onToggleSelect={handleToggleSelect}
                         onPreviewVideo={handleOpenPreviewVideo}
                         onFlipChange={setIsSpotlightFlipped}
+                        onDeleteWord={handleRequestSingleDelete}
                       />
                     </motion.div>
                   </AnimatePresence>
@@ -2735,6 +2816,7 @@ export default function SrsUnifiedHubPage() {
                   onPreviewVideo={handleOpenPreviewVideo}
                   onPracticeFlashcard={handlePracticeSingleFlashcard}
                   onPracticeQuiz={handlePracticeSingleQuiz}
+                  onDeleteWord={handleRequestSingleDelete}
                   sortBy={sortBy}
                   sortOrder={sortOrder}
                   onToggleSortOrder={toggleSortOrder}
@@ -3039,7 +3121,10 @@ export default function SrsUnifiedHubPage() {
         <div
           role="dialog"
           aria-modal="true"
-          onClick={() => setConfirmDeleteModal(false)}
+          onClick={() => {
+            setConfirmDeleteModal(false);
+            setPendingSingleDeleteWord(null);
+          }}
           className="fixed inset-0 z-[99999] w-screen h-screen bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
         >
           <div
@@ -3056,15 +3141,25 @@ export default function SrsUnifiedHubPage() {
             </div>
 
             <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              <p>
-                Bạn có chắc chắn muốn xóa vĩnh viễn <strong>{selectedWordIds.length} từ vựng</strong> đã chọn khỏi sổ tay ôn tập không?
-              </p>
+              {pendingSingleDeleteWord ? (
+                <p>
+                  Bạn có chắc chắn muốn xóa vĩnh viễn từ vựng{" "}
+                  <strong>{pendingSingleDeleteWord.word}</strong> khỏi sổ tay ôn tập không?
+                </p>
+              ) : (
+                <p>
+                  Bạn có chắc chắn muốn xóa vĩnh viễn <strong>{selectedWordIds.length} từ vựng</strong> đã chọn khỏi sổ tay ôn tập không?
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => setConfirmDeleteModal(false)}
+                onClick={() => {
+                  setConfirmDeleteModal(false);
+                  setPendingSingleDeleteWord(null);
+                }}
                 className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Hủy
