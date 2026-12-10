@@ -968,7 +968,7 @@ function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelet
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="relative w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -1112,7 +1112,7 @@ function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelet
         {/* Footer */}
         <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-[#111922] flex items-center justify-between">
           <div className="text-[11px] text-slate-400">
-            Learner (active only) • Curator
+            Learner • Curator
           </div>
 
           <div className="flex items-center gap-2">
@@ -1131,7 +1131,7 @@ function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelet
                 className="px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                <span>Xem từ vựng (Units)</span>
+                <span>Xem từ vựng</span>
               </button>
             )}
 
@@ -1257,7 +1257,7 @@ function CreateKnowledgeCollectionModal({ isOpen, onClose, onSuccess }: CreateMo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="w-full max-w-lg rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -1298,7 +1298,7 @@ function CreateKnowledgeCollectionModal({ isOpen, onClose, onSuccess }: CreateMo
           {/* Name */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Tên bộ sưu tập (Name) <span className="text-rose-500">*</span>
+              Tên bộ sưu tập <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
@@ -1314,7 +1314,7 @@ function CreateKnowledgeCollectionModal({ isOpen, onClose, onSuccess }: CreateMo
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Mã định danh (Code)
+                Mã định danh
               </label>
               <button
                 type="button"
@@ -1328,7 +1328,7 @@ function CreateKnowledgeCollectionModal({ isOpen, onClose, onSuccess }: CreateMo
             </div>
             <input
               type="text"
-              placeholder="VD: IT_DOMAIN, BIZ_JAP (tùy chọn)"
+              placeholder="VD: IT_DOMAIN, BIZ_JAP"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] font-mono text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267]"
@@ -1343,36 +1343,36 @@ function CreateKnowledgeCollectionModal({ isOpen, onClose, onSuccess }: CreateMo
             {/* Type */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Loại bộ sưu tập (Type)
+                Loại bộ sưu tập
               </label>
               <select
                 value={collectionType}
                 onChange={(e) => setCollectionType(e.target.value as KnowledgeCollectionType)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] cursor-pointer"
               >
-                <option value="Word">Word (Từ vựng)</option>
-                <option value="Collocation">Collocation (Cụm từ)</option>
-                <option value="Grammar">Grammar (Ngữ pháp)</option>
-                <option value="Terminology">Terminology (Thuật ngữ chuyên ngành)</option>
-                <option value="ProperNoun">ProperNoun (Danh từ riêng)</option>
-                <option value="Mixed">Mixed (Hỗn hợp)</option>
+                <option value="Word">Từ vựng</option>
+                <option value="Collocation">Cụm từ</option>
+                <option value="Grammar">Ngữ pháp</option>
+                <option value="Terminology">Thuật ngữ chuyên ngành</option>
+                <option value="ProperNoun">Danh từ riêng</option>
+                <option value="Mixed">Hỗn hợp</option>
               </select>
             </div>
 
             {/* Scope */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Phạm vi (Scope)
+                Phạm vi
               </label>
               <select
                 value={scope}
                 onChange={(e) => setScope(e.target.value as KnowledgeCollectionScope)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] cursor-pointer"
               >
-                <option value="General">General (Tổng quan phổ quát)</option>
-                <option value="Domain">Domain (Lĩnh vực chuyên môn)</option>
-                <option value="Franchise">Franchise (Thương hiệu/Tác phẩm)</option>
-                <option value="Custom">Custom (Tùy chỉnh riêng)</option>
+                <option value="General">Tổng quan phổ quát</option>
+                <option value="Domain">Lĩnh vực chuyên môn</option>
+                <option value="Franchise">Thương hiệu / Tác phẩm</option>
+                <option value="Custom">Tùy chỉnh riêng</option>
               </select>
             </div>
           </div>
@@ -1380,7 +1380,7 @@ function CreateKnowledgeCollectionModal({ isOpen, onClose, onSuccess }: CreateMo
           {/* Description */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Mô tả chi tiết (Description)
+              Mô tả chi tiết
             </label>
             <textarea
               rows={3}
@@ -1395,7 +1395,7 @@ function CreateKnowledgeCollectionModal({ isOpen, onClose, onSuccess }: CreateMo
           <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0e161e]">
             <div>
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
-                Kích hoạt ngay (isActive)
+                Kích hoạt ngay
               </span>
               <span className="text-[11px] text-slate-400">
                 Khi bật, Learner và Curator có thể truy cập bộ sưu tập này ngay lập tức.
@@ -1408,7 +1408,7 @@ function CreateKnowledgeCollectionModal({ isOpen, onClose, onSuccess }: CreateMo
                 onChange={(e) => setIsActive(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5.5 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all dark:border-slate-600 peer-checked:bg-[#5B8267]"></div>
+              <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[#5B8267]"></div>
             </label>
           </div>
 
@@ -1522,7 +1522,7 @@ function EditKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: Edit
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="w-full max-w-lg rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -1563,7 +1563,7 @@ function EditKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: Edit
           {/* Name */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Tên bộ sưu tập (Name) <span className="text-rose-500">*</span>
+              Tên bộ sưu tập <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
@@ -1578,16 +1578,16 @@ function EditKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: Edit
           {/* Code (Read-only on update) */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Mã định danh (Code - Cố định)
+              Mã định danh
             </label>
             <div className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#0e161e] font-mono text-xs text-slate-600 dark:text-slate-400 flex items-center justify-between">
               <span>{item.code || "Không có code"}</span>
               <span className="text-[10px] uppercase font-semibold text-slate-400 bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 rounded">
-                Read-only
+                Cố định
               </span>
             </div>
             <p className="text-[10px] text-slate-400">
-              Mã hệ thống (Code) là khóa định danh duy nhất và không thể thay đổi sau khi tạo.
+              Mã hệ thống là khóa định danh duy nhất và không thể thay đổi sau khi tạo.
             </p>
           </div>
 
@@ -1596,36 +1596,36 @@ function EditKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: Edit
             {/* Type */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Loại bộ sưu tập (Type)
+                Loại bộ sưu tập
               </label>
               <select
                 value={collectionType}
                 onChange={(e) => setCollectionType(e.target.value as KnowledgeCollectionType)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] cursor-pointer"
               >
-                <option value="Word">Word (Từ vựng)</option>
-                <option value="Collocation">Collocation (Cụm từ)</option>
-                <option value="Grammar">Grammar (Ngữ pháp)</option>
-                <option value="Terminology">Terminology (Thuật ngữ chuyên ngành)</option>
-                <option value="ProperNoun">ProperNoun (Danh từ riêng)</option>
-                <option value="Mixed">Mixed (Hỗn hợp)</option>
+                <option value="Word">Từ vựng</option>
+                <option value="Collocation">Cụm từ</option>
+                <option value="Grammar">Ngữ pháp</option>
+                <option value="Terminology">Thuật ngữ chuyên ngành</option>
+                <option value="ProperNoun">Danh từ riêng</option>
+                <option value="Mixed">Hỗn hợp</option>
               </select>
             </div>
 
             {/* Scope */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Phạm vi (Scope)
+                Phạm vi
               </label>
               <select
                 value={scope}
                 onChange={(e) => setScope(e.target.value as KnowledgeCollectionScope)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] cursor-pointer"
               >
-                <option value="General">General (Tổng quan phổ quát)</option>
-                <option value="Domain">Domain (Lĩnh vực chuyên môn)</option>
-                <option value="Franchise">Franchise (Thương hiệu/Tác phẩm)</option>
-                <option value="Custom">Custom (Tùy chỉnh riêng)</option>
+                <option value="General">Tổng quan phổ quát</option>
+                <option value="Domain">Lĩnh vực chuyên môn</option>
+                <option value="Franchise">Thương hiệu / Tác phẩm</option>
+                <option value="Custom">Tùy chỉnh riêng</option>
               </select>
             </div>
           </div>
@@ -1633,7 +1633,7 @@ function EditKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: Edit
           {/* Description */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Mô tả chi tiết (Description)
+              Mô tả chi tiết
             </label>
             <textarea
               rows={3}
@@ -1648,7 +1648,7 @@ function EditKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: Edit
           <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0e161e]">
             <div>
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
-                Trạng thái kích hoạt (isActive)
+                Trạng thái kích hoạt
               </span>
               <span className="text-[11px] text-slate-400">
                 Khi bật, Learner và Curator có thể truy cập bộ sưu tập này.
@@ -1661,7 +1661,7 @@ function EditKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: Edit
                 onChange={(e) => setIsActive(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5.5 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all dark:border-slate-600 peer-checked:bg-[#5B8267]"></div>
+              <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[#5B8267]"></div>
             </label>
           </div>
 
@@ -1745,7 +1745,7 @@ function DeleteKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: De
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="w-full max-w-md rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}

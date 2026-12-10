@@ -517,7 +517,7 @@ function CreateKnowledgeMeaningModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="w-full max-w-lg rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -597,22 +597,22 @@ function CreateKnowledgeMeaningModal({
           {/* Primary Meaning */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Ý nghĩa chính (Định nghĩa tiếng Việt/tiếng Anh) <span className="text-rose-500">*</span>
+              Ý nghĩa chính <span className="text-rose-500">*</span>
             </label>
             <textarea
               rows={2}
               required
-              placeholder="VD: Phát triển, mở rộng (phần mềm, công nghệ...)"
+              placeholder="VD: Phát triển, mở rộng phần mềm, công nghệ..."
               value={meaning}
               onChange={(e) => setMeaning(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] resize-none"
             />
           </div>
 
-          {/* Japanese Meaning (日本語の語義) */}
+          {/* Japanese Meaning */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Giải nghĩa bằng tiếng Nhật (Tùy chọn)
+              Giải nghĩa bằng tiếng Nhật
             </label>
             <textarea
               rows={2}
@@ -626,7 +626,7 @@ function CreateKnowledgeMeaningModal({
           {/* Description */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Mô tả chi tiết / Ghi chú ngữ cảnh (Tùy chọn)
+              Mô tả chi tiết / Ghi chú ngữ cảnh
             </label>
             <textarea
               rows={2}
@@ -706,7 +706,7 @@ function KnowledgeMeaningDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="w-full max-w-lg rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -777,7 +777,7 @@ function KnowledgeMeaningDetailModal({
           {meaning.japaneseMeaning && (
             <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 space-y-1.5">
               <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider block">
-                Giải nghĩa bằng tiếng Nhật (日本語の語義)
+                Giải nghĩa bằng tiếng Nhật
               </span>
               <p className="text-xs text-amber-950 dark:text-amber-100 leading-relaxed font-sans">
                 {meaning.japaneseMeaning}
@@ -960,7 +960,7 @@ function EditKnowledgeMeaningModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="w-full max-w-lg rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -1040,22 +1040,22 @@ function EditKnowledgeMeaningModal({
           {/* Primary Meaning */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Ý nghĩa chính (Định nghĩa tiếng Việt/tiếng Anh) <span className="text-rose-500">*</span>
+              Ý nghĩa chính <span className="text-rose-500">*</span>
             </label>
             <textarea
               rows={2}
               required
-              placeholder="VD: Phát triển, mở rộng (phần mềm, công nghệ...)"
+              placeholder="VD: Phát triển, mở rộng phần mềm, công nghệ..."
               value={meaningText}
               onChange={(e) => setMeaningText(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] resize-none"
             />
           </div>
 
-          {/* Japanese Meaning (日本語の語義) */}
+          {/* Japanese Meaning */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Giải nghĩa bằng tiếng Nhật (Tùy chọn)
+              Giải nghĩa bằng tiếng Nhật
             </label>
             <textarea
               rows={2}
@@ -1069,7 +1069,7 @@ function EditKnowledgeMeaningModal({
           {/* Description */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Mô tả chi tiết / Ghi chú ngữ cảnh (Tùy chọn)
+              Mô tả chi tiết / Ghi chú ngữ cảnh
             </label>
             <textarea
               rows={2}
@@ -1155,7 +1155,7 @@ function DeleteKnowledgeMeaningModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="w-full max-w-md rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden p-5 space-y-4 animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}

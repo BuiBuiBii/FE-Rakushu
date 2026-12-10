@@ -708,7 +708,7 @@ export default function AdminSubscriptionsPage() {
             )}
           >
             <Sparkles className="w-4 h-4 shrink-0" />
-            <span>Tính năng hệ thống (Features)</span>
+            <span>Tính năng hệ thống</span>
             <span
               className={cn(
                 "px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-medium rounded-full border transition-colors",
@@ -735,7 +735,7 @@ export default function AdminSubscriptionsPage() {
             )}
           >
             <Users className="w-4 h-4 shrink-0" />
-            <span>Thuê bao học viên (Subscriptions)</span>
+            <span>Thuê bao học viên</span>
             <span
               className={cn(
                 "px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-medium rounded-full border transition-colors",

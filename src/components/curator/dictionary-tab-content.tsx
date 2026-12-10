@@ -304,7 +304,7 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
               )}
             >
               <FolderTree className="w-3.5 h-3.5" />
-              <span>Bộ sưu tập Tri thức (Master)</span>
+              <span>Bộ sưu tập Tri thức</span>
               <span
                 className={cn(
                   "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
@@ -329,7 +329,7 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
               )}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Liên kết theo Thể loại (Content Links)</span>
+              <span>Liên kết theo Thể loại</span>
               <span
                 className={cn(
                   "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
@@ -355,7 +355,7 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
               )}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Kho từ vựng &amp; Thể loại (Entries)</span>
+              <span>Kho từ vựng &amp; Thể loại</span>
               <span
                 className={cn(
                   "px-1.5 py-0.2 rounded-full text-[10px] font-mono",

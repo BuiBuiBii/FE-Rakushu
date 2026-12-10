@@ -77,12 +77,12 @@ export function FeatureEditModal({
     e.preventDefault();
 
     if (!isEditMode && !code.trim()) {
-      setErrorMessage("Vui lòng nhập Mã tính năng (Code).");
+      setErrorMessage("Vui lòng nhập Mã tính năng.");
       return;
     }
 
     if (!name.trim()) {
-      setErrorMessage("Vui lòng nhập Tên tính năng (Name).");
+      setErrorMessage("Vui lòng nhập Tên tính năng.");
       return;
     }
 
@@ -124,11 +124,11 @@ export function FeatureEditModal({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
-        className="w-full max-w-md bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-lg bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#111923]/60">
+        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#111923]/60 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/20 flex items-center justify-center text-[#5B8267] dark:text-emerald-400">
               <Sparkles className="w-5 h-5" />
@@ -152,7 +152,7 @@ export function FeatureEditModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4.5">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
           {errorMessage && (
             <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 flex items-start gap-2.5 text-rose-700 dark:text-rose-300 text-xs">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -164,7 +164,7 @@ export function FeatureEditModal({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                Mã tính năng (Code) <span className="text-rose-500">*</span>
+                Mã tính năng <span className="text-rose-500">*</span>
               </label>
               {isEditMode && (
                 <span className="text-[10px] font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
@@ -195,7 +195,7 @@ export function FeatureEditModal({
           {/* Name */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              Tên tính năng (Name) <span className="text-rose-500">*</span>
+              Tên tính năng <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
@@ -209,7 +209,7 @@ export function FeatureEditModal({
           {/* Description */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              Mô tả chi tiết (Description)
+              Mô tả chi tiết
             </label>
             <textarea
               rows={3}

@@ -35,8 +35,8 @@ const POS_LABELS: Record<JapanesePartOfSpeech, { label: string; short: string }>
   i_adjective: { label: "Tính từ đuôi い", short: "Tính từ -い" },
   na_adjective: { label: "Tính từ đuôi な", short: "Tính từ -な" },
   noun: { label: "Danh từ", short: "Danh từ" },
-  godan_verb: { label: "Động từ ngũ đoạn (Nhóm 1)", short: "Động từ N1" },
-  ichidan_verb: { label: "Động từ nhất đoạn (Nhóm 2)", short: "Động từ N2" },
+  godan_verb: { label: "Động từ ngũ đoạn", short: "Động từ N1" },
+  ichidan_verb: { label: "Động từ nhất đoạn", short: "Động từ N2" },
   suru_verb: { label: "Động từ nhóm 3", short: "Động từ N3" },
   adverb: { label: "Phó từ", short: "Phó từ" },
   interjection: { label: "Thán từ / Cảm thán", short: "Thán từ" },
@@ -350,13 +350,13 @@ export function DictionaryEntriesList({
               <thead>
                 <tr className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none">
                   <th scope="col" className="px-4 py-3 w-[18%] min-w-[140px]">
-                    Mục từ vựng (Entry)
+                    Mục từ vựng
                   </th>
                   <th scope="col" className="px-4 py-3 w-[28%] min-w-[200px]">
                     Nghĩa chuẩn &amp; Từ loại
                   </th>
                   <th scope="col" className="px-4 py-3 w-[18%] min-w-[140px]">
-                    Chủ đề (Tags)
+                    Chủ đề
                   </th>
                   <th scope="col" className="px-3 py-3 text-center w-[10%] min-w-[85px]">
                     Lượt tra cứu

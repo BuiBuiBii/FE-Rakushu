@@ -19,7 +19,7 @@ const KNOWLEDGE_FILTER_OPTIONS: { value: "all" | KnowledgeType; label: string }[
   { value: "all", label: "Mọi loại tri thức" },
   { value: "vocabulary", label: "Từ vựng thông dụng" },
   { value: "slang", label: "Tiếng lóng & Slang" },
-  { value: "grammar_pattern", label: "Mẫu ngữ pháp (Grammar)" },
+  { value: "grammar_pattern", label: "Mẫu ngữ pháp" },
   { value: "idiom", label: "Thành ngữ & Quán dụng ngữ" },
 ];
 
@@ -28,8 +28,8 @@ const POS_FILTER_OPTIONS: { value: "all" | JapanesePartOfSpeech; label: string }
   { value: "i_adjective", label: "Tính từ đuôi い" },
   { value: "na_adjective", label: "Tính từ đuôi な" },
   { value: "noun", label: "Danh từ" },
-  { value: "godan_verb", label: "Động từ ngũ đoạn (Nhóm 1)" },
-  { value: "ichidan_verb", label: "Động từ nhất đoạn (Nhóm 2)" },
+  { value: "godan_verb", label: "Động từ ngũ đoạn" },
+  { value: "ichidan_verb", label: "Động từ nhất đoạn" },
   { value: "suru_verb", label: "Động từ nhóm 3" },
   { value: "adverb", label: "Phó từ" },
   { value: "interjection", label: "Thán từ" },
@@ -154,7 +154,7 @@ export function DictionaryFilterBar({
                   ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-[#a3c4ad] shadow-sm font-bold"
                   : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
               )}
-              title="Chế độ Thẻ (Trực quan & Hiện đại)"
+              title="Chế độ Thẻ"
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Dạng Thẻ</span>
@@ -168,7 +168,7 @@ export function DictionaryFilterBar({
                   ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-[#a3c4ad] shadow-sm font-bold"
                   : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
               )}
-              title="Chế độ Bảng (Danh sách chi tiết)"
+              title="Chế độ Bảng"
             >
               <Table2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Dạng Bảng</span>

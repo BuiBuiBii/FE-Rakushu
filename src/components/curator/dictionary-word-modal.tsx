@@ -21,10 +21,10 @@ import { cn } from "@/lib/utils";
 import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
 
 const KNOWLEDGE_TYPE_OPTIONS: { value: KnowledgeType; label: string }[] = [
-  { value: "vocabulary", label: "Từ vựng thông dụng (一般語彙)" },
-  { value: "slang", label: "Tiếng lóng & Slang (スラング)" },
-  { value: "grammar_pattern", label: "Mẫu ngữ pháp (文法パターン)" },
-  { value: "idiom", label: "Thành ngữ & Quán dụng ngữ (慣用句)" },
+  { value: "vocabulary", label: "Từ vựng thông dụng" },
+  { value: "slang", label: "Tiếng lóng & Slang" },
+  { value: "grammar_pattern", label: "Mẫu ngữ pháp" },
+  { value: "idiom", label: "Thành ngữ & Quán dụng ngữ" },
 ];
 
 interface DictionaryWordModalProps {
@@ -37,15 +37,15 @@ interface DictionaryWordModalProps {
 }
 
 const POS_OPTIONS: { value: JapanesePartOfSpeech; label: string }[] = [
-  { value: "i_adjective", label: "Tính từ đuôi い (形容詞)" },
-  { value: "na_adjective", label: "Tính từ đuôi な (形容動詞)" },
-  { value: "noun", label: "Danh từ (名詞)" },
-  { value: "godan_verb", label: "Động từ ngũ đoạn - Nhóm 1 (五段動詞)" },
-  { value: "ichidan_verb", label: "Động từ nhất đoạn - Nhóm 2 (一段動詞)" },
-  { value: "suru_verb", label: "Động từ nhóm 3 (サ変動詞)" },
-  { value: "adverb", label: "Phó từ (副詞)" },
-  { value: "interjection", label: "Thán từ / Cảm thán (感動詞)" },
-  { value: "slang_phrase", label: "Cụm tiếng lóng (スラング・連語)" },
+  { value: "i_adjective", label: "Tính từ đuôi い" },
+  { value: "na_adjective", label: "Tính từ đuôi な" },
+  { value: "noun", label: "Danh từ" },
+  { value: "godan_verb", label: "Động từ ngũ đoạn - Nhóm 1" },
+  { value: "ichidan_verb", label: "Động từ nhất đoạn - Nhóm 2" },
+  { value: "suru_verb", label: "Động từ nhóm 3" },
+  { value: "adverb", label: "Phó từ" },
+  { value: "interjection", label: "Thán từ / Cảm thán" },
+  { value: "slang_phrase", label: "Cụm tiếng lóng" },
   { value: "other", label: "Khác" },
 ];
 
@@ -55,7 +55,7 @@ const PRESET_TAGS = [
   "Net-slang",
   "Anime",
   "Đời thường",
-  "Keigo (Kính ngữ)",
+  "Keigo",
   "Kansai-ben",
   "Otaku",
   "Gaming",
@@ -280,7 +280,7 @@ export function DictionaryWordModal({
                 {/* Từ vựng Kanji / Katakana */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Mục từ (Kanji / Katakana / Hiragana) *
+                    Mục từ *
                   </label>
                   <input
                     type="text"
@@ -295,7 +295,7 @@ export function DictionaryWordModal({
                 {/* Cách đọc Hiragana / Furigana */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Cách đọc (Hiragana / Furigana) *
+                    Cách đọc *
                   </label>
                   <input
                     type="text"
@@ -325,7 +325,7 @@ export function DictionaryWordModal({
                 <div className="pt-2 space-y-3">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400">
                     <Quote className="w-3.5 h-3.5 text-[#5B8267]" />
-                    <span>Câu ví dụ minh họa ngữ cảnh (Tùy chọn)</span>
+                    <span>Câu ví dụ minh họa ngữ cảnh</span>
                   </div>
 
                   <div>
@@ -365,10 +365,10 @@ export function DictionaryWordModal({
                   </h3>
                 </div>
 
-                {/* Thể loại nội dung (Content Category) */}
+                {/* Thể loại nội dung */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Thể loại nội dung (Content Category) *
+                    Thể loại nội dung *
                   </label>
                   <select
                     value={categoryCode}
@@ -383,11 +383,11 @@ export function DictionaryWordModal({
                   </select>
                 </div>
 
-                {/* Loại tri thức & Từ loại (POS) */}
+                {/* Loại tri thức & Từ loại */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Loại tri thức (Knowledge Type) *
+                      Loại tri thức *
                     </label>
                     <select
                       value={knowledgeType}
@@ -404,7 +404,7 @@ export function DictionaryWordModal({
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Từ loại (Part of Speech) *
+                      Từ loại *
                     </label>
                     <select
                       value={partOfSpeech}
@@ -420,11 +420,11 @@ export function DictionaryWordModal({
                   </div>
                 </div>
 
-                {/* Nghĩa tiếng Việt chuẩn (Nghĩa chính) */}
+                {/* Nghĩa tiếng Việt chuẩn */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Định nghĩa tiếng Việt chính (Primary Meaning) *
+                      Định nghĩa tiếng Việt chính *
                     </label>
                     <button
                       type="button"
@@ -448,7 +448,7 @@ export function DictionaryWordModal({
                 {additionalMeanings.length > 0 && (
                   <div className="space-y-2 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/40 border border-slate-200/80 dark:border-slate-800">
                     <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                      Định nghĩa bổ sung (Đa nghĩa 1-N):
+                      Định nghĩa bổ sung:
                     </span>
                     {additionalMeanings.map((meaning, idx) => (
                       <div key={idx} className="flex items-center gap-2">
@@ -479,7 +479,7 @@ export function DictionaryWordModal({
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Chủ đề &amp; Nhãn phân loại (Tags)
+                      Chủ đề &amp; Nhãn phân loại
                     </label>
                     <span className="text-[11px] text-slate-400">Gõ Enter để thêm</span>
                   </div>
@@ -517,7 +517,7 @@ export function DictionaryWordModal({
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
                     <Info className="w-3.5 h-3.5 text-slate-400" />
-                    Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
+                    Ghi chú sắc thái &amp; Bối cảnh sử dụng
                   </label>
                   <textarea
                     rows={2}

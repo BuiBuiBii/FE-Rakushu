@@ -26,15 +26,15 @@ interface DictionaryWordDetailModalProps {
 }
 
 const POS_LABELS: Record<JapanesePartOfSpeech, { label: string; short: string }> = {
-  i_adjective: { label: "Tính từ đuôi い (形容詞)", short: "Tính từ -い" },
-  na_adjective: { label: "Tính từ đuôi な (形容動詞)", short: "Tính từ -な" },
-  noun: { label: "Danh từ (名詞)", short: "Danh từ" },
-  godan_verb: { label: "Động từ ngũ đoạn - Nhóm 1 (五段動詞)", short: "Động từ N1" },
-  ichidan_verb: { label: "Động từ nhất đoạn - Nhóm 2 (一段動詞)", short: "Động từ N2" },
-  suru_verb: { label: "Động từ nhóm 3 (サ変動詞)", short: "Động từ N3" },
-  adverb: { label: "Phó từ (副詞)", short: "Phó từ" },
-  interjection: { label: "Thán từ / Cảm thán (感動詞)", short: "Thán từ" },
-  slang_phrase: { label: "Cụm tiếng lóng (スラング・連語)", short: "Slang" },
+  i_adjective: { label: "Tính từ đuôi い", short: "Tính từ -い" },
+  na_adjective: { label: "Tính từ đuôi な", short: "Tính từ -な" },
+  noun: { label: "Danh từ", short: "Danh từ" },
+  godan_verb: { label: "Động từ ngũ đoạn - Nhóm 1", short: "Động từ N1" },
+  ichidan_verb: { label: "Động từ nhất đoạn - Nhóm 2", short: "Động từ N2" },
+  suru_verb: { label: "Động từ nhóm 3", short: "Động từ N3" },
+  adverb: { label: "Phó từ", short: "Phó từ" },
+  interjection: { label: "Thán từ / Cảm thán", short: "Thán từ" },
+  slang_phrase: { label: "Cụm tiếng lóng", short: "Slang" },
   other: { label: "Khác", short: "Khác" },
 };
 
@@ -252,7 +252,7 @@ export function DictionaryWordDetailModal({
             <div className="space-y-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Chủ đề & Nhãn từ vựng (Tags)</span>
+                <span>Chủ đề &amp; Nhãn từ vựng</span>
               </h3>
               <div className="flex items-center gap-2 flex-wrap">
                 {entry.tags.map((t) => (

@@ -69,7 +69,7 @@ const TAB_CONFIG: {
   icon: React.ComponentType<{ className?: string }>;
   hidden?: boolean;
 }[] = [
-  { id: "oov", label: "Duyệt từ mới & Slang (OOV)", icon: Layers, hidden: true },
+  { id: "oov", label: "Duyệt từ mới & Slang", icon: Layers, hidden: true },
   { id: "dictionary", label: "Kho từ điển", icon: BookOpen },
 ];
 

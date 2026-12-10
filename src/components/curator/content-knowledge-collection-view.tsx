@@ -779,7 +779,7 @@ export function ContentKnowledgeCollectionView({
       <div>
         <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <Layers className="w-5 h-5 text-[#5B8267]" />
-          <span>Liên kết theo Thể loại (Content Links)</span>
+          <span>Liên kết theo Thể loại</span>
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
           Tổng quan các liên kết bộ sưu tập tri thức phân bổ theo từng thể loại nội dung học tập và phân cấp bài học
@@ -894,9 +894,9 @@ export function ContentKnowledgeCollectionView({
               }}
               className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] h-9 cursor-pointer"
             >
-              <option value="">Tất cả trạng thái (active)</option>
-              <option value="true">Đang kích hoạt (Active)</option>
-              <option value="false">Tạm ngưng (Inactive)</option>
+              <option value="">Tất cả trạng thái</option>
+              <option value="true">Đang kích hoạt</option>
+              <option value="false">Tạm ngưng</option>
             </select>
           </div>
         </div>
@@ -1536,7 +1536,7 @@ function CreateContentKnowledgeCollectionModal({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="block font-semibold text-slate-700 dark:text-slate-200">
-                Danh mục nội dung (Sở thích) <span className="text-red-500">*</span>
+                Danh mục nội dung <span className="text-red-500">*</span>
               </label>
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 {isLoadingCategories ? (
@@ -1902,11 +1902,11 @@ function UpdateContentKnowledgeCollectionModal({
               />
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Số nguyên dương tăng dần (int32).
+              Số nguyên dương tăng dần.
             </p>
           </div>
 
-          {/* 2. Trạng thái hoạt động (isActive) */}
+          {/* 2. Trạng thái hoạt động */}
           <div className="space-y-1.5">
             <label className="block font-semibold text-slate-700 dark:text-slate-200">
               Trạng thái hoạt động <span className="text-red-500">*</span>
@@ -1924,7 +1924,7 @@ function UpdateContentKnowledgeCollectionModal({
                 )}
               >
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                <span>Hoạt động (Active)</span>
+                <span>Hoạt động</span>
               </button>
 
               <button
@@ -1939,11 +1939,11 @@ function UpdateContentKnowledgeCollectionModal({
                 )}
               >
                 <XCircle className="w-4 h-4 text-slate-400" />
-                <span>Tạm ngưng (Inactive)</span>
+                <span>Tạm ngưng</span>
               </button>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Người học (Learner) chỉ có thể xem các bộ sưu tập đang ở trạng thái Hoạt động.
+              Người học chỉ có thể xem các bộ sưu tập đang ở trạng thái Hoạt động.
             </p>
           </div>
 
@@ -2042,7 +2042,7 @@ function DeleteContentKnowledgeCollectionModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
       <div
         className="w-full max-w-md bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
@@ -2220,7 +2220,7 @@ function ContentKnowledgeCollectionDetailModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="relative w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -2340,9 +2340,9 @@ function ContentKnowledgeCollectionDetailModal({
 
                   {/* Priority Order */}
                   <div className="space-y-1">
-                    <span className="text-[11px] text-slate-400 font-medium">Thứ tự ưu tiên (Priority):</span>
+                    <span className="text-[11px] text-slate-400 font-medium">Thứ tự ưu tiên:</span>
                     <div className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                      Số {detailData.priority} (Tiếp nối chuỗi thứ tự)
+                      Số {detailData.priority}
                     </div>
                   </div>
 
@@ -2434,7 +2434,7 @@ function ContentKnowledgeCollectionDetailModal({
         {/* Modal Footer */}
         <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-[#111922] flex items-center justify-between">
           <div className="text-[11px] text-slate-400">
-            Learner (active only) • Curator
+            Learner • Curator
           </div>
 
           <div className="flex items-center gap-2">
@@ -2456,7 +2456,7 @@ function ContentKnowledgeCollectionDetailModal({
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4b6f56] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
                   >
                     <BookOpen className="w-3.5 h-3.5" />
-                    <span>Xem từ vựng (Units)</span>
+                    <span>Xem từ vựng</span>
                   </button>
                 )}
                 <button
