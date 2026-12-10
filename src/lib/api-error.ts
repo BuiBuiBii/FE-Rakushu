@@ -64,6 +64,7 @@ const ERROR_CODE_MAP: Record<string, string> = {
   // SRS & Spaced Repetition System (SAVED_ITEM, SRS, QUIZ_ATTEMPT, FLASHCARD_SESSION, BANK_QUESTION)
   "SAVED_ITEM.DUPLICATE_MEANING": "Từ vựng này đã có trong Sổ tay ôn tập SRS của bạn rồi.",
   "SAVED_ITEM.ALREADY_EXISTS": "Từ vựng này đã được lưu trong Sổ tay ôn tập của bạn rồi.",
+  "SAVED_ITEM.KNOWLEDGE_UNIT_INACTIVE": "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi nên chưa thể lưu hoặc kích hoạt.",
   "SAVED_ITEM.NOT_FOUND": "Không tìm thấy thẻ từ vựng trong sổ tay của bạn.",
   "SAVED_ITEM.MISSING_TRANSCRIPT_SEGMENT": "Thiếu thông tin câu thoại video gốc (transcriptSegmentId) khi lưu từ vựng.",
   "SAVED_ITEM.TRANSCRIPT_SEGMENT_NOT_FOUND": "Không tìm thấy câu thoại video liên kết với từ vựng này.",
@@ -78,7 +79,8 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "SRS.ITEM_ALREADY_IGNORED": "Thẻ từ vựng này đã được xóa trước đó.",
   "SRS.NO_DUE_ITEMS": "Hiện tại không có từ vựng nào đến hạn ôn tập để tạo bài kiểm tra.",
 
-  // Bài thi Quiz (QUIZ_ATTEMPT)
+  // Bài thi Quiz (QUIZ, QUIZ_ATTEMPT)
+  "QUIZ.INACTIVE_KNOWLEDGE_UNIT": "Danh sách chọn có từ vựng đang tạm ẩn hoặc ngừng sử dụng. Vui lòng bỏ chọn các từ này trước khi tạo Quiz.",
   "QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS": "Bạn đang có một bài thi đang dở dang chưa hoàn tất. Vui lòng tiếp tục làm bài hoặc hủy bài thi cũ trước khi tạo bài mới.",
   "QUIZ_ATTEMPT.EXPIRED": "Phiên kiểm tra đã hết hạn (24 giờ). Kết quả các câu đã làm được bảo toàn và cập nhật lịch ôn tập.",
   "QUIZ_ATTEMPT.NOT_FOUND": "Không tìm thấy bài thi với mã đã cung cấp.",
@@ -99,9 +101,12 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "FLASHCARD_SESSION.SESSION_NOT_IN_PROGRESS": "Phiên học Flashcard không còn ở trạng thái đang diễn ra.",
   "FLASHCARD_SESSION.INVALID_RATING": "Mức đánh giá thẻ không hợp lệ (chỉ chấp nhận Forgot, Hard hoặc Easy).",
   "FLASHCARD_SESSION.EMPTY_ITEMS": "Vui lòng chọn ít nhất một từ vựng để khởi tạo phiên học Flashcard.",
+  "FLASHCARD_SESSION.INACTIVE_KNOWLEDGE_UNIT": "Danh sách chọn có từ vựng đang tạm ẩn hoặc ngừng sử dụng. Vui lòng bỏ chọn hoặc xóa các từ này trước khi học Flashcard.",
   "FLASHCARD_SESSION.NO_DUE_ITEMS": "Hiện tại không có từ vựng nào đến hạn để tạo phiên học Flashcard.",
 
-  // Ngân hàng Đề thi (BANK_QUESTION)
+  // Ngân hàng Đề thi & Tri thức (BANK_QUESTION, KNOWLEDGE_UNIT)
+  "KNOWLEDGE_UNIT.CANNOT_ACTIVATE_WITHOUT_QUESTIONS": "Không thể kích hoạt từ vựng vì còn tầng ý nghĩa đang hoạt động chưa có câu hỏi (Published & Active).",
+  "BANK_QUESTION.CANNOT_DELETE_LAST_QUESTION": "Không thể xóa câu hỏi cuối cùng của tầng ý nghĩa này khi từ vựng đang hoạt động.",
   "BANK_QUESTION.NOT_FOUND": "Không tìm thấy câu hỏi trong ngân hàng đề thi.",
   "BANK_QUESTION.ALREADY_EXISTS": "Câu hỏi này đã tồn tại trong ngân hàng đề thi.",
   "BANK_QUESTION.CHOICE_NOT_FOUND": "Không tìm thấy phương án lựa chọn (Choice ID) tương ứng trong danh sách đáp án của câu hỏi.",

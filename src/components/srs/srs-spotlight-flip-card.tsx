@@ -9,6 +9,7 @@ import {
   Clock,
   Flame,
   Play,
+  Trash2,
   TrendingUp,
   Video,
   Volume2,
@@ -16,7 +17,7 @@ import {
 import { SavedSrsWord } from "@/types/srs";
 import { SavedItemScheduleDto } from "@/types/srs-api";
 import { srsApi } from "@/api/srs.api";
-import { evaluateWordDueStatus } from "@/lib/srs-mapper";
+import { evaluateWordDueStatus, isSrsWordUnavailable } from "@/lib/srs-mapper";
 import { buildTimelineFromBackendSchedule } from "@/lib/srs-word-history";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 import { markSrsInternalNavigation } from "@/lib/srs-page-size-cache";
@@ -51,6 +52,7 @@ interface SrsSpotlightFlipCardProps {
   onToggleSelect: (id: string) => void;
   onPreviewVideo: (word: SavedSrsWord) => void;
   onFlipChange?: (flipped: boolean) => void;
+  onDeleteWord?: (word: SavedSrsWord) => void;
 }
 
 export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
@@ -59,6 +61,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
   onToggleSelect,
   onPreviewVideo,
   onFlipChange,
+  onDeleteWord,
 }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [chartMetric, setChartMetric] = useState<ChartMetric>("interval");
@@ -124,6 +127,29 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
     </span>
   );
 
+  const isUnavailable = isSrsWordUnavailable(item);
+  const unavailableLabel = item.isRevoked ? "Đã ngừng sử dụng" : "Đang tạm ẩn";
+  const unavailableReason = item.isRevoked
+    ? "Ý nghĩa từ vựng này đã ngừng sử dụng. Hãy xóa thẻ khỏi sổ tay SRS."
+    : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi. Tạm thời không thể chọn ôn tập.";
+
+  const effectiveStatusBadge = isUnavailable ? (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap shrink-0",
+        item.isRevoked
+          ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+          : "bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700"
+      )}
+      title={unavailableReason}
+    >
+      <AlertTriangle className="w-3 h-3 shrink-0" />
+      <span>{unavailableLabel}</span>
+    </span>
+  ) : (
+    statusBadge
+  );
+
   // Xây dựng dữ liệu biểu đồ đường giống hệt trang Chi tiết (/srs/detail/[id]) từ BE schedule
   const graphPoints = useMemo(() => {
     if (!scheduleData) return [];
@@ -186,7 +212,9 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
           style={{ backfaceVisibility: "hidden" }}
           className={cn(
             "relative w-full h-full min-w-0 rounded-2xl border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer shadow-2xs hover:shadow-md group overflow-hidden select-none",
-            isSelected
+            isUnavailable
+              ? "border-slate-300/90 dark:border-slate-700 bg-slate-100/75 dark:bg-slate-900/60 opacity-80"
+              : isSelected
               ? "!border-[#5B8267] dark:!border-[#7da78c] bg-[#5B8267]/5 dark:bg-[#5B8267]/20 shadow-xs"
               : borderTheme,
             isFlipped ? "pointer-events-none" : "pointer-events-auto"
@@ -196,30 +224,39 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
           <div className="flex items-center justify-between gap-2 shrink-0">
             <button
               type="button"
+              disabled={isUnavailable}
               onClick={(e) => {
                 e.stopPropagation();
-                onToggleSelect(item.id);
+                if (!isUnavailable) onToggleSelect(item.id);
               }}
               className={cn(
-                "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border transition-all cursor-pointer group/chk",
-                isSelected
-                  ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 border-[#5B8267]/60 dark:border-[#7da78c]/65 text-[#5B8267] dark:text-[#b5dec0] font-bold shadow-2xs"
-                  : "bg-white/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-[#5B8267]"
+                "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border transition-all group/chk",
+                isUnavailable
+                  ? "bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 opacity-70 cursor-not-allowed"
+                  : isSelected
+                  ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 border-[#5B8267]/60 dark:border-[#7da78c]/65 text-[#5B8267] dark:text-[#b5dec0] font-bold shadow-2xs cursor-pointer"
+                  : "bg-white/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-[#5B8267] cursor-pointer"
               )}
-              title={isSelected ? "Bỏ chọn từ này" : "Bấm vào ô này để chọn ôn từ vựng"}
+              title={
+                isUnavailable
+                  ? unavailableReason
+                  : isSelected
+                  ? "Bỏ chọn từ này"
+                  : "Bấm vào ô này để chọn ôn từ vựng"
+              }
             >
               <span
                 className={cn(
                   "w-3.5 h-3.5 rounded flex items-center justify-center transition-colors shrink-0",
-                  isSelected
+                  !isUnavailable && isSelected
                     ? "bg-[#5B8267] text-white"
                     : "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover/chk:border-[#5B8267]"
                 )}
               >
-                {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                {!isUnavailable && isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
               </span>
               <span className="text-[11px] font-semibold">
-                {isSelected ? "Đã chọn ôn" : "Chọn để ôn"}
+                {isUnavailable ? "Tạm khóa ôn" : isSelected ? "Đã chọn ôn" : "Chọn để ôn"}
               </span>
             </button>
 
@@ -236,7 +273,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                   <span>🎧 {item.recentEncounterCount}x</span>
                 </span>
               )}
-              {statusBadge}
+              {effectiveStatusBadge}
             </div>
           </div>
 
@@ -342,6 +379,21 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {isUnavailable && onDeleteWord && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteWord(item);
+                  }}
+                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 text-[10.5px] font-bold transition-colors cursor-pointer shadow-2xs shrink-0"
+                  title="Xóa thẻ từ vựng này khỏi sổ tay SRS"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Xóa</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={handleFlipToChart}

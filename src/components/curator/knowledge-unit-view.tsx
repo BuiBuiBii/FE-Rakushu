@@ -425,7 +425,10 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
       <KnowledgeMeaningView
         unit={activeUnitForMeanings}
         collection={collection}
-        onBack={() => setActiveUnitForMeanings(null)}
+        onBack={() => {
+          setActiveUnitForMeanings(null);
+          fetchUnits();
+        }}
       />
     );
   }
@@ -1140,7 +1143,7 @@ function CreateKnowledgeUnitModal({
   );
   const [knowledgeType, setKnowledgeType] = useState<KnowledgeUnitType>("Word");
   const [audioKey, setAudioKey] = useState<string>("");
-  const [isActive, setIsActive] = useState<boolean>(true);
+  const [isActive, setIsActive] = useState<boolean>(false);
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -1184,7 +1187,11 @@ function CreateKnowledgeUnitModal({
     } catch (err: any) {
       console.error("[CreateKnowledgeUnitModal] Lỗi tạo knowledge unit:", err);
       const resData = err?.response?.data;
-      if (resData?.errors && typeof resData.errors === "object") {
+      if (resData?.errorCode === "KNOWLEDGE_UNIT.CANNOT_ACTIVATE_WITHOUT_QUESTIONS") {
+        setErrorText(
+          "Từ vựng mới tạo chưa có tầng ý nghĩa và câu hỏi nên không thể kích hoạt ngay. Hệ thống sẽ tạo ở trạng thái Chưa kích hoạt."
+        );
+      } else if (resData?.errors && typeof resData.errors === "object") {
         const firstErrKey = Object.keys(resData.errors)[0];
         const firstErrMsg =
           resData.errors[firstErrKey]?.[0] || resData.title || "Dữ liệu không hợp lệ.";
@@ -1343,24 +1350,28 @@ function CreateKnowledgeUnitModal({
             />
           </div>
 
-          {/* Active Switch */}
-          <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0e161e]">
+          {/* Active Switch (always starts Inactive until question-backed) */}
+          <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0e161e] opacity-80">
             <div>
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
-                Kích hoạt ngay (isActive)
+                Trạng thái khởi tạo (Mặc định chưa kích hoạt)
               </span>
-              <span className="text-[11px] text-slate-400">
-                Cho phép hiển thị và học từ vựng này ngay lập tức.
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Từ vựng mới tạo luôn ở trạng thái Tạm ẩn và sẽ tự động kích hoạt khi tất cả tầng ý nghĩa đều có ít nhất 1 câu hỏi Published & Active.
               </span>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
+            <label
+              className="relative inline-flex items-center cursor-not-allowed shrink-0"
+              title="Từ vựng mới phải có câu hỏi trước khi được kích hoạt"
+            >
               <input
                 type="checkbox"
-                checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
+                checked={false}
+                disabled
+                onChange={() => setIsActive(false)}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5.5 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all dark:border-slate-600 peer-checked:bg-[#5B8267]"></div>
+              <div className="relative w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[#5B8267]"></div>
             </label>
           </div>
 
@@ -1739,6 +1750,12 @@ function EditKnowledgeUnitModal({
     } catch (err: any) {
       console.error("Lỗi khi cập nhật Knowledge Unit (PUT):", err);
       const res = err.response?.data;
+      if (res?.errorCode === "KNOWLEDGE_UNIT.CANNOT_ACTIVATE_WITHOUT_QUESTIONS") {
+        setErrorBanner(
+          "Không thể kích hoạt từ vựng vì còn tầng ý nghĩa đang hoạt động chưa có câu hỏi (Published & Active) trong Ngân hàng câu hỏi. Hãy thêm hoặc duyệt câu hỏi trước."
+        );
+        return;
+      }
       let msg = "Không thể cập nhật từ vựng. Vui lòng kiểm tra lại.";
       if (res?.title) msg = res.title;
       if (res?.detail) msg += ` - ${res.detail}`;
@@ -1894,7 +1911,7 @@ function EditKnowledgeUnitModal({
           </div>
 
           {/* Active Switch */}
-          <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0e161e]">
+          <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0e161e]">
             <div>
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
                 Trạng thái hoạt động (isActive)
@@ -1903,14 +1920,14 @@ function EditKnowledgeUnitModal({
                 Cho phép hiển thị và học từ vựng này.
               </span>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
               <input
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5.5 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all dark:border-slate-600 peer-checked:bg-[#5B8267]"></div>
+              <div className="relative w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[#5B8267]"></div>
             </label>
           </div>
 

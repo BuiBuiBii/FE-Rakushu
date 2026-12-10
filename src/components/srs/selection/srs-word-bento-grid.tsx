@@ -24,11 +24,12 @@ import {
   ArrowUpNarrowWide,
   ArrowUpRight,
   Activity,
+  Trash2,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 import { buildWordVariationTimeline, SrsWordHistoryEvent } from "@/lib/srs-word-history";
-import { evaluateWordDueStatus } from "@/lib/srs-mapper";
+import { evaluateWordDueStatus, isSrsWordUnavailable } from "@/lib/srs-mapper";
 import {
   DEFAULT_SRS_PAGE_SIZE,
   SRS_PAGE_SIZE_OPTIONS,
@@ -45,6 +46,7 @@ interface SrsWordBentoGridProps {
   onPracticeFlashcard?: (word: SavedSrsWord) => void;
   onPracticeQuiz?: (word: SavedSrsWord) => void;
   onOpenDetail?: (word: SavedSrsWord) => void;
+  onDeleteWord?: (word: SavedSrsWord) => void;
   sortBy?: "saved" | "due" | "leech" | "mastered" | "alphabetical";
   sortOrder?: "asc" | "desc";
   onToggleSortOrder?: () => void;
@@ -91,6 +93,7 @@ interface BentoWordCardProps {
   onPreviewVideo?: (word: SavedSrsWord) => void;
   onPracticeFlashcard?: (word: SavedSrsWord) => void;
   onPracticeQuiz?: (word: SavedSrsWord) => void;
+  onDeleteWord?: (word: SavedSrsWord) => void;
 }
 
 const BentoWordCard: React.FC<BentoWordCardProps> = ({
@@ -102,6 +105,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
   onPreviewVideo,
   onPracticeFlashcard,
   onPracticeQuiz,
+  onDeleteWord,
 }) => {
   const reps = word.sm2State?.repetitions ?? 0;
   const lapses = word.sm2State?.lapses ?? 0;
@@ -145,7 +149,29 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
     </span>
   );
 
-  if (dueEval.isOverdue) {
+  const isUnavailable = isSrsWordUnavailable(word);
+  const unavailableLabel = word.isRevoked ? "Đã ngừng sử dụng" : "Đang tạm ẩn";
+  const unavailableReason = word.isRevoked
+    ? "Ý nghĩa từ vựng này đã ngừng sử dụng. Hãy xóa thẻ khỏi sổ tay SRS."
+    : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi. Tạm thời không thể chọn ôn tập.";
+
+  if (isUnavailable) {
+    borderTheme =
+      "border-slate-300/90 dark:border-slate-700 bg-slate-100/75 dark:bg-slate-900/60 opacity-75";
+    statusBadge = (
+      <span
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold border whitespace-nowrap shrink-0 ${
+          word.isRevoked
+            ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+            : "bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700"
+        }`}
+        title={unavailableReason}
+      >
+        <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+        <span>{unavailableLabel}</span>
+      </span>
+    );
+  } else if (dueEval.isOverdue) {
     borderTheme =
       "border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/10";
     statusBadge = (
@@ -167,11 +193,15 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
 
   return (
     <div
-      onClick={() => onToggleSelect(word.id)}
-      className={`relative w-full h-[150px] select-none rounded-2xl border-2 p-2.5 sm:p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition-all cursor-pointer ${
-        isSelected
-          ? "!border-[#5B8267] dark:!border-[#7da78c] bg-[#5B8267]/5 dark:bg-[#5B8267]/20 shadow-xs"
-          : borderTheme
+      onClick={() => {
+        if (!isUnavailable) onToggleSelect(word.id);
+      }}
+      className={`relative w-full h-[150px] select-none rounded-2xl border-2 p-2.5 sm:p-3 flex flex-col justify-between shadow-2xs transition-all ${
+        isUnavailable
+          ? `${borderTheme} cursor-default`
+          : isSelected
+          ? "!border-[#5B8267] dark:!border-[#7da78c] bg-[#5B8267]/5 dark:bg-[#5B8267]/20 shadow-xs hover:shadow-md cursor-pointer"
+          : `${borderTheme} hover:shadow-md cursor-pointer`
       }`}
     >
       {/* PHẦN 1 - HÀNG ĐỈNH: Checkbox (trái) + Badge hạn ôn (phải) */}
@@ -179,18 +209,27 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
+            disabled={isUnavailable}
             onClick={(e) => {
               e.stopPropagation();
-              onToggleSelect(word.id);
+              if (!isUnavailable) onToggleSelect(word.id);
             }}
-            className={`w-4 h-4 rounded flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-              isSelected
-                ? "bg-[#5B8267] text-white border border-[#5B8267]"
-                : "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-[#5B8267]"
+            className={`w-4 h-4 rounded flex items-center justify-center transition-colors shrink-0 ${
+              isUnavailable
+                ? "border border-slate-300 dark:border-slate-700 bg-slate-200/80 dark:bg-slate-800/80 opacity-50 cursor-not-allowed"
+                : isSelected
+                ? "bg-[#5B8267] text-white border border-[#5B8267] cursor-pointer"
+                : "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-[#5B8267] cursor-pointer"
             }`}
-            title={isSelected ? "Bỏ chọn từ này" : "Chọn từ này để ôn tập"}
+            title={
+              isUnavailable
+                ? unavailableReason
+                : isSelected
+                ? "Bỏ chọn từ này"
+                : "Chọn từ này để ôn tập"
+            }
           >
-            {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+            {!isUnavailable && isSelected && <Check className="w-3 h-3 stroke-[3]" />}
           </button>
         </div>
 
@@ -291,20 +330,36 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
           </span>
         </div>
 
-        {/* Nút bấm chuyển sang trang riêng Detail có Biểu đồ Graph SM-2 */}
-        <Link
-          href={`/srs/detail/${word.id}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            markSrsInternalNavigation();
-            onOpenDetail?.(word);
-          }}
-          className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[10px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
-          title="Mở trang chi tiết: Biểu đồ biến thiên độ nhớ SM-2 & Video bài học"
-        >
-          <Activity className="w-3 h-3" />
-          <span>Chi tiết ➔</span>
-        </Link>
+        {/* Nút xóa trực tiếp cho thẻ tạm ẩn/ngừng sử dụng + Nút Mở Modal Detail */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isUnavailable && onDeleteWord && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteWord(word);
+              }}
+              className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 text-[10px] font-bold transition-colors cursor-pointer shrink-0"
+              title="Xóa thẻ từ vựng này khỏi sổ tay SRS"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>Xóa</span>
+            </button>
+          )}
+          <Link
+            href={`/srs/detail/${word.id}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              markSrsInternalNavigation();
+              onOpenDetail?.(word);
+            }}
+            className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[10px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
+            title="Mở trang chi tiết: Biểu đồ biến thiên độ nhớ SM-2 & Video bài học"
+          >
+            <Activity className="w-3 h-3" />
+            <span>Chi tiết ➔</span>
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -318,6 +373,7 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   onPracticeFlashcard,
   onPracticeQuiz,
   onOpenDetail,
+  onDeleteWord,
   sortBy,
   sortOrder,
   onToggleSortOrder,
@@ -450,6 +506,7 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
             onPreviewVideo={onPreviewVideo}
             onPracticeFlashcard={onPracticeFlashcard}
             onPracticeQuiz={onPracticeQuiz}
+            onDeleteWord={onDeleteWord}
           />
         ))}
       </div>

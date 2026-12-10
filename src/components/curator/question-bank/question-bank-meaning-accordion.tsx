@@ -54,9 +54,11 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
   const [deletingQuestion, setDeletingQuestion] = useState<BankQuestionDto | null>(null);
   const [sourceFilter, setSourceFilter] = useState<"ALL" | BankQuestionSourceType>("ALL");
 
-  // Load Meanings when selected unit changes
+  const unitId = unit?.id ?? null;
+
+  // Load Meanings when selected unit changes (key on unitId to avoid refetching when only isActive syncs)
   const loadMeanings = useCallback(async () => {
-    if (!unit) {
+    if (!unitId) {
       setMeanings([]);
       return;
     }
@@ -64,7 +66,7 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
     setMeaningError(null);
     try {
       const data = await knowledgeMeaningApi.getKnowledgeMeanings({
-        knowledgeUnitId: unit.id,
+        knowledgeUnitId: unitId,
       });
       const sorted = Array.isArray(data)
         ? [...data].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -88,7 +90,7 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
     } finally {
       setIsLoadingMeanings(false);
     }
-  }, [unit]);
+  }, [unitId]);
 
   useEffect(() => {
     setSourceFilter("ALL");
@@ -179,12 +181,21 @@ export const QuestionBankMeaningAccordion: React.FC<QuestionBankMeaningAccordion
       <div className="rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 Bước 3: Tầng Ý nghĩa & Câu hỏi kiểm tra SRS
               </span>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#5B8267]/12 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45">
                 {unit.knowledgeType || "Word"}
+              </span>
+              <span
+                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                  unit.isActive
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50"
+                    : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
+                }`}
+              >
+                {unit.isActive ? "Đang hoạt động" : "Chưa kích hoạt"}
               </span>
             </div>
 

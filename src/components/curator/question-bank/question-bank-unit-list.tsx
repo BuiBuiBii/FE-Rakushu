@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Search,
   BookOpen,
@@ -19,6 +19,8 @@ interface QuestionBankUnitListProps {
   collectionId: string | null;
   selectedUnit: KnowledgeUnitDto | null;
   onSelectUnit: (unit: KnowledgeUnitDto) => void;
+  refreshKey?: number;
+  onUnitSynced?: (unit: KnowledgeUnitDto) => void;
 }
 
 const TYPE_OPTIONS = [
@@ -32,10 +34,18 @@ export const QuestionBankUnitList: React.FC<QuestionBankUnitListProps> = ({
   collectionId,
   selectedUnit,
   onSelectUnit,
+  refreshKey = 0,
+  onUnitSynced,
 }) => {
   const [data, setData] = useState<KnowledgeUnitDtoPaginatedList | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const selectedUnitRef = useRef(selectedUnit);
+  const onSelectUnitRef = useRef(onSelectUnit);
+  const onUnitSyncedRef = useRef(onUnitSynced);
+  selectedUnitRef.current = selectedUnit;
+  onSelectUnitRef.current = onSelectUnit;
+  onUnitSyncedRef.current = onUnitSynced;
 
   // Filters & Pagination
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -72,8 +82,14 @@ export const QuestionBankUnitList: React.FC<QuestionBankUnitListProps> = ({
 
       // Auto-select first unit if none selected or previous selection no longer in list
       if (res.items && res.items.length > 0) {
-        if (!selectedUnit || !res.items.some((u) => u.id === selectedUnit.id)) {
-          onSelectUnit(res.items[0]);
+        const currentSelected = selectedUnitRef.current;
+        const matched = currentSelected
+          ? res.items.find((u) => u.id === currentSelected.id)
+          : undefined;
+        if (!matched) {
+          onSelectUnitRef.current(res.items[0]);
+        } else if (matched.isActive !== currentSelected?.isActive) {
+          onUnitSyncedRef.current?.(matched);
         }
       }
     } catch (err: any) {
@@ -82,7 +98,7 @@ export const QuestionBankUnitList: React.FC<QuestionBankUnitListProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [collectionId, pageNumber, pageSize, debouncedSearch, selectedType, selectedUnit, onSelectUnit]);
+  }, [collectionId, pageNumber, pageSize, debouncedSearch, selectedType, refreshKey]);
 
   useEffect(() => {
     loadUnits();
@@ -198,9 +214,18 @@ export const QuestionBankUnitList: React.FC<QuestionBankUnitListProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5 mt-1">
+                  <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                       {unit.knowledgeType || "Word"}
+                    </span>
+                    <span
+                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                        unit.isActive
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50"
+                          : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
+                      }`}
+                    >
+                      {unit.isActive ? "Hoạt động" : "Chưa kích hoạt"}
                     </span>
                     {unit.sourceType === "OovDetected" && (
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40">

@@ -13,6 +13,7 @@ import {
   Copy,
   Check,
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   Sparkles,
   BookOpen,
@@ -56,6 +57,13 @@ export function KnowledgeMeaningView({
   const [editingMeaning, setEditingMeaning] = useState<KnowledgeMeaningDto | null>(null);
   const [deletingMeaning, setDeletingMeaning] = useState<KnowledgeMeaningDto | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+  const [isParentUnitActive, setIsParentUnitActive] = useState<boolean>(unit.isActive);
+  const [unfilteredMeaningCount, setUnfilteredMeaningCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    setIsParentUnitActive(unit.isActive);
+    setUnfilteredMeaningCount(null);
+  }, [unit.id, unit.isActive]);
 
   // Debounce search input
   useEffect(() => {
@@ -81,6 +89,9 @@ export function KnowledgeMeaningView({
         ? [...data].sort((a, b) => a.sortOrder - b.sortOrder)
         : [];
       setMeanings(sorted);
+      if (!debouncedSearchTerm.trim()) {
+        setUnfilteredMeaningCount(sorted.length);
+      }
     } catch (err: any) {
       console.error("Lỗi khi tải danh sách tầng ý nghĩa:", err);
       const res = err.response?.data;
@@ -382,12 +393,14 @@ export function KnowledgeMeaningView({
       {/* ── 8. Modal Thêm Tầng Ý Nghĩa Mới ── */}
       {isCreateModalOpen && (
         <CreateKnowledgeMeaningModal
-          parentUnit={unit}
+          parentUnit={{ ...unit, isActive: isParentUnitActive }}
           defaultSortOrder={nextSortOrder}
           isOpen={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
           onSuccess={(msg) => {
             setIsCreateModalOpen(false);
+            setIsParentUnitActive(false);
+            setUnfilteredMeaningCount((c) => (c !== null ? c + 1 : c));
             showTopToast(msg || "Thêm tầng ý nghĩa thành công!", "success");
             fetchMeanings();
           }}
@@ -428,18 +441,29 @@ export function KnowledgeMeaningView({
       )}
 
       {/* ── 11. Modal Xóa Tầng Ý Nghĩa ── */}
-      {deletingMeaning && (
-        <DeleteKnowledgeMeaningModal
-          meaning={deletingMeaning}
-          isOpen={!!deletingMeaning}
-          onClose={() => setDeletingMeaning(null)}
-          onSuccess={(msg) => {
-            setDeletingMeaning(null);
-            showTopToast(msg || "Xóa tầng ý nghĩa thành công!", "success");
-            fetchMeanings();
-          }}
-        />
-      )}
+      {deletingMeaning && (() => {
+        const isLastActiveMeaning = debouncedSearchTerm.trim()
+          ? unfilteredMeaningCount === 1
+          : meanings.length === 1;
+        return (
+          <DeleteKnowledgeMeaningModal
+            meaning={deletingMeaning}
+            isLastMeaning={isLastActiveMeaning}
+            parentUnitActive={isParentUnitActive}
+            isOpen={!!deletingMeaning}
+            onClose={() => setDeletingMeaning(null)}
+            onSuccess={(msg) => {
+              setDeletingMeaning(null);
+              setUnfilteredMeaningCount((c) => (c !== null ? Math.max(0, c - 1) : c));
+              if (isLastActiveMeaning) {
+                setIsParentUnitActive(false);
+              }
+              showTopToast(msg || "Xóa tầng ý nghĩa thành công!", "success");
+              fetchMeanings();
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }
@@ -575,6 +599,15 @@ function CreateKnowledgeMeaningModal({
               </span>
             </div>
           </div>
+
+          {parentUnit.isActive && (
+            <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 text-amber-800 dark:text-amber-200 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="text-[11px] leading-relaxed">
+                Từ vựng này đang <span className="font-semibold">Hoạt động</span>. Việc thêm tầng ý nghĩa mới sẽ tự động chuyển từ vựng sang trạng thái <span className="font-semibold">Chưa kích hoạt</span> cho đến khi tầng ý nghĩa mới có ít nhất 1 câu hỏi Published & Active.
+              </div>
+            </div>
+          )}
 
           {/* Sort Order */}
           <div className="space-y-1.5">
@@ -1120,6 +1153,8 @@ function EditKnowledgeMeaningModal({
 
 interface DeleteMeaningModalProps {
   meaning: KnowledgeMeaningDto;
+  isLastMeaning?: boolean;
+  parentUnitActive?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (message?: string) => void;
@@ -1127,6 +1162,8 @@ interface DeleteMeaningModalProps {
 
 function DeleteKnowledgeMeaningModal({
   meaning,
+  isLastMeaning = false,
+  parentUnitActive = false,
   isOpen,
   onClose,
   onSuccess,
@@ -1189,6 +1226,15 @@ function DeleteKnowledgeMeaningModal({
             </div>
           )}
         </div>
+
+        {isLastMeaning && parentUnitActive && (
+          <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 text-amber-800 dark:text-amber-200 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-[11px] leading-relaxed">
+              Đây là tầng ý nghĩa cuối cùng. Khi xóa, từ vựng sẽ tự động chuyển sang trạng thái <span className="font-semibold">Chưa kích hoạt</span>.
+            </div>
+          </div>
+        )}
 
         {errorMessage && (
           <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2">
