@@ -311,34 +311,10 @@ export default function SrsWordDetailPage() {
     return buildWordVariationTimeline(word);
   }, [word, scheduleData]);
 
-  // Danh sách các video ngữ cảnh bài học của từ vựng
+  // Danh sách các video ngữ cảnh bài học của từ vựng (chỉ trả những segment người dùng đã nghe)
   const availableClips: VideoContextClip[] = useMemo(() => {
     if (word?.videoClips && word.videoClips.length > 0) {
       return word.videoClips;
-    }
-    if (word) {
-      const lessonTitle = formatVideoLessonTitle(word.videoTitle).displayTitle;
-      return [
-        {
-          id: `${word.id}-clip-1`,
-          videoId: word.videoId || "default-video",
-          videoTitle: lessonTitle,
-          seriesTitle: lessonTitle.split("·")[0]?.trim() || "Kho bài học",
-          videoThumbnail: word.videoThumbnail || "",
-          videoUrl: "",
-          startTimeSeconds: 0,
-          endTimeSeconds: 5,
-          timestamp: word.timestamp || "00:00",
-          clipInterval: `Clip ${word.timestamp || "00:00"}`,
-          loopStart: `${word.timestamp || "00:00"}.0`,
-          loopEnd: `${word.timestamp || "00:05"}.0`,
-          subtitleJp: word.word,
-          sentenceTokens: [{ text: word.word, isTargetWord: true }],
-          sentenceRomaji: word.reading,
-          sentenceVi: word.meaning,
-          sourceType: "anime" as const,
-        },
-      ];
     }
     return [];
   }, [word]);
@@ -638,7 +614,7 @@ export default function SrsWordDetailPage() {
                   <div className="flex items-center justify-between shrink-0">
                     <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
                       <Layers className="w-3 h-3 text-[#5B8267]" />
-                      <span>Các video bài học ({availableClips.length})</span>
+                      <span>Các clip bài học ({availableClips.length})</span>
                     </span>
                     <span className="text-[9.5px] text-slate-400 font-mono">
                       Bấm để chuyển
@@ -693,7 +669,7 @@ export default function SrsWordDetailPage() {
                     <span>Video ngữ cảnh bài học</span>
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
-                    {activeClip?.timestamp || "00:00"}
+                    {activeClip?.timestamp || "—"}
                   </span>
                 </div>
 
@@ -711,8 +687,11 @@ export default function SrsWordDetailPage() {
                       />
                     </div>
                   ) : (
-                    <div className="relative w-full aspect-video max-h-[170px] rounded-2xl overflow-hidden bg-slate-950 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-center text-slate-500 mx-auto">
-                      <Video className="w-7 h-7" />
+                    <div className="relative w-full aspect-video max-h-[170px] rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800/60 border border-dashed border-slate-200/80 dark:border-slate-700 flex flex-col items-center justify-center gap-1.5 text-slate-400 px-4 text-center mx-auto">
+                      <Video className="w-6 h-6" />
+                      <span className="text-[11px] font-medium">
+                        Bạn chưa nghe phân đoạn video nào chứa từ này
+                      </span>
                     </div>
                   )}
                 </div>

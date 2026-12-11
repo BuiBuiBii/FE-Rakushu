@@ -121,6 +121,9 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
 
   const lessonInfo = formatVideoLessonTitle(word.videoTitle);
   const firstClip = word.videoClips?.[0];
+  const confirmedNoClips =
+    Array.isArray(word.videoClips) && word.videoClips.length === 0;
+  const hasTimestamp = Boolean(word.timestamp && word.timestamp.trim());
 
   // Xây dựng lịch sử biến thiên
   const variation = useMemo(() => buildWordVariationTimeline(word), [word]);
@@ -284,13 +287,23 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
         </div>
 
         {/* Cột Phải: Khung Video ngữ cảnh 16:9 nhỏ gọn, bấm trực tiếp để phát video clip */}
+        {confirmedNoClips ? (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-24 sm:w-28 h-14 sm:h-15 rounded-xl bg-slate-100/70 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700 shrink-0 flex flex-col items-center justify-center text-slate-400 px-1 text-center"
+            title="Bạn chưa nghe phân đoạn video nào chứa từ này"
+          >
+            <Video className="w-3.5 h-3.5 opacity-60" />
+            <span className="text-[8.5px] font-medium mt-0.5 leading-tight">Chưa có clip</span>
+          </div>
+        ) : (
         <div
           onClick={(e) => {
             e.stopPropagation();
             onPreviewVideo?.(word);
           }}
           className="relative w-24 sm:w-28 h-14 sm:h-15 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700/80 shrink-0 group cursor-pointer shadow-2xs hover:border-[#5B8267] transition-all"
-          title={`Bấm xem video ngữ cảnh: ${lessonInfo.displayTitle}`}
+          title={word.videoTitle?.trim() ? `Bấm xem video ngữ cảnh: ${lessonInfo.displayTitle}` : "Bấm kiểm tra & xem video ngữ cảnh đã nghe"}
         >
           {word.videoThumbnail ? (
             <img
@@ -311,10 +324,13 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
             </div>
           </div>
 
-          <div className="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-black/75 text-[8.5px] font-mono font-bold text-white tracking-tighter backdrop-blur-2xs">
-            {word.timestamp || "00:00"}
-          </div>
+          {hasTimestamp && (
+            <div className="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-black/75 text-[8.5px] font-mono font-bold text-white tracking-tighter backdrop-blur-2xs">
+              {word.timestamp}
+            </div>
+          )}
         </div>
+        )}
       </div>
 
       {/* PHẦN 3 - HÀNG ĐÁY: Đúng liên tiếp & Sai bên trái + Nút Mở Modal Detail bên phải */}

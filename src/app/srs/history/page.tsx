@@ -39,7 +39,6 @@ import { savePendingQuizResume } from "@/lib/srs-launch";
 import {
   getVideoMediaInfo,
   resolveVideoIdFromLesson,
-  REAL_BACKEND_WORD_VIDEO_MAP,
 } from "@/services/video-thumbnail-service";
 import { SrsHistoryFlashcardChart } from "@/components/srs/history/srs-history-flashcard-chart";
 import { SrsHistoryQuizChart } from "@/components/srs/history/srs-history-quiz-chart";
@@ -519,20 +518,7 @@ async function resolveFreshMediaUrl(
 ): Promise<string | null> {
   if (!mediaUrl) return null;
 
-  // 1. Thử đối chiếu targetWord trực tiếp trong bảng từ vựng - video cốt lõi của Rakushu
-  if (targetWord && REAL_BACKEND_WORD_VIDEO_MAP[targetWord]) {
-    const ref = REAL_BACKEND_WORD_VIDEO_MAP[targetWord];
-    if (ref.videoId) {
-      try {
-        const mediaInfo = await getVideoMediaInfo(ref.videoId);
-        if (mediaInfo.videoUrl && !isS3PresignedUrlExpired(mediaInfo.videoUrl)) {
-          return mediaInfo.videoUrl;
-        }
-      } catch {}
-    }
-  }
-
-  // 2. Thử phân giải videoId trực tiếp từ URL hoặc tiêu đề bài học (vd: 第6課 -> 52000000-0000-0000-0000-000000000006)
+  // 1. Thử phân giải videoId trực tiếp từ URL hoặc tiêu đề bài học (vd: 第6課 -> 52000000-0000-0000-0000-000000000006)
   const vidFromLesson = resolveVideoIdFromLesson({ videoUrl: mediaUrl });
   if (vidFromLesson) {
     try {

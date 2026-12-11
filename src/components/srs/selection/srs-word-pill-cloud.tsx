@@ -503,7 +503,7 @@ export const SrsWordPillCloud: React.FC<SrsWordPillCloudProps> = ({
                     <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="relative w-12 h-8 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700">
+                          <div className="relative w-12 h-8 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
                             {activeWord.videoThumbnail ? (
                               <img
                                 src={activeWord.videoThumbnail}
@@ -516,22 +516,30 @@ export const SrsWordPillCloud: React.FC<SrsWordPillCloudProps> = ({
                           </div>
                           <div className="min-w-0">
                             <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                              {lessonInfo.displayTitle}
+                              {Array.isArray(activeWord.videoClips) && activeWord.videoClips.length === 0
+                                ? "Chưa có clip đã nghe"
+                                : activeWord.videoTitle?.trim()
+                                ? lessonInfo.displayTitle
+                                : "Video ngữ cảnh đã nghe"}
                             </p>
-                            <p className="text-[10.5px] font-mono text-amber-600 dark:text-amber-400">
-                              Mốc xuất hiện: {activeWord.timestamp}
-                            </p>
+                            {activeWord.timestamp?.trim() && (
+                              <p className="text-[10.5px] font-mono text-amber-600 dark:text-amber-400">
+                                Mốc xuất hiện: {activeWord.timestamp}
+                              </p>
+                            )}
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onPreviewVideo?.(activeWord)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#5B8267]/12 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
-                        >
-                          <Play className="w-3 h-3 fill-current" />
-                          <span>Xem clip</span>
-                        </button>
+                        {!(Array.isArray(activeWord.videoClips) && activeWord.videoClips.length === 0) && (
+                          <button
+                            type="button"
+                            onClick={() => onPreviewVideo?.(activeWord)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#5B8267]/12 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+                          >
+                            <Play className="w-3 h-3 fill-current" />
+                            <span>Xem clip</span>
+                          </button>
+                        )}
                       </div>
 
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1">
@@ -646,7 +654,7 @@ export const SrsWordPillCloud: React.FC<SrsWordPillCloudProps> = ({
                                 <span>Mở lại Flashcard</span>
                                 <ArrowUpRight className="w-3 h-3" />
                               </button>
-                            ) : (
+                            ) : !(Array.isArray(activeWord.videoClips) && activeWord.videoClips.length === 0) ? (
                               <button
                                 type="button"
                                 onClick={() => onPreviewVideo?.(activeWord)}
@@ -655,7 +663,7 @@ export const SrsWordPillCloud: React.FC<SrsWordPillCloudProps> = ({
                                 <span>Xem video gốc</span>
                                 <ArrowUpRight className="w-3 h-3" />
                               </button>
-                            )}
+                            ) : null}
                           </div>
                         </div>
                       );
