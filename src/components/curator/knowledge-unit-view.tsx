@@ -1211,7 +1211,7 @@ function CreateKnowledgeUnitModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="w-full max-w-lg rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -1224,7 +1224,7 @@ function CreateKnowledgeUnitModal({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Thêm Đơn vị Tri thức (Từ vựng) mới
+                Thêm Đơn vị Tri thức mới
               </h3>
               <p className="text-[11px] text-[#5B8267]">
                 Bộ sưu tập: {collection.name}
@@ -1265,7 +1265,7 @@ function CreateKnowledgeUnitModal({
           {/* Expression */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Biểu thức tiếng Nhật (Expression) <span className="text-rose-500">*</span>
+              Biểu thức tiếng Nhật <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
@@ -1280,7 +1280,7 @@ function CreateKnowledgeUnitModal({
           {/* Reading */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Cách đọc (Reading - Hiragana / Katakana)
+              Cách đọc
             </label>
             <input
               type="text"
@@ -1296,25 +1296,25 @@ function CreateKnowledgeUnitModal({
             {/* Knowledge Type */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Loại tri thức (Type)
+                Loại tri thức
               </label>
               <select
                 value={knowledgeType}
                 onChange={(e) => setKnowledgeType(e.target.value as KnowledgeUnitType)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] cursor-pointer"
               >
-                <option value="Word">Word (Từ vựng)</option>
-                <option value="Collocation">Collocation (Cụm từ)</option>
-                <option value="Grammar">Grammar (Ngữ pháp)</option>
-                <option value="Terminology">Terminology (Thuật ngữ)</option>
-                <option value="ProperNoun">ProperNoun (Danh từ riêng)</option>
+                <option value="Word">Từ vựng</option>
+                <option value="Collocation">Cụm từ</option>
+                <option value="Grammar">Ngữ pháp</option>
+                <option value="Terminology">Thuật ngữ</option>
+                <option value="ProperNoun">Danh từ riêng</option>
               </select>
             </div>
 
             {/* Proficiency Level */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Cấp độ năng lực (Proficiency) <span className="text-rose-500">*</span>
+                Cấp độ năng lực <span className="text-rose-500">*</span>
               </label>
               <select
                 value={proficiencyLevelId}
@@ -1323,9 +1323,7 @@ function CreateKnowledgeUnitModal({
               >
                 {proficiencyLevels.map((lvl) => {
                   const jlpt = formatToJlptLevel(lvl, proficiencyLevels);
-                  const display = jlpt
-                    ? `${jlpt}${lvl.name ? ` (${lvl.name})` : ""}`
-                    : lvl.code || lvl.name || lvl.id.slice(0, 8);
+                  const display = jlpt || lvl.code || lvl.name || lvl.id.slice(0, 8);
                   return (
                     <option key={lvl.id} value={lvl.id}>
                       {display}
@@ -1339,11 +1337,11 @@ function CreateKnowledgeUnitModal({
           {/* Audio Key */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Audio Key (Âm thanh phát âm - tùy chọn)
+              Audio Key
             </label>
             <input
               type="text"
-              placeholder="VD: audio/vocab/kaihatsu.mp3 (tùy chọn)"
+              placeholder="VD: audio/vocab/kaihatsu.mp3"
               value={audioKey}
               onChange={(e) => setAudioKey(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] font-mono text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267]"
@@ -1482,7 +1480,7 @@ function KnowledgeUnitDetailModal({
       : unit.knowledgeType;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150">
       <div
         className="w-full max-w-md sm:max-w-lg rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
@@ -1772,7 +1770,7 @@ function EditKnowledgeUnitModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="w-full max-w-lg rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -1785,7 +1783,7 @@ function EditKnowledgeUnitModal({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Chỉnh sửa Đơn vị Tri thức (Knowledge Unit)
+                Chỉnh sửa Đơn vị Tri thức
               </h3>
               <p className="text-[11px] text-blue-600 dark:text-blue-400">
                 Cập nhật thông tin từ vựng và ngữ pháp
@@ -1827,7 +1825,7 @@ function EditKnowledgeUnitModal({
           {/* Expression */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Biểu thức từ vựng / ngữ pháp (Expression) <span className="text-rose-500">*</span>
+              Biểu thức từ vựng / ngữ pháp <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
@@ -1842,7 +1840,7 @@ function EditKnowledgeUnitModal({
           {/* Reading */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Cách đọc Hiragana / Katakana (Reading)
+              Cách đọc Hiragana / Katakana
             </label>
             <input
               type="text"
@@ -1857,7 +1855,7 @@ function EditKnowledgeUnitModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-                Phân loại (Knowledge Type) <span className="text-rose-500">*</span>
+                Phân loại <span className="text-rose-500">*</span>
               </label>
               <select
                 value={knowledgeType}
@@ -1874,7 +1872,7 @@ function EditKnowledgeUnitModal({
 
             <div className="space-y-1.5">
               <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-                Trình độ (Proficiency Level) <span className="text-rose-500">*</span>
+                Trình độ <span className="text-rose-500">*</span>
               </label>
               <select
                 value={proficiencyLevelId}
@@ -1883,9 +1881,7 @@ function EditKnowledgeUnitModal({
               >
                 {proficiencyLevels.map((lvl) => {
                   const jlpt = formatToJlptLevel(lvl, proficiencyLevels);
-                  const display = jlpt
-                    ? `${jlpt}${lvl.name ? ` (${lvl.name})` : ""}`
-                    : lvl.code || lvl.name || lvl.id.slice(0, 8);
+                  const display = jlpt || lvl.code || lvl.name || lvl.id.slice(0, 8);
                   return (
                     <option key={lvl.id} value={lvl.id}>
                       {display}
@@ -1899,11 +1895,11 @@ function EditKnowledgeUnitModal({
           {/* Audio Key */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Audio Key (Khóa file phát âm)
+              Audio Key
             </label>
             <input
               type="text"
-              placeholder="VD: audio/vocab/kaihatsu.mp3 (tùy chọn)"
+              placeholder="VD: audio/vocab/kaihatsu.mp3"
               value={audioKey}
               onChange={(e) => setAudioKey(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] font-mono text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267]"
@@ -1914,7 +1910,7 @@ function EditKnowledgeUnitModal({
           <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0e161e]">
             <div>
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
-                Trạng thái hoạt động (isActive)
+                Trạng thái hoạt động
               </span>
               <span className="text-[11px] text-slate-400">
                 Cho phép hiển thị và học từ vựng này.
@@ -2006,7 +2002,7 @@ function DeleteKnowledgeUnitModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="w-full max-w-md rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden p-5 space-y-4 animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}

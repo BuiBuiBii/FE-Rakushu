@@ -97,7 +97,7 @@ export function FeaturesManager({
       {/* Top Stats Overview */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Total Features */}
-        <div className="bg-white dark:bg-[#151f2b] p-4.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+        <div className="bg-white dark:bg-[#151f2b] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Tổng số tính năng
@@ -112,7 +112,7 @@ export function FeaturesManager({
         </div>
 
         {/* Active Features */}
-        <div className="bg-white dark:bg-[#151f2b] p-4.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+        <div className="bg-white dark:bg-[#151f2b] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Đang hoạt động
@@ -127,7 +127,7 @@ export function FeaturesManager({
         </div>
 
         {/* Inactive Features */}
-        <div className="bg-white dark:bg-[#151f2b] p-4.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+        <div className="bg-white dark:bg-[#151f2b] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Tạm vô hiệu hóa
@@ -225,7 +225,7 @@ export function FeaturesManager({
         <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
           {/* Table Header */}
           <div className="grid grid-cols-12 bg-slate-50 dark:bg-[#111923] px-5 py-3 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
-            <div className="col-span-12 sm:col-span-3">Mã tính năng (Code)</div>
+            <div className="col-span-12 sm:col-span-3">Mã tính năng</div>
             <div className="col-span-12 sm:col-span-5">Tên tính năng & Mô tả</div>
             <div className="col-span-6 sm:col-span-2 text-center">Trạng thái</div>
             <div className="col-span-6 sm:col-span-2 text-right">Thao tác</div>

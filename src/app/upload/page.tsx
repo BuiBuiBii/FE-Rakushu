@@ -1575,7 +1575,7 @@ function UploadContent() {
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
                   <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    Đường dẫn bài học (Slug)
+                    Đường dẫn bài học
                   </label>
                   <button
                     type="button"
@@ -1779,7 +1779,7 @@ function UploadContent() {
                   <div className="flex items-center justify-between text-xs">
                     <label className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                       <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
-                      <span>Chuỗi bài (Series)</span>
+                      <span>Chuỗi bài</span>
                     </label>
                     <Link
                       href="/my-series"
@@ -1939,7 +1939,7 @@ function UploadContent() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <ImageIcon className="w-4 h-4 text-[#5B8267]" />
-                  <span>Ảnh bìa (Thumbnail)</span>
+                  <span>Ảnh bìa</span>
                   <span className="text-rose-500 font-extrabold">*</span>
                 </span>
                 {(thumbnailKey || selectedThumbnailFile || thumbnailPreviewUrl) && !isReadOnly && (
@@ -2146,7 +2146,7 @@ function UploadContent() {
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#5B8267]" />
                   <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                    Tóm tắt nạp video
+                    Tóm tắt thông tin video
                   </span>
                 </div>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">

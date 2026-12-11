@@ -172,12 +172,12 @@ export function EntitlementModal({
 
     const finalUnit = isCustomUnit ? customUnit.trim() : limitUnit;
     if (!finalUnit) {
-      setErrorMessage("Vui lòng nhập hoặc chọn đơn vị đo lường (Limit Unit).");
+      setErrorMessage("Vui lòng nhập hoặc chọn đơn vị đo lường.");
       return;
     }
 
     if (!isUnlimited && limitValue < 0) {
-      setErrorMessage("Hạn mức (Limit Value) không được là số âm.");
+      setErrorMessage("Hạn mức không được là số âm.");
       return;
     }
 
@@ -228,7 +228,7 @@ export function EntitlementModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-6 py-4.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#111923]/60">
+        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#111923]/60 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 flex items-center justify-center text-[#5B8267] dark:text-[#b5dec0]">
               <Sliders className="w-5 h-5" />
@@ -263,7 +263,7 @@ export function EntitlementModal({
           {/* 1. Feature Selection */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              Tính năng (Feature) <span className="text-rose-500">*</span>
+              Tính năng <span className="text-rose-500">*</span>
             </label>
 
             {isEditMode ? (
@@ -328,7 +328,7 @@ export function EntitlementModal({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                Hạn mức sử dụng (Limit Value) <span className="text-rose-500">*</span>
+                Hạn mức sử dụng <span className="text-rose-500">*</span>
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-[#5B8267] dark:text-emerald-400">
                 <input
@@ -366,7 +366,7 @@ export function EntitlementModal({
           {/* 3. Limit Unit */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              Đơn vị đo lường (Limit Unit) <span className="text-rose-500">*</span>
+              Đơn vị đo lường <span className="text-rose-500">*</span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
@@ -398,7 +398,7 @@ export function EntitlementModal({
           {/* 4. Limit Period */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              Chu kỳ áp dụng (Limit Period) <span className="text-rose-500">*</span>
+              Chu kỳ áp dụng <span className="text-rose-500">*</span>
             </label>
             <div className="grid grid-cols-2 gap-3">
               {LIMIT_PERIODS.map((p) => {

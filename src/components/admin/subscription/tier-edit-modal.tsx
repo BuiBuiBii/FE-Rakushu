@@ -10,9 +10,11 @@ import {
   Loader2,
   Calendar,
   Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import { AdminSubscriptionTier } from "@/types/admin-subscription";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 interface TierEditModalProps {
@@ -23,9 +25,9 @@ interface TierEditModalProps {
 }
 
 const BILLING_CYCLE_OPTIONS = [
-  { value: "Weekly", label: "Hàng tuần (Weekly)", desc: "Tính phí mỗi tuần một lần" },
-  { value: "Monthly", label: "Hàng tháng (Monthly)", desc: "Tính phí mỗi tháng một lần" },
-  { value: "Yearly", label: "Hàng năm (Yearly)", desc: "Tính phí một lần cho cả năm" },
+  { value: "Weekly", label: "Hàng tuần", desc: "Tính phí mỗi tuần một lần" },
+  { value: "Monthly", label: "Hàng tháng", desc: "Tính phí mỗi tháng một lần" },
+  { value: "Yearly", label: "Hàng năm", desc: "Tính phí một lần cho cả năm" },
 ];
 
 export function TierEditModal({
@@ -91,7 +93,7 @@ export function TierEditModal({
     e.preventDefault();
 
     if (!tier && !code.trim()) {
-      setErrorMessage("Vui lòng nhập Mã gói (Code).");
+      setErrorMessage("Vui lòng nhập Mã gói.");
       return;
     }
 
@@ -155,10 +157,7 @@ export function TierEditModal({
     } catch (err: any) {
       console.error("Lỗi khi gửi form gói:", err);
       setErrorMessage(
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Đã có lỗi xảy ra khi lưu gói dịch vụ."
+        getApiErrorMessage(err, "Đã có lỗi xảy ra khi lưu gói dịch vụ.")
       );
     } finally {
       setIsSubmitting(false);
@@ -208,7 +207,7 @@ export function TierEditModal({
             {/* Code (Only required/editable on Create) */}
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
-                Mã gói (Code) {!tier && <span className="text-rose-500">*</span>}
+                Mã gói {!tier && <span className="text-rose-500">*</span>}
               </label>
               <input
                 type="text"
@@ -229,7 +228,7 @@ export function TierEditModal({
             {/* Name */}
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
-                Tên gói (Name) <span className="text-rose-500">*</span>
+                Tên gói <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -245,7 +244,7 @@ export function TierEditModal({
           {/* Japanese Name */}
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
-              Tên tiếng Nhật (Japanese Name)
+              Tên tiếng Nhật
             </label>
             <input
               type="text"
@@ -264,7 +263,7 @@ export function TierEditModal({
             {/* Price (7 cols) */}
             <div className="sm:col-span-7">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
-                Giá gói (Price) <span className="text-rose-500">*</span>
+                Giá gói <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <input
@@ -288,23 +287,23 @@ export function TierEditModal({
             {/* Currency (5 cols) */}
             <div className="sm:col-span-5">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
-                Tiền tệ (Currency)
+                Tiền tệ
               </label>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16212e] text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
               >
-                <option value="VND">VND (Việt Nam Đồng)</option>
-                <option value="USD">USD (Đô la Mỹ)</option>
-                <option value="JPY">JPY (Yên Nhật)</option>
+                <option value="VND">VND - Việt Nam Đồng</option>
+                <option value="USD">USD - Đô la Mỹ</option>
+                <option value="JPY">JPY - Yên Nhật</option>
               </select>
             </div>
 
             {/* Billing Cycle Row */}
             <div className="sm:col-span-12 pt-2 border-t border-slate-200/80 dark:border-slate-800">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-2 uppercase tracking-wider">
-                Chu kỳ thanh toán (Billing Cycle) <span className="text-rose-500">*</span>
+                Chu kỳ thanh toán <span className="text-rose-500">*</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {BILLING_CYCLE_OPTIONS.map((opt) => {
@@ -338,7 +337,7 @@ export function TierEditModal({
           {/* Description */}
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
-              Mô tả chi tiết gói (Description)
+              Mô tả chi tiết gói
             </label>
             <RichTextEditor
               value={description}
@@ -350,22 +349,36 @@ export function TierEditModal({
 
           {/* IsActive Toggle */}
           <div className="pt-1">
-            <label className="flex items-center gap-3 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#111923] cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-              <input
-                type="checkbox"
-                checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
-                className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267]"
-              />
-              <div>
-                <p className="text-xs font-bold text-slate-800 dark:text-white">
-                  Kích hoạt gói dịch vụ (isActive)
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Khi bật, học viên có thể nhìn thấy và đăng ký gói dịch vụ này trên hệ thống
-                </p>
+            <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#111923]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ShieldCheck
+                  className={cn(
+                    "w-5 h-5 shrink-0 transition-colors",
+                    isActive ? "text-[#5B8267] dark:text-[#b5dec0]" : "text-slate-400"
+                  )}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 dark:text-white">
+                    Kích hoạt gói dịch vụ
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {isActive
+                      ? "Học viên có thể nhìn thấy và đăng ký gói dịch vụ này trên hệ thống"
+                      : "Tạm ẩn gói dịch vụ này khỏi danh sách hiển thị cho học viên"}
+                  </p>
+                </div>
               </div>
-            </label>
+
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={isActive}
+                  onChange={(e) => setIsActive(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#5B8267]"></div>
+              </label>
+            </div>
           </div>
 
           {/* Modal Footer */}

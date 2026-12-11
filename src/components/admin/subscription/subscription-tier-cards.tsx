@@ -383,7 +383,7 @@ export function SubscriptionTierCards({
                       <div className="flex items-center gap-2">
                         <Sliders className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
                         <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
-                          Quyền lợi & Hạn mức tính năng (Entitlements)
+                          Quyền lợi & Hạn mức tính năng
                         </h4>
                         <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                           {totalEntitlements}
