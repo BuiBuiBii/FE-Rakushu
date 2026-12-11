@@ -338,9 +338,9 @@ function TargetContentBlock({
               )}
             </div>
 
-            {sessionId && attemptId && (
+            {sessionId && (
               <Link
-                href={`/shadowing-sessions/${sessionId}/attempts/${attemptId}`}
+                href={`/shadowing/${sessionId}`}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4c6e57] text-white transition-colors shrink-0"
               >
                 <span>Xem chi tiết bài Shadowing</span>
