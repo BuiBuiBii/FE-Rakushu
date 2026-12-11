@@ -583,7 +583,7 @@ export default function SrsWordDetailPage() {
                           title={
                             word.isRevoked
                               ? "Ý nghĩa từ vựng này đã ngừng sử dụng"
-                              : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi"
+                              : "Từ vựng này hiện đang tạm ẩn"
                           }
                         >
                           <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
