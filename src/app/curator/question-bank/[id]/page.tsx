@@ -26,14 +26,16 @@ import {
 import toast from "react-hot-toast";
 import { srsApi, normalizeBankQuestionSourceType } from "@/api/srs.api";
 import { BankQuestionDto, UpdateBankQuestionPayload } from "@/types/srs-api";
-import { MeaningMediaContextDto } from "@/types/knowledge-meaning";
 import {
   resolveQuestionType,
   isTypingQuestionType,
   extractApiErrorMessage,
 } from "@/types/question-bank";
 import { QuestionDeleteModal } from "@/components/curator/question-bank/question-delete-modal";
-import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
+import {
+  MeaningMediaContextPanel,
+  SelectedMediaContextPreview,
+} from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
 import { QuestionSourceBadge } from "@/components/curator/question-bank/question-source-badge";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
@@ -68,9 +70,10 @@ export default function CuratorQuestionDetailPage() {
   const [correctAnswer, setCorrectAnswer] = useState<string>("");
   const [explanation, setExplanation] = useState<string>("");
   const [difficulty, setDifficulty] = useState<string>("EASY");
-  const [mediaType, setMediaType] = useState<string>("NONE");
-  const [mediaUrl, setMediaUrl] = useState<string>("");
-  const [mediaMetadata, setMediaMetadata] = useState<any | null>(null);
+  const [selectedSegmentId, setSelectedSegmentId] = useState<string>("");
+  const [selectedVideoId, setSelectedVideoId] = useState<string>("");
+  const [previewMediaUrl, setPreviewMediaUrl] = useState<string>("");
+  const [previewMetadata, setPreviewMetadata] = useState<any | null>(null);
 
   // Action states
   const [isPending, startTransition] = useTransition();
@@ -95,9 +98,15 @@ export default function CuratorQuestionDetailPage() {
         setCorrectAnswer(data.correctAnswer || "");
         setExplanation(data.explanation || "");
         setDifficulty(data.difficulty || "EASY");
-        setMediaType(data.mediaType || "NONE");
-        setMediaUrl(data.mediaUrl || "");
-        setMediaMetadata(data.mediaMetadata || null);
+        const loadedSegId =
+          data.mediaMetadata?.segmentId ||
+          (data.mediaMetadata as any)?.segment_id ||
+          (data.mediaMetadata as any)?.transcriptSegmentId ||
+          "";
+        setSelectedSegmentId(loadedSegId);
+        setSelectedVideoId(data.mediaMetadata?.videoId || "");
+        setPreviewMediaUrl(data.mediaUrl || "");
+        setPreviewMetadata(data.mediaMetadata || null);
 
         // Chuẩn hóa danh sách choices từ API (luôn ép nhãn ô vuông về A, B, C, D)
         if (Array.isArray(data.answers) && data.answers.length > 0) {
@@ -159,6 +168,7 @@ export default function CuratorQuestionDetailPage() {
 
   const isAudioDictation = typeInfo.code === "AUDIO_DICTATION";
   const isVideoCloze = typeInfo.code === "VIDEO_CLOZE";
+  const mediaType = isVideoCloze ? "VIDEO" : isAudioDictation ? "AUDIO" : "NONE";
   const isTypingMode = isTypingQuestionType(typeInfo);
   const isTypingQuestion = isTypingMode && !isAudioDictation;
   const isMultipleChoice = !isTypingMode;
@@ -166,8 +176,6 @@ export default function CuratorQuestionDetailPage() {
   const targetMeaningId =
     question?.meaningId ||
     (question as any)?.knowledgeMeaningId ||
-    mediaMetadata?.meaningId ||
-    mediaMetadata?.knowledgeMeaningId ||
     "";
 
   // Handler: Sửa text phương án
@@ -226,6 +234,11 @@ export default function CuratorQuestionDetailPage() {
       }
     }
 
+    if ((isVideoCloze || isAudioDictation) && !selectedSegmentId.trim()) {
+      toast.error("Dạng câu hỏi này yêu cầu chọn 1 câu thoại từ video/audio bài học!");
+      return null;
+    }
+
     return {
       question: questionText.trim(),
       answers: isMultipleChoice
@@ -236,33 +249,30 @@ export default function CuratorQuestionDetailPage() {
       correctAnswer: correctAnswer.trim(),
       explanation: explanation.trim() || null,
       difficulty: difficulty,
-      mediaType: mediaType as any,
-      mediaUrl: mediaUrl.trim() || null,
-      mediaMetadata: mediaMetadata || null,
+      mediaMetadata:
+        (isVideoCloze || isAudioDictation) && selectedSegmentId.trim()
+          ? { segmentId: selectedSegmentId.trim() }
+          : null,
     };
   };
 
-  // Handler: Click chọn đoạn video ngữ cảnh từ CỘT BÊN TRÁI -> GẮN MEDIA VÀO PUT BODY VÀ XEM TRƯỚC Ở CỘT PHẢI
-  const handleSelectMediaContext = (ctx: MeaningMediaContextDto) => {
+  // Handler: Click chọn đoạn video ngữ cảnh từ CỘT BÊN TRÁI -> GẮN SEGMENT VÀ XEM TRƯỚC Ở CỘT PHẢI
+  const handleSelectMediaContext = (ctx: SelectedMediaContextPreview) => {
     const formattedTitle = formatVideoLessonTitle(ctx.videoTitle).displayTitle;
-    setMediaType(isVideoCloze ? "VIDEO" : "AUDIO");
-    setMediaUrl(ctx.videoUrl);
-    setMediaMetadata({
+    setSelectedSegmentId(ctx.segmentId);
+    setSelectedVideoId(ctx.videoId);
+    setPreviewMediaUrl(ctx.videoUrl);
+    setPreviewMetadata({
       startTime: ctx.startTime,
       start_time: ctx.startTime,
       endTime: ctx.endTime,
       end_time: ctx.endTime,
-      segmentId: ctx.transcriptSegmentId,
-      segment_id: ctx.transcriptSegmentId,
+      segmentId: ctx.segmentId,
       fullSentence: ctx.originalSentence,
-      full_sentence: ctx.originalSentence,
       clozeSentence: ctx.clozeSentence,
-      cloze_sentence: ctx.clozeSentence,
       vietnameseSub: ctx.translatedSentence,
-      vietnamese_sub: ctx.translatedSentence,
       videoId: ctx.videoId,
       videoTitle: formattedTitle,
-      storageKey: ctx.storageKey,
       targetWord: question?.expression || "",
     });
 
@@ -288,8 +298,9 @@ export default function CuratorQuestionDetailPage() {
   };
 
   const handleClearMedia = () => {
-    setMediaUrl("");
-    setMediaMetadata(null);
+    setSelectedSegmentId("");
+    setPreviewMediaUrl("");
+    setPreviewMetadata(null);
     toast("Đã gỡ bỏ phân đoạn video/audio khỏi câu hỏi");
   };
 
@@ -674,11 +685,9 @@ export default function CuratorQuestionDetailPage() {
             {!isArchived && (isVideoCloze || isAudioDictation) && (
               <MeaningMediaContextPanel
                 meaningId={targetMeaningId}
-                selectedSegmentId={
-                  mediaMetadata?.segmentId ||
-                  mediaMetadata?.segment_id ||
-                  mediaMetadata?.transcriptSegmentId
-                }
+                selectedSegmentId={selectedSegmentId || undefined}
+                initialVideoId={selectedVideoId || previewMetadata?.videoId}
+                initialVideoTitle={previewMetadata?.videoTitle}
                 targetWord={question.expression || undefined}
                 mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
                 onSelectContext={handleSelectMediaContext}
@@ -692,10 +701,10 @@ export default function CuratorQuestionDetailPage() {
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   Nội dung đề bài (Question Prompt) <span className="text-rose-500">*</span>
                 </label>
-                {mediaMetadata?.clozeSentence && (
+                {previewMetadata?.clozeSentence && (
                   <button
                     type="button"
-                    onClick={() => handleUseClozeSentence(mediaMetadata.clozeSentence)}
+                    onClick={() => handleUseClozeSentence(previewMetadata.clozeSentence)}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
@@ -826,8 +835,8 @@ export default function CuratorQuestionDetailPage() {
             }
             meaningText={question?.meaning || undefined}
             mediaType={mediaType}
-            mediaUrl={mediaUrl}
-            mediaMetadata={mediaMetadata}
+            mediaUrl={previewMediaUrl}
+            mediaMetadata={previewMetadata}
             onClearMedia={isArchived ? undefined : handleClearMedia}
             onUseClozeSentence={isArchived ? undefined : handleUseClozeSentence}
           />

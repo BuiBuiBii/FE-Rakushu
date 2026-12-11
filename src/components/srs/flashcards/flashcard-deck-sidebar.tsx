@@ -9,8 +9,10 @@ import {
   Layers,
   X,
   Film,
+  Info,
 } from "lucide-react";
 import { ImmersionFlashcard } from "@/types/srs";
+import { SkippedItemDto } from "@/types/srs-api";
 
 interface FlashcardDeckSidebarProps {
   cards: ImmersionFlashcard[];
@@ -23,6 +25,8 @@ interface FlashcardDeckSidebarProps {
   shortcutsEnabled?: boolean;
   onToggleShortcuts?: () => void;
   completedCount: number;
+  skippedItems?: SkippedItemDto[];
+  onOpenSkippedNotice?: () => void;
   className?: string;
 }
 
@@ -33,6 +37,8 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
   searchQuery,
   onSearchChange,
   completedCount,
+  skippedItems = [],
+  onOpenSkippedNotice,
   className,
 }) => {
   return (
@@ -212,6 +218,49 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
               </div>
             );
           })
+        )}
+
+        {skippedItems.length > 0 && (
+          <div className="pt-2 mt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                <Info className="w-3 h-3 shrink-0" />
+                Bỏ qua ({skippedItems.length}) · Chưa nghe video
+              </span>
+              {onOpenSkippedNotice && (
+                <button
+                  type="button"
+                  onClick={onOpenSkippedNotice}
+                  className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 hover:underline underline-offset-2 cursor-pointer shrink-0"
+                >
+                  Chi tiết
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              {skippedItems.map((item, idx) => (
+                <div
+                  key={`${item.expression}-${idx}`}
+                  className="p-2.5 rounded-xl border border-amber-200/70 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="font-japanese text-xs font-bold text-slate-700 dark:text-slate-200 truncate">
+                      {item.expression}
+                    </div>
+                    {item.reading && item.reading !== item.expression && (
+                      <div className="font-japanese text-[10px] text-slate-400 truncate">
+                        {item.reading}
+                      </div>
+                    )}
+                  </div>
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100/80 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60 shrink-0">
+                    Chưa nghe video
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
       </div>
     </aside>

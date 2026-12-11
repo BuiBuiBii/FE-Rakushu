@@ -332,14 +332,15 @@ export interface SrsVideoContextDto {
 export interface FlashcardMediaContextDto {
   learningUnitId?: string;
   videoTitle?: string;
-  videoUrl: string;
+  videoUrl?: string | null;
   startTime?: string | number;
   endTime?: string | number;
   originalSentence?: string;
   translatedSentence?: string;
   startTokenIndex?: number;
   endTokenIndex?: number;
-  videoId?: string;
+  videoId?: string | null;
+  transcriptSegmentId?: string | null;
   thumbnailUrl?: string;
 }
 
@@ -378,10 +379,10 @@ export function parseTimeSpanToSeconds(timeStr: string | number | undefined | nu
  */
 export interface FlashcardVideoContextDto {
   id?: string;
-  videoId?: string;
+  videoId?: string | null;
   videoTitle?: string;
   title?: string;
-  videoUrl: string;
+  videoUrl?: string | null;
   thumbnailUrl?: string;
   startTime?: number | string;
   endTime?: number | string;
@@ -395,7 +396,7 @@ export interface FlashcardVideoContextDto {
   characterSpeaker?: string;
   speakerName?: string;
   learningUnitId?: string;
-  transcriptSegmentId?: string;
+  transcriptSegmentId?: string | null;
 }
 
 /**
@@ -615,6 +616,8 @@ export interface QuestionMediaMetadataDto {
   startTime?: number | null;
   endTime?: number | null;
   segmentId?: string | null;
+  videoId?: string | null;
+  videoTitle?: string | null;
   targetWord?: string | null;
   reading?: string | null;
   fullSentence?: string | null;
@@ -949,6 +952,8 @@ export interface FlashcardSessionDto {
   cards: FlashcardSessionCardDto[];
   /** Bí danh tương thích nếu Backend trả về trường items thay vì cards */
   items?: FlashcardSessionCardDto[];
+  /** Danh sách từ vựng bị tạm bỏ qua do chưa có phân đoạn video nào người học từng nghe */
+  skippedItems?: SkippedItemDto[];
 }
 
 /**
@@ -1113,9 +1118,7 @@ export interface CreateBankQuestionPayload {
   explanation?: string | null;
   difficulty?: string | null;
   isActive?: boolean;
-  mediaType?: BankQuestionMediaType | null;
-  mediaUrl?: string | null;
-  mediaMetadata?: QuestionMediaMetadataDto | Record<string, unknown> | null;
+  mediaMetadata?: { segmentId: string } | null;
 }
 
 /**
@@ -1128,9 +1131,7 @@ export interface UpdateBankQuestionPayload {
   correctAnswer?: string | null;
   explanation?: string | null;
   difficulty?: string | null;
-  mediaType?: BankQuestionMediaType | null;
-  mediaUrl?: string | null;
-  mediaMetadata?: QuestionMediaMetadataDto | Record<string, unknown> | null;
+  mediaMetadata?: { segmentId: string } | null;
 }
 
 export interface GetBankQuestionsParams {

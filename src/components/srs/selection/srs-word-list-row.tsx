@@ -93,6 +93,12 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
 
   const lessonInfo = formatVideoLessonTitle(word.videoTitle);
   const firstClip = word.videoClips?.[0];
+  const confirmedNoClips =
+    Array.isArray(word.videoClips) && word.videoClips.length === 0;
+  const hasTimestamp = Boolean(word.timestamp && word.timestamp.trim());
+  const displayVideoTitle = word.videoTitle?.trim()
+    ? lessonInfo.displayTitle
+    : "Xem clip đã nghe";
 
   // Xây dựng dữ liệu biến thiên & lịch sử cho từ này
   const variation = useMemo(() => buildWordVariationTimeline(word), [word]);
@@ -172,24 +178,32 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             </p>
 
             {/* Nút xem nhanh clip trên mobile */}
-            <div className="lg:hidden flex items-center gap-2 pt-0.5">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPreviewVideo?.(word);
-                }}
-                className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer"
-              >
-                <Play className="w-2.5 h-2.5 fill-current" />
-                <span>Xem clip ({word.timestamp})</span>
-              </button>
-            </div>
+            {!confirmedNoClips && (
+              <div className="lg:hidden flex items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPreviewVideo?.(word);
+                  }}
+                  className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer"
+                >
+                  <Play className="w-2.5 h-2.5 fill-current" />
+                  <span>{hasTimestamp ? `Xem clip (${word.timestamp})` : "Xem clip đã nghe"}</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Cột 2 (3/12): Nguồn trích dẫn Video */}
         <div className="hidden lg:flex lg:col-span-3 items-center justify-start pl-2 min-w-0 text-[11px] text-slate-500 dark:text-slate-400">
+          {confirmedNoClips ? (
+            <div className="flex items-center gap-2 px-2 py-1.5 text-slate-400 dark:text-slate-500 italic">
+              <Video className="w-4 h-4 shrink-0 opacity-60" />
+              <span>Chưa có clip đã nghe</span>
+            </div>
+          ) : (
           <button
             type="button"
             onClick={(e) => {
@@ -219,7 +233,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             <div className="truncate min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="truncate font-semibold text-slate-800 dark:text-slate-100 group-hover/clip:text-[#5B8267] transition-colors">
-                  {lessonInfo.displayTitle}
+                  {displayVideoTitle}
                 </span>
                 {((word.videoCount && word.videoCount > 1) ||
                   (word.videoClips && word.videoClips.length > 1)) && (
@@ -229,9 +243,11 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
                 )}
               </div>
               <div className="flex items-center gap-1 mt-0.5">
-                <span className="font-mono text-[10px] text-slate-400">
-                  ({word.timestamp})
-                </span>
+                {hasTimestamp && (
+                  <span className="font-mono text-[10px] text-slate-400">
+                    ({word.timestamp})
+                  </span>
+                )}
                 <span className="text-[9.5px] font-semibold text-[#5B8267] dark:text-emerald-400 group-hover/clip:underline flex items-center gap-0.5">
                   <Play className="w-2.5 h-2.5 fill-current" />
                   Xem clip
@@ -239,6 +255,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
               </div>
             </div>
           </button>
+          )}
         </div>
 
         {/* Cột 3 (2/12): Tiến độ & Hạn ôn (Gộp Chu kỳ + Trạng thái không trùng lặp) */}
@@ -415,14 +432,16 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
 
               {/* Cụm nút hành động nhanh cho riêng từ này */}
               <div className="flex items-center gap-2 flex-wrap pt-1">
-                <button
-                  type="button"
-                  onClick={() => onPreviewVideo?.(word)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 text-[#5B8267] fill-current" />
-                  <span>Xem clip ({word.timestamp})</span>
-                </button>
+                {!confirmedNoClips && (
+                  <button
+                    type="button"
+                    onClick={() => onPreviewVideo?.(word)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 text-[#5B8267] fill-current" />
+                    <span>{hasTimestamp ? `Xem clip (${word.timestamp})` : "Xem clip đã nghe"}</span>
+                  </button>
+                )}
 
                 {onPracticeFlashcard && (
                   <button
@@ -549,7 +568,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
                             <span>Mở lại Flashcard</span>
                             <ArrowUpRight className="w-3 h-3" />
                           </button>
-                        ) : (
+                        ) : !confirmedNoClips ? (
                           <button
                             type="button"
                             onClick={() => onPreviewVideo?.(word)}
@@ -558,7 +577,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
                             <span>Xem video gốc</span>
                             <ArrowUpRight className="w-3 h-3" />
                           </button>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   );

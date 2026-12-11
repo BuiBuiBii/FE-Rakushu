@@ -832,6 +832,18 @@ export default function SrsUnifiedHubPage() {
     try {
       const detail = await srsApi.getSavedItemById(word.id);
       if (!detail || !detail.videoContexts || detail.videoContexts.length === 0) {
+        const emptyFields = (target: SavedSrsWord): SavedSrsWord => ({
+          ...target,
+          videoId: "",
+          videoTitle: "",
+          timestamp: "",
+          videoCount: 0,
+          videoClips: [],
+        });
+        setPreviewWord((curr) => (curr && curr.id === word.id ? emptyFields(curr) : curr));
+        setWords((prevWords) =>
+          prevWords.map((w) => (w.id === word.id ? emptyFields(w) : w))
+        );
         return;
       }
 
@@ -889,27 +901,13 @@ export default function SrsUnifiedHubPage() {
     }
   }, []);
 
-  // Tính toán danh sách video clips cho từ đang xem (hỗ trợ nhiều video)
+  // Tính toán danh sách video clips cho từ đang xem (không tạo clip giả nếu người học chưa nghe segment nào)
   const activeClips: VideoContextClip[] = useMemo(() => {
     if (!previewWord) return [];
     if (previewWord.videoClips && previewWord.videoClips.length > 0) {
       return previewWord.videoClips;
     }
-    return [
-      {
-        id: `${previewWord.id}-default`,
-        videoTitle: previewWord.videoTitle || "Từ vựng SRS",
-        timestamp: previewWord.timestamp || "00:00",
-        videoThumbnail: previewWord.videoThumbnail,
-        subtitleJp: `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.`,
-        sentenceTokens: [{ text: `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.` }],
-        sentenceRomaji: previewWord.romaji,
-        sentenceVi: previewWord.meaning,
-        clipInterval: "Clip 00:00 - 00:05",
-        loopStart: "00:00.0",
-        loopEnd: "00:05.0",
-      },
-    ];
+    return [];
   }, [previewWord]);
 
   const currentClip = useMemo(() => {
@@ -2890,7 +2888,7 @@ export default function SrsUnifiedHubPage() {
       )}
 
       {/* ── Modal Xem Nhanh Clip Video Ngữ Cảnh (Render bằng Portal vào document.body để che phủ 100% màn hình, không bị lỗi đè bởi Banner hay Sidebar) ── */}
-      {isMounted && previewWord && currentClip && createPortal(
+      {isMounted && previewWord && createPortal(
         <div
           role="dialog"
           aria-modal="true"
@@ -2912,9 +2910,11 @@ export default function SrsUnifiedHubPage() {
                     <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
                       Trích đoạn video ngữ cảnh Anime
                     </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50 shrink-0">
-                      Video {currentClipIndex + 1}/{activeClips.length}
-                    </span>
+                    {currentClip && (
+                      <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50 shrink-0">
+                        Video {currentClipIndex + 1}/{activeClips.length}
+                      </span>
+                    )}
                     {isLoadingPreviewVideo && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 shrink-0">
                         <Loader2 className="w-3 h-3 animate-spin" />
@@ -2922,10 +2922,12 @@ export default function SrsUnifiedHubPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                    {currentClip.videoTitle} • Mốc thời gian:{" "}
-                    <strong className="text-amber-500">{formatClipTimeRange(currentClip)}</strong>
-                  </p>
+                  {currentClip && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      {currentClip.videoTitle} • Mốc thời gian:{" "}
+                      <strong className="text-amber-500">{formatClipTimeRange(currentClip)}</strong>
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -2943,25 +2945,35 @@ export default function SrsUnifiedHubPage() {
             <div className="flex flex-col lg:flex-row gap-3.5 items-stretch min-h-0">
               {/* CỘT TRÁI: Trình phát Video + Phụ đề ngoài video + Khung Ý nghĩa từ vựng */}
               <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
-                <div className="relative group/player">
-                  <EmbeddedVideoClip
-                    key={`${currentClip.id || `${previewWord.id}-${currentClipIndex}`}-${currentClip.videoUrl ? "live" : "init"}`}
-                    clip={currentClip}
-                    context={{
-                      videoId: currentClip.id || previewWord.videoId || "default-video",
-                      videoTitle: currentClip.videoTitle,
-                      timestamp: currentClip.timestamp,
-                      videoThumbnail: currentClip.videoThumbnail,
-                      videoSrc: currentClip.videoUrl,
-                      savedText:
-                        currentClip.subtitleJp ||
-                        `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.`,
-                      targetWord: previewWord.word,
-                    }}
-                    targetWord={previewWord.word}
-                    autoPlay={false}
-                  />
-                </div>
+                {currentClip ? (
+                  <div className="relative group/player">
+                    <EmbeddedVideoClip
+                      key={`${currentClip.id || `${previewWord.id}-${currentClipIndex}`}-${currentClip.videoUrl ? "live" : "init"}`}
+                      clip={currentClip}
+                      context={{
+                        videoId: (currentClip as any).videoId || previewWord.videoId || "",
+                        videoTitle: currentClip.videoTitle,
+                        timestamp: currentClip.timestamp,
+                        videoThumbnail: currentClip.videoThumbnail,
+                        videoSrc: currentClip.videoUrl,
+                        savedText: currentClip.subtitleJp || previewWord.word,
+                        targetWord: previewWord.word,
+                      }}
+                      targetWord={previewWord.word}
+                      autoPlay={false}
+                    />
+                  </div>
+                ) : (
+                  <div className="p-8 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700 text-center space-y-2">
+                    <Video className="w-8 h-8 text-slate-400 mx-auto" />
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      Bạn chưa nghe phân đoạn video nào chứa từ này
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Video ngữ cảnh sẽ hiển thị sau khi bạn xem một phân đoạn chứa từ &ldquo;{previewWord.word}&rdquo;.
+                    </p>
+                  </div>
+                )}
 
                 {/* Phần Ý nghĩa từ vựng chia theo bên cột Video (đã bỏ dòng Lịch sử ôn) */}
                 <div className="px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -2988,17 +3000,20 @@ export default function SrsUnifiedHubPage() {
                     </p>
                   </div>
 
-                  <Link
-                    href={`/watch/${(currentClip as any).videoId || previewWord.videoId}`}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] transition-all cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
-                  >
-                    <span>Xem đầy đủ tập phim</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+                  {((currentClip as any)?.videoId || previewWord.videoId) && (
+                    <Link
+                      href={`/watch/${(currentClip as any)?.videoId || previewWord.videoId}`}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] transition-all cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
+                    >
+                      <span>Xem đầy đủ tập phim</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  )}
                 </div>
               </div>
 
               {/* CỘT PHẢI: Kéo khung Bộ sưu tập cao ngang bằng 100% với cột bên trái (từ đỉnh video xuống đáy khung Ý nghĩa) */}
+              {activeClips.length > 0 && (
               <div className="w-full lg:w-[330px] xl:w-[360px] shrink-0 lg:relative">
                 <aside className="w-full lg:absolute lg:inset-0 h-full max-h-[380px] lg:max-h-none bg-slate-50/50 dark:bg-slate-800/30 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 flex flex-col overflow-hidden">
                   {/* Header cột phải */}
@@ -3110,6 +3125,7 @@ export default function SrsUnifiedHubPage() {
                   </div>
                 </aside>
               </div>
+              )}
             </div>
           </div>
         </div>,

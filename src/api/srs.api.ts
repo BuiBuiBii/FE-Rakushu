@@ -1225,6 +1225,19 @@ export const srsApi = {
       }
     );
     const data = response.data;
+    const listCandidate =
+      data?.skippedItems ||
+      data?.SkippedItems ||
+      data?.data?.skippedItems ||
+      data?.data?.SkippedItems;
+
+    const rawSkippedItems: SkippedItemDto[] = Array.isArray(listCandidate)
+      ? listCandidate.map((item: any) => ({
+          expression: item?.expression || item?.Expression || "",
+          reading: item?.reading || item?.Reading || null,
+        }))
+      : [];
+
     const hasCardsPayload =
       data &&
       typeof data === "object" &&
@@ -1232,7 +1245,10 @@ export const srsApi = {
         (Array.isArray(data.items) && data.items.length > 0));
 
     if (hasCardsPayload) {
-      return normalizeFlashcardSession(data);
+      return {
+        ...normalizeFlashcardSession(data),
+        skippedItems: rawSkippedItems,
+      };
     }
 
     // Swagger 201 Created có thể trả về UUID string, object { sessionId }, header Location hoặc body rỗng
@@ -1243,7 +1259,14 @@ export const srsApi = {
     if (typeof data === "string") {
       createdSessionId = data.trim().match(uuidRegex)?.[0] || data.trim();
     } else if (data && typeof data === "object") {
-      createdSessionId = data.sessionId || data.id || "";
+      createdSessionId =
+        data.sessionId ||
+        data.SessionId ||
+        data.id ||
+        data.Id ||
+        data.data?.sessionId ||
+        data.data?.id ||
+        "";
     }
 
     if (!createdSessionId) {
@@ -1264,10 +1287,17 @@ export const srsApi = {
     }
 
     if (createdSessionId) {
-      return srsApi.getFlashcardSession(createdSessionId);
+      const session = await srsApi.getFlashcardSession(createdSessionId);
+      return {
+        ...session,
+        skippedItems: rawSkippedItems,
+      };
     }
 
-    return normalizeFlashcardSession(data);
+    return {
+      ...normalizeFlashcardSession(data),
+      skippedItems: rawSkippedItems,
+    };
   },
 
   /**
@@ -1516,6 +1546,11 @@ export const srsApi = {
   createQuestion: async (
     payload: CreateBankQuestionPayload
   ): Promise<string> => {
+    const segmentId =
+      typeof payload.mediaMetadata === "object" && payload.mediaMetadata !== null
+        ? payload.mediaMetadata.segmentId?.trim() || null
+        : null;
+
     const body: Record<string, any> = {
       knowledgeMeaningId: payload.knowledgeMeaningId,
       questionTypeId: payload.questionTypeId,
@@ -1524,10 +1559,8 @@ export const srsApi = {
       correctAnswer: payload.correctAnswer ?? null,
       ...(payload.explanation !== undefined ? { explanation: payload.explanation } : {}),
       ...(payload.isActive !== undefined ? { isActive: payload.isActive } : {}),
-      ...(payload.mediaType !== undefined ? { mediaType: payload.mediaType } : {}),
-      ...(payload.mediaUrl !== undefined ? { mediaUrl: payload.mediaUrl } : {}),
       ...(payload.mediaMetadata !== undefined
-        ? { mediaMetadata: payload.mediaMetadata }
+        ? { mediaMetadata: segmentId ? { segmentId } : null }
         : {}),
     };
 
@@ -1553,6 +1586,11 @@ export const srsApi = {
     id: string,
     payload: UpdateBankQuestionPayload
   ): Promise<void> => {
+    const segmentId =
+      typeof payload.mediaMetadata === "object" && payload.mediaMetadata !== null
+        ? payload.mediaMetadata.segmentId?.trim() || null
+        : null;
+
     const body: Record<string, any> = {
       ...(payload.question !== undefined ? { question: payload.question } : {}),
       ...(payload.answers !== undefined ? { answers: payload.answers } : {}),
@@ -1562,10 +1600,8 @@ export const srsApi = {
       ...(payload.explanation !== undefined
         ? { explanation: payload.explanation }
         : {}),
-      ...(payload.mediaType !== undefined ? { mediaType: payload.mediaType } : {}),
-      ...(payload.mediaUrl !== undefined ? { mediaUrl: payload.mediaUrl } : {}),
       ...(payload.mediaMetadata !== undefined
-        ? { mediaMetadata: payload.mediaMetadata }
+        ? { mediaMetadata: segmentId ? { segmentId } : null }
         : {}),
     };
 
