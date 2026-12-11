@@ -156,6 +156,7 @@ export interface SavedItemSummaryDto {
   dueAt?: string | null;
   savedAt: string;
   isRevoked: boolean;
+  isKnowledgeUnitActive?: boolean;
   /** Cấp độ JLPT từ knowledge.proficiency_levels: N5 | N4 | N3 | N2 | N1 */
   jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string | null;
   /** Loại kiến thức từ knowledge.knowledge_units: Word | Collocation | Grammar | Terminology | ProperNoun */
@@ -271,6 +272,7 @@ export interface SavedItemDetailDto {
   savedAt: string;
   videoContexts?: SrsVideoContextDto[] | null;
   isRevoked: boolean;
+  isKnowledgeUnitActive?: boolean;
 }
 
 /**
@@ -432,6 +434,9 @@ export interface SrsItemDto {
 
   /** Cờ đánh dấu từ vựng đã bị thu hồi từ kho tri thức (SRS 2.0) */
   isRevoked?: boolean;
+
+  /** Trạng thái hoạt động của KnowledgeUnit cha (false = tạm ẩn vì chưa đủ câu hỏi hoặc bị curator tắt) */
+  isKnowledgeUnitActive?: boolean;
 
   /** Thời điểm đến hạn ôn tập (chuẩn ISO 8601) */
   dueAt: string;

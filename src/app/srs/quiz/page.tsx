@@ -726,6 +726,7 @@ export interface ParsedQuizError {
   technicalDetail?: string;
   type: "timeout" | "network" | "server" | "auth" | "eligibility" | "active_attempt" | "unknown";
   canRetry: boolean;
+  showSuggestion?: boolean;
 }
 
 /**
@@ -808,6 +809,25 @@ function parseQuizApiError(err: any): ParsedQuizError {
         "Bạn có thể tiếp tục làm bài thi cũ, hoặc bấm 'Hủy bài dở dang' để giải phóng khóa và tạo bài mới.",
       type: "active_attempt",
       canRetry: false,
+    };
+  }
+
+  // 4. Từ vựng thuộc KnowledgeUnit tạm ẩn / ngừng sử dụng (400 / QUIZ.INACTIVE_KNOWLEDGE_UNIT)
+  if (
+    errRes?.errorCode === "QUIZ.INACTIVE_KNOWLEDGE_UNIT" ||
+    fullRaw.includes("quiz.inactive_knowledge_unit") ||
+    fullRaw.includes("currently inactive")
+  ) {
+    return {
+      title: "Một số từ vựng hiện đang tạm ẩn",
+      message:
+        "Danh sách bạn chọn có chứa từ vựng thuộc đơn vị kiến thức đang tạm ẩn hoặc ngừng sử dụng nên không thể tạo bài Quiz.",
+      suggestion:
+        "Vui lòng quay lại Sổ tay SRS, bỏ chọn hoặc xóa các từ đang tạm ẩn rồi bắt đầu lại nhé!",
+      technicalDetail: `HTTP ${status}: ${backendDetail || errRes?.errorCode || "QUIZ.INACTIVE_KNOWLEDGE_UNIT"}`,
+      type: "eligibility",
+      canRetry: false,
+      showSuggestion: true,
     };
   }
 
@@ -1520,9 +1540,15 @@ function SrsQuizContent() {
       // Tự động lấy danh sách từ vựng đến hạn ôn tập (hoặc từ đang học) từ Sổ tay (đồng bộ với Flashcard)
       if (cardIds.length === 0) {
         try {
-          const dueItems = await srsApi.getSavedItems({ isActive: true, dueOnly: true });
+          const dueItems = (await srsApi.getSavedItems({ isActive: true, dueOnly: true })).filter(
+            (it) => !it.isRevoked && it.isKnowledgeUnitActive !== false
+          );
           const pool =
-            dueItems.length > 0 ? dueItems : await srsApi.getSavedItems({ isActive: true });
+            dueItems.length > 0
+              ? dueItems
+              : (await srsApi.getSavedItems({ isActive: true })).filter(
+                  (it) => !it.isRevoked && it.isKnowledgeUnitActive !== false
+                );
           cardIds = pool
             .map((it) => ("id" in it && it.id ? it.id : (it as any).cardId))
             .filter(Boolean);
@@ -2842,8 +2868,8 @@ function SrsQuizContent() {
           </p>
         </div>
 
-        {/* Khung gợi ý xử lý thân thiện (Ẩn với các trường hợp eligibility/chưa có câu hỏi duyệt) */}
-        {quizLoadError.suggestion && !isEligibility && (
+        {/* Khung gợi ý xử lý thân thiện (Ẩn với các trường hợp eligibility/chưa có câu hỏi duyệt trừ khi có gợi ý cụ thể) */}
+        {quizLoadError.suggestion && (!isEligibility || quizLoadError.showSuggestion) && (
           <div
             className={cn(
               "p-3.5 rounded-2xl text-left space-y-1 border",

@@ -34,7 +34,7 @@ import toast, { Toaster } from "react-hot-toast";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SavedItemScheduleDto } from "@/types/srs-api";
 import { srsApi } from "@/api/srs.api";
-import { mapSrsCardToSavedWord } from "@/lib/srs-mapper";
+import { mapSrsCardToSavedWord, isSrsWordUnavailable } from "@/lib/srs-mapper";
 import {
   savePendingFlashcardLaunch,
   savePendingQuizLaunch,
@@ -596,7 +596,24 @@ export default function SrsWordDetailPage() {
                     </p>
 
                     <div className="shrink-0">
-                      {word.status === "Suspended" ? (
+                      {isSrsWordUnavailable(word) ? (
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold border whitespace-nowrap",
+                            word.isRevoked
+                              ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                              : "bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700"
+                          )}
+                          title={
+                            word.isRevoked
+                              ? "Ý nghĩa từ vựng này đã ngừng sử dụng"
+                              : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi"
+                          }
+                        >
+                          <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                          <span>{word.isRevoked ? "Đã ngừng sử dụng" : "Đang tạm ẩn"}</span>
+                        </span>
+                      ) : word.status === "Suspended" ? (
                         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
                           <Ban className="w-2.5 h-2.5 text-slate-400 shrink-0" />
                           <span>Tạm hoãn</span>

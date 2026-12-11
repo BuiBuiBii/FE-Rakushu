@@ -287,6 +287,10 @@ function normalizeSrsItem(raw: any): SrsItemDto {
     meaning: raw.meaning || "",
     isActive: resolvedIsActive,
     isRevoked: Boolean(raw.isRevoked),
+    isKnowledgeUnitActive:
+      typeof raw.isKnowledgeUnitActive === "boolean"
+        ? raw.isKnowledgeUnitActive
+        : true,
     dueAt: raw.dueAt ?? "",
     savedAt: raw.savedAt || raw.createdAt || raw.dueAt || new Date().toISOString(),
     repetitions:

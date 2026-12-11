@@ -156,7 +156,12 @@ export function SrsTopDueWordsCard({
       })
       .then((items) => {
         if (!cancelled) {
-          const mapped = items.map((item) => mapSavedItemToDueWord(item, selectedForecastIndex));
+          const availableItems = items.filter(
+            (item) => !item.isRevoked && item.isKnowledgeUnitActive !== false
+          );
+          const mapped = availableItems.map((item) =>
+            mapSavedItemToDueWord(item, selectedForecastIndex)
+          );
           setFetchedWords(sortDueWords(mapped));
         }
       })

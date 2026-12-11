@@ -249,4 +249,6 @@ export interface SavedSrsWord {
   flashcardId?: string;
   quizQuestionId?: string;
   recentEncounterCount?: number; // Số lần nghe thấy trong video 7 ngày qua (Case 2)
+  isRevoked?: boolean;
+  isKnowledgeUnitActive?: boolean;
 }

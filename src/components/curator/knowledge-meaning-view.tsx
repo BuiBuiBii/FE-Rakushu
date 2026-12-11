@@ -13,6 +13,7 @@ import {
   Copy,
   Check,
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   Sparkles,
   BookOpen,
@@ -56,6 +57,13 @@ export function KnowledgeMeaningView({
   const [editingMeaning, setEditingMeaning] = useState<KnowledgeMeaningDto | null>(null);
   const [deletingMeaning, setDeletingMeaning] = useState<KnowledgeMeaningDto | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+  const [isParentUnitActive, setIsParentUnitActive] = useState<boolean>(unit.isActive);
+  const [unfilteredMeaningCount, setUnfilteredMeaningCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    setIsParentUnitActive(unit.isActive);
+    setUnfilteredMeaningCount(null);
+  }, [unit.id, unit.isActive]);
 
   // Debounce search input
   useEffect(() => {
@@ -81,6 +89,9 @@ export function KnowledgeMeaningView({
         ? [...data].sort((a, b) => a.sortOrder - b.sortOrder)
         : [];
       setMeanings(sorted);
+      if (!debouncedSearchTerm.trim()) {
+        setUnfilteredMeaningCount(sorted.length);
+      }
     } catch (err: any) {
       console.error("Lỗi khi tải danh sách tầng ý nghĩa:", err);
       const res = err.response?.data;
@@ -382,12 +393,14 @@ export function KnowledgeMeaningView({
       {/* ── 8. Modal Thêm Tầng Ý Nghĩa Mới ── */}
       {isCreateModalOpen && (
         <CreateKnowledgeMeaningModal
-          parentUnit={unit}
+          parentUnit={{ ...unit, isActive: isParentUnitActive }}
           defaultSortOrder={nextSortOrder}
           isOpen={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
           onSuccess={(msg) => {
             setIsCreateModalOpen(false);
+            setIsParentUnitActive(false);
+            setUnfilteredMeaningCount((c) => (c !== null ? c + 1 : c));
             showTopToast(msg || "Thêm tầng ý nghĩa thành công!", "success");
             fetchMeanings();
           }}
@@ -428,18 +441,29 @@ export function KnowledgeMeaningView({
       )}
 
       {/* ── 11. Modal Xóa Tầng Ý Nghĩa ── */}
-      {deletingMeaning && (
-        <DeleteKnowledgeMeaningModal
-          meaning={deletingMeaning}
-          isOpen={!!deletingMeaning}
-          onClose={() => setDeletingMeaning(null)}
-          onSuccess={(msg) => {
-            setDeletingMeaning(null);
-            showTopToast(msg || "Xóa tầng ý nghĩa thành công!", "success");
-            fetchMeanings();
-          }}
-        />
-      )}
+      {deletingMeaning && (() => {
+        const isLastActiveMeaning = debouncedSearchTerm.trim()
+          ? unfilteredMeaningCount === 1
+          : meanings.length === 1;
+        return (
+          <DeleteKnowledgeMeaningModal
+            meaning={deletingMeaning}
+            isLastMeaning={isLastActiveMeaning}
+            parentUnitActive={isParentUnitActive}
+            isOpen={!!deletingMeaning}
+            onClose={() => setDeletingMeaning(null)}
+            onSuccess={(msg) => {
+              setDeletingMeaning(null);
+              setUnfilteredMeaningCount((c) => (c !== null ? Math.max(0, c - 1) : c));
+              if (isLastActiveMeaning) {
+                setIsParentUnitActive(false);
+              }
+              showTopToast(msg || "Xóa tầng ý nghĩa thành công!", "success");
+              fetchMeanings();
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }
@@ -479,6 +503,10 @@ function CreateKnowledgeMeaningModal({
       setErrorBanner("Vui lòng nhập nội dung ý nghĩa chính.");
       return;
     }
+    if (!japaneseMeaning.trim()) {
+      setErrorBanner("Vui lòng nhập giải nghĩa bằng tiếng Nhật.");
+      return;
+    }
     if (isNaN(sortOrder) || sortOrder < 1) {
       setErrorBanner("Thứ tự hiển thị phải là số nguyên dương lớn hơn 0.");
       return;
@@ -492,7 +520,7 @@ function CreateKnowledgeMeaningModal({
         knowledgeUnitId: parentUnit.id,
         sortOrder: Number(sortOrder),
         meaning: meaning.trim() || null,
-        japaneseMeaning: japaneseMeaning.trim() || null,
+        japaneseMeaning: japaneseMeaning.trim(),
         description: description.trim() || null,
       };
 
@@ -576,6 +604,15 @@ function CreateKnowledgeMeaningModal({
             </div>
           </div>
 
+          {parentUnit.isActive && (
+            <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 text-amber-800 dark:text-amber-200 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="text-[11px] leading-relaxed">
+                Từ vựng này đang <span className="font-semibold">Hoạt động</span>. Việc thêm tầng ý nghĩa mới sẽ tự động chuyển từ vựng sang trạng thái <span className="font-semibold">Chưa kích hoạt</span> cho đến khi tầng ý nghĩa mới có ít nhất 1 câu hỏi Published & Active.
+              </div>
+            </div>
+          )}
+
           {/* Sort Order */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
@@ -612,10 +649,11 @@ function CreateKnowledgeMeaningModal({
           {/* Japanese Meaning */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Giải nghĩa bằng tiếng Nhật
+              Giải nghĩa bằng tiếng Nhật <span className="text-rose-500">*</span>
             </label>
             <textarea
               rows={2}
+              required
               placeholder="VD: 新しいものや技術を作り出すこと。実用化すること。"
               value={japaneseMeaning}
               onChange={(e) => setJapaneseMeaning(e.target.value)}
@@ -649,7 +687,7 @@ function CreateKnowledgeMeaningModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || !meaning.trim()}
+              disabled={isSubmitting || !meaning.trim() || !japaneseMeaning.trim()}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
@@ -923,6 +961,10 @@ function EditKnowledgeMeaningModal({
       setErrorBanner("Vui lòng nhập nội dung ý nghĩa chính.");
       return;
     }
+    if (!japaneseMeaning.trim()) {
+      setErrorBanner("Vui lòng nhập giải nghĩa bằng tiếng Nhật.");
+      return;
+    }
     if (isNaN(sortOrder) || sortOrder < 1) {
       setErrorBanner("Thứ tự hiển thị phải là số nguyên dương lớn hơn 0.");
       return;
@@ -935,7 +977,7 @@ function EditKnowledgeMeaningModal({
       const payload: UpdateKnowledgeMeaningRequestDto = {
         sortOrder: Number(sortOrder),
         meaning: meaningText.trim() || null,
-        japaneseMeaning: japaneseMeaning.trim() || null,
+        japaneseMeaning: japaneseMeaning.trim(),
         description: description.trim() || null,
       };
 
@@ -1055,10 +1097,11 @@ function EditKnowledgeMeaningModal({
           {/* Japanese Meaning */}
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700 dark:text-slate-300 block">
-              Giải nghĩa bằng tiếng Nhật
+              Giải nghĩa bằng tiếng Nhật <span className="text-rose-500">*</span>
             </label>
             <textarea
               rows={2}
+              required
               placeholder="VD: 新しいものや技術を作り出すこと。実用化すること。"
               value={japaneseMeaning}
               onChange={(e) => setJapaneseMeaning(e.target.value)}
@@ -1092,7 +1135,7 @@ function EditKnowledgeMeaningModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || !meaningText.trim()}
+              disabled={isSubmitting || !meaningText.trim() || !japaneseMeaning.trim()}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
@@ -1120,6 +1163,8 @@ function EditKnowledgeMeaningModal({
 
 interface DeleteMeaningModalProps {
   meaning: KnowledgeMeaningDto;
+  isLastMeaning?: boolean;
+  parentUnitActive?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (message?: string) => void;
@@ -1127,6 +1172,8 @@ interface DeleteMeaningModalProps {
 
 function DeleteKnowledgeMeaningModal({
   meaning,
+  isLastMeaning = false,
+  parentUnitActive = false,
   isOpen,
   onClose,
   onSuccess,
@@ -1189,6 +1236,15 @@ function DeleteKnowledgeMeaningModal({
             </div>
           )}
         </div>
+
+        {isLastMeaning && parentUnitActive && (
+          <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 text-amber-800 dark:text-amber-200 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-[11px] leading-relaxed">
+              Đây là tầng ý nghĩa cuối cùng. Khi xóa, từ vựng sẽ tự động chuyển sang trạng thái <span className="font-semibold">Chưa kích hoạt</span>.
+            </div>
+          </div>
+        )}
 
         {errorMessage && (
           <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2">
