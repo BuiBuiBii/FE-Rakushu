@@ -46,6 +46,18 @@ import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
+const extractRawErrorText = (err: any): string =>
+  [
+    err?.response?.data?.detail,
+    err?.response?.data?.message,
+    err?.response?.data?.title,
+    err?.response?.data?.errorCode,
+    err?.message,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
 const mapPlanToAdminTier = (plan: PlanItem): AdminSubscriptionTier => {
   const isYearly = plan.billingCycle?.toLowerCase() === "yearly";
 
@@ -381,11 +393,24 @@ export default function AdminSubscriptionsPage() {
         console.error("Lỗi khi cập nhật gói dịch vụ:", err);
         const errMsg = getApiErrorMessage(err, "Không thể cập nhật gói dịch vụ.");
         showTopToast(errMsg, "error");
+        throw new Error(errMsg);
       }
     } else {
+      const normalizedCode = (savedTier.code || savedTier.packageType || savedTier.name)
+        .toUpperCase()
+        .replace(/\s+/g, "_");
+      const existingByCode = tiers.find(
+        (t) => (t.code || "").trim().toUpperCase() === normalizedCode
+      );
+      if (existingByCode) {
+        const dupMsg = `Gói "${existingByCode.name || savedTier.name}" đã tồn tại`;
+        showTopToast(dupMsg, "error");
+        throw new Error(dupMsg);
+      }
+
       try {
         await planApi.createPlan({
-          code: (savedTier.code || savedTier.packageType || savedTier.name).toUpperCase().replace(/\s+/g, "_"),
+          code: normalizedCode,
           name: savedTier.name,
           japaneseName: savedTier.japaneseName || savedTier.badge || "",
           price: savedTier.price ?? 0,
@@ -399,8 +424,18 @@ export default function AdminSubscriptionsPage() {
         showTopToast(`Đã tạo mới gói đăng ký "${savedTier.name}" thành công`, "success");
       } catch (err: any) {
         console.error("Lỗi khi tạo gói dịch vụ:", err);
-        const errMsg = getApiErrorMessage(err, "Không thể tạo gói dịch vụ.");
+        const rawErrText = extractRawErrorText(err);
+        const isDuplicatePlan =
+          err?.response?.status === 409 ||
+          rawErrText.includes("already exists") ||
+          rawErrText.includes("duplicate") ||
+          rawErrText.includes("plan.already_exists");
+
+        const errMsg = isDuplicatePlan
+          ? `Gói "${savedTier.name}" đã tồn tại`
+          : getApiErrorMessage(err, "Không thể tạo gói dịch vụ.");
         showTopToast(errMsg, "error");
+        throw new Error(errMsg);
       }
     }
   };
@@ -576,10 +611,25 @@ export default function AdminSubscriptionsPage() {
       setPendingDelete(null);
     } catch (err: any) {
       console.error("Lỗi khi xóa:", err);
+      if (pendingDelete.kind === "tier") {
+        const rawErrText = extractRawErrorText(err);
+        const isPlanInUse =
+          err?.response?.status === 409 ||
+          rawErrText.includes("subscri") ||
+          rawErrText.includes("in use") ||
+          rawErrText.includes("in_use") ||
+          rawErrText.includes("cannot delete") ||
+          rawErrText.includes("cannot_delete") ||
+          rawErrText.includes("người dùng") ||
+          rawErrText.includes("học viên");
+        const errMsg = isPlanInUse
+          ? "Gói này đang có người dùng sử dụng"
+          : getApiErrorMessage(err, "Gói này đang có người dùng sử dụng");
+        showTopToast(errMsg, "error");
+        return;
+      }
       const fallbackMessage =
-        pendingDelete.kind === "tier"
-          ? "Không thể xóa gói dịch vụ (có thể gói đang có người đăng ký)."
-          : pendingDelete.kind === "entitlement"
+        pendingDelete.kind === "entitlement"
           ? "Không thể xóa quyền lợi."
           : "Không thể xóa tính năng (có thể tính năng đang được sử dụng trong gói).";
       showTopToast(getApiErrorMessage(err, fallbackMessage), "error");

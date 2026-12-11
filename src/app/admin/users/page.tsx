@@ -92,6 +92,12 @@ export default function AdminAccountStatusPage() {
 
   // Save new status via API
   const handleSaveStatus = async (userId: string, newStatus: AccountStatus) => {
+    const targetUser = accounts.find((a) => a.id === userId);
+    if (targetUser?.status === "banned" && newStatus === "active") {
+      showTopToast("Tài khoản này đã bị cấm, không thể đổi trạng thái", "error");
+      return;
+    }
+
     let apiStatus: ApiUserStatus = "Active";
     if (newStatus === "suspended") apiStatus = "Inactive";
     else if (newStatus === "banned") apiStatus = "Banned";
@@ -113,18 +119,21 @@ export default function AdminAccountStatusPage() {
         })
       );
 
-      const targetUser = accounts.find((a) => a.id === userId);
       const statusLabels: Record<AccountStatus, string> = {
-        active: "Hoạt động (Active)",
-        suspended: "Tạm khóa / Vô hiệu hóa (Inactive)",
-        banned: "Đã khóa (Banned)",
+        active: "Hoạt động",
+        suspended: "Tạm khóa",
+        banned: "Đã khóa",
       };
       const message = `Đã cập nhật trạng thái tài khoản "${targetUser?.name || userId}" thành "${statusLabels[newStatus]}"`;
       showTopToast(message, "success");
     } catch (err: any) {
       console.error("Lỗi cập nhật trạng thái người dùng:", err);
       const errMsg = err?.response?.data?.message || err?.message || "Không thể cập nhật trạng thái tài khoản.";
-      showTopToast(`Lỗi: ${errMsg}`, "error");
+      if (targetUser?.status === "banned" || errMsg.toLowerCase().includes("ban")) {
+        showTopToast("Tài khoản này đã bị cấm, không thể đổi trạng thái", "error");
+      } else {
+        showTopToast(`Lỗi: ${errMsg}`, "error");
+      }
     }
   };
 

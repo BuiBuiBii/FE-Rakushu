@@ -12,12 +12,7 @@ import {
   Clock,
   Mail,
   Phone,
-  Flame,
   AlertTriangle,
-  PlayCircle,
-  Bot,
-  Layers,
-  CreditCard,
   Edit2,
   Lock,
   Unlock,
@@ -241,6 +236,11 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
   }
 
   const handleSaveStatus = async (id: string, newStatus: AccountStatus, reason?: string) => {
+    if (userDetail.status === "banned" && newStatus === "active") {
+      showTopToast("Tài khoản này đã bị cấm, không thể đổi trạng thái", "error");
+      return;
+    }
+
     let apiStatus: ApiUserStatus = "Active";
     if (newStatus === "suspended") apiStatus = "Inactive";
     else if (newStatus === "banned") apiStatus = "Banned";
@@ -255,15 +255,19 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
       });
 
       const statusLabels: Record<AccountStatus, string> = {
-        active: "Hoạt động (Active)",
-        suspended: "Tạm khóa / Vô hiệu hóa (Inactive)",
-        banned: "Đã khóa (Banned)",
+        active: "Hoạt động",
+        suspended: "Tạm khóa",
+        banned: "Đã khóa",
       };
       showTopToast(`Đã cập nhật trạng thái của "${userDetail.name}" thành "${statusLabels[newStatus]}"`, "success");
     } catch (err: any) {
       console.error("Lỗi cập nhật trạng thái tài khoản:", err);
       const errMsg = err?.response?.data?.message || err?.message || "Không thể cập nhật trạng thái tài khoản.";
-      showTopToast(`Lỗi: ${errMsg}`, "error");
+      if (userDetail.status === "banned" || errMsg.toLowerCase().includes("ban")) {
+        showTopToast("Tài khoản này đã bị cấm, không thể đổi trạng thái", "error");
+      } else {
+        showTopToast(`Lỗi: ${errMsg}`, "error");
+      }
     }
   };
 
@@ -343,7 +347,6 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
     return getTierBadge(userDetail.tier);
   };
 
-  const { learningStats } = userDetail;
   const effectiveBreadcrumbTab =
     userDetail.role === "curator"
       ? selectedTab === "videos"
@@ -523,197 +526,6 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                 )}
               </div>
             )}
-
-            {/* 2. Key Learning & Engagement KPI Metrics */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Metric 1: Videos Watched */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-                <div className="p-2.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] shrink-0">
-                  <PlayCircle className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
-                    Video tương tác đã xem
-                  </span>
-                  <div className="flex items-baseline gap-1.5 mt-0.5">
-                    <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
-                      {learningStats.videosWatched}
-                    </span>
-                    <span className="text-xs text-slate-500">video</span>
-                    <span className="text-[11px] text-slate-400 font-mono">
-                      ({learningStats.totalHoursWatched}h)
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Metric 2: SRS Cards Mastered */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-                <div className="p-2.5 rounded-xl bg-[#2E90D9]/10 text-[#2E90D9] shrink-0">
-                  <Layers className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
-                    Flashcard SRS đã thuộc
-                  </span>
-                  <div className="flex items-baseline gap-1.5 mt-0.5">
-                    <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
-                      {learningStats.cardsMastered}
-                    </span>
-                    <span className="text-xs text-slate-500">từ</span>
-                    <span className="text-[11px] text-[#5B8267] font-semibold font-mono">
-                      {learningStats.srsAccuracyRate}% đúng
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Metric 3: Current Streak */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-                <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
-                  <Flame className="w-5 h-5 fill-amber-500 text-amber-500" />
-                </div>
-                <div>
-                  <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
-                    Chuỗi học liên tục
-                  </span>
-                  <div className="flex items-baseline gap-1.5 mt-0.5">
-                    <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400">
-                      {learningStats.currentStreakDays}
-                    </span>
-                    <span className="text-xs text-slate-500">ngày liên tiếp ⭐</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Metric 4: AI Tutor Usage */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-                <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 shrink-0">
-                  <Bot className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
-                    Lượt hỏi AI hôm nay
-                  </span>
-                  <div className="flex items-baseline gap-1.5 mt-0.5">
-                    <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
-                      {learningStats.aiQueriesUsedToday}
-                    </span>
-                    <span className="text-xs text-slate-500 font-mono">
-                      / {learningStats.aiQueriesLimit === "unlimited" ? "Vô hạn" : learningStats.aiQueriesLimit}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 3. Quota & Usage Limits Overview */}
-            <div className="bg-white dark:bg-[#151f2b] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="w-4 h-4 text-[#5B8267]" />
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Hạn mức sử dụng gói dịch vụ ({userDetail.tier.toUpperCase()})
-                  </h3>
-                </div>
-                <span className="text-xs text-slate-400">Chu kỳ hàng tháng</span>
-              </div>
-
-              <div className="space-y-4">
-                {/* Progress 1: Video Bài Học */}
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="font-medium text-slate-700 dark:text-slate-300">
-                      Video bài học tương tác / tháng
-                    </span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                      {learningStats.monthlyVideosUsed} /{" "}
-                      {learningStats.monthlyVideosLimit === "unlimited"
-                        ? "Không giới hạn"
-                        : `${learningStats.monthlyVideosLimit} video`}
-                    </span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#5B8267]"
-                      style={{
-                        width:
-                          learningStats.monthlyVideosLimit === "unlimited"
-                            ? "100%"
-                            : `${Math.min(
-                              100,
-                              (learningStats.monthlyVideosUsed /
-                                (learningStats.monthlyVideosLimit as number)) *
-                              100
-                            )}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Progress 2: Lượt hỏi Trợ lý AI */}
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="font-medium text-slate-700 dark:text-slate-300">
-                      Lượt hỏi Trợ lý AI giải nghĩa ngữ cảnh / ngày
-                    </span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                      {learningStats.aiQueriesUsedToday} /{" "}
-                      {learningStats.aiQueriesLimit === "unlimited"
-                        ? "Không giới hạn"
-                        : `${learningStats.aiQueriesLimit} câu hỏi`}
-                    </span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#2E90D9]"
-                      style={{
-                        width:
-                          learningStats.aiQueriesLimit === "unlimited"
-                            ? "100%"
-                            : `${Math.min(
-                              100,
-                              (learningStats.aiQueriesUsedToday /
-                                (learningStats.aiQueriesLimit as number)) *
-                              100
-                            )}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Progress 3: Flashcard SRS */}
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="font-medium text-slate-700 dark:text-slate-300">
-                      Bộ nhớ Flashcard SRS lưu trữ
-                    </span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                      {learningStats.srsCardsCount} /{" "}
-                      {learningStats.srsCardsLimit === "unlimited"
-                        ? "Không giới hạn"
-                        : `${learningStats.srsCardsLimit} thẻ`}
-                    </span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#E8A33D]"
-                      style={{
-                        width:
-                          learningStats.srsCardsLimit === "unlimited"
-                            ? "100%"
-                            : `${Math.min(
-                              100,
-                              (learningStats.srsCardsCount /
-                                (learningStats.srsCardsLimit as number)) *
-                              100
-                            )}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         }
       />

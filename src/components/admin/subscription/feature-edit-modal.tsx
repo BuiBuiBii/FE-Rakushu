@@ -16,6 +16,7 @@ import {
   CreateFeatureRequest,
   UpdateFeatureRequest,
 } from "@/types/plan";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 interface FeatureEditModalProps {
@@ -110,11 +111,10 @@ export function FeatureEditModal({
       onClose();
     } catch (err: any) {
       console.error("Lỗi khi lưu tính năng:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Đã xảy ra lỗi khi lưu tính năng. Vui lòng thử lại.";
+      const errMsg = getApiErrorMessage(
+        err,
+        "Đã xảy ra lỗi khi lưu tính năng. Vui lòng thử lại."
+      );
       setErrorMessage(errMsg);
     } finally {
       setIsSubmitting(false);

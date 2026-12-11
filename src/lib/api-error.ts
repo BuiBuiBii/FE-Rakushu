@@ -33,6 +33,9 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "AUTH.OTP_EXPIRED": "Mã xác thực đã hết hạn. Vui lòng yêu cầu gửi lại mã mới!",
   "AUTH.MAX_OTP_ATTEMPTS": "Bạn đã nhập sai mã xác thực quá số lần cho phép. Vui lòng yêu cầu gửi lại mã mới!",
   "AUTH.ACCOUNT_LOCKED": "Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.",
+  "AUTH.ACCOUNT_INACTIVE": "Tài khoản đã bị tạm khóa hoặc bị cấm.",
+  "AUTH.ACCOUNT_SUSPENDED": "Tài khoản đã bị tạm khóa.",
+  "AUTH.ACCOUNT_BANNED": "Tài khoản đã bị cấm.",
   "AUTH.ACCOUNT_DISABLED": "Tài khoản của bạn đã bị vô hiệu hóa.",
   "AUTH.UNAUTHORIZED": "Bạn chưa được cấp quyền truy cập hoặc phiên đăng nhập đã hết hạn.",
   "AUTH.TOKEN_EXPIRED": "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.",
@@ -42,12 +45,16 @@ const ERROR_CODE_MAP: Record<string, string> = {
 
   // Plan & Entitlements
   "PLAN.NOT_FOUND": "Không tìm thấy gói dịch vụ yêu cầu.",
-  "PLAN.ALREADY_EXISTS": "Mã gói dịch vụ hoặc tên gói đã tồn tại trong hệ thống.",
-  "PLAN.CANNOT_DELETE_ACTIVE_SUBSCRIBERS": "Không thể xóa gói đang có học viên đăng ký hoạt động.",
+  "PLAN.ALREADY_EXISTS": "Gói dịch vụ này đã tồn tại.",
+  "PLAN.CANNOT_DELETE_ACTIVE_SUBSCRIBERS": "Gói này đang có người dùng sử dụng.",
+  "PLAN.CANNOT_DELETE_IN_USE": "Gói này đang có người dùng sử dụng.",
+  "PLAN.HAS_ACTIVE_SUBSCRIBERS": "Gói này đang có người dùng sử dụng.",
+  "PLAN.HAS_SUBSCRIBERS": "Gói này đang có người dùng sử dụng.",
+  "PLAN.IN_USE": "Gói này đang có người dùng sử dụng.",
   "ENTITLEMENT.NOT_FOUND": "Không tìm thấy quyền lợi tính năng trong gói.",
   "ENTITLEMENT.ALREADY_EXISTS": "Tính năng này đã được thiết lập quyền lợi trong gói dịch vụ.",
   "FEATURE.NOT_FOUND": "Không tìm thấy tính năng yêu cầu.",
-  "FEATURE.ALREADY_EXISTS": "Mã tính năng (Code) đã tồn tại trong hệ thống.",
+  "FEATURE.ALREADY_EXISTS": "Tính năng này đã tồn tại.",
   "FEATURE.CANNOT_DELETE_IN_USE": "Không thể xóa tính năng đang được áp dụng trong các gói cước.",
 
   // User & Roles
@@ -215,6 +222,14 @@ const DETAIL_TRANSLATIONS: Record<string, string> = {
   "email not confirmed": "Vui lòng xác nhận email trước khi đăng nhập.",
   "account is locked": "Tài khoản đã bị tạm khóa.",
   "account is disabled": "Tài khoản đã bị vô hiệu hóa.",
+  "your account is inactive or has been banned": "Tài khoản đã bị tạm khóa hoặc bị cấm.",
+  "account is inactive or has been banned": "Tài khoản đã bị tạm khóa hoặc bị cấm.",
+  "your account is inactive": "Tài khoản đã bị tạm khóa.",
+  "account is inactive": "Tài khoản đã bị tạm khóa.",
+  "your account is suspended": "Tài khoản đã bị tạm khóa.",
+  "account is suspended": "Tài khoản đã bị tạm khóa.",
+  "your account has been banned": "Tài khoản đã bị cấm.",
+  "account has been banned": "Tài khoản đã bị cấm.",
 
   // Xác thực mã OTP / Email Verification (Endpoint verify)
   "invalid verification code": "Mã xác thực không chính xác hoặc đã hết hạn.",
@@ -236,6 +251,21 @@ const DETAIL_TRANSLATIONS: Record<string, string> = {
   "failed to create video": "Khởi tạo bài học thất bại. Vui lòng thử lại sau!",
   "series not found": "Không tìm thấy series yêu cầu.",
   "category not found": "Không tìm thấy thể loại bài học yêu cầu.",
+  "a feature with this code already exists": "Tính năng này đã tồn tại.",
+  "a feature with this name already exists": "Tính năng này đã tồn tại.",
+  "feature already exists": "Tính năng này đã tồn tại.",
+  "a plan with this code already exists": "Gói dịch vụ này đã tồn tại.",
+  "a plan with this name already exists": "Gói dịch vụ này đã tồn tại.",
+  "plan with this code already exists": "Gói dịch vụ này đã tồn tại.",
+  "plan already exists": "Gói dịch vụ này đã tồn tại.",
+  "a subscription plan with this code already exists": "Gói dịch vụ này đã tồn tại.",
+  "cannot delete plan with active subscribers": "Gói này đang có người dùng sử dụng.",
+  "cannot delete plan with active subscriptions": "Gói này đang có người dùng sử dụng.",
+  "cannot delete a plan with active subscribers": "Gói này đang có người dùng sử dụng.",
+  "cannot delete a plan with active subscriptions": "Gói này đang có người dùng sử dụng.",
+  "plan has active subscribers": "Gói này đang có người dùng sử dụng.",
+  "plan has active subscriptions": "Gói này đang có người dùng sử dụng.",
+  "plan is currently in use": "Gói này đang có người dùng sử dụng.",
 
   // Quyền hạn & Lỗi hệ thống
   "unauthorized": "Bạn không có quyền thực hiện thao tác này.",
@@ -358,6 +388,28 @@ function translateEnglishValidation(message: string): string {
   }
   if (/too\s+many\s+attempts|max(imum)?\s+attempts/i.test(trimmed)) {
     return "Bạn đã nhập sai mã quá số lần cho phép. Vui lòng yêu cầu gửi lại mã mới!";
+  }
+
+  // 1b. Lỗi tài khoản bị tạm khóa hoặc bị cấm
+  if (
+    /(your\s+)?account\s+(is\s+)?(inactive|suspended|locked|disabled).*banned/i.test(trimmed) ||
+    /inactive\s+or\s+(has\s+been\s+)?banned/i.test(trimmed)
+  ) {
+    return "Tài khoản đã bị tạm khóa hoặc bị cấm.";
+  }
+  if (/(your\s+)?account\s+(has\s+been\s+|is\s+)?banned/i.test(trimmed)) {
+    return "Tài khoản đã bị cấm.";
+  }
+  if (/(your\s+)?account\s+(is\s+)?(inactive|suspended|locked)/i.test(trimmed)) {
+    return "Tài khoản đã bị tạm khóa.";
+  }
+
+  // 1c. Lỗi trùng tính năng (Feature) & gói dịch vụ (Plan)
+  if (/feature\s+(with\s+this\s+\w+\s+)?already\s+exists/i.test(trimmed)) {
+    return "Tính năng này đã tồn tại.";
+  }
+  if (/(subscription\s+)?plan\s+(with\s+this\s+\w+\s+)?already\s+exists/i.test(trimmed)) {
+    return "Gói dịch vụ này đã tồn tại.";
   }
 
   // 2. Lỗi trường bắt buộc nhập (Required fields)
@@ -502,6 +554,13 @@ function translateEnglishValidation(message: string): string {
   }
   if (/not\s+your\s+turn/i.test(trimmed)) {
     return "Hiện chưa đến lượt đọc câu thoại của bạn.";
+  }
+  if (
+    /cannot\s+delete.*(plan|subscription)|plan.*(active\s+subscri|in\s+use|has\s+subscri|currently\s+used)/i.test(
+      trimmed
+    )
+  ) {
+    return "Gói này đang có người dùng sử dụng.";
   }
   if (/cannot\s+(start|cancel|delete|join|leave|invite)/i.test(trimmed)) {
     return "Trạng thái hiện tại của phòng không cho phép thực hiện thao tác này.";

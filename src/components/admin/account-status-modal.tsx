@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, ShieldAlert, CheckCircle2, AlertTriangle, Ban } from "lucide-react";
 import { AdminUserAccount, AccountStatus } from "@/types/admin";
+import { showTopToast } from "@/lib/toast-helper";
 import { cn } from "@/lib/utils";
 
 interface AccountStatusModalProps {
@@ -21,6 +22,7 @@ export function AccountStatusModal({
 }: AccountStatusModalProps) {
   const [mounted, setMounted] = useState<boolean>(false);
   const [selectedStatus, setSelectedStatus] = useState<AccountStatus>("active");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -30,12 +32,20 @@ export function AccountStatusModal({
     if (user) {
       setSelectedStatus(user.status);
     }
+    setErrorMessage(null);
   }, [user, isOpen]);
 
   if (!isOpen || !user || !mounted) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (user.status === "banned" && selectedStatus === "active") {
+      const msg = "Tài khoản này đã bị cấm, không thể đổi trạng thái";
+      setErrorMessage(msg);
+      showTopToast(msg, "error");
+      return;
+    }
+    setErrorMessage(null);
     onConfirm(user.id, selectedStatus);
     onClose();
   };
@@ -51,7 +61,7 @@ export function AccountStatusModal({
   }[] = [
       {
         status: "active",
-        title: "Hoạt động (Active)",
+        title: "Hoạt động",
         description: "Cho phép người dùng đăng nhập và sử dụng toàn bộ tính năng bình thường.",
         icon: CheckCircle2,
         activeBorder: "border-[#5B8267] dark:border-[#7da78c] ring-2 ring-[#5B8267]/25 dark:ring-[#7da78c]/35",
@@ -60,7 +70,7 @@ export function AccountStatusModal({
       },
       {
         status: "suspended",
-        title: "Tạm khóa (Suspended)",
+        title: "Tạm khóa",
         description: "Tạm ngưng quyền truy cập của người dùng để xác minh hoặc cảnh cáo.",
         icon: AlertTriangle,
         activeBorder: "border-amber-500 ring-2 ring-amber-500/20",
@@ -69,7 +79,7 @@ export function AccountStatusModal({
       },
       {
         status: "banned",
-        title: "Đã khóa (Banned)",
+        title: "Đã khóa",
         description: "Khóa tài khoản vĩnh viễn do vi phạm nghiêm trọng quy định nền tảng.",
         icon: Ban,
         activeBorder: "border-rose-500 ring-2 ring-rose-500/20",
@@ -92,7 +102,7 @@ export function AccountStatusModal({
                 Cập nhật trạng thái tài khoản
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {user.name} ({user.email})
+                {user.name} • {user.email}
               </p>
             </div>
           </div>
@@ -106,6 +116,12 @@ export function AccountStatusModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          {errorMessage && (
+            <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs font-semibold text-rose-700 dark:text-rose-300">
+              <Ban className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
           {/* Status Selection */}
           <div className="space-y-2.5">
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
@@ -119,7 +135,10 @@ export function AccountStatusModal({
                 return (
                   <label
                     key={opt.status}
-                    onClick={() => setSelectedStatus(opt.status)}
+                    onClick={() => {
+                      setSelectedStatus(opt.status);
+                      setErrorMessage(null);
+                    }}
                     className={cn(
                       "flex items-start gap-3.5 p-3.5 rounded-2xl border cursor-pointer transition-all",
                       isCurrent
@@ -132,7 +151,10 @@ export function AccountStatusModal({
                       name="accountStatus"
                       value={opt.status}
                       checked={isCurrent}
-                      onChange={() => setSelectedStatus(opt.status)}
+                      onChange={() => {
+                        setSelectedStatus(opt.status);
+                        setErrorMessage(null);
+                      }}
                       className="sr-only"
                     />
                     <div className={cn("p-1.5 rounded-lg shrink-0 mt-0.5", opt.iconColor)}>
