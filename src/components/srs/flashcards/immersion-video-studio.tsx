@@ -7,7 +7,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Film,
+  RotateCw,
+  EyeOff,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   ImmersionFlashcard,
   ImmersionSentenceToken,
@@ -20,11 +23,19 @@ import {
 } from "./flashcard-cinema-player";
 import { FlashcardSubtitlePanel } from "./flashcard-subtitle-panel";
 
+export interface FlashcardStudioActions {
+  togglePlay: () => void;
+  replay: () => void;
+}
+
 interface ImmersionVideoStudioProps {
   card: ImmersionFlashcard;
   currentIndex: number;
   totalCards: number;
   completedCount: number;
+  isFlipped: boolean;
+  onToggleFlip: () => void;
+  actionsRef?: React.MutableRefObject<FlashcardStudioActions | null>;
   onPrevious: () => void;
   onNext: () => void;
   onRate: (grade: SM2Grade) => void;
@@ -102,9 +113,12 @@ function splitJapaneseSegment(text: string): string[] {
  * Phân tách rõ ràng từng từ riêng biệt (Từ 1, Từ 2, Từ 3... và Từ lưu 4) phục vụ theo dõi phát âm.
  */
 function resolveHighlightedTokens(
-  clip: VideoContextClip,
+  clip: VideoContextClip | undefined,
   card: ImmersionFlashcard
 ): ImmersionSentenceToken[] {
+  if (!clip) {
+    return [];
+  }
   const startIdx = clip.startTokenIndex ?? card.startTokenIndex;
   const endIdx = clip.endTokenIndex ?? card.endTokenIndex ?? startIdx;
   const hasValidTokenBounds =
@@ -237,6 +251,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   currentIndex,
   totalCards,
   completedCount,
+  isFlipped,
+  onToggleFlip,
+  actionsRef,
   onPrevious,
   onNext,
   onRate,
@@ -255,44 +272,21 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   const [selectedClipIndex, setSelectedClipIndex] = useState(0);
   const [videoLoadFailed, setVideoLoadFailed] = useState(false);
 
-  // Normalize clips collection from card
+  // Normalize clips collection from card (chỉ hiển thị những clip người dùng đã nghe từ Backend)
   const clips: VideoContextClip[] = useMemo(() => {
     if (card.videoClips && card.videoClips.length > 0) {
       return card.videoClips;
     }
-    // Fallback if no collection defined
-    return [
-      {
-        id: `${card.id}-default`,
-        videoTitle: card.videoTitle,
-        seriesTitle: card.videoTitle.split("·")[0]?.trim() || "Anime",
-        episode: card.videoTitle.split("·")[1]?.trim() || "",
-        videoThumbnail: card.videoThumbnail,
-        videoUrl: card.videoUrl,
-        startTimeSeconds: card.startTimeSeconds,
-        endTimeSeconds: card.endTimeSeconds,
-        startTokenIndex: card.startTokenIndex,
-        endTokenIndex: card.endTokenIndex,
-        sourceType: "anime",
-        clipInterval: card.clipInterval,
-        timestamp: card.timestamp,
-        loopStart: card.loopStart,
-        loopEnd: card.loopEnd,
-        subtitleJp: card.subtitleJp,
-        sentenceTokens: card.sentenceTokens,
-        sentenceRomaji: card.sentenceRomaji,
-        sentenceVi: card.sentenceVi,
-        grammarPoint: card.grammarPoint,
-      },
-    ];
+    return [];
   }, [card]);
 
-  // Current active clip
-  const activeClip = useMemo(() => {
+  // Current active clip (undefined nếu chưa có phân đoạn video nào đã nghe)
+  const activeClip: VideoContextClip | undefined = useMemo(() => {
+    if (clips.length === 0) return undefined;
     return clips[selectedClipIndex] || clips[0];
   }, [clips, selectedClipIndex]);
 
-  const activeVideoUrl = activeClip.videoUrl || card.videoUrl;
+  const activeVideoUrl = activeClip?.videoUrl || "";
   const youtubeVideoId = useMemo(() => {
     if (!activeVideoUrl) return null;
     const match = activeVideoUrl.match(
@@ -301,8 +295,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     return match ? match[1] : null;
   }, [activeVideoUrl]);
   const hasRealVideo = Boolean(activeVideoUrl && !youtubeVideoId && !videoLoadFailed);
-  const clipStartSec = activeClip.startTimeSeconds ?? card.startTimeSeconds ?? 0;
-  const rawClipEndSec = activeClip.endTimeSeconds ?? card.endTimeSeconds;
+  const clipStartSec = activeClip?.startTimeSeconds ?? card.startTimeSeconds ?? 0;
+  const rawClipEndSec = activeClip?.endTimeSeconds ?? card.endTimeSeconds;
   const clipEndSec =
     rawClipEndSec !== undefined && rawClipEndSec > clipStartSec
       ? rawClipEndSec
@@ -473,7 +467,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         vid.removeEventListener("loadedmetadata", handleMetadata);
       };
     }
-  }, [activeClip.id, clipStartSec, hasRealVideo]);
+  }, [activeClip?.id, clipStartSec, hasRealVideo]);
 
   // Cập nhật thanh tiến trình & chặn chính xác mốc clipEndSec (tránh overshoot giữa các event timeupdate)
   useEffect(() => {
@@ -543,7 +537,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       const nextPlaying = !isPlaying;
       setIsPlaying(nextPlaying);
       if (nextPlaying) {
-        speakJapanese(activeClip.subtitleJp || activeClip.sentenceRomaji || card.word);
+        speakJapanese(activeClip?.subtitleJp || activeClip?.sentenceRomaji || card.word);
       } else {
         cancelSpeech();
       }
@@ -565,7 +559,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       setIsPlaying(true);
     } else {
       setIsPlaying(true);
-      speakJapanese(activeClip.subtitleJp || activeClip.sentenceRomaji || card.word);
+      speakJapanese(activeClip?.subtitleJp || activeClip?.sentenceRomaji || card.word);
     }
   };
 
@@ -667,217 +661,367 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     return () => clearInterval(timer);
   }, [isPlaying, hasRealVideo, youtubeVideoId, isLoopEnabled, clipStartSec, clipEndSec]);
 
+  useEffect(() => {
+    if (!isFlipped) {
+      if (videoRef.current) {
+        try {
+          videoRef.current.pause();
+        } catch {}
+      }
+      cancelSpeech();
+      setIsPlaying(false);
+    }
+  }, [isFlipped]);
+
+  useEffect(() => {
+    if (!actionsRef) return;
+    actionsRef.current = {
+      togglePlay: handleTogglePlay,
+      replay: handleReplaySegment,
+    };
+    return () => {
+      actionsRef.current = null;
+    };
+  });
+
   return (
     <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row gap-3 lg:h-full overflow-visible lg:overflow-hidden">
-      {/* Cột giữa: Thẻ từ vựng chính + Khung Video 16:9 chuẩn Cinema + Transcript & Đánh giá SM-2 */}
-      <div className="relative flex-1 min-w-0 lg:h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:px-5 sm:py-3.5 shadow-xs flex flex-col justify-between gap-2.5 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
-        {/* 1. Word Header (Centered) */}
-        <div className="text-center space-y-0.5 shrink-0">
-          <h1 className="font-japanese text-xl sm:text-2xl font-black tracking-normal text-slate-900 dark:text-white leading-tight">
-            {card.word}
-          </h1>
-          <div className="flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium flex-wrap">
-            {card.reading && card.reading !== card.word && (
-              <>
-                <span className="font-japanese font-bold text-[#5B8267] dark:text-[#a3c4ad]">
-                  [{card.reading}]
-                </span>
-                <span className="text-slate-300 dark:text-slate-600">•</span>
-              </>
+      {/* Cột giữa: Thẻ lật 3D 2 mặt (Mặt trước gợi nhớ | Mặt sau đáp án + Video + Đánh giá SM-2) */}
+      <div className="relative flex-1 min-w-0 lg:h-full flex flex-col gap-2.5 min-h-0">
+        <div className="flashcard-perspective flex-1 min-h-0 w-full">
+          <div
+            className={cn(
+              "flashcard-3d-inner w-full h-full min-h-[500px] sm:min-h-[540px] lg:min-h-0",
+              isFlipped && "is-flipped"
             )}
-            <span>{card.meaning}</span>
-            <span className="text-slate-300 dark:text-slate-600">•</span>
-            <button
-              type="button"
-              onClick={() => speakJapanese(card.word)}
-              className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#a3c4ad] hover:underline font-semibold cursor-pointer"
-            >
-              <Volume2 className="w-3.5 h-3.5" />
-              <span>Nghe từ</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 2. Unified Video Stage + Below-Video Furigana Transcript (Matches Watch / Shadowing / EmbeddedVideoClip) */}
-        <div className="w-full max-w-[540px] xl:max-w-[600px] 2xl:max-w-[680px] mx-auto space-y-2.5 shrink-0">
-          {/* Video Title Strip */}
-          <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 px-0.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#5B8267] shrink-0" />
-              <span className="font-japanese font-semibold text-xs truncate text-slate-800 dark:text-slate-200">
-                {activeClip.videoTitle}
-              </span>
-              {activeClip.characterSpeaker && (
-                <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium shrink-0 border border-slate-200 dark:border-slate-700">
-                  Nhân vật: {activeClip.characterSpeaker}
-                </span>
+          >
+            {/* ── MẶT TRƯỚC: GỢI NHỚ CHỦ ĐỘNG (chỉ hiện chữ Nhật + nút nghe, ẩn đọc/nghĩa/video) ── */}
+            <div
+              aria-hidden={isFlipped}
+              onClick={() => {
+                if (!isFlipped) onToggleFlip();
+              }}
+              className={cn(
+                "flashcard-face absolute inset-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-7 shadow-xs flex flex-col justify-between select-none",
+                isFlipped ? "pointer-events-none" : "cursor-pointer"
               )}
-            </div>
-          </div>
-
-          {/* True 16:9 Cinema Video Player (No black pillarboxes, controls integrated inside bottom gradient) */}
-          <FlashcardCinemaPlayer
-            videoRef={videoRef}
-            activeVideoUrl={activeVideoUrl}
-            youtubeVideoId={youtubeVideoId}
-            replayNonce={replayNonce}
-            hasRealVideo={hasRealVideo}
-            videoTitle={activeClip.videoTitle}
-            videoThumbnail={activeClip.videoThumbnail}
-            fallbackAlt={card.word}
-            clipStartSec={clipStartSec}
-            clipEndSec={clipEndSec}
-            currentSec={currentSec}
-            progressPercent={progressPercent}
-            isPlaying={isPlaying}
-            isMuted={isMuted}
-            volume={volume}
-            playbackSpeed={playbackSpeed}
-            isLoopEnabled={isLoopEnabled}
-            onTogglePlay={handleTogglePlay}
-            onReplaySegment={handleReplaySegment}
-            onSkipBy={handleSkipBy}
-            onCycleSpeed={handleCycleSpeed}
-            onToggleLoop={() => setIsLoopEnabled((prev) => !prev)}
-            onToggleMute={() => setIsMuted((prev) => !prev)}
-            onVolumeChange={handleVolumeChange}
-            onPointerDownScrubber={handlePointerDownScrubber}
-            onPointerMoveScrubber={handlePointerMoveScrubber}
-            onPointerUpScrubber={handlePointerUpScrubber}
-            onPointerCancelScrubber={() => {
-              isDraggingSeekRef.current = false;
-            }}
-            onLoadedMetadata={(e) => {
-              const vid = e.currentTarget;
-              if (Number.isFinite(vid.duration) && vid.duration > 0) {
-                setVideoDurationSec(vid.duration);
-              }
-              if (clipStartSec > 0) {
-                vid.currentTime = clipStartSec;
-              }
-              vid.playbackRate = playbackSpeed;
-              vid.volume = volume;
-              setCurrentSec(clipStartSec);
-              setProgressPercent(0);
-            }}
-            onTimeUpdate={(e) => {
-              const vid = e.currentTarget;
-              if (isDraggingSeekRef.current) return;
-              if (clipEndSec > clipStartSec && vid.currentTime >= clipEndSec) {
-                if (isLoopEnabled) {
-                  vid.currentTime = clipStartSec;
-                  vid.play().catch(() => setIsPlaying(false));
-                  setCurrentSec(clipStartSec);
-                  setProgressPercent(0);
-                } else {
-                  vid.pause();
-                  vid.currentTime = clipEndSec;
-                  setCurrentSec(clipEndSec);
-                  setProgressPercent(100);
-                  setIsPlaying(false);
-                }
-                return;
-              }
-              const clamped =
-                clipEndSec > clipStartSec
-                  ? Math.min(clipEndSec, Math.max(clipStartSec, vid.currentTime))
-                  : vid.currentTime;
-              setCurrentSec(clamped);
-              if (clipEndSec > clipStartSec) {
-                const duration = Math.max(0.1, clipEndSec - clipStartSec);
-                const elapsed = Math.max(0, clamped - clipStartSec);
-                const pct = Math.min(100, Math.max(0, (elapsed / duration) * 100));
-                setProgressPercent(pct);
-              }
-            }}
-            onVideoEnded={handleVideoEnded}
-            onVideoPlay={() => setIsPlaying(true)}
-            onVideoPause={() => setIsPlaying(false)}
-            onVideoError={() => setVideoLoadFailed(true)}
-          />
-
-          {/* 3. Below-Video Subtitle Panel (Watch / Curator Dark Frosted Furigana Pill + Clean Vietnamese Translation) */}
-          <FlashcardSubtitlePanel
-            tokens={displayTokens}
-            sentenceVi={activeClip.sentenceVi}
-            viCandidates={viCandidates}
-          />
-        </div>
-
-        {/* 4. SM-2 Rating Bar (Forgot Q1 | Hard Q3 | Easy Q5) */}
-        <div className="w-full max-w-[540px] xl:max-w-[600px] 2xl:max-w-[680px] mx-auto pt-1 shrink-0 flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap">
-            <button
-              type="button"
-              onClick={() => onRate("again")}
-              title="Đánh giá: Quên (Phím tắt: 1)"
-              className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] ${
-                card.rating === "Forgot"
-                  ? "border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/20 shadow-xs"
-                  : "border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-              }`}
             >
-              <span>Quên (1)</span>
-            </button>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold border border-slate-200/80 dark:border-slate-700">
+                  Mặt trước • Thẻ #{card.cardIndex}
+                </span>
 
-            <button
-              type="button"
-              onClick={() => onRate("good")}
-              title="Đánh giá: Khó (Phím tắt: 2)"
-              className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] ${
-                card.rating === "Hard"
-                  ? "border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/20 shadow-xs"
-                  : "border-amber-200 dark:border-amber-900/60 text-amber-600 dark:text-amber-400 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-amber-950/40"
-              }`}
-            >
-              <span>Khó (2)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onRate("easy")}
-              title="Đánh giá: Dễ (Phím tắt: Space)"
-              className={`px-5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] shadow-xs ${
-                card.rating === "Easy"
-                  ? "border-[#5B8267] dark:border-[#a3c4ad]/60 bg-[#5B8267] text-white shadow-md ring-2 ring-[#5B8267]/25 dark:ring-[#a3c4ad]/40"
-                  : "border-[#c7dccd] dark:border-[#7da78c]/55 bg-[#f3f7f4] dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#b5dec0] hover:bg-[#e2ede5] dark:hover:bg-[#5B8267]/35"
-              }`}
-            >
-              <span>Dễ (Space)</span>
-            </button>
-
-            {activeClip.grammarPoint && (
-              <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setShowGrammarTip(!showGrammarTip)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+                  tabIndex={isFlipped ? -1 : 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleFlip();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[#5B8267] dark:text-[#a3c4ad] hover:bg-[#5B8267]/10 font-semibold transition-colors cursor-pointer"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
-                  <span className="font-japanese">Ngữ pháp {activeClip.grammarPoint}</span>
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Lật thẻ</span>
+                </button>
+              </div>
+
+              <div className="my-auto flex flex-col items-center justify-center text-center gap-4 px-2">
+                <h1 className="font-japanese text-4xl sm:text-5xl xl:text-6xl font-black tracking-tight text-slate-900 dark:text-white leading-tight break-words max-w-full">
+                  {card.word}
+                </h1>
+
+                <button
+                  type="button"
+                  tabIndex={isFlipped ? -1 : 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speakJapanese(card.word);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/25 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <Volume2 className="w-4 h-4" />
+                  <span>Nghe phát âm</span>
                 </button>
 
-                {showGrammarTip && (
-                  <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl border border-slate-700 z-20 space-y-1 text-left">
-                    <p className="font-japanese font-bold text-[#b5dec0]">
-                      Ngữ pháp: {activeClip.grammarPoint}
-                    </p>
-                    <p className="text-slate-300 text-[11px]">
-                      Điểm ngữ pháp xuất hiện trong câu thoại này để bạn đối chiếu ngữ cảnh tự nhiên.
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md">
+                  Hãy tự nhớ lại cách đọc và nghĩa của từ vựng này trước khi lật thẻ
+                </p>
+
+                {clips.length > 0 && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    <Film className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Có {clips.length} clip ngữ cảnh ở mặt sau</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  tabIndex={isFlipped ? -1 : 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleFlip();
+                  }}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer active:scale-[0.98]"
+                >
+                  <RotateCw className="w-4 h-4" />
+                  <span>Lật thẻ xem đáp án (Space)</span>
+                </button>
+              </div>
+            </div>
+
+            {/* ── MẶT SAU: ĐÁP ÁN + VIDEO NGỮ CẢNH + CHẤM ĐIỂM SM-2 ── */}
+            <div
+              aria-hidden={!isFlipped}
+              className={cn(
+                "flashcard-face flashcard-face-back absolute inset-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:px-5 sm:py-3.5 shadow-xs flex flex-col justify-between gap-2.5 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800",
+                isFlipped ? "pointer-events-auto" : "pointer-events-none"
+              )}
+            >
+              {/* Top control strip */}
+              <div className="flex items-center justify-between gap-2 text-xs shrink-0">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] font-semibold text-[11px] border border-[#5B8267]/20">
+                  Mặt sau • Đáp án &amp; Ngữ cảnh
+                </span>
+
+                <button
+                  type="button"
+                  tabIndex={!isFlipped ? -1 : 0}
+                  onClick={onToggleFlip}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <RotateCw className="w-3.5 h-3.5 text-[#5B8267]" />
+                  <span>Lật lại mặt trước</span>
+                </button>
+              </div>
+
+              {/* 1. Word Header (Centered Answer) */}
+              <div className="text-center space-y-0.5 shrink-0">
+                <h2 className="font-japanese text-xl sm:text-2xl font-black tracking-normal text-slate-900 dark:text-white leading-tight">
+                  {card.word}
+                </h2>
+                <div className="flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium flex-wrap">
+                  {card.reading && card.reading !== card.word && (
+                    <>
+                      <span className="font-japanese font-bold text-[#5B8267] dark:text-[#a3c4ad]">
+                        [{card.reading}]
+                      </span>
+                      <span className="text-slate-300 dark:text-slate-600">•</span>
+                    </>
+                  )}
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">{card.meaning}</span>
+                  <span className="text-slate-300 dark:text-slate-600">•</span>
+                  <button
+                    type="button"
+                    tabIndex={!isFlipped ? -1 : 0}
+                    onClick={() => speakJapanese(card.word)}
+                    className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#a3c4ad] hover:underline font-semibold cursor-pointer"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>Nghe từ</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. Unified Video Stage + Below-Video Furigana Transcript */}
+              <div className="w-full max-w-[540px] xl:max-w-[600px] 2xl:max-w-[680px] mx-auto space-y-2.5 shrink-0">
+                {isFlipped && activeClip ? (
+                  <>
+                    {/* Video Title Strip */}
+                    <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 px-0.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-2 h-2 rounded-full bg-[#5B8267] shrink-0" />
+                        <span className="font-japanese font-semibold text-xs truncate text-slate-800 dark:text-slate-200">
+                          {activeClip.videoTitle}
+                        </span>
+                        {activeClip.characterSpeaker && (
+                          <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium shrink-0 border border-slate-200 dark:border-slate-700">
+                            Nhân vật: {activeClip.characterSpeaker}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* True 16:9 Cinema Video Player */}
+                    <FlashcardCinemaPlayer
+                      videoRef={videoRef}
+                      activeVideoUrl={activeVideoUrl}
+                      youtubeVideoId={youtubeVideoId}
+                      replayNonce={replayNonce}
+                      hasRealVideo={hasRealVideo}
+                      videoTitle={activeClip.videoTitle}
+                      videoThumbnail={activeClip.videoThumbnail}
+                      fallbackAlt={card.word}
+                      clipStartSec={clipStartSec}
+                      clipEndSec={clipEndSec}
+                      currentSec={currentSec}
+                      progressPercent={progressPercent}
+                      isPlaying={isPlaying}
+                      isMuted={isMuted}
+                      volume={volume}
+                      playbackSpeed={playbackSpeed}
+                      isLoopEnabled={isLoopEnabled}
+                      onTogglePlay={handleTogglePlay}
+                      onReplaySegment={handleReplaySegment}
+                      onSkipBy={handleSkipBy}
+                      onCycleSpeed={handleCycleSpeed}
+                      onToggleLoop={() => setIsLoopEnabled((prev) => !prev)}
+                      onToggleMute={() => setIsMuted((prev) => !prev)}
+                      onVolumeChange={handleVolumeChange}
+                      onPointerDownScrubber={handlePointerDownScrubber}
+                      onPointerMoveScrubber={handlePointerMoveScrubber}
+                      onPointerUpScrubber={handlePointerUpScrubber}
+                      onPointerCancelScrubber={() => {
+                        isDraggingSeekRef.current = false;
+                      }}
+                      onLoadedMetadata={(e) => {
+                        const vid = e.currentTarget;
+                        if (Number.isFinite(vid.duration) && vid.duration > 0) {
+                          setVideoDurationSec(vid.duration);
+                        }
+                        if (clipStartSec > 0) {
+                          vid.currentTime = clipStartSec;
+                        }
+                        vid.playbackRate = playbackSpeed;
+                        vid.volume = volume;
+                        setCurrentSec(clipStartSec);
+                        setProgressPercent(0);
+                      }}
+                      onTimeUpdate={(e) => {
+                        const vid = e.currentTarget;
+                        if (isDraggingSeekRef.current) return;
+                        if (clipEndSec > clipStartSec && vid.currentTime >= clipEndSec) {
+                          if (isLoopEnabled) {
+                            vid.currentTime = clipStartSec;
+                            vid.play().catch(() => setIsPlaying(false));
+                            setCurrentSec(clipStartSec);
+                            setProgressPercent(0);
+                          } else {
+                            vid.pause();
+                            vid.currentTime = clipEndSec;
+                            setCurrentSec(clipEndSec);
+                            setProgressPercent(100);
+                            setIsPlaying(false);
+                          }
+                          return;
+                        }
+                        const clamped =
+                          clipEndSec > clipStartSec
+                            ? Math.min(clipEndSec, Math.max(clipStartSec, vid.currentTime))
+                            : vid.currentTime;
+                        setCurrentSec(clamped);
+                        if (clipEndSec > clipStartSec) {
+                          const duration = Math.max(0.1, clipEndSec - clipStartSec);
+                          const elapsed = Math.max(0, clamped - clipStartSec);
+                          const pct = Math.min(100, Math.max(0, (elapsed / duration) * 100));
+                          setProgressPercent(pct);
+                        }
+                      }}
+                      onVideoEnded={handleVideoEnded}
+                      onVideoPlay={() => setIsPlaying(true)}
+                      onVideoPause={() => setIsPlaying(false)}
+                      onVideoError={() => setVideoLoadFailed(true)}
+                    />
+
+                    {/* Below-Video Subtitle Panel */}
+                    <FlashcardSubtitlePanel
+                      tokens={displayTokens}
+                      sentenceVi={activeClip.sentenceVi}
+                      viCandidates={viCandidates}
+                    />
+                  </>
+                ) : (
+                  <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 text-center space-y-2">
+                    <Film className="w-7 h-7 text-slate-400 mx-auto" />
+                    <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
+                      Không có phân đoạn video khả dụng cho thẻ này
                     </p>
                   </div>
                 )}
               </div>
-            )}
+
+              {/* 4. SM-2 Rating Bar (Quên 1 | Khó 2 | Dễ 3) */}
+              <div className="w-full max-w-[540px] xl:max-w-[600px] 2xl:max-w-[680px] mx-auto pt-1 shrink-0 flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  tabIndex={!isFlipped ? -1 : 0}
+                  onClick={() => onRate("again")}
+                  title="Đánh giá: Quên (Phím tắt: 1)"
+                  className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] ${
+                    card.rating === "Forgot"
+                      ? "border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/20 shadow-xs"
+                      : "border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  }`}
+                >
+                  <span>Quên (1)</span>
+                </button>
+
+                <button
+                  type="button"
+                  tabIndex={!isFlipped ? -1 : 0}
+                  onClick={() => onRate("good")}
+                  title="Đánh giá: Khó (Phím tắt: 2)"
+                  className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] ${
+                    card.rating === "Hard"
+                      ? "border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/20 shadow-xs"
+                      : "border-amber-200 dark:border-amber-900/60 text-amber-600 dark:text-amber-400 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                  }`}
+                >
+                  <span>Khó (2)</span>
+                </button>
+
+                <button
+                  type="button"
+                  tabIndex={!isFlipped ? -1 : 0}
+                  onClick={() => onRate("easy")}
+                  title="Đánh giá: Dễ (Phím tắt: 3)"
+                  className={`px-5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] shadow-xs ${
+                    card.rating === "Easy"
+                      ? "border-[#5B8267] dark:border-[#a3c4ad]/60 bg-[#5B8267] text-white shadow-md ring-2 ring-[#5B8267]/25 dark:ring-[#a3c4ad]/40"
+                      : "border-[#c7dccd] dark:border-[#7da78c]/55 bg-[#f3f7f4] dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#b5dec0] hover:bg-[#e2ede5] dark:hover:bg-[#5B8267]/35"
+                  }`}
+                >
+                  <span>Dễ (3)</span>
+                </button>
+
+                {activeClip?.grammarPoint && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      tabIndex={!isFlipped ? -1 : 0}
+                      onClick={() => setShowGrammarTip(!showGrammarTip)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span className="font-japanese">Ngữ pháp {activeClip.grammarPoint}</span>
+                    </button>
+
+                    {showGrammarTip && (
+                      <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl border border-slate-700 z-20 space-y-1 text-left">
+                        <p className="font-japanese font-bold text-[#b5dec0]">
+                          Ngữ pháp: {activeClip.grammarPoint}
+                        </p>
+                        <p className="text-slate-300 text-[11px]">
+                          Điểm ngữ pháp xuất hiện trong câu thoại này để bạn đối chiếu ngữ cảnh tự nhiên.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Bottom Navigation Stepper (Cố định luôn ở yên dưới đáy thẻ giữa dù câu ngắn hay dài) */}
-        <div className="mt-auto pt-0.5 flex items-center justify-center gap-2.5 text-xs shrink-0">
+        {/* Bottom Navigation Stepper (Cố định bên dưới thẻ 3D) */}
+        <div className="shrink-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl px-4 py-2 shadow-xs flex items-center justify-center gap-2.5 text-xs">
           <button
             type="button"
             disabled={currentIndex === 0}
             onClick={onPrevious}
             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-            title="Thẻ trước"
+            title="Thẻ trước (←)"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -896,140 +1040,162 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             disabled={currentIndex === totalCards - 1}
             onClick={onNext}
             className="p-1.5 rounded-lg bg-[#5B8267] text-white hover:bg-[#4d6f57] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs cursor-pointer"
-            title="Thẻ tiếp theo"
+            title="Thẻ tiếp theo (→)"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* 4. Cột phải: Bộ sưu tập video ngữ cảnh */}
-      <aside className="w-full lg:w-[260px] xl:w-[290px] 2xl:w-[325px] shrink-0 lg:h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-col overflow-hidden">
-        {/* Header Bộ sưu tập */}
-        <div className="pb-2.5 border-b border-slate-100 dark:border-slate-800 space-y-1.5 shrink-0">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center shrink-0">
-                <Film className="w-3.5 h-3.5" />
+      {/* 4. Cột phải: Bộ sưu tập video ngữ cảnh (khóa/làm mờ khi chưa lật để tránh lộ đáp án sớm) */}
+      {clips.length > 0 && (
+        <aside className="w-full lg:w-[260px] xl:w-[290px] 2xl:w-[325px] shrink-0 lg:h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-col overflow-hidden">
+          <div className="pb-2.5 border-b border-slate-100 dark:border-slate-800 space-y-1.5 shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center shrink-0">
+                  <Film className="w-3.5 h-3.5" />
+                </div>
+                <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
+                  Bộ sưu tập video ngữ cảnh
+                </span>
               </div>
-              <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
-                Bộ sưu tập video ngữ cảnh
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] shrink-0">
+                {clips.length} clip
               </span>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] shrink-0">
-              {clips.length} video
-            </span>
+
+            {isFlipped && (
+              <>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
+                  Xem ngữ cảnh câu thoại thực tế trong video có chứa từ &ldquo;
+                  <span className="font-japanese font-semibold text-slate-700 dark:text-slate-200">
+                    {card.word}
+                  </span>
+                  &rdquo;
+                </p>
+
+                <div className="flex items-center justify-between pt-0.5">
+                  <span className="text-xs font-mono font-medium text-slate-500 dark:text-slate-400">
+                    Clip {selectedClipIndex + 1}/{clips.length}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={selectedClipIndex === 0}
+                      onClick={handlePrevClip}
+                      title="Clip ngữ cảnh trước"
+                      className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={selectedClipIndex === clips.length - 1}
+                      onClick={handleNextClip}
+                      title="Clip ngữ cảnh tiếp theo"
+                      className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
-          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
-            Xem ngữ cảnh câu thoại thực tế trong video có chứa từ &ldquo;
-            <span className="font-japanese font-semibold text-slate-700 dark:text-slate-200">
-              {card.word}
-            </span>
-            &rdquo;
-          </p>
-
-          {/* Stepper for clips */}
-          <div className="flex items-center justify-between pt-0.5">
-            <span className="text-xs font-mono font-medium text-slate-500 dark:text-slate-400">
-              Clip {selectedClipIndex + 1}/{clips.length}
-            </span>
-            <div className="flex items-center gap-1.5">
+          {!isFlipped ? (
+            <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center p-4 space-y-3 bg-slate-50/70 dark:bg-slate-800/30 rounded-xl mt-3 border border-dashed border-slate-200 dark:border-slate-700">
+              <div className="w-10 h-10 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center">
+                <EyeOff className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  Ngữ cảnh video đang được ẩn
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Lật thẻ để mở {clips.length} clip thực tế và phụ đề song ngữ.
+                </p>
+              </div>
               <button
                 type="button"
-                disabled={selectedClipIndex === 0}
-                onClick={handlePrevClip}
-                title="Clip ngữ cảnh trước"
-                className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                onClick={onToggleFlip}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={selectedClipIndex === clips.length - 1}
-                onClick={handleNextClip}
-                title="Clip ngữ cảnh tiếp theo"
-                className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>Lật thẻ ngay</span>
               </button>
             </div>
-          </div>
-        </div>
+          ) : (
+            <div className="flex-1 min-h-0 overflow-y-auto pt-3 pr-0.5 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
+                {clips.map((clip, idx) => {
+                  const isSelected = idx === selectedClipIndex;
+                  return (
+                    <button
+                      key={clip.id || idx}
+                      type="button"
+                      onClick={() => handleSelectClip(idx)}
+                      className={`relative group w-full rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 flex flex-col justify-between cursor-pointer ${
+                        isSelected
+                          ? "border-2 border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/10 shadow-xs"
+                          : "border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-950 mb-3 border border-slate-200/70 dark:border-slate-800 flex items-center justify-center">
+                        {clip.videoThumbnail ? (
+                          <img
+                            src={clip.videoThumbnail}
+                            alt={clip.videoTitle}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = "none";
+                            }}
+                          />
+                        ) : null}
 
-        {/* Video Clips Cards List */}
-        <div className="flex-1 min-h-0 overflow-y-auto pt-3 pr-0.5 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
-            {clips.map((clip, idx) => {
-              const isSelected = idx === selectedClipIndex;
-              return (
-                <button
-                  key={clip.id || idx}
-                  type="button"
-                  onClick={() => handleSelectClip(idx)}
-                  className={`relative group w-full rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 flex flex-col justify-between cursor-pointer ${
-                    isSelected
-                      ? "border-2 border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/10 shadow-xs"
-                      : "border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800"
-                  }`}
-                >
-                  {/* Thumbnail Preview */}
-                  <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-950 mb-3 border border-slate-200/70 dark:border-slate-800 flex items-center justify-center">
-                    {clip.videoThumbnail ? (
-                      <img
-                        src={clip.videoThumbnail}
-                        alt={clip.videoTitle}
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLElement).style.display = "none";
-                        }}
-                      />
-                    ) : null}
-
-                    {/* Timestamp badge */}
-                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-black/80 text-white backdrop-blur-xs">
-                      {clip.timestamp}
-                    </span>
-                  </div>
-
-                  {/* Clip Meta */}
-                  <div className="space-y-1.5 min-w-0 w-full">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                        Cảnh {idx + 1}
-                      </span>
-                      {clip.characterSpeaker && (
-                        <span className="text-[11px] font-medium text-[#5B8267] dark:text-[#a3c4ad] truncate max-w-[140px]">
-                          {clip.characterSpeaker}
+                        <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-black/80 text-white backdrop-blur-xs">
+                          {clip.timestamp}
                         </span>
-                      )}
-                    </div>
+                      </div>
 
-                    <h4 className="font-japanese text-sm sm:text-[15px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors">
-                      {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
-                    </h4>
-
-                    {/* Hàng dưới cùng: Thời lượng Clip bên trái + Nhãn "Đang chọn" ở góc dưới bên phải */}
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate font-mono">
-                        {clip.clipInterval}
-                      </p>
-
-                      {isSelected && (
-                        <div className="px-2.5 py-1 rounded-lg bg-[#5B8267] text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                          <span>Đang chọn</span>
+                      <div className="space-y-1.5 min-w-0 w-full">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                            Cảnh {idx + 1}
+                          </span>
+                          {clip.characterSpeaker && (
+                            <span className="text-[11px] font-medium text-[#5B8267] dark:text-[#a3c4ad] truncate max-w-[140px]">
+                              {clip.characterSpeaker}
+                            </span>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </aside>
 
+                        <h4 className="font-japanese text-sm sm:text-[15px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] transition-colors">
+                          {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
+                        </h4>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate font-mono">
+                            {clip.clipInterval}
+                          </p>
+
+                          {isSelected && (
+                            <div className="px-2.5 py-1 rounded-lg bg-[#5B8267] text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0">
+                              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                              <span>Đang chọn</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </aside>
+      )}
     </div>
   );
 };
