@@ -39,6 +39,7 @@ export interface LearningUnitMeaningDto {
   japaneseMeaning?: string | null;
   description?: string | null;
   isUsed?: boolean;
+  isActive?: boolean;
 }
 
 export interface LearningUnitSummaryDto {

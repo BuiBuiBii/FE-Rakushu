@@ -160,8 +160,13 @@ export function LearnerLearningUnitModal({
     };
   }, [isOpen, data, learningUnitId]);
 
+  const isUnitInactive = data?.knowledgeUnit?.isActive === false;
+  const isMeaningRevoked = data?.knowledgeMeaning?.isActive === false;
+  const isSaveBlocked = !isSavedFlashcard && (isUnitInactive || isMeaningRevoked);
+
   const handleToggleSaveFlashcard = useCallback(async () => {
     if (!data || isSavingFlashcard) return;
+    if (!isSavedFlashcard && (isUnitInactive || isMeaningRevoked)) return;
     const meaningId = data.knowledgeMeaning?.id;
     const exprVal = data.knowledgeUnit?.expression || "Đơn vị học tập";
 
@@ -199,17 +204,16 @@ export function LearnerLearningUnitModal({
         } catch (err: any) {
           const errCode =
             err?.response?.data?.errorCode || err?.response?.data?.code;
-          const status = err?.response?.status;
           const msgLower = String(
             err?.response?.data?.message || err?.response?.data?.detail || ""
           ).toLowerCase();
 
           if (
-            status === 409 ||
-            errCode === "SAVED_ITEM.DUPLICATE_MEANING" ||
-            errCode === "SAVED_ITEM.ALREADY_EXISTS" ||
-            msgLower.includes("duplicate") ||
-            msgLower.includes("already exists")
+            errCode !== "SAVED_ITEM.CANNOT_ACTIVATE_REVOKED" &&
+            (errCode === "SAVED_ITEM.DUPLICATE_MEANING" ||
+              errCode === "SAVED_ITEM.ALREADY_EXISTS" ||
+              msgLower.includes("duplicate") ||
+              msgLower.includes("already exists"))
           ) {
             setIsSavedFlashcard(true);
             const items = await srsApi.getSavedItems().catch(() => []);
@@ -284,6 +288,8 @@ export function LearnerLearningUnitModal({
     data,
     isSavingFlashcard,
     isSavedFlashcard,
+    isUnitInactive,
+    isMeaningRevoked,
     savedItemId,
     learningUnitId,
     onSavedStateChange,
@@ -504,18 +510,26 @@ export function LearnerLearningUnitModal({
                 <button
                   type="button"
                   onClick={handleToggleSaveFlashcard}
-                  disabled={isSavingFlashcard}
+                  disabled={isSavingFlashcard || isSaveBlocked}
                   className={cn(
-                    "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed",
-                    isSavedFlashcard
-                      ? "bg-[#5B8267] text-white border-[#5B8267] dark:border-[#a3c4ad]/60 shadow-xs"
-                      : "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 hover:bg-[#5B8267]/20 dark:hover:bg-[#5B8267]/35 text-[#476852] dark:text-[#b5dec0] border-[#5B8267]/30 dark:border-[#7da78c]/50"
+                    "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-semibold transition-all disabled:opacity-75 disabled:cursor-not-allowed",
+                    !isSaveBlocked && "cursor-pointer",
+                    isSaveBlocked
+                      ? "bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700"
+                      : isSavedFlashcard
+                        ? "bg-[#5B8267] text-white border-[#5B8267] dark:border-[#a3c4ad]/60 shadow-xs"
+                        : "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 hover:bg-[#5B8267]/20 dark:hover:bg-[#5B8267]/35 text-[#476852] dark:text-[#b5dec0] border-[#5B8267]/30 dark:border-[#7da78c]/50"
                   )}
                 >
                   {isSavingFlashcard ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
                       <span>{isSavedFlashcard ? "Đang gỡ..." : "Đang lưu..."}</span>
+                    </>
+                  ) : isSaveBlocked ? (
+                    <>
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{isMeaningRevoked ? "Đã ngừng sử dụng" : "Tạm ẩn — chưa thể lưu"}</span>
                     </>
                   ) : isSavedFlashcard ? (
                     <>
@@ -530,6 +544,17 @@ export function LearnerLearningUnitModal({
                   )}
                 </button>
               </div>
+
+              {isSaveBlocked && (
+                <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
+                  <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <span>
+                    {isMeaningRevoked
+                      ? "Ý nghĩa từ vựng này đã ngừng sử dụng nên không thể lưu vào SRS."
+                      : "Từ vựng này hiện đang tạm ẩn nên tạm thời chưa thể lưu ôn tập."}
+                  </span>
+                </div>
+              )}
 
 
             </>

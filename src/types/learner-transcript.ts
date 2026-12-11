@@ -20,6 +20,7 @@ export interface LearnerLearningUnit {
   detectionMethod?: string;
   meaningId?: string;
   transcriptSegmentId?: string;
+  isKnowledgeUnitActive?: boolean;
 }
 
 export interface LearnerSpeaker {
