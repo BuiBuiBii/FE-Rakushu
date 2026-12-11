@@ -156,7 +156,7 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
   const unavailableLabel = word.isRevoked ? "Đã ngừng sử dụng" : "Đang tạm ẩn";
   const unavailableReason = word.isRevoked
     ? "Ý nghĩa từ vựng này đã ngừng sử dụng. Hãy xóa thẻ khỏi sổ tay SRS."
-    : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi. Tạm thời không thể chọn ôn tập.";
+    : "Từ vựng này hiện đang tạm ẩn. Tạm thời không thể chọn ôn tập.";
 
   if (isUnavailable) {
     borderTheme =

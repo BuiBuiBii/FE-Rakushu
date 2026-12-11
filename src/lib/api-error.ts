@@ -71,7 +71,8 @@ const ERROR_CODE_MAP: Record<string, string> = {
   // SRS & Spaced Repetition System (SAVED_ITEM, SRS, QUIZ_ATTEMPT, FLASHCARD_SESSION, BANK_QUESTION)
   "SAVED_ITEM.DUPLICATE_MEANING": "Từ vựng này đã có trong Sổ tay ôn tập SRS của bạn rồi.",
   "SAVED_ITEM.ALREADY_EXISTS": "Từ vựng này đã được lưu trong Sổ tay ôn tập của bạn rồi.",
-  "SAVED_ITEM.KNOWLEDGE_UNIT_INACTIVE": "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi nên chưa thể lưu hoặc kích hoạt.",
+  "SAVED_ITEM.CANNOT_ACTIVATE_REVOKED": "Ý nghĩa từ vựng này đã ngừng sử dụng nên không thể lưu hoặc kích hoạt lại.",
+  "SAVED_ITEM.KNOWLEDGE_UNIT_INACTIVE": "Từ vựng này hiện đang tạm ẩn nên chưa thể lưu hoặc kích hoạt.",
   "SAVED_ITEM.NOT_FOUND": "Không tìm thấy thẻ từ vựng trong sổ tay của bạn.",
   "SAVED_ITEM.MISSING_TRANSCRIPT_SEGMENT": "Thiếu thông tin câu thoại video gốc (transcriptSegmentId) khi lưu từ vựng.",
   "SAVED_ITEM.TRANSCRIPT_SEGMENT_NOT_FOUND": "Không tìm thấy câu thoại video liên kết với từ vựng này.",

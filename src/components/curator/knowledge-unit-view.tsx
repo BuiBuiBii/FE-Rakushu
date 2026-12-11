@@ -1979,25 +1979,64 @@ function DeleteKnowledgeUnitModal({
   onSuccess,
 }: DeleteUnitModalProps) {
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
+  const [isDeactivating, setIsDeactivating] = useState<boolean>(false);
+  const [isInUseConflict, setIsInUseConflict] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const isBusy = isDeleting || isDeactivating;
 
   const handleDelete = async () => {
     try {
       setIsDeleting(true);
       setErrorMessage(null);
+      setIsInUseConflict(false);
       await knowledgeUnitApi.deleteKnowledgeUnit(unit.id);
       onSuccess(`Đã xóa đơn vị tri thức "${unit.expression || unit.id}" thành công!`);
     } catch (err: any) {
       console.error("Lỗi khi xóa Knowledge Unit:", err);
-      const res = err.response?.data;
+      const status = err?.response?.status;
+      const res = err?.response?.data;
+      if (status === 409 || res?.errorCode === "KNOWLEDGE_UNIT.IN_USE") {
+        setIsInUseConflict(true);
+        setErrorMessage(
+          "Đơn vị tri thức này đang được sử dụng trong video hoặc Sổ tay SRS của học viên nên không thể xóa vĩnh viễn. Vui lòng chuyển sang trạng thái Tạm ẩn."
+        );
+        return;
+      }
       let msg = "Không thể xóa đơn vị tri thức này. Vui lòng thử lại.";
       if (res?.title) msg = res.title;
       if (res?.detail) msg += ` - ${res.detail}`;
       setErrorMessage(msg);
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const handleDeactivateInstead = async () => {
+    try {
+      setIsDeactivating(true);
+      setErrorMessage(null);
+      await knowledgeUnitApi.updateKnowledgeUnit(unit.id, {
+        knowledgeCollectionId: unit.knowledgeCollectionId,
+        proficiencyLevelId: unit.proficiencyLevelId,
+        knowledgeType: unit.knowledgeType,
+        expression: unit.expression,
+        reading: unit.reading,
+        isActive: false,
+        audioKey: unit.audioKey ?? null,
+      });
+      onSuccess(`Đã chuyển đơn vị tri thức "${unit.expression || unit.id}" sang trạng thái Tạm ẩn.`);
+    } catch (err: any) {
+      console.error("Lỗi khi tạm ẩn Knowledge Unit:", err);
+      const res = err?.response?.data;
+      let msg = "Không thể chuyển sang trạng thái Tạm ẩn. Vui lòng thử lại.";
+      if (res?.title) msg = res.title;
+      if (res?.detail) msg += ` - ${res.detail}`;
+      setErrorMessage(msg);
+    } finally {
+      setIsDeactivating(false);
     }
   };
 
@@ -2035,8 +2074,18 @@ function DeleteKnowledgeUnitModal({
         </div>
 
         {errorMessage && (
-          <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div
+            className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${
+              isInUseConflict
+                ? "border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200"
+                : "border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200"
+            }`}
+          >
+            <AlertCircle
+              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                isInUseConflict ? "text-amber-600" : "text-rose-600"
+              }`}
+            />
             <div>{errorMessage}</div>
           </div>
         )}
@@ -2045,29 +2094,48 @@ function DeleteKnowledgeUnitModal({
           <button
             type="button"
             onClick={onClose}
-            disabled={isDeleting}
+            disabled={isBusy}
             className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors disabled:opacity-50 cursor-pointer"
           >
-            Hủy
+            {isInUseConflict ? "Đóng" : "Hủy"}
           </button>
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={isDeleting}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            {isDeleting ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Đang xóa...</span>
-              </>
-            ) : (
-              <>
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Xác nhận xóa</span>
-              </>
-            )}
-          </button>
+
+          {isInUseConflict && unit.isActive ? (
+            <button
+              type="button"
+              onClick={handleDeactivateInstead}
+              disabled={isBusy}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {isDeactivating ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Đang tạm ẩn...</span>
+                </>
+              ) : (
+                <span>Chuyển sang Tạm ẩn</span>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={isBusy || isInUseConflict}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Đang xóa...</span>
+                </>
+              ) : (
+                <>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Xác nhận xóa</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
     </div>

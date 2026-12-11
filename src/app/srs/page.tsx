@@ -1657,7 +1657,7 @@ export default function SrsUnifiedHubPage() {
         toast.error(
           target.isRevoked
             ? "Ý nghĩa từ vựng này đã ngừng sử dụng, không thể chọn để ôn."
-            : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi, không thể chọn để ôn."
+            : "Từ vựng này hiện đang tạm ẩn, tạm thời không thể chọn để ôn."
         );
         return;
       }
@@ -1790,7 +1790,7 @@ export default function SrsUnifiedHubPage() {
         toast.error(
           word.isRevoked
             ? "Ý nghĩa từ vựng này đã ngừng sử dụng."
-            : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi, không thể ôn tập."
+            : "Từ vựng này hiện đang tạm ẩn, tạm thời không thể ôn tập."
         );
         return;
       }
@@ -1812,7 +1812,7 @@ export default function SrsUnifiedHubPage() {
         toast.error(
           word.isRevoked
             ? "Ý nghĩa từ vựng này đã ngừng sử dụng."
-            : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi, không thể làm Quiz."
+            : "Từ vựng này hiện đang tạm ẩn, tạm thời không thể làm Quiz."
         );
         return;
       }
