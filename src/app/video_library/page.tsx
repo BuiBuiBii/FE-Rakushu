@@ -7,7 +7,6 @@ import { SrsReviewCard } from "@/components/video/srs-review-card";
 import { CategoryFilterBar } from "@/components/video/category-filter-bar";
 import { VideoSection, VideoSectionSkeleton } from "@/components/video/video-section";
 import { HeroFeaturedSection } from "@/components/video/hero-featured-section";
-import { VideoLibraryStatsStrip } from "@/components/video/video-library-stats-strip";
 import { RECENT_SAVED_ITEMS } from "@/services/discovery-data";
 import { useRouter } from "next/navigation";
 import {
@@ -716,9 +715,6 @@ export default function VideoDiscoveryPage() {
 
   return (
     <div className="space-y-6 pb-16 pt-1">
-      {/* 0. Bảng điều khiển thống kê Logo 5 cung trên cùng Hero Section */}
-      <VideoLibraryStatsStrip />
-
       {/* 1. Top Bento Grid: Hero Video (Trái) + SRS Review & Streak Banner (Phải) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Cột trái: Hero Video Card */}

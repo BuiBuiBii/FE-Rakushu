@@ -299,29 +299,29 @@ export function CreateSegmentKuromojiModal({
     const endCs = Math.round(endSec * 100);
 
     if (!startFormatOk || Number.isNaN(startSec) || startSec < 0) {
-      startError = "Định dạng startTime không hợp lệ (mm:ss.ms).";
+      startError = "Định dạng thời gian bắt đầu không hợp lệ: mm:ss.ms.";
     } else if (previousCueInfo) {
       const prevEndCs = Math.round(previousCueInfo.cue.endTime * 100);
       if (startCs <= prevEndCs) {
         startError =
           startCs === prevEndCs
-            ? `startTime (${formatToXX_XX(startSec)}) không được trùng với endTime của phân đoạn trước #${previousCueInfo.sequence} (${formatToXX_XX(previousCueInfo.cue.endTime)}).`
-            : `startTime (${formatToXX_XX(startSec)}) không được lùi hơn phân đoạn trước #${previousCueInfo.sequence} (${formatToXX_XX(previousCueInfo.cue.endTime)}).`;
+            ? `Thời gian bắt đầu ${formatToXX_XX(startSec)} không được trùng với thời điểm kết thúc của phân đoạn trước #${previousCueInfo.sequence}: ${formatToXX_XX(previousCueInfo.cue.endTime)}.`
+            : `Thời gian bắt đầu ${formatToXX_XX(startSec)} không được lùi hơn phân đoạn trước #${previousCueInfo.sequence}: ${formatToXX_XX(previousCueInfo.cue.endTime)}.`;
       }
     }
 
     if (!endFormatOk || Number.isNaN(endSec) || endSec < 0) {
-      endError = "Định dạng endTime không hợp lệ (mm:ss.ms).";
+      endError = "Định dạng thời gian kết thúc không hợp lệ: mm:ss.ms.";
     } else if (videoDurationSeconds && videoDurationSeconds > 0) {
       const maxVideoCs = Math.round(videoDurationSeconds * 100);
       if (endCs > maxVideoCs) {
-        endError = `endTime (${formatToXX_XX(endSec)}) không được vượt quá thời lượng video (${formatToXX_XX(videoDurationSeconds)}).`;
+        endError = `Thời điểm kết thúc ${formatToXX_XX(endSec)} không được vượt quá thời lượng video ${formatToXX_XX(videoDurationSeconds)}.`;
       }
     }
 
     const orderError =
       !startError && !endError && startCs >= endCs
-        ? "Thời gian bắt đầu (startTime) phải nhỏ hơn thời gian kết thúc (endTime)."
+        ? "Thời gian bắt đầu phải nhỏ hơn thời gian kết thúc."
         : null;
 
     return {
@@ -386,7 +386,7 @@ export function CreateSegmentKuromojiModal({
     const startSec = parseTimeToSeconds(startTimeInput);
     const endSec = parseTimeToSeconds(endTimeInput);
     if (startSec >= endSec) {
-      setErrorMessage("Thời gian bắt đầu (startTime) phải nhỏ hơn thời gian kết thúc (endTime)!");
+      setErrorMessage("Thời gian bắt đầu phải nhỏ hơn thời gian kết thúc!");
       return;
     }
 
@@ -568,7 +568,7 @@ export function CreateSegmentKuromojiModal({
                 <span>Thêm phân đoạn thoại mới</span>
                 {insertAfterSequence !== undefined && (
                   <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono font-medium">
-                    (Chèn sau #{insertAfterSequence})
+                    Chèn sau #{insertAfterSequence}
                   </span>
                 )}
               </h2>
@@ -601,12 +601,12 @@ export function CreateSegmentKuromojiModal({
             <div className="flex items-center justify-between flex-wrap gap-2">
               <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                 <ListOrdered className="w-4 h-4 text-[#5B8267]" />
-                <span>Vị trí số thứ tự phân đoạn (Sequence)</span>
+                <span>Vị trí số thứ tự phân đoạn</span>
               </label>
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">Số thứ tự tạo mới:</span>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#88be96] border border-[#5B8267]/30">
-                  Sequence #{computedSequence}
+                  #{computedSequence}
                 </span>
                 {existingCues && existingCues.length > 0 && (
                   <span className="text-[10px] text-slate-400 font-mono">
@@ -690,7 +690,7 @@ export function CreateSegmentKuromojiModal({
                       : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
                       }`}
                   >
-                    Ở đầu câu (#1)
+                    Ở đầu câu
                   </button>
                 </div>
 
@@ -724,7 +724,7 @@ export function CreateSegmentKuromojiModal({
               </div>
             ) : (
               <p className="text-xs text-slate-500 dark:text-slate-400 italic">
-                Video hiện chưa có câu thoại nào. Phân đoạn này sẽ được đặt làm câu đầu tiên (Sequence #1).
+                Video hiện chưa có câu thoại nào. Phân đoạn này sẽ được đặt làm câu đầu tiên.
               </p>
             )}
           </div>
@@ -733,7 +733,7 @@ export function CreateSegmentKuromojiModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                Bắt đầu (startTime)
+                Bắt đầu
               </label>
               <div className="relative">
                 <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -762,10 +762,10 @@ export function CreateSegmentKuromojiModal({
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                Kết thúc (endTime)
+                Kết thúc
                 {videoDurationSeconds && videoDurationSeconds > 0 ? (
-                  <span className="ml-1 font-mono text-[10px] text-slate-400">
-                    (tối đa {formatToXX_XX(videoDurationSeconds)})
+                  <span className="ml-1.5 font-mono text-[10px] text-slate-400">
+                    · tối đa {formatToXX_XX(videoDurationSeconds)}
                   </span>
                 ) : null}
               </label>
@@ -796,7 +796,7 @@ export function CreateSegmentKuromojiModal({
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                Người nói (Speaker)
+                Người nói
               </label>
               <div className="relative">
                 <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -872,7 +872,7 @@ export function CreateSegmentKuromojiModal({
                   setErrorMessage(null);
                 }
               }}
-              placeholder="Nhập câu tiếng Nhật (ví dụ: はじめまして、アンと申します。)"
+              placeholder="Nhập câu tiếng Nhật, ví dụ: はじめまして、アンと申します。"
               className={`w-full p-3 rounded-xl text-base bg-white dark:bg-[#0e1720] border text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
                 text.trim() && !isJapaneseText(text.trim())
                   ? "border-red-400 dark:border-red-600 focus:ring-red-400"
@@ -901,7 +901,7 @@ export function CreateSegmentKuromojiModal({
                   if (errorMessage) setErrorMessage(null);
                 }}
                 onBlur={() => setHasTouchedSubtitle(true)}
-                placeholder="Nhập bản dịch tiếng Việt (ví dụ: Rất vui được gặp bạn, tôi tên là An.)"
+                placeholder="Nhập bản dịch tiếng Việt, ví dụ: Rất vui được gặp bạn, tôi tên là An."
                 className={`w-full px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0e1720] border text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
                   (hasTouchedSubtitle || text.trim().length > 0) && isVietnameseSubtitleMissing
                     ? "border-amber-500/80 dark:border-amber-500/70 focus:ring-amber-400"
@@ -1019,7 +1019,7 @@ export function CreateSegmentKuromojiModal({
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-[#151f28]/70">
           <div className="text-xs text-slate-400 flex items-center gap-1">
             <Info className="w-3.5 h-3.5" />
-            <span>Định dạng thời gian: mm:ss.ms (ví dụ: 00:01.50)</span>
+            <span>Định dạng thời gian: mm:ss.ms · ví dụ: 00:01.50</span>
           </div>
 
           <div className="flex items-center gap-2">
