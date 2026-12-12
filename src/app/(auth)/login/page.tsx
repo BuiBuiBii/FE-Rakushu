@@ -93,6 +93,10 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isEmailNotVerified, setIsEmailNotVerified] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({
+    email: "",
+    password: "",
+  });
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -125,13 +129,13 @@ export default function LoginPage() {
     setErrorMessage(null);
     setIsEmailNotVerified(false);
 
-    if (!email.trim()) {
-      setErrorMessage("Vui lòng nhập địa chỉ email của bạn!");
-      return;
-    }
+    const nextFieldErrors = {
+      email: email.trim() ? "" : "Vui lòng nhập địa chỉ email của bạn!",
+      password: password ? "" : "Vui lòng nhập mật khẩu của bạn!",
+    };
+    setFieldErrors(nextFieldErrors);
 
-    if (!password) {
-      setErrorMessage("Vui lòng nhập mật khẩu!");
+    if (nextFieldErrors.email || nextFieldErrors.password) {
       return;
     }
 
@@ -208,11 +212,23 @@ export default function LoginPage() {
             name="email"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email) {
+                setFieldErrors((current) => ({ ...current, email: "" }));
+              }
+            }}
             disabled={isLoading}
             placeholder="Email"
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? "email-error" : undefined}
             className="w-full px-4 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-[#0e161e]/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-[#7da78c]/45 focus:bg-white dark:focus:bg-[#0e161e] transition-all placeholder:text-slate-400 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
           />
+          {fieldErrors.email && (
+            <p id="email-error" className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-300">
+              {fieldErrors.email}
+            </p>
+          )}
         </div>
 
         <div>
@@ -225,9 +241,16 @@ export default function LoginPage() {
               name="password"
               type={showPassword ? "text" : "password"}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) {
+                  setFieldErrors((current) => ({ ...current, password: "" }));
+                }
+              }}
               disabled={isLoading}
               placeholder="Mật khẩu"
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? "password-error" : undefined}
               className="w-full pl-4 pr-11 py-3.5 rounded-2xl bg-slate-100/90 dark:bg-[#0e161e]/90 border-0 text-slate-800 dark:text-slate-100 text-sm focus:ring-2 focus:ring-[#5B8267]/40 dark:focus:ring-[#7da78c]/45 focus:bg-white dark:focus:bg-[#0e161e] transition-all placeholder:text-slate-400 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
             />
             <button
@@ -240,6 +263,11 @@ export default function LoginPage() {
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
+          {fieldErrors.password && (
+            <p id="password-error" className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-300">
+              {fieldErrors.password}
+            </p>
+          )}
         </div>
 
         {/* Link Row: Forgot & Register */}
