@@ -172,8 +172,13 @@ export function InviteCollaboratorModal({
 
   const isExactAlreadyAdded = useMemo(() => {
     if (!normalizedQuery) return false;
-    return combinedExcludedEmails.some(
-      (e) => e.toLowerCase().trim() === normalizedQuery
+    const parts = normalizedQuery
+      .split(/[\s,;]+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length === 0) return false;
+    return parts.every((part) =>
+      combinedExcludedEmails.some((e) => e.toLowerCase().trim() === part)
     );
   }, [normalizedQuery, combinedExcludedEmails]);
 
@@ -256,7 +261,7 @@ export function InviteCollaboratorModal({
 
   const handlePaste = async (e: React.ClipboardEvent<HTMLInputElement>) => {
     const pasted = e.clipboardData.getData("text");
-    if (!pasted || !/[\s,;]+/.test(pasted)) return;
+    if (!pasted) return;
 
     const tokens = Array.from(
       new Set(
@@ -267,7 +272,16 @@ export function InviteCollaboratorModal({
       )
     );
     const validTokens = tokens.filter((t) => EMAIL_FORMAT_REGEX.test(t));
-    if (validTokens.length === 0) return;
+
+    // Khi dán 1 email (kể cả có khoảng trắng/xuống dòng đi kèm), vẫn giữ hiển thị trong ô nhập
+    if (tokens.length <= 1 || validTokens.length <= 1) {
+      if (validTokens.length === 1 && /[\s,;]+/.test(pasted)) {
+        e.preventDefault();
+        setQuery(validTokens[0]);
+        if (localError) setLocalError(null);
+      }
+      return;
+    }
 
     e.preventDefault();
     const existingSet = new Set(
@@ -282,7 +296,8 @@ export function InviteCollaboratorModal({
     });
 
     if (emailsToLookup.length === 0) {
-      setLocalError("Các email vừa dán đều đã có trong danh sách.");
+      setQuery(validTokens.join(", "));
+      setLocalError(null);
       return;
     }
 
@@ -492,7 +507,7 @@ export function InviteCollaboratorModal({
               </p>
             )}
 
-            {trimmedQuery && !isQueryValidEmail && (
+            {trimmedQuery && !isQueryValidEmail && !isExactAlreadyAdded && (
               <p className="text-[11px] text-slate-400 px-1">
                 Nhập đầy đủ định dạng email (vd: <span className="font-mono">ten@gmail.com</span>) để tra cứu tài khoản.
               </p>
