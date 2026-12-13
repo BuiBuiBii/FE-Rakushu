@@ -131,6 +131,10 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "PAYMENT.FAILED": "Giao dịch thanh toán không thành công. Vui lòng thử lại!",
   "PAYMENT.ORDER_NOT_FOUND": "Không tìm thấy thông tin đơn hàng.",
   "SUBSCRIPTION.ALREADY_ACTIVE": "Bạn hiện đang có một gói dịch vụ đang hoạt động.",
+  "AI.SUBSCRIPTION_REQUIRED": "Bạn chưa có gói đăng ký phù hợp để sử dụng Trợ lý AI. Vui lòng đăng ký gói để tiếp tục.",
+  "AI.ACCESS_DENIED": "Bạn chưa có quyền sử dụng Trợ lý AI. Vui lòng kiểm tra gói đăng ký của mình.",
+  "SUBSCRIPTION.REQUIRED": "Bạn chưa có gói đăng ký phù hợp để sử dụng Trợ lý AI. Vui lòng đăng ký gói để tiếp tục.",
+  "SUBSCRIPTION.NOT_ACTIVE": "Gói đăng ký của bạn chưa được kích hoạt hoặc đã hết hạn.",
 
   // Video & Series Management
   "VIDEO.NOT_FOUND": "Không tìm thấy video bài học yêu cầu.",

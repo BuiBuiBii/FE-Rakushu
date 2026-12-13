@@ -132,6 +132,34 @@ function formatShortTime(seconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+function getAssistantErrorMessage(error: unknown, fallback: string): string {
+  const source = error as {
+    code?: unknown;
+    message?: unknown;
+    response?: { data?: { errorCode?: unknown; detail?: unknown; message?: unknown } };
+  };
+  const raw = [
+    source?.code,
+    source?.message,
+    source?.response?.data?.errorCode,
+    source?.response?.data?.detail,
+    source?.response?.data?.message,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  if (
+    /subscription|subscribed|subscriptionusage|entitlement|quota|plan|not allowed|forbidden|access denied|permission/.test(
+      raw
+    )
+  ) {
+    return "Bạn chưa có gói đăng ký phù hợp để sử dụng Trợ lý AI. Vui lòng đăng ký hoặc gia hạn gói để tiếp tục.";
+  }
+
+  return getApiErrorMessage(error, fallback);
+}
+
 export function ContextualAiTab({
   videoId,
   subtitles = [],
@@ -822,8 +850,10 @@ export function ContextualAiTab({
           );
         },
         onError: (errData) => {
-          const errText =
-            errData?.message || "Trợ lý AI gặp sự cố khi xử lý câu hỏi.";
+          const errText = getAssistantErrorMessage(
+            errData,
+            "Trợ lý AI gặp sự cố khi xử lý câu hỏi."
+          );
           toast.error(errText);
           setMessages((prev) =>
             prev.map((m) =>
@@ -876,7 +906,7 @@ export function ContextualAiTab({
           );
           return;
         } catch (fallbackErr) {
-          const msg = getApiErrorMessage(
+          const msg = getAssistantErrorMessage(
             fallbackErr,
             "Không thể gửi câu hỏi tới trợ lý AI."
           );
@@ -892,7 +922,7 @@ export function ContextualAiTab({
         }
       }
 
-      const msg = getApiErrorMessage(err, "Kết nối luồng AI bị gián đoạn.");
+      const msg = getAssistantErrorMessage(err, "Kết nối luồng AI bị gián đoạn.");
       toast.error(msg);
       setMessages((prev) =>
         prev.map((m) =>

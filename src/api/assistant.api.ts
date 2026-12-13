@@ -106,14 +106,20 @@ export const assistantApi = {
 
     if (!response.ok) {
       let errorMsg = `Request failed with status ${response.status}`;
+      let problem: Record<string, unknown> = { status: response.status };
       try {
-        const problem = await response.json();
-        errorMsg =
-          problem?.detail || problem?.title || problem?.message || errorMsg;
+        problem = (await response.json()) as Record<string, unknown>;
+        errorMsg = String(
+          problem?.detail || problem?.title || problem?.message || errorMsg
+        );
       } catch {
         // ignore non-JSON error body
       }
-      throw new Error(errorMsg);
+      const error = new Error(String(errorMsg)) as Error & {
+        response?: { status: number; data: Record<string, unknown> };
+      };
+      error.response = { status: response.status, data: problem };
+      throw error;
     }
 
     if (!response.body) {
