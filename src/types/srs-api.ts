@@ -1041,8 +1041,6 @@ export interface SubmitFlashcardSessionResponse {
 // =====================================================================
 
 export type BankQuestionMediaType = "NONE" | "AUDIO" | "IMAGE" | "VIDEO" | string;
-export type BankQuestionStatus = "Draft" | "Published";
-export type BankQuestionSourceType = "Curator" | "Ai";
 
 /**
  * (SRS 2.0) Phương án lựa chọn trong ngân hàng câu hỏi (2-6 lựa chọn, ID không trùng)
@@ -1065,8 +1063,6 @@ export interface BankQuestionSummaryDto {
   questionTypeCode?: string | null;
   question?: string | null;
   difficulty?: string | null;
-  status?: BankQuestionStatus | string | null;
-  sourceType?: BankQuestionSourceType | string | null;
   isActive: boolean;
   createdAt: string;
   mediaType?: BankQuestionMediaType | null;
@@ -1090,9 +1086,6 @@ export interface BankQuestionDetailDto {
   correctAnswer?: string | null;
   explanation?: string | null;
   difficulty?: string | null;
-  status?: BankQuestionStatus | string | null;
-  sourceType?: BankQuestionSourceType | string | null;
-  reviewedAt?: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -1117,7 +1110,6 @@ export interface CreateBankQuestionPayload {
   correctAnswer?: string | null;
   explanation?: string | null;
   difficulty?: string | null;
-  isActive?: boolean;
   mediaMetadata?: { segmentId: string } | null;
 }
 
@@ -1138,46 +1130,7 @@ export interface GetBankQuestionsParams {
   meaningId?: string;
   questionTypeId?: string;
   difficulty?: string | number;
-  status?: BankQuestionStatus | string;
-  sourceType?: BankQuestionSourceType | string;
   isActive?: boolean;
-  page?: number;
-  pageSize?: number;
-}
-
-export interface BankQuestionReviewItemDto {
-  id: string;
-  meaningId: string;
-  expression: string | null;
-  reading: string | null;
-  meaning: string | null;
-  jlptLevel: string | null;
-  questionTypeId: string;
-  questionTypeCode: string | null;
-  questionTypeName: string | null;
-  question: string;
-  isActive: boolean;
-  status: BankQuestionStatus | number | string;
-  sourceType?: BankQuestionSourceType | number | string | null;
-  mediaType: string;
-  createdAt: string;
-}
-
-export interface BankQuestionReviewQueueResponseDto {
-  totalCount: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-  items: BankQuestionReviewItemDto[];
-}
-
-export interface GetBankQuestionReviewQueueParams {
-  status?: BankQuestionStatus | string;
-  sourceType?: BankQuestionSourceType | string;
-  level?: string;
-  questionTypeCode?: string;
-  mediaType?: string;
-  search?: string;
   page?: number;
   pageSize?: number;
 }
@@ -1187,8 +1140,9 @@ export interface GetBankQuestionReviewQueueParams {
  */
 export interface BankQuestionStatsDto {
   total: number;
-  draft: number;
-  published: number;
+  withVideo: number;
+  withAudio: number;
+  textOnly: number;
   media: number;
 }
 
