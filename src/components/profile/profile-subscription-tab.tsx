@@ -22,8 +22,15 @@ import {
   FileText,
   ShieldCheck,
 } from "lucide-react";
-import { subscriptionApi } from "@/api";
+import { subscriptionApi, paymentApi } from "@/api";
 import { SubscriptionItem, SubscriptionUsageItem } from "@/types/subscription-api";
+import { PaymentDetailResponse } from "@/types/payment";
+import {
+  PENDING_VNPAY_STORAGE_KEY,
+  extractPaymentList,
+  findAllPendingPayments,
+  isPendingPaymentStatus,
+} from "@/lib/payment-utils";
 import { cn } from "@/lib/utils";
 
 interface ProfileSubscriptionTabProps {
@@ -39,6 +46,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 }) => {
   const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>([]);
   const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
+  const [pendingPayments, setPendingPayments] = useState<PaymentDetailResponse[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedDayKey, setSelectedDayKey] = useState<string>("auto");
   const [isOlderDaysDropdownOpen, setIsOlderDaysDropdownOpen] = useState<boolean>(false);
@@ -53,11 +61,17 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
   const fetchSubscriptionData = useCallback(async () => {
     try {
       setIsLoading(true);
-      const data = await subscriptionApi.getMySubscriptions();
+      const [subResult, myPaymentsResult] = await Promise.allSettled([
+        subscriptionApi.getMySubscriptions(),
+        paymentApi.getMyPayments(),
+      ]);
 
-      if (data && data.items && data.items.length > 0) {
-        setSubscriptions(data.items);
-        let active = data.items.find(
+      const data = subResult.status === "fulfilled" ? subResult.value : null;
+      const items = data?.items || [];
+
+      if (items.length > 0) {
+        setSubscriptions(items);
+        let active = items.find(
           (s) => s.status?.toLowerCase() === "active"
         );
         if (active && (!active.subscriptionUsages || active.subscriptionUsages.length === 0)) {
@@ -75,6 +89,59 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         setSubscriptions([]);
         setActiveSubscription(null);
       }
+
+      // Tìm toàn bộ các giao dịch đang chờ thanh toán
+      const myPayments =
+        myPaymentsResult.status === "fulfilled"
+          ? extractPaymentList(myPaymentsResult.value)
+          : [];
+
+      const allPending = [...findAllPendingPayments(myPayments)];
+      const seenPendingIds = new Set(allPending.map((p) => p.id));
+
+      if (items.length > 0) {
+        items.forEach((s) => {
+          if (
+            s.payment?.id &&
+            !seenPendingIds.has(s.payment.id) &&
+            isPendingPaymentStatus(s.payment.status, s.payment.expiredAt)
+          ) {
+            seenPendingIds.add(s.payment.id);
+            allPending.push({
+              id: s.payment.id,
+              plan: s.plan,
+              planId: s.plan?.id,
+              amount: s.payment.amount,
+              currency: s.payment.currency,
+              status: s.payment.status,
+              expiredAt: s.payment.expiredAt,
+              createdAt: s.payment.createdAt,
+              updatedAt: s.payment.updatedAt,
+            });
+          }
+        });
+      }
+
+      if (allPending.length === 0 && typeof window !== "undefined") {
+        try {
+          const savedRaw = sessionStorage.getItem(PENDING_VNPAY_STORAGE_KEY);
+          if (savedRaw) {
+            const saved = JSON.parse(savedRaw) as { paymentId?: string };
+            if (saved?.paymentId) {
+              const detail = await paymentApi.getPaymentById(saved.paymentId);
+              if (detail && isPendingPaymentStatus(detail.status, detail.expiredAt)) {
+                allPending.push(detail);
+              } else {
+                sessionStorage.removeItem(PENDING_VNPAY_STORAGE_KEY);
+              }
+            }
+          }
+        } catch {
+          // Bỏ qua nếu không tra cứu được giao dịch lưu tạm
+        }
+      }
+
+      setPendingPayments(allPending);
     } catch (err) {
       console.error("Lỗi khi tải thông tin gói đăng ký:", err);
     } finally {
@@ -306,11 +373,27 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         </span>
       );
     }
-    if (s === "failed" || s === "canceled" || s === "cancelled") {
+    if (s.includes("cancel")) {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <XCircle className="w-3.5 h-3.5 shrink-0" />
+          <span>Đã hủy</span>
+        </span>
+      );
+    }
+    if (s.includes("expire")) {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <Clock className="w-3.5 h-3.5 shrink-0" />
+          <span>Hết hạn</span>
+        </span>
+      );
+    }
+    if (s.includes("fail") || s.includes("error")) {
       return (
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
           <XCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>Đã hủy / Lỗi</span>
+          <span>Thất bại</span>
         </span>
       );
     }
@@ -321,23 +404,32 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
     );
   };
 
+  // Loại bỏ các bản ghi trùng với danh sách giao dịch đang chờ để không hiển thị lặp ở tab Tất cả
+  const nonPendingSubscriptions = useMemo(() => {
+    const pendingIds = new Set(pendingPayments.map((p) => p.id));
+    return subscriptions.filter(
+      (sub) => !(sub.payment?.id && pendingIds.has(sub.payment.id))
+    );
+  }, [subscriptions, pendingPayments]);
+
   // Thống kê số lượng gói theo trạng thái hiển thị
   const subStats = useMemo(() => {
     let active = 0;
     let canceled = 0;
     let expired = 0;
-    subscriptions.forEach((sub) => {
+    nonPendingSubscriptions.forEach((sub) => {
       const effective = getSubscriptionDisplayStatus(sub.status, sub.payment?.status, sub.endAt);
       if (effective === "active") active++;
       else if (effective === "canceled") canceled++;
       else expired++;
     });
     return { active, canceled, expired };
-  }, [subscriptions]);
+  }, [nonPendingSubscriptions]);
 
   // Lọc danh sách gói theo subFilter
   const filteredSubscriptions = useMemo(() => {
-    return subscriptions.filter((sub) => {
+    if (subFilter === "pending") return [];
+    return nonPendingSubscriptions.filter((sub) => {
       if (subFilter === "all") return true;
       const effective = getSubscriptionDisplayStatus(sub.status, sub.payment?.status, sub.endAt);
       if (subFilter === "active") return effective === "active";
@@ -345,7 +437,10 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
       if (subFilter === "expired") return effective === "expired" || effective === "completed";
       return true;
     });
-  }, [subscriptions, subFilter]);
+  }, [nonPendingSubscriptions, subFilter]);
+
+  const showPendingInList = subFilter === "all" || subFilter === "pending";
+  const visiblePendingPayments = showPendingInList ? pendingPayments : [];
 
   // Chuẩn hóa tên tính năng hiển thị cho đồng bộ (Tạo tài liệu shadowing -> Tạo học liệu, Luyện tập shadowing -> Luyện nói)
   const formatFeatureDisplayName = (rawNameOrCode: string): string => {
@@ -712,7 +807,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             </div>
           </div>
         </div>
-      ) : subscriptions.length > 0 ? (
+      ) : nonPendingSubscriptions.length > 0 || pendingPayments.length > 0 ? (
         <>
           {activeSubscription ? (
             <>
@@ -1187,23 +1282,30 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                     Các gói đăng ký đã mua
                   </h3>
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                    {subscriptions.length} gói
+                    {nonPendingSubscriptions.length} gói
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                  Xem tất cả gói học bạn đã mua, trạng thái sử dụng. Bấm vào gói để xem chi tiết thông tin thanh toán (payment).
+                  Xem tất cả gói học bạn đã mua, trạng thái sử dụng và các giao dịch đang chờ thanh toán.
                 </p>
               </div>
             </div>
 
-            {/* Filter Tabs nếu có từ 2 gói trở lên */}
-            {subscriptions.length > 1 && (
+            {/* Filter Tabs */}
+            {(nonPendingSubscriptions.length > 1 || pendingPayments.length > 0) && (
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
                 {[
-                  { id: "all", label: `Tất cả (${subscriptions.length})` },
+                  {
+                    id: "all",
+                    label: `Tất cả (${nonPendingSubscriptions.length + pendingPayments.length})`,
+                  },
                   {
                     id: "active",
                     label: `Đang hoạt động (${subStats.active})`,
+                  },
+                  {
+                    id: "pending",
+                    label: `Đang chờ giao dịch (${pendingPayments.length})`,
                   },
                   {
                     id: "canceled",
@@ -1231,14 +1333,106 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
               </div>
             )}
 
-            {/* Danh sách các gói đăng ký */}
+            {/* Danh sách các gói đăng ký & giao dịch đang chờ */}
             <div className="space-y-3.5">
-              {filteredSubscriptions.length === 0 ? (
+              {visiblePendingPayments.length === 0 && filteredSubscriptions.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
-                  Không tìm thấy gói đăng ký nào phù hợp với bộ lọc đã chọn.
+                  {subFilter === "pending"
+                    ? "Hiện không có giao dịch nào đang chờ thanh toán."
+                    : "Không tìm thấy gói đăng ký nào phù hợp với bộ lọc đã chọn."}
                 </div>
               ) : (
-                filteredSubscriptions.map((sub, index) => {
+                <>
+                  {visiblePendingPayments.map((pending, idx) => {
+                    const pendingPlan = pending.plan;
+                    const pendingPrice = pending.amount ?? pendingPlan?.price ?? 0;
+                    const pendingCurrency = pending.currency ?? pendingPlan?.currency ?? "VND";
+
+                    return (
+                      <div
+                        key={`pending-${pending.id || idx}`}
+                        className="rounded-2xl border border-amber-200/90 dark:border-amber-800/50 bg-amber-50/40 dark:bg-amber-950/15 transition-all overflow-hidden"
+                      >
+                        <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                          {/* Cột 1: Thông tin giao dịch đang chờ */}
+                          <div className="space-y-1.5 min-w-[220px]">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <h4 className="text-base font-bold text-[#2D3436] dark:text-white">
+                                {pendingPlan?.name || pendingPlan?.code || "Gói học viên"}
+                                {pendingPlan?.japaneseName && (
+                                  <span className="text-xs font-normal text-slate-400 ml-1.5 font-japanese">
+                                    ({pendingPlan.japaneseName})
+                                  </span>
+                                )}
+                              </h4>
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800">
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                                <span>Đang chờ giao dịch</span>
+                              </span>
+                            </div>
+
+                            <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
+                              {pendingPlan?.billingCycle && (
+                                <>
+                                  <span>
+                                    Chu kỳ:{" "}
+                                    <strong className="text-slate-700 dark:text-slate-200 font-medium">
+                                      {pendingPlan.billingCycle === "Monthly"
+                                        ? "Hàng tháng"
+                                        : pendingPlan.billingCycle === "Weekly"
+                                          ? "Hàng tuần"
+                                          : pendingPlan.billingCycle}
+                                    </strong>
+                                  </span>
+                                  <span>•</span>
+                                </>
+                              )}
+                              <span>Tạo lúc: {formatDateTime(pending.createdAt)}</span>
+                              {pending.expiredAt && (
+                                <>
+                                  <span>•</span>
+                                  <span>Hết hạn: {formatDateTime(pending.expiredAt)}</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Cột 2: Số tiền & trạng thái */}
+                          <div className="flex items-center gap-4 text-xs">
+                            <div className="bg-white dark:bg-[#0e161e]/80 px-3.5 py-2 rounded-xl border border-amber-200/70 dark:border-slate-700/60 space-y-0.5 min-w-[130px]">
+                              <span className="text-[11px] text-slate-400 block">
+                                Số tiền thanh toán
+                              </span>
+                              <span className="text-sm font-bold text-[#2D3436] dark:text-white">
+                                {formatMoney(pendingPrice, pendingCurrency)}
+                              </span>
+                            </div>
+
+                            <div className="hidden sm:block space-y-1">
+                              <span className="text-[11px] text-slate-400 block">
+                                Trạng thái thanh toán
+                              </span>
+                              {renderPaymentStatusBadge(pending.status)}
+                            </div>
+                          </div>
+
+                          {/* Cột 3: Nút Quay về giao dịch riêng cho từng giao dịch đang chờ */}
+                          <div className="flex items-center self-start md:self-center shrink-0">
+                            <Link
+                              href={`/profile/payments/${pending.id}`}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95"
+                            >
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              <span>Quay về giao dịch</span>
+                              <ChevronRight className="w-4 h-4 shrink-0" />
+                            </Link>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {filteredSubscriptions.map((sub, index) => {
                   const subPlan = sub.plan;
                   const price = sub.payment?.amount ?? subPlan?.price;
                   const currency = sub.payment?.currency ?? subPlan?.currency ?? "VND";
@@ -1309,7 +1503,8 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                       </div>
                     </Link>
                   );
-                })
+                })}
+                </>
               )}
             </div>
           </div>

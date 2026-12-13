@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Home, ChevronRight, CheckCircle2 } from "lucide-react";
+import { Home, ChevronRight, CheckCircle2, Clock } from "lucide-react";
 import { PricingHeader } from "@/components/subscription/pricing-header";
 import { PricingCard } from "@/components/subscription/pricing-card";
 import { PricingCompareModal } from "@/components/subscription/pricing-compare-modal";
@@ -11,7 +11,9 @@ import { mapPlanItemToPricingPlan } from "@/services/subscription-data";
 import { PricingPlan } from "@/types/subscription";
 import { PlanItem } from "@/types/plan";
 import { SubscriptionItem } from "@/types/subscription-api";
-import { planApi, subscriptionApi } from "@/api";
+import { PaymentDetailResponse } from "@/types/payment";
+import { planApi, subscriptionApi, paymentApi } from "@/api";
+import { extractPaymentList, findLatestPendingPayment } from "@/lib/payment-utils";
 import { isPaidVipSubscription } from "@/components/sidebar/sidebar-vip-card";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +23,7 @@ export default function SubscriptionPage() {
   const [plans, setPlans] = useState<PricingPlan[]>([]);
   const [rawPlans, setRawPlans] = useState<PlanItem[]>([]);
   const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
+  const [pendingPayment, setPendingPayment] = useState<PaymentDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -33,13 +36,20 @@ export default function SubscriptionPage() {
       try {
         setIsLoading(true);
 
-        // Nạp song song danh sách gói & gói đăng ký hiện tại của học viên
-        const [plansRes, activeSubRes] = await Promise.allSettled([
+        // Nạp song song danh sách gói, gói đăng ký hiện tại & giao dịch đang chờ
+        const [plansRes, activeSubRes, myPaymentsRes] = await Promise.allSettled([
           planApi.getPlans(),
           subscriptionApi.getActiveSubscription(),
+          paymentApi.getMyPayments(),
         ]);
 
         if (!isMounted) return;
+
+        if (myPaymentsRes.status === "fulfilled") {
+          setPendingPayment(
+            findLatestPendingPayment(extractPaymentList(myPaymentsRes.value))
+          );
+        }
 
         let currentSub: SubscriptionItem | null = null;
         if (activeSubRes.status === "fulfilled") {
@@ -127,6 +137,35 @@ export default function SubscriptionPage() {
 
       {/* 2. Pricing Tier Cards */}
       <div className="relative z-20 px-2 sm:px-4 max-w-6xl mx-auto pt-6">
+        {/* Banner giao dịch đang chờ thanh toán */}
+        {!isLoading && pendingPayment && (
+          <div className="mb-6 p-4 md:p-5 rounded-3xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-sm md:text-base font-bold text-[#2d3436] dark:text-white">
+                  Bạn đang có một giao dịch chờ thanh toán
+                </h4>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                  {pendingPayment.plan?.name
+                    ? `Gói ${pendingPayment.plan.name} vẫn đang chờ hoàn tất thanh toán.`
+                    : "Phiên thanh toán trước đó chưa hoàn tất. Bạn có thể tiếp tục hoặc hủy giao dịch."}
+                </p>
+              </div>
+            </div>
+            <Link
+              href={`/profile/payments/${pendingPayment.id}`}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs transition-all self-start sm:self-auto shrink-0 cursor-pointer active:scale-95"
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>Quay lại giao dịch</span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </Link>
+          </div>
+        )}
+
         {/* Banner thông báo gói hiện tại của học viên (chỉ khi có gói Active) */}
         {!isLoading && activeSubscription && (activeSubscription.status || "").toLowerCase() === "active" && (
           <div className="mb-6 p-4 md:p-5 rounded-3xl bg-white/95 dark:bg-[#151f28]/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
