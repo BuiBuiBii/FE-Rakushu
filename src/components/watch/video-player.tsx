@@ -115,6 +115,7 @@ export function VideoPlayer({
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
   const ytWidgetId = useId();
   const ytReadyRef = useRef(false);
+  const ytEndedRef = useRef(false);
   const pendingYtPlayRef = useRef(false);
   const pendingYtSeekRef = useRef<number | null>(null);
   const pendingHtmlSeekRef = useRef<number | null>(null);
@@ -131,6 +132,11 @@ export function VideoPlayer({
   } | null>(null);
   const isScrubbingRef = useRef(false);
   const lastYtDragSeekAtRef = useRef(0);
+
+  const markYtEnded = (ended: boolean) => {
+    ytEndedRef.current = ended;
+    setYtEnded(ended);
+  };
 
   // Sync videoUrl changes
   useEffect(() => {
@@ -155,7 +161,7 @@ export function VideoPlayer({
 
     setYtBuffering(false);
     setYtHasStarted(false);
-    setYtEnded(false);
+    markYtEnded(false);
     ytReadyRef.current = false;
     pendingYtPlayRef.current = false;
     seekGuardRef.current = null;
@@ -327,10 +333,10 @@ export function VideoPlayer({
       playerControllerRef.current = {
         play: () => {
           setYtHasStarted(true);
-          setYtEnded(false);
+          markYtEnded(false);
           playIntentGuardRef.current = {
             expectedPlaying: true,
-            expiresAt: performance.now() + 600,
+            expiresAt: performance.now() + 3000,
           };
           sendYouTubeListening();
           disableYouTubeCaptions();
@@ -340,7 +346,7 @@ export function VideoPlayer({
             const target = pendingYtSeekRef.current;
             pendingYtSeekRef.current = null;
             sendYouTubeCommand("seekTo", [target, true]);
-          } else if (ytEnded) {
+          } else if (ytEndedRef.current) {
             ytTimeAnchorRef.current = {
               baseTime: 0,
               updatedAt: performance.now(),
@@ -361,7 +367,7 @@ export function VideoPlayer({
         },
         seekTo: (seconds: number) => {
           setYtHasStarted(true);
-          setYtEnded(false);
+          markYtEnded(false);
           seekGuardRef.current = {
             target: seconds,
             expiresAt: performance.now() + 1500,
@@ -437,7 +443,7 @@ export function VideoPlayer({
         playerControllerRef.current = null;
       }
     };
-  }, [youtubeId, playerControllerRef, videoRef, ytEnded]);
+  }, [youtubeId, playerControllerRef, videoRef]);
 
   // Handshake listening định kỳ với YouTube iframe cho đến khi sẵn sàng
   useEffect(() => {
@@ -546,13 +552,13 @@ export function VideoPlayer({
             playIntentGuardRef.current = null;
             setYtBuffering(false);
             setYtHasStarted(true);
-            setYtEnded(false);
+            markYtEnded(false);
             callbacksRef.current.onPlayStateChange?.(true);
             disableYouTubeCaptions();
           } else if (info.playerState === 3) {
             setYtBuffering(true);
             setYtHasStarted(true);
-            setYtEnded(false);
+            markYtEnded(false);
           } else if (info.playerState === 2) {
             if (guardActive && intentGuard.expectedPlaying) {
               return;
@@ -562,9 +568,20 @@ export function VideoPlayer({
             setYtHasStarted(true);
             callbacksRef.current.onPlayStateChange?.(false);
           } else if (info.playerState === 0) {
+            // Bỏ qua event ENDED cũ đến trễ sau khi người dùng vừa tua
+            // (ví dụ bấm vào một phụ đề sau khi video đã chạy hết).
+            const seekGuard = seekGuardRef.current;
+            if (seekGuard && performance.now() < seekGuard.expiresAt) {
+              return;
+            }
+            // Khi đang restart, event ENDED cũ không được phép tắt lại
+            // trạng thái phát ngay sau lệnh playVideo.
+            if (guardActive && intentGuard.expectedPlaying) {
+              return;
+            }
             playIntentGuardRef.current = null;
             setYtBuffering(false);
-            setYtEnded(true);
+            markYtEnded(true);
             callbacksRef.current.onPlayStateChange?.(false);
             callbacksRef.current.onEnded?.();
           }
@@ -653,11 +670,11 @@ export function VideoPlayer({
     if (youtubeId) {
       playIntentGuardRef.current = {
         expectedPlaying: isPlaying,
-        expiresAt: performance.now() + 600,
+        expiresAt: performance.now() + 3000,
       };
       if (isPlaying) {
         setYtHasStarted(true);
-        setYtEnded(false);
+        markYtEnded(false);
         sendYouTubeListening();
         disableYouTubeCaptions();
         if (!ytReadyRef.current) {
@@ -760,7 +777,7 @@ export function VideoPlayer({
   const seekToSeconds = (targetSeconds: number, sendIframeCommand = true) => {
     if (youtubeId) {
       setYtHasStarted(true);
-      setYtEnded(false);
+      markYtEnded(false);
       seekGuardRef.current = {
         target: targetSeconds,
         expiresAt: performance.now() + 1500,
@@ -770,6 +787,9 @@ export function VideoPlayer({
         updatedAt: performance.now(),
       };
       if (sendIframeCommand) {
+        // YouTube có thể bỏ qua seek khi đang ở player state ENDED (0).
+        // Pause trước giúp seek thủ công hoạt động ổn định sau khi video kết thúc.
+        sendYouTubeCommand("pauseVideo");
         if (!ytReadyRef.current) {
           pendingYtSeekRef.current = targetSeconds;
         }
@@ -871,8 +891,7 @@ export function VideoPlayer({
                 sendYouTubeCommand("addEventListener", ["onApiChange"]);
                 disableYouTubeCaptions();
               }}
-              className="absolute left-0 w-full border-0 pointer-events-none z-0"
-              style={{ top: "-180px", height: "calc(100% + 360px)" }}
+              className="absolute inset-0 w-full h-full border-0 pointer-events-none z-0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               title={title || "Learner Video Player"}
             />

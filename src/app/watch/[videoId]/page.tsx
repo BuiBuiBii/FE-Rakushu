@@ -905,7 +905,19 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         playerControllerRef.current.pause();
         setIsPlaying(false);
       } else {
-        playerControllerRef.current.play();
+        // Nếu video đã chạy đến cuối, đưa về đầu trước khi phát lại.
+        // Điều này áp dụng cả khi player không còn phát state `ended` kịp thời.
+        const videoDuration = duration || totalDurationSeconds;
+        if (videoDuration > 0 && currentTime >= videoDuration - 0.25) {
+          const controller = playerControllerRef.current;
+          controller.seekTo(0);
+          setCurrentTime(0);
+          // Cho YouTube một nhịp nhận seek trước khi phát lại, tránh event
+          // ENDED/PAUSED cũ ghi đè và giữ player ở cuối video.
+          window.setTimeout(() => controller.play(), 50);
+        } else {
+          playerControllerRef.current.play();
+        }
         setIsPlaying(true);
       }
       return;
@@ -921,7 +933,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     } else {
       setIsPlaying((prev) => !prev);
     }
-  }, [isPlaying]);
+  }, [currentTime, duration, isPlaying, totalDurationSeconds]);
 
   const captureYouTubeTabFrame = useCallback(async (): Promise<{
     dataUrl: string | null;
