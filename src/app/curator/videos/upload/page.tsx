@@ -1316,9 +1316,6 @@ export default function CuratorUploadVideoPage() {
                         <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
                           Kéo &amp; thả video vào đây, hoặc <span className="text-[#5B8267] underline">Chọn tệp từ máy</span>
                         </p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
-                          Hỗ trợ MP4, MKV, MOV, WEBM (Tối đa 1GB)
-                        </p>
                       </div>
                     </div>
                   ) : (

@@ -19,9 +19,16 @@ import {
   ShieldCheck,
   AlertTriangle,
   RotateCw,
+  Loader2,
 } from "lucide-react";
 import { paymentApi, profileApi, subscriptionApi } from "@/api";
-import { PaymentDetailResponse, TransactionItem } from "@/types/payment";
+import { PaymentDetailResponse } from "@/types/payment";
+import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  PENDING_VNPAY_STORAGE_KEY,
+  isPendingPaymentStatus,
+  isUsableTransaction,
+} from "@/lib/payment-utils";
 import { cn } from "@/lib/utils";
 import { showTopToast } from "@/lib/toast-helper";
 
@@ -76,6 +83,7 @@ export default function PaymentDetailPage() {
 
   const [payment, setPayment] = useState<PaymentDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isCancelling, setIsCancelling] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -90,7 +98,17 @@ export default function PaymentDetailPage() {
       setError(null);
       const data = await paymentApi.getPaymentById(paymentId);
       if (data) {
-        const enriched = await enrichPaymentUser(data);
+        let enriched = await enrichPaymentUser(data);
+        if (!enriched.transactions || enriched.transactions.length === 0) {
+          try {
+            const txList = await paymentApi.getTransactions(paymentId);
+            if (Array.isArray(txList) && txList.length > 0) {
+              enriched = { ...enriched, transactions: txList };
+            }
+          } catch {
+            // Bỏ qua nếu endpoint không trả thêm transaction
+          }
+        }
         setPayment(enriched);
       } else {
         setError("Không tìm thấy thông tin đơn thanh toán này.");
@@ -157,64 +175,157 @@ export default function PaymentDetailPage() {
     }
   };
 
-  const renderStatusBadge = (status?: string) => {
-    const s = (status || "").toLowerCase();
+  const hasPendingTransaction = Boolean(
+    payment?.transactions?.some((txn) =>
+      isPendingPaymentStatus(txn.status, txn.expiredAt)
+    )
+  );
+
+  const handleCreateNewTransaction = () => {
+    if (!payment || hasPendingTransaction) return;
+    const targetPlanId = payment.planId || payment.plan?.id;
+    const cycle =
+      payment.plan?.billingCycle?.toLowerCase() === "yearly"
+        ? "&cycle=yearly"
+        : "";
+    const targetHref = targetPlanId
+      ? `/payment?plan=${encodeURIComponent(targetPlanId)}&paymentId=${encodeURIComponent(payment.id)}${cycle}`
+      : `/payment?paymentId=${encodeURIComponent(payment.id)}`;
+    router.push(targetHref);
+  };
+
+  const handleCancelPendingPayment = async () => {
+    if (!payment || isCancelling) return;
+    setIsCancelling(true);
+    try {
+      await paymentApi.cancelPayment({ paymentId: payment.id });
+      if (typeof window !== "undefined") {
+        sessionStorage.removeItem(PENDING_VNPAY_STORAGE_KEY);
+      }
+      showToast("Đã hủy giao dịch thanh toán.", "success");
+      await fetchPaymentDetail();
+    } catch (err: any) {
+      console.error("Lỗi khi hủy giao dịch:", err);
+      showToast(
+        getApiErrorMessage(err, "Không thể hủy giao dịch thanh toán."),
+        "error"
+      );
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  const getStatusMeta = (status?: string) => {
+    const s = (status || "").trim().toLowerCase();
     if (
       s.includes("complet") ||
       s.includes("success") ||
       s === "paid" ||
       s === "active"
     ) {
+      return {
+        kind: "success" as const,
+        headerLabel: "Thanh toán thành công",
+        shortLabel: "Thành công",
+      };
+    }
+    if (
+      s === "pending" ||
+      s === "processing" ||
+      s === "inprocess" ||
+      s === "in_process"
+    ) {
+      return {
+        kind: "pending" as const,
+        headerLabel: "Đang chờ thanh toán",
+        shortLabel: "Đang chờ xử lý",
+      };
+    }
+    if (s.includes("cancel")) {
+      return {
+        kind: "cancelled" as const,
+        headerLabel: "Đã hủy",
+        shortLabel: "Đã hủy",
+      };
+    }
+    if (s.includes("expire")) {
+      return {
+        kind: "expired" as const,
+        headerLabel: "Đã hết hạn",
+        shortLabel: "Hết hạn",
+      };
+    }
+    return {
+      kind: "failed" as const,
+      headerLabel: "Thanh toán thất bại",
+      shortLabel: "Thất bại",
+    };
+  };
+
+  const renderStatusBadge = (status?: string) => {
+    const meta = getStatusMeta(status);
+    if (meta.kind === "success") {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <span>Thanh toán thành công</span>
+          <span>{meta.headerLabel}</span>
         </span>
       );
     }
-    if (s === "pending" || s === "processing" || s === "inprocess") {
+    if (meta.kind === "pending") {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800">
           <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          <span>Đang chờ thanh toán</span>
+          <span>{meta.headerLabel}</span>
+        </span>
+      );
+    }
+    if (meta.kind === "cancelled" || meta.kind === "expired") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+          <XCircle className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+          <span>{meta.headerLabel}</span>
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800">
         <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-        <span>Giao dịch đã hủy / Thất bại</span>
+        <span>{meta.headerLabel}</span>
       </span>
     );
   };
 
   const renderTxnStatusBadge = (status?: string) => {
-    const s = (status || "").toLowerCase();
-    if (
-      s.includes("success") ||
-      s.includes("complet") ||
-      s === "paid" ||
-      s === "active"
-    ) {
+    const meta = getStatusMeta(status);
+    if (meta.kind === "success") {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>Thành công</span>
+          <span>{meta.shortLabel}</span>
         </span>
       );
     }
-    if (s === "pending" || s === "processing" || s === "inprocess") {
+    if (meta.kind === "pending") {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800">
           <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-          <span>Đang chờ xử lý</span>
+          <span>{meta.shortLabel}</span>
+        </span>
+      );
+    }
+    if (meta.kind === "cancelled" || meta.kind === "expired") {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+          <XCircle className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+          <span>{meta.shortLabel}</span>
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800">
         <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-        <span>Thất bại</span>
+        <span>{meta.shortLabel}</span>
       </span>
     );
   };
@@ -305,7 +416,38 @@ export default function PaymentDetailPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {isPendingPaymentStatus(payment.status, payment.expiredAt) && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={hasPendingTransaction || isCancelling}
+                      onClick={handleCreateNewTransaction}
+                      title={
+                        hasPendingTransaction
+                          ? "Đang có giao dịch chờ xử lý, không thể tạo giao dịch mới"
+                          : undefined
+                      }
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#486b53] text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-[#5B8267]"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>Tạo giao dịch mới</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCancelling}
+                      onClick={handleCancelPendingPayment}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {isCancelling ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5" />
+                      )}
+                      <span>Hủy giao dịch</span>
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -417,13 +559,15 @@ export default function PaymentDetailPage() {
                   <span className="block text-[11px] text-slate-400 mb-0.5">Trạng thái giao dịch:</span>
                   <strong className={cn(
                     "font-semibold",
-                    (payment.status || "").toLowerCase().includes("complet") || (payment.status || "").toLowerCase().includes("success")
+                    getStatusMeta(payment.status).kind === "success"
                       ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-slate-800 dark:text-slate-200"
+                      : getStatusMeta(payment.status).kind === "pending"
+                        ? "text-amber-600 dark:text-amber-400"
+                        : getStatusMeta(payment.status).kind === "failed"
+                          ? "text-rose-600 dark:text-rose-400"
+                          : "text-slate-700 dark:text-slate-300"
                   )}>
-                    {(payment.status || "").toLowerCase().includes("complet") || (payment.status || "").toLowerCase().includes("success")
-                      ? "Thành công"
-                      : payment.status}
+                    {getStatusMeta(payment.status).headerLabel}
                   </strong>
                 </div>
                 <div>
@@ -477,11 +621,9 @@ export default function PaymentDetailPage() {
                           {formatMoney(txn.amount, txn.currency)}
                         </span>
                         {renderTxnStatusBadge(txn.status)}
-                        {txn.url && txn.status?.toLowerCase() === "pending" && (
+                        {isUsableTransaction(txn) && isPendingPaymentStatus(txn.status, txn.expiredAt) && (
                           <a
                             href={txn.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#5B8267] text-white font-semibold text-xs hover:bg-[#486b53] transition-colors"
                           >
                             <span>Tiếp tục thanh toán</span>

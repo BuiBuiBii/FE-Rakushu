@@ -131,7 +131,7 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
   const unavailableLabel = item.isRevoked ? "Đã ngừng sử dụng" : "Đang tạm ẩn";
   const unavailableReason = item.isRevoked
     ? "Ý nghĩa từ vựng này đã ngừng sử dụng. Hãy xóa thẻ khỏi sổ tay SRS."
-    : "Từ vựng này đang tạm ẩn vì chưa đủ câu hỏi. Tạm thời không thể chọn ôn tập.";
+    : "Từ vựng này hiện đang tạm ẩn. Tạm thời không thể chọn ôn tập.";
 
   const effectiveStatusBadge = isUnavailable ? (
     <span

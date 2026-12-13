@@ -17,8 +17,13 @@ import {
   PaymentMethodType,
   VoucherCode,
   PaymentOrderSummary,
-  TransactionItem,
 } from "@/types/payment";
+import {
+  PENDING_VNPAY_STORAGE_KEY,
+  extractPaymentList,
+  findLatestPendingPayment,
+  isPendingPaymentStatus,
+} from "@/lib/payment-utils";
 import { BillingCycle, PricingPlan } from "@/types/subscription";
 
 // Gliding animation variants for step transitions
@@ -47,8 +52,6 @@ const stepVariants = {
     },
   }),
 };
-
-const PENDING_VNPAY_STORAGE_KEY = "rakushu_pending_vnpay_checkout";
 
 const findPlanFromVnPayReturn = (
   mappedPlans: PricingPlan[],
@@ -99,22 +102,6 @@ const findPlanFromVnPayReturn = (
 };
 
 // Helper kiểm tra xem transaction có còn hợp lệ để chuyển hướng không
-const isUsableTransaction = (t: TransactionItem): boolean => {
-  if (!t.url || !t.url.trim()) return false;
-  const s = (t.status || "").toLowerCase();
-  // Nếu đã bị hủy, thất bại hoặc hết hạn thì tuyệt đối KHÔNG tái sử dụng
-  if (s.includes("cancel") || s.includes("fail") || s.includes("expire")) {
-    return false;
-  }
-  if (t.expiredAt) {
-    const exp = new Date(t.expiredAt).getTime();
-    if (!isNaN(exp) && exp <= Date.now()) {
-      return false;
-    }
-  }
-  return true;
-};
-
 function PaymentCheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -204,6 +191,67 @@ function PaymentCheckoutContent() {
     const randomDigits = Math.floor(100000 + Math.random() * 900000);
     setOrderCode(`RAK-${randomDigits}`);
   }, []);
+
+  // Khôi phục giao dịch đang chờ thanh toán nếu người dùng bấm Back hoặc điều hướng từ chi tiết hóa đơn
+  useEffect(() => {
+    if (searchParams.get("vnp_ResponseCode")) return;
+
+    const paymentIdParam = searchParams.get("paymentId");
+    let active = true;
+    const restorePendingPayment = async () => {
+      if (paymentIdParam) {
+        try {
+          const detail = await paymentApi.getPaymentById(paymentIdParam);
+          if (active && isPendingPaymentStatus(detail?.status, detail?.expiredAt)) {
+            setCurrentPaymentId(detail.id);
+            const fallbackPlanId = detail.planId || detail.plan?.id;
+            if (!initialPlanParam && fallbackPlanId) {
+              setSelectedPlanId(fallbackPlanId);
+            }
+            return;
+          }
+        } catch {
+          // Tiếp tục fallback bên dưới
+        }
+      }
+
+      try {
+        const myPaymentsRes = await paymentApi.getMyPayments();
+        const activePending = findLatestPendingPayment(
+          extractPaymentList(myPaymentsRes)
+        );
+
+        if (active && activePending?.id) {
+          setCurrentPaymentId(activePending.id);
+          return;
+        }
+      } catch {
+        // Fallback sang sessionStorage
+      }
+
+      if (typeof window !== "undefined") {
+        try {
+          const savedRaw = sessionStorage.getItem(PENDING_VNPAY_STORAGE_KEY);
+          if (savedRaw) {
+            const saved = JSON.parse(savedRaw) as { paymentId?: string };
+            if (saved?.paymentId) {
+              const detail = await paymentApi.getPaymentById(saved.paymentId);
+              if (active && isPendingPaymentStatus(detail?.status, detail?.expiredAt)) {
+                setCurrentPaymentId(detail.id);
+              }
+            }
+          }
+        } catch {
+          // Bỏ qua nếu không khôi phục được
+        }
+      }
+    };
+
+    restorePendingPayment();
+    return () => {
+      active = false;
+    };
+  }, [searchParams, initialPlanParam]);
 
   // Update if query params change
   useEffect(() => {
@@ -413,26 +461,37 @@ function PaymentCheckoutContent() {
             ) {
               console.log("Phát hiện đơn đang Pending trên tài khoản. Đang lấy paymentId từ server để tiếp tục...");
               try {
-                const subData = await subscriptionApi.getMySubscriptions();
-                const pendingSub = subData.items?.find((s) => {
-                  if (!s.payment?.id) return false;
-                  const sStatus = (s.status || "").toLowerCase();
-                  const pStatus = (s.payment?.status || "").toLowerCase();
-                  const isNotExpired =
-                    !sStatus.includes("expire") && !pStatus.includes("expire");
-                  return (
-                    isNotExpired &&
-                    (sStatus === "pending" ||
-                      pStatus === "pending" ||
-                      pStatus === "inprocess")
-                  );
-                });
-                if (pendingSub?.payment?.id) {
-                  paymentId = pendingSub.payment.id;
-                  console.log("Lấy được paymentId đang Pending từ server:", paymentId);
+                const myPaymentsRes = await paymentApi.getMyPayments();
+                const pendingFromMe = findLatestPendingPayment(
+                  extractPaymentList(myPaymentsRes)
+                );
+                if (pendingFromMe?.id) {
+                  paymentId = pendingFromMe.id;
+                  console.log("Lấy được paymentId đang Pending từ /api/payments/me:", paymentId);
+                }
+
+                if (!paymentId) {
+                  const subData = await subscriptionApi.getMySubscriptions();
+                  const pendingSub = subData.items?.find((s) => {
+                    if (!s.payment?.id) return false;
+                    const sStatus = (s.status || "").toLowerCase();
+                    const pStatus = (s.payment?.status || "").toLowerCase();
+                    const isNotExpired =
+                      !sStatus.includes("expire") && !pStatus.includes("expire");
+                    return (
+                      isNotExpired &&
+                      (sStatus === "pending" ||
+                        pStatus === "pending" ||
+                        pStatus === "inprocess")
+                    );
+                  });
+                  if (pendingSub?.payment?.id) {
+                    paymentId = pendingSub.payment.id;
+                    console.log("Lấy được paymentId đang Pending từ server:", paymentId);
+                  }
                 }
               } catch (subErr) {
-                console.warn("Không thể tra cứu subscriptions/me:", subErr);
+                console.warn("Không thể tra cứu giao dịch đang chờ:", subErr);
               }
             }
 
@@ -761,91 +820,91 @@ function PaymentCheckoutContent() {
 
         <div className="max-w-6xl mx-auto">
 
-        {/* Main Content with Gliding Step Animation */}
-        <div className="relative">
-          <AnimatePresence mode="wait" custom={direction}>
-            {/* Step 1: Chọn phương thức */}
-            {currentStep === "payment" && (
-              <motion.div
-                key="step-payment"
-                custom={direction}
-                variants={stepVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
-              >
-                {/* Left Column: 2 phương thức thanh toán & nút thanh toán */}
-                <div className="lg:col-span-7 xl:col-span-8">
-                  <CheckoutPaymentMethods
-                    selectedMethod={selectedMethod}
-                    onSelectMethod={setSelectedMethod}
-                    onProceedToPayment={handleProceedToPayment}
-                    isLoading={isProcessingPayment}
-                    errorMessage={paymentError}
-                  />
-                </div>
-
-                {/* Right Column: Tóm tắt đơn hàng (Sticky) */}
-                <div className="lg:col-span-5 xl:col-span-4">
-                  <OrderSummarySidebar
-                    selectedPlan={selectedPlan}
-                    billingCycle={billingCycle}
-                    appliedVoucher={appliedVoucher}
-                    onPlanChange={setSelectedPlanId}
-                    onBillingCycleChange={setBillingCycle}
-                    onApplyVoucher={setAppliedVoucher}
-                    plans={plans}
-                    onCancelOrder={currentPaymentId ? handleCancelPayment : undefined}
-                    isCancelling={isCancelling}
-                  />
-                </div>
-              </motion.div>
-            )}
-
-            {/* Step 2: Xác nhận & Hoàn tất (Thành công: Xanh lá, Thất bại/Expired: Đỏ) */}
-            {currentStep === "confirm" && (
-              <motion.div
-                key="step-confirm"
-                custom={direction}
-                variants={stepVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-              >
-                {completedOrder ? (
-                  completedOrder.status === "success" ? (
-                    <CheckoutSuccessView
-                      orderSummary={completedOrder}
-                      planFeatures={selectedPlan?.features}
-                      periodLabel={selectedPlan?.periodLabel}
+          {/* Main Content with Gliding Step Animation */}
+          <div className="relative">
+            <AnimatePresence mode="wait" custom={direction}>
+              {/* Step 1: Chọn phương thức */}
+              {currentStep === "payment" && (
+                <motion.div
+                  key="step-payment"
+                  custom={direction}
+                  variants={stepVariants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+                >
+                  {/* Left Column: 2 phương thức thanh toán & nút thanh toán */}
+                  <div className="lg:col-span-7 xl:col-span-8">
+                    <CheckoutPaymentMethods
+                      selectedMethod={selectedMethod}
+                      onSelectMethod={setSelectedMethod}
+                      onProceedToPayment={handleProceedToPayment}
+                      isLoading={isProcessingPayment}
+                      errorMessage={paymentError}
                     />
-                  ) : (
-                    <CheckoutFailureView
-                      orderSummary={completedOrder}
-                      planFeatures={selectedPlan?.features}
-                      periodLabel={selectedPlan?.periodLabel}
-                      onRetry={handleRetryTransaction}
-                      onCancel={handleCancelPayment}
-                      isRetrying={isRetrying}
+                  </div>
+
+                  {/* Right Column: Tóm tắt đơn hàng (Sticky) */}
+                  <div className="lg:col-span-5 xl:col-span-4">
+                    <OrderSummarySidebar
+                      selectedPlan={selectedPlan}
+                      billingCycle={billingCycle}
+                      appliedVoucher={appliedVoucher}
+                      onPlanChange={setSelectedPlanId}
+                      onBillingCycleChange={setBillingCycle}
+                      onApplyVoucher={setAppliedVoucher}
+                      plans={plans}
+                      onCancelOrder={currentPaymentId ? handleCancelPayment : undefined}
                       isCancelling={isCancelling}
                     />
-                  )
-                ) : (
-                  <div className="py-24 flex flex-col items-center justify-center gap-3">
-                    <div className="w-9 h-9 border-3 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
-                    <p className="text-sm text-slate-500 font-sans font-medium">
-                      Đang xử lý kết quả giao dịch...
-                    </p>
                   </div>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
+                </motion.div>
+              )}
+
+              {/* Step 2: Xác nhận & Hoàn tất (Thành công: Xanh lá, Thất bại/Expired: Đỏ) */}
+              {currentStep === "confirm" && (
+                <motion.div
+                  key="step-confirm"
+                  custom={direction}
+                  variants={stepVariants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                >
+                  {completedOrder ? (
+                    completedOrder.status === "success" ? (
+                      <CheckoutSuccessView
+                        orderSummary={completedOrder}
+                        planFeatures={selectedPlan?.features}
+                        periodLabel={selectedPlan?.periodLabel}
+                      />
+                    ) : (
+                      <CheckoutFailureView
+                        orderSummary={completedOrder}
+                        planFeatures={selectedPlan?.features}
+                        periodLabel={selectedPlan?.periodLabel}
+                        onRetry={handleRetryTransaction}
+                        onCancel={handleCancelPayment}
+                        isRetrying={isRetrying}
+                        isCancelling={isCancelling}
+                      />
+                    )
+                  ) : (
+                    <div className="py-24 flex flex-col items-center justify-center gap-3">
+                      <div className="w-9 h-9 border-3 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
+                      <p className="text-sm text-slate-500 font-sans font-medium">
+                        Đang xử lý kết quả giao dịch...
+                      </p>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </div>
     </div>
-  </div>
   );
 }
 

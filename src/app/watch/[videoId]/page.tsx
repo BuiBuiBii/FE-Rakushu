@@ -459,6 +459,10 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               description:
                 matchedSummary?.knowledgeMeaning?.description ?? lu.description,
               jlptLevel: resolvedJlpt,
+              isKnowledgeUnitActive:
+                typeof matchedSummary?.knowledgeUnit?.isActive === "boolean"
+                  ? matchedSummary.knowledgeUnit.isActive
+                  : lu.isKnowledgeUnitActive,
             };
           });
 

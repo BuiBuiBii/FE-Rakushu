@@ -669,3 +669,34 @@ html:not(.dark) :is(.curator-portal, .learner-portal, .admin-portal) a.bg-teal-6
   animation: statsRingFlash 0.9s ease-out 2;
   border-color: rgba(245, 158, 11, 0.7) !important;
 }
+
+/* 3D Flip card utilities for SRS Flashcard Studio */
+.flashcard-perspective {
+  perspective: 1400px;
+}
+
+.flashcard-3d-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flashcard-3d-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: rotateY(0deg);
+}
+
+.flashcard-face-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard-3d-inner {
+    transition: none;
+  }
+}

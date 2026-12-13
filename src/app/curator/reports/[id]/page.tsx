@@ -116,15 +116,33 @@ export default function ReportDetailPage() {
           (snap?.correctAnswer || "").trim().toLowerCase() ||
         liveExp.trim() !== snapExp.trim());
 
+    const extractSegIdFromRaw = (raw: unknown): string => {
+      if (!raw) return "";
+      try {
+        const obj =
+          typeof raw === "string"
+            ? JSON.parse(raw)
+            : (raw as Record<string, unknown>);
+        if (!obj || typeof obj !== "object") return "";
+        const val =
+          (obj as Record<string, unknown>).segmentId ??
+          (obj as Record<string, unknown>).segment_id ??
+          (obj as Record<string, unknown>).transcriptSegmentId ??
+          "";
+        return String(val).trim().toLowerCase();
+      } catch {
+        return "";
+      }
+    };
+
     const questionMediaChanged =
       report.targetType === "BankQuestion" &&
       Boolean(liveQ) &&
       hasQuestionMediaSnap &&
       ((liveQ?.mediaType || "NONE").trim().toLowerCase() !==
         (snap?.mediaType || "NONE").trim().toLowerCase() ||
-        (liveQ?.mediaUrl || "").trim() !== (snap?.mediaUrl || "").trim() ||
-        (liveQ?.mediaMetadata || "").trim() !==
-          (snap?.mediaMetadata || "").trim());
+        extractSegIdFromRaw(liveQ?.mediaMetadata) !==
+          extractSegIdFromRaw(snap?.mediaMetadata));
 
     const liveQUpdatedMs = liveQ?.updatedAt
       ? new Date(liveQ.updatedAt).getTime()

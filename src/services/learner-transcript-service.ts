@@ -174,6 +174,12 @@ export function mapLearningItemToLearnerUnit(
     description: item.knowledgeMeaning?.description,
     confidence: item.confidence,
     detectionMethod: item.detectionMethod,
+    isKnowledgeUnitActive:
+      typeof item.knowledgeUnit?.isActive === "boolean"
+        ? item.knowledgeUnit.isActive
+        : typeof (item as any).isKnowledgeUnitActive === "boolean"
+          ? (item as any).isKnowledgeUnitActive
+          : true,
   };
 }
 
@@ -233,6 +239,12 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
         description: lu.description || lu.knowledgeMeaning?.description,
         confidence: lu.confidence ?? 0.98,
         detectionMethod: lu.detectionMethod || "LinguisticRule",
+        isKnowledgeUnitActive:
+          typeof lu.isKnowledgeUnitActive === "boolean"
+            ? lu.isKnowledgeUnitActive
+            : typeof lu.knowledgeUnit?.isActive === "boolean"
+              ? lu.knowledgeUnit.isActive
+              : true,
       };
     });
 
@@ -549,6 +561,10 @@ export function buildTokensFromLearningUnits(
         jlpt: chunk.learningUnit.jlptLevel || undefined,
         collection: chunk.learningUnit.collection,
         type: chunk.learningUnit.type,
+        isKnowledgeUnitActive:
+          typeof chunk.learningUnit.isKnowledgeUnitActive === "boolean"
+            ? chunk.learningUnit.isKnowledgeUnitActive
+            : true,
       };
     }
     return {

@@ -22,7 +22,6 @@ import { srsApi } from "@/api/srs.api";
 import { knowledgeUnitApi } from "@/api/knowledge-unit.api";
 import { knowledgeMeaningApi } from "@/api/knowledge-meaning.api";
 import { CreateBankQuestionPayload } from "@/types/srs-api";
-import { MeaningMediaContextDto } from "@/types/knowledge-meaning";
 import {
   SRS_QUESTION_TYPES,
   SrsQuestionTypeInfo,
@@ -31,7 +30,10 @@ import {
   extractApiErrorMessage,
 } from "@/types/question-bank";
 import { QuestionTypeSelect } from "@/components/curator/question-bank/question-type-select";
-import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
+import {
+  MeaningMediaContextPanel,
+  SelectedMediaContextPreview,
+} from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
@@ -60,10 +62,10 @@ function CreateQuestionContent() {
   // Step 3: Question Text & Content
   const [questionText, setQuestionText] = useState<string>("");
 
-  // Step 4: Media Configuration
-  const [mediaType, setMediaType] = useState<string>("NONE");
-  const [mediaUrl, setMediaUrl] = useState<string>("");
-  const [mediaMetadata, setMediaMetadata] = useState<any | null>(null);
+  // Step 4: Media Configuration (chỉ lưu selectedSegmentId, preview* chỉ để hiển thị)
+  const [selectedSegmentId, setSelectedSegmentId] = useState<string>("");
+  const [previewMediaUrl, setPreviewMediaUrl] = useState<string>("");
+  const [previewMetadata, setPreviewMetadata] = useState<any | null>(null);
 
   // Step 5: Choices & Correct Answer (Cố định 4 phương án A, B, C, D)
   const [choices, setChoices] = useState<{ id: string; text: string }[]>([
@@ -81,6 +83,7 @@ function CreateQuestionContent() {
     resolveQuestionType(questionTypeId);
   const isAudioDictation = currentTypeInfo.code === "AUDIO_DICTATION";
   const isVideoCloze = currentTypeInfo.code === "VIDEO_CLOZE";
+  const mediaType = isVideoCloze ? "VIDEO" : isAudioDictation ? "AUDIO" : "NONE";
   const isTypingMode = isTypingQuestionType(currentTypeInfo);
   const isTypingQuestion = isTypingMode && !isAudioDictation;
   const isMultipleChoice = !isTypingMode;
@@ -163,8 +166,9 @@ function CreateQuestionContent() {
     setMeanings([]);
     setMeaningId("");
     // Reset media khi đổi từ vựng mục tiêu để tránh hiển thị video cũ
-    setMediaUrl("");
-    setMediaMetadata(null);
+    setSelectedSegmentId("");
+    setPreviewMediaUrl("");
+    setPreviewMetadata(null);
     try {
       const ms = await knowledgeMeaningApi.getKnowledgeMeanings({
         knowledgeUnitId: unit.id,
@@ -201,53 +205,43 @@ function CreateQuestionContent() {
     }
 
     if (selectedType.code === "VIDEO_CLOZE") {
-      setMediaType("VIDEO");
       if (!questionText.trim()) {
         setQuestionText("Xem đoạn video và chọn từ thích hợp điền vào phụ đề đục lỗ: 「(?)」");
       }
     } else if (selectedType.code === "AUDIO_DICTATION") {
-      setMediaType("AUDIO");
       if (!questionText.trim()) {
         setQuestionText("Lắng nghe đoạn âm thanh thoại và gõ lại chính xác từ vựng bạn nghe được.");
       }
     } else if (selectedType.code === "TYPE_READING") {
-      if (mediaType === "AUDIO" || mediaType === "VIDEO") {
-        setMediaType("NONE");
-        setMediaUrl("");
-        setMediaMetadata(null);
-      }
+      setSelectedSegmentId("");
+      setPreviewMediaUrl("");
+      setPreviewMetadata(null);
       if (!questionText.trim() && selectedUnit) {
         setQuestionText(`Gõ cách đọc Hiragana chính xác cho từ vựng: 「${selectedUnit.expression}」`);
       }
     } else {
-      if (mediaType === "AUDIO" || mediaType === "VIDEO") {
-        setMediaType("NONE");
-        setMediaUrl("");
-        setMediaMetadata(null);
-      }
+      setSelectedSegmentId("");
+      setPreviewMediaUrl("");
+      setPreviewMetadata(null);
     }
   };
 
-  // Handler: Click chọn đoạn video ngữ cảnh từ CỘT BÊN TRÁI -> GẮN MEDIA VÀO POST BODY VÀ XEM TRƯỚC Ở CỘT PHẢI
-  const handleSelectContext = (ctx: MeaningMediaContextDto) => {
+  // Handler: Click chọn câu thoại trong Video ở Bước 2 -> GẮN SEGMENT ID VÀ XEM TRƯỚC Ở CỘT PHẢI
+  const handleSelectContext = (ctx: SelectedMediaContextPreview) => {
     const formattedTitle = formatVideoLessonTitle(ctx.videoTitle).displayTitle;
-    setMediaUrl(ctx.videoUrl);
-    setMediaMetadata({
+    setSelectedSegmentId(ctx.segmentId);
+    setPreviewMediaUrl(ctx.videoUrl);
+    setPreviewMetadata({
       startTime: ctx.startTime,
       start_time: ctx.startTime,
       endTime: ctx.endTime,
       end_time: ctx.endTime,
-      segmentId: ctx.transcriptSegmentId,
-      segment_id: ctx.transcriptSegmentId,
+      segmentId: ctx.segmentId,
       fullSentence: ctx.originalSentence,
-      full_sentence: ctx.originalSentence,
       clozeSentence: ctx.clozeSentence,
-      cloze_sentence: ctx.clozeSentence,
       vietnameseSub: ctx.translatedSentence,
-      vietnamese_sub: ctx.translatedSentence,
       videoId: ctx.videoId,
       videoTitle: formattedTitle,
-      storageKey: ctx.storageKey,
       targetWord: selectedUnit?.expression || "",
     });
 
@@ -354,9 +348,9 @@ function CreateQuestionContent() {
       }
     }
 
-    // Nếu là Video hoặc Audio nhưng chưa chọn media
-    if ((isVideoCloze || isAudioDictation) && !mediaUrl) {
-      toast.error("Dạng câu hỏi này yêu cầu đính kèm đoạn video/audio bài học. Vui lòng chọn 1 đoạn trích!");
+    // Nếu là Video hoặc Audio nhưng chưa chọn câu thoại (segment)
+    if ((isVideoCloze || isAudioDictation) && !selectedSegmentId.trim()) {
+      toast.error("Dạng câu hỏi này yêu cầu chọn 1 video và 1 câu thoại làm media. Vui lòng chọn đoạn trích!");
       return;
     }
 
@@ -375,9 +369,10 @@ function CreateQuestionContent() {
           explanation: explanation.trim() || undefined,
           difficulty: difficulty,
           isActive: true,
-          mediaType: mediaType as any,
-          mediaUrl: mediaUrl.trim() || undefined,
-          mediaMetadata: mediaMetadata || undefined,
+          mediaMetadata:
+            (isVideoCloze || isAudioDictation) && selectedSegmentId.trim()
+              ? { segmentId: selectedSegmentId.trim() }
+              : null,
         };
 
         const res = await srsApi.createQuestion(payload);
@@ -555,8 +550,9 @@ function CreateQuestionContent() {
                           value={meaningId}
                           onChange={(e) => {
                             setMeaningId(e.target.value);
-                            setMediaUrl("");
-                            setMediaMetadata(null);
+                            setSelectedSegmentId("");
+                            setPreviewMediaUrl("");
+                            setPreviewMetadata(null);
                           }}
                           className="w-full px-3 py-2 text-xs sm:text-sm bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#5B8267] cursor-pointer"
                         >
@@ -600,7 +596,7 @@ function CreateQuestionContent() {
               <div className="space-y-4">
                 <MeaningMediaContextPanel
                   meaningId={meaningId}
-                  selectedSegmentId={mediaMetadata?.segmentId}
+                  selectedSegmentId={selectedSegmentId || undefined}
                   targetWord={selectedUnit?.expression}
                   mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
                   onSelectContext={handleSelectContext}
@@ -625,10 +621,10 @@ function CreateQuestionContent() {
                   </p>
                 </div>
 
-                {mediaMetadata?.clozeSentence && (
+                {previewMetadata?.clozeSentence && (
                   <button
                     type="button"
-                    onClick={() => handleUseClozeSentence(mediaMetadata.clozeSentence)}
+                    onClick={() => handleUseClozeSentence(previewMetadata.clozeSentence)}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
@@ -772,11 +768,12 @@ function CreateQuestionContent() {
             selectedUnit={selectedUnit}
             meaningText={meaningText}
             mediaType={mediaType}
-            mediaUrl={mediaUrl}
-            mediaMetadata={mediaMetadata}
+            mediaUrl={previewMediaUrl}
+            mediaMetadata={previewMetadata}
             onClearMedia={() => {
-              setMediaUrl("");
-              setMediaMetadata(null);
+              setSelectedSegmentId("");
+              setPreviewMediaUrl("");
+              setPreviewMetadata(null);
             }}
             onUseClozeSentence={handleUseClozeSentence}
           />

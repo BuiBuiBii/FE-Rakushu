@@ -52,6 +52,8 @@ import {
   Ban,
   Play,
   Info,
+  Sparkles,
+  Film,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -2828,13 +2830,51 @@ function SrsQuizContent() {
     const isEligibility = quizLoadError.type === "eligibility";
     const isActiveAttempt = quizLoadError.type === "active_attempt";
 
+    if (isEligibility) {
+      return (
+        <div className="min-h-[500px] h-full flex-1 flex flex-col items-center justify-center p-8 space-y-4 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center shadow-sm">
+            <Sparkles className="w-7 h-7 text-[#5B8267]" />
+          </div>
+          <div className="space-y-1.5 max-w-sm">
+            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+              {quizLoadError.title}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              {quizLoadError.message}
+            </p>
+            {quizLoadError.showSuggestion && quizLoadError.suggestion && (
+              <p className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed pt-1">
+                {quizLoadError.suggestion}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center justify-center gap-2.5 flex-wrap">
+            <Link
+              href="/srs"
+              className="px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white text-xs font-bold transition-all shadow-md shadow-[#5B8267]/20"
+            >
+              Quay về Trung tâm SRS
+            </Link>
+            <Link
+              href="/video_library"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all shadow-2xs"
+            >
+              <Film className="w-3.5 h-3.5 text-[#5B8267]" />
+              <span>Khám phá thư viện Video</span>
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
     const IconComponent = isTimeout
       ? Clock
       : isNetwork
       ? WifiOff
       : isAuth
       ? ShieldAlert
-      : isActiveAttempt || isEligibility
+      : isActiveAttempt
       ? BookOpen
       : AlertCircle;
 
@@ -2844,7 +2884,7 @@ function SrsQuizContent() {
       ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
       : isAuth
       ? "bg-purple-500/10 text-purple-600 dark:text-purple-400"
-      : isActiveAttempt || isEligibility
+      : isActiveAttempt
       ? "bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/60 shadow-2xs"
       : "bg-rose-500/10 text-rose-600 dark:text-rose-400";
 
@@ -2868,8 +2908,8 @@ function SrsQuizContent() {
           </p>
         </div>
 
-        {/* Khung gợi ý xử lý thân thiện (Ẩn với các trường hợp eligibility/chưa có câu hỏi duyệt trừ khi có gợi ý cụ thể) */}
-        {quizLoadError.suggestion && (!isEligibility || quizLoadError.showSuggestion) && (
+        {/* Khung gợi ý xử lý thân thiện */}
+        {quizLoadError.suggestion && (
           <div
             className={cn(
               "p-3.5 rounded-2xl text-left space-y-1 border",
@@ -2933,23 +2973,6 @@ function SrsQuizContent() {
                 <span>Hủy bài dở dang để làm lại</span>
               </button>
 
-              <Link
-                href="/srs"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Về Sổ tay SRS</span>
-              </Link>
-            </>
-          ) : isEligibility ? (
-            <>
-              <Link
-                href="/video_library"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Khám phá video bài học</span>
-              </Link>
               <Link
                 href="/srs"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"

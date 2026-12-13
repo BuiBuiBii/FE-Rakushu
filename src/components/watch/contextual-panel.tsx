@@ -13,6 +13,7 @@ import {
   ChevronDown,
   Loader2,
   Flag,
+  AlertCircle,
 } from "lucide-react";
 import { SubtitleItem, WatchTabType, WordToken } from "@/types/watch";
 import { cn } from "@/lib/utils";
@@ -318,6 +319,8 @@ export function ContextualPanel({
           jlpt: activeSub.learningUnits[0].jlptLevel || undefined,
           collection: activeSub.learningUnits[0].collection,
           type: activeSub.learningUnits[0].type,
+          isKnowledgeUnitActive:
+            activeSub.learningUnits[0].isKnowledgeUnitActive,
         }
       : activeSub?.tokens?.find((t) => t.meaning) || null);
 
@@ -388,6 +391,10 @@ export function ContextualPanel({
         baseToken.collection,
       type: matchedDetail.knowledgeUnit?.knowledgeType || baseToken.type,
       jlpt: resolvedJlpt,
+      isKnowledgeUnitActive:
+        typeof matchedDetail.knowledgeUnit?.isActive === "boolean"
+          ? matchedDetail.knowledgeUnit.isActive
+          : baseToken.isKnowledgeUnitActive,
     };
   }, [baseToken, liveUnitDetail, proficiencyLevels]);
 
@@ -399,8 +406,18 @@ export function ContextualPanel({
       savedTokenIds.has(currentToken.kanji)
     : false;
 
+  const isUnitInactive = currentToken?.isKnowledgeUnitActive === false;
+  const isMeaningRevoked = Boolean(
+    liveUnitDetail &&
+      currentToken &&
+      liveUnitDetail.id === currentToken.id &&
+      liveUnitDetail.knowledgeMeaning?.isActive === false
+  );
+  const isSaveBlocked = !isTokenSaved && (isUnitInactive || isMeaningRevoked);
+
   const handleToggleSaveFlashcard = async () => {
     if (!currentToken || isSavingToken) return;
+    if (!isTokenSaved && (isUnitInactive || isMeaningRevoked)) return;
     const isCurrentlySaved = isTokenSaved;
     const targetId = currentToken.id;
     if (!isCurrentlySaved) {
@@ -466,17 +483,17 @@ export function ContextualPanel({
         }
       } catch (err: any) {
         const errCode = err?.response?.data?.errorCode || err?.response?.data?.code;
-        const status = err?.response?.status;
+        const msgLower = String(
+          err?.response?.data?.message || err?.response?.data?.detail || ""
+        ).toLowerCase();
 
-        // Bắt lỗi 409 SAVED_ITEM.DUPLICATE_MEANING / SAVED_ITEM.ALREADY_EXISTS: Từ vựng đã có trong sổ tay
+        // Chỉ giữ trạng thái đã lưu khi thực sự là lỗi trùng thẻ (tránh bắt nhầm 409 CANNOT_ACTIVATE_REVOKED)
         if (
-          status === 409 ||
-          errCode === "SAVED_ITEM.DUPLICATE_MEANING" ||
-          errCode === "SAVED_ITEM.ALREADY_EXISTS" ||
-          String(err?.response?.data?.message || "").toLowerCase().includes("duplicate") ||
-          String(err?.response?.data?.message || "").toLowerCase().includes("already exists") ||
-          String(err?.response?.data?.detail || "").toLowerCase().includes("duplicate") ||
-          String(err?.response?.data?.detail || "").toLowerCase().includes("already exists")
+          errCode !== "SAVED_ITEM.CANNOT_ACTIVATE_REVOKED" &&
+          (errCode === "SAVED_ITEM.DUPLICATE_MEANING" ||
+            errCode === "SAVED_ITEM.ALREADY_EXISTS" ||
+            msgLower.includes("duplicate") ||
+            msgLower.includes("already exists"))
         ) {
           // Giữ nguyên trạng thái đã lưu trên UI và thông báo nhẹ nhàng
           toast(`Từ vựng 「${currentToken.kanji}」 đã có trong Sổ tay ôn tập của bạn rồi!`, {
@@ -738,19 +755,29 @@ export function ContextualPanel({
                 <div className="pt-2 space-y-2.5">
                   <button
                     type="button"
-                    disabled={isSavingToken}
+                    disabled={isSavingToken || isSaveBlocked}
                     onClick={handleToggleSaveFlashcard}
                     className={cn(
-                      "w-full py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-xs active:scale-[0.98] cursor-pointer disabled:opacity-60",
-                      isTokenSaved
-                        ? "bg-[#5B8267] hover:bg-[#4d6f57] text-white border border-[#476852] shadow-sm"
-                        : "bg-[#2E90D9] hover:bg-[#257bbb] text-white"
+                      "w-full py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-xs disabled:opacity-75 disabled:cursor-not-allowed",
+                      !isSaveBlocked && "active:scale-[0.98] cursor-pointer",
+                      isSaveBlocked
+                        ? "bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700"
+                        : isTokenSaved
+                          ? "bg-[#5B8267] hover:bg-[#4d6f57] text-white border border-[#476852] shadow-sm"
+                          : "bg-[#2E90D9] hover:bg-[#257bbb] text-white"
                     )}
                   >
                     {isSavingToken ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin text-white" />
                         <span>{isTokenSaved ? "Đang gỡ bỏ..." : "Đang lưu vào Sổ tay..."}</span>
+                      </>
+                    ) : isSaveBlocked ? (
+                      <>
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>
+                          {isMeaningRevoked ? "Đã ngừng sử dụng" : "Tạm ẩn — chưa thể lưu SRS"}
+                        </span>
                       </>
                     ) : isTokenSaved ? (
                       <>
@@ -764,6 +791,17 @@ export function ContextualPanel({
                       </>
                     )}
                   </button>
+
+                  {isSaveBlocked && (
+                    <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <span>
+                        {isMeaningRevoked
+                          ? "Ý nghĩa từ vựng này đã ngừng sử dụng, không thể lưu ôn tập."
+                          : "Từ vựng này hiện đang tạm ẩn nên tạm thời chưa thể lưu ôn tập."}
+                      </span>
+                    </div>
+                  )}
 
                   {/* Nút Báo cáo từ vựng này */}
                   <div className="flex items-center justify-end pt-1">
