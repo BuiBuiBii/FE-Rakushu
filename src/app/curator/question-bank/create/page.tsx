@@ -368,7 +368,6 @@ function CreateQuestionContent() {
           correctAnswer: correctAnswer.trim(),
           explanation: explanation.trim() || undefined,
           difficulty: difficulty,
-          isActive: true,
           mediaMetadata:
             (isVideoCloze || isAudioDictation) && selectedSegmentId.trim()
               ? { segmentId: selectedSegmentId.trim() }

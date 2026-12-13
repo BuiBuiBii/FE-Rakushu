@@ -45,14 +45,9 @@ import {
   SubmitFlashcardSessionRequest,
   SubmitFlashcardSessionResponse,
   BankQuestionDto,
-  BankQuestionStatus,
-  BankQuestionSourceType,
   CreateBankQuestionPayload,
   UpdateBankQuestionPayload,
   GetBankQuestionsParams,
-  BankQuestionReviewItemDto,
-  BankQuestionReviewQueueResponseDto,
-  GetBankQuestionReviewQueueParams,
   BankQuestionStatsDto,
   SrsQuestionTypeDto,
   GetQuestionTypesParams,
@@ -456,45 +451,9 @@ function normalizeQuizAttemptResult(raw: any): QuizAttemptResultDto {
 }
 
 /**
- * Chuẩn hóa nguồn tạo câu hỏi Ngân hàng (Curator | Ai)
- */
-export function normalizeBankQuestionSourceType(
-  rawSourceType: unknown,
-  fallbackStatus?: BankQuestionStatus | string | number | null
-): BankQuestionSourceType {
-  if (typeof rawSourceType === "string") {
-    const normalized = rawSourceType.trim().toLowerCase();
-    if (normalized === "ai" || normalized === "2") return "Ai";
-    if (normalized === "curator" || normalized === "1") return "Curator";
-  } else if (typeof rawSourceType === "number") {
-    if (rawSourceType === 2) return "Ai";
-    if (rawSourceType === 1) return "Curator";
-  }
-
-  return fallbackStatus === "Draft" || fallbackStatus === 1 || fallbackStatus === "1"
-    ? "Ai"
-    : "Curator";
-}
-
-/**
  * Chuẩn hóa câu hỏi Ngân hàng (BankQuestionSummaryDto / BankQuestionDetailDto) sang BankQuestionDto
  */
 function normalizeBankQuestion(raw: any): BankQuestionDto {
-  const rawStatus = raw?.status;
-  const normalizedStatus: BankQuestionStatus =
-    rawStatus === "Draft" || rawStatus === 1 || rawStatus === "1"
-      ? "Draft"
-      : rawStatus === "Published" || rawStatus === 2 || rawStatus === "2"
-      ? "Published"
-      : raw?.isActive === false
-      ? "Draft"
-      : "Published";
-
-  const normalizedSourceType = normalizeBankQuestionSourceType(
-    raw?.sourceType,
-    normalizedStatus
-  );
-
   return {
     id: raw?.id ?? "",
     meaningId: raw?.meaningId ?? "",
@@ -507,9 +466,6 @@ function normalizeBankQuestion(raw: any): BankQuestionDto {
     correctAnswer: raw?.correctAnswer ?? null,
     explanation: raw?.explanation ?? null,
     difficulty: raw?.difficulty != null ? String(raw.difficulty) : null,
-    status: normalizedStatus,
-    sourceType: normalizedSourceType,
-    reviewedAt: raw?.reviewedAt ?? null,
     isActive: typeof raw?.isActive === "boolean" ? raw.isActive : true,
     createdAt: raw?.createdAt ?? "",
     updatedAt: raw?.updatedAt ?? raw?.createdAt ?? "",
@@ -1478,10 +1434,6 @@ export const srsApi = {
     if (params?.difficulty !== undefined && params.difficulty !== "") {
       query.difficulty = String(params.difficulty);
     }
-    if (params?.status) query.status = params.status;
-    if (params?.sourceType && params.sourceType !== "ALL") {
-      query.sourceType = params.sourceType;
-    }
     if (params?.isActive !== undefined) query.isActive = params.isActive;
     if (params?.page !== undefined) query.page = params.page;
     if (params?.pageSize !== undefined) query.pageSize = params.pageSize;
@@ -1496,47 +1448,6 @@ export const srsApi = {
       ? data.items
       : [];
     return rawList.map(normalizeBankQuestion);
-  },
-
-  /**
-   * 4.1b (SRS 2.0) Lấy hàng đợi câu hỏi chờ kiểm duyệt (có phân trang + lọc Level, Dạng câu hỏi, Media, Tìm kiếm)
-   * Endpoint: GET /api/srs/questions/review-queue
-   */
-  getQuestionReviewQueue: async (
-    params: GetBankQuestionReviewQueueParams = {}
-  ): Promise<BankQuestionReviewQueueResponseDto> => {
-    const query: Record<string, string | number> = {};
-    if (params.status) query.status = params.status;
-    if (params.sourceType && params.sourceType !== "ALL") {
-      query.sourceType = params.sourceType;
-    }
-    if (params.level && params.level !== "ALL") query.level = params.level;
-    if (params.questionTypeCode && params.questionTypeCode !== "ALL") {
-      query.questionTypeCode = params.questionTypeCode;
-    }
-    if (params.mediaType && params.mediaType !== "ALL") {
-      query.mediaType = params.mediaType;
-    }
-    if (params.search && params.search.trim() !== "") {
-      query.search = params.search.trim();
-    }
-    if (params.page !== undefined) query.page = params.page;
-    if (params.pageSize !== undefined) query.pageSize = params.pageSize;
-
-    const response = await axiosClient.get<BankQuestionReviewQueueResponseDto>(
-      "/api/srs/questions/review-queue",
-      { params: query }
-    );
-    const data = response.data;
-    return {
-      ...data,
-      items: Array.isArray(data?.items)
-        ? data.items.map((item) => ({
-            ...item,
-            sourceType: normalizeBankQuestionSourceType(item.sourceType, item.status),
-          }))
-        : [],
-    };
   },
 
   /**
@@ -1558,7 +1469,6 @@ export const srsApi = {
       answers: payload.answers ?? null,
       correctAnswer: payload.correctAnswer ?? null,
       ...(payload.explanation !== undefined ? { explanation: payload.explanation } : {}),
-      ...(payload.isActive !== undefined ? { isActive: payload.isActive } : {}),
       ...(payload.mediaMetadata !== undefined
         ? { mediaMetadata: segmentId ? { segmentId } : null }
         : {}),
@@ -1619,17 +1529,7 @@ export const srsApi = {
   },
 
   /**
-   * 4.6 (SRS 2.0) Duyệt câu hỏi nháp từ LLM sinh ra (Curator)
-   * Endpoint: PATCH /api/srs/questions/{id}/approve -> 200 OK / 204 No Content
-   * Chuyển trạng thái: Draft -> Published
-   */
-  approveQuestion: async (id: string): Promise<void> => {
-    await axiosClient.patch(`/api/srs/questions/${id}/approve`);
-    invalidateBankStatsCache();
-  },
-
-  /**
-   * 4.7 (SRS 2.0) Lấy toàn bộ danh sách câu hỏi trong ngân hàng & tự động tổng hợp KPIs
+   * 4.6 (SRS 2.0) Lấy toàn bộ danh sách câu hỏi trong ngân hàng & tự động tổng hợp KPIs
    * Hỗ trợ tìm kiếm, lọc tức thì trên toàn bộ 700+ câu hỏi không bị sót trang
    */
   getAllQuestions: async (
@@ -1676,27 +1576,36 @@ export const srsApi = {
       }
     }
 
-    // Loại trừ câu hỏi đã bị xóa mềm (Status == Published nhưng isActive === false)
+    // Loại trừ câu hỏi đã bị xóa mềm (isActive === false)
     // và khử trùng lặp (nếu có id trùng do chênh lệch paging)
     const seenIds = new Set<string>();
     const validQuestions: BankQuestionDto[] = [];
     for (const q of allRaw) {
-      if (q.status === "Published" && q.isActive === false) continue;
+      if (q.isActive === false) continue;
       if (seenIds.has(q.id)) continue;
       seenIds.add(q.id);
       validQuestions.push(q);
     }
 
     const total = validQuestions.length;
-    const draft = validQuestions.filter((q) => q.status === "Draft").length;
-    const published = validQuestions.filter(
-      (q) => q.status === "Published" && q.isActive !== false
+    const withVideo = validQuestions.filter(
+      (q) => q.mediaType && q.mediaType.toUpperCase() === "VIDEO"
+    ).length;
+    const withAudio = validQuestions.filter(
+      (q) => q.mediaType && q.mediaType.toUpperCase() === "AUDIO"
     ).length;
     const media = validQuestions.filter(
       (q) => q.mediaType && q.mediaType.toUpperCase() !== "NONE"
     ).length;
+    const textOnly = Math.max(0, total - media);
 
-    const statsResult: BankQuestionStatsDto = { total, draft, published, media };
+    const statsResult: BankQuestionStatsDto = {
+      total,
+      withVideo,
+      withAudio,
+      textOnly,
+      media,
+    };
 
     _cachedAllBankQuestions = {
       questions: validQuestions,

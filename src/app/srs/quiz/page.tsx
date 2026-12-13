@@ -748,7 +748,7 @@ function parseQuizApiError(err: any): ParsedQuizError {
 
   const fullRaw = `${rawMessage} ${rawCode} ${backendDetail}`.toLowerCase();
 
-  // 1. Quá thời gian chờ (Timeout >= 60s từ AI generator hoặc kết nối chậm)
+  // 1. Quá thời gian chờ (Timeout >= 60s hoặc kết nối chậm)
   if (
     rawCode === "ECONNABORTED" ||
     rawCode === "ETIMEDOUT" ||
@@ -759,9 +759,9 @@ function parseQuizApiError(err: any): ParsedQuizError {
     return {
       title: "Máy chủ phản hồi quá thời gian chờ (Timeout)",
       message:
-        "Hệ thống đã đợi hơn 60 giây nhưng máy chủ chưa kịp hoàn tất tạo bộ câu hỏi Quiz. Điều này thường do dịch vụ AI đang bị quá tải hoặc đường truyền mạng chập chờn.",
+        "Hệ thống đã đợi hơn 60 giây nhưng máy chủ chưa kịp hoàn tất tạo bộ câu hỏi Quiz. Điều này thường do máy chủ đang bận hoặc đường truyền mạng chập chờn.",
       suggestion:
-        "Bạn có thể bấm 'Thử lại kết nối', hoặc quay lại Sổ tay SRS để chọn ít từ hơn (5 - 10 từ) giúp AI tạo đề nhanh hơn.",
+        "Bạn có thể bấm 'Thử lại kết nối', hoặc quay lại Sổ tay SRS để chọn ít từ hơn (5 - 10 từ) để tải đề nhanh hơn.",
       technicalDetail: err?.message || "timeout of 60000ms exceeded (POST /api/srs/quizzes)",
       type: "timeout",
       canRetry: true,

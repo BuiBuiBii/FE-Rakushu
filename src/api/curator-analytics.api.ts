@@ -25,16 +25,12 @@ export interface CuratorVideosSummaryCountsDto {
 
 export interface CuratorQuestionBankSummaryCountsDto {
   totalQuestions: number;
-  publishedCount: number;
-  draftCount: number;
   inactiveCount: number;
   mediaCount: number;
   withAudioCount: number;
   withVideoCount: number;
   withImageCount: number;
   textOnlyCount: number;
-  publishedRatePercent?: number;
-  draftRatePercent?: number;
 }
 
 export interface CuratorKnowledgeSummaryCountsDto {
@@ -151,12 +147,10 @@ export interface CuratorQuestionTypeBreakdownDto {
   code: string;
   name: string;
   totalCount: number;
-  publishedCount: number;
-  draftCount: number;
-  draftPercent?: number;
+  percentage?: number;
 }
 
-export interface CuratorDraftQuestionItemDto {
+export interface CuratorRecentQuestionItemDto {
   id: string;
   questionTypeCode: string;
   questionTypeName: string;
@@ -169,8 +163,6 @@ export interface CuratorDraftQuestionItemDto {
 
 export interface CuratorQuestionBankAnalyticsDto {
   totalQuestions: number;
-  publishedCount: number;
-  draftCount: number;
   inactiveCount: number;
   mediaCount: number;
   withAudioCount: number;
@@ -178,11 +170,9 @@ export interface CuratorQuestionBankAnalyticsDto {
   withImageCount: number;
   textOnlyCount: number;
   periodCreatedCount: number;
-  periodReviewedCount: number;
   typeDistribution: CuratorQuestionTypeBreakdownDto[];
-  recentDraftQuestions: CuratorDraftQuestionItemDto[];
-  publishedRatePercent?: number;
-  draftRatePercent?: number;
+  recentQuestions: CuratorRecentQuestionItemDto[];
+  mediaRatePercent?: number;
 }
 
 export interface CuratorCollectionTypeBreakdownDto {
