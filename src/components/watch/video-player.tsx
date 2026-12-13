@@ -340,6 +340,13 @@ export function VideoPlayer({
             const target = pendingYtSeekRef.current;
             pendingYtSeekRef.current = null;
             sendYouTubeCommand("seekTo", [target, true]);
+          } else if (ytEnded) {
+            ytTimeAnchorRef.current = {
+              baseTime: 0,
+              updatedAt: performance.now(),
+            };
+            setInternalCurrentTime(0);
+            sendYouTubeCommand("seekTo", [0, true]);
           }
           sendYouTubeCommand("playVideo");
         },
@@ -390,6 +397,9 @@ export function VideoPlayer({
       playerControllerRef.current = {
         play: () => {
           flushPendingHtmlSeek();
+          if (videoRef.current?.ended) {
+            videoRef.current.currentTime = 0;
+          }
           void videoRef.current?.play().catch(() => {});
         },
         pause: () => {
@@ -427,7 +437,7 @@ export function VideoPlayer({
         playerControllerRef.current = null;
       }
     };
-  }, [youtubeId, playerControllerRef, videoRef]);
+  }, [youtubeId, playerControllerRef, videoRef, ytEnded]);
 
   // Handshake listening định kỳ với YouTube iframe cho đến khi sẵn sàng
   useEffect(() => {
