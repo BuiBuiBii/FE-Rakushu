@@ -110,7 +110,7 @@ export function ThemeToggle({
       type="button"
       aria-label="Chuyển đổi giao diện sáng tối"
       onClick={toggleDarkMode}
-      className={`fixed bottom-6 right-6 p-3 bg-white dark:bg-slate-800 rounded-full shadow-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:scale-105 active:scale-95 transition-all z-50 flex items-center justify-center cursor-pointer ${className}`}
+      className={`fixed bottom-6 left-6 p-3 bg-white dark:bg-slate-800 rounded-full shadow-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:scale-105 active:scale-95 transition-all z-50 flex items-center justify-center cursor-pointer ${className}`}
     >
       {isDark ? (
         <Sun className="w-5 h-5 text-amber-400" />

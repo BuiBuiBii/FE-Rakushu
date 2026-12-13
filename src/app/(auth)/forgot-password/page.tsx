@@ -91,6 +91,11 @@ function ForgotPasswordContent() {
     setIsSendingCode(true);
     try {
       await authApi.sendPasswordResetCode({ email: cleanEmail });
+      // Đồng bộ query param với email thực tế đã dùng để yêu cầu mã khôi phục.
+      // Việc này chỉ cập nhật URL hiển thị, không thay đổi request hoặc flow reset.
+      router.replace(`/forgot-password?email=${encodeURIComponent(cleanEmail)}`, {
+        scroll: false,
+      });
       setDigits(["", "", "", "", "", ""]);
       setResendCooldown(60);
       setInfoMessage(

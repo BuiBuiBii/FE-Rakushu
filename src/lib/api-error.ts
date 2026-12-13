@@ -22,15 +22,17 @@ const ERROR_CODE_MAP: Record<string, string> = {
   // Authentication & Authorization
   "AUTH.INVALID_CREDENTIALS": "Email hoặc mật khẩu không chính xác. Vui lòng thử lại!",
   "AUTH.USER_NOT_FOUND": "Không tìm thấy tài khoản với email này.",
+  "AUTH.SAME_PASSWORD": "Mật khẩu mới không được trùng với mật khẩu hiện tại. Vui lòng chọn mật khẩu khác.",
   "AUTH.EMAIL_ALREADY_EXISTS": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
   "AUTH.DUPLICATE_EMAIL": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
   "DuplicateEmail": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
   "AUTH.EMAIL_NOT_VERIFIED": "Email chưa được xác thực. Vui lòng xác thực tài khoản để tiếp tục.",
   "AUTH.EMAIL_ALREADY_VERIFIED": "Tài khoản này đã được xác thực trước đó. Bạn có thể tiến hành đăng nhập ngay!",
   "AUTH.USER_NO_NEED_TO_VERIFY": "Tài khoản của bạn đã được xác thực trước đó. Bạn có thể tiến hành đăng nhập ngay!",
-  "AUTH.VERIFICATION_TOKEN_NOT_FOUND": "Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng kiểm tra lại!",
-  "AUTH.INVALID_OTP": "Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng kiểm tra lại!",
-  "AUTH.OTP_EXPIRED": "Mã xác thực đã hết hạn. Vui lòng yêu cầu gửi lại mã mới!",
+  "AUTH.VERIFICATION_TOKEN_NOT_FOUND": "Không tìm thấy mã khôi phục. Vui lòng yêu cầu mã mới!",
+  "AUTH.OTP_NOT_FOUND": "Không tìm thấy mã khôi phục. Vui lòng yêu cầu mã mới!",
+  "AUTH.INVALID_OTP": "Mã khôi phục không chính xác hoặc đã hết hạn. Vui lòng kiểm tra lại!",
+  "AUTH.OTP_EXPIRED": "Mã khôi phục đã hết hạn. Vui lòng yêu cầu mã mới!",
   "AUTH.MAX_OTP_ATTEMPTS": "Bạn đã nhập sai mã xác thực quá số lần cho phép. Vui lòng yêu cầu gửi lại mã mới!",
   "AUTH.ACCOUNT_LOCKED": "Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.",
   "AUTH.ACCOUNT_INACTIVE": "Tài khoản đã bị tạm khóa hoặc bị cấm.",
@@ -40,7 +42,7 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "AUTH.UNAUTHORIZED": "Bạn chưa được cấp quyền truy cập hoặc phiên đăng nhập đã hết hạn.",
   "AUTH.TOKEN_EXPIRED": "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.",
   "AUTH.REFRESH_TOKEN_INVALID": "Phiên làm việc không hợp lệ hoặc đã kết thúc. Vui lòng đăng nhập lại.",
-  "AUTH.PASSWORD_TOO_WEAK": "Mật khẩu quá yếu. Mật khẩu cần có ít nhất 6 ký tự.",
+  "AUTH.PASSWORD_TOO_WEAK": "Mật khẩu mới phải có ít nhất 6 ký tự.",
   "AUTH.CURRENT_PASSWORD_INCORRECT": "Mật khẩu hiện tại không chính xác. Vui lòng kiểm tra lại!",
 
   // Plan & Entitlements
@@ -58,7 +60,8 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "FEATURE.CANNOT_DELETE_IN_USE": "Không thể xóa tính năng đang được áp dụng trong các gói cước.",
 
   // User & Roles
-  "USER.NOT_FOUND": "Tài khoản email này chưa được đăng ký trong hệ thống. Vui lòng kiểm tra lại hoặc đăng ký mới!",
+  "USER.NOT_FOUND": "Không tìm thấy tài khoản với email này.",
+  "USER.PROFILE_NOT_FOUND": "Không tìm thấy hồ sơ cá nhân của bạn. Vui lòng tạo hồ sơ trước khi cập nhật.",
   "USER.EMAIL_ALREADY_EXISTS": "Địa chỉ email này đã được sử dụng bởi một tài khoản khác.",
   "ROLE.NOT_FOUND": "Không tìm thấy vai trò người dùng tương ứng.",
   "USER.UPDATE_FAILED": "Không thể cập nhật thông tin người dùng.",
@@ -129,6 +132,10 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "PAYMENT.FAILED": "Giao dịch thanh toán không thành công. Vui lòng thử lại!",
   "PAYMENT.ORDER_NOT_FOUND": "Không tìm thấy thông tin đơn hàng.",
   "SUBSCRIPTION.ALREADY_ACTIVE": "Bạn hiện đang có một gói dịch vụ đang hoạt động.",
+  "AI.SUBSCRIPTION_REQUIRED": "Bạn chưa có gói đăng ký phù hợp để sử dụng Trợ lý AI. Vui lòng đăng ký gói để tiếp tục.",
+  "AI.ACCESS_DENIED": "Bạn chưa có quyền sử dụng Trợ lý AI. Vui lòng kiểm tra gói đăng ký của mình.",
+  "SUBSCRIPTION.REQUIRED": "Bạn chưa có gói đăng ký phù hợp để sử dụng Trợ lý AI. Vui lòng đăng ký gói để tiếp tục.",
+  "SUBSCRIPTION.NOT_ACTIVE": "Gói đăng ký của bạn chưa được kích hoạt hoặc đã hết hạn.",
 
   // Video & Series Management
   "VIDEO.NOT_FOUND": "Không tìm thấy video bài học yêu cầu.",

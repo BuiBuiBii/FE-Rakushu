@@ -63,6 +63,7 @@ export default function ProfilePage() {
 
   // Trạng thái nạp dữ liệu thật & lưu thay đổi
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [hasProfile, setHasProfile] = useState<boolean | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [selectedAvatarFile, setSelectedAvatarFile] = useState<File | null>(null);
   const savedAvatarKeyRef = useRef<string | null>(null);
@@ -249,6 +250,7 @@ export default function ProfilePage() {
           sessionDurationMinutes: data.profile?.sessionDurationMinutes ?? 10,
         };
 
+        setHasProfile(Boolean(data.profile?.id));
         setProfile(realProfile);
         setDraftProfile(realProfile);
       } catch (err) {
@@ -267,6 +269,11 @@ export default function ProfilePage() {
 
   // Bắt đầu chỉnh sửa trực tiếp tại trang
   const handleStartEdit = () => {
+    if (hasProfile === false) {
+      triggerToast("Không tìm thấy hồ sơ cá nhân của bạn. Vui lòng tạo hồ sơ trước khi cập nhật.");
+      return;
+    }
+
     setSelectedAvatarFile(null);
     setDraftProfile({ ...profile });
     setDraftPassword("");

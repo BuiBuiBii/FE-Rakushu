@@ -12,6 +12,10 @@ import {
 import { LearnerVideoItem } from "@/types/video-api";
 import { KrashenVideoRecommendationDto } from "@/types/video-tracking";
 import { cn } from "@/lib/utils";
+import { getYouTubeThumbnailUrl } from "@/lib/youtube";
+
+const FALLBACK_THUMBNAIL =
+  "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
 
 interface BelowSubtitleRecommendationsProps {
   seriesName?: string;
@@ -46,15 +50,17 @@ function getThumbnailUrl(video: LearnerVideoItem): string {
       a.mediaType?.toLowerCase() === "thumbnail" ||
       a.contentType?.toLowerCase().startsWith("image/")
   );
-  const rawThumb = thumbAsset?.storageKey || video.series?.thumbnailKey || "";
+  const rawThumb = video.thumbnail || thumbAsset?.storageKey || video.series?.thumbnailKey || "";
   if (rawThumb.startsWith("http://") || rawThumb.startsWith("https://") || rawThumb.startsWith("blob:")) {
     return rawThumb;
   }
   if (rawThumb) {
+    const youtubeThumb = video.sourceUrl ? getYouTubeThumbnailUrl(video.sourceUrl) : "";
+    if (youtubeThumb) return youtubeThumb;
     const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
     return `${baseUrl}/${rawThumb.replace(/^\/+/, "")}`;
   }
-  return "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
+  return FALLBACK_THUMBNAIL;
 }
 
 export function BelowSubtitleRecommendations({
@@ -198,6 +204,10 @@ export function BelowSubtitleRecommendations({
                   <img
                     src={getThumbnailUrl(nextVideo)}
                     alt={nextVideo.title}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = FALLBACK_THUMBNAIL;
+                    }}
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#5B8267] text-[10px] font-bold text-white shadow-xs">
@@ -275,6 +285,10 @@ export function BelowSubtitleRecommendations({
                           <img
                             src={getThumbnailUrl(item)}
                             alt={item.title}
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = FALLBACK_THUMBNAIL;
+                            }}
                             className="w-full h-full object-cover"
                           />
                           <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 font-mono text-[10px] text-white">
@@ -341,6 +355,10 @@ export function BelowSubtitleRecommendations({
                         <img
                           src={thumb}
                           alt={rec.title}
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = FALLBACK_THUMBNAIL;
+                          }}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                         <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[11px] font-bold backdrop-blur-xs shadow-xs">
@@ -387,6 +405,10 @@ export function BelowSubtitleRecommendations({
                       <img
                         src={getThumbnailUrl(item)}
                         alt={item.title}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = FALLBACK_THUMBNAIL;
+                        }}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                       <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 font-mono text-[11px] text-white">
