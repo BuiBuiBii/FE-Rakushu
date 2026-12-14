@@ -350,6 +350,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // Trang thanh toán: để document bên ngoài chịu trách nhiệm cuộn,
+  // tránh tạo thêm một thanh cuộn bên trong khu vực nội dung.
+  if (pathname.startsWith("/payment")) {
+    return (
+      <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        {renderIncompleteProfileBanner()}
+        <div className="min-h-screen flex bg-[#f8fafc] dark:bg-slate-950">
+          <Sidebar />
+          <main className="learner-portal flex-1 min-w-0 w-full min-h-screen px-4 sm:px-6 lg:px-8 xl:px-10 py-3 bg-[#f8fafc] dark:bg-slate-950">
+            <div className="w-full">{children}</div>
+          </main>
+        </div>
+        <Toaster position="top-center" containerStyle={{ zIndex: 10000 }} />
+      </div>
+    );
+  }
+
   // 7. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại: Mở rộng tràn toàn màn hình, không bị thừa khoảng trắng 2 bên
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
