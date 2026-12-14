@@ -24,8 +24,14 @@ import { VideoDetailDto } from "@/types/video";
 import { formatDuration } from "./room-utils";
 import { cn } from "@/lib/utils";
 
+export interface RoomVideoPlayToOptions {
+  muted?: boolean;
+  pauseOnReach?: boolean;
+}
+
 export interface RoomVideoRef {
   seekTo: (timeSeconds: number) => void;
+  playTo: (targetSeconds: number, options?: RoomVideoPlayToOptions) => Promise<boolean>;
   playSegment: (start: number, end: number) => Promise<void>;
   playUntil: (start: number, end: number) => void;
   play: () => void;
@@ -53,11 +59,14 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const segmentIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const stopAtTimeRef = useRef<number | null>(null);
-    const onSegmentCompleteRef = useRef<(() => void) | null>(null);
+    const pauseOnReachRef = useRef<boolean>(true);
+    const onSegmentCompleteRef = useRef<((completed: boolean) => void) | null>(null);
     const pendingBoundedRef = useRef<{
-      start: number;
+      start?: number;
       end: number;
-      onComplete?: () => void;
+      muted?: boolean;
+      pauseOnReach?: boolean;
+      onComplete?: (completed: boolean) => void;
     } | null>(null);
 
     const activeVideoSrc = useMemo(() => {
@@ -126,12 +135,14 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       if (pendingBoundedRef.current) {
         const pending = pendingBoundedRef.current;
         pendingBoundedRef.current = null;
-        startBoundedPlayback(pending.start, pending.end, pending.onComplete);
+        startBoundedPlayback(
+          pending.start,
+          pending.end,
+          pending.onComplete,
+          pending.muted,
+          pending.pauseOnReach
+        );
         return;
-      }
-      if (materialRange && materialRange.start > 0) {
-        el.currentTime = materialRange.start;
-        setCurrentTime(materialRange.start);
       }
     };
 
@@ -143,9 +154,14 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       setCurrentTime(t);
 
       if (stopAtTimeRef.current !== null && t >= stopAtTimeRef.current && !el.paused) {
-        el.pause();
-        clearSegmentWatcher();
-      } else if (materialRange && t >= materialRange.end && !el.paused) {
+        const stopAt = stopAtTimeRef.current;
+        if (pauseOnReachRef.current) {
+          el.pause();
+          el.currentTime = stopAt;
+          setCurrentTime(stopAt);
+        }
+        clearSegmentWatcher(true);
+      } else if (materialRange && t >= materialRange.end && !el.paused && stopAtTimeRef.current === null) {
         el.pause();
       }
 
@@ -207,12 +223,13 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       }
     };
 
-    const clearSegmentWatcher = () => {
+    const clearSegmentWatcher = (completed = false) => {
       stopAtTimeRef.current = null;
+      pauseOnReachRef.current = true;
       if (pendingBoundedRef.current) {
         const pendingDone = pendingBoundedRef.current.onComplete;
         pendingBoundedRef.current = null;
-        pendingDone?.();
+        pendingDone?.(completed);
       }
       if (segmentIntervalRef.current) {
         clearInterval(segmentIntervalRef.current);
@@ -220,59 +237,121 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       }
       const done = onSegmentCompleteRef.current;
       onSegmentCompleteRef.current = null;
-      done?.();
+      done?.(completed);
     };
 
     const startBoundedPlayback = (
-      start: number,
+      start: number | undefined,
       end: number,
-      onComplete?: () => void
+      onComplete?: (completed: boolean) => void,
+      mutedOverride?: boolean,
+      pauseOnReach = true
     ) => {
       const el = videoRef.current;
       if (!el) {
-        onComplete?.();
+        onComplete?.(false);
         return;
       }
 
-      clearSegmentWatcher();
+      clearSegmentWatcher(false);
       if (el.readyState < 1) {
-        pendingBoundedRef.current = { start, end, onComplete };
+        pendingBoundedRef.current = {
+          start,
+          end,
+          onComplete,
+          muted: mutedOverride,
+          pauseOnReach,
+        };
         return;
+      }
+
+      if (typeof mutedOverride === "boolean") {
+        setIsMuted(mutedOverride);
+        el.muted = mutedOverride;
+      }
+
+      if (typeof start === "number") {
+        if (Math.abs((el.currentTime || 0) - start) > 0.2) {
+          el.currentTime = start;
+          setCurrentTime(start);
+          onTimeUpdate?.(start);
+        }
+      } else {
+        const cur = el.currentTime || 0;
+        if (cur >= end - 0.15) {
+          if (pauseOnReach) {
+            el.pause();
+            if (Math.abs(cur - end) > 0.05) {
+              el.currentTime = end;
+              setCurrentTime(end);
+              onTimeUpdate?.(end);
+            }
+          }
+          onComplete?.(true);
+          return;
+        }
       }
 
       stopAtTimeRef.current = end;
+      pauseOnReachRef.current = pauseOnReach;
       onSegmentCompleteRef.current = onComplete || null;
-      el.currentTime = start;
-      setCurrentTime(start);
+
+      const watchPlayback = () => {
+        if (stopAtTimeRef.current !== end) return;
+        segmentIntervalRef.current = setInterval(() => {
+          const reached = Boolean(el && !el.seeking && el.currentTime >= end);
+          if (!el || reached || el.paused || el.ended) {
+            if (reached) {
+              if (pauseOnReach) {
+                if (!el.paused) el.pause();
+                el.currentTime = end;
+                setCurrentTime(end);
+                onTimeUpdate?.(end);
+              }
+            } else if (el && !el.paused) {
+              el.pause();
+            }
+            clearSegmentWatcher(reached);
+          }
+        }, 30);
+      };
 
       el.play()
-        .then(() => {
-          if (stopAtTimeRef.current !== end) return;
-          segmentIntervalRef.current = setInterval(() => {
-            if (!el || (!el.seeking && el.currentTime >= end) || el.paused || el.ended) {
-              if (el && !el.paused) {
-                el.pause();
-              }
-              clearSegmentWatcher();
-            }
-          }, 30);
-        })
+        .then(watchPlayback)
         .catch(() => {
-          clearSegmentWatcher();
+          // Dự phòng khi trình duyệt chặn autoplay có âm thanh: phát tắt tiếng để thanh video vẫn chạy tới mốc dừng
+          el.muted = true;
+          setIsMuted(true);
+          el.play()
+            .then(watchPlayback)
+            .catch(() => {
+              clearSegmentWatcher(false);
+            });
         });
     };
 
     useImperativeHandle(ref, () => ({
       seekTo: (timeSeconds: number) => {
-        clearSegmentWatcher();
+        clearSegmentWatcher(false);
         if (videoRef.current) {
           videoRef.current.currentTime = timeSeconds;
           setCurrentTime(timeSeconds);
         }
       },
+      playTo: (targetSeconds: number, options?: RoomVideoPlayToOptions) => {
+        return new Promise<boolean>((resolve) => {
+          startBoundedPlayback(
+            undefined,
+            targetSeconds,
+            resolve,
+            options?.muted ?? false,
+            options?.pauseOnReach ?? true
+          );
+        });
+      },
       playSegment: (start: number, end: number) => {
         return new Promise<void>((resolve) => {
-          startBoundedPlayback(start, end, resolve);
+          startBoundedPlayback(start, end, () => resolve());
         });
       },
       playUntil: (start: number, end: number) => {
