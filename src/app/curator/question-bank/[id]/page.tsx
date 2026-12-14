@@ -15,16 +15,13 @@ import {
   AlertCircle,
   Clock,
   Sparkles,
-  Layers,
   Keyboard,
   Headphones,
-  X,
-  Copy,
   Archive,
   Lock,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { srsApi, normalizeBankQuestionSourceType } from "@/api/srs.api";
+import { srsApi } from "@/api/srs.api";
 import { BankQuestionDto, UpdateBankQuestionPayload } from "@/types/srs-api";
 import {
   resolveQuestionType,
@@ -37,7 +34,6 @@ import {
   SelectedMediaContextPreview,
 } from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
-import { QuestionSourceBadge } from "@/components/curator/question-bank/question-source-badge";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
@@ -51,7 +47,7 @@ export default function CuratorQuestionDetailPage() {
     rawReturnTo && rawReturnTo.startsWith("/curator/") ? rawReturnTo : null;
   const returnToLabel = safeReturnTo
     ? safeReturnTo.startsWith("/curator/question-bank")
-      ? "Quay lại Hàng đợi duyệt"
+      ? "Quay lại Ngân hàng câu hỏi"
       : safeReturnTo.startsWith("/curator/dashboard/high-error-questions")
       ? "Quay lại Câu hỏi hay sai"
       : safeReturnTo.startsWith("/curator/dashboard")
@@ -77,7 +73,6 @@ export default function CuratorQuestionDetailPage() {
 
   // Action states
   const [isPending, startTransition] = useTransition();
-  const [isApproving, setIsApproving] = useState<boolean>(false);
   const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
 
   // Load question detail
@@ -304,60 +299,10 @@ export default function CuratorQuestionDetailPage() {
     toast("Đã gỡ bỏ phân đoạn video/audio khỏi câu hỏi");
   };
 
-  // Handler: Duyệt câu hỏi (Khi đang duyệt: Lưu toàn bộ nội dung mới chỉnh sửa và Duyệt câu hỏi)
-  const handleApprove = async () => {
-    if (!question) return;
-    if (
-      question.status !== "Draft" &&
-      String(question.status) !== "1" &&
-      question.isActive === false
-    ) {
-      return;
-    }
-
-    const payload = validateAndBuildPayload();
-    if (!payload) return;
-
-    setIsApproving(true);
-    try {
-      await srsApi.updateQuestion(question.id, payload);
-      await srsApi.approveQuestion(question.id);
-
-      toast.success(
-        "✓ Đã lưu thay đổi và duyệt câu hỏi thành công! (Trạng thái: Đã duyệt)"
-      );
-      setQuestion((prev) =>
-        prev
-          ? {
-              ...prev,
-              ...payload,
-              status: "Published",
-              isActive: true,
-              updatedAt: new Date().toISOString(),
-            }
-          : null
-      );
-    } catch (err: any) {
-      console.error("Lỗi khi duyệt câu hỏi:", err);
-      const msg = extractApiErrorMessage(
-        err,
-        "Không thể duyệt câu hỏi. Vui lòng thử lại."
-      );
-      toast.error(msg, { duration: 6000 });
-    } finally {
-      setIsApproving(false);
-    }
-  };
-
-  // Handler: Lưu chỉnh sửa (Chỉ áp dụng khi câu hỏi ĐÃ DUYỆT và đang được chỉnh sửa lại)
+  // Handler: Lưu chỉnh sửa câu hỏi (Chỉ áp dụng khi câu hỏi đang hoạt động)
   const handleSave = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!question) return;
-    if (
-      question.status !== "Draft" &&
-      String(question.status) !== "1" &&
-      question.isActive === false
-    ) {
+    if (!question || question.isActive === false) {
       return;
     }
 
@@ -422,11 +367,7 @@ export default function CuratorQuestionDetailPage() {
     );
   }
 
-  const isDraft =
-    question.status === "Draft" || String(question.status) === "1";
-  const isArchived = !isDraft && question.isActive === false;
-  const isAiSource =
-    normalizeBankQuestionSourceType(question.sourceType, question.status) === "Ai";
+  const isArchived = question.isActive === false;
 
   return (
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
@@ -464,22 +405,12 @@ export default function CuratorQuestionDetailPage() {
           </nav>
         </div>
 
-        {/* Header Actions & Trạng thái 3-state (Draft | Published | Archived) */}
+        {/* Header Actions & Trạng thái 2-state (Đang hoạt động | Đã gỡ) */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Nguồn tạo (AI / Curator) */}
-          <QuestionSourceBadge
-            sourceType={question.sourceType}
-            fallbackStatus={question.status}
-            size="md"
-          />
-
-          {/* Trạng thái */}
           <span
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
               isArchived
                 ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
-                : isDraft
-                ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
                 : "bg-[#5B8267]/12 text-[#3d654a] border-[#5B8267]/25 dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border-[#7da78c]/45"
             }`}
           >
@@ -488,15 +419,10 @@ export default function CuratorQuestionDetailPage() {
                 <Archive className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                 <span>Đã gỡ / Ngừng sử dụng</span>
               </>
-            ) : isDraft ? (
-              <>
-                <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
-                <span>Bản nháp (Chờ duyệt)</span>
-              </>
             ) : (
               <>
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
-                <span>Đã duyệt (Chính thức)</span>
+                <span>Đang hoạt động</span>
               </>
             )}
           </span>
@@ -518,46 +444,25 @@ export default function CuratorQuestionDetailPage() {
                 <span>Xóa</span>
               </button>
 
-              {/* Nút Duyệt / Lưu */}
-              {isDraft ? (
-                <button
-                  type="button"
-                  disabled={isApproving || isPending}
-                  onClick={handleApprove}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] dark:hover:bg-[#6b9678] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-                >
-                  {isApproving ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang duyệt...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Duyệt câu hỏi này</span>
-                    </>
-                  )}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={isPending || isApproving}
-                  onClick={() => handleSave()}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-                >
-                  {isPending ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-3.5 h-3.5" />
-                      <span>Lưu thay đổi</span>
-                    </>
-                  )}
-                </button>
-              )}
+              {/* Nút Lưu thay đổi */}
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => handleSave()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+              >
+                {isPending ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang lưu...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Lưu thay đổi</span>
+                  </>
+                )}
+              </button>
             </>
           )}
         </div>
@@ -588,11 +493,7 @@ export default function CuratorQuestionDetailPage() {
             onSubmit={(e) => {
               e.preventDefault();
               if (isArchived) return;
-              if (isDraft) {
-                handleApprove();
-              } else {
-                handleSave();
-              }
+              handleSave();
             }}
             className="space-y-6"
           >
@@ -612,11 +513,7 @@ export default function CuratorQuestionDetailPage() {
                     Nội dung câu hỏi
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    {isAiSource && isDraft
-                      ? "Bản nháp do AI khởi tạo — kiểm tra, hoàn thiện câu hỏi và đáp án trước khi phê duyệt."
-                      : isAiSource
-                      ? "Câu hỏi khởi tạo bởi AI và đã qua giám tuyển — kiểm tra hoặc chỉnh sửa nếu cần."
-                      : "Kiểm tra, hoàn thiện các trường dữ liệu và phương án trả lời."}
+                    Kiểm tra, hoàn thiện các trường dữ liệu và phương án trả lời.
                   </p>
                 </div>
                 <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
@@ -829,7 +726,7 @@ export default function CuratorQuestionDetailPage() {
               question
                 ? {
                     expression: question.expression,
-                    reading: question.reading || question.mediaMetadata?.reading,
+                    reading: question.mediaMetadata?.reading,
                   }
                 : undefined
             }
