@@ -340,6 +340,12 @@ export function VideoPlayer({
           };
           sendYouTubeListening();
           disableYouTubeCaptions();
+            // Cho phép bật tiếng lại sau khi YouTube tự mute để autoplay.
+            const cfg = audioConfigRef.current;
+            sendYouTubeCommand("setVolume", [
+              Math.max(0, Math.min(100, Math.round(cfg.volume * 100))),
+            ]);
+            sendYouTubeCommand(cfg.isMuted || cfg.volume === 0 ? "mute" : "unMute");
           if (!ytReadyRef.current) {
             pendingYtPlayRef.current = true;
           } else if (pendingYtSeekRef.current !== null) {
@@ -891,7 +897,13 @@ export function VideoPlayer({
                 sendYouTubeCommand("addEventListener", ["onApiChange"]);
                 disableYouTubeCaptions();
               }}
-              className="absolute inset-0 w-full h-full border-0 pointer-events-none z-0"
+              className="absolute border-0 pointer-events-none z-0"
+              style={{
+                top: "-12.5%",
+                left: "-12.5%",
+                width: "125%",
+                height: "125%",
+              }}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               title={title || "Learner Video Player"}
             />
