@@ -112,11 +112,12 @@ export const videoApi = {
    * Lấy danh sách toàn bộ video hệ thống
    */
   getAllVideos: async (
-    params?: GetLearnerVideosParams
+    params?: GetLearnerVideosParams,
+    signal?: AbortSignal
   ): Promise<GetLearnerVideosResponse> => {
     const response = await axiosClient.get<GetLearnerVideosResponse>(
       "/api/videos",
-      { params }
+      { params, signal }
     );
     return response.data;
   },
