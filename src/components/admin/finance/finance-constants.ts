@@ -146,15 +146,18 @@ export function buildFinanceRouteUrl(
   year: number,
   months: number[]
 ): string {
-  const basePath = service
-    ? `/admin/finance/${encodeURIComponent(String(service))}`
-    : "/admin/finance";
   const query = new URLSearchParams();
+  if (!service) {
+    query.set("tab", "finance");
+  }
   query.set("year", String(year));
   if (months.length > 0) {
     const sorted = [...months].sort((a, b) => a - b);
     query.set("months", sorted.join(","));
   }
+  const basePath = service
+    ? `/admin/finance/${encodeURIComponent(String(service))}`
+    : "/admin";
   return `${basePath}?${query.toString()}`;
 }
 
