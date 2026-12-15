@@ -159,6 +159,7 @@ function UploadContent() {
   const [contentCategoryId, setContentCategoryId] = useState<string>("");
   const [seriesId, setSeriesId] = useState<string>("");
   const [sortOrder, setSortOrder] = useState<number>(1);
+  const [hasManualSortOrder, setHasManualSortOrder] = useState<boolean>(false);
   const [sourceType, setSourceType] = useState<string>("UploadedByLearner");
   const [userRole, setUserRole] = useState<string>("");
   const [sourceUrl, setSourceUrl] = useState<string>("");
@@ -914,6 +915,12 @@ function UploadContent() {
     }
     return candidate;
   }, [activeUsedSortOrders]);
+
+  useEffect(() => {
+    if (!hasManualSortOrder) {
+      setSortOrder(suggestedSortOrder);
+    }
+  }, [suggestedSortOrder, hasManualSortOrder]);
 
   const isDuplicateSortOrder = useMemo(() => {
     const sortNum = Number(sortOrder);
@@ -1817,6 +1824,7 @@ function UploadContent() {
                           type="button"
                           onClick={() => {
                             setSeriesId("");
+                            setHasManualSortOrder(false);
                             setIsSeriesDropdownOpen(false);
                             setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
                           }}
@@ -1838,6 +1846,7 @@ function UploadContent() {
                               type="button"
                               onClick={() => {
                                 setSeriesId(s.id);
+                                setHasManualSortOrder(false);
                                 setIsSeriesDropdownOpen(false);
                                 setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
                               }}
@@ -1869,6 +1878,7 @@ function UploadContent() {
                         onClick={() => {
                           if (isReadOnly) return;
                           setSortOrder(suggestedSortOrder);
+                          setHasManualSortOrder(false);
                           setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
                         }}
                         className="text-[10.5px] text-[#5B8267] dark:text-[#7ba989] font-semibold hover:underline cursor-pointer"
@@ -1888,6 +1898,7 @@ function UploadContent() {
                     onChange={(e) => {
                       if (isReadOnly) return;
                       const val = parseInt(e.target.value, 10);
+                      setHasManualSortOrder(true);
                       setSortOrder(isNaN(val) ? 1 : Math.max(1, val));
                       setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
                     }}

@@ -38,6 +38,8 @@ export interface ImportedVideo {
   cancelReason?: string;
   contentCategoryId?: string;
   seriesId?: string;
+  seriesName?: string;
+  seriesSlug?: string;
   sortOrder?: number;
 }
 
