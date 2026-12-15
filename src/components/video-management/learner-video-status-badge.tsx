@@ -136,13 +136,33 @@ export function LearnerVideoStatusBadge({
     );
   }
 
-  // 7. Đang tải video (Processing / Mặc định)
+  // 7. Đang xử lý (Processing / Engine Processing)
+  if (
+    normStatus === "processing" ||
+    normStatus === "engine_processing" ||
+    normStatus === "encoding" ||
+    normStatus === "analyzing" ||
+    normStatus === "4"
+  ) {
+    return (
+      <span
+        className={`inline-flex items-center rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800/80 text-sky-700 dark:text-sky-300 font-semibold shrink-0 select-none ${
+          size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
+        } ${className}`}
+      >
+        <span>Đang xử lý</span>
+      </span>
+    );
+  }
+
+  // 8. Mặc định
   return (
     <span
-      className={`inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-amber-700 dark:text-amber-400 font-semibold shrink-0 select-none ${size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
-        } ${className}`}
+      className={`inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-amber-700 dark:text-amber-400 font-semibold shrink-0 select-none ${
+        size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
+      } ${className}`}
     >
-      <span>Đang tải video</span>
+      <span>Đang xử lý</span>
     </span>
   );
 }

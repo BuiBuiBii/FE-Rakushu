@@ -36,7 +36,7 @@ import {
   ToggleRight,
   ShieldCheck,
 } from "lucide-react";
-import { seriesApi, storageApi } from "@/api";
+import { seriesApi, storageApi, videoApi } from "@/api";
 import {
   SeriesResponse,
   CreateSeriesRequest,
@@ -53,6 +53,7 @@ import { showTopToast } from "@/lib/toast-helper";
 export default function MySeriesPage() {
   const [isMounted, setIsMounted] = useState<boolean>(false);
   const [seriesList, setSeriesList] = useState<SeriesResponse[]>([]);
+  const [seriesIdsWithVideos, setSeriesIdsWithVideos] = useState<Set<string>>(() => new Set());
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,8 +125,32 @@ export default function MySeriesPage() {
     setError(null);
 
     try {
-      const data = await seriesApi.getMySeries();
+      const [data, firstVideosPage] = await Promise.all([
+        seriesApi.getMySeries(),
+        videoApi.getMyVideos({ pageNumber: 1, pageSize: 100 }).catch(() => null),
+      ]);
       setSeriesList(Array.isArray(data) ? data : []);
+
+      const hasVideosSet = new Set<string>();
+      firstVideosPage?.items?.forEach((v) => {
+        const sId = v.series?.id?.trim();
+        if (sId) hasVideosSet.add(sId);
+      });
+      const maxPages = Math.min(firstVideosPage?.totalPages || 1, 5);
+      if (maxPages > 1) {
+        const extraPages = await Promise.all(
+          Array.from({ length: maxPages - 1 }, (_, i) =>
+            videoApi.getMyVideos({ pageNumber: i + 2, pageSize: 100 }).catch(() => null)
+          )
+        );
+        extraPages.forEach((p) => {
+          p?.items?.forEach((v) => {
+            const sId = v.series?.id?.trim();
+            if (sId) hasVideosSet.add(sId);
+          });
+        });
+      }
+      setSeriesIdsWithVideos(hasVideosSet);
     } catch (err: any) {
       console.error("Lỗi khi tải danh sách series của tôi:", err);
       setError(
@@ -473,6 +498,10 @@ export default function MySeriesPage() {
 
   // Mở modal xác nhận xóa
   const handleOpenDeleteModal = (item: SeriesResponse) => {
+    if (seriesIdsWithVideos.has(item.id)) {
+      showToast("Không thể xóa do có video bên trong", "error");
+      return;
+    }
     setSeriesToDelete(item);
     setDeleteError(null);
   };
@@ -945,6 +974,7 @@ export default function MySeriesPage() {
 
                   const isToggling = togglingId === series.id;
 
+                  const hasVideos = seriesIdsWithVideos.has(series.id);
                   return (
                     <tr
                       key={series.id}
@@ -1073,9 +1103,14 @@ export default function MySeriesPage() {
 
                           <button
                             type="button"
+                            disabled={hasVideos}
                             onClick={() => handleOpenDeleteModal(series)}
-                            title="Xóa chuỗi bài"
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:border-red-200 text-slate-400 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 transition-colors cursor-pointer"
+                            title={
+                              hasVideos
+                                ? "Không thể xóa chuỗi bài học vì đang có video bên trong"
+                                : "Xóa chuỗi bài"
+                            }
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:border-red-200 text-slate-400 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-slate-200 disabled:hover:text-slate-400 dark:disabled:hover:bg-transparent dark:disabled:hover:border-slate-700 dark:disabled:hover:text-slate-400"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

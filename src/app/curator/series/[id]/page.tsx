@@ -150,10 +150,7 @@ export default function CuratorSeriesDetailPage() {
     };
   }, [isEditModalOpen, isDeleteModalOpen]);
 
-  // 5. State gỡ video khỏi series
-  const [detachingVideoId, setDetachingVideoId] = useState<string | null>(null);
-
-  // 6. Toast thông báo chuẩn top-center
+  // 5. Toast thông báo chuẩn top-center
   const showToast = (text: string, type: "success" | "error" = "success") => {
     showTopToast(text, type);
   };
@@ -356,6 +353,10 @@ export default function CuratorSeriesDetailPage() {
   // Xác nhận xóa Series
   const handleConfirmDelete = async () => {
     if (!series) return;
+    if (videos.length > 0) {
+      setDeleteError("Không thể xóa chuỗi bài học vì đang có video bên trong.");
+      return;
+    }
     setIsDeleting(true);
     setDeleteError(null);
 
@@ -375,36 +376,6 @@ export default function CuratorSeriesDetailPage() {
       );
     } finally {
       setIsDeleting(false);
-    }
-  };
-
-  // Gỡ một video khỏi series này
-  const handleDetachVideo = async (videoId: string, videoTitle: string) => {
-    if (
-      !confirm(
-        `Bạn có chắc chắn muốn gỡ video "${videoTitle}" khỏi chuỗi bài học này không?`
-      )
-    ) {
-      return;
-    }
-
-    setDetachingVideoId(videoId);
-    try {
-      // Gọi videoApi.updateVideo để gán seriesId: null hoặc rỗng
-      await videoApi.updateVideo(videoId, {
-        seriesId: undefined,
-      } as any);
-
-      setVideos((prev) => prev.filter((v) => v.id !== videoId));
-      showToast(`Đã gỡ video "${videoTitle}" khỏi chuỗi bài học!`);
-    } catch (err: any) {
-      console.error("Lỗi khi gỡ video khỏi series:", err);
-      showToast(
-        err.response?.data?.message || "Không thể gỡ video khỏi series.",
-        "error"
-      );
-    } finally {
-      setDetachingVideoId(null);
     }
   };
 
@@ -531,9 +502,18 @@ export default function CuratorSeriesDetailPage() {
           </button>
           <button
             type="button"
-            onClick={() => setIsDeleteModalOpen(true)}
-            className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 text-slate-400 transition-colors cursor-pointer"
-            title="Xóa series"
+            disabled={isLoading || videos.length > 0}
+            onClick={() => {
+              if (videos.length > 0) return;
+              setDeleteError(null);
+              setIsDeleteModalOpen(true);
+            }}
+            className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 text-slate-400 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-400 dark:disabled:hover:bg-transparent dark:disabled:hover:text-slate-400"
+            title={
+              videos.length > 0
+                ? "Không thể xóa series vì đang có video bên trong"
+                : "Xóa series"
+            }
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -667,7 +647,6 @@ export default function CuratorSeriesDetailPage() {
                   (video as any).thumbnailUrl ||
                   (video as any).thumbnailKey ||
                   "";
-                const isDetaching = detachingVideoId === video.id;
                 const durationText = formatEpisodeDuration(video.duration);
 
                 return (
@@ -706,29 +685,11 @@ export default function CuratorSeriesDetailPage() {
                       </div>
                     </div>
 
-                    {/* Curator Footer actions: Icon thùng rác gỡ khỏi series */}
+                    {/* Curator Footer actions */}
                     <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/90 flex items-center justify-between gap-2">
                       <span className="text-[11px] font-medium text-slate-400 dark:text-zinc-500">
                         Tập {globalIdx + 1}
                       </span>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDetachVideo(video.id, video.title);
-                        }}
-                        disabled={isDetaching}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer disabled:opacity-50"
-                        title="Gỡ khỏi series"
-                        aria-label="Gỡ khỏi series"
-                      >
-                        {isDetaching ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-red-500" />
-                        ) : (
-                          <Trash2 className="w-4 h-4" />
-                        )}
-                      </button>
                     </div>
                   </div>
                 );

@@ -36,7 +36,7 @@ import {
   Home,
   ShieldCheck,
 } from "lucide-react";
-import { seriesApi, storageApi } from "@/api";
+import { seriesApi, storageApi, videoApi } from "@/api";
 import { showTopToast } from "@/lib/toast-helper";
 import {
   SeriesResponse,
@@ -53,6 +53,7 @@ import { cn } from "@/lib/utils";
 export default function CuratorSeriesPage() {
   const [isMounted, setIsMounted] = useState<boolean>(false);
   const [seriesList, setSeriesList] = useState<SeriesResponse[]>([]);
+  const [seriesIdsWithVideos, setSeriesIdsWithVideos] = useState<Set<string>>(() => new Set());
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -127,8 +128,35 @@ export default function CuratorSeriesPage() {
 
     try {
       // Ưu tiên gọi seriesApi.getAll() cho phân hệ Curator
-      const data = await seriesApi.getAll();
+      const [data, allVideosFirstPage, curatedFirstPage, myFirstPage] = await Promise.all([
+        seriesApi.getAll(),
+        videoApi.getAllVideos({ pageNumber: 1, pageSize: 100 }).catch(() => null),
+        videoApi.getCuratedVideos({ pageNumber: 1, pageSize: 100 }).catch(() => null),
+        videoApi.getMyVideos({ pageNumber: 1, pageSize: 100 }).catch(() => null),
+      ]);
       setSeriesList(Array.isArray(data) ? data : []);
+
+      const hasVideosSet = new Set<string>();
+      const collectSeriesId = (items?: any[]) => {
+        items?.forEach((v) => {
+          const sId = (v?.series?.id || v?.seriesId || "").trim();
+          if (sId) hasVideosSet.add(sId);
+        });
+      };
+      collectSeriesId(allVideosFirstPage?.items);
+      collectSeriesId(curatedFirstPage?.items);
+      collectSeriesId(myFirstPage?.items);
+
+      const maxAllPages = Math.min(allVideosFirstPage?.totalPages || 1, 5);
+      if (maxAllPages > 1) {
+        const extraPages = await Promise.all(
+          Array.from({ length: maxAllPages - 1 }, (_, i) =>
+            videoApi.getAllVideos({ pageNumber: i + 2, pageSize: 100 }).catch(() => null)
+          )
+        );
+        extraPages.forEach((p) => collectSeriesId(p?.items));
+      }
+      setSeriesIdsWithVideos(hasVideosSet);
     } catch (err: any) {
       console.warn("Lỗi khi tải getAll series, thử fallback sang getMySeries:", err);
       try {
@@ -520,6 +548,10 @@ export default function CuratorSeriesPage() {
   // Mở modal xác nhận xóa
   const handleOpenDeleteModal = (item: SeriesResponse, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    if (seriesIdsWithVideos.has(item.id)) {
+      showToast("Không thể xóa do có video bên trong", "error");
+      return;
+    }
     setSeriesToDelete(item);
     setDeleteError(null);
   };
@@ -959,6 +991,7 @@ export default function CuratorSeriesPage() {
                       : "";
 
                   const isToggling = togglingId === series.id;
+                  const hasVideos = seriesIdsWithVideos.has(series.id);
 
                   return (
                     <tr
@@ -1059,9 +1092,14 @@ export default function CuratorSeriesPage() {
                           </button>
                           <button
                             type="button"
+                            disabled={hasVideos}
                             onClick={() => handleOpenDeleteModal(series)}
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 text-slate-400 transition-colors cursor-pointer"
-                            title="Xóa series (chỉ xóa được chuỗi rỗng)"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 text-slate-400 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-400 dark:disabled:hover:bg-transparent dark:disabled:hover:text-slate-400"
+                            title={
+                              hasVideos
+                                ? "Không thể xóa chuỗi bài học vì đang có video bên trong"
+                                : "Xóa series (chỉ xóa được chuỗi rỗng)"
+                            }
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

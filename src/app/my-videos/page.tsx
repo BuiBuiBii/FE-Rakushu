@@ -37,9 +37,10 @@ import {
   VideoFilterTab,
   VideoProcessingStatus,
 } from "@/types/video-management";
-import { videoApi, profileApi } from "@/api";
+import { videoApi, profileApi, seriesApi } from "@/api";
 import { LearnerVideoItem, resolveVideoRejectionReason } from "@/types/video-api";
 import { ContentCategoryItem } from "@/types/profile";
+import { SeriesResponse } from "@/types/series";
 import { toSlug } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 import { parseApiError } from "@/lib/api-error";
@@ -97,7 +98,7 @@ function mapLearnerVideoToImportedVideo(
     mappedStatus = "approved";
   } else if (["rejected", "declined"].includes(statusLower)) {
     mappedStatus = "rejected";
-  } else if (["processing", "encoding", "analyzing"].includes(statusLower)) {
+  } else if (["processing", "engine_processing", "encoding", "analyzing", "4"].includes(statusLower)) {
     mappedStatus = "processing";
   } else {
     mappedStatus = "pending_review";
@@ -159,7 +160,9 @@ function mapLearnerVideoToImportedVideo(
     rejectReason,
     importedAt: importedDate,
     contentCategoryId: item.contentCategory?.id,
-    seriesId: item.series?.id,
+    seriesId: item.series?.id || (item as any).seriesId || undefined,
+    seriesName: item.series?.name || item.series?.japaneseName || undefined,
+    seriesSlug: item.series?.slug || undefined,
     sortOrder: item.sortOrder || 0,
     processingStage:
       isSoftDeleted
@@ -171,7 +174,7 @@ function mapLearnerVideoToImportedVideo(
             : mappedStatus === "pending_review"
               ? "Đang chờ kiểm định (Pending)"
               : mappedStatus === "processing"
-                ? "Đang tải video"
+                ? "Đang xử lý"
                 : mappedStatus === "approved"
                   ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
                   : mappedStatus === "rejected"
@@ -184,6 +187,7 @@ export default function MyVideosPage() {
   const router = useRouter();
   const [videos, setVideos] = useState<ImportedVideo[]>([]);
   const [curatorCats, setCuratorCats] = useState<ContentCategoryItem[]>([]);
+  const [mySeriesMap, setMySeriesMap] = useState<Map<string, SeriesResponse>>(() => new Map());
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -205,6 +209,19 @@ export default function MyVideosPage() {
       .then((cats) => {
         if (Array.isArray(cats) && cats.length > 0) {
           setCuratorCats(cats);
+        }
+      })
+      .catch(() => { });
+
+    seriesApi
+      .getMySeries()
+      .then((seriesList) => {
+        if (Array.isArray(seriesList) && seriesList.length > 0) {
+          const map = new Map<string, SeriesResponse>();
+          seriesList.forEach((s) => {
+            if (s?.id) map.set(s.id, s);
+          });
+          setMySeriesMap(map);
         }
       })
       .catch(() => { });
@@ -251,7 +268,7 @@ export default function MyVideosPage() {
   }, [curatorCats]);
 
   useEffect(() => {
-    if (curatorCats.length > 0) {
+    if (curatorCats.length > 0 || mySeriesMap.size > 0) {
       setVideos((prev) =>
         prev.map((v) => {
           const matched = curatorCats.find(
@@ -260,18 +277,26 @@ export default function MyVideosPage() {
               c.slug === v.categorySlug ||
               c.name === v.category
           );
-          if (matched) {
-            return {
-              ...v,
-              categorySlug: matched.slug || v.categorySlug || toSlug(v.category),
-              categoryColor: getCategoryCuratorColor(matched),
-            };
-          }
-          return v;
+          const matchedSeries = v.seriesId ? mySeriesMap.get(v.seriesId) : undefined;
+          return {
+            ...v,
+            ...(matched
+              ? {
+                  categorySlug: matched.slug || v.categorySlug || toSlug(v.category),
+                  categoryColor: getCategoryCuratorColor(matched),
+                }
+              : {}),
+            ...(matchedSeries && !v.seriesName
+              ? {
+                  seriesName: matchedSeries.name || matchedSeries.japaneseName,
+                  seriesSlug: matchedSeries.slug,
+                }
+              : {}),
+          };
         })
       );
     }
-  }, [curatorCats]);
+  }, [curatorCats, mySeriesMap]);
 
   useEffect(() => {
     fetchVideos(1);
@@ -289,13 +314,18 @@ export default function MyVideosPage() {
   // Filtered videos according to Moderation Flow (Flow 1: Digestion)
   const filteredVideos = useMemo(() => {
     return videos.filter((video) => {
-      // 1. Status filter: Đang tải video | Đã duyệt | Bị từ chối | Đã hủy | Đã xóa bởi Curator
+      // 1. Status filter: Chờ kiểm định | Đang xử lý | Đã duyệt | Bị từ chối | Đã xóa bởi Curator
       if (statusFilter !== "all") {
         if (
-          (statusFilter === "pending_review" || statusFilter === "processing") &&
+          statusFilter === "pending_review" &&
+          (video.isSoftDeleted || video.status !== "pending_review")
+        ) {
+          return false;
+        }
+        if (
+          statusFilter === "processing" &&
           (video.isSoftDeleted ||
-            (video.status !== "pending_review" &&
-              video.status !== "processing" &&
+            (video.status !== "processing" &&
               video.status !== "importing" &&
               video.status !== "moderating"))
         ) {
@@ -373,6 +403,13 @@ export default function MyVideosPage() {
             category: updated.category,
             contentCategoryId: updated.contentCategoryId,
             seriesId: updated.seriesId,
+            seriesName: updated.seriesId
+              ? mySeriesMap.get(updated.seriesId)?.name ||
+                mySeriesMap.get(updated.seriesId)?.japaneseName
+              : undefined,
+            seriesSlug: updated.seriesId
+              ? mySeriesMap.get(updated.seriesId)?.slug
+              : undefined,
             sortOrder: updated.sortOrder,
           }
           : v
@@ -390,7 +427,7 @@ export default function MyVideosPage() {
     const target = videos.find((v) => v.id === id);
     if (!target) return;
     if (target.status !== "pending_review") {
-      showToast("Chỉ có thể xóa video khi đang ở trạng thái đang tải video!", "error");
+      showToast("Chỉ có thể xóa video khi đang ở trạng thái chờ kiểm định!", "error");
       return;
     }
     const videoTitle = target?.title || "video này";
@@ -476,7 +513,7 @@ export default function MyVideosPage() {
           category: data.category || "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)",
           description: data.description,
           status: "pending_review",
-          processingStage: "Đang tải video",
+          processingStage: "Đang chờ kiểm định (Pending)",
           importedAt: "Vừa xong",
         };
       });
@@ -499,7 +536,7 @@ export default function MyVideosPage() {
         category: data.category || "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)",
         description: data.description,
         status: "pending_review",
-        processingStage: "Đang tải video",
+        processingStage: "Đang chờ kiểm định (Pending)",
         importedAt: "Vừa xong",
       };
 
@@ -599,13 +636,24 @@ export default function MyVideosPage() {
           <button
             type="button"
             onClick={() => setStatusFilter("pending_review")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "pending_review" || statusFilter === "processing"
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "pending_review"
               ? "bg-[#E8A33D] text-white shadow-2xs shadow-[#E8A33D]/25"
               : "bg-amber-50 dark:bg-amber-950/30 text-[#9A5C05] dark:text-[#E8A33D] border border-amber-200/80 dark:border-amber-900/30 hover:bg-amber-100"
               }`}
           >
-            <Loader2 className={`w-3.5 h-3.5 ${statusFilter === "pending_review" || statusFilter === "processing" ? "animate-spin" : ""}`} />
-            <span>Đang tải video ({stats.pendingReview + stats.processing})</span>
+            <Clock className="w-3.5 h-3.5" />
+            <span>Chờ kiểm định ({stats.pendingReview})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("processing")}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "processing"
+              ? "bg-[#2E90D9] text-white shadow-2xs shadow-[#2E90D9]/25"
+              : "bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 hover:bg-sky-100 dark:hover:bg-sky-950/50"
+              }`}
+          >
+            <Loader2 className={`w-3.5 h-3.5 ${statusFilter === "processing" ? "animate-spin" : ""}`} />
+            <span>Đang xử lý ({stats.processing})</span>
           </button>
           <button
             type="button"
