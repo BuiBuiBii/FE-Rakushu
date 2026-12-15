@@ -201,7 +201,8 @@ export function MaterialsVideoTable({
             <option value="ALL">Tất cả nguồn đăng</option>
             <option value="Curated">Web biên soạn chuẩn</option>
             <option value="UploadedByLearner">Học viên tải lên</option>
-            <option value="ImportedFromExternal">Import từ YouTube</option>
+            <option value="ImportedFromExternal">Nhập từ nguồn ngoài</option>
+            <option value="Unknown">Chưa rõ nguồn</option>
           </select>
         </div>
 
@@ -216,12 +217,17 @@ export function MaterialsVideoTable({
             className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 text-slate-700 dark:text-slate-300"
           >
             <option value="ALL">Tất cả tình trạng</option>
+            <option value="Draft">Bản nháp</option>
             <option value="Ready">Sẵn sàng học</option>
-            <option value="Reviewing">Đang kiểm duyệt</option>
+            <option value="Reviewing">Đang duyệt phụ đề</option>
             <option value="Processing">Đang chạy AI</option>
-            <option value="Pending">Chờ duyệt phụ đề</option>
+            <option value="Pending">Chờ duyệt video</option>
+            <option value="Importing">Đang nhập video</option>
+            <option value="Moderating">Kiểm duyệt tự động</option>
+            <option value="Rejected">Đã từ chối</option>
             <option value="Failed">Lỗi xử lý</option>
             <option value="Archived">Đã lưu trữ / ẩn</option>
+            <option value="Unknown">Trạng thái khác</option>
           </select>
         </div>
 
@@ -313,7 +319,7 @@ export function MaterialsVideoTable({
                   (sum: number, a: any) => sum + (a.fileSizeBytes || a.fileSize || 0),
                   0
                 );
-                const formattedFileSize = formatVideoFileSize(assetBytes, durationSec);
+                const formattedFileSize = formatVideoFileSize(assetBytes);
 
                 // Category theme color
                 const catThemeColor = video.contentCategory?.themeColor || "#5B8267";

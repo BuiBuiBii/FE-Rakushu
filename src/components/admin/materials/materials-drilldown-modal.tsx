@@ -11,7 +11,9 @@ import {
   Search,
   FolderOpen,
 } from "lucide-react";
-import { LearnerVideoItem } from "@/types/video-api";
+import { videoApi } from "@/api/video.api";
+import type { GetLearnerVideosParams, LearnerVideoItem } from "@/types/video-api";
+import { loadMaterialVideos } from "@/services/materials-analytics";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from "@/lib/youtube";
 import {
   formatDisplayDate,
@@ -78,53 +80,65 @@ function resolveVideoPreviewUrl(video: LearnerVideoItem): string | null {
   );
 }
 
-interface MaterialsDrilldownModalProps {
-  isOpen: boolean;
-  onClose: () => void;
+export interface MaterialSelection {
   title: string;
   subtitle?: string;
-  badgeText: string;
-  badgeColor?: string;
-  videos: LearnerVideoItem[];
+  badgeColor: string;
+  expectedCount?: number;
+  params?: Pick<GetLearnerVideosParams, "status" | "contentCategoryId">;
+  matches: (video: LearnerVideoItem) => boolean;
+}
+
+interface MaterialsDrilldownModalProps {
+  selection: MaterialSelection;
+  onClose: () => void;
   onSelectVideo?: (video: LearnerVideoItem) => void;
   hideBackdrop?: boolean;
 }
 
 export function MaterialsDrilldownModal({
-  isOpen,
+  selection,
   onClose,
-  title,
-  subtitle,
-  badgeText,
-  badgeColor = "#5B8267",
-  videos,
   onSelectVideo,
   hideBackdrop = false,
 }: MaterialsDrilldownModalProps) {
-  const [mounted, setMounted] = useState(false);
+  const { title, subtitle, badgeColor, expectedCount, params, matches } = selection;
+  const [videos, setVideos] = useState<LearnerVideoItem[] | null>();
+  const [retry, setRetry] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>(
     {}
   );
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    const controller = new AbortController();
+    setVideos(undefined);
+    loadMaterialVideos(
+      pageNumber => videoApi.getAllVideos({ ...params, pageNumber, pageSize: 100 }, controller.signal),
+      matches
+    ).then(
+      items => {
+        if (!controller.signal.aborted) setVideos(items);
+      },
+      () => {
+        if (!controller.signal.aborted) setVideos(null);
+      }
+    );
+    return () => controller.abort();
+  }, [params, matches, retry]);
 
   // Close on ESC key
   useEffect(() => {
-    if (!isOpen) return;
+    if (hideBackdrop) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [hideBackdrop, onClose]);
 
   // Lock scroll container (<main>, body, html) to completely freeze background while modal is open
   useEffect(() => {
-    if (!isOpen) return;
-
     // 1. Lock the actual Admin scroll container (<main> in admin/layout.tsx)
     const mainEl = document.querySelector("main");
     const originalMainOverflow = mainEl ? mainEl.style.overflow : "";
@@ -163,19 +177,9 @@ export function MaterialsDrilldownModal({
       window.removeEventListener("wheel", handleWheelOutside);
       window.removeEventListener("touchmove", handleTouchOutside);
     };
-  }, [isOpen]);
+  }, []);
 
-  // Reset search when modal opens or closes
-  useEffect(() => {
-    if (isOpen) {
-      setSearchTerm("");
-      setFailedThumbIds({});
-    }
-  }, [isOpen]);
-
-  if (!isOpen || !mounted) return null;
-
-  const filtered = videos.filter((v) => {
+  const filtered = (videos ?? []).filter((v) => {
     const q = searchTerm.toLowerCase().trim();
     if (!q) return true;
     const titleMatch = (v.title || "").toLowerCase().includes(q);
@@ -197,13 +201,16 @@ export function MaterialsDrilldownModal({
     >
       <div
         id="drilldown-modal-content"
-        className="relative w-full max-w-3xl max-h-[85vh] bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden cursor-default my-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="relative w-full max-w-3xl max-h-[85vh] bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden cursor-default my-auto [--matcha-chart:#5B8267] dark:[--matcha-chart:#82C995]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* MODAL HEADER */}
         <div className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
           <div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span
                 className="w-3 h-3 rounded-full shrink-0"
                 style={{ backgroundColor: badgeColor }}
@@ -211,15 +218,11 @@ export function MaterialsDrilldownModal({
               <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
                 {title}
               </h3>
-              <span
-                className="px-2.5 py-0.5 rounded-full text-xs font-bold"
-                style={{
-                  backgroundColor: `${badgeColor}18`,
-                  color: badgeColor,
-                }}
-              >
-                {badgeText}
-              </span>
+              {videos && (
+                <span className="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold">
+                  {videos.length} bài học
+                </span>
+              )}
             </div>
             {subtitle && (
               <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
@@ -242,6 +245,8 @@ export function MaterialsDrilldownModal({
           <Search className="w-4 h-4 text-slate-400 shrink-0" />
           <input
             type="text"
+            aria-label="Tìm bài học"
+            disabled={!videos}
             placeholder="Tìm nhanh theo tên bài học, chuyên ngành hoặc tác giả..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -260,7 +265,21 @@ export function MaterialsDrilldownModal({
 
         {/* MODAL BODY: DANH SÁCH BÀI HỌC THẬT */}
         <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-2.5">
-          {filtered.length === 0 ? (
+          {videos && expectedCount !== undefined && videos.length !== expectedCount && (
+            <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
+              Danh sách có {videos.length} bài, biểu đồ ghi nhận {expectedCount} bài. Hãy làm mới thống kê để đối chiếu.
+            </p>
+          )}
+          {videos === undefined ? (
+            <p role="status" className="py-12 text-center text-sm">Đang tải danh sách bài học…</p>
+          ) : videos === null ? (
+            <div role="alert" className="py-12 text-center text-sm">
+              <p>Không tải được đầy đủ danh sách bài học.</p>
+              <button type="button" onClick={() => setRetry(current => current + 1)} className="mt-2 underline">
+                Thử lại
+              </button>
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="py-16 text-center text-xs text-slate-400 dark:text-slate-500 flex flex-col items-center justify-center gap-2">
               <FolderOpen className="w-8 h-8 opacity-40 text-slate-400" />
               <span>Không tìm thấy bài học nào phù hợp.</span>
@@ -280,7 +299,7 @@ export function MaterialsDrilldownModal({
               return (
                 <div
                   key={video.id || idx}
-                  className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-800/30 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 hover:border-slate-200 dark:hover:border-slate-700 transition-all group"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-800/30 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 hover:border-slate-200 dark:hover:border-slate-700 transition-all group"
                 >
                   {/* Thumbnail & Video Info */}
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
@@ -288,6 +307,7 @@ export function MaterialsDrilldownModal({
                       {thumbUrl ? (
                         <img
                           src={thumbUrl}
+                          loading="lazy"
                           alt={video.title || "Video thumbnail"}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           onError={() =>
@@ -378,6 +398,7 @@ export function MaterialsDrilldownModal({
                     {onSelectVideo && (
                       <button
                         type="button"
+                        aria-label={`Xem ${video.title}`}
                         onClick={() => onSelectVideo(video)}
                         className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-[#4a6b54] hover:text-white dark:hover:bg-[#6b9678] dark:hover:text-white text-slate-600 dark:text-slate-300 text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
                         title="Xem chi tiết video và phụ đề"
@@ -395,9 +416,11 @@ export function MaterialsDrilldownModal({
 
         {/* MODAL FOOTER */}
         <div className="p-4 sm:px-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 shrink-0">
-          <span>
-            Hiển thị <strong className="text-slate-800 dark:text-slate-200">{filtered.length}</strong> / {videos.length} bài học thực tế từ cơ sở dữ liệu
-          </span>
+          {videos && (
+            <span>
+              Hiển thị <strong className="text-slate-800 dark:text-slate-200">{filtered.length}</strong> / {videos.length} bài học
+            </span>
+          )}
           <button
             type="button"
             onClick={onClose}

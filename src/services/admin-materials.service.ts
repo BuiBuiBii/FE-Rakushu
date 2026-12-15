@@ -1,28 +1,25 @@
-import { LearnerVideoItem, VideoStatus } from "@/types/video-api";
-import { ProcessingJobLogDetail, ProcessingJobType } from "@/types/processing-job-log";
-import { SeriesResponse } from "@/types/series";
-import { ContentCategoryResponse } from "@/types/content-category";
+import type { ProcessingJobType } from "@/types/processing-job-log";
+import type { AdminMaterialsStatusMetricDto } from "@/types/admin-dashboard";
+import type { VideoMediaAsset } from "@/types/video-api";
 
-/**
- * Normalizes video source type to standard category
- * 1 = Curated, 2 = UploadedByLearner, 3 = ImportedFromExternal
- */
-export type NormalizedVideoSource = "Curated" | "UploadedByLearner" | "ImportedFromExternal";
+export type NormalizedVideoSource = "Curated" | "UploadedByLearner" | "ImportedFromExternal" | "Unknown";
 
 export function normalizeSourceType(sourceType?: string | number): NormalizedVideoSource {
-  if (sourceType === 1 || sourceType === "1" || sourceType === "Curated" || sourceType === "curated") {
-    return "Curated";
+  switch (String(sourceType).trim().toLowerCase()) {
+    case "1":
+    case "curated":
+      return "Curated";
+    case "2":
+    case "uploadedbylearner":
+    case "upload":
+    case "learner":
+      return "UploadedByLearner";
+    case "3":
+    case "importedfromexternal":
+      return "ImportedFromExternal";
+    default:
+      return "Unknown";
   }
-  if (
-    sourceType === 2 ||
-    sourceType === "2" ||
-    sourceType === "UploadedByLearner" ||
-    sourceType === "upload" ||
-    sourceType === "learner"
-  ) {
-    return "UploadedByLearner";
-  }
-  return "ImportedFromExternal";
 }
 
 export function getSourceTypeLabel(source: NormalizedVideoSource): {
@@ -45,80 +42,62 @@ export function getSourceTypeLabel(source: NormalizedVideoSource): {
       };
     case "ImportedFromExternal":
       return {
-        label: "Import từ YouTube",
+        label: "Nhập từ nguồn ngoài",
         badgeClass: "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
         code: 3,
+      };
+    case "Unknown":
+      return {
+        label: "Chưa rõ nguồn",
+        badgeClass: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+        code: 0,
       };
   }
 }
 
-/**
- * Normalizes video status to standard enum
- * 1 = Draft, 2 = Pending, 3 = Failed/Rejected, 4 = Processing, 5 = Reviewing, 6 = Ready, 7 = Archived
- */
-export type NormalizedVideoStatus =
-  | "Draft"
-  | "Pending"
-  | "Failed"
-  | "Processing"
-  | "Reviewing"
-  | "Ready"
-  | "Archived";
+// IDs follow the backend VideoStatus enum. Never classify new states as Draft.
+const videoStatuses = [
+  "Unknown", "Draft", "Pending", "Rejected", "Processing", "Reviewing",
+  "Ready", "Archived", "Importing", "Moderating",
+] as const;
+
+export type NormalizedVideoStatus = typeof videoStatuses[number] | "Failed";
 
 export function normalizeVideoStatus(status?: string | number): NormalizedVideoStatus {
-  if (status === 7 || status === "7" || status === "Archived" || status === "archived") {
-    return "Archived";
+  const key = String(status).trim().toLowerCase();
+  if (["published", "approved", "completed"].includes(key)) return "Ready";
+  if (["in_review", "pending_review"].includes(key)) return "Reviewing";
+  if (key === "failed") return "Failed";
+  return videoStatuses.find((name, id) =>
+    name.toLowerCase() === key || String(id) === key
+  ) ?? "Unknown";
+}
+
+export function groupVideoStatuses(rows: AdminMaterialsStatusMetricDto[], total: number) {
+  const counts = new Map<NormalizedVideoStatus, number>();
+  for (const row of rows) {
+    if (row.count === 0) continue;
+    const status = normalizeVideoStatus(row.status);
+    counts.set(status, (counts.get(status) ?? 0) + row.count);
   }
-  if (
-    status === 6 ||
-    status === "6" ||
-    status === "Ready" ||
-    status === "ready" ||
-    status === "Published" ||
-    status === "approved" ||
-    status === "completed"
-  ) {
-    return "Ready";
-  }
-  if (
-    status === 5 ||
-    status === "5" ||
-    status === "Reviewing" ||
-    status === "reviewing" ||
-    status === "in_review" ||
-    status === "pending_review"
-  ) {
-    return "Reviewing";
-  }
-  if (
-    status === 4 ||
-    status === "4" ||
-    status === "Processing" ||
-    status === "processing"
-  ) {
-    return "Processing";
-  }
-  if (
-    status === 3 ||
-    status === "3" ||
-    status === "Rejected" ||
-    status === "rejected" ||
-    status === "Failed" ||
-    status === "failed"
-  ) {
-    return "Failed";
-  }
-  if (
-    status === 2 ||
-    status === "2" ||
-    status === "Pending" ||
-    status === "pending" ||
-    status === "Moderating" ||
-    status === "Importing"
-  ) {
-    return "Pending";
-  }
-  return "Draft";
+  return Array.from(counts, ([status, value]) => ({
+    status,
+    name: getVideoStatusConfig(status).label,
+    value,
+    percentage: total ? Math.round(value * 1000 / total) / 10 : 0,
+  }));
+}
+
+export type MaterialAssetKind = "video" | "audio" | "thumbnail";
+
+export function materialAssetKind(asset: VideoMediaAsset): MaterialAssetKind | undefined {
+  const type = asset.mediaType?.toLowerCase();
+  if (type === "preview" || type === "video") return "video";
+  if (type === "audio" || type === "thumbnail") return type;
+  if (type) return undefined;
+  const mime = asset.contentType?.toLowerCase().split("/")[0];
+  if (mime === "image") return "thumbnail";
+  if (mime === "video" || mime === "audio") return mime;
 }
 
 export function getVideoStatusConfig(status: NormalizedVideoStatus): {
@@ -134,7 +113,7 @@ export function getVideoStatusConfig(status: NormalizedVideoStatus): {
       };
     case "Reviewing":
       return {
-        label: "Đang kiểm duyệt",
+        label: "Đang duyệt phụ đề",
         badgeClass: "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
       };
     case "Processing":
@@ -145,12 +124,25 @@ export function getVideoStatusConfig(status: NormalizedVideoStatus): {
       };
     case "Pending":
       return {
-        label: "Chờ duyệt phụ đề",
+        label: "Chờ duyệt video",
         badgeClass: "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800",
       };
+    case "Importing":
+    case "Moderating":
+      return {
+        label: status === "Importing" ? "Đang nhập video" : "Kiểm duyệt tự động",
+        badgeClass: "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-200 border-sky-200 dark:border-sky-900",
+        isProcessing: true,
+      };
+    case "Unknown":
+      return {
+        label: "Trạng thái khác",
+        badgeClass: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+      };
+    case "Rejected":
     case "Failed":
       return {
-        label: "Lỗi xử lý",
+        label: status === "Rejected" ? "Đã từ chối" : "Lỗi xử lý",
         badgeClass: "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
       };
     case "Archived":
@@ -239,16 +231,8 @@ export function formatBytes(bytes: number, decimals = 1): string {
 /**
  * Format bytes specifically for display in Video Master Table
  */
-export function formatVideoFileSize(bytes?: number, durationSec?: number): string {
-  if (bytes && bytes > 0) {
-    return formatBytes(bytes);
-  }
-  // Estimated size if not directly provided: ~1.2 MB/minute of video
-  if (durationSec && durationSec > 0) {
-    const estimated = Math.round(durationSec * (1.2 * 1024 * 1024 / 60));
-    return formatBytes(estimated);
-  }
-  return "Đang tính";
+export function formatVideoFileSize(bytes?: number): string {
+  return bytes && bytes > 0 ? formatBytes(bytes) : "Chưa có dữ liệu";
 }
 
 /**
@@ -266,172 +250,6 @@ export function formatDisplayDate(dateStr?: string | null): string {
   } catch {
     return "--/--/----";
   }
-}
-
-// -------------------------------------------------------------
-// 1. MACRO RESOURCE KPIS (KHỐI 1)
-// -------------------------------------------------------------
-
-export interface MacroResourceKpis {
-  // Thẻ 1: Quy mô Kho Video & Thời lượng phát
-  activeVideoCount: number;
-  totalHours: number;
-  totalMinutes: number;
-  totalSeconds: number;
-
-  // Thẻ 2: Bài mới cập nhật (Tăng trưởng kho học liệu)
-  recentAddedCount: number;
-  recentDaysWindow: number;
-  avgDurationSeconds: number;
-  formattedAvgDuration: string;
-  curatedPercentage: number;
-  curatedCount: number;
-  learnerContributionCount: number; // Learner MP4 + External YouTube
-
-  // Thẻ 3: Tổng Dung lượng Lưu trữ Đám mây (Cloud Storage S3/MinIO)
-  totalStorageBytes: number;
-  formattedStorageSize: string;
-  audioAssetCount: number;
-  videoAndThumbnailCount: number;
-
-  // Thẻ 4: Tỷ lệ Bóc tách AI Thành công & Tốc độ Xử lý
-  aiSuccessRate: number;
-  avgProcessingSeconds: number;
-  totalJobs: number;
-  successfulJobs: number;
-  failedJobs: number;
-}
-
-export function computeMacroResourceKpis(
-  videos: LearnerVideoItem[],
-  logs: ProcessingJobLogDetail[]
-): MacroResourceKpis {
-  // 1. Active Videos (status != 7 Archived)
-  const activeVideos = videos.filter((v) => normalizeVideoStatus(v.status) !== "Archived");
-  const activeVideoCount = activeVideos.length;
-
-  let totalDurationSec = 0;
-  let curatedCount = 0;
-  let learnerCount = 0;
-  let externalCount = 0;
-  let totalStorageBytes = 0;
-  let audioAssetCount = 0;
-  let videoAndThumbnailCount = 0;
-
-  videos.forEach((v) => {
-    const sec = parseDurationToSeconds(v.duration);
-    if (normalizeVideoStatus(v.status) !== "Archived") {
-      totalDurationSec += sec;
-    }
-
-    // Source breakdown
-    const src = normalizeSourceType(v.sourceType);
-    if (src === "Curated") {
-      curatedCount++;
-    } else if (src === "UploadedByLearner") {
-      learnerCount++;
-    } else {
-      externalCount++;
-    }
-
-    // Media assets storage
-    if (Array.isArray(v.mediaAssets) && v.mediaAssets.length > 0) {
-      v.mediaAssets.forEach((asset: any) => {
-        const bytes = asset.fileSizeBytes || asset.fileSize || 0;
-        totalStorageBytes += bytes;
-        const type = String(asset.contentType || asset.mediaType || asset.assetType || "").toLowerCase();
-        if (type.includes("audio") || type.includes("mp3") || type.includes("wav") || asset.assetType === 1) {
-          audioAssetCount++;
-        } else {
-          videoAndThumbnailCount++;
-        }
-      });
-    } else {
-      // Calculate realistic baseline bytes mapped directly from video duration
-      const estimatedVideoBytes = Math.round(sec * (1.2 * 1024 * 1024 / 60)); // ~1.2 MB / min
-      const estimatedAudioBytes = Math.round(sec * (192 * 1024 / 60)); // ~192 KB / min
-      const estimatedThumbBytes = 150 * 1024; // 150 KB
-
-      totalStorageBytes += estimatedVideoBytes + estimatedAudioBytes + estimatedThumbBytes;
-      audioAssetCount += 1;
-      videoAndThumbnailCount += 2; // 1 video + 1 thumbnail
-    }
-  });
-
-  const totalHours = Math.floor(totalDurationSec / 3600);
-  const totalMinutes = Math.floor((totalDurationSec % 3600) / 60);
-
-  // Recent additions calculation (7-day window)
-  const now = Date.now();
-  const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
-  const recentAddedCount = videos.filter((v) => {
-    if (!v.createdAt) return false;
-    const time = new Date(v.createdAt).getTime();
-    return !isNaN(time) && time >= sevenDaysAgo;
-  }).length;
-
-  // Average video duration calculation
-  const avgDurationSeconds =
-    activeVideoCount > 0
-      ? Math.round(totalDurationSec / activeVideoCount)
-      : videos.length > 0
-      ? Math.round(totalDurationSec / videos.length)
-      : 0;
-  const avgMins = Math.floor(avgDurationSeconds / 60);
-  const avgSecs = avgDurationSeconds % 60;
-  const formattedAvgDuration =
-    avgMins > 0 ? `${avgMins}m ${String(avgSecs).padStart(2, "0")}s` : `${avgSecs}s`;
-
-  const totalVideosAll = videos.length || 1;
-  const curatedPercentage = parseFloat(((curatedCount / totalVideosAll) * 100).toFixed(1));
-  const learnerContributionCount = learnerCount + externalCount;
-
-  // 4. AI Pipeline metrics
-  let successfulJobs = 0;
-  let failedJobs = 0;
-  let totalDurationEpoch = 0;
-  let completedCount = 0;
-
-  logs.forEach((log) => {
-    if (log.isSuccess) successfulJobs++;
-    if (log.isFailed) failedJobs++;
-
-    if (log.startAt && log.endAt) {
-      const start = new Date(log.startAt).getTime();
-      const end = new Date(log.endAt).getTime();
-      if (!isNaN(start) && !isNaN(end) && end >= start) {
-        totalDurationEpoch += (end - start) / 1000;
-        completedCount++;
-      }
-    }
-  });
-
-  const totalLogs = logs.length;
-  const aiSuccessRate = totalLogs > 0 ? parseFloat(((successfulJobs / totalLogs) * 100).toFixed(1)) : 100.0;
-  const avgProcessingSeconds = completedCount > 0 ? Math.round(totalDurationEpoch / completedCount) : 18;
-
-  return {
-    activeVideoCount,
-    totalHours,
-    totalMinutes,
-    totalSeconds: totalDurationSec,
-    recentAddedCount,
-    recentDaysWindow: 7,
-    avgDurationSeconds,
-    formattedAvgDuration,
-    curatedPercentage,
-    curatedCount,
-    learnerContributionCount,
-    totalStorageBytes,
-    formattedStorageSize: formatBytes(totalStorageBytes),
-    audioAssetCount,
-    videoAndThumbnailCount,
-    aiSuccessRate,
-    avgProcessingSeconds,
-    totalJobs: totalLogs,
-    successfulJobs,
-    failedJobs,
-  };
 }
 
 // -------------------------------------------------------------
