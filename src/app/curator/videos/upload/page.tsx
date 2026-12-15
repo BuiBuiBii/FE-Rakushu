@@ -181,6 +181,7 @@ export default function CuratorUploadVideoPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [selectedSeriesId, setSelectedSeriesId] = useState<string>("");
   const [sortOrder, setSortOrder] = useState<number>(1);
+  const [hasManualSortOrder, setHasManualSortOrder] = useState<boolean>(false);
   const [sourceType, setSourceType] = useState<string>("Curated");
   const [sourceUrl, setSourceUrl] = useState<string>("");
   const [thumbnailKey, setThumbnailKey] = useState<string>("");
@@ -902,6 +903,12 @@ export default function CuratorUploadVideoPage() {
     }
     return candidate;
   }, [activeUsedSortOrders]);
+
+  useEffect(() => {
+    if (!hasManualSortOrder) {
+      setSortOrder(suggestedSortOrder);
+    }
+  }, [suggestedSortOrder, hasManualSortOrder]);
 
   const isDuplicateSortOrder = useMemo(() => {
     const sortNum = Number(sortOrder);
@@ -1670,7 +1677,9 @@ export default function CuratorUploadVideoPage() {
                           type="button"
                           onClick={() => {
                             setSelectedSeriesId("");
+                            setHasManualSortOrder(false);
                             setIsSeriesDropdownOpen(false);
+                            setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
                           }}
                           className={cn(
                             "w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between transition-colors cursor-pointer",
@@ -1690,7 +1699,9 @@ export default function CuratorUploadVideoPage() {
                               type="button"
                               onClick={() => {
                                 setSelectedSeriesId(s.id);
+                                setHasManualSortOrder(false);
                                 setIsSeriesDropdownOpen(false);
+                                setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
                               }}
                               className={cn(
                                 "w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between transition-colors cursor-pointer",
@@ -1720,6 +1731,7 @@ export default function CuratorUploadVideoPage() {
                         onClick={() => {
                           if (isReadOnly) return;
                           setSortOrder(suggestedSortOrder);
+                          setHasManualSortOrder(false);
                           setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
                         }}
                         className="text-[10px] font-semibold text-[#5B8267] dark:text-[#7ba989] hover:underline cursor-pointer disabled:opacity-50"
@@ -1739,6 +1751,7 @@ export default function CuratorUploadVideoPage() {
                     onChange={(e) => {
                       if (isReadOnly) return;
                       const val = parseInt(e.target.value, 10);
+                      setHasManualSortOrder(true);
                       setSortOrder(isNaN(val) ? 1 : Math.max(1, val));
                       setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
                     }}

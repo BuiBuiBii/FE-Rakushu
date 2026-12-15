@@ -954,7 +954,7 @@ export default function CuratorVideosPage() {
                 <option value="pending_review">Chờ duyệt</option>
                 <option value="rejected">Bị từ chối</option>
                 <option value="engine_processing">Đang xử lý</option>
-                <option value="reviewing">Đang kiểm duyệt</option>
+                <option value="reviewing">Cần kiểm duyệt</option>
                 <option value="completed">Sẵn sàng</option>
                 <option value="archived">Đã lưu trữ</option>
               </select>

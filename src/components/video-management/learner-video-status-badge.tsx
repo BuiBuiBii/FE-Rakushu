@@ -127,18 +127,10 @@ export function LearnerVideoStatusBadge({
   if (normStatus === "pending" || normStatus === "pending_review") {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-amber-700 dark:text-amber-400 font-semibold shrink-0 select-none ${
+        className={`inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-amber-700 dark:text-amber-400 font-semibold shrink-0 select-none ${
           size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
         } ${className}`}
       >
-        <svg
-          className={`${size === "sm" ? "w-3 h-3" : "w-3.5 h-3.5"} shrink-0 text-amber-600 dark:text-amber-400`}
-          viewBox="0 0 24 24"
-          fill="none"
-        >
-          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-          <path d="M 12 3 A 9 9 0 0 1 21 12 L 12 12 Z" fill="currentColor" />
-        </svg>
         <span>Chờ kiểm định</span>
       </span>
     );
@@ -147,17 +139,9 @@ export function LearnerVideoStatusBadge({
   // 7. Đang tải video (Processing / Mặc định)
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-amber-700 dark:text-amber-400 font-semibold shrink-0 select-none ${size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
+      className={`inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-amber-700 dark:text-amber-400 font-semibold shrink-0 select-none ${size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
         } ${className}`}
     >
-      <svg
-        className={`${size === "sm" ? "w-3 h-3" : "w-3.5 h-3.5"} shrink-0 text-amber-600 dark:text-amber-400`}
-        viewBox="0 0 24 24"
-        fill="none"
-      >
-        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-        <path d="M 12 3 A 9 9 0 0 1 12 21 Z" fill="currentColor" />
-      </svg>
       <span>Đang tải video</span>
     </span>
   );
