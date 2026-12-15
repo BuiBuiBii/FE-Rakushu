@@ -189,7 +189,7 @@ export function LandingPageClient() {
       <header
         className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${isScrolled
           ? "bg-white/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 shadow-sm"
-          : "bg-transparent"
+          : "bg-[#f8fafc]/60 dark:bg-slate-950/60 backdrop-blur-sm"
           }`}
       >
         <div className="max-w-[1280px] mx-auto px-5 sm:px-8">
@@ -200,7 +200,7 @@ export function LandingPageClient() {
               subtitle="Học tiếng Nhật qua video"
             />
 
-            <nav className="hidden md:flex items-center gap-8 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <nav className="hidden md:flex items-center gap-8 text-xs font-semibold text-slate-800 dark:text-slate-200">
               <a
                 href="#steps"
                 className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
@@ -264,6 +264,11 @@ export function LandingPageClient() {
           ref={heroContentRef}
           className="relative z-10 max-w-3xl w-full mx-auto px-5 sm:px-8 my-auto text-center space-y-7 will-change-transform"
         >
+          {/* Localized radial contrast halo behind headline text so tiles stay vivid around it */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-6 -inset-y-8 -z-10 bg-[radial-gradient(closest-side,rgba(248,250,252,0.85)_0%,rgba(248,250,252,0.48)_65%,transparent_100%)] dark:bg-[radial-gradient(closest-side,rgba(2,6,23,0.82)_0%,rgba(2,6,23,0.48)_65%,transparent_100%)]"
+          />
           {/* Rotating Japanese <-> Vietnamese Translation Pill */}
           <button
             type="button"
@@ -274,11 +279,10 @@ export function LandingPageClient() {
             <span className="inline-flex items-center gap-2">
               <JapanFlag className="w-4 h-4 sm:w-5 sm:h-5" />
               <span
-                className={`font-japanese text-xs sm:text-sm font-semibold text-[#2D3436] dark:text-white transition-all duration-300 ${
-                  greetingVisible
-                    ? "opacity-100 translate-y-0"
-                    : "opacity-0 -translate-y-1.5"
-                }`}
+                className={`font-japanese text-xs sm:text-sm font-semibold text-[#2D3436] dark:text-white transition-all duration-300 ${greetingVisible
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 -translate-y-1.5"
+                  }`}
               >
                 {ROTATING_JP_GREETINGS[greetingIdx].jp}
               </span>
@@ -289,11 +293,10 @@ export function LandingPageClient() {
             <span className="inline-flex items-center gap-2">
               <VietnamFlag className="w-4 h-4 sm:w-5 sm:h-5" />
               <span
-                className={`text-xs sm:text-sm font-medium text-[#3d654a] dark:text-[#b5dec0] transition-all duration-300 delay-75 ${
-                  greetingVisible
-                    ? "opacity-100 translate-y-0"
-                    : "opacity-0 translate-y-1.5"
-                }`}
+                className={`text-xs sm:text-sm font-medium text-[#3d654a] dark:text-[#b5dec0] transition-all duration-300 delay-75 ${greetingVisible
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 translate-y-1.5"
+                  }`}
               >
                 {ROTATING_JP_GREETINGS[greetingIdx].vi}
               </span>
@@ -335,13 +338,13 @@ export function LandingPageClient() {
         </div>
 
         {/* Minimal Hero Footer */}
-        <div className="relative z-10 max-w-[1280px] w-full mx-auto px-5 sm:px-8 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
-          <span className="hidden sm:inline font-semibold text-[#2D3436]/80 dark:text-slate-300 w-28">
+        <div className="relative z-10 max-w-[1280px] w-full mx-auto px-5 sm:px-8 flex items-center justify-between text-[11px] text-slate-800 dark:text-slate-200">
+          <span className="hidden sm:inline font-semibold text-[#2D3436] dark:text-slate-200 w-28">
             Rakushu • 楽習
           </span>
           <a
             href="#steps"
-            className="mx-auto sm:mx-0 flex items-center gap-1.5 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors font-medium"
+            className="mx-auto sm:mx-0 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/75 dark:bg-slate-900/75 backdrop-blur-xs border border-slate-200/70 dark:border-white/10 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors font-semibold shadow-2xs"
           >
             <span>Cuộn xuống</span>
             <ChevronDown className="w-4 h-4 animate-bounce" />

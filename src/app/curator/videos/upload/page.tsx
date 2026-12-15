@@ -977,6 +977,11 @@ export default function CuratorUploadVideoPage() {
       fieldErrors.category = "Vui lòng chọn thể loại nội dung.";
     }
 
+    if (!description || !description.trim()) {
+      errs.push("Cung cấp tóm tắt mô tả nội dung video để phục vụ chức năng Hỏi Đáp với AI.");
+      fieldErrors.description = "Cung cấp tóm tắt mô tả nội dung video để phục vụ chức năng Hỏi Đáp với AI.";
+    }
+
     const hasAutoYoutubeThumbnail = Boolean(youtubeVideoId);
     if (!thumbnailKey && !selectedThumbnailFile && !hasAutoYoutubeThumbnail) {
       errs.push("Vui lòng tải ảnh bìa hoặc bấm 'Lấy ảnh bìa' trên video xem trước.");
@@ -1017,6 +1022,7 @@ export default function CuratorUploadVideoPage() {
     effectiveVideoSlug,
     isDuplicateSlug,
     selectedCategoryId,
+    description,
     youtubeVideoId,
     thumbnailKey,
     selectedThumbnailFile,
@@ -1141,7 +1147,7 @@ export default function CuratorUploadVideoPage() {
       );
       const formattedDuration = resolvedDuration;
       const finalThumbnailKey = (activeThumbnailKey && activeThumbnailKey.trim()) || activeVideoKey || "";
-      const cleanDescription = description.trim() || title.trim();
+      const cleanDescription = description.trim();
       const cleanSlug = effectiveFullSlug || `${effectiveUserSlug}/${effectiveVideoSlug}`;
 
       const guidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -1775,23 +1781,52 @@ export default function CuratorUploadVideoPage() {
               {/* Mô tả video */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
-                  Mô tả video bài học
+                  Mô tả video bài học <span className="text-rose-500 font-extrabold">*</span>
                 </label>
                 <textarea
                   rows={3}
                   value={description}
                   readOnly={isReadOnly}
                   disabled={isReadOnly}
+                  required
                   onChange={(e) => {
                     if (isReadOnly) return;
-                    setDescription(e.target.value);
+                    const val = e.target.value;
+                    setDescription(val);
+                    setFormFieldErrors((prev) => ({
+                      ...prev,
+                      description: val.trim()
+                        ? ""
+                        : prev.description
+                          ? "Cung cấp tóm tắt mô tả nội dung video để phục vụ chức năng Hỏi Đáp với AI."
+                          : "",
+                    }));
+                  }}
+                  onBlur={(e) => {
+                    if (isReadOnly) return;
+                    if (!e.target.value.trim()) {
+                      setFormFieldErrors((prev) => ({
+                        ...prev,
+                        description:
+                          "Cung cấp tóm tắt mô tả nội dung video để phục vụ chức năng Hỏi Đáp với AI.",
+                      }));
+                    }
                   }}
                   placeholder="Giới thiệu bối cảnh, trọng tâm từ vựng và ngữ pháp của video tuyển chọn này..."
                   className={cn(
-                    "w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267] resize-none leading-relaxed",
+                    "w-full px-3 py-2 text-xs sm:text-sm rounded-xl border bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267] resize-none leading-relaxed",
+                    formFieldErrors.description
+                      ? "border-rose-400 ring-1 ring-rose-400/20"
+                      : "border-slate-200 dark:border-slate-700",
                     isReadOnly && "opacity-75 cursor-not-allowed"
                   )}
                 />
+                {formFieldErrors.description && (
+                  <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{formFieldErrors.description}</span>
+                  </span>
+                )}
               </div>
             </div>
 
