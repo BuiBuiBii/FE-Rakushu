@@ -46,6 +46,7 @@ import {
   getLeadInItems,
   getItemStepInfo,
   getLineStepInfo,
+  resolveAudioUrl,
   parseServerTimestampMs,
   resolveMemberAttemptId,
   computeMemberSkipTracking,
@@ -123,7 +124,7 @@ export default function ShadowingRoomPage() {
   // UI & Playback Settings
   const [videoTime, setVideoTime] = useState<number>(0);
   const autoSeek = true;
-  const [autoPlayLeadIn, setAutoPlayLeadIn] = useState<boolean>(true);
+  const [autoPlayLeadIn, setAutoPlayLeadIn] = useState<boolean>(false);
   const [playbackText, setPlaybackText] = useState<string>("");
   const [activeScriptTab, setActiveScriptTab] = useState<"timeline" | "transcript">("timeline");
   const [timelineFilterMode, setTimelineFilterMode] = useState<string>("all");
@@ -134,6 +135,7 @@ export default function ShadowingRoomPage() {
   const [isPlayingGroupDub, setIsPlayingGroupDub] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [turnStartedAtMs, setTurnStartedAtMs] = useState<number | null>(null);
+  const [reachedLineId, setReachedLineId] = useState<string | null>(null);
   const prevDialogueCompletedRef = useRef<boolean | null>(null);
   const turnTrackingRef = useRef<{ lineId: string | null; startedAtMs: number }>({
     lineId: null,
@@ -147,6 +149,9 @@ export default function ShadowingRoomPage() {
   const playerTokenRef = useRef<number>(0);
   const hubConnRef = useRef<HubConnection | null>(null);
   const leadInDoneForLineRef = useRef<string | null>(null);
+  const autoSamplePlayedForLineRef = useRef<string | null>(null);
+  const reachedLineIdRef = useRef<string | null>(null);
+  const isAutoPlayingToLineRef = useRef<boolean>(false);
   const broadcastRef = useRef<BroadcastChannel | null>(null);
   const hasAutoOpenedRoleModalRef = useRef<boolean>(false);
   const prevMembersSnapshotRef = useRef<ShadowingSessionMemberDto[]>([]);
@@ -1104,6 +1109,10 @@ export default function ShadowingRoomPage() {
     wasMemberInRoomRef.current = false;
     myMemberIdRef.current = null;
     hasBeenEjectedRef.current = false;
+    leadInDoneForLineRef.current = null;
+    autoSamplePlayedForLineRef.current = null;
+    reachedLineIdRef.current = null;
+    setReachedLineId(null);
     setIsRoleSelectionOpen(false);
   }, [sessionId]);
 
@@ -1147,9 +1156,16 @@ export default function ShadowingRoomPage() {
   }, [session?.host?.id, currentUserId]);
 
   // Theo dõi mốc thời gian bắt đầu lượt hiện tại để Host kiểm soát timeout hoàn thành câu thoại
+  // Chỉ bắt đầu tính giờ theo dõi lượt khi video đã chạy tới mốc câu thoại hiện tại
   useEffect(() => {
-    if (session?.status !== "InProgress" || !currentLine) {
-      turnTrackingRef.current = { lineId: null, startedAtMs: 0 };
+    if (
+      session?.status !== "InProgress" ||
+      !currentLine ||
+      reachedLineId !== currentLine.id
+    ) {
+      if (session?.status !== "InProgress" || !currentLine) {
+        turnTrackingRef.current = { lineId: null, startedAtMs: 0 };
+      }
       setTurnStartedAtMs(null);
       return;
     }
@@ -1158,35 +1174,10 @@ export default function ShadowingRoomPage() {
       return;
     }
 
-    const hadTrackedLineBefore = Boolean(turnTrackingRef.current.lineId);
     const nowMs = Date.now();
-    let startedMs = nowMs;
-
-    if (!hadTrackedLineBefore) {
-      const idx = roleLines.findIndex((l) => isSameId(l.id, currentLine.id));
-      const prevLine = idx > 0 ? roleLines[idx - 1] : null;
-      const prevProg = prevLine ? progressMap.get(prevLine.id) : undefined;
-      const serverTs =
-        idx > 0
-          ? parseServerTimestampMs(prevProg?.detail?.submittedAt)
-          : parseServerTimestampMs(session.startedAt) ||
-          parseServerTimestampMs(attempt?.startedAt);
-
-      if (serverTs && serverTs <= nowMs + 10000) {
-        startedMs = Math.min(serverTs, nowMs);
-      }
-    }
-
-    turnTrackingRef.current = { lineId: currentLine.id, startedAtMs: startedMs };
-    setTurnStartedAtMs(startedMs);
-  }, [
-    session?.status,
-    session?.startedAt,
-    currentLine?.id,
-    roleLines,
-    progressMap,
-    attempt?.startedAt,
-  ]);
+    turnTrackingRef.current = { lineId: currentLine.id, startedAtMs: nowMs };
+    setTurnStartedAtMs(nowMs);
+  }, [session?.status, currentLine?.id, reachedLineId]);
 
   const timelineItems = useMemo(() => {
     return buildTimelineItems(roleLines, segments);
@@ -1294,13 +1285,93 @@ export default function ShadowingRoomPage() {
     }
   }, [session, sessionId, isAllDialogueCompleted]);
 
-  // Auto-seek video when current line changes
+  const latestPlaybackContextRef = useRef({
+    sessionStatus: session?.status,
+    currentLine,
+    isMyTurn,
+    autoPlayLeadIn,
+    members,
+    progressMap,
+    runSequentialSteps,
+  });
+  latestPlaybackContextRef.current = {
+    sessionStatus: session?.status,
+    currentLine,
+    isMyTurn,
+    autoPlayLeadIn,
+    members,
+    progressMap,
+    runSequentialSteps,
+  };
+
+  const triggerAutoSampleDoublePlay = useCallback((targetLine: ShadowingRoleLineDto) => {
+    const ctx = latestPlaybackContextRef.current;
+    if (!ctx.isMyTurn || ctx.autoPlayLeadIn) return;
+    if (autoSamplePlayedForLineRef.current === targetLine.id) return;
+
+    autoSamplePlayedForLineRef.current = targetLine.id;
+    const sampleStep = getLineStepInfo(
+      targetLine,
+      ctx.members,
+      ctx.progressMap,
+      "orig"
+    );
+    ctx.runSequentialSteps([sampleStep, sampleStep]);
+  }, []);
+
+  // Chạy video liên tục từ vị trí hiện tại tới timestamp bắt đầu của câu thoại hiện tại,
+  // sau khi dừng mới cho phép bắt đầu ghi âm, theo dõi lượt và tự phát âm thanh mẫu 2 lần
   useEffect(() => {
-    if (autoSeek && currentLine && videoRef.current) {
-      const start = parseSeconds(currentLine.startTime);
-      videoRef.current.seekTo(start);
+    if (!autoSeek || session?.status !== "InProgress" || !currentLine || !videoRef.current) {
+      reachedLineIdRef.current = null;
+      setReachedLineId(null);
+      return;
     }
-  }, [currentLine?.id, autoSeek]);
+
+    const targetLine = currentLine;
+    const ctx = latestPlaybackContextRef.current;
+    if (ctx.isMyTurn && ctx.autoPlayLeadIn) {
+      reachedLineIdRef.current = targetLine.id;
+      setReachedLineId(targetLine.id);
+      return;
+    }
+
+    if (reachedLineIdRef.current !== targetLine.id) {
+      reachedLineIdRef.current = null;
+      setReachedLineId(null);
+    }
+
+    const targetStart = parseSeconds(targetLine.startTime);
+    let cancelled = false;
+    isAutoPlayingToLineRef.current = true;
+
+    videoRef.current.playTo(targetStart).then((reached) => {
+      isAutoPlayingToLineRef.current = false;
+      if (cancelled || !reached) return;
+      reachedLineIdRef.current = targetLine.id;
+      setReachedLineId(targetLine.id);
+      triggerAutoSampleDoublePlay(targetLine);
+    });
+
+    return () => {
+      isAutoPlayingToLineRef.current = false;
+      cancelled = true;
+    };
+  }, [currentLine?.id, autoSeek, session?.status, autoPlayLeadIn, triggerAutoSampleDoublePlay]);
+
+  // Nếu video đã dừng sẵn ở timestamp của câu hiện tại trước khi xác định isMyTurn = true,
+  // tự phát âm thanh mẫu 2 lần ngay khi tới lượt
+  useEffect(() => {
+    if (
+      session?.status === "InProgress" &&
+      currentLine &&
+      isMyTurn &&
+      !autoPlayLeadIn &&
+      reachedLineIdRef.current === currentLine.id
+    ) {
+      triggerAutoSampleDoublePlay(currentLine);
+    }
+  }, [isMyTurn, currentLine, session?.status, autoPlayLeadIn, triggerAutoSampleDoublePlay]);
 
   // Play muted video bounded to the original line timestamps while learner records
   const handleStartRecordingVideo = useCallback((start: number, end: number) => {
@@ -1339,7 +1410,7 @@ export default function ShadowingRoomPage() {
         progressMap,
         "orig"
       );
-      runSequentialSteps([...leadSteps, currentLineOrigStep]);
+      runSequentialSteps([...leadSteps, currentLineOrigStep, currentLineOrigStep]);
     };
 
     // If the previous role line just completed optimistically and server audioUrl hasn't loaded yet,
@@ -1410,48 +1481,194 @@ export default function ShadowingRoomPage() {
     [runSequentialSteps]
   );
 
-  // Play the full video dubbed with the group's shadowing audio (falling back to original video audio for skipped/extra lines)
+  // Phát bản thu âm của thành viên song song với video đang chạy (tự dọn khi dừng hoặc lỗi)
+  const playMemberAudioOnly = useCallback(
+    (url: string, token: number, onError?: () => void): Promise<boolean> => {
+      return new Promise<boolean>((resolve) => {
+        if (token !== playerTokenRef.current) {
+          resolve(false);
+          return;
+        }
+        const audio = new Audio(url);
+        activeAudioRef.current = audio;
+        let finished = false;
+
+        const finish = (completed: boolean) => {
+          if (finished) return;
+          finished = true;
+          if (activeCancelStepRef.current === cancel) {
+            activeCancelStepRef.current = null;
+          }
+          if (activeAudioRef.current === audio) {
+            activeAudioRef.current = null;
+          }
+          try {
+            audio.onended = null;
+            audio.onpause = null;
+            audio.onerror = null;
+            audio.pause();
+            audio.removeAttribute("src");
+            audio.load();
+          } catch { }
+          resolve(completed);
+        };
+
+        const cancel = () => finish(false);
+        activeCancelStepRef.current = cancel;
+
+        audio.onended = () => finish(true);
+        audio.onpause = () => finish(false);
+        audio.onerror = () => {
+          onError?.();
+          finish(false);
+        };
+
+        audio.play().catch(() => {
+          onError?.();
+          finish(false);
+        });
+      });
+    },
+    []
+  );
+
+  // Phát toàn bộ video nhóm chạy một mạch từ đầu:
+  // giữ nguyên âm thanh mẫu gốc trong video cho các khoảng trống / câu bị bỏ qua / đã hủy,
+  // và tự tắt tiếng video để lồng bản thu của người nói khi chạm đúng mốc câu thoại đã hoàn thành
   const handlePlayGroupDubbedVideo = useCallback(async () => {
-    if (timelineItems.length === 0) return;
+    if (timelineItems.length === 0 || !videoRef.current) return;
 
     stopPlayer();
     const currentToken = ++playerTokenRef.current;
     setIsPlayingGroupDub(true);
 
-    for (const item of timelineItems) {
+    videoRef.current.seekTo(0);
+    videoRef.current.setMuted(false);
+
+    const abortPlayback = () => {
+      videoRef.current?.pause();
+      videoRef.current?.setMuted(false);
+      if (currentToken === playerTokenRef.current) {
+        setIsPlayingGroupDub(false);
+        setPlaybackText("");
+      }
+    };
+
+    for (let idx = 0; idx < timelineItems.length; idx++) {
       if (currentToken !== playerTokenRef.current) return;
+      const item = timelineItems[idx];
 
-      const step = getItemStepInfo(item, members, progressMap);
-
-      // Fallback to assessment detail audioUrl if progressMap doesn't carry memberAudioUrl
-      if (!step.url && item.kind === "role" && item.line) {
-        const line = item.line;
-        const prog = progressMap.get(line.id);
-        const ownerMember = members.find(
-          (m) =>
-            isSameId(m.shadowingRoleId || m.role?.id, line.shadowingRoleId) ||
-            (prog?.memberId && (isSameId(m.id, prog.memberId) || isSameId(m.user?.id, prog.memberId)))
-        );
-        if (ownerMember) {
-          const detailItems = assessmentsByMember.get(ownerMember.id)?.data?.details?.items || [];
-          const matched = detailItems.find(
-            (d) => isSameId(d.roleLineId, line.id) && !d.isSkipped && Boolean(d.audioUrl)
-          );
-          if (matched?.audioUrl) {
-            step.url = matched.audioUrl;
-          }
+      // 1. Chạy một mạch không nhảy tới mốc bắt đầu của đoạn tiếp theo (phát âm thanh gốc trong video)
+      if ((videoRef.current.getCurrentTime() || 0) < item.start - 0.15) {
+        setPlaybackText("Đang phát video gốc...");
+        const reachedStart = await videoRef.current.playTo(item.start, {
+          muted: false,
+          pauseOnReach: false,
+        });
+        if (!reachedStart || currentToken !== playerTokenRef.current) {
+          abortPlayback();
+          return;
         }
       }
 
-      if (step.url) {
-        setPlaybackText(`${step.who}: ${step.label}`);
-        await playStep(step, currentToken);
-        if (currentToken !== playerTokenRef.current) return;
-      } else {
-        setPlaybackText(`${step.who}: ${step.label} (âm thanh gốc)`);
-        videoRef.current?.setMuted(false);
-        await playStep({ ...step, start: item.start, end: item.end }, currentToken);
+      // 2. Xác định xem câu thoại có bản thu âm của thành viên hay bị skip / hủy
+      let memberAudioUrl: string | null = null;
+      let speakerLabel = "Thành viên";
+      let fallbackSuffix = "";
+
+      if (item.kind === "role" && item.line) {
+        const line = item.line;
+        const prog = progressMap.get(line.id);
+        const roleId = prog?.roleId || line.shadowingRoleId;
+        const ownerMember =
+          members.find((m) => roleId && isSameId(m.shadowingRoleId || m.role?.id, roleId)) ||
+          members.find(
+            (m) =>
+              prog?.memberId &&
+              (isSameId(m.id, prog.memberId) || isSameId(m.user?.id, prog.memberId))
+          );
+
+        speakerLabel =
+          ownerMember?.user?.fullName || ownerMember?.role?.speakerName || "Thành viên";
+
+        const isSkippedOrCancelled =
+          prog?.state === "Skipped" ||
+          prog?.state === "AttemptCancelled" ||
+          Boolean(prog?.detail?.isSkipped);
+
+        if (prog?.state === "Skipped") {
+          fallbackSuffix = " (đã bỏ qua)";
+        } else if (prog?.state === "AttemptCancelled") {
+          fallbackSuffix = " (đã huỷ)";
+        }
+
+        if (!isSkippedOrCancelled) {
+          if (prog?.state === "Completed" && prog.detail?.audioUrl) {
+            memberAudioUrl = resolveAudioUrl(prog.detail.audioUrl);
+          }
+          if (!memberAudioUrl && ownerMember) {
+            const detailItems =
+              assessmentsByMember.get(ownerMember.id)?.data?.details?.items || [];
+            const matched = detailItems.find(
+              (d) => isSameId(d.roleLineId, line.id) && !d.isSkipped && Boolean(d.audioUrl)
+            );
+            if (matched?.audioUrl) {
+              memberAudioUrl = resolveAudioUrl(matched.audioUrl);
+            }
+          }
+        }
+      } else if (item.kind === "extra" && item.segment) {
+        speakerLabel =
+          item.segment.speaker?.name ||
+          item.segment.speaker?.speakerLabel ||
+          "Nhân vật khác";
       }
+
+      const isLastItem = idx === timelineItems.length - 1;
+      const hasMoreVideoAfter =
+        !isLastItem || Boolean(materialRange?.end && materialRange.end > item.end + 0.15);
+
+      if (memberAudioUrl) {
+        // Khi đến đoạn có bản thu của người nói: tắt tiếng video và phát bản thu song song
+        setPlaybackText(`${speakerLabel}: Bản thu của ${speakerLabel}`);
+        const videoDonePromise = videoRef.current.playTo(item.end, {
+          muted: true,
+          pauseOnReach: true,
+        });
+        const audioDonePromise = playMemberAudioOnly(memberAudioUrl, currentToken, () => {
+          // Nếu tệp ghi âm lỗi, bật lại âm thanh mẫu trong video để không bị im lặng
+          videoRef.current?.setMuted(false);
+        });
+        const [videoReached] = await Promise.all([videoDonePromise, audioDonePromise]);
+        if (!videoReached || currentToken !== playerTokenRef.current) {
+          abortPlayback();
+          return;
+        }
+      } else {
+        // Nếu người dùng skip, hủy hoặc là câu ngoài vai: chạy tiếp video giữ nguyên âm thanh mẫu trong video
+        setPlaybackText(`${speakerLabel}: Âm thanh mẫu trong video${fallbackSuffix}`);
+        const reachedEnd = await videoRef.current.playTo(item.end, {
+          muted: false,
+          pauseOnReach: !hasMoreVideoAfter,
+        });
+        if (!reachedEnd || currentToken !== playerTokenRef.current) {
+          abortPlayback();
+          return;
+        }
+      }
+    }
+
+    const lastEnd = timelineItems[timelineItems.length - 1]?.end ?? 0;
+    if (
+      materialRange?.end &&
+      materialRange.end > lastEnd + 0.15 &&
+      currentToken === playerTokenRef.current
+    ) {
+      setPlaybackText("Đang phát hết đoạn video...");
+      await videoRef.current.playTo(materialRange.end, {
+        muted: false,
+        pauseOnReach: true,
+      });
     }
 
     if (currentToken === playerTokenRef.current) {
@@ -1460,12 +1677,37 @@ export default function ShadowingRoomPage() {
       setIsPlayingGroupDub(false);
       setPlaybackText("");
     }
-  }, [timelineItems, members, progressMap, assessmentsByMember, stopPlayer, playStep]);
+  }, [
+    timelineItems,
+    members,
+    progressMap,
+    assessmentsByMember,
+    materialRange?.end,
+    stopPlayer,
+    playMemberAudioOnly,
+  ]);
 
-  // Video time update handler
-  const handleTimeUpdate = useCallback((t: number) => {
-    setVideoTime(t);
-  }, []);
+  // Video time update handler (cũng hỗ trợ nhận diện khi người học tự phát/tua tay tới đúng mốc câu thoại)
+  const handleTimeUpdate = useCallback(
+    (t: number) => {
+      setVideoTime(t);
+      const ctx = latestPlaybackContextRef.current;
+      const line = ctx.currentLine;
+      if (
+        !isAutoPlayingToLineRef.current &&
+        ctx.sessionStatus === "InProgress" &&
+        line &&
+        reachedLineIdRef.current !== line.id &&
+        t >= parseSeconds(line.startTime) - 0.15
+      ) {
+        videoRef.current?.pause();
+        reachedLineIdRef.current = line.id;
+        setReachedLineId(line.id);
+        triggerAutoSampleDoublePlay(line);
+      }
+    },
+    [triggerAutoSampleDoublePlay]
+  );
 
   // Jump to specific segment
   const handleSegmentClick = useCallback((time: number) => {
@@ -2094,6 +2336,7 @@ export default function ShadowingRoomPage() {
                   currentOwnerMember={currentLineOwner}
                   isMyTurn={isMyTurn}
                   isHost={isHost}
+                  isLineVideoReached={Boolean(currentLine && reachedLineId === currentLine.id)}
                   turnStartedAtMs={turnStartedAtMs}
                   roleLines={roleLines}
                   allAttempts={allAttempts}

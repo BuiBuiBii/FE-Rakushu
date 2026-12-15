@@ -1746,7 +1746,7 @@ export function AssessmentDetailCard({
               entries.map((entry, idx) => {
                 const isActive = idx === activeEntryIndex;
                 const label = entry.isCurator
-                  ? "Sau chấm · Curator đánh giá (Ưu tiên)"
+                  ? "Sau chấm · Curator đánh giá"
                   : "Trước chấm · Đánh giá ban đầu";
                 return (
                   <button
@@ -1778,8 +1778,8 @@ export function AssessmentDetailCard({
                 <Award className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {assessmentPhase === "after_curator"
-                    ? "Sau chấm · Curator đánh giá (Ưu tiên)"
-                    : "Curator đánh giá (Ưu tiên)"}
+                    ? "Sau chấm · Curator đánh giá"
+                    : "Curator đánh giá"}
                 </span>
               </span>
             ) : isBeforeCard ? (
@@ -2399,8 +2399,8 @@ export function RoomAssessments({
                             <CheckCircle2 className="w-3 h-3" />
                             <span>
                               {beforeAiOverallAsm
-                                ? "Sau chấm · Curator đánh giá (Ưu tiên)"
-                                : "Curator đánh giá (Ưu tiên)"}
+                                ? "Sau chấm · Curator đánh giá"
+                                : "Curator đánh giá"}
                             </span>
                           </span>
                         ) : isBeforeAi ? (

@@ -26,7 +26,7 @@ export function RevenueByTierTable({
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-800 dark:text-white">
-              Cơ cấu doanh thu & Hiệu quả từng gói đăng ký
+              Cơ cấu doanh thu từng gói đăng ký
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Phân bổ số lượng thuê bao và đóng góp doanh thu theo gói
@@ -43,7 +43,7 @@ export function RevenueByTierTable({
               <th className="px-4 py-3">Thuê bao trả phí</th>
               <th className="px-4 py-3">Doanh thu / tháng</th>
               <th className="px-4 py-3">Tỷ trọng</th>
-              <th className="px-4 py-3">ARPU bình quân</th>
+              <th className="px-4 py-3">Bình quân</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-sm">

@@ -54,6 +54,7 @@ interface RoomPracticeConsoleProps {
   currentOwnerMember?: ShadowingSessionMemberDto | null;
   isMyTurn: boolean;
   isHost?: boolean;
+  isLineVideoReached?: boolean;
   turnStartedAtMs?: number | null;
   roleLines?: ShadowingRoleLineDto[];
   allAttempts?: AttemptSummaryDto[];
@@ -93,6 +94,7 @@ export function RoomPracticeConsole({
   currentOwnerMember,
   isMyTurn,
   isHost = false,
+  isLineVideoReached = true,
   turnStartedAtMs = null,
   roleLines = [],
   allAttempts = [],
@@ -216,7 +218,7 @@ export function RoomPracticeConsole({
   }, [resetRecording]);
 
   const handleStartRecord = async () => {
-    if (!isMyTurn || !currentLine) return;
+    if (!isMyTurn || !currentLine || !isLineVideoReached) return;
     if (lineMaxDurationMs <= 0) {
       toast.error("Câu thoại này không có khoảng thời gian hợp lệ để ghi âm.");
       return;
@@ -490,7 +492,12 @@ export function RoomPracticeConsole({
   const isCompleted = sessionStatus === "Completed" || (!currentLine && isInProgress);
 
   const shouldTrackMemberTurn =
-    isHost && isInProgress && Boolean(currentLine) && !isMyTurn && Boolean(turnStartedAtMs);
+    isHost &&
+    isInProgress &&
+    Boolean(currentLine) &&
+    !isMyTurn &&
+    isLineVideoReached &&
+    Boolean(turnStartedAtMs);
 
   useEffect(() => {
     if (!shouldTrackMemberTurn) return;
@@ -615,6 +622,12 @@ export function RoomPracticeConsole({
       </div>
 
       {/* Host Turn Timeout Tracking & Force-Skip Panel */}
+      {isHost && isInProgress && currentLine && !isMyTurn && !isLineVideoReached && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/45 px-3 py-2 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
+          <Clock className="w-3.5 h-3.5 text-[#5B8267] animate-pulse shrink-0" />
+          <span>Video đang phát tới mốc câu thoại, bộ đếm theo dõi lượt sẽ bắt đầu khi chạm đúng câu thoại.</span>
+        </div>
+      )}
       {shouldTrackMemberTurn && currentLine && onHostForceSkipLine && (
         <div
           className={`rounded-xl border p-3 space-y-2 transition-colors ${
@@ -908,8 +921,13 @@ export function RoomPracticeConsole({
             {currentLine && (
               <button
                 type="button"
-                disabled={isPlaybackBlocked}
+                disabled={isPlaybackBlocked || (isInProgress && !isLineVideoReached)}
                 onClick={() => onPlayReferenceAudio(currentLine)}
+                title={
+                  isInProgress && !isLineVideoReached
+                    ? "Vui lòng đợi video chạy tới câu thoại"
+                    : undefined
+                }
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <Volume2 className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -938,13 +956,23 @@ export function RoomPracticeConsole({
                 disabled={
                   !isMyTurn ||
                   !isInProgress ||
+                  !isLineVideoReached ||
                   isSubmitting ||
                   lineMaxDurationMs <= 0
+                }
+                title={
+                  isMyTurn && isInProgress && !isLineVideoReached
+                    ? "Vui lòng đợi video chạy tới câu thoại để bắt đầu ghi âm"
+                    : undefined
                 }
                 className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
               >
                 <Mic className="w-4 h-4" />
-                <span>Bắt đầu ghi âm</span>
+                <span>
+                  {isMyTurn && isInProgress && !isLineVideoReached
+                    ? "Đang phát tới câu thoại..."
+                    : "Bắt đầu ghi âm"}
+                </span>
               </button>
             )}
 
@@ -990,9 +1018,13 @@ export function RoomPracticeConsole({
               <button
                 type="button"
                 onClick={() => setConfirmAction("skip")}
-                disabled={isSubmitting || isCancellingAttempt}
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
-                title="Bỏ qua câu thoại này"
+                disabled={isSubmitting || isCancellingAttempt || !isLineVideoReached}
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-slate-800"
+                title={
+                  !isLineVideoReached
+                    ? "Vui lòng đợi video chạy tới câu thoại"
+                    : "Bỏ qua câu thoại này"
+                }
               >
                 <SkipForward className="w-3.5 h-3.5" />
                 <span>Bỏ qua</span>
@@ -1004,9 +1036,13 @@ export function RoomPracticeConsole({
               <button
                 type="button"
                 onClick={() => setConfirmAction("cancelAttempt")}
-                disabled={isSubmitting || isCancellingAttempt}
-                className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                title="Huỷ lượt luyện tập của riêng bạn"
+                disabled={isSubmitting || isCancellingAttempt || !isLineVideoReached}
+                className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-slate-500 dark:disabled:hover:text-slate-400 disabled:hover:bg-transparent"
+                title={
+                  !isLineVideoReached
+                    ? "Vui lòng đợi video chạy tới câu thoại"
+                    : "Huỷ lượt luyện tập của riêng bạn"
+                }
               >
                 <span>Huỷ lượt cá nhân</span>
               </button>

@@ -368,6 +368,34 @@ export function RoomTimelineLines({
     : undefined;
   const focusedAssessments = focusedEntry?.data?.assessments || [];
   const focusedLatestAsm = selectPrimaryAssessment(focusedAssessments);
+  const focusedScoreBreakdown = (() => {
+    const details =
+      focusedLatestAsm?.details && focusedLatestAsm.details.length > 0
+        ? focusedLatestAsm.details
+        : (focusedEntry?.data?.details?.items || [])
+            .map((d) => resolveLineAssessmentEntries(focusedAssessments, d.id)[0]?.ad)
+            .filter((ad): ad is AssessmentDetailDto => Boolean(ad));
+
+    const accList: number[] = [];
+    const pitchList: number[] = [];
+    const totalList: number[] = [];
+
+    details.forEach((ad) => {
+      const scores = getAssessmentDisplayScores(ad, passAccuracyScore);
+      if (isNum(scores.accuracyScore)) accList.push(scores.accuracyScore);
+      if (isNum(scores.pitchScore)) pitchList.push(scores.pitchScore);
+      if (isNum(scores.totalScore)) totalList.push(scores.totalScore);
+    });
+
+    const avg = (arr: number[]) =>
+      arr.length > 0 ? round1(arr.reduce((a, b) => a + b, 0) / arr.length) : null;
+
+    return {
+      accuracyScore: avg(accList),
+      pitchScore: avg(pitchList),
+      totalScore: avg(totalList),
+    };
+  })();
   const focusedBeforeAiAsm =
     focusedLatestAsm && isCuratorAssessmentType(focusedLatestAsm.type)
       ? focusedAssessments.find((a) => !isCuratorAssessmentType(a.type)) || null
@@ -872,7 +900,10 @@ export function RoomTimelineLines({
           sessionId: focusedEntry.data?.attempt?.sessionId,
           materialName: "Bài luyện Shadowing",
           roleName: focusedMember.role?.speakerName ?? null,
-          overallScore: focusedLatestAsm?.overallScore ?? null,
+          overallScore:
+            focusedLatestAsm?.overallScore ?? focusedScoreBreakdown.totalScore ?? null,
+          accuracyScore: focusedScoreBreakdown.accuracyScore,
+          pitchScore: focusedScoreBreakdown.pitchScore,
         }}
         onSubmitSuccess={() => {
           const aid = focusedEntry.attemptId;
