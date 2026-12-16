@@ -638,7 +638,7 @@ export function ShadowingProgressCard({
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
                 <span className="flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                  <span>Top từ cần cải thiện phát âm</span>
+                  <span>Top câu cần cải thiện trong bài này</span>
                 </span>
                 {weakPronunciationWords.length > 3 && (
                   <span className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500">
