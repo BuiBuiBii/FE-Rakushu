@@ -76,7 +76,7 @@ function QuizStatisticsContent() {
             </Link>
             <span className="text-slate-300 dark:text-slate-700">/</span>
             <span className="font-bold text-slate-900 dark:text-white">
-              Phân tích 7 Dạng câu hỏi Quiz SRS
+              Phân tích các dạng câu hỏi Quiz SRS
             </span>
           </div>
         </nav>

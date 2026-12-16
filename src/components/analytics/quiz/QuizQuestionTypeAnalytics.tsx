@@ -80,7 +80,7 @@ export function QuizQuestionTypeAnalytics({
   // Tìm index (1-based) và thông tin của dạng đang chọn
   const activeIndex = useMemo(() => {
     const idx = typesOverview.findIndex((t) => t.code === selectedTypeCode);
-    return idx >= 0 ? idx + 1 : 7;
+    return idx >= 0 ? idx + 1 : undefined;
   }, [typesOverview, selectedTypeCode]);
 
   const activeType = useMemo(() => {
