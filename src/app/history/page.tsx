@@ -32,6 +32,7 @@ import { WatchedVideoHistoryRow } from "@/components/history/watched-video-histo
 import { mapDtoToHistoryItem } from "@/lib/watch-history-mapper";
 import { cn } from "@/lib/utils";
 import { showTopToast } from "@/lib/toast-helper";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 export default function WatchHistoryPage() {
   const [historyItems, setHistoryItems] = useState<WatchedVideoHistoryItem[]>([]);
@@ -298,11 +299,15 @@ export default function WatchHistoryPage() {
           setSavedMeaningOverrides({});
         })
         .catch(() => {});
-    } catch {
-      showToast(
-        word.isSavedToSrs
-          ? `Không thể gỡ "${word.expression}" khỏi SRS. Vui lòng thử lại.`
-          : `Không thể lưu "${word.expression}" vào SRS. Vui lòng thử lại.`
+    } catch (err: unknown) {
+      showTopToast(
+        getApiErrorMessage(
+          err,
+          word.isSavedToSrs
+            ? `Không thể gỡ "${word.expression}" khỏi SRS. Vui lòng thử lại.`
+            : `Không thể lưu "${word.expression}" vào SRS. Vui lòng thử lại.`
+        ),
+        "error"
       );
     } finally {
       setSavingMeaningIds((prev) => ({ ...prev, [meaningId]: false }));

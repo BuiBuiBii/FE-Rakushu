@@ -28,6 +28,14 @@ export interface SrsDashboardMetricsDto {
   masteryRate: number;
   /** Số từ đã chuyển vào trí nhớ dài hạn bền vững (Interval >= 21 ngày) */
   masteredWordsCount: number;
+  /** Giới hạn số từ tối đa mỗi phiên Quiz / Flashcard (0 = không giới hạn) */
+  maxItemsPerSession?: number;
+  /** Số từ tối đa học viên được lưu mỗi ngày (0 = không giới hạn) */
+  maxDailySavedItems?: number;
+  /** Số từ học viên đã lưu trong ngày hôm nay */
+  todaySavedCount?: number;
+  /** Ngưỡng số từ quá hạn tồn đọng trước khi khóa lưu từ mới (0 = không giới hạn) */
+  maxOverdueItemsBeforeSaveBlock?: number;
 }
 
 /** Alias chuẩn SRS 2.0 cho GET /api/srs/schedules/metrics */
@@ -540,7 +548,6 @@ export type SrsErrorCodeType = (typeof SrsErrorCode)[keyof typeof SrsErrorCode];
 
 /**
  * (SRS 2.0) Gói dữ liệu gửi lên khi tạo bài Quiz: POST /api/srs/quizzes
- * Backend để additionalProperties: false -> CHỈ gửi itemIds và mode.
  */
 export interface CreateQuizRequest {
   /**
@@ -560,6 +567,12 @@ export interface CreateQuizRequest {
    * Cờ báo hủy phiên InProgress cũ nếu có để tạo phiên mới ngay lập tức (mặc định false).
    */
   discardActive?: boolean;
+
+  /**
+   * Múi giờ của người học (IANA), dùng để Backend xác định mốc "quá hạn" thống nhất với FE.
+   * Nếu không truyền, FE tự lấy múi giờ trình duyệt hiện tại.
+   */
+  timeZone?: string;
 }
 
 /**
@@ -837,6 +850,8 @@ export interface CreateFlashcardSessionRequest {
   itemIds: string[];
   /** (SRS 2.0) Cờ giải phóng/hủy phiên học dở dang cũ để tạo ngay phiên mới */
   discardActive?: boolean;
+  /** Múi giờ người học (IANA), dùng thống nhất mốc "quá hạn" với Backend */
+  timeZone?: string;
 }
 
 /**

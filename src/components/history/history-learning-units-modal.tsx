@@ -30,6 +30,8 @@ import {
 } from "@/lib/watch-history-dedup";
 import { srsApi } from "@/api/srs.api";
 import { cn } from "@/lib/utils";
+import toast from "react-hot-toast";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 interface HistoryLearningUnitsModalProps {
   video: WatchedVideoHistoryItem | null;
@@ -160,9 +162,18 @@ export function HistoryLearningUnitsModal({
       if (onUpdateFlashcard) {
         onUpdateFlashcard(unit.id, nextSavedState);
       }
-    } catch {
-      // Rollback về trạng thái cũ nếu API thất bại
+    } catch (err: unknown) {
+      // Rollback về trạng thái cũ nếu API thất bại và hiển thị lý do rõ ràng
       applyState(prevSavedState, prevSavedItemId);
+      toast.error(
+        getApiErrorMessage(
+          err,
+          nextSavedState
+            ? `Không thể lưu "${unit.expression}" vào SRS. Vui lòng thử lại.`
+            : `Không thể gỡ "${unit.expression}" khỏi SRS. Vui lòng thử lại.`
+        ),
+        { duration: 4500 }
+      );
     } finally {
       setTogglingKeys((prev) => ({ ...prev, [toggleKey]: false }));
     }

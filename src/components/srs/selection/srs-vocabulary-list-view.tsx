@@ -14,6 +14,7 @@ import {
   Clock,
   CheckCircle2,
   FolderKanban,
+  Lock,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
 import { markSrsInternalNavigation } from "@/lib/srs-page-size-cache";
@@ -27,6 +28,8 @@ import {
 export interface SrsVocabularyListViewProps {
   words: SavedSrsWord[];
   selectedWordIds: string[];
+  mandatoryWordIds?: string[];
+  isSelectionFull?: boolean;
   onToggleSelect: (id: string) => void;
   onPreviewVideo?: (word: SavedSrsWord) => void;
   onOpenDetail?: (word: SavedSrsWord) => void;
@@ -50,12 +53,16 @@ function DueIcon({ tone }: { tone: ReturnType<typeof resolveSrsDuePresentation>[
 export function SrsVocabularyListView({
   words,
   selectedWordIds,
+  mandatoryWordIds = [],
+  isSelectionFull = false,
   onToggleSelect,
   onPreviewVideo,
   onOpenDetail,
   onDeleteWord,
   startIndex = 0,
 }: SrsVocabularyListViewProps) {
+  const mandatoryIdSet = new Set(mandatoryWordIds);
+
   return (
     <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/70 bg-white dark:bg-[#121922] overflow-hidden shadow-xs">
       {/* Desktop / Tablet Table Header */}
@@ -71,6 +78,9 @@ export function SrsVocabularyListView({
       <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
         {words.map((word, idx) => {
           const isSelected = selectedWordIds.includes(word.id);
+          const isMandatory = mandatoryIdSet.has(word.id);
+          const isSelectionBlocked =
+            isSelectionFull && !isSelected && !isMandatory;
           const due = resolveSrsDuePresentation(word);
           const meta = getSrsMetadataBadges(word);
 
@@ -86,7 +96,9 @@ export function SrsVocabularyListView({
                 "grid grid-cols-1 md:grid-cols-[36px_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.05fr)_152px_142px] items-start md:items-center gap-2.5 lg:gap-3 px-4 py-3 transition-colors",
                 due.isUnavailable
                   ? "bg-rose-50/30 dark:bg-rose-950/10 opacity-85"
-                  : "cursor-pointer hover:bg-slate-50/90 dark:hover:bg-[#151f28]/80",
+                  : isSelectionBlocked
+                    ? "cursor-not-allowed opacity-60"
+                    : "cursor-pointer hover:bg-slate-50/90 dark:hover:bg-[#151f28]/80",
                 isSelected &&
                   !due.isUnavailable &&
                   "bg-[#5B8267]/[0.06] dark:bg-[#5B8267]/15"
@@ -101,14 +113,19 @@ export function SrsVocabularyListView({
                     e.stopPropagation();
                     if (!due.isUnavailable) onToggleSelect(word.id);
                   }}
-                  aria-label={`Chọn ${word.word}`}
+                  aria-label={isMandatory ? `${word.word} - bắt buộc ôn` : `Chọn ${word.word}`}
+                  title={isMandatory ? "Từ quá hạn bắt buộc ôn - không thể bỏ chọn" : undefined}
                   className={cn(
                     "w-5 h-5 rounded-md border flex items-center justify-center transition-all shrink-0",
                     due.isUnavailable
                       ? "border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 cursor-not-allowed opacity-40"
-                      : isSelected
-                        ? "bg-[#5B8267] border-[#5B8267] text-white shadow-xs"
-                        : "border-slate-300 dark:border-slate-600 bg-white dark:bg-[#151f28] hover:border-[#5B8267]"
+                      : isMandatory
+                        ? "bg-rose-600 border-rose-600 text-white cursor-not-allowed"
+                        : isSelectionBlocked
+                          ? "border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] opacity-50 cursor-not-allowed"
+                          : isSelected
+                            ? "bg-[#5B8267] border-[#5B8267] text-white shadow-xs"
+                            : "border-slate-300 dark:border-slate-600 bg-white dark:bg-[#151f28] hover:border-[#5B8267]"
                   )}
                 >
                   {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
@@ -191,15 +208,23 @@ export function SrsVocabularyListView({
 
               {/* SM-2 Status & Metrics */}
               <div className="space-y-1">
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border",
-                    due.badgeClass
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border",
+                      due.badgeClass
+                    )}
+                  >
+                    <DueIcon tone={due.tone} />
+                    {due.label}
+                  </span>
+                  {isMandatory && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white border border-rose-700">
+                      <Lock className="w-3 h-3" />
+                      Bắt buộc ôn
+                    </span>
                   )}
-                >
-                  <DueIcon tone={due.tone} />
-                  {due.label}
-                </span>
+                </div>
                 <div className="text-[10px] font-mono text-slate-400 dark:text-slate-500 flex items-center gap-2">
                   <span>Ôn: {word.sm2State?.repetitions ?? 0}</span>
                   <span>Quên: {word.sm2State?.lapses ?? 0}</span>

@@ -481,6 +481,19 @@ function normalizeBankQuestion(raw: any): BankQuestionDto {
 }
 
 /**
+ * Múi giờ dùng thống nhất cho các API SRS có phân loại "hôm nay / quá hạn".
+ * Backend dùng cùng giá trị này để xác định mốc đầu ngày khi kiểm tra từ bắt buộc.
+ */
+function resolveSrsTimeZone(timeZone?: string): string {
+  const explicit = timeZone?.trim();
+  if (explicit) return explicit;
+  if (typeof Intl !== "undefined") {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh";
+  }
+  return "Asia/Ho_Chi_Minh";
+}
+
+/**
  * Service quản lý các lệnh gọi API liên quan đến hệ thống SRS (Spaced Repetition System)
  * Base Path: /api/srs
  * Chuẩn hóa theo Đặc tả Kỹ thuật Backend Rakushu
@@ -495,11 +508,7 @@ export const srsApi = {
    * Endpoint: GET /api/srs/schedules/metrics
    */
   getScheduleMetrics: async (timeZone?: string): Promise<SrsDashboardMetricsDto> => {
-    const resolvedTz =
-      timeZone?.trim() ||
-      (typeof Intl !== "undefined"
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh"
-        : "Asia/Ho_Chi_Minh");
+    const resolvedTz = resolveSrsTimeZone(timeZone);
     const response = await axiosClient.get<SrsDashboardMetricsDto>(
       "/api/srs/schedules/metrics",
       { params: { timeZone: resolvedTz } }
@@ -705,8 +714,7 @@ export const srsApi = {
       (params?.dueDate || params?.dueOnly || queryParams.filter === "due") &&
       typeof Intl !== "undefined"
     ) {
-      queryParams.timeZone =
-        Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh";
+      queryParams.timeZone = resolveSrsTimeZone(params?.timeZone);
     }
     if (params?.sortBy && params.sortBy.trim() !== "") queryParams.sortBy = params.sortBy.trim();
     if (params?.sortOrder) queryParams.sortOrder = params.sortOrder;
@@ -840,6 +848,7 @@ export const srsApi = {
       ...(typeof payload.discardActive === "boolean"
         ? { discardActive: payload.discardActive }
         : {}),
+      timeZone: resolveSrsTimeZone(payload.timeZone),
     };
 
     _inFlightCreateQuiz = (async () => {
@@ -1182,6 +1191,7 @@ export const srsApi = {
       {
         itemIds: payload.itemIds,
         discardActive: Boolean(payload.discardActive),
+        timeZone: resolveSrsTimeZone(payload.timeZone),
       }
     );
     const data = response.data;

@@ -20,6 +20,7 @@ import {
   Flame,
   Headphones,
   FolderKanban,
+  Lock,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
 import {
@@ -43,6 +44,8 @@ const VIEW_MODE_STORAGE_KEY = "srs_vocab_bank_view_mode";
 interface SrsWordBentoGridProps {
   words: SavedSrsWord[];
   selectedWordIds: string[];
+  mandatoryWordIds?: string[];
+  isSelectionFull?: boolean;
   onToggleSelect: (id: string) => void;
   onPreviewVideo?: (word: SavedSrsWord) => void;
   onPracticeFlashcard?: (word: SavedSrsWord) => void;
@@ -63,6 +66,8 @@ interface SrsWordBentoGridProps {
 interface CompactWordCardProps {
   word: SavedSrsWord;
   isSelected: boolean;
+  isMandatory?: boolean;
+  isSelectionFull?: boolean;
   onToggleSelect: (id: string) => void;
   onOpenDetail?: (word: SavedSrsWord) => void;
   onPreviewVideo?: (word: SavedSrsWord) => void;
@@ -72,6 +77,8 @@ interface CompactWordCardProps {
 function CompactWordCard({
   word,
   isSelected,
+  isMandatory = false,
+  isSelectionFull = false,
   onToggleSelect,
   onOpenDetail,
   onPreviewVideo,
@@ -79,6 +86,7 @@ function CompactWordCard({
 }: CompactWordCardProps) {
   const due = resolveSrsDuePresentation(word);
   const meta = getSrsMetadataBadges(word);
+  const isSelectionBlocked = isSelectionFull && !isSelected && !isMandatory;
 
   return (
     <div
@@ -91,7 +99,9 @@ function CompactWordCard({
           ? "border-rose-200/80 dark:border-rose-800/60 bg-rose-50/30 dark:bg-rose-950/15 opacity-90"
           : isSelected
             ? "border-[#5B8267] ring-2 ring-[#5B8267]/20 bg-[#5B8267]/[0.04] dark:bg-[#5B8267]/12 cursor-pointer"
-            : "border-slate-200/80 dark:border-slate-700/70 hover:border-[#5B8267]/50 cursor-pointer shadow-xs"
+            : isSelectionBlocked
+              ? "border-slate-200/80 dark:border-slate-700/70 opacity-55 cursor-not-allowed shadow-xs"
+              : "border-slate-200/80 dark:border-slate-700/70 hover:border-[#5B8267]/50 cursor-pointer shadow-xs"
       )}
     >
       {/* Top Row: Checkbox + Due Badge */}
@@ -103,20 +113,31 @@ function CompactWordCard({
             e.stopPropagation();
             if (!due.isUnavailable) onToggleSelect(word.id);
           }}
-          aria-label={`Chọn ${word.word}`}
+          aria-label={isMandatory ? `${word.word} - bắt buộc ôn` : `Chọn ${word.word}`}
+          title={isMandatory ? "Từ quá hạn bắt buộc ôn - không thể bỏ chọn" : undefined}
           className={cn(
             "w-5 h-5 rounded-md border flex items-center justify-center transition-all shrink-0 mt-0.5",
             due.isUnavailable
               ? "border-slate-200 dark:border-slate-700 opacity-40 cursor-not-allowed"
-              : isSelected
-                ? "bg-[#5B8267] border-[#5B8267] text-white"
-                : "border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#151f28]"
+              : isMandatory
+                ? "bg-rose-600 border-rose-600 text-white cursor-not-allowed"
+                : isSelected
+                  ? "bg-[#5B8267] border-[#5B8267] text-white"
+                  : isSelectionBlocked
+                    ? "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#151f28] opacity-50 cursor-not-allowed"
+                    : "border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#151f28]"
           )}
         >
           {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
         </button>
 
         <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {isMandatory && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white border border-rose-700">
+              <Lock className="w-3 h-3" />
+              Bắt buộc ôn
+            </span>
+          )}
           {(word.recentEncounterCount ?? 0) > 0 && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
               <Headphones className="w-2.5 h-2.5" />
@@ -248,6 +269,8 @@ function CompactWordCard({
 export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   words,
   selectedWordIds,
+  mandatoryWordIds = [],
+  isSelectionFull = false,
   onToggleSelect,
   onPreviewVideo,
   onOpenDetail,
@@ -267,6 +290,10 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   );
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [viewMode, setViewMode] = useState<VocabBankViewMode>("list");
+  const mandatoryIdSet = useMemo(
+    () => new Set(mandatoryWordIds),
+    [mandatoryWordIds]
+  );
 
   useEffect(() => {
     try {
@@ -426,6 +453,8 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
         <SrsVocabularyListView
           words={paginatedWords}
           selectedWordIds={selectedWordIds}
+          mandatoryWordIds={mandatoryWordIds}
+          isSelectionFull={isSelectionFull}
           onToggleSelect={onToggleSelect}
           onPreviewVideo={onPreviewVideo}
           onOpenDetail={onOpenDetail}
@@ -439,6 +468,8 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
               key={word.id}
               word={word}
               isSelected={selectedWordIds.includes(word.id)}
+              isMandatory={mandatoryIdSet.has(word.id)}
+              isSelectionFull={isSelectionFull}
               onToggleSelect={onToggleSelect}
               onOpenDetail={onOpenDetail}
               onPreviewVideo={onPreviewVideo}

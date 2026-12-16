@@ -61,6 +61,11 @@ import {
   buildKnowledgeTypeFacets,
   filterSavedSrsWords,
 } from "@/lib/srs-vocabulary-filter";
+import {
+  getMandatoryOverdueWords,
+  getRemainingSelectionSlots,
+  getSelfSelectedWordIds,
+} from "@/lib/srs-session-policy";
 import { knowledgeCollectionApi } from "@/api/knowledge-collection.api";
 import { SrsReviewHeatmapCard } from "@/components/analytics/srs-review-heatmap-card";
 import { SrsTopDueWordsCard } from "@/components/analytics/srs-top-due-words-card";
@@ -727,20 +732,19 @@ export default function SrsUnifiedHubPage() {
       setActiveModalKind((curr) => (curr === "quiz" ? null : curr));
 
       if (andStartNew) {
-        let targetWords: SavedSrsWord[] = [];
-        if (selectedWordIds.length > 0) {
-          targetWords = activeWords.filter((w) => selectedWordIds.includes(w.id));
-        } else if (filteredWords.length > 0) {
-          targetWords = filteredWords;
-        } else {
-          targetWords = activeWords;
-        }
-        targetWords = targetWords.filter((w) => !isSrsWordUnavailable(w));
+        const targetWords = getSelectedAvailableWords();
         if (targetWords.length === 0) {
           toast.error("Đã hủy bài thi cũ. Không có từ vựng khả dụng để bắt đầu bài mới!", { id: toastId });
           return;
         }
-        const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id))).slice(0, 50);
+        if (maxItemsPerSession > 0 && targetWords.length > maxItemsPerSession) {
+          toast.error(
+            `Không thể mở bài mới: đã chọn ${targetWords.length} từ, vượt giới hạn ${maxItemsPerSession} từ/phiên.`,
+            { id: toastId }
+          );
+          return;
+        }
+        const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id)));
         const dueWordIds = targetWords
           .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
           .map((w) => w.id);
@@ -801,20 +805,19 @@ export default function SrsUnifiedHubPage() {
       setActiveModalKind((curr) => (curr === "flashcard" ? null : curr));
 
       if (andStartNew) {
-        let targetWords: SavedSrsWord[] = [];
-        if (selectedWordIds.length > 0) {
-          targetWords = activeWords.filter((w) => selectedWordIds.includes(w.id));
-        } else if (filteredWords.length > 0) {
-          targetWords = filteredWords;
-        } else {
-          targetWords = activeWords;
-        }
-        targetWords = targetWords.filter((w) => !isSrsWordUnavailable(w));
+        const targetWords = getSelectedAvailableWords();
         if (targetWords.length === 0) {
           toast.error("Đã hủy phiên cũ. Không có từ vựng khả dụng để ôn Flashcard mới!", { id: toastId });
           return;
         }
-        const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id))).slice(0, 50);
+        if (maxItemsPerSession > 0 && targetWords.length > maxItemsPerSession) {
+          toast.error(
+            `Không thể mở phiên mới: đã chọn ${targetWords.length} từ, vượt giới hạn ${maxItemsPerSession} từ/phiên.`,
+            { id: toastId }
+          );
+          return;
+        }
+        const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id)));
         const dueWordIds = targetWords
           .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
           .map((w) => w.id);
@@ -1239,7 +1242,7 @@ export default function SrsUnifiedHubPage() {
 
       // Chỉ tải thumbnail/video ngữ cảnh khi hiển thị Spotlight hoặc bấm "Xem clip", tránh tải N+1 trên danh sách từ vựng
 
-      // Không tự động chọn sẵn từ vựng nào khi mới mở trang, để người học tự do lựa chọn
+      // Việc chọn sẵn từ quá hạn bắt buộc được áp dụng ngay khi danh sách từ và giới hạn phiên tải xong.
     } catch (err: any) {
       console.error("Lỗi khi tải thẻ SRS từ API:", err);
       // Nếu là lỗi 404 (chưa có từ vựng nào trong kho tài khoản), coi như kho từ đang trống (0 từ)
@@ -1289,15 +1292,62 @@ export default function SrsUnifiedHubPage() {
     [words, deletedCardIds]
   );
 
-  // Tự động bỏ chọn các từ vừa chuyển sang trạng thái tạm ẩn hoặc ngừng sử dụng
+  const maxItemsPerSession = Math.max(0, dashboardMetrics?.maxItemsPerSession ?? 30);
+  const mandatoryOverdue = useMemo(
+    () => getMandatoryOverdueWords(activeWords, maxItemsPerSession),
+    [activeWords, maxItemsPerSession]
+  );
+  const mandatoryWordIds = mandatoryOverdue.mandatoryWordIds;
+  const mandatoryWordIdSet = useMemo(
+    () => new Set(mandatoryWordIds),
+    [mandatoryWordIds]
+  );
+  const selfSelectedWordIds = useMemo(
+    () => getSelfSelectedWordIds(selectedWordIds, mandatoryWordIds),
+    [selectedWordIds, mandatoryWordIds]
+  );
+  const remainingSelectionSlots = getRemainingSelectionSlots(
+    selectedWordIds.length,
+    maxItemsPerSession
+  );
+  const isSelectionFull = remainingSelectionSlots === 0;
+
+  // Từ quá hạn bắt buộc luôn được giữ trong phiên, kể cả khi đổi bộ lọc.
+  // Đồng thời chuẩn hóa danh sách chọn theo giới hạn tối đa của phiên.
   useEffect(() => {
-    if (activeWords.length === 0) return;
-    const unavailableIds = new Set(
-      activeWords.filter((w) => isSrsWordUnavailable(w)).map((w) => w.id)
-    );
-    if (unavailableIds.size === 0) return;
     setSelectedWordIds((prev) => {
-      const next = prev.filter((id) => !unavailableIds.has(id));
+      const mandatorySet = new Set(mandatoryWordIds);
+      const selfSelectedIds = prev.filter((id) => !mandatorySet.has(id));
+      const maxSelfSelected = maxItemsPerSession > 0
+        ? Math.max(0, maxItemsPerSession - mandatoryWordIds.length)
+        : selfSelectedIds.length;
+      const nextSelectedIds = [
+        ...mandatoryWordIds,
+        ...selfSelectedIds.slice(0, maxSelfSelected),
+      ];
+
+      const isUnchanged =
+        nextSelectedIds.length === prev.length &&
+        nextSelectedIds.every((id, index) => id === prev[index]);
+      return isUnchanged ? prev : nextSelectedIds;
+    });
+  }, [mandatoryWordIds, maxItemsPerSession]);
+
+  const getSelectedAvailableWords = useCallback(() => {
+    const selectedIdSet = new Set(selectedWordIds);
+    return activeWords.filter(
+      (w) => selectedIdSet.has(w.id) && !isSrsWordUnavailable(w)
+    );
+  }, [activeWords, selectedWordIds]);
+
+  // Tự động bỏ chọn các từ không còn trong danh sách hiện tại hoặc đã tạm ẩn/ngừng sử dụng
+  // để bộ đếm và danh sách gửi lên Backend luôn khớp nhau.
+  useEffect(() => {
+    const availableIds = new Set(
+      activeWords.filter((w) => !isSrsWordUnavailable(w)).map((w) => w.id)
+    );
+    setSelectedWordIds((prev) => {
+      const next = prev.filter((id) => availableIds.has(id));
       return next.length === prev.length ? prev : next;
     });
   }, [activeWords]);
@@ -1792,11 +1842,33 @@ export default function SrsUnifiedHubPage() {
         );
         return;
       }
+
+      if (mandatoryWordIdSet.has(id)) {
+        toast(
+          "Từ quá hạn này là từ bắt buộc ôn trong phiên hiện tại nên không thể bỏ chọn.",
+          { id: "srs-mandatory-overdue-lock", icon: "🔒", duration: 3000 }
+        );
+        return;
+      }
+
+      if (selectedWordIds.includes(id)) {
+        setSelectedWordIds((prev) => prev.filter((item) => item !== id));
+        return;
+      }
+
+      if (maxItemsPerSession > 0 && selectedWordIds.length >= maxItemsPerSession) {
+        toast.error(
+          `Phiên ôn đã đủ ${maxItemsPerSession} từ. Hãy bỏ chọn từ tự chọn trước khi thêm từ khác.`,
+          { id: "srs-session-full", duration: 3500 }
+        );
+        return;
+      }
+
       setSelectedWordIds((prev) =>
-        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+        prev.includes(id) ? prev : [...prev, id]
       );
     },
-    [activeWords]
+    [activeWords, mandatoryWordIdSet, maxItemsPerSession, selectedWordIds]
   );
 
   // Quick preset: Chọn thêm toàn bộ các từ đang hiển thị theo bộ lọc / tìm kiếm hiện tại vào danh sách đã chọn (loại trừ từ tạm ẩn/ngừng sử dụng)
@@ -1804,20 +1876,37 @@ export default function SrsUnifiedHubPage() {
     const filteredIds = filteredWords
       .filter((w) => !isSrsWordUnavailable(w))
       .map((w) => w.id);
-    setSelectedWordIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
-  }, [filteredWords]);
+    const selectedSet = new Set(selectedWordIds);
+    const newIds = Array.from(new Set(filteredIds.filter((id) => !selectedSet.has(id))));
 
-  // Quick preset: Chọn toàn bộ từ vựng khả dụng trong sổ tay
-  const handleSelectAllWords = useCallback(() => {
-    setSelectedWordIds(
-      activeWords.filter((w) => !isSrsWordUnavailable(w)).map((w) => w.id)
-    );
-  }, [activeWords]);
+    if (newIds.length === 0) {
+      toast("Tất cả từ phù hợp trong danh sách hiện tại đã được chọn.", {
+        id: "srs-select-filtered-none",
+        duration: 2500,
+      });
+      return;
+    }
 
-  // Deselect all
+    if (maxItemsPerSession > 0) {
+      const remaining = Math.max(0, maxItemsPerSession - selectedWordIds.length);
+      if (newIds.length > remaining) {
+        toast.error(
+          remaining === 0
+            ? `Phiên ôn đã đủ ${maxItemsPerSession} từ.`
+            : `Chỉ còn ${remaining} chỗ trống (giới hạn ${maxItemsPerSession} từ/phiên). Hãy chọn thủ công các từ phù hợp hoặc bỏ bớt từ tự chọn.`,
+          { id: "srs-select-filtered-full", duration: 4000 }
+        );
+        return;
+      }
+    }
+
+    setSelectedWordIds((prev) => Array.from(new Set([...prev, ...newIds])));
+  }, [filteredWords, maxItemsPerSession, selectedWordIds]);
+
+  // Deselect only self-selected words; mandatory overdue words stay selected.
   const handleDeselectAll = useCallback(() => {
-    setSelectedWordIds([]);
-  }, []);
+    setSelectedWordIds((prev) => prev.filter((id) => mandatoryWordIdSet.has(id)));
+  }, [mandatoryWordIdSet]);
 
   const handleRequestSingleDelete = useCallback((word: SavedSrsWord) => {
     setPendingSingleDeleteWord(word);
@@ -1876,23 +1965,20 @@ export default function SrsUnifiedHubPage() {
 
   // Navigate to Flashcards Studio
   const handleStartFlashcards = useCallback(() => {
-    let targetWords: SavedSrsWord[] = [];
-    if (selectedWordIds.length > 0) {
-      targetWords = activeWords.filter((w) => selectedWordIds.includes(w.id));
-    } else if (filteredWords.length > 0) {
-      targetWords = filteredWords;
-    } else {
-      targetWords = activeWords;
-    }
-
-    targetWords = targetWords.filter((w) => !isSrsWordUnavailable(w));
+    const targetWords = getSelectedAvailableWords();
 
     if (targetWords.length === 0) {
       toast.error(
-        "Không có từ vựng khả dụng nào để ôn Flashcard (các từ đang tạm ẩn hoặc ngừng sử dụng đã được loại trừ).",
-        {
-          id: "srs-flashcards-empty",
-        }
+        "Vui lòng chọn ít nhất 1 từ vựng khả dụng để ôn Flashcard.",
+        { id: "srs-flashcards-empty" }
+      );
+      return;
+    }
+
+    if (maxItemsPerSession > 0 && targetWords.length > maxItemsPerSession) {
+      toast.error(
+        `Bạn đã chọn ${targetWords.length} từ, vượt giới hạn tối đa ${maxItemsPerSession} từ/phiên ôn.`,
+        { id: "srs-flashcards-max-items", duration: 4500 }
       );
       return;
     }
@@ -1902,18 +1988,16 @@ export default function SrsUnifiedHubPage() {
       return;
     }
 
+    const itemIds = Array.from(new Set(targetWords.map((w) => w.id)));
     // Xác định các từ thực sự thuộc nhóm CẦN ÔN (isDue hoặc dueStatus: due_today | overdue)
     const dueWordIds = targetWords
       .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
       .map((w) => w.id);
 
-    savePendingFlashcardLaunch({
-      itemIds: targetWords.map((w) => w.id),
-      dueWordIds,
-    });
+    savePendingFlashcardLaunch({ itemIds, dueWordIds });
     markSrsInternalNavigation();
     router.push("/srs/flashcards");
-  }, [selectedWordIds, filteredWords, activeWords, activeFlashcardSessionId, router]);
+  }, [getSelectedAvailableWords, activeFlashcardSessionId, maxItemsPerSession, router]);
 
   const handlePracticeSingleFlashcard = useCallback(
     (word: SavedSrsWord) => {
@@ -1970,22 +2054,12 @@ export default function SrsUnifiedHubPage() {
   // Navigate to Smart Quiz directly (Hỗ trợ báo lỗi qua react-hot-toast cả khi ở trên và khi cuộn xuống dưới)
   const handleStartQuiz = useCallback(
     (mode: "exam" | "practice" = "exam", triggerPosition: "top" | "bottom" = "top") => {
-      let targetWords: SavedSrsWord[] = [];
-      if (selectedWordIds.length > 0) {
-        targetWords = activeWords.filter((w) => selectedWordIds.includes(w.id));
-      } else if (filteredWords.length > 0) {
-        targetWords = filteredWords;
-      } else {
-        targetWords = activeWords;
-      }
-
-      targetWords = targetWords.filter((w) => !isSrsWordUnavailable(w));
-
+      const targetWords = getSelectedAvailableWords();
       const toastPosition = triggerPosition === "bottom" ? "bottom-center" : "top-center";
 
       if (targetWords.length === 0) {
         toast.error(
-          "Không có từ vựng khả dụng nào để làm Quiz (các từ đang tạm ẩn hoặc ngừng sử dụng đã được loại trừ).",
+          "Vui lòng chọn ít nhất 1 từ vựng khả dụng để làm Quiz.",
           {
             id: "srs-quiz-empty",
             position: toastPosition,
@@ -1994,31 +2068,29 @@ export default function SrsUnifiedHubPage() {
         return;
       }
 
-      // Đảm bảo mảng unique và tối đa 50 từ theo quy định của đề thi Backend
-      const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id))).slice(0, 50);
-
-      if (uniqueIds.length < 1) {
+      if (maxItemsPerSession > 0 && targetWords.length > maxItemsPerSession) {
         toast.error(
-          "Vui lòng chọn ít nhất 1 từ vựng để làm bài Quiz!",
+          `Bạn đã chọn ${targetWords.length} từ, vượt giới hạn tối đa ${maxItemsPerSession} từ/phiên ôn.`,
           {
-            id: "srs-quiz-min-cards",
+            id: "srs-quiz-max-items",
             position: toastPosition,
             duration: 4500,
-            icon: "⚠️",
           }
         );
         return;
       }
 
-      // Xác định các từ thực sự thuộc nhóm CẦN ÔN (isDue hoặc dueStatus: due_today | overdue)
-      const dueWordIds = targetWords
-        .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
-        .map((w) => w.id);
-
       if (activeQuizAttemptId) {
         setActiveModalKind("quiz");
         return;
       }
+
+      const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id)));
+
+      // Xác định các từ thực sự thuộc nhóm CẦN ÔN (isDue hoặc dueStatus: due_today | overdue)
+      const dueWordIds = targetWords
+        .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
+        .map((w) => w.id);
 
       savePendingQuizLaunch({
         itemIds: uniqueIds,
@@ -2028,7 +2100,7 @@ export default function SrsUnifiedHubPage() {
       markSrsInternalNavigation();
       router.push("/srs/quiz");
     },
-    [selectedWordIds, filteredWords, activeWords, activeQuizAttemptId, router]
+    [getSelectedAvailableWords, activeQuizAttemptId, maxItemsPerSession, router]
   );
 
   // Toast thông báo xuất hiện từ trên xuống, thu ngược từ dưới lên (3s), tự động thu lại khi bấm nút khác (chống spam)
@@ -2079,6 +2151,51 @@ export default function SrsUnifiedHubPage() {
       </nav>
 
       <SrsSubNav />
+
+      {(() => {
+        const overdueCount = dashboardMetrics?.overdueCount ?? 0;
+        const maxOverdue = dashboardMetrics?.maxOverdueItemsBeforeSaveBlock ?? 0;
+        const todaySaved = dashboardMetrics?.todaySavedCount ?? 0;
+        const maxDaily = dashboardMetrics?.maxDailySavedItems ?? 0;
+        const maxPerSession = dashboardMetrics?.maxItemsPerSession ?? 30;
+        const isOverdueBlocked = maxOverdue > 0 && overdueCount >= maxOverdue;
+        const isDailyBlocked = maxDaily > 0 && todaySaved >= maxDaily;
+
+        if (!isOverdueBlocked && !isDailyBlocked) return null;
+
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-2xl border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 text-xs text-amber-900 dark:text-amber-200">
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div className="space-y-0.5">
+                {isOverdueBlocked && (
+                  <p className="font-semibold">
+                    Đang tạm khóa lưu từ mới vì có{" "}
+                    <strong>
+                      {overdueCount}/{maxOverdue}
+                    </strong>{" "}
+                    từ quá hạn chưa ôn. Hãy ôn bớt để mở khóa lại!
+                  </p>
+                )}
+                {isDailyBlocked && (
+                  <p className="font-semibold">
+                    Bạn đã đạt giới hạn lưu{" "}
+                    <strong>
+                      {todaySaved}/{maxDaily}
+                    </strong>{" "}
+                    từ trong ngày hôm nay.
+                  </p>
+                )}
+              </div>
+            </div>
+            {maxPerSession > 0 && (
+              <span className="px-2.5 py-1 rounded-full bg-white/80 dark:bg-slate-900/60 border border-amber-200 dark:border-amber-800/60 text-[11px] font-bold shrink-0">
+                Tối đa {maxPerSession} từ/phiên
+              </span>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ── Khu vực Phía Trên: Tỉ lệ 5/12 Trái (Trọng tâm ôn tập) | 7/12 Phải (Tổng quan chỉ số) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-4">
@@ -2196,6 +2313,8 @@ export default function SrsUnifiedHubPage() {
                       <SrsSpotlightFlipCard
                         item={activeSpotlightWord}
                         isSelected={selectedWordIds.includes(activeSpotlightWord.id)}
+                        isMandatory={mandatoryWordIdSet.has(activeSpotlightWord.id)}
+                        isSelectionFull={isSelectionFull}
                         onToggleSelect={handleToggleSelect}
                         onPreviewVideo={handleOpenPreviewVideo}
                         onFlipChange={setIsSpotlightFlipped}
@@ -2778,29 +2897,34 @@ export default function SrsUnifiedHubPage() {
               <button
                 type="button"
                 onClick={handleSelectFiltered}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0 whitespace-nowrap"
+                disabled={isSelectionFull}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 shrink-0 whitespace-nowrap"
                 title={
-                  hasAnyActiveFilter
+                  isSelectionFull
+                    ? `Phiên ôn đã đủ ${maxItemsPerSession} từ`
+                    : hasAnyActiveFilter
                     ? "Chọn tất cả các từ đang hiển thị trên bảng theo bộ lọc hiện tại"
                     : "Chọn tất cả từ vựng trong sổ tay"
                 }
               >
                 <Check className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>
-                  {hasAnyActiveFilter
+                  {isSelectionFull
+                    ? `Đã đủ chỗ (${selectedWordIds.length}/${maxItemsPerSession})`
+                    : hasAnyActiveFilter
                     ? `Chọn đang lọc (${filteredWords.filter((w) => !isSrsWordUnavailable(w)).length})`
                     : `Chọn tất cả (${filteredWords.filter((w) => !isSrsWordUnavailable(w)).length})`}
                 </span>
               </button>
 
-              {selectedWordIds.length > 0 && (
+              {selfSelectedWordIds.length > 0 && (
                 <button
                   type="button"
                   onClick={handleDeselectAll}
                   className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer font-semibold shrink-0 whitespace-nowrap"
                 >
                   <X className="w-3.5 h-3.5" />
-                  <span>Bỏ chọn ({selectedWordIds.length})</span>
+                  <span>Bỏ chọn tự chọn ({selfSelectedWordIds.length})</span>
                 </button>
               )}
             </div>
@@ -2810,6 +2934,9 @@ export default function SrsUnifiedHubPage() {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0 xl:ml-auto xl:justify-end">
             <span className="hidden min-[1600px]:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45 text-xs font-bold shrink-0 tabular-nums">
               Đang chọn: {selectedWordIds.length} từ
+              <span className="font-semibold opacity-80">
+                ({mandatoryWordIds.length} bắt buộc + {selfSelectedWordIds.length} tự chọn)
+              </span>
             </span>
 
             {/* Multi-field Intelligent Search Box */}
@@ -2964,6 +3091,8 @@ export default function SrsUnifiedHubPage() {
                 <SrsWordBentoGrid
                   words={filteredWords}
                   selectedWordIds={selectedWordIds}
+                  mandatoryWordIds={mandatoryWordIds}
+                  isSelectionFull={isSelectionFull}
                   onToggleSelect={handleToggleSelect}
                   onPreviewVideo={handleOpenPreviewVideo}
                   onPracticeFlashcard={handlePracticeSingleFlashcard}
@@ -2994,16 +3123,25 @@ export default function SrsUnifiedHubPage() {
                   <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
                     Đã chọn {selectedWordIds.length} từ vựng để bắt đầu học
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedWordIds([])}
-                    className="text-xs text-slate-500 hover:text-red-500 dark:text-slate-400 dark:hover:text-red-400 underline underline-offset-2 transition-colors cursor-pointer shrink-0 ml-1"
-                  >
-                    Bỏ chọn
-                  </button>
+                  {selfSelectedWordIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleDeselectAll}
+                      className="text-xs text-slate-500 hover:text-red-500 dark:text-slate-400 dark:hover:text-red-400 underline underline-offset-2 transition-colors cursor-pointer shrink-0 ml-1"
+                    >
+                      Bỏ chọn tự chọn
+                    </button>
+                  )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  Bấm chọn 1 trong 2 phương thức ôn tập để bắt đầu ngay:
+                  <span className="font-semibold text-rose-600 dark:text-rose-400">
+                    {mandatoryWordIds.length} bắt buộc
+                  </span>
+                  <span> + </span>
+                  <span className="font-semibold text-[#5B8267] dark:text-[#a3c4ad]">
+                    {selfSelectedWordIds.length} tự chọn
+                  </span>
+                  <span> • Bấm chọn 1 trong 2 phương thức ôn tập để bắt đầu ngay.</span>
                 </p>
               </div>
             </div>
