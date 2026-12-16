@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
   shadowingSessionApi,
   shadowingMemberApi,
   shadowingInvitationApi,
+  shadowingAttemptApi,
   profileApi,
 } from "@/api";
+import { shadowingAnalyticsService } from "@/services/shadowing-analytics.service";
 import { ShadowingSessionDto } from "@/types/shadowing-session";
 import { ShadowingSessionInvitationDto } from "@/types/shadowing-invitation";
 import { LearnerProfileResponse } from "@/types/profile";
@@ -16,8 +18,15 @@ import {
   LobbyHeader,
   SessionsDirectory,
   LobbySessionFilter,
+  LobbySessionScoreInfo,
   VisibilityFilterOption,
 } from "@/components/shadowing/lobby";
+import {
+  isCuratorAssessmentType,
+  isNum,
+  round1,
+  selectPrimaryAssessment,
+} from "@/components/shadowing/room/room-assessments";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { markInvitationResponded } from "@/lib/shadowing-invitations";
 import {
@@ -39,6 +48,11 @@ export default function ShadowingLobbyPage() {
   const [publicSessions, setPublicSessions] = useState<ShadowingSessionDto[]>([]);
   const [mySessions, setMySessions] = useState<ShadowingSessionDto[]>([]);
   const [invitations, setInvitations] = useState<ShadowingSessionInvitationDto[]>([]);
+  const [sessionScores, setSessionScores] = useState<Map<string, LobbySessionScoreInfo>>(
+    () => new Map()
+  );
+  const [analyticsLoaded, setAnalyticsLoaded] = useState(false);
+  const checkedFallbackIdsRef = useRef<Set<string>>(new Set());
 
   const [isLoadingPublic, setIsLoadingPublic] = useState(true);
   const [isLoadingMine, setIsLoadingMine] = useState(true);
@@ -85,11 +99,30 @@ export default function ShadowingLobbyPage() {
   const fetchPublicSessions = useCallback(async () => {
     try {
       setIsLoadingPublic(true);
-      const res = await shadowingSessionApi.getAllShadowingSessions({
+      const firstPage = await shadowingSessionApi.getAllShadowingSessions({
         visibility: "Public",
+        pageNumber: 1,
         pageSize: 50,
       });
-      setPublicSessions(res.items || []);
+      const collected = [...(firstPage.items || [])];
+      const maxPages = Math.min(firstPage.totalPages || 1, 10);
+      if (maxPages > 1) {
+        const extraPages = await Promise.all(
+          Array.from({ length: maxPages - 1 }, (_, i) =>
+            shadowingSessionApi
+              .getAllShadowingSessions({
+                visibility: "Public",
+                pageNumber: i + 2,
+                pageSize: 50,
+              })
+              .catch(() => null)
+          )
+        );
+        extraPages.forEach((p) => {
+          if (p?.items?.length) collected.push(...p.items);
+        });
+      }
+      setPublicSessions(collected);
     } catch {
       setPublicSessions([]);
     } finally {
@@ -100,10 +133,28 @@ export default function ShadowingLobbyPage() {
   const fetchMySessions = useCallback(async () => {
     try {
       setIsLoadingMine(true);
-      const res = await shadowingSessionApi.getMyShadowingSessions({
+      const firstPage = await shadowingSessionApi.getMyShadowingSessions({
+        pageNumber: 1,
         pageSize: 50,
       });
-      setMySessions(res.items || []);
+      const collected = [...(firstPage.items || [])];
+      const maxPages = Math.min(firstPage.totalPages || 1, 10);
+      if (maxPages > 1) {
+        const extraPages = await Promise.all(
+          Array.from({ length: maxPages - 1 }, (_, i) =>
+            shadowingSessionApi
+              .getMyShadowingSessions({
+                pageNumber: i + 2,
+                pageSize: 50,
+              })
+              .catch(() => null)
+          )
+        );
+        extraPages.forEach((p) => {
+          if (p?.items?.length) collected.push(...p.items);
+        });
+      }
+      setMySessions(collected);
     } catch {
       setMySessions([]);
     } finally {
@@ -126,24 +177,201 @@ export default function ShadowingLobbyPage() {
     }
   }, []);
 
+  const fetchSessionScores = useCallback(async () => {
+    try {
+      const analytics = await shadowingAnalyticsService.getShadowingAnalytics({
+        period: "all",
+      });
+      const nextMap = new Map<string, LobbySessionScoreInfo>();
+      const latestTimeBySession = new Map<string, number>();
+
+      (analytics?.history || []).forEach((item) => {
+        if (!item?.sessionId || !isNum(item.overallScore)) return;
+        const key = item.sessionId.toLowerCase();
+        const existing = nextMap.get(key);
+        const itemTime = item.completedAt ? new Date(item.completedAt).getTime() : 0;
+        const prevTime = latestTimeBySession.get(key) ?? -1;
+
+        const itemIsCurator = isCuratorAssessmentType(item.assessmentType);
+        const existingIsCurator = existing
+          ? isCuratorAssessmentType(existing.assessmentType)
+          : false;
+
+        if (
+          !existing ||
+          (itemIsCurator && !existingIsCurator) ||
+          (itemIsCurator === existingIsCurator && itemTime >= prevTime)
+        ) {
+          nextMap.set(key, {
+            overallScore: round1(item.overallScore),
+            accuracyScore: isNum(item.accuracyScore) ? round1(item.accuracyScore) : null,
+            pitchScore: isNum(item.pitchScore) ? round1(item.pitchScore) : null,
+            assessmentType: item.assessmentType,
+          });
+          latestTimeBySession.set(key, itemTime);
+        }
+      });
+
+      setSessionScores(nextMap);
+    } catch {
+      // Bỏ qua nhẹ; sẽ fallback theo từng phòng hoàn thành bên dưới
+    } finally {
+      setAnalyticsLoaded(true);
+    }
+  }, []);
+
   const loadAllData = useCallback(async () => {
+    checkedFallbackIdsRef.current.clear();
     await Promise.all([
       fetchPublicSessions(),
       fetchMySessions(),
       fetchInvitations(),
+      fetchSessionScores(),
     ]);
-  }, [fetchPublicSessions, fetchMySessions, fetchInvitations]);
+  }, [fetchPublicSessions, fetchMySessions, fetchInvitations, fetchSessionScores]);
 
   useEffect(() => {
     loadAllData();
   }, [loadAllData]);
 
+  // Fallback: với các phòng đã Completed mà người dùng tham gia nhưng chưa có trong analytics,
+  // tự lấy điểm đánh giá phát âm trực tiếp từ attempts/assessments để hiển thị ngay ngoài danh sách
+  useEffect(() => {
+    if (!analyticsLoaded || !currentUserId) return;
+    let cancelled = false;
+
+    const allUniqueSessions = new Map<string, ShadowingSessionDto>();
+    [...publicSessions, ...mySessions].forEach((s) => {
+      if (s?.id && !allUniqueSessions.has(s.id.toLowerCase())) {
+        allUniqueSessions.set(s.id.toLowerCase(), s);
+      }
+    });
+
+    const missingCompleted = Array.from(allUniqueSessions.values())
+      .filter((s) => {
+        const isCompleted = String(s.status || "").toLowerCase().trim() === "completed";
+        if (!isCompleted) return false;
+        const key = s.id.toLowerCase();
+        if (sessionScores.has(key) || checkedFallbackIdsRef.current.has(key)) {
+          return false;
+        }
+        const isHost = isSameId(s.host?.id, currentUserId);
+        const isMember =
+          isHost || (s.members || []).some((m) => isSameId(m.user?.id, currentUserId));
+        return isMember;
+      })
+      .slice(0, 12);
+
+    if (missingCompleted.length === 0) return;
+
+    missingCompleted.forEach((s) => checkedFallbackIdsRef.current.add(s.id.toLowerCase()));
+
+    (async () => {
+      const updates: Array<[string, LobbySessionScoreInfo]> = [];
+      await Promise.allSettled(
+        missingCompleted.map(async (s) => {
+          try {
+            const attemptListRes = await shadowingAttemptApi.getShadowingAttempts(s.id);
+            const attempts = attemptListRes?.attempts || [];
+            if (attempts.length === 0) return;
+
+            const myMember = (s.members || []).find((m) =>
+              isSameId(m.user?.id, currentUserId)
+            );
+            const myMemberId = myMember?.id;
+            const myRoleId = myMember?.shadowingRoleId || myMember?.role?.id;
+
+            const myAttempt =
+              attempts.find(
+                (a) =>
+                  (myMemberId && isSameId(a.memberId, myMemberId)) ||
+                  isSameId(a.memberId, currentUserId) ||
+                  (myRoleId && isSameId(a.roleId, myRoleId))
+              ) || (attempts.length === 1 ? attempts[0] : undefined);
+
+            if (!myAttempt || String(myAttempt.status || "").toLowerCase() === "cancelled") {
+              return;
+            }
+
+            const asmRes = await shadowingAttemptApi.getShadowingAttemptAssessments(
+              s.id,
+              myAttempt.id,
+              { pageNumber: 1, pageSize: 20 }
+            );
+            const primary = selectPrimaryAssessment(asmRes?.assessments || []);
+            if (primary && isNum(primary.overallScore)) {
+              updates.push([
+                s.id.toLowerCase(),
+                {
+                  overallScore: round1(primary.overallScore),
+                  assessmentType: primary.type,
+                },
+              ]);
+            }
+          } catch {
+            // Bỏ qua nếu phòng không có quyền xem hoặc chưa có điểm
+          }
+        })
+      );
+
+      if (!cancelled && updates.length > 0) {
+        setSessionScores((prev) => {
+          const merged = new Map(prev);
+          updates.forEach(([k, v]) => {
+            if (!merged.has(k)) merged.set(k, v);
+          });
+          return merged;
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [analyticsLoaded, currentUserId, publicSessions, mySessions, sessionScores]);
+
+  const activeMemberSession = useMemo(() => {
+    if (!currentUserId) return null;
+    const all = [...mySessions, ...publicSessions];
+    return (
+      all.find((s) => {
+        const st = String(s.status || "").toLowerCase().trim();
+        if (st !== "scheduled" && st !== "inprogress") return false;
+        const isHost = isSameId(s.host?.id, currentUserId);
+        const isMem = (s.members || []).some((m) => isSameId(m.user?.id, currentUserId));
+        return isHost || isMem;
+      }) || null
+    );
+  }, [mySessions, publicSessions, currentUserId]);
+
   // Actions
   const handleEnterSession = (sessionId: string) => {
+    const target = [...mySessions, ...publicSessions].find((s) =>
+      isSameId(s.id, sessionId)
+    );
+    const targetStatus = String(target?.status || "").toLowerCase().trim();
+    const isTargetActive =
+      targetStatus === "scheduled" || targetStatus === "inprogress" || !target;
+    if (
+      activeMemberSession &&
+      !isSameId(activeMemberSession.id, sessionId) &&
+      isTargetActive
+    ) {
+      toast.error(
+        `Bạn đang là thành viên của phòng "${activeMemberSession.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước khi vào phòng khác.`
+      );
+      return;
+    }
     router.push(`/shadowing/${sessionId}`);
   };
 
   const handleJoinSession = async (sessionId: string) => {
+    if (activeMemberSession && !isSameId(activeMemberSession.id, sessionId)) {
+      toast.error(
+        `Bạn đang là thành viên của phòng "${activeMemberSession.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước khi tham gia phòng khác.`
+      );
+      return;
+    }
     try {
       setJoiningId(sessionId);
       await shadowingMemberApi.joinShadowingSession(sessionId);
@@ -180,6 +408,12 @@ export default function ShadowingLobbyPage() {
   };
 
   const handleAcceptInvitation = async (invitationId: string, sessionId: string) => {
+    if (activeMemberSession && !isSameId(activeMemberSession.id, sessionId)) {
+      toast.error(
+        `Bạn đang là thành viên của phòng "${activeMemberSession.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước khi tham gia phòng khác.`
+      );
+      return;
+    }
     try {
       setProcessingInviteId(invitationId);
       await shadowingInvitationApi.respondShadowingSessionInvitation(invitationId, {
@@ -262,11 +496,6 @@ export default function ShadowingLobbyPage() {
   };
 
   const handleVisibilityFilterChange = (nextVisibility: VisibilityFilterOption) => {
-    if (activeFilter === "public" && nextVisibility === "Private") {
-      setActiveFilter("mine");
-      setVisibilityFilter("Private");
-      return;
-    }
     setVisibilityFilter(nextVisibility);
   };
 
@@ -278,6 +507,7 @@ export default function ShadowingLobbyPage() {
         onFilterChange={handleFilterChange}
         publicCount={publicSessions.length}
         myCount={displayedMySessions.length}
+        activeMemberSession={activeMemberSession}
         invitations={invitations}
         isLoadingInvites={isLoadingInvites}
         onAcceptInvitation={handleAcceptInvitation}
@@ -285,12 +515,33 @@ export default function ShadowingLobbyPage() {
         processingInviteId={processingInviteId}
       />
 
+      {activeMemberSession && (
+        <div className="rounded-xl border border-[#5B8267]/30 bg-[#5B8267]/8 dark:bg-[#5B8267]/15 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <span className="text-slate-700 dark:text-slate-200">
+            Bạn đang tham gia phòng{" "}
+            <strong className="text-[#395342] dark:text-[#b5dec0]">
+              {activeMemberSession.title || "luyện nói"}
+            </strong>
+            . Không thể tham gia hoặc tạo phòng khác cho đến khi rời hoặc hoàn thành phòng này.
+          </span>
+          <button
+            type="button"
+            onClick={() => router.push(`/shadowing/${activeMemberSession.id}`)}
+            className="px-3 py-1.5 rounded-lg bg-[#5B8267] hover:bg-[#476952] text-white font-semibold transition-colors shrink-0 self-start sm:self-auto cursor-pointer"
+          >
+            Quay lại phòng
+          </button>
+        </div>
+      )}
+
       {/* 2. Full-Width Session Directory (Mặc định: Phòng công khai) */}
       <SessionsDirectory
         mode={activeFilter}
         sessions={activeFilter === "public" ? publicSessions : displayedMySessions}
         isLoading={activeFilter === "public" ? isLoadingPublic : isLoadingMine}
         currentUserId={currentUserId}
+        activeMemberSession={activeMemberSession}
+        sessionScores={sessionScores}
         visibilityFilter={visibilityFilter}
         onVisibilityFilterChange={handleVisibilityFilterChange}
         onJoin={handleJoinSession}

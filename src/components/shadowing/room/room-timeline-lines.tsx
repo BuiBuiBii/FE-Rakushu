@@ -33,7 +33,6 @@ import {
   MemberAssessmentEntry,
   LineAssessmentDetailPanel,
   LineAssessmentEntry,
-  formatLineMetricSubLabel,
   getAssessmentDisplayScores,
   getDetailTotalScore,
   getScoreBadgeStyle,
@@ -718,13 +717,6 @@ export function RoomTimelineLines({
             primaryAd,
             passAccuracyScore
           );
-          const accScore = displayScores.accuracyScore;
-          const pitchScore = displayScores.pitchScore;
-          const subMetricLabel = formatLineMetricSubLabel(
-            accScore,
-            pitchScore,
-            passAccuracyScore
-          );
           const lineTotalScore =
             assessInfo?.totalScore ?? displayScores.totalScore ?? null;
 
@@ -871,11 +863,6 @@ export function RoomTimelineLines({
                       {assessInfo?.isCuratorPrimary && isNum(assessInfo.beforeAiScore) && (
                         <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300">
                           Trước chấm: {assessInfo.beforeAiScore}/100
-                        </span>
-                      )}
-                      {subMetricLabel && (
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 text-right">
-                          {subMetricLabel}
                         </span>
                       )}
                     </button>

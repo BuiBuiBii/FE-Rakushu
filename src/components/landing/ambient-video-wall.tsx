@@ -42,7 +42,7 @@ export function AmbientVideoWall({
       <>
         <div
           aria-hidden="true"
-          className="absolute inset-0 opacity-[0.26] pointer-events-none select-none overflow-hidden"
+          className="absolute inset-0 opacity-[0.48] pointer-events-none select-none overflow-hidden"
         >
           <div className="flex flex-col gap-4 -rotate-2 scale-110">
             {rows.map((row, rowIdx) => {
@@ -54,13 +54,12 @@ export function AmbientVideoWall({
               return (
                 <div
                   key={rowIdx}
-                  className={`flex gap-4 w-max ${
-                    animated
-                      ? row.directionClass
-                      : rowIdx % 2 === 1
-                        ? "-translate-x-16"
-                        : "-translate-x-4"
-                  }`}
+                  className={`flex gap-4 w-max ${animated
+                    ? row.directionClass
+                    : rowIdx % 2 === 1
+                      ? "-translate-x-16"
+                      : "-translate-x-4"
+                    }`}
                 >
                   {doubled.map((src, i) => (
                     <div
@@ -82,7 +81,7 @@ export function AmbientVideoWall({
         </div>
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-slate-950/92 via-slate-950/65 to-slate-950/95 pointer-events-none"
+          className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/45 to-slate-950/80 pointer-events-none"
         />
       </>
     );
@@ -90,17 +89,16 @@ export function AmbientVideoWall({
 
   const toneFilter =
     tone === "cinema"
-      ? "contrast-[1.12] saturate-[1.15]"
-      : "saturate-[0.9] contrast-[1.03]";
+      ? "contrast-[1.14] saturate-[1.18]"
+      : "saturate-[1.1] contrast-[1.08]";
 
   return (
     <div
       aria-hidden="true"
-      className={`absolute inset-0 z-0 overflow-hidden pointer-events-none select-none ${
-        animated ? "transition-all duration-700 " : ""
-      }${toneFilter}`}
+      className={`absolute inset-0 z-0 overflow-hidden pointer-events-none select-none ${animated ? "transition-all duration-700 " : ""
+        }${toneFilter}`}
     >
-      <div className="flex flex-col gap-4 -rotate-3 scale-110 opacity-[0.45] dark:opacity-[0.38]">
+      <div className="flex flex-col gap-4 -rotate-3 scale-110 opacity-[0.82] dark:opacity-[0.74]">
         {rows.map((row, rowIdx) => {
           const shifted = [
             ...AMBIENT_FRAMES.slice(row.offset),
@@ -110,13 +108,12 @@ export function AmbientVideoWall({
           return (
             <div
               key={rowIdx}
-              className={`flex gap-4 w-max ${
-                animated
-                  ? row.directionClass
-                  : rowIdx % 2 === 1
-                    ? "-translate-x-16"
-                    : "-translate-x-4"
-              }`}
+              className={`flex gap-4 w-max ${animated
+                ? row.directionClass
+                : rowIdx % 2 === 1
+                  ? "-translate-x-16"
+                  : "-translate-x-4"
+                }`}
             >
               {doubled.map((src, i) => (
                 <div
@@ -137,7 +134,7 @@ export function AmbientVideoWall({
       </div>
 
       {/* Subtle top/bottom edge fade only (no white haze over the center) */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#f8fafc]/70 via-transparent to-[#f8fafc]/85 dark:from-slate-950/85 dark:via-transparent dark:to-slate-950/95" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#f8fafc]/45 via-transparent to-[#f8fafc]/55 dark:from-slate-950/55 dark:via-transparent dark:to-slate-950/65" />
     </div>
   );
 }

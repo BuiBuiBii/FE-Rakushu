@@ -4,7 +4,6 @@ import React, { useState, useEffect, useMemo } from "react";
 import {
   Lock,
   Globe,
-  Sparkles,
   ArrowRight,
   ArrowLeft,
   Loader2,
@@ -580,7 +579,6 @@ export function Step3SessionCreator({
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" />
                   <span>
                     {inviteEmails.length > 0
                       ? `Tạo phòng & mời ${inviteEmails.length} người`

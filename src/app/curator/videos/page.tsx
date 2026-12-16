@@ -17,7 +17,6 @@ import {
   ArrowRight,
   RotateCw,
   Film,
-  Sparkles,
   LayoutGrid,
   List,
   Play,
@@ -1308,10 +1307,8 @@ export default function CuratorVideosPage() {
                                   className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-xs disabled:opacity-60 cursor-pointer"
                                   title="Bắt đầu tạo văn bản (Chuyển sang Processing để hệ thống tự động tạo phân đoạn)"
                                 >
-                                  {actionLoadingId === req.id ? (
+                                  {actionLoadingId === req.id && (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  ) : (
-                                    <Sparkles className="w-3.5 h-3.5" />
                                   )}
                                   <span>
                                     {actionLoadingId === req.id ? "Đang xử lý..." : "Tạo văn bản"}
@@ -1610,10 +1607,8 @@ export default function CuratorVideosPage() {
                             className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
                             title="Bắt đầu tạo văn bản (Chuyển sang Processing để hệ thống tự động tạo phân đoạn)"
                           >
-                            {actionLoadingId === req.id ? (
+                            {actionLoadingId === req.id && (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Sparkles className="w-3.5 h-3.5" />
                             )}
                             <span>
                               {actionLoadingId === req.id ? "Đang xử lý..." : "Tạo văn bản"}
