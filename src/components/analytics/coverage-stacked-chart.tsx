@@ -59,7 +59,9 @@ export function CoverageStackedChart({
       const totalSaved = fromApi?.totalSaved ?? cells.reduce((sum, c) => sum + c.totalSaved, 0);
       const masteredCount = fromApi?.masteredCount ?? cells.reduce((sum, c) => sum + c.masteredCount, 0);
       const unmasteredCount = Math.max(0, totalSaved - masteredCount);
-      const masteryRate = fromApi?.masteryRate ?? 0;
+      const masteryRate = fromApi?.masteryRate ?? (
+        totalSaved > 0 ? (masteredCount / totalSaved) * 100 : 0
+      );
 
       return {
         level: lvl,
@@ -84,7 +86,9 @@ export function CoverageStackedChart({
   const overallStats = useMemo(() => {
     const totalSaved = coverageData?.totalSaved ?? levelData.reduce((s, l) => s + l.totalSaved, 0);
     const masteredCount = coverageData?.totalMastered ?? levelData.reduce((s, l) => s + l.masteredCount, 0);
-    const masteryRate = coverageData?.overallMasteryRate ?? 0;
+    const masteryRate = coverageData?.overallMasteryRate ?? (
+      totalSaved > 0 ? (masteredCount / totalSaved) * 100 : 0
+    );
 
     // 5 loại kiến thức tổng hợp toàn bộ cấp độ
     const cells = KNOWLEDGE_TYPES.map((kt) => {
@@ -92,7 +96,9 @@ export function CoverageStackedChart({
       const cellsOfType = coverageData?.matrix?.filter((c) => c.knowledgeType === kt.key) || [];
       const saved = byTypeItem?.totalSaved ?? cellsOfType.reduce((s, c) => s + c.totalSaved, 0);
       const mastered = byTypeItem?.masteredCount ?? cellsOfType.reduce((s, c) => s + c.masteredCount, 0);
-      const percentage = byTypeItem?.masteryRate ?? 0;
+      const percentage = byTypeItem?.masteryRate ?? (
+        saved > 0 ? (mastered / saved) * 100 : 0
+      );
       return {
         knowledgeType: kt.key,
         totalSaved: saved,
@@ -141,7 +147,7 @@ export function CoverageStackedChart({
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-md bg-[#2E90D9] inline-block" />
-                <span className="text-slate-600 dark:text-slate-300 font-medium">Đã lưu</span>
+                <span className="text-slate-600 dark:text-slate-300 font-medium">Chưa thành thạo</span>
               </div>
             </div>
           </div>
@@ -197,9 +203,9 @@ export function CoverageStackedChart({
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-1.5 text-slate-300">
                             <span className="w-2 h-2 rounded-full bg-[#2E90D9]" />
-                            Đã lưu:
+                            Chưa thành thạo:
                           </span>
-                          <span className="font-bold text-white font-mono">{d.totalSaved} mục</span>
+                          <span className="font-bold text-white font-mono">{d.unmasteredCount} mục</span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-1.5 text-slate-300">
@@ -251,7 +257,7 @@ export function CoverageStackedChart({
                         <div
                           className="w-full bg-[#2E90D9] dark:bg-sky-500 transition-all duration-300 flex items-center justify-center"
                           style={{ height: `${unmasteredPctOfTotal}%` }}
-                          title={`Đã lưu: ${d.totalSaved} mục (Chưa đạt thành thạo: ${d.unmasteredCount})`}
+                          title={`Chưa thành thạo: ${d.unmasteredCount} mục`}
                         />
                       )}
 
