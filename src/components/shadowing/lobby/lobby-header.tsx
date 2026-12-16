@@ -17,15 +17,20 @@ import {
   Mail,
 } from "lucide-react";
 import { ShadowingSessionInvitationDto } from "@/types/shadowing-invitation";
+import { ShadowingSessionDto } from "@/types/shadowing-session";
 import { formatSessionDateTime } from "./lobby-utils";
 import { LobbySessionFilter } from "./sessions-directory";
 import { cn } from "@/lib/utils";
+
+const isSameId = (a?: string | null, b?: string | null) =>
+  Boolean(a && b && a.toLowerCase() === b.toLowerCase());
 
 interface LobbyHeaderProps {
   activeFilter: LobbySessionFilter;
   onFilterChange: (filter: LobbySessionFilter) => void;
   publicCount: number;
   myCount: number;
+  activeMemberSession?: ShadowingSessionDto | null;
   invitations: ShadowingSessionInvitationDto[];
   isLoadingInvites: boolean;
   onAcceptInvitation: (invitationId: string, sessionId: string) => void;
@@ -38,6 +43,7 @@ export function LobbyHeader({
   onFilterChange,
   publicCount,
   myCount,
+  activeMemberSession,
   invitations,
   isLoadingInvites,
   onAcceptInvitation,
@@ -176,13 +182,25 @@ export function LobbyHeader({
         </div>
 
         {/* Create Room Button */}
-        <Link
-          href="/shadowing/create"
-          className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#5B8267] hover:bg-[#476952] shadow-2xs transition-all inline-flex items-center justify-center gap-1.5 shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Tạo phòng mới</span>
-        </Link>
+        {activeMemberSession ? (
+          <button
+            type="button"
+            disabled
+            title={`Bạn đang là thành viên của phòng "${activeMemberSession.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước khi tạo phòng mới.`}
+            className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 dark:text-slate-500 bg-slate-200 dark:bg-slate-800 cursor-not-allowed inline-flex items-center justify-center gap-1.5 shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tạo phòng mới</span>
+          </button>
+        ) : (
+          <Link
+            href="/shadowing/create"
+            className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#5B8267] hover:bg-[#476952] shadow-2xs transition-all inline-flex items-center justify-center gap-1.5 shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tạo phòng mới</span>
+          </Link>
+        )}
 
         {/* Invitations Notification Bell Icon */}
         <div className="relative" ref={bellWrapperRef}>
@@ -286,8 +304,20 @@ export function LobbyHeader({
                               setIsBellOpen(false);
                               onAcceptInvitation(invitation.id, invitation.sessionId);
                             }}
-                            disabled={isProcessing}
-                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-[#5B8267] hover:bg-[#476952] text-white disabled:opacity-40 transition-all inline-flex items-center gap-1 shadow-2xs"
+                            disabled={
+                              isProcessing ||
+                              Boolean(
+                                activeMemberSession &&
+                                  !isSameId(activeMemberSession.id, invitation.sessionId)
+                              )
+                            }
+                            title={
+                              activeMemberSession &&
+                              !isSameId(activeMemberSession.id, invitation.sessionId)
+                                ? `Bạn đang là thành viên của phòng "${activeMemberSession.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước.`
+                                : undefined
+                            }
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-[#5B8267] hover:bg-[#476952] text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1 shadow-2xs"
                           >
                             {isProcessing ? (
                               <>

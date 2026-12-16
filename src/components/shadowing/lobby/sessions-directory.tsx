@@ -15,6 +15,7 @@ import {
   Globe,
   Lock,
   Pencil,
+  Award,
 } from "lucide-react";
 import { ShadowingSessionDto } from "@/types/shadowing-session";
 import {
@@ -22,7 +23,20 @@ import {
   getSessionStatusBadge,
   getUserInitials,
 } from "./lobby-utils";
+import {
+  getScoreBadgeStyle,
+  isCuratorAssessmentType,
+  isNum,
+  round1,
+} from "@/components/shadowing/room/room-assessments";
 import { cn } from "@/lib/utils";
+
+export interface LobbySessionScoreInfo {
+  overallScore: number;
+  accuracyScore?: number | null;
+  pitchScore?: number | null;
+  assessmentType?: string | null;
+}
 
 export type LobbySessionFilter = "public" | "mine";
 export type VisibilityFilterOption = "all" | "Public" | "Private";
@@ -32,6 +46,8 @@ interface SessionsDirectoryProps {
   sessions: ShadowingSessionDto[];
   isLoading: boolean;
   currentUserId?: string | null;
+  activeMemberSession?: ShadowingSessionDto | null;
+  sessionScores?: Map<string, LobbySessionScoreInfo>;
   visibilityFilter: VisibilityFilterOption;
   onVisibilityFilterChange: (value: VisibilityFilterOption) => void;
   onJoin: (sessionId: string) => void;
@@ -74,6 +90,8 @@ export function SessionsDirectory({
   sessions,
   isLoading,
   currentUserId,
+  activeMemberSession,
+  sessionScores,
   visibilityFilter,
   onVisibilityFilterChange,
   onJoin,
@@ -291,6 +309,14 @@ export function SessionsDirectory({
             const isFull = currentMembers >= maxMembers;
             const normStatus = String(session.status || "").toLowerCase().trim();
             const isScheduled = normStatus === "scheduled";
+            const isActiveRoom = isScheduled || normStatus === "inprogress";
+            const isOtherActiveBlocked = Boolean(
+              activeMemberSession && !isSameId(activeMemberSession.id, session.id)
+            );
+            const activeBlockReason = isOtherActiveBlocked
+              ? `Bạn đang là thành viên của phòng "${activeMemberSession?.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước khi vào phòng khác.`
+              : undefined;
+            const sessionScore = sessionScores?.get(session.id.toLowerCase());
             const fillPercent = Math.min(
               100,
               Math.round((currentMembers / Math.max(1, maxMembers)) * 100)
@@ -424,8 +450,8 @@ export function SessionsDirectory({
                   </div>
                 </div>
 
-                {/* Col 4: Status */}
-                <div className="md:col-span-2 flex items-center">
+                {/* Col 4: Status & Score */}
+                <div className="md:col-span-2 flex items-center flex-wrap gap-1.5">
                   <span
                     className={cn(
                       "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap",
@@ -434,6 +460,32 @@ export function SessionsDirectory({
                   >
                     {badge.label}
                   </span>
+                  {normStatus === "completed" &&
+                    sessionScore &&
+                    isNum(sessionScore.overallScore) && (
+                      <span
+                        style={getScoreBadgeStyle(sessionScore.overallScore)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums"
+                        title={[
+                          isCuratorAssessmentType(sessionScore.assessmentType)
+                            ? "Điểm tổng (Curator đánh giá)"
+                            : "Điểm tổng đánh giá phát âm",
+                          `${round1(sessionScore.overallScore)}/100`,
+                          isNum(sessionScore.accuracyScore)
+                            ? `Độ chính xác: ${round1(sessionScore.accuracyScore)}`
+                            : null,
+                          isNum(sessionScore.pitchScore)
+                            ? `Cao độ: ${round1(sessionScore.pitchScore)}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      >
+                        <Award className="w-3.5 h-3.5 shrink-0" />
+                        <span>{round1(sessionScore.overallScore)}</span>
+                        <span className="text-[10px] font-medium opacity-75">/ 100</span>
+                      </span>
+                    )}
                 </div>
 
                 {/* Col 5: Action Button */}
@@ -453,11 +505,20 @@ export function SessionsDirectory({
                   {isMember || !isPublic ? (
                     <button
                       type="button"
+                      disabled={isOtherActiveBlocked && isActiveRoom}
+                      title={isOtherActiveBlocked && isActiveRoom ? activeBlockReason : undefined}
                       onClick={() => onEnter(session.id)}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#476952] text-white transition-all inline-flex items-center gap-1.5 shadow-2xs"
+                      className={cn(
+                        "px-3.5 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-2xs",
+                        isOtherActiveBlocked && isActiveRoom
+                          ? "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none"
+                          : "bg-[#5B8267] hover:bg-[#476952] text-white cursor-pointer"
+                      )}
                     >
-                      <span>Vào phòng</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <span>{isOtherActiveBlocked && isActiveRoom ? "Đang ở phòng khác" : "Vào phòng"}</span>
+                      {!(isOtherActiveBlocked && isActiveRoom) && (
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      )}
                     </button>
                   ) : !isScheduled ? (
                     <button
@@ -471,12 +532,13 @@ export function SessionsDirectory({
                     <button
                       type="button"
                       onClick={() => onJoin(session.id)}
-                      disabled={isJoining || isFull}
+                      disabled={isJoining || isFull || isOtherActiveBlocked}
+                      title={isOtherActiveBlocked ? activeBlockReason : undefined}
                       className={cn(
                         "px-3.5 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-2xs",
-                        isFull
-                          ? "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
-                          : "bg-[#5B8267] hover:bg-[#476952] text-white"
+                        isFull || isOtherActiveBlocked
+                          ? "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none"
+                          : "bg-[#5B8267] hover:bg-[#476952] text-white cursor-pointer"
                       )}
                     >
                       {isJoining ? (
@@ -486,8 +548,14 @@ export function SessionsDirectory({
                         </>
                       ) : (
                         <>
-                          <LogIn className="w-3.5 h-3.5" />
-                          <span>{isFull ? "Đã đủ" : "Tham gia"}</span>
+                          {!isOtherActiveBlocked && <LogIn className="w-3.5 h-3.5" />}
+                          <span>
+                            {isOtherActiveBlocked
+                              ? "Đang ở phòng khác"
+                              : isFull
+                                ? "Đã đủ"
+                                : "Tham gia"}
+                          </span>
                         </>
                       )}
                     </button>

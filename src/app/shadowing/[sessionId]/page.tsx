@@ -609,6 +609,26 @@ export default function ShadowingRoomPage() {
 
       let matchedSelf = findMatchingMember(sess.members);
 
+      const targetStatusNorm = normalizeState(sess.status);
+      if (targetStatusNorm === "Scheduled" || targetStatusNorm === "InProgress") {
+        const mySessRes = await shadowingSessionApi
+          .getMyShadowingSessions({ pageSize: 50 })
+          .catch(() => null);
+        const otherActiveSession = (mySessRes?.items || []).find((s) => {
+          if (isSameId(s.id, sessionId)) return false;
+          const st = normalizeState(s.status);
+          if (st !== "Scheduled" && st !== "InProgress") return false;
+          const isHostInOther = isSameId(s.host?.id, uid);
+          const isMemInOther = Boolean(findMatchingMember(s.members));
+          return isHostInOther || isMemInOther;
+        });
+        if (otherActiveSession) {
+          throw new Error(
+            `Bạn đang là thành viên của phòng "${otherActiveSession.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước khi vào phòng khác.`
+          );
+        }
+      }
+
       if (!matchedSelf && !isHostUser && sess.status === "Scheduled") {
         try {
           await shadowingMemberApi.joinShadowingSession(sessionId);
