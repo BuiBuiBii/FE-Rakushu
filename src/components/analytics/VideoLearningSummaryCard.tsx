@@ -265,13 +265,11 @@ const JLPT_COLOR_MAP: Record<
 
 export function F1VideoActivityCard({
   data = EMPTY_F1_SECTION_DATA,
-  watchedAverage,
   className,
   embedded = false,
   headerRight,
 }: {
   data?: F1DashboardSectionData;
-  watchedAverage?: number | null;
   className?: string;
   embedded?: boolean;
   headerRight?: React.ReactNode;
@@ -317,10 +315,6 @@ export function F1VideoActivityCard({
               </span>
             </div>
           </div>
-          <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] text-right font-medium">
-            {data.exploredVideosCount === 0 ? "Chưa có lịch sử học" : watchedAverage != null
-              ? `TB ${watchedAverage} từ đã lưu/video đã xem` : "—"}
-          </span>
         </div>
 
         {/* 2. Từ mới đã lưu (7 ngày qua) */}
@@ -809,7 +803,6 @@ export function VideoLearningSummaryCard({
       {/* THẺ 1: HỌC TẬP QUA VIDEO (1/3 CỘT) */}
       <F1VideoActivityCard
         data={normalizedData}
-        watchedAverage={typeof vocabulary === "object" ? vocabulary.avgWordsPerVideo : null}
       />
 
       {/* THẺ 2: CHỦ ĐỀ & THỂ LOẠI VIDEO (1/3 CỘT) */}

@@ -244,6 +244,7 @@ export default function SrsUnifiedHubPage() {
   const router = useRouter();
   const [words, setWords] = useState<SavedSrsWord[]>([]);
   const [dashboardMetrics, setDashboardMetrics] = useState<SrsDashboardMetricsDto | null>(null);
+  const [metricsError, setMetricsError] = useState(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
@@ -1075,6 +1076,8 @@ export default function SrsUnifiedHubPage() {
   const fetchSrsCards = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
+    setDashboardMetrics(null);
+    setMetricsError(false);
     const now = new Date();
     const todayStr = getLocalDateKey(now);
 
@@ -1119,6 +1122,7 @@ export default function SrsUnifiedHubPage() {
         }),
         srsApi.getScheduleMetrics().catch((err) => {
           console.warn("Could not load SRS schedule metrics from server:", err);
+          setMetricsError(true);
           return null;
         }),
         srsApi.getSavedItems({
@@ -1131,6 +1135,7 @@ export default function SrsUnifiedHubPage() {
       ]);
       if (metrics) {
         setDashboardMetrics(metrics);
+        setMetricsError(false);
       }
       const dueCardIdSet =
         dueItems && dueItems.length > 0 ? new Set(dueItems.map((d) => d.id)) : undefined;
@@ -1149,12 +1154,8 @@ export default function SrsUnifiedHubPage() {
           const baseDueWords = rawWords.filter(
             (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
           );
-          const baseRetention = Math.round(
-            rawWords.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (rawWords.length || 1)
-          );
           const initialBase = {
             date: todayStr,
-            retention: metrics ? Math.round(metrics.trueRetentionRate) : baseRetention,
             mastered: metrics?.masteredWordsCount ?? rawWords.filter((w) => typeof w.sm2State?.intervalDays === "number" && w.sm2State.intervalDays >= 21).length,
             learning: metrics ? Math.max(0, metrics.totalActiveWords - metrics.masteredWordsCount) : rawWords.filter(
               (w) => (w.sm2State?.intervalDays ?? 0) < 21
@@ -1400,9 +1401,6 @@ export default function SrsUnifiedHubPage() {
     const dueCount = dueWords.length;
     const masteredCount = dashboardMetrics?.masteredWordsCount ?? 0;
     const learningCount = Math.max(0, total - masteredCount);
-    const avgRetention = Math.round(
-      activeWords.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (total || 1)
-    );
     const totalRepetitions = activeWords.reduce((acc, curr) => acc + curr.sm2State.repetitions, 0);
 
     return {
@@ -1412,7 +1410,6 @@ export default function SrsUnifiedHubPage() {
       dueCount,
       learningCount,
       masteredCount,
-      avgRetention,
       totalRepetitions,
     };
   }, [activeWords, dueWords, overdueWords, dueTodayWords, dashboardMetrics]);
@@ -1433,14 +1430,8 @@ export default function SrsUnifiedHubPage() {
         return parsed;
       }
       // Khởi tạo baseline từ lúc bắt đầu ngày hôm nay
-      const baseRetention = dashboardMetrics
-        ? Math.round(dashboardMetrics.trueRetentionRate)
-        : Math.round(
-            activeWords.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (activeWords.length || 1)
-          );
       const initialBase = {
         date: todayStr,
-        retention: baseRetention,
         mastered: dashboardMetrics?.masteredWordsCount ?? stats.masteredCount,
         learning: dashboardMetrics
           ? Math.max(0, dashboardMetrics.totalActiveWords - dashboardMetrics.masteredWordsCount)
@@ -1453,53 +1444,36 @@ export default function SrsUnifiedHubPage() {
     }
   }, [activeWords.length, stats.masteredCount, stats.learningCount, dashboardMetrics]);
 
-  // Chênh lệch (Delta) của 4 thẻ so với mốc bắt đầu ngày hôm đó
+  // Chênh lệch chỉ dành cho các chỉ số có baseline nội bộ.
+  // Tỷ lệ nhớ phải dùng trực tiếp trueRetentionRate từ Backend.
   const deltas = useMemo(() => {
-    let retentionDiff = dailyBaseline ? stats.avgRetention - dailyBaseline.retention : 0;
     const masteredDiff = dailyBaseline ? stats.masteredCount - dailyBaseline.mastered : 0;
     const learningDiff = dailyBaseline ? stats.learningCount - (dailyBaseline.learning ?? stats.learningCount) : 0;
 
-    // Phản ánh sự thay đổi độ nhớ sau khi làm bài thi
-    if (retentionDiff === 0 && quizCompletedInfo) {
-      if (quizCompletedInfo.accuracy >= 50) {
-        retentionDiff = Math.max(1, Math.round(quizCompletedInfo.accuracy / 15));
-      } else {
-        retentionDiff = -Math.max(1, Math.round((50 - quizCompletedInfo.accuracy) / 10));
-      }
-    }
-
     return {
-      retentionDiff,
       masteredDiff,
       learningDiff,
     };
-  }, [stats.avgRetention, stats.masteredCount, stats.learningCount, dailyBaseline, quizCompletedInfo]);
+  }, [stats.masteredCount, stats.learningCount, dailyBaseline]);
 
-  // Dữ liệu đo lường điều phối ôn tập & phân tích học tập từ API Backend (ưu tiên Server Metrics chuẩn, fallback sang client stats)
-  const effectiveDueCount = dashboardMetrics?.totalDueCount ?? stats.dueCount;
-  const effectiveOverdueCount = dashboardMetrics?.overdueCount ?? stats.overdueCount;
-  const effectiveDueTodayCount = dashboardMetrics?.dueTodayCount ?? stats.dueTodayCount;
-  const effectiveTotalActive = dashboardMetrics?.totalActiveWords ?? stats.total;
-  const effectiveRetentionRate = dashboardMetrics ? Math.round(dashboardMetrics.trueRetentionRate) : stats.avgRetention;
-  const effectiveLeechCount =
-    dashboardMetrics?.leechCount ??
-    activeWords.filter(
-      (w) => (w.sm2State?.lapses ?? 0) >= 8 || (w.sm2State?.easeFactor ?? 2.5) <= 1.3001
-    ).length;
-  const effectiveMasteredCount = dashboardMetrics?.masteredWordsCount ?? stats.masteredCount;
-  const effectiveMasteryRate = dashboardMetrics ? Math.round(dashboardMetrics.masteryRate) : Math.round((effectiveMasteredCount / (effectiveTotalActive || 1)) * 100);
-  const effectiveLearningCount = dashboardMetrics ? Math.max(0, dashboardMetrics.totalActiveWords - dashboardMetrics.masteredWordsCount) : stats.learningCount;
+  // Dữ liệu KPI lấy từ API Backend. Danh sách tối đa 200 thẻ chỉ phục vụ hiển thị danh sách,
+  // không được dùng để suy ra thống kê tổng khi metrics lỗi.
+  const effectiveDueCount = dashboardMetrics?.totalDueCount ?? 0;
+  const effectiveOverdueCount = dashboardMetrics?.overdueCount ?? 0;
+  const effectiveDueTodayCount = dashboardMetrics?.dueTodayCount ?? 0;
+  const effectiveTotalActive = dashboardMetrics?.totalActiveWords ?? 0;
+  const effectiveRetentionRate = dashboardMetrics ? Math.round(dashboardMetrics.trueRetentionRate) : 0;
+  const effectiveLeechCount = dashboardMetrics?.leechCount ?? 0;
+  const effectiveMasteredCount = dashboardMetrics?.masteredWordsCount ?? 0;
+  const effectiveMasteryRate = dashboardMetrics ? Math.round(dashboardMetrics.masteryRate) : 0;
+  const effectiveLearningCount = dashboardMetrics
+    ? Math.max(0, dashboardMetrics.totalActiveWords - dashboardMetrics.masteredWordsCount)
+    : 0;
 
   // Animated KPI numbers when returning from a completed quiz
   const animatedDueCount = useAnimatedNumber(
     effectiveDueCount,
     effectiveDueCount + (quizCompletedInfo ? (quizCompletedInfo.dueReviewed ?? 0) : 0),
-    isCountAnimating
-  );
-
-  const animatedAvgRetention = useAnimatedNumber(
-    effectiveRetentionRate,
-    dailyBaseline?.retention ?? effectiveRetentionRate,
     isCountAnimating
   );
 
@@ -2077,7 +2051,30 @@ export default function SrsUnifiedHubPage() {
         })()}
 
         {/* Khối Gộp 4 Chỉ Số Thống Kê (Tỉ lệ 7/12 rộng rãi cho 4 thẻ căn giữa, đồng bộ chiều cao lg:h-[316px]) */}
-        <div className="lg:col-span-7 w-full min-w-0 lg:h-[316px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-xs flex flex-col justify-between gap-2.5 overflow-visible">
+        <div className="relative lg:col-span-7 w-full min-w-0 lg:h-[316px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-xs flex flex-col justify-between gap-2.5 overflow-visible">
+          {metricsError && (
+            <div className="absolute inset-0 z-20 rounded-3xl bg-white/95 dark:bg-slate-900/95 flex flex-col items-center justify-center gap-3 p-6 text-center">
+              <div className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-500 flex items-center justify-center">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  Chưa tải được thống kê ôn tập
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Không thể xác định chính xác các chỉ số tổng từ máy chủ.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchSrsCards}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-bold hover:bg-[#4a6b54] transition-colors shadow-2xs"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Thử lại</span>
+              </button>
+            </div>
+          )}
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center">
@@ -2217,23 +2214,11 @@ export default function SrsUnifiedHubPage() {
 
                 <div className="flex items-baseline gap-1.5 flex-wrap my-auto">
                   <span className="text-2xl sm:text-[26px] font-black font-mono leading-none text-slate-900 dark:text-sky-100">
-                    {animatedAvgRetention}%
+                    {effectiveRetentionRate}%
                   </span>
-                  {deltas.retentionDiff > 0 ? (
-                    <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-[#e2ede5] dark:bg-[#5B8267]/30 text-[#395342] dark:text-[#b5dec0] border border-[#a3c4ad] dark:border-[#7da78c]/55 inline-flex items-center gap-0.5">
-                      <ArrowUp className="w-2.5 h-2.5 text-[#5B8267] dark:text-[#a3c4ad] shrink-0" />
-                      +{deltas.retentionDiff}%
-                    </span>
-                  ) : deltas.retentionDiff < 0 ? (
-                    <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 inline-flex items-center gap-0.5">
-                      <ArrowDown className="w-2.5 h-2.5 text-rose-600 shrink-0" />
-                      {deltas.retentionDiff}%
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-semibold text-[#5B8267] dark:text-[#a3c4ad]">
-                      {animatedAvgRetention >= 80 ? "Rất tốt" : animatedAvgRetention >= 50 ? "Khá" : "Cần rèn"}
-                    </span>
-                  )}
+                  <span className="text-[10px] font-semibold text-[#5B8267] dark:text-[#a3c4ad]">
+                    {effectiveRetentionRate >= 80 ? "Rất tốt" : effectiveRetentionRate >= 50 ? "Khá" : "Cần rèn"}
+                  </span>
                 </div>
 
                 <p className="text-[10.5px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-tight">
@@ -2245,7 +2230,7 @@ export default function SrsUnifiedHubPage() {
 
               <div className="w-[152px] xl:w-[172px] h-[92px] self-center shrink-0 flex items-center justify-center">
                 <SrsRetentionGauge
-                  rate={animatedAvgRetention}
+                  rate={effectiveRetentionRate}
                   totalReviews={dashboardMetrics?.totalReviewsLast30Days ?? 0}
                   successfulReviews={dashboardMetrics?.successfulReviewsLast30Days ?? 0}
                 />
@@ -2408,7 +2393,7 @@ export default function SrsUnifiedHubPage() {
         </div>
         <div className="lg:col-span-6 min-w-0 flex flex-col">
           <SrsTopDueWordsCard
-            totalDueCount={effectiveDueCount}
+            totalDueCount={dashboardMetrics ? effectiveDueCount : undefined}
             badgePrefix="Hôm nay:"
             showDateSubheader={false}
             hideCta
