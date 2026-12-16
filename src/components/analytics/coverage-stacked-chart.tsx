@@ -59,7 +59,7 @@ export function CoverageStackedChart({
       const totalSaved = fromApi?.totalSaved ?? cells.reduce((sum, c) => sum + c.totalSaved, 0);
       const masteredCount = fromApi?.masteredCount ?? cells.reduce((sum, c) => sum + c.masteredCount, 0);
       const unmasteredCount = Math.max(0, totalSaved - masteredCount);
-      const masteryRate = totalSaved > 0 ? Math.round((masteredCount / totalSaved) * 100) : 0;
+      const masteryRate = fromApi?.masteryRate ?? 0;
 
       return {
         level: lvl,
@@ -84,7 +84,7 @@ export function CoverageStackedChart({
   const overallStats = useMemo(() => {
     const totalSaved = coverageData?.totalSaved ?? levelData.reduce((s, l) => s + l.totalSaved, 0);
     const masteredCount = coverageData?.totalMastered ?? levelData.reduce((s, l) => s + l.masteredCount, 0);
-    const masteryRate = totalSaved > 0 ? Math.round((masteredCount / totalSaved) * 100) : 0;
+    const masteryRate = coverageData?.overallMasteryRate ?? 0;
 
     // 5 loại kiến thức tổng hợp toàn bộ cấp độ
     const cells = KNOWLEDGE_TYPES.map((kt) => {
@@ -92,7 +92,7 @@ export function CoverageStackedChart({
       const cellsOfType = coverageData?.matrix?.filter((c) => c.knowledgeType === kt.key) || [];
       const saved = byTypeItem?.totalSaved ?? cellsOfType.reduce((s, c) => s + c.totalSaved, 0);
       const mastered = byTypeItem?.masteredCount ?? cellsOfType.reduce((s, c) => s + c.masteredCount, 0);
-      const percentage = saved > 0 ? Math.round((mastered / saved) * 100) : 0;
+      const percentage = byTypeItem?.masteryRate ?? 0;
       return {
         knowledgeType: kt.key,
         totalSaved: saved,
