@@ -15,6 +15,8 @@ import {
   Layers,
   Play,
   Filter,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import {
   WatchedVideoHistoryItem,
@@ -22,6 +24,10 @@ import {
   formatTimeSeconds,
   watchHistoryService,
 } from "@/services/watch-history-service";
+import {
+  groupWatchHistoryLearningUnits,
+  matchesHistoryUnitSearch,
+} from "@/lib/watch-history-dedup";
 import { srsApi } from "@/api/srs.api";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +50,7 @@ export function HistoryLearningUnitsModal({
   const [searchQuery, setSearchQuery] = useState("");
   const [localUnits, setLocalUnits] = useState<HistoryLearningUnit[]>([]);
   const [togglingKeys, setTogglingKeys] = useState<Record<string, boolean>>({});
+  const [expandedUnitIds, setExpandedUnitIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setIsMounted(true);
@@ -51,9 +58,13 @@ export function HistoryLearningUnitsModal({
 
   useEffect(() => {
     if (video) {
-      setLocalUnits(video.learningUnits || []);
+      setLocalUnits(groupWatchHistoryLearningUnits(video.learningUnits || []));
     }
   }, [video]);
+
+  useEffect(() => {
+    setExpandedUnitIds({});
+  }, [video?.videoId]);
 
   // Lọc danh sách theo Tab, JLPT và Tìm kiếm
   const filteredUnits = useMemo(() => {
@@ -66,13 +77,8 @@ export function HistoryLearningUnitsModal({
       if (selectedJlpt !== "all" && u.jlptLevel !== selectedJlpt) return false;
 
       // 3. Tìm kiếm theo từ, cách đọc, nghĩa
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const matchExp = u.expression.toLowerCase().includes(q);
-        const matchReading = u.reading?.toLowerCase().includes(q);
-        const matchMeaning = u.meaningVi.toLowerCase().includes(q);
-        const matchCue = u.cueText.toLowerCase().includes(q);
-        if (!matchExp && !matchReading && !matchMeaning && !matchCue) return false;
+      if (searchQuery.trim() && !matchesHistoryUnitSearch(u, searchQuery)) {
+        return false;
       }
 
       return true;
@@ -317,12 +323,23 @@ export function HistoryLearningUnitsModal({
           ) : (
             filteredUnits.map((unit) => {
               const isEncountered = unit.isEncountered;
+              const occurrences =
+                unit.occurrences && unit.occurrences.length > 0 ? unit.occurrences : [];
+              const occurrenceCount = unit.occurrenceCount ?? (occurrences.length || 1);
+              const encounteredOccurrenceCount =
+                unit.encounteredOccurrenceCount ??
+                (occurrences.length > 0
+                  ? occurrences.filter((occ) => occ.isEncountered).length
+                  : isEncountered
+                    ? 1
+                    : 0);
+              const isExpanded = !!expandedUnitIds[unit.id];
 
               return (
                 <div
                   key={unit.id}
                   className={cn(
-                    "p-3.5 rounded-2xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3",
+                    "p-3.5 rounded-2xl border transition-all grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-start sm:items-center gap-3",
                     isEncountered
                       ? "bg-white dark:bg-[#141d27] border-slate-200/90 dark:border-slate-800 shadow-2xs hover:border-[#5B8267]/50"
                       : "bg-slate-100/60 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-800/60 opacity-80"
@@ -358,8 +375,34 @@ export function HistoryLearningUnitsModal({
                         </span>
                       )}
                       <span className="text-[11px] font-mono text-slate-400">
-                        Mốc: {formatTimeSeconds(unit.startTime)} → {formatTimeSeconds(unit.endTime)}
+                        {occurrenceCount > 1 ? "Mốc đầu:" : "Mốc:"}{" "}
+                        {formatTimeSeconds(unit.startTime)} → {formatTimeSeconds(unit.endTime)}
                       </span>
+                      {occurrenceCount > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedUnitIds((prev) => ({
+                                ...prev,
+                                [unit.id]: !prev[unit.id],
+                              }))
+                            }
+                            aria-expanded={isExpanded}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors cursor-pointer"
+                          >
+                            <span>Xuất hiện {occurrenceCount} lần</span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-3 h-3" />
+                            ) : (
+                              <ChevronDown className="w-3 h-3" />
+                            )}
+                          </button>
+                          <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                            Đã chạm {encounteredOccurrenceCount}/{occurrenceCount} vị trí
+                          </span>
+                        </>
+                      )}
                     </div>
 
                     <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200 font-medium">
@@ -373,8 +416,60 @@ export function HistoryLearningUnitsModal({
                     )}
                   </div>
 
+                  {isExpanded && occurrenceCount > 1 && occurrences.length > 0 && (
+                    <div className="order-3 sm:order-none sm:col-span-2 sm:row-start-2 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 space-y-1.5">
+                      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Chi tiết {occurrenceCount} lần xuất hiện trong video
+                      </p>
+                      <div className="space-y-1.5">
+                        {occurrences.map((occ, idx) => (
+                          <div
+                            key={occ.learningUnitId || `${unit.id}-occ-${idx}`}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/60 text-xs"
+                          >
+                            <div className="flex-1 min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                  #{idx + 1}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                                  {formatTimeSeconds(occ.startTime)} → {formatTimeSeconds(occ.endTime)}
+                                </span>
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold",
+                                    occ.isEncountered
+                                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                      : "bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300"
+                                  )}
+                                >
+                                  {occ.isEncountered
+                                    ? `Đã chạm${occ.encounterCount > 1 ? ` (${occ.encounterCount}x)` : ""}`
+                                    : "Chưa chạm"}
+                                </span>
+                              </div>
+                              {occ.cueText && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 italic font-japanese truncate">
+                                  &ldquo;{occ.cueText}&rdquo;
+                                </p>
+                              )}
+                            </div>
+                            <Link
+                              href={`/watch/${video.videoId}?t=${Math.floor(occ.startTime)}`}
+                              onClick={onClose}
+                              className="inline-flex items-center gap-1 self-end sm:self-center shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                            >
+                              <Play className="w-3 h-3" />
+                              Xem vị trí
+                            </Link>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Right: Encounter Badge & Action */}
-                  <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <div className="order-2 sm:order-none sm:col-start-2 sm:row-start-1 flex items-center gap-2 justify-self-end sm:self-center shrink-0">
                     {/* Status Badge */}
                     {isEncountered ? (
                       <span
