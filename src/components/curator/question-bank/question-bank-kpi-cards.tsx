@@ -1,12 +1,13 @@
 "use client";
 
 import React from "react";
-import { BankQuestionStatsDto } from "@/types/srs-api";
+import type { CuratorQuestionBankSummaryCountsDto } from "@/api/curator-analytics.api";
 import { HelpCircle, Film, Headphones, FileText } from "lucide-react";
 
 interface QuestionBankKpiCardsProps {
-  stats: BankQuestionStatsDto;
+  stats: CuratorQuestionBankSummaryCountsDto | null;
   isLoading: boolean;
+  onRetry: () => void;
   activeTab?: "explorer" | "types";
   onSelectTab?: (tab: "explorer" | "types") => void;
 }
@@ -37,7 +38,7 @@ const KpiCard: React.FC<{
       <span className="text-2xl font-bold font-mono tracking-tight text-[#5B8267] dark:text-[#b5dec0]">
         {value}
       </span>
-      <span className="text-[11px] text-slate-400 mt-1 line-clamp-1">{subtitle}</span>
+      <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{subtitle}</span>
     </>
   );
 
@@ -61,16 +62,24 @@ const KpiCard: React.FC<{
 export const QuestionBankKpiCards: React.FC<QuestionBankKpiCardsProps> = ({
   stats,
   isLoading,
+  onRetry,
   activeTab = "explorer",
   onSelectTab,
 }) => {
+  if (!stats && !isLoading) {
+    return (
+      <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
+        Không tải được thống kê ngân hàng câu hỏi.{" "}
+        <button type="button" className="underline" onClick={onRetry}>Thử lại</button>
+      </p>
+    );
+  }
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {/* Thẻ 1: Tổng số câu hỏi đang hoạt động */}
       <KpiCard
         title="Tổng số câu hỏi"
-        value={isLoading && stats.total === 0 ? "--" : stats.total.toLocaleString()}
-        subtitle="Đang hoạt động trong ngân hàng SRS"
+        value={stats?.totalQuestions?.toLocaleString("vi-VN") ?? "—"}
+        subtitle={stats ? `${stats.publishedCount ?? "—"} đã xuất bản · ${stats.draftCount ?? "—"} bản nháp` : "Đang tải…"}
         icon={HelpCircle}
         accent={activeTab === "explorer"}
         onClick={onSelectTab ? () => onSelectTab("explorer") : undefined}
@@ -78,21 +87,21 @@ export const QuestionBankKpiCards: React.FC<QuestionBankKpiCardsProps> = ({
       {/* Thẻ 2: Câu hỏi Video */}
       <KpiCard
         title="Câu hỏi Video"
-        value={isLoading && stats.total === 0 ? "--" : stats.withVideo.toLocaleString()}
+        value={stats?.withVideoCount?.toLocaleString("vi-VN") ?? "—"}
         subtitle="Điền từ qua video (VIDEO_CLOZE)"
         icon={Film}
       />
       {/* Thẻ 3: Câu hỏi Audio */}
       <KpiCard
         title="Câu hỏi Audio"
-        value={isLoading && stats.total === 0 ? "--" : stats.withAudio.toLocaleString()}
+        value={stats?.withAudioCount?.toLocaleString("vi-VN") ?? "—"}
         subtitle="Nghe chính tả (AUDIO_DICTATION)"
         icon={Headphones}
       />
       {/* Thẻ 4: Câu hỏi thuần văn bản */}
       <KpiCard
         title="Thuần văn bản"
-        value={isLoading && stats.total === 0 ? "--" : stats.textOnly.toLocaleString()}
+        value={stats?.textOnlyCount?.toLocaleString("vi-VN") ?? "—"}
         subtitle="Trắc nghiệm & Gõ từ không gắn media"
         icon={FileText}
       />

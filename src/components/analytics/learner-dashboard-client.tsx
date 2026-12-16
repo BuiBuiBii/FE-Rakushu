@@ -5,10 +5,12 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   AnalyticsPeriodDays,
-  LearnerAnalyticsBundle,
+  LearnerDashboardDto,
 } from "@/types/learner-analytics";
 import { learnerAnalyticsService } from "@/services/learner-analytics.service";
+import type { WatchedVocabulary } from "@/services/watched-vocabulary";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useStatisticsPeriod } from "./use-statistics-period";
 import { LearnerDashboardHeader } from "./learner-dashboard-header";
 import { LearnerDashboardSkeleton } from "./learner-dashboard-skeleton";
 import { KnowledgeCoverageCard } from "./knowledge-coverage-card";
@@ -19,12 +21,32 @@ import { ShadowingProgressCard } from "./shadowing-progress-card";
 import { KnowledgeUnitType } from "@/types/learner-analytics";
 
 export function LearnerDashboardClient() {
-  const [periodDays, setPeriodDays] = useState<AnalyticsPeriodDays>(30);
-  const [data, setData] = useState<LearnerAnalyticsBundle | null>(null);
+  const { days: periodDays = 30, setDays: setPeriodDays } = useStatisticsPeriod(30);
+  const [data, setData] = useState<LearnerDashboardDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [vocabulary, setVocabulary] = useState<WatchedVocabulary | "loading" | "error">("loading");
+  const summary = data?.videoLearningSummary;
+  const saved = summary?.totalSavedWords;
+  const explored = summary?.exploredVideosCount;
+
+  // Watch history is independent of the Quiz and Shadowing period.
+  useEffect(() => {
+    if (saved == null || explored == null) return;
+    if (!saved || !explored) {
+      setVocabulary({ topVideos: [], avgWordsPerVideo: explored ? 0 : null });
+      return;
+    }
+    const controller = new AbortController();
+    setVocabulary("loading");
+    learnerAnalyticsService.getWatchedVocabulary(saved, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setVocabulary(result); })
+      .catch(() => { if (!controller.signal.aborted) setVocabulary("error"); });
+    return () => controller.abort();
+  }, [saved, explored, summary?.lastStudiedAt, historyVersion]);
 
   // Interactive filtering state between KnowledgeCoverageCard and KnowledgeItemsShowcaseCard
   const [selectedLevel, setSelectedLevel] = useState<string | "ALL">("ALL");
@@ -52,17 +74,11 @@ export function LearnerDashboardClient() {
       setErrorMessage(null);
 
       try {
-        const result = await learnerAnalyticsService.getLearnerDashboardBundle({
-          days,
-          forecastDays: 14,
-          timeZone:
-            typeof Intl !== "undefined"
-              ? Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh"
-              : "Asia/Ho_Chi_Minh",
-        });
+        const result = await learnerAnalyticsService.getDashboard({ days });
         if (seq !== requestSeqRef.current) return;
         setData(result);
         if (showToast) {
+          setHistoryVersion((v) => v + 1);
           toast.success("Đã làm mới dữ liệu thống kê học tập.");
         }
       } catch (err) {
@@ -86,11 +102,11 @@ export function LearnerDashboardClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodDays]);
 
-  if (isLoading && !data) {
+  if (!errorMessage && (isLoading || data?.periodDays !== periodDays)) {
     return <LearnerDashboardSkeleton />;
   }
 
-  if (errorMessage && !data) {
+  if (errorMessage && data?.periodDays !== periodDays) {
     return (
       <div className="w-full py-16 flex flex-col items-center justify-center text-center px-4">
         <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#111923] border border-rose-200/80 dark:border-rose-900/60 p-6 space-y-3">
@@ -154,14 +170,18 @@ export function LearnerDashboardClient() {
         >
           {/* Row 1 (Main Concept): Học tập qua Video — Chủ đề & Thể loại Video — Top video lưu nhiều từ nhất */}
           <div className="w-full">
-            <VideoLearningSummaryCard data={data.dashboard.videoLearningSummary} />
+            <VideoLearningSummaryCard
+              data={summary}
+              vocabulary={vocabulary}
+              retryHistory={() => setHistoryVersion((v) => v + 1)}
+            />
           </div>
 
           {/* Row 2: Độ phủ kiến thức (Trái 60%) + Chi tiết đơn vị kiến thức (Phải 40%) */}
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-stretch">
             <div className="lg:col-span-3">
               <KnowledgeCoverageCard
-                coverage={data.dashboard.knowledgeCoverage}
+                coverage={data.knowledgeCoverage}
                 selectedLevel={selectedLevel}
                 selectedType={selectedType}
                 selectedMastery={selectedMastery}
@@ -172,11 +192,11 @@ export function LearnerDashboardClient() {
             </div>
             <div className="lg:col-span-2">
               <KnowledgeItemsShowcaseCard
+                key={data.generatedAt}
+                periodDays={periodDays}
                 selectedLevel={selectedLevel}
                 selectedType={selectedType}
                 selectedMastery={selectedMastery}
-                onSelectLevel={setSelectedLevel}
-                onSelectType={setSelectedType}
                 onSelectMastery={setSelectedMastery}
                 onResetFilters={handleResetKnowledgeFilters}
               />
@@ -185,15 +205,18 @@ export function LearnerDashboardClient() {
 
           {/* Row 3: Hiệu suất Quiz theo 7 dạng câu hỏi (Toàn chiều rộng: Trái Biểu đồ + Phải Dữ liệu chứng minh) */}
           <QuizDiagnosticsCard
-            quizSummary={data.dashboard.practicePerformance.quizSummary}
-            byQuestionType={data.dashboard.practicePerformance.byQuestionType}
-            bestPerformingSkill={data.dashboard.bestPerformingSkill}
+            key={data.generatedAt}
+            periodDays={periodDays}
+            quizSummary={data.practicePerformance.quizSummary}
+            byQuestionType={data.practicePerformance.byQuestionType}
+            bestPerformingSkill={data.bestPerformingSkill}
           />
 
           {/* Row 4: Tiến độ Shadowing (Toàn chiều rộng) */}
           <ShadowingProgressCard
-            shadowing={data.dashboard.shadowingProgress}
-            assessmentCompletionRate={data.dashboard.assessmentCompletionRate}
+            periodDays={periodDays}
+            shadowing={data.shadowingProgress}
+            assessmentCompletionRate={data.assessmentCompletionRate}
           />
         </div>
       </div>

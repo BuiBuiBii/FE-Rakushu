@@ -11,16 +11,15 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { srsApi } from "@/api/srs.api";
-import { KnowledgeUnitType } from "@/types/learner-analytics";
+import { AnalyticsPeriodDays, KnowledgeUnitType } from "@/types/learner-analytics";
 import { SrsItemDto } from "@/types/srs-api";
 
 interface KnowledgeItemsShowcaseCardProps {
+  periodDays: AnalyticsPeriodDays;
   selectedLevel: string | "ALL";
   selectedType: KnowledgeUnitType | "ALL";
   selectedMastery?: "ALL" | "MASTERED" | "LEARNING";
-  onSelectLevel: (level: string | "ALL") => void;
-  onSelectType: (type: KnowledgeUnitType | "ALL") => void;
-  onSelectMastery?: (mastery: "ALL" | "MASTERED" | "LEARNING") => void;
+  onSelectMastery: (mastery: "ALL" | "MASTERED" | "LEARNING") => void;
   onResetFilters: () => void;
 }
 
@@ -33,13 +32,18 @@ const TYPE_NAMES: Record<KnowledgeUnitType, string> = {
 };
 
 export function KnowledgeItemsShowcaseCard({
+  periodDays,
   selectedLevel,
   selectedType,
   selectedMastery = "ALL",
-  onSelectLevel,
-  onSelectType,
+  onSelectMastery,
   onResetFilters,
 }: KnowledgeItemsShowcaseCardProps) {
+  const query = new URLSearchParams({ days: String(periodDays) });
+  if (selectedLevel !== "ALL") query.set("level", selectedLevel);
+  if (selectedType !== "ALL") query.set("type", selectedType);
+  if (selectedMastery !== "ALL") query.set("mastery", selectedMastery);
+
   const [top5Items, setTop5Items] = useState<SrsItemDto[]>([]);
   const [isLoadingItems, setIsLoadingItems] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -100,8 +104,8 @@ export function KnowledgeItemsShowcaseCard({
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div>
           <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100 flex items-center gap-2">
-            Top 5 thẻ thành thạo
-            {hasFilter && (
+            5 thẻ có chu kỳ ôn dài nhất
+            {(selectedLevel !== "ALL" || selectedType !== "ALL") && (
               <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#476852] dark:text-[#b5dec0]">
                 {selectedLevel !== "ALL" ? selectedLevel : ""}
                 {selectedLevel !== "ALL" && selectedType !== "ALL" ? " · " : ""}
@@ -109,9 +113,16 @@ export function KnowledgeItemsShowcaseCard({
               </span>
             )}
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Xếp theo khoảng cách ghi nhớ cao nhất
-          </p>
+          <select
+            aria-label="Lọc thẻ theo mức độ thành thạo"
+            value={selectedMastery}
+            onChange={(event) => onSelectMastery(event.target.value as typeof selectedMastery)}
+            className="mt-1 rounded-lg border border-slate-200 bg-transparent px-2 py-1 text-xs dark:border-slate-700 dark:bg-[#111923]"
+          >
+            <option value="ALL">Tất cả thẻ đã lưu</option>
+            <option value="MASTERED">Thành thạo</option>
+            <option value="LEARNING">Chưa thành thạo</option>
+          </select>
         </div>
 
         {hasFilter && (
@@ -246,7 +257,7 @@ export function KnowledgeItemsShowcaseCard({
 
       {/* Nút đi vào detail xem thống kê tổng của phân độ phủ kiến thức */}
       <Link
-        href={selectedLevel !== "ALL" ? `/statistics/coverage?level=${selectedLevel}` : "/statistics/coverage"}
+        href={`/statistics/coverage?${query}`}
         className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-2 group shadow-xs shrink-0 mt-auto"
       >
         <span>Xem thống kê chi tiết độ phủ kiến thức</span>

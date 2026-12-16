@@ -1,6 +1,8 @@
 import { axiosClient } from "@/api/axios-client";
 import { profileApi } from "@/api/profile.api";
 import { srsApi } from "@/api/srs.api";
+import { videoTrackingApi } from "@/api/video-tracking.api";
+import { summarizeWatchedVocabulary } from "./watched-vocabulary";
 import {
   AnalyticsPeriodDays,
   LearnerAnalyticsBundle,
@@ -54,30 +56,44 @@ function mapProfileGoal(res: LearnerProfileResponse | null): LearnerProfileGoalD
 }
 
 export const learnerAnalyticsService = {
+  async getWatchedVocabulary(totalSaved: number, signal: AbortSignal) {
+    const history = await videoTrackingApi.getWatchHistory(signal);
+    // GetWatchHistory checks only the first 500 active saved items.
+    if (totalSaved <= 500 || !history.length) return summarizeWatchedVocabulary(history);
+
+    const savedIds = new Set<string>();
+    for (let page = 1; ; page++) {
+      signal.throwIfAborted();
+      const result = await srsApi.getSavedItemsPaged({ page, pageSize: 500, isActive: true });
+      for (const item of result.items) {
+        if (item.meaningId) savedIds.add(item.meaningId);
+      }
+      if (page >= result.totalPages) break;
+    }
+    return summarizeWatchedVocabulary(history, savedIds);
+  },
+
+  async getDashboard({
+    days, forecastDays = DEFAULT_FORECAST_DAYS, timeZone, heatmapYear,
+  }: FetchLearnerAnalyticsOptions): Promise<LearnerDashboardDto> {
+    const { data } = await axiosClient.get<LearnerDashboardDto>("/api/analytics/learner/dashboard", {
+      params: {
+        days,
+        forecastDays,
+        timeZone: resolveClientTimeZone(timeZone),
+        ...(heatmapYear ? { heatmapYear } : {}),
+      },
+    });
+    if (data.periodDays !== days) throw new Error("Khoảng thời gian thống kê không khớp.");
+    return data;
+  },
+
   async getLearnerDashboardBundle(
     options: FetchLearnerAnalyticsOptions
   ): Promise<LearnerAnalyticsBundle> {
-    const {
-      days,
-      forecastDays = DEFAULT_FORECAST_DAYS,
-      timeZone,
-      heatmapYear,
-    } = options;
-
-    const resolvedTz = resolveClientTimeZone(timeZone);
-
     const [srsMetrics, dashboardRes, profileRes] = await Promise.all([
       srsApi.getScheduleMetrics(),
-      axiosClient
-        .get<LearnerDashboardDto>("/api/analytics/learner/dashboard", {
-          params: {
-            days,
-            forecastDays,
-            timeZone: resolvedTz,
-            ...(heatmapYear ? { heatmapYear } : {}),
-          },
-        })
-        .then((res) => res.data),
+      learnerAnalyticsService.getDashboard(options),
       profileApi.getProfile<LearnerProfileResponse>().catch(() => null),
     ]);
 

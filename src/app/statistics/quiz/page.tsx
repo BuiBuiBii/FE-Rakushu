@@ -2,6 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useStatisticsPeriod } from "@/components/analytics/use-statistics-period";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
@@ -14,7 +15,7 @@ function QuizStatisticsContent() {
   const searchParams = useSearchParams();
   const initialTypeCode = searchParams.get("type");
 
-  const [daysFilter, setDaysFilter] = useState<number | undefined>(undefined);
+  const { days: daysFilter, setDays: setDaysFilter, backHref } = useStatisticsPeriod();
   const [data, setData] = useState<QuestionTypeDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -56,9 +57,9 @@ function QuizStatisticsContent() {
   );
 
   useEffect(() => {
-    loadQuizDiagnostics(daysFilter, data === null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [daysFilter]);
+    setData(null);
+    loadQuizDiagnostics(daysFilter, true);
+  }, [daysFilter, loadQuizDiagnostics]);
 
   return (
     <div className="w-full flex-1 flex flex-col space-y-3 pb-2 pt-1 text-[#2D3436] dark:text-slate-100 min-h-0 h-full">
@@ -67,7 +68,7 @@ function QuizStatisticsContent() {
         <nav aria-label="Breadcrumb" className="py-0 shrink-0">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
             <Link
-              href="/statistics"
+              href={backHref}
               className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors group font-semibold"
             >
               <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-[#5B8267]" />
@@ -83,12 +84,12 @@ function QuizStatisticsContent() {
         {/* Period Filter & Refresh */}
         <div className="flex items-center gap-2">
           <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 text-xs">
-            {[
+            {([
               { label: "Tất cả", value: undefined },
               { label: "7 ngày", value: 7 },
               { label: "30 ngày", value: 30 },
               { label: "90 ngày", value: 90 },
-            ].map((opt) => (
+            ] as const).map((opt) => (
               <button
                 key={opt.label}
                 type="button"
@@ -125,7 +126,7 @@ function QuizStatisticsContent() {
           <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-12 flex flex-col items-center justify-center gap-3 min-h-[360px]">
             <Loader2 className="w-7 h-7 animate-spin text-[#5B8267]" />
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Đang tải dữ liệu phân tích 7 dạng câu hỏi Quiz...
+              Đang tải dữ liệu phân tích Quiz...
             </p>
           </div>
         ) : error && !data ? (

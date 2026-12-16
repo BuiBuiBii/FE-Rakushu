@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import { useStatisticsPeriod } from "@/components/analytics/use-statistics-period";
+import React, { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import {
@@ -25,7 +26,16 @@ import {
 import { cn } from "@/lib/utils";
 
 export default function ShadowingAnalyticsPage() {
-  const [period, setPeriod] = useState<ShadowingAnalyticsPeriod>("30d");
+  return (
+    <Suspense fallback={<p>Đang tải thống kê Shadowing…</p>}>
+      <ShadowingAnalyticsContent />
+    </Suspense>
+  );
+}
+
+function ShadowingAnalyticsContent() {
+  const { days, setDays, backHref } = useStatisticsPeriod(30);
+  const period: ShadowingAnalyticsPeriod = days ? `${days}d` : "all";
   const [data, setData] = useState<ShadowingAnalyticsDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -70,13 +80,9 @@ export default function ShadowingAnalyticsPage() {
   );
 
   useEffect(() => {
-    fetchAnalytics(period, !data);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period]);
-
-  const handlePeriodChange = (newPeriod: ShadowingAnalyticsPeriod) => {
-    setPeriod(newPeriod);
-  };
+    setData(null);
+    fetchAnalytics(period, true);
+  }, [period, fetchAnalytics]);
 
   // 1. LOADING STATE (SKELETON)
   if (isLoading && !data) {
@@ -136,7 +142,7 @@ export default function ShadowingAnalyticsPage() {
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{error}</p>
           <div className="pt-2 flex items-center justify-center gap-3">
             <Link
-              href="/statistics"
+              href={backHref}
               className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 transition-colors min-h-[40px] flex items-center"
             >
               Về Thống kê
@@ -164,6 +170,25 @@ export default function ShadowingAnalyticsPage() {
       {data && (
         <ShadowingKpiStrip
           data={data}
+          backHref={backHref}
+          periodFilter={
+            <div role="group" aria-label="Thời gian luyện nói" className="flex flex-wrap bg-slate-100 dark:bg-[#0b1017] p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+              {([7, 30, 90, undefined] as const).map((value) => (
+                <button
+                  type="button"
+                  key={value ?? "all"}
+                  aria-pressed={days === value}
+                  onClick={() => setDays(value)}
+                  className={cn(
+                    "px-3 py-1 rounded-lg text-xs font-semibold min-h-[32px]",
+                    days === value ? "bg-[#5B8267] text-white" : "text-slate-600 dark:text-slate-400"
+                  )}
+                >
+                  {value ? `${value} ngày` : "Tất cả"}
+                </button>
+              ))}
+            </div>
+          }
           onRefresh={() => fetchAnalytics(period, false, true)}
           isRefreshing={isRefreshing}
         />
@@ -197,7 +222,7 @@ export default function ShadowingAnalyticsPage() {
               Chưa có dữ liệu bài tập Shadowing
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-              Bạn chưa hoàn thành bài luyện nói nào. Hãy tham gia phòng luyện tập để thu âm, cải thiện phản xạ và so khớp cao độ Pitch Accent với người bản xứ!
+              Chưa có lượt luyện nói trong khoảng thời gian đã chọn. Hãy chọn kỳ khác hoặc bắt đầu luyện tập.
             </p>
           </div>
 
@@ -224,8 +249,6 @@ export default function ShadowingAnalyticsPage() {
             scoreTrend={data.scoreTrend}
             history={data.history}
             gradeDistribution={data.gradeDistribution}
-            selectedPeriod={period}
-            onPeriodChange={handlePeriodChange}
           />
 
           {/* KHỐI 3: BẢNG LỊCH SỬ TẤT CẢ CÁC BÀI ĐÃ LUYỆN TẬP */}

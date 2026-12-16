@@ -43,12 +43,15 @@ export const videoTrackingApi = {
    * 3. GET /api/tracking/videos/watch-history
    * Lấy toàn bộ lịch sử xem video kèm dải khoảng xem và danh sách từ vựng đã chạm.
    */
-  getWatchHistory: async (): Promise<WatchedVideoHistoryItemDto[]> => {
+  getWatchHistory: async (signal?: AbortSignal): Promise<WatchedVideoHistoryItemDto[]> => {
     const response = await axiosClient.get<any>(
-      "/api/tracking/videos/watch-history"
+      "/api/tracking/videos/watch-history",
+      { signal }
     );
-    const raw = response.data?.data || response.data;
-    return Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : [];
+    const raw = response.data?.data ?? response.data;
+    const history = Array.isArray(raw) ? raw : raw?.items;
+    if (!Array.isArray(history)) throw new Error("Dữ liệu lịch sử xem không hợp lệ.");
+    return history;
   },
 
   /**

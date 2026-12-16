@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { F1VideoLearningSummaryDto } from "@/types/learner-analytics";
+import type { WatchedVocabulary } from "@/services/watched-vocabulary";
 import {
   Tooltip,
   TooltipContent,
@@ -86,7 +87,7 @@ export interface F1DashboardSectionData {
   topicDistribution?: VideoTopicDistributionItem[];
   jlptDistribution?: JlptDistributionItem[];
 
-  // Thẻ 3: Top video lưu nhiều từ nhất
+  // Thẻ 3: Video có từ bạn đã lưu
   topVideos: HarvestedVideoSummary[];
 }
 
@@ -97,6 +98,8 @@ export type SampleHarvestedWord = SampleWordItem;
 
 export interface VideoLearningSummaryCardProps {
   data?: F1DashboardSectionData | F1VideoLearningSummaryDto;
+  vocabulary: WatchedVocabulary | "loading" | "error";
+  retryHistory: () => void;
   isLoading?: boolean;
   className?: string;
   onOpenVideo?: (videoId: string) => void;
@@ -185,12 +188,10 @@ export function normalizeF1VideoData(
       percentage: t.percentage,
       colorHex: t.themeColor || undefined,
     })),
-    jlptDistribution: (dto.jlptDistribution ?? EMPTY_F1_SECTION_DATA.jlptDistribution ?? []).map((j) => ({
-      level: (["N5", "N4", "N3", "N2", "N1"].includes(j.level) ? j.level : "N3") as JlptLevel,
-      count: j.count,
-      percentage: j.percentage,
-    })),
-    topVideos: (dto.topVideos ?? []).map((v) => ({
+    jlptDistribution: (dto.jlptDistribution ?? []).filter(
+      (j): j is JlptDistributionItem => /^N[1-5]$/.test(j.level)
+    ),
+    topVideos: (dto.exploredVideosCount > 0 ? dto.topVideos ?? [] : []).map((v) => ({
       id: v.id,
       title: v.title,
       savedWordsCount: v.savedWordsCount,
@@ -264,11 +265,13 @@ const JLPT_COLOR_MAP: Record<
 
 export function F1VideoActivityCard({
   data = EMPTY_F1_SECTION_DATA,
+  watchedAverage,
   className,
   embedded = false,
   headerRight,
 }: {
   data?: F1DashboardSectionData;
+  watchedAverage?: number | null;
   className?: string;
   embedded?: boolean;
   headerRight?: React.ReactNode;
@@ -303,7 +306,7 @@ export function F1VideoActivityCard({
         <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-              Video bài giảng đã học
+              Video đã học từ trước đến nay
             </span>
             <div className="flex items-baseline gap-1.5 mt-0.5">
               <span className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-[#F8FAFC] tabular-nums tracking-tight">
@@ -315,7 +318,8 @@ export function F1VideoActivityCard({
             </div>
           </div>
           <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] text-right font-medium">
-            ~{data.avgWordsPerVideo} từ / video
+            {data.exploredVideosCount === 0 ? "Chưa có lịch sử học" : watchedAverage != null
+              ? `TB ${watchedAverage} từ đã lưu/video đã xem` : "—"}
           </span>
         </div>
 
@@ -362,7 +366,7 @@ export function F1VideoActivityCard({
 
             <span className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
               <Clock className="w-3 h-3 text-slate-400" />
-              <span>Lần cuối: {data.lastStudiedDateText}</span>
+              <span>Xem video lần cuối · {data.lastStudiedDateText}</span>
             </span>
           </div>
         </div>
@@ -482,7 +486,7 @@ export function F1VideoTopicsCard({
             <FolderTree className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad]" />
           </span>
           <h2 className="text-sm font-bold text-slate-800 dark:text-[#F8FAFC] tracking-tight">
-            Chủ đề & Thể loại Video
+            Chủ đề video liên quan đến từ đã lưu
           </h2>
         </div>
 
@@ -491,7 +495,7 @@ export function F1VideoTopicsCard({
           <div className="flex items-center justify-between">
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                Tổng vốn từ:
+                Tổng số từ đã lưu
               </span>
               <span className="text-2xl sm:text-3xl font-black text-[#5B8267] dark:text-[#a3c4ad] tabular-nums tracking-tight">
                 {data.totalSavedWords}
@@ -516,6 +520,11 @@ export function F1VideoTopicsCard({
 
         {/* 2. 4 Thể loại Video dạng Nút Bấm Tương Tác (Tăng kích thước để fit khoảng trống) */}
         <div className="space-y-2">
+          {topics.length > 0 && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Hiển thị {topics.length}/{data.totalTopicsCount ?? topics.length} chủ đề. Chỉ tính từ gắn được với chủ đề video.
+            </p>
+          )}
           {topics.length === 0 && (
             <div className="py-5 px-3 rounded-xl bg-slate-50/70 dark:bg-[#0e161e]/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
               Chưa có từ vựng nào theo chủ đề video.
@@ -584,10 +593,14 @@ export const F1VocabJlptCard = F1VideoTopicsCard;
 
 export function F1TopHarvestVideosCard({
   topVideos = EMPTY_F1_SECTION_DATA.topVideos,
+  status,
+  retryHistory,
   className,
   onOpenVideo,
 }: {
   topVideos?: HarvestedVideoSummary[];
+  status?: "loading" | "error";
+  retryHistory?: () => void;
   className?: string;
   onOpenVideo?: (videoId: string) => void;
 }) {
@@ -621,15 +634,26 @@ export function F1TopHarvestVideosCard({
               <Clapperboard className="w-3.5 h-3.5 text-amber-600" />
             </span>
             <h2 className="text-sm font-bold text-slate-800 dark:text-[#F8FAFC] tracking-tight">
-              Top video lưu nhiều từ nhất
+              Video đã xem có nhiều từ đã lưu nhất
             </h2>
           </div>
 
-          {/* Top 4 Video Cards */}
+          {topVideos.length > 0 && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Chỉ tính từ đã gặp trong đoạn bạn xem. Mỗi nghĩa được tính một lần trong mỗi video.
+            </p>
+          )}
           <div className="space-y-2">
-            {topVideos.length === 0 && (
+            {status === "loading" && <p role="status" className="text-sm">Đang đối chiếu lịch sử xem…</p>}
+            {status === "error" && (
+              <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
+                Không tải được lịch sử xem.{" "}
+                <button type="button" className="underline" onClick={retryHistory}>Thử lại</button>
+              </p>
+            )}
+            {!status && topVideos.length === 0 && (
               <div className="py-8 px-4 rounded-xl bg-slate-50/70 dark:bg-[#0e161e]/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
-                Chưa có video nào thu hoạch từ vựng. Hãy xem video và lưu từ vào sổ tay SRS!
+                Chưa ghi nhận từ đã lưu nào trong các đoạn video bạn đã xem.
               </div>
             )}
             {topVideos.slice(0, 4).map((video) => {
@@ -656,7 +680,7 @@ export function F1TopHarvestVideosCard({
 
                     {/* Badge +X từ */}
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/50 shrink-0 tabular-nums">
-                      +{video.savedWordsCount} từ
+                      {video.savedWordsCount} từ trùng khớp
                     </span>
                   </div>
 
@@ -728,11 +752,13 @@ export function F1TopHarvestVideosCard({
 // Cả 3 Thẻ Ngang Hàng Nhau (3 Cột: lg:grid-cols-3)
 // Thẻ 1: Học tập qua Video
 // Thẻ 2: Chủ đề & Thể loại Video
-// Thẻ 3: Top video lưu nhiều từ nhất
+// Thẻ 3: Video có từ bạn đã lưu
 // ============================================================================
 
 export function VideoLearningSummaryCard({
   data,
+  vocabulary,
+  retryHistory,
   isLoading = false,
   className,
   onOpenVideo,
@@ -765,6 +791,14 @@ export function VideoLearningSummaryCard({
     );
   }
 
+  if (!data) {
+    return (
+      <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
+        Chưa tải được thống kê học qua video.
+      </p>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -773,7 +807,10 @@ export function VideoLearningSummaryCard({
       )}
     >
       {/* THẺ 1: HỌC TẬP QUA VIDEO (1/3 CỘT) */}
-      <F1VideoActivityCard data={normalizedData} />
+      <F1VideoActivityCard
+        data={normalizedData}
+        watchedAverage={typeof vocabulary === "object" ? vocabulary.avgWordsPerVideo : null}
+      />
 
       {/* THẺ 2: CHỦ ĐỀ & THỂ LOẠI VIDEO (1/3 CỘT) */}
       <F1VideoTopicsCard
@@ -783,7 +820,9 @@ export function VideoLearningSummaryCard({
 
       {/* THẺ 3: TOP VIDEO LƯU NHIỀU TỪ NHẤT (1/3 CỘT) */}
       <F1TopHarvestVideosCard
-        topVideos={normalizedData.topVideos}
+        topVideos={typeof vocabulary === "object" ? vocabulary.topVideos : []}
+        status={typeof vocabulary === "string" ? vocabulary : undefined}
+        retryHistory={retryHistory}
         onOpenVideo={onOpenVideo}
       />
     </div>

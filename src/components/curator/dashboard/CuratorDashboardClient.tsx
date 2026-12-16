@@ -53,32 +53,35 @@ export function CuratorDashboardClient() {
       try {
         const res = await curatorDashboardService.getDashboardData(days);
         if (seq !== requestSeqRef.current) return;
+        if (res.periodDays !== days) throw new Error("Khoảng thời gian thống kê không khớp.");
         setData(res);
         if (showToast) {
           toast.success("Đã làm mới số liệu kiểm định.");
         }
       } catch (err: unknown) {
-      if (seq !== requestSeqRef.current) return;
-      console.error("Lỗi tải dữ liệu thống kê kiểm định:", err);
-      setErrorMessage("Không thể kết nối với máy chủ hoặc tải dữ liệu. Vui lòng thử lại.");
-    } finally {
-      if (seq === requestSeqRef.current) {
-        setIsLoading(false);
-        setIsRefreshing(false);
+        if (seq !== requestSeqRef.current) return;
+        console.error("Lỗi tải dữ liệu thống kê kiểm định:", err);
+        setErrorMessage("Không thể kết nối với máy chủ hoặc tải dữ liệu. Vui lòng thử lại.");
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     loadData(periodDays, data === null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodDays, loadData]);
 
-  if (isLoading && !data) {
+  if (!errorMessage && (isLoading || data?.periodDays !== periodDays)) {
     return <CuratorDashboardSkeleton />;
   }
 
-  if (errorMessage && !data) {
+  if (errorMessage && data?.periodDays !== periodDays) {
     return (
       <div className="w-full py-16 flex flex-col items-center justify-center text-center px-4">
         <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#151f28] border border-rose-200 dark:border-rose-900/60 p-6 space-y-3 shadow-xs">
@@ -134,6 +137,7 @@ export function CuratorDashboardClient() {
               <button
                 key={opt.value}
                 type="button"
+                aria-pressed={periodDays === opt.value}
                 disabled={isRefreshing && periodDays === opt.value}
                 onClick={() => {
                   if (opt.value === periodDays) return;

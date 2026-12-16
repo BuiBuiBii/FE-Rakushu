@@ -56,9 +56,7 @@ export function QuizAnalyticsSection({
   }, []);
 
   const mediaPercentage =
-    typeof analytics.mediaRatePercent === "number"
-      ? formatPercentValue(analytics.mediaRatePercent)
-      : analytics.totalQuestions > 0
+    analytics.totalQuestions > 0
       ? formatPercentValue((analytics.mediaCount / analytics.totalQuestions) * 100)
       : 0;
 
@@ -123,19 +121,13 @@ export function QuizAnalyticsSection({
         code: t.code,
         label: getQuestionTypeLabel(t.code, t.name),
         count: t.totalCount,
-        percent:
-          typeof t.percentage === "number"
-            ? formatPercentValue(t.percentage)
-            : total > 0
-            ? formatPercentValue((t.totalCount / total) * 100)
-            : 0,
+        percent: total > 0 ? formatPercentValue((t.totalCount / total) * 100) : 0,
       }))
       .sort((a, b) => b.count - a.count);
   }, [analytics.typeDistribution, analytics.totalQuestions]);
 
-  const recentQuestions = useMemo(() => {
-    return (analytics.recentQuestions ?? []).slice(0, 4);
-  }, [analytics.recentQuestions]);
+  const recentDrafts = (analytics.recentDraftQuestions ?? []).slice(0, 4);
+  const returnTo = periodDays === 30 ? "/curator/dashboard" : `/curator/dashboard?days=${periodDays}`;
 
   return (
     <div className="space-y-2.5">
@@ -175,16 +167,22 @@ export function QuizAnalyticsSection({
               </div>
             </div>
 
-            {/* 1. Ba chỉ số KPI */}
-            <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đang hoạt động</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã xuất bản</span>
                 <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5">
-                  {analytics.totalQuestions}
+                  {analytics.publishedCount ?? "—"}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  +{analytics.periodCreatedCount} tạo mới ({periodDays}n)
+                  {analytics.periodReviewedCount ?? "—"} đã duyệt trong {periodDays} ngày
                 </span>
+              </div>
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/80 dark:border-slate-800">
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Bản nháp</span>
+                <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
+                  {analytics.draftCount ?? "—"}
+                </span>
+                <span className="text-[11px] text-slate-400">Chờ duyệt</span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
@@ -194,6 +192,7 @@ export function QuizAnalyticsSection({
                 </span>
                 <span className="text-[11px] text-slate-400">
                   {analytics.withVideoCount} video · {analytics.withAudioCount} audio
+                  {analytics.withImageCount > 0 && ` · ${analytics.withImageCount} ảnh`}
                 </span>
               </div>
 
@@ -322,7 +321,7 @@ export function QuizAnalyticsSection({
                     <span className="font-bold text-slate-700 dark:text-slate-300">
                       Phân bổ theo dạng câu hỏi ({analytics.totalQuestions})
                     </span>
-                    <span className="text-[10px] text-slate-400">Toàn bộ DB</span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">{analytics.periodCreatedCount} câu mới trong {periodDays} ngày</span>
                   </div>
 
                   {typeBreakdown.length === 0 || !typeBreakdown.some((item) => item.count > 0) ? (
@@ -362,36 +361,33 @@ export function QuizAnalyticsSection({
           </div>
         </section>
 
-        {/* THẺ PHẢI (40%): CÂU HỎI MỚI CẬP NHẬT GẦN ĐÂY */}
+        {/* Bản nháp mới nhất, không phụ thuộc khoảng thời gian */}
         <section className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
           <div className="space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  Câu hỏi mới cập nhật gần đây
+                  Bản nháp mới nhất
                 </h3>
               </div>
               <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                {analytics.totalQuestions} câu hỏi
+                {analytics.draftCount ?? "—"} bản nháp
               </span>
             </div>
 
-            {recentQuestions.length === 0 ? (
+            {recentDrafts.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center text-center p-3">
                 <div className="w-9 h-9 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border border-transparent dark:border-[#7da78c]/45 flex items-center justify-center text-[#5B8267] dark:text-[#b5dec0] mb-2">
                   <Inbox className="w-4.5 h-4.5" />
                 </div>
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
-                  Chưa có câu hỏi nào
-                </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Tạo câu hỏi mới trong Ngân hàng câu hỏi SRS.
+                  {analytics.draftCount === 0 ? "Chưa có bản nháp chờ duyệt" : "Không tải được danh sách bản nháp"}
                 </p>
               </div>
             ) : (
               <div className="space-y-2">
-                {recentQuestions.map((q) => (
+                {recentDrafts.map((q) => (
                   <div
                     key={q.id}
                     className="rounded-xl border p-2.5 transition-all text-xs flex flex-col justify-between gap-1.5 bg-slate-50/70 dark:bg-[#0e161e]/50 border-slate-200/80 dark:border-slate-800"
@@ -402,7 +398,7 @@ export function QuizAnalyticsSection({
                       </span>
 
                       <Link
-                        href={`/curator/question-bank/${q.id}?returnTo=${encodeURIComponent("/curator/dashboard")}`}
+                        href={`/curator/question-bank/${q.id}?returnTo=${encodeURIComponent(returnTo)}`}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-[11px] shadow-2xs transition-colors shrink-0"
                       >
                         <span>Chỉnh sửa</span>
@@ -422,7 +418,7 @@ export function QuizAnalyticsSection({
                         </span>
                       </div>
                       {q.knowledgeUnitExpression && (
-                        <span className="font-japanese leading-[2] text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold shrink-0">
+                        <span className="font-japanese leading-[2] text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold truncate max-w-[45%]">
                           {q.knowledgeUnitExpression}
                         </span>
                       )}

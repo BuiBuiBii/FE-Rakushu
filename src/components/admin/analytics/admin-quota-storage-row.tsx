@@ -282,13 +282,6 @@ export function AdminQuotaStorageRow({
         {/* BOTTOM ACTION LINK */}
         <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs mt-3">
           <span className="text-slate-400">{contentStorage?.totalVideosCount || 0} video khả dụng</span>
-          <Link
-            href="/admin/materials"
-            className="inline-flex items-center gap-1.5 font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline"
-          >
-            <span>👉 Quản lý kho học liệu chi tiết</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
         </div>
       </div>
     </div>

@@ -139,7 +139,7 @@ export function KnowledgeCoverageCard({
             Độ phủ kiến thức
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Phân bổ đơn vị kiến thức đã lưu và thành thạo theo cấp độ & loại hình
+            Tất cả mục đã lưu và thành thạo theo cấp độ và loại kiến thức
           </p>
         </div>
 
@@ -155,9 +155,16 @@ export function KnowledgeCoverageCard({
         </div>
       </div>
 
+      {(coverage.unclassifiedSaved ?? 0) > 0 && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Có {coverage.unclassifiedSaved} mục đã lưu chưa được xếp cấp độ JLPT
+          {coverage.unclassifiedMastered ? `, trong đó ${coverage.unclassifiedMastered} mục đã thành thạo` : ""}.
+        </p>
+      )}
+
       {/* 1. Grouped Bar Chart: N5 -> N1 */}
       <div className="space-y-1.5 shrink-0">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-1">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Tiến độ theo 5 cấp độ N5 → N1
           </h3>
@@ -192,12 +199,6 @@ export function KnowledgeCoverageCard({
             margin={{ top: 8, right: 8, left: -18, bottom: 2 }}
             barGap={4}
             className="outline-none focus:outline-none [&_*]:outline-none select-none cursor-pointer"
-            onClick={(state) => {
-              const clickedLevel = state?.activePayload?.[0]?.payload?.levelCode;
-              if (clickedLevel) {
-                onSelectLevel?.(selectedLevel === clickedLevel ? "ALL" : clickedLevel);
-              }
-            }}
           >
             <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-slate-300 dark:stroke-slate-700" />
             <XAxis
@@ -242,7 +243,8 @@ export function KnowledgeCoverageCard({
               onClick={(entry: any) => {
                 const code = entry?.levelCode || entry?.payload?.levelCode;
                 if (code) {
-                  onSelectLevel?.(selectedLevel === code ? "ALL" : code);
+                  onSelectLevel?.(selectedLevel === code && selectedMastery === "ALL" ? "ALL" : code);
+                  onSelectMastery?.("ALL");
                 }
               }}
             >
@@ -265,7 +267,9 @@ export function KnowledgeCoverageCard({
               onClick={(entry: any) => {
                 const code = entry?.levelCode || entry?.payload?.levelCode;
                 if (code) {
-                  onSelectLevel?.(selectedLevel === code ? "ALL" : code);
+                  const reset = selectedLevel === code && selectedMastery === "MASTERED";
+                  onSelectLevel?.(reset ? "ALL" : code);
+                  onSelectMastery?.(reset ? "ALL" : "MASTERED");
                 }
               }}
             >
@@ -287,7 +291,7 @@ export function KnowledgeCoverageCard({
       {/* 2. Donut Chart: 5 Knowledge Types */}
       <div className="space-y-2 shrink-0">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          {isAllLevels ? "Phân loại toàn bộ (N5–N1):" : `Phân loại chi tiết ${selectedLevel}:`}
+          {isAllLevels ? "Phân loại tất cả mục đã lưu" : `Phân loại chi tiết ${selectedLevel}`}
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">

@@ -12,7 +12,6 @@ import {
   Workflow,
   Settings,
   ShieldCheck,
-  LibraryBig,
   Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -106,14 +105,6 @@ export function AdminSidebar() {
       href: "/admin/processing-logs",
       icon: Workflow,
       isActive: pathname.startsWith("/admin/processing-logs"),
-    },
-    {
-      id: "materials",
-      label: "Thống kê học liệu",
-      shortLabel: "Học liệu",
-      href: "/admin/materials",
-      icon: LibraryBig,
-      isActive: pathname.startsWith("/admin/materials"),
     },
   ];
 

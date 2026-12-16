@@ -73,33 +73,26 @@ export function LearnerSubmissionsAnalyticsSection({
   analytics,
   periodDays,
 }: LearnerSubmissionsAnalyticsSectionProps) {
+  if (!analytics) {
+    return (
+      <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
+        Chưa tải được thống kê bài làm Quiz của học viên.
+      </p>
+    );
+  }
+  return <LearnerSubmissions analytics={analytics} periodDays={periodDays} />;
+}
+
+function LearnerSubmissions({
+  analytics: safeData,
+  periodDays,
+}: { analytics: CuratorLearnerActivityAnalyticsDto; periodDays: number }) {
   const [isMounted, setIsMounted] = useState<boolean>(false);
   const [selectedLevel, setSelectedLevel] = useState<string>("ALL");
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
-
-  const safeData: CuratorLearnerActivityAnalyticsDto = analytics ?? {
-    completedQuizAttempts: 0,
-    totalAnsweredItems: 0,
-    totalWrongItems: 0,
-    avgQuizAccuracyPercent: 0,
-    activeQuizLearnersCount: 0,
-    totalHighErrorQuestionsCount: 0,
-    levelBreakdown: ["N5", "N4", "N3", "N2", "N1"].map((levelCode) => ({
-      levelCode,
-      answeredCount: 0,
-      correctCount: 0,
-      accuracyPercent: 0,
-      learnersCount: 0,
-    })),
-    levelErrorCounts: ["N5", "N4", "N3", "N2", "N1"].map((levelCode) => ({
-      levelCode,
-      questionCount: 0,
-    })),
-    highErrorQuestions: [],
-  };
 
   const levelErrorCountMap = useMemo(() => {
     const map = new Map<string, number>();

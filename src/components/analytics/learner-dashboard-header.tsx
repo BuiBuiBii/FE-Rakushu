@@ -46,17 +46,19 @@ export function LearnerDashboardHeader({
       </nav>
 
       {/* Period Filter + Refresh */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <div
           role="group"
-          aria-label="Chọn khoảng thời gian thống kê"
-          className="inline-flex items-center p-1 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/90 dark:border-slate-800 shadow-sm"
+          aria-label="Chọn khoảng thời gian Quiz và Shadowing"
+          className="inline-flex flex-wrap items-center p-1 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/90 dark:border-slate-800 shadow-sm"
         >
+          <span className="px-2 text-xs text-slate-500 dark:text-slate-400">Quiz &amp; Shadowing</span>
           {PERIOD_OPTIONS.map((opt) => {
             const active = periodDays === opt.value;
             return (
               <button
                 key={opt.value}
+                aria-pressed={active}
                 type="button"
                 onClick={() => onPeriodChange(opt.value)}
                 className={cn(

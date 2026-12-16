@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import {
   LibraryBig,
   HardDrive,
@@ -9,7 +8,6 @@ import {
   Video,
   FileAudio,
   Image as ImageIcon,
-  ExternalLink,
   CheckCircle2,
   Clock,
   Sparkles,
@@ -52,13 +50,6 @@ export function AdminContentStorageSection({
           </p>
         </div>
 
-        <Link
-          href="/admin/materials"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline shrink-0"
-        >
-          <span>Chi tiết Kho học liệu</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </Link>
       </div>
 
       {/* 4 MACRO METRIC CARDS */}

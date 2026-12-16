@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 
 interface ShadowingKpiStripProps {
   data: ShadowingAnalyticsDetailResponse;
+  backHref: string;
+  periodFilter: React.ReactNode;
   onRefresh?: () => void;
   isRefreshing?: boolean;
 }
@@ -29,6 +31,8 @@ function parseRecordedDuration(totalSeconds: number): { mins: number; secs: numb
 
 export function ShadowingKpiStrip({
   data,
+  backHref,
+  periodFilter,
   onRefresh,
   isRefreshing = false,
 }: ShadowingKpiStripProps) {
@@ -60,7 +64,11 @@ export function ShadowingKpiStrip({
     };
   };
 
-  const gradeBadge = getGradeBadge(data.averageOverallScore);
+  const hasScore = data.scoreTrend.length > 0 && Number.isFinite(data.averageOverallScore);
+  const gradeBadge = hasScore ? getGradeBadge(data.averageOverallScore) : {
+    label: "Chưa có lượt được chấm",
+    className: "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400",
+  };
 
   return (
     <div className="space-y-4">
@@ -69,7 +77,7 @@ export function ShadowingKpiStrip({
         <nav aria-label="Breadcrumb" className="py-0 shrink-0">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
             <Link
-              href="/statistics"
+              href={backHref}
               className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors group font-semibold"
             >
               <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-[#5B8267]" />
@@ -82,6 +90,7 @@ export function ShadowingKpiStrip({
           </div>
         </nav>
 
+        {periodFilter}
         {onRefresh && (
           <button
             type="button"
@@ -100,11 +109,11 @@ export function ShadowingKpiStrip({
 
       {/* 3 HERO STAT CARDS: GỌN GÀNG, ĐỒNG BỘ 100% & KHẮC PHỤC KHOẢNG TRỐNG THỪA */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {/* CARD 1: Tổng số bài đã luyện */}
+        {/* CARD 1: Tổng lượt luyện nói */}
         <div className="p-3 sm:px-3.5 sm:py-3 rounded-xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between transition-all hover:border-slate-300 dark:hover:border-slate-700">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
-              Tổng số bài đã luyện
+              Tổng lượt luyện nói
             </span>
             <div className="w-6 h-6 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-500 dark:text-sky-400 flex items-center justify-center shrink-0">
               <Mic className="w-3 h-3" />
@@ -115,11 +124,11 @@ export function ShadowingKpiStrip({
             <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight">
               {data.totalAttempts}
             </span>
-            <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">bài</span>
+            <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">lượt</span>
           </div>
 
           <div className="mt-1 h-5 flex items-center text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            <span>Phiên luyện tập đã ghi nhận</span>
+            <span>{data.scoreTrend.length} lượt được chấm điểm</span>
           </div>
         </div>
 
@@ -163,7 +172,11 @@ export function ShadowingKpiStrip({
           </div>
 
           <div className="mt-1 h-5 flex items-center text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            <span>Tổng thời gian luyện nói</span>
+            <span>
+              {data.completedLinesCount != null && data.skippedLinesCount != null
+                ? `${data.completedLinesCount} câu đã thu · ${data.skippedLinesCount} câu bỏ qua`
+                : "Tổng thời gian luyện nói"}
+            </span>
           </div>
         </div>
 
@@ -180,7 +193,7 @@ export function ShadowingKpiStrip({
 
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-xl sm:text-2xl font-black text-[#5B8267] dark:text-[#7ca889] tabular-nums tracking-tight">
-              {data.averageOverallScore.toFixed(1)}
+              {hasScore ? data.averageOverallScore.toFixed(1) : "—"}
             </span>
             <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">/ 100đ</span>
           </div>
@@ -192,7 +205,7 @@ export function ShadowingKpiStrip({
                 gradeBadge.className
               )}
             >
-              <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+              {hasScore && <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />}
               <span>{gradeBadge.label}</span>
             </span>
           </div>

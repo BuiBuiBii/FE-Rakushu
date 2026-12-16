@@ -175,17 +175,17 @@ export function KnowledgeAnalyticsSection({
                   {analytics.activeUnitsCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  +{analytics.periodNewUnitsCount} mới ({periodDays}n)
+                  Toàn kho có {analytics.periodNewUnitsCount} mục mới trong {periodDays} ngày
                 </span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ duyệt / Độ tin cậy thấp</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Mục từ chưa kích hoạt</span>
                 <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
                   {analytics.pendingUnitsCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  {analytics.lowConfidenceLearningUnitsCount} từ tin cậy thấp
+                  Trong video có {analytics.lowConfidenceLearningUnitsCount} đơn vị độ tin cậy thấp
                 </span>
               </div>
             </div>
