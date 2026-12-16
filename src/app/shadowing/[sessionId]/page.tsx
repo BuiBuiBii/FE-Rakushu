@@ -609,6 +609,26 @@ export default function ShadowingRoomPage() {
 
       let matchedSelf = findMatchingMember(sess.members);
 
+      const targetStatusNorm = normalizeState(sess.status);
+      if (targetStatusNorm === "Scheduled" || targetStatusNorm === "InProgress") {
+        const mySessRes = await shadowingSessionApi
+          .getMyShadowingSessions({ pageSize: 50 })
+          .catch(() => null);
+        const otherActiveSession = (mySessRes?.items || []).find((s) => {
+          if (isSameId(s.id, sessionId)) return false;
+          const st = normalizeState(s.status);
+          if (st !== "Scheduled" && st !== "InProgress") return false;
+          const isHostInOther = isSameId(s.host?.id, uid);
+          const isMemInOther = Boolean(findMatchingMember(s.members));
+          return isHostInOther || isMemInOther;
+        });
+        if (otherActiveSession) {
+          throw new Error(
+            `Bạn đang là thành viên của phòng "${otherActiveSession.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước khi vào phòng khác.`
+          );
+        }
+      }
+
       if (!matchedSelf && !isHostUser && sess.status === "Scheduled") {
         try {
           await shadowingMemberApi.joinShadowingSession(sessionId);
@@ -1194,6 +1214,44 @@ export default function ShadowingRoomPage() {
     );
   }, [session, roleLines, progressMap]);
 
+  const allMembersCancelledAttempt = useMemo(() => {
+    if (!session) return false;
+    const status = normalizeState(session.status);
+    if (status === "Scheduled") return false;
+
+    const stats = members
+      .map((member) =>
+        computeMemberSkipTracking({
+          member,
+          roleLines,
+          progressMap,
+          attempts: allAttempts,
+          sessionStatus: session.status,
+        })
+      )
+      .filter((s) => s.totalLines > 0);
+
+    if (stats.length > 0) {
+      const everyMemberCancelled = stats.every((s) => s.isAttemptCancelled);
+      if (!everyMemberCancelled) return false;
+      const allLinesResolved =
+        roleLines.length > 0 &&
+        roleLines.every((l) => (progressMap.get(l.id)?.state || "Pending") !== "Pending");
+      return status === "Cancelled" || status === "Completed" || allLinesResolved;
+    }
+
+    if (status === "Cancelled") return true;
+    if (allAttempts.length > 0) {
+      return allAttempts.every((a) => normalizeState(a.status) === "Cancelled");
+    }
+    return (
+      roleLines.length > 0 &&
+      roleLines.every(
+        (l) => normalizeState(progressMap.get(l.id)?.state) === "AttemptCancelled"
+      )
+    );
+  }, [session, members, roleLines, progressMap, allAttempts]);
+
   const isAllDialogueCompletedRef = useRef(isAllDialogueCompleted);
   useEffect(() => {
     isAllDialogueCompletedRef.current = isAllDialogueCompleted;
@@ -1265,15 +1323,18 @@ export default function ShadowingRoomPage() {
     setIsCompletionModalOpen(false);
   }, [sessionId]);
 
-  // Auto-open celebration modal when all dialogue lines complete (or first visit to a completed room in this browser session)
+  // Auto-open celebration modal (or cancelled-room modal when all members cancelled)
   useEffect(() => {
     if (!session) return;
+    const shouldOpenSummary = isAllDialogueCompleted || allMembersCancelledAttempt;
     const prev = prevDialogueCompletedRef.current;
-    prevDialogueCompletedRef.current = isAllDialogueCompleted;
+    prevDialogueCompletedRef.current = shouldOpenSummary;
 
-    if (!isAllDialogueCompleted) return;
+    if (!shouldOpenSummary) return;
 
-    const seenKey = `shadowing_celebration_seen:${sessionId}`;
+    const seenKey = allMembersCancelledAttempt
+      ? `shadowing_cancelled_seen:${sessionId}`
+      : `shadowing_celebration_seen:${sessionId}`;
     const alreadySeen =
       typeof window !== "undefined" && sessionStorage.getItem(seenKey) === "1";
 
@@ -1283,7 +1344,7 @@ export default function ShadowingRoomPage() {
         sessionStorage.setItem(seenKey, "1");
       }
     }
-  }, [session, sessionId, isAllDialogueCompleted]);
+  }, [session, sessionId, isAllDialogueCompleted, allMembersCancelledAttempt]);
 
   const latestPlaybackContextRef = useRef({
     sessionStatus: session?.status,
@@ -2462,9 +2523,10 @@ export default function ShadowingRoomPage() {
         onClose={() => setIsRoleSelectionOpen(false)}
       />
 
-      {/* Session completion celebration & ranking summary modal */}
+      {/* Session completion celebration / cancelled summary modal */}
       <SessionCompletionModal
         isOpen={isCompletionModalOpen}
+        isAllMembersCancelled={allMembersCancelledAttempt}
         sessionTitle={session.title}
         members={members}
         roles={roles}
@@ -2483,7 +2545,12 @@ export default function ShadowingRoomPage() {
         onClose={() => {
           setIsCompletionModalOpen(false);
           if (typeof window !== "undefined") {
-            sessionStorage.setItem(`shadowing_celebration_seen:${sessionId}`, "1");
+            sessionStorage.setItem(
+              allMembersCancelledAttempt
+                ? `shadowing_cancelled_seen:${sessionId}`
+                : `shadowing_celebration_seen:${sessionId}`,
+              "1"
+            );
           }
         }}
       />

@@ -40,6 +40,7 @@ export const COMPLETION_CELEBRATION_AUDIO_SRC = "/audio/shadowing-complete.mp3";
 
 interface SessionCompletionModalProps {
   isOpen: boolean;
+  isAllMembersCancelled?: boolean;
   sessionTitle?: string | null;
   members: ShadowingSessionMemberDto[];
   roles: SessionRoleDto[];
@@ -86,6 +87,7 @@ function playFallbackCelebrationChime(): void {
     if (!AudioCtx) return;
 
     const ctx = new AudioCtx();
+    ctx.resume?.().catch(() => {});
     const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 - E5 - G5 - C6
     const now = ctx.currentTime;
 
@@ -104,6 +106,45 @@ function playFallbackCelebrationChime(): void {
 
       osc.start(now + idx * 0.11);
       osc.stop(now + idx * 0.11 + 0.5);
+    });
+
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 1500);
+  } catch {
+    // Ignore Web Audio errors if blocked by browser autoplay policy
+  }
+}
+
+function playCancelledRoomChime(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const ctx = new AudioCtx();
+    ctx.resume?.().catch(() => {});
+    const notes = [440, 349.23, 293.66]; // A4 - F4 - D4 (âm báo phòng đã hủy)
+    const now = ctx.currentTime;
+
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+      gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.14 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.42);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.46);
     });
 
     setTimeout(() => {
@@ -208,6 +249,7 @@ function ConfettiCanvas({ active }: { active: boolean }) {
 
 export function SessionCompletionModal({
   isOpen,
+  isAllMembersCancelled = false,
   sessionTitle,
   members,
   roles,
@@ -222,8 +264,16 @@ export function SessionCompletionModal({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isMuted, setIsMuted] = useState(false);
 
-  const playCelebrationSound = (muted: boolean) => {
+  const playModalSound = (muted: boolean) => {
     if (muted || typeof window === "undefined") return;
+    if (isAllMembersCancelled) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      playCancelledRoomChime();
+      return;
+    }
     try {
       if (audioRef.current) {
         audioRef.current.pause();
@@ -256,7 +306,7 @@ export function SessionCompletionModal({
       return;
     }
 
-    playCelebrationSound(isMuted);
+    playModalSound(isMuted);
 
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -269,7 +319,7 @@ export function SessionCompletionModal({
         audioRef.current = null;
       }
     };
-  }, [isOpen]);
+  }, [isOpen, isAllMembersCancelled]);
 
   const roleItems = useMemo(
     () => timelineItems.filter((item) => item.kind === "role" && Boolean(item.line)),
@@ -370,7 +420,7 @@ export function SessionCompletionModal({
 
   return createPortal(
     <>
-      <ConfettiCanvas active={isOpen} />
+      <ConfettiCanvas active={isOpen && !isAllMembersCancelled} />
       <div
         role="dialog"
         aria-modal="true"
@@ -382,17 +432,51 @@ export function SessionCompletionModal({
           onClick={(e) => e.stopPropagation()}
           className="relative w-full max-w-xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
         >
-          {/* Celebration Header Banner */}
-          <div className="relative px-6 pt-6 pb-5 bg-gradient-to-br from-[#5B8267]/15 via-[#7da78c]/12 to-amber-500/10 border-b border-slate-200/80 dark:border-slate-800">
+          {/* Header Banner */}
+          <div
+            className={cn(
+              "relative px-6 pt-6 pb-5 border-b border-slate-200/80 dark:border-slate-800",
+              isAllMembersCancelled
+                ? "bg-gradient-to-br from-rose-500/15 via-rose-500/10 to-slate-500/5"
+                : "bg-gradient-to-br from-[#5B8267]/15 via-[#7da78c]/12 to-amber-500/10"
+            )}
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-[#5B8267] text-white flex items-center justify-center shadow-lg shadow-[#5B8267]/30 shrink-0">
-                  <Trophy className="w-6 h-6" />
+                <div
+                  className={cn(
+                    "w-12 h-12 rounded-2xl text-white flex items-center justify-center shadow-lg shrink-0",
+                    isAllMembersCancelled
+                      ? "bg-rose-600 shadow-rose-600/30"
+                      : "bg-[#5B8267] shadow-[#5B8267]/30"
+                  )}
+                >
+                  {isAllMembersCancelled ? (
+                    <Ban className="w-6 h-6" />
+                  ) : (
+                    <Trophy className="w-6 h-6" />
+                  )}
                 </div>
                 <div className="min-w-0">
-                  <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#476952] dark:text-[#b5dec0]">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Chúc mừng hoàn thành buổi luyện tập</span>
+                  <div
+                    className={cn(
+                      "inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider",
+                      isAllMembersCancelled
+                        ? "text-rose-600 dark:text-rose-400"
+                        : "text-[#476952] dark:text-[#b5dec0]"
+                    )}
+                  >
+                    {isAllMembersCancelled ? (
+                      <>
+                        <Ban className="w-3.5 h-3.5" />
+                        <span>Phòng đã hủy</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Chúc mừng hoàn thành buổi luyện tập</span>
+                      </>
+                    )}
                   </div>
                   <h2
                     id="session-completion-title"
@@ -400,6 +484,11 @@ export function SessionCompletionModal({
                   >
                     {sessionTitle || "Phiên luyện nói Shadowing"}
                   </h2>
+                  {isAllMembersCancelled && (
+                    <p className="text-xs text-rose-700/90 dark:text-rose-300/90 mt-1">
+                      Tất cả thành viên trong phòng đã hủy lượt luyện tập cá nhân.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -412,16 +501,27 @@ export function SessionCompletionModal({
                     if (nextMuted && audioRef.current) {
                       audioRef.current.pause();
                     } else if (!nextMuted) {
-                      playCelebrationSound(false);
+                      playModalSound(false);
                     }
                   }}
-                  title={isMuted ? "Bật âm thanh chúc mừng" : "Tắt âm thanh"}
+                  title={
+                    isMuted
+                      ? isAllMembersCancelled
+                        ? "Bật âm thanh thông báo"
+                        : "Bật âm thanh chúc mừng"
+                      : "Tắt âm thanh"
+                  }
                   className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 >
                   {isMuted ? (
                     <VolumeX className="w-4 h-4" />
                   ) : (
-                    <Volume2 className="w-4 h-4 text-[#5B8267]" />
+                    <Volume2
+                      className={cn(
+                        "w-4 h-4",
+                        isAllMembersCancelled ? "text-rose-600 dark:text-rose-400" : "text-[#5B8267]"
+                      )}
+                    />
                   )}
                 </button>
 
@@ -441,7 +541,9 @@ export function SessionCompletionModal({
           <div className="p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Thống kê hoàn thành theo thành viên
+                {isAllMembersCancelled
+                  ? "Trạng thái lượt của thành viên"
+                  : "Thống kê hoàn thành theo thành viên"}
               </h3>
               <span className="text-[11px] font-medium text-slate-400">
                 {memberStats.length} thành viên
@@ -576,22 +678,29 @@ export function SessionCompletionModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className={cn(
+                  "px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer",
+                  isAllMembersCancelled
+                    ? "bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-sm"
+                    : "border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                )}
               >
                 Đóng
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onPlayGroupDubbedVideo();
-                }}
-                className="px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476952] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>Xem cả video bằng audio shadowing của cả nhóm</span>
-              </button>
+              {!isAllMembersCancelled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onPlayGroupDubbedVideo();
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476952] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Xem cả video bằng audio shadowing của cả nhóm</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

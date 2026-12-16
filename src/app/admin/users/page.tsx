@@ -12,6 +12,18 @@ import { AccountStatusModal } from "@/components/admin/account-status-modal";
 import { CreateUserModal } from "@/components/admin/create-user-modal";
 import { EditRoleModal } from "@/components/admin/edit-role-modal";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
+import { isUsableAvatarUrl } from "@/lib/avatar";
+
+const pickUsableAvatarUrl = (
+  ...candidates: Array<string | null | undefined>
+): string | undefined => {
+  for (const cand of candidates) {
+    if (typeof cand === "string" && isUsableAvatarUrl(cand, false)) {
+      return cand.trim();
+    }
+  }
+  return undefined;
+};
 
 const mapApiUserToAccount = (item: UserItemResponse): AdminUserAccount => {
   const roleCode = item.role?.code?.toLowerCase() || item.role?.name?.toLowerCase() || "";
@@ -34,7 +46,12 @@ const mapApiUserToAccount = (item: UserItemResponse): AdminUserAccount => {
     role,
     status,
     tier: "free",
-    avatarUrl: item.avatar,
+    avatarUrl: pickUsableAvatarUrl(
+      item.avatar,
+      (item as any).avatarUrl,
+      (item as any).profile?.avatar,
+      (item as any).profile?.avatarUrl
+    ),
     createdAt: item.createdAt ? new Date(item.createdAt).toISOString().split("T")[0] : "2024-01-01",
     lastActiveAt: item.updatedAt ? "Gần đây" : "Chưa có",
   };
@@ -61,6 +78,41 @@ export default function AdminAccountStatusPage() {
       if (res && Array.isArray(res.items)) {
         const mapped = res.items.map(mapApiUserToAccount);
         setAccounts(mapped);
+
+        // Nếu API danh sách chưa trả về avatar, lấy bổ sung từ profile chi tiết của từng tài khoản
+        const missingAvatars = mapped.filter((acc) => !acc.avatarUrl);
+        if (missingAvatars.length > 0) {
+          const avatarMap = new Map<string, string>();
+          const chunkSize = 8;
+          for (let i = 0; i < missingAvatars.length; i += chunkSize) {
+            const chunk = missingAvatars.slice(i, i + chunkSize);
+            const results = await Promise.allSettled(
+              chunk.map((u) => adminApi.getUserById(u.id))
+            );
+            results.forEach((r, idx) => {
+              if (r.status !== "fulfilled" || !r.value) return;
+              const d = r.value as any;
+              const resolved = pickUsableAvatarUrl(
+                d.profile?.avatar,
+                d.profile?.avatarUrl,
+                d.avatar,
+                d.avatarUrl
+              );
+              if (resolved) {
+                avatarMap.set(chunk[idx].id, resolved);
+              }
+            });
+          }
+          if (avatarMap.size > 0) {
+            setAccounts((prev) =>
+              prev.map((acc) =>
+                avatarMap.has(acc.id)
+                  ? { ...acc, avatarUrl: avatarMap.get(acc.id) }
+                  : acc
+              )
+            );
+          }
+        }
       } else {
         setAccounts([]);
       }

@@ -454,6 +454,9 @@ export function RoomPracticeConsole({
     : [];
 
   const isPlayingAudio = Boolean(playbackText);
+  const isPlayingMemberRecording = Boolean(
+    playbackText && playbackText.toLowerCase().includes("bản thu của")
+  );
   const isPlaybackBlocked = isPlayingAudio || recState === "recording";
 
   const prevMemberAudioStep = useMemo(() => {
@@ -464,9 +467,9 @@ export function RoomPracticeConsole({
     const prog = progressMap.get(prevRoleItem.line.id);
     const hasMemberAudio = Boolean(
       prog?.state === "Completed" &&
-        prog.detail &&
-        !prog.detail.isSkipped &&
-        prog.detail.audioUrl
+      prog.detail &&
+      !prog.detail.isSkipped &&
+      prog.detail.audioUrl
     );
     if (!hasMemberAudio) return null;
     return getItemStepInfo(prevRoleItem, members, progressMap);
@@ -630,18 +633,16 @@ export function RoomPracticeConsole({
       )}
       {shouldTrackMemberTurn && currentLine && onHostForceSkipLine && (
         <div
-          className={`rounded-xl border p-3 space-y-2 transition-colors ${
-            isHostTurnTimedOut
-              ? "bg-rose-500/10 border-rose-500/35"
-              : "bg-slate-50 dark:bg-slate-800/45 border-slate-200 dark:border-slate-700"
-          }`}
+          className={`rounded-xl border p-3 space-y-2 transition-colors ${isHostTurnTimedOut
+            ? "bg-rose-500/10 border-rose-500/35"
+            : "bg-slate-50 dark:bg-slate-800/45 border-slate-200 dark:border-slate-700"
+            }`}
         >
           <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
             <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
               <Clock
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  isHostTurnTimedOut ? "text-rose-500 animate-pulse" : "text-[#5B8267]"
-                }`}
+                className={`w-3.5 h-3.5 shrink-0 ${isHostTurnTimedOut ? "text-rose-500 animate-pulse" : "text-[#5B8267]"
+                  }`}
               />
               <span>Theo dõi lượt (Chủ phòng):</span>
               <span className="font-mono tabular-nums text-slate-900 dark:text-white">
@@ -663,11 +664,10 @@ export function RoomPracticeConsole({
           {ownerSkipStats && ownerSkipStats.totalLines > 0 && ownerSkipStats.skippedLines > 0 && (
             <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] pt-0.5">
               <span
-                className={`font-semibold ${
-                  ownerSkipStats.isOverSkipLimit
-                    ? "text-rose-600 dark:text-rose-400"
-                    : "text-amber-700 dark:text-amber-300"
-                }`}
+                className={`font-semibold ${ownerSkipStats.isOverSkipLimit
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-amber-700 dark:text-amber-300"
+                  }`}
               >
                 Đã bỏ qua: {ownerSkipStats.skippedLines}/{ownerSkipStats.totalLines} câu ({ownerSkipStats.skipPercent}%
                 {ownerSkipStats.isOverSkipLimit ? " · đạt ngưỡng ≥ 50%" : ""})
@@ -692,9 +692,8 @@ export function RoomPracticeConsole({
 
           <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
             <div
-              className={`h-full transition-[width] duration-200 ${
-                isHostTurnTimedOut ? "bg-rose-500" : "bg-[#5B8267]"
-              }`}
+              className={`h-full transition-[width] duration-200 ${isHostTurnTimedOut ? "bg-rose-500" : "bg-[#5B8267]"
+                }`}
               style={{ width: `${turnProgressPct}%` }}
             />
           </div>
@@ -704,11 +703,10 @@ export function RoomPracticeConsole({
               type="button"
               disabled={!isHostTurnTimedOut || isHostSkipping}
               onClick={() => setConfirmAction("hostSkip")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                isHostTurnTimedOut
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${isHostTurnTimedOut
                   ? "bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer"
                   : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-300/60 dark:border-slate-700 cursor-not-allowed"
-              }`}
+                }`}
               title={
                 isHostTurnTimedOut
                   ? "Thành viên đã quá thời hạn hoàn thành câu thoại. Bấm để đánh dấu Bỏ qua (isSkipped)."
@@ -934,7 +932,7 @@ export function RoomPracticeConsole({
                 <span>Nghe câu mẫu</span>
               </button>
             )}
-            {isPlayingAudio && (
+            {isPlayingAudio && !isPlayingMemberRecording && recState !== "recording" && (
               <button
                 type="button"
                 onClick={onStopPlayback}
