@@ -101,27 +101,6 @@ export function LobbyHeader({
         <span className="font-semibold text-slate-800 dark:text-slate-200 shrink-0">
           Luyện tập Shadowing
         </span>
-
-        <span
-          className={cn(
-            "text-[11px] font-semibold px-2 py-0.5 rounded-full border flex items-center gap-1 shrink-0 ml-1",
-            activeFilter === "public"
-              ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50"
-              : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25"
-          )}
-        >
-          {activeFilter === "public" ? (
-            <>
-              <Users className="w-3 h-3 text-[#5B8267] dark:text-[#a3c4ad]" />
-              <span>Phòng công khai</span>
-            </>
-          ) : (
-            <>
-              <FolderHeart className="w-3 h-3" />
-              <span>Phòng của tôi</span>
-            </>
-          )}
-        </span>
       </nav>
 
       {/* Right: Filter (Public/Mine), Create Room, Invitation Notification Bell */}

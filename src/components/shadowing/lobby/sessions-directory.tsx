@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Users,
   FolderHeart,
@@ -16,6 +16,8 @@ import {
   Lock,
   Pencil,
   Award,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { ShadowingSessionDto } from "@/types/shadowing-session";
 import {
@@ -85,6 +87,8 @@ const getStatusSortPriority = (status?: string | null): number => {
   return 3;
 };
 
+const SESSIONS_PER_PAGE = 10;
+
 export function SessionsDirectory({
   mode,
   sessions,
@@ -101,6 +105,11 @@ export function SessionsDirectory({
 }: SessionsDirectoryProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilterOption>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [mode, visibilityFilter, statusFilter, searchTerm]);
 
   const filteredSessions = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -141,6 +150,32 @@ export function SessionsDirectory({
         return timeB - timeA;
       });
   }, [sessions, visibilityFilter, statusFilter, searchTerm]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredSessions.length / SESSIONS_PER_PAGE)
+  );
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * SESSIONS_PER_PAGE;
+  const paginatedSessions = useMemo(
+    () =>
+      filteredSessions.slice(startIndex, startIndex + SESSIONS_PER_PAGE),
+    [filteredSessions, startIndex]
+  );
+
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages: (number | "ellipsis-left" | "ellipsis-right")[] = [1];
+    const left = Math.max(2, safeCurrentPage - 1);
+    const right = Math.min(totalPages - 1, safeCurrentPage + 1);
+    if (left > 2) pages.push("ellipsis-left");
+    for (let p = left; p <= right; p += 1) pages.push(p);
+    if (right < totalPages - 1) pages.push("ellipsis-right");
+    pages.push(totalPages);
+    return pages;
+  }, [totalPages, safeCurrentPage]);
 
   const isPublic = mode === "public";
 
@@ -293,7 +328,7 @@ export function SessionsDirectory({
             </p>
           </div>
         ) : (
-          filteredSessions.map((session) => {
+          paginatedSessions.map((session) => {
             const isHost = isSameId(session.host?.id, currentUserId);
             const isMember =
               isHost ||
@@ -566,6 +601,71 @@ export function SessionsDirectory({
           })
         )}
       </div>
+
+      {/* Pagination Bar (10 phòng / trang) */}
+      {!isLoading && filteredSessions.length > 0 && totalPages > 1 && (
+        <div className="px-5 py-3.5 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            Hiển thị{" "}
+            <strong className="text-slate-800 dark:text-slate-200">
+              {startIndex + 1} -{" "}
+              {Math.min(startIndex + SESSIONS_PER_PAGE, filteredSessions.length)}
+            </strong>{" "}
+            /{" "}
+            <strong className="text-slate-800 dark:text-slate-200">
+              {filteredSessions.length}
+            </strong>{" "}
+            phòng (Trang {safeCurrentPage}/{totalPages})
+          </span>
+
+          <div className="flex items-center gap-1.5 flex-wrap justify-center">
+            <button
+              type="button"
+              disabled={safeCurrentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              aria-label="Trang trước"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Trước</span>
+            </button>
+
+            {pageNumbers.map((item) =>
+              typeof item === "number" ? (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setCurrentPage(item)}
+                  aria-current={item === safeCurrentPage ? "page" : undefined}
+                  className={cn(
+                    "min-w-[32px] h-8 px-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer",
+                    item === safeCurrentPage
+                      ? "bg-[#5B8267] text-white border-[#5B8267] shadow-2xs"
+                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  )}
+                >
+                  {item}
+                </button>
+              ) : (
+                <span key={item} className="px-1 text-slate-400 select-none">
+                  ...
+                </span>
+              )
+            )}
+
+            <button
+              type="button"
+              disabled={safeCurrentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              aria-label="Trang sau"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <span>Sau</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

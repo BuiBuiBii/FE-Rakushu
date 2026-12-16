@@ -99,11 +99,30 @@ export default function ShadowingLobbyPage() {
   const fetchPublicSessions = useCallback(async () => {
     try {
       setIsLoadingPublic(true);
-      const res = await shadowingSessionApi.getAllShadowingSessions({
+      const firstPage = await shadowingSessionApi.getAllShadowingSessions({
         visibility: "Public",
+        pageNumber: 1,
         pageSize: 50,
       });
-      setPublicSessions(res.items || []);
+      const collected = [...(firstPage.items || [])];
+      const maxPages = Math.min(firstPage.totalPages || 1, 10);
+      if (maxPages > 1) {
+        const extraPages = await Promise.all(
+          Array.from({ length: maxPages - 1 }, (_, i) =>
+            shadowingSessionApi
+              .getAllShadowingSessions({
+                visibility: "Public",
+                pageNumber: i + 2,
+                pageSize: 50,
+              })
+              .catch(() => null)
+          )
+        );
+        extraPages.forEach((p) => {
+          if (p?.items?.length) collected.push(...p.items);
+        });
+      }
+      setPublicSessions(collected);
     } catch {
       setPublicSessions([]);
     } finally {
@@ -114,10 +133,28 @@ export default function ShadowingLobbyPage() {
   const fetchMySessions = useCallback(async () => {
     try {
       setIsLoadingMine(true);
-      const res = await shadowingSessionApi.getMyShadowingSessions({
+      const firstPage = await shadowingSessionApi.getMyShadowingSessions({
+        pageNumber: 1,
         pageSize: 50,
       });
-      setMySessions(res.items || []);
+      const collected = [...(firstPage.items || [])];
+      const maxPages = Math.min(firstPage.totalPages || 1, 10);
+      if (maxPages > 1) {
+        const extraPages = await Promise.all(
+          Array.from({ length: maxPages - 1 }, (_, i) =>
+            shadowingSessionApi
+              .getMyShadowingSessions({
+                pageNumber: i + 2,
+                pageSize: 50,
+              })
+              .catch(() => null)
+          )
+        );
+        extraPages.forEach((p) => {
+          if (p?.items?.length) collected.push(...p.items);
+        });
+      }
+      setMySessions(collected);
     } catch {
       setMySessions([]);
     } finally {
