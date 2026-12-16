@@ -50,10 +50,18 @@ import {
 import {
   batchGetVideoThumbnails,
   formatVideoLessonTitle,
-  preloadLessonThumbnails,
 } from "@/services/video-thumbnail-service";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordBentoGrid } from "@/components/srs/selection/srs-word-bento-grid";
+import { SrsVocabularyFilterBar } from "@/components/srs/selection/srs-vocabulary-filter-bar";
+import {
+  CollectionOptionInput,
+  buildCollectionFacets,
+  buildJlptFacets,
+  buildKnowledgeTypeFacets,
+  filterSavedSrsWords,
+} from "@/lib/srs-vocabulary-filter";
+import { knowledgeCollectionApi } from "@/api/knowledge-collection.api";
 import { SrsReviewHeatmapCard } from "@/components/analytics/srs-review-heatmap-card";
 import { SrsTopDueWordsCard } from "@/components/analytics/srs-top-due-words-card";
 import {
@@ -63,6 +71,7 @@ import {
   MiniBarItem,
 } from "@/components/srs/srs-kpi-mini-charts";
 import { SrsSpotlightFlipCard } from "@/components/srs/srs-spotlight-flip-card";
+import { SrsSubNav } from "@/components/srs/srs-sub-nav";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
 import { SrsDashboardMetricsDto, SrsItemDto } from "@/types/srs-api";
@@ -258,6 +267,31 @@ export default function SrsUnifiedHubPage() {
   const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
   const isDueOnlyTab = activeFilter === "due";
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string>("ALL");
+  const [selectedKnowledgeType, setSelectedKnowledgeType] = useState<string>("ALL");
+  const [selectedJlptLevel, setSelectedJlptLevel] = useState<string>("ALL");
+  const [collections, setCollections] = useState<CollectionOptionInput[]>([]);
+  const spotlightEnrichedIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    let active = true;
+    knowledgeCollectionApi
+      .getKnowledgeCollections({ pageNumber: 1, pageSize: 100 })
+      .then((res) => {
+        if (!active || !res?.items) return;
+        setCollections(
+          res.items.map((item) => ({
+            id: item.id,
+            code: item.code,
+            name: item.name,
+          }))
+        );
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
   const [spotlightIndex, setSpotlightIndex] = useState<number>(() => getCachedSpotlightIndex());
   const [spotlightDirection, setSpotlightDirection] = useState<1 | -1>(1);
   const [isSpotlightFlipped, setIsSpotlightFlipped] = useState<boolean>(false);
@@ -956,8 +990,8 @@ export default function SrsUnifiedHubPage() {
       if (!initialWords || initialWords.length === 0) return;
 
       try {
-        // 1. Tải trước Presigned URLs của 15 video bài học chuẩn (hoàn tất trong ~70ms)
-        const lessonThumbMap = await preloadLessonThumbnails();
+        // Không gọi preload 15 video bài học cố định để tránh N+1 request trên Spotlight đầu tiên
+        const lessonThumbMap: Record<string, string> = {};
 
         // Cập nhật ngay thumbnail cho những từ đã có videoId hợp lệ từ mapping hoặc clips
         setWords((prevWords) =>
@@ -1115,7 +1149,7 @@ export default function SrsUnifiedHubPage() {
       const [items, metrics, dueItems] = await Promise.all([
         srsApi.getSavedItems({
           isActive: true,
-          pageSize: 200,
+          pageSize: 500,
         }),
         srsApi.getScheduleMetrics().catch((err) => {
           console.warn("Could not load SRS schedule metrics from server:", err);
@@ -1123,7 +1157,7 @@ export default function SrsUnifiedHubPage() {
         }),
         srsApi.getSavedItems({
           filter: "due",
-          pageSize: 200,
+          pageSize: 500,
         }).catch((err) => {
           console.warn("Could not load due items from server:", err);
           return [];
@@ -1203,8 +1237,7 @@ export default function SrsUnifiedHubPage() {
 
       setWords(mappedWords);
 
-      // Làm giàu thông tin video và thumbnail thực tế từ Backend S3 cho danh sách từ
-      enrichSavedWordsWithVideoContext(mappedWords);
+      // Chỉ tải thumbnail/video ngữ cảnh khi hiển thị Spotlight hoặc bấm "Xem clip", tránh tải N+1 trên danh sách từ vựng
 
       // Không tự động chọn sẵn từ vựng nào khi mới mở trang, để người học tự do lựa chọn
     } catch (err: any) {
@@ -1392,6 +1425,30 @@ export default function SrsUnifiedHubPage() {
     }
   }, [spotlightWords.length, spotlightIndex]);
 
+  useEffect(() => {
+    if (spotlightWords.length === 0) return;
+    const safeIdx =
+      ((spotlightIndex % spotlightWords.length) + spotlightWords.length) %
+      spotlightWords.length;
+    const activeSpotlight = spotlightWords[safeIdx];
+    if (!activeSpotlight) return;
+
+    const needsEnrich =
+      !activeSpotlight.videoThumbnail ||
+      !activeSpotlight.videoClips ||
+      activeSpotlight.videoClips.length === 0 ||
+      activeSpotlight.videoId === "default-video";
+
+    if (
+      needsEnrich &&
+      !itemDetailCacheRef.current.has(activeSpotlight.id) &&
+      !spotlightEnrichedIdsRef.current.has(activeSpotlight.id)
+    ) {
+      spotlightEnrichedIdsRef.current.add(activeSpotlight.id);
+      void enrichSavedWordsWithVideoContext([activeSpotlight]);
+    }
+  }, [spotlightWords, spotlightIndex, enrichSavedWordsWithVideoContext]);
+
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
     const total = activeWords.length;
@@ -1563,6 +1620,61 @@ export default function SrsUnifiedHubPage() {
     effectiveMasteredCount,
   ]);
 
+  const collectionFacets = useMemo(
+    () => buildCollectionFacets(activeWords, collections),
+    [activeWords, collections]
+  );
+  const knowledgeTypeFacets = useMemo(
+    () => buildKnowledgeTypeFacets(activeWords),
+    [activeWords]
+  );
+  const jlptFacets = useMemo(
+    () => buildJlptFacets(activeWords),
+    [activeWords]
+  );
+  const hasAnyFacetFilter =
+    selectedCollectionId !== "ALL" ||
+    selectedKnowledgeType !== "ALL" ||
+    selectedJlptLevel !== "ALL";
+  const hasAnyActiveFilter =
+    activeFilter !== "all" || hasAnyFacetFilter || Boolean(searchQuery.trim());
+
+  const handleResetVocabFilters = useCallback(() => {
+    setSelectedCollectionId("ALL");
+    setSelectedKnowledgeType("ALL");
+    setSelectedJlptLevel("ALL");
+  }, []);
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (
+      selectedCollectionId !== "ALL" &&
+      !collectionFacets.some((f) => f.value === selectedCollectionId)
+    ) {
+      setSelectedCollectionId("ALL");
+    }
+    if (
+      selectedKnowledgeType !== "ALL" &&
+      !knowledgeTypeFacets.some((f) => f.value === selectedKnowledgeType)
+    ) {
+      setSelectedKnowledgeType("ALL");
+    }
+    if (
+      selectedJlptLevel !== "ALL" &&
+      !jlptFacets.some((f) => f.value === selectedJlptLevel)
+    ) {
+      setSelectedJlptLevel("ALL");
+    }
+  }, [
+    isLoading,
+    selectedCollectionId,
+    selectedKnowledgeType,
+    selectedJlptLevel,
+    collectionFacets,
+    knowledgeTypeFacets,
+    jlptFacets,
+  ]);
+
   // Filter words by activeFilter & search query & sort by sortBy / sortOrder
   const filteredWords = useMemo(() => {
     let list = activeWords;
@@ -1581,6 +1693,15 @@ export default function SrsUnifiedHubPage() {
       list = list.filter(
         (w) => typeof w.sm2State?.intervalDays === "number" && w.sm2State.intervalDays >= 21
       );
+    }
+
+    // Bước 1.5: Lọc theo Collection, Loại đơn vị kiến thức, Cấp độ JLPT
+    if (hasAnyFacetFilter) {
+      list = filterSavedSrsWords(list, {
+        collectionId: selectedCollectionId,
+        knowledgeType: selectedKnowledgeType,
+        jlptLevel: selectedJlptLevel,
+      });
     }
 
     // Bước 2: Lọc theo từ khóa tìm kiếm (searchQuery)
@@ -1647,7 +1768,17 @@ export default function SrsUnifiedHubPage() {
       // desc: mới lưu nhất lên đầu; asc: cũ nhất lên đầu
       return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
     });
-  }, [activeWords, searchQuery, activeFilter, sortBy, sortOrder]);
+  }, [
+    activeWords,
+    searchQuery,
+    activeFilter,
+    hasAnyFacetFilter,
+    selectedCollectionId,
+    selectedKnowledgeType,
+    selectedJlptLevel,
+    sortBy,
+    sortOrder,
+  ]);
 
   // Toggle single selection
   const handleToggleSelect = useCallback(
@@ -1946,6 +2077,8 @@ export default function SrsUnifiedHubPage() {
           Ôn tập
         </span>
       </nav>
+
+      <SrsSubNav />
 
       {/* ── Khu vực Phía Trên: Tỉ lệ 5/12 Trái (Trọng tâm ôn tập) | 7/12 Phải (Tổng quan chỉ số) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-4">
@@ -2437,7 +2570,7 @@ export default function SrsUnifiedHubPage() {
                   Danh mục từ vựng trong sổ tay ôn tập
                 </h3>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-                  {activeFilter !== "all" ? `${filteredWords.length}/${stats.total} từ vựng` : `${stats.total} từ vựng`}
+                  {hasAnyActiveFilter ? `${filteredWords.length}/${stats.total} từ vựng` : `${stats.total} từ vựng`}
                 </span>
               </div>
             </div>
@@ -2647,14 +2780,14 @@ export default function SrsUnifiedHubPage() {
                 onClick={handleSelectFiltered}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0 whitespace-nowrap"
                 title={
-                  activeFilter !== "all" || searchQuery.trim()
+                  hasAnyActiveFilter
                     ? "Chọn tất cả các từ đang hiển thị trên bảng theo bộ lọc hiện tại"
                     : "Chọn tất cả từ vựng trong sổ tay"
                 }
               >
                 <Check className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>
-                  {activeFilter !== "all" || searchQuery.trim()
+                  {hasAnyActiveFilter
                     ? `Chọn đang lọc (${filteredWords.filter((w) => !isSrsWordUnavailable(w)).length})`
                     : `Chọn tất cả (${filteredWords.filter((w) => !isSrsWordUnavailable(w)).length})`}
                 </span>
@@ -2704,7 +2837,24 @@ export default function SrsUnifiedHubPage() {
         </div>
 
         {/* Permanent Word List Content Area (Luôn mở cố định) */}
-        <div className="p-4 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
+        <div className="p-4 sm:p-6 space-y-4 flex-1 flex flex-col">
+          {!isLoading && activeWords.length > 0 && (
+            <SrsVocabularyFilterBar
+              collectionFacets={collectionFacets}
+              knowledgeTypeFacets={knowledgeTypeFacets}
+              jlptFacets={jlptFacets}
+              selectedCollectionId={selectedCollectionId}
+              selectedKnowledgeType={selectedKnowledgeType}
+              selectedJlptLevel={selectedJlptLevel}
+              onChangeCollectionId={setSelectedCollectionId}
+              onChangeKnowledgeType={setSelectedKnowledgeType}
+              onChangeJlptLevel={setSelectedJlptLevel}
+              onResetFilters={handleResetVocabFilters}
+              totalCount={activeWords.length}
+              filteredCount={filteredWords.length}
+            />
+          )}
+
           {/* Word Rows List */}
           {isLoading ? (
                 <div className="space-y-3 py-4">
@@ -2795,14 +2945,18 @@ export default function SrsUnifiedHubPage() {
                       ? "Hãy thử xóa từ khóa tìm kiếm hoặc điều chỉnh bộ lọc."
                       : "Hãy thử đổi bộ lọc hoặc lưu thêm từ mới từ video bài học."}
                   </p>
-                  {searchQuery && (
+                  {hasAnyActiveFilter && (
                     <button
                       type="button"
-                      onClick={() => setSearchQuery("")}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-colors cursor-pointer mt-2"
+                      onClick={() => {
+                        setActiveFilter("all");
+                        handleResetVocabFilters();
+                        setSearchQuery("");
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer mt-2"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Xóa bộ lọc tìm kiếm</span>
+                      <span>Xóa tất cả bộ lọc</span>
                     </button>
                   )}
                 </div>
@@ -2821,6 +2975,7 @@ export default function SrsUnifiedHubPage() {
                   isDueOnlyTab={activeFilter === "due"}
                   pageSize={bentoPageSize}
                   onPageSizeChange={handleBentoPageSizeChange}
+                  filterKey={`${activeFilter}|${selectedCollectionId}|${selectedKnowledgeType}|${selectedJlptLevel}|${searchQuery.trim()}|${sortBy}|${sortOrder}`}
                 />
               )}
         </div>

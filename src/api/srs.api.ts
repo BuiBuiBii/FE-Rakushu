@@ -314,6 +314,9 @@ function normalizeSrsItem(raw: any): SrsItemDto {
       raw.levelCode ??
       null,
     knowledgeType: raw.knowledgeType ?? raw.type ?? null,
+    knowledgeCollectionId: raw.knowledgeCollectionId ?? null,
+    knowledgeCollectionCode: raw.knowledgeCollectionCode ?? null,
+    knowledgeCollectionName: raw.knowledgeCollectionName ?? null,
     status:
       raw.status ??
       ((typeof raw.intervalDays === "number" ? raw.intervalDays : 0) >= 21
@@ -692,6 +695,7 @@ export const srsApi = {
     const effectiveLevel = params?.jlptLevel ?? params?.level;
     if (effectiveLevel && effectiveLevel !== "ALL") queryParams.level = effectiveLevel;
     if (params?.knowledgeType && params.knowledgeType !== "ALL") queryParams.knowledgeType = params.knowledgeType;
+    if (params?.collectionId && params.collectionId !== "ALL") queryParams.collectionId = params.collectionId;
     if (params?.status && params.status !== "ALL") queryParams.status = params.status;
     if (params?.search && params.search.trim() !== "") queryParams.search = params.search.trim();
     if (params?.dueDate && params.dueDate.trim() !== "") queryParams.dueDate = params.dueDate.trim();

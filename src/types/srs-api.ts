@@ -111,6 +111,7 @@ export interface GetSavedItemsParams {
   jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
   /** Lọc theo loại kiến thức: 'Word' | 'Collocation' | 'Grammar' | 'Terminology' | 'ProperNoun' */
   knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string;
+  collectionId?: string;
   /** Lọc theo trạng thái: 'Mastered' (Thành thạo) | 'Saved' (Đã lưu) */
   status?: "Mastered" | "Saved" | string;
   /** Từ khóa tìm kiếm (Kanji, Hiragana, Tiếng Việt) */
@@ -161,6 +162,9 @@ export interface SavedItemSummaryDto {
   jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string | null;
   /** Loại kiến thức từ knowledge.knowledge_units: Word | Collocation | Grammar | Terminology | ProperNoun */
   knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string | null;
+  knowledgeCollectionId?: string | null;
+  knowledgeCollectionCode?: string | null;
+  knowledgeCollectionName?: string | null;
   /** Trạng thái tính toán SM-2 theo độ phủ: Mastered (Thành thạo >= 21 ngày) | Saved (Đã lưu < 21 ngày) */
   status?: "Mastered" | "Saved" | string | null;
   /** Số lần quên / trả lời sai (Lapses) */
@@ -462,6 +466,9 @@ export interface SrsItemDto {
 
   /** Phân loại kiến thức (Word, Collocation, Grammar, Terminology, ProperNoun) */
   knowledgeType?: "Word" | "Collocation" | "Grammar" | "Terminology" | "ProperNoun" | string;
+  knowledgeCollectionId?: string | null;
+  knowledgeCollectionCode?: string | null;
+  knowledgeCollectionName?: string | null;
 
   /** Trạng thái tính toán SM-2: Mastered, Learning, Due, Leech, New */
   status?: "Mastered" | "Learning" | "Due" | "Leech" | "New" | string;
