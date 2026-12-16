@@ -64,7 +64,7 @@ export function ShadowingKpiStrip({
     };
   };
 
-  const hasScore = data.scoreTrend.length > 0 && Number.isFinite(data.averageOverallScore);
+  const hasScore = data.completedAttempts > 0 && Number.isFinite(data.averageOverallScore);
   const gradeBadge = hasScore ? getGradeBadge(data.averageOverallScore) : {
     label: "Chưa có lượt được chấm",
     className: "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400",
@@ -128,7 +128,7 @@ export function ShadowingKpiStrip({
           </div>
 
           <div className="mt-1 h-5 flex items-center text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            <span>{data.scoreTrend.length} lượt được chấm điểm</span>
+            <span>{data.completedAttempts} lượt được chấm điểm</span>
           </div>
         </div>
 
