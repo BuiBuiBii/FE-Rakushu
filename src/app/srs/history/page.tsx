@@ -2,6 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { SrsSubNav } from "@/components/srs/srs-sub-nav";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
@@ -11,7 +12,6 @@ import {
   Calendar,
   Check,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -2076,6 +2076,8 @@ function SrsHistoryPageContent() {
         </button>
       </div>
 
+      <SrsSubNav className="shrink-0" />
+
       {/* ── TẦNG 2: TỔNG QUAN GỌN (TRÁI) + BIỂU ĐỒ PHÂN BỔ KẾT QUẢ (PHẢI - GIỮ NGUYÊN) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch shrink-0">
         {/* Cột trái: Chuyển tab Quiz/Flashcard + 3 chỉ số nhanh ít chữ */}
@@ -2268,14 +2270,14 @@ function SrsHistoryPageContent() {
             >
               Hiển thị
             </label>
-            <div className="relative">
+            <div>
               <select
                 id="srs-history-page-size"
                 aria-label="Số phiên hiển thị mỗi trang"
                 value={pageSize}
                 onChange={(e) => handlePageSizeChange(Number(e.target.value))}
                 disabled={isLoading}
-                className="appearance-none cursor-pointer pl-2.5 pr-7 py-1 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] disabled:opacity-50 transition-colors"
+                className="cursor-pointer px-2.5 py-1.5 rounded-xl text-xs font-bold leading-normal border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] disabled:opacity-50 transition-colors"
               >
                 {PAGE_SIZE_OPTIONS.map((size) => (
                   <option key={size} value={size}>
@@ -2283,7 +2285,6 @@ function SrsHistoryPageContent() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
             </div>
           </div>
         </div>
