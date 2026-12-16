@@ -46,13 +46,14 @@ interface RoomVideoSyncProps {
   autoSeek?: boolean;
   onAutoSeekChange?: (val: boolean) => void;
   onTimeUpdate?: (currentTime: number) => void;
+  onPlaybackStopped?: () => void;
 }
 
 const SPEEDS = ["0.75x", "1.0x", "1.25x", "1.5x", "2.0x"];
 
 export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
   function RoomVideoSync(
-    { video, materialRange, onTimeUpdate },
+    { video, materialRange, onTimeUpdate, onPlaybackStopped },
     ref
   ) {
     const containerRef = useRef<HTMLDivElement | null>(null);
@@ -163,6 +164,7 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
         clearSegmentWatcher(true);
       } else if (materialRange && t >= materialRange.end && !el.paused && stopAtTimeRef.current === null) {
         el.pause();
+        onPlaybackStopped?.();
       }
 
       if (onTimeUpdate) {
@@ -398,8 +400,16 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
                 preload="metadata"
                 onClick={togglePlay}
                 onPlay={() => setIsPlaying(true)}
-                onPause={() => setIsPlaying(false)}
-                onEnded={() => setIsPlaying(false)}
+                onPause={() => {
+                  setIsPlaying(false);
+                  if (stopAtTimeRef.current === null) {
+                    onPlaybackStopped?.();
+                  }
+                }}
+                onEnded={() => {
+                  setIsPlaying(false);
+                  onPlaybackStopped?.();
+                }}
                 onLoadedMetadata={handleLoadedMetadata}
                 onTimeUpdate={handleTimeUpdate}
                 className="w-full h-full object-contain bg-black cursor-pointer select-none"
