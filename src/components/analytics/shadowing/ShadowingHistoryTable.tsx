@@ -136,9 +136,12 @@ export function ShadowingHistoryTable({ history }: ShadowingHistoryTableProps) {
     setCurrentPage(1);
   };
 
-  // Level 3 Navigation -> chuyển sang trang session Shadowing chính
-  const handleNavigateToAttempt = (sessionId: string, _attemptId: string) => {
-    router.push(`/shadowing/${sessionId}`);
+  // Mở đúng phiên và lượt luyện đã chọn trong phòng Shadowing.
+  const handleNavigateToAttempt = (sessionId: string, attemptId: string) => {
+    if (!sessionId || !attemptId) return;
+    router.push(
+      `/shadowing/${encodeURIComponent(sessionId)}?attemptId=${encodeURIComponent(attemptId)}`
+    );
   };
 
   return (
