@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, UserCheck, Shield, BookOpen, Clock, MoreVertical, Edit2 } from "lucide-react";
 import { AdminUserAccount, AccountFilterState, AccountStatus, UserRole } from "@/types/admin";
 import { AccountStatusBadge } from "./account-status-badge";
+import { isUsableAvatarUrl } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 
 interface AccountStatusTableProps {
@@ -23,6 +24,7 @@ export function AccountStatusTable({
   onSelectUserForStatusChange,
 }: AccountStatusTableProps) {
   const router = useRouter();
+  const [failedAvatarIds, setFailedAvatarIds] = useState<Set<string>>(() => new Set());
 
   // Filter accounts
   const filteredAccounts = accounts.filter((acc) => {
@@ -205,9 +207,26 @@ export function AccountStatusTable({
                     {/* User info */}
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold flex items-center justify-center text-sm uppercase shrink-0 group-hover:scale-105 group-hover:bg-[#5B8267]/15 dark:group-hover:bg-[#5B8267]/25 group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-all">
-                          {acc.name.charAt(0)}
-                        </div>
+                        {!failedAvatarIds.has(acc.id) && isUsableAvatarUrl(acc.avatarUrl, false) ? (
+                          <div className="w-9 h-9 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 border border-slate-200/80 dark:border-slate-700 shrink-0 group-hover:scale-105 transition-all">
+                            <img
+                              src={acc.avatarUrl!.trim()}
+                              alt={acc.name}
+                              className="w-full h-full object-cover"
+                              onError={() =>
+                                setFailedAvatarIds((prev) => {
+                                  const next = new Set(prev);
+                                  next.add(acc.id);
+                                  return next;
+                                })
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold flex items-center justify-center text-sm uppercase shrink-0 group-hover:scale-105 group-hover:bg-[#5B8267]/15 dark:group-hover:bg-[#5B8267]/25 group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-all">
+                            {acc.name.charAt(0)}
+                          </div>
+                        )}
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-900 dark:text-white truncate group-hover:text-[#5B8267] dark:group-hover:text-[#b5dec0] transition-colors">
                             {acc.name}

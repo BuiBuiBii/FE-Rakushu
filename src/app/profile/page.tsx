@@ -312,7 +312,6 @@ export default function ProfilePage() {
     let avatarKeyToSave: string;
 
     if (avatarFile) {
-      triggerToast("⏳ Đang tải ảnh lên Amazon S3 qua Presigned URL...");
       const { key } = await storageApi.uploadFile(avatarFile);
       avatarKeyToSave = key;
       savedAvatarKeyRef.current = key;
@@ -468,8 +467,6 @@ export default function ProfilePage() {
       ...prev,
       avatar: previewUrl,
     }));
-
-    triggerToast("Đã chọn ảnh đại diện. Nhấn 'Lưu thay đổi' để hoàn tất cập nhật!");
   };
 
   // Xử lý lưu từ Modal Chỉnh sửa hồ sơ (EditProfileModal)
