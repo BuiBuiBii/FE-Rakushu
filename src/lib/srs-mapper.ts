@@ -238,6 +238,11 @@ export function mapSrsCardToSavedWord(
       typeof (card as any).recentEncounterCount === "number"
         ? (card as any).recentEncounterCount
         : 0,
+    jlptLevel: card.jlptLevel ?? null,
+    knowledgeType: card.knowledgeType ?? null,
+    knowledgeCollectionId: (card as any).knowledgeCollectionId ?? null,
+    knowledgeCollectionCode: (card as any).knowledgeCollectionCode ?? null,
+    knowledgeCollectionName: (card as any).knowledgeCollectionName ?? null,
     isRevoked: Boolean((card as any).isRevoked),
     isKnowledgeUnitActive:
       typeof (card as any).isKnowledgeUnitActive === "boolean"

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
@@ -34,12 +34,33 @@ import {
   Save,
   X,
   Loader2,
+  Video,
+  Play,
+  Square,
 } from "lucide-react";
 import {
+  shadowingApi,
   shadowingSessionApi,
   shadowingMemberApi,
   shadowingAttemptApi,
+  videoApi,
 } from "@/api";
+import { ShadowingRoleLineDto, ShadowingMaterialDto } from "@/types/shadowing";
+import { VideoDetailDto } from "@/types/video";
+import { RoomVideoRef } from "@/components/shadowing/room/room-video-sync";
+import {
+  CuratorAttemptVideoPanel,
+  CuratorVideoPlaybackMode,
+} from "@/components/shadowing/curator/curator-attempt-video-panel";
+import {
+  CuratorPlaybackStep,
+  buildAttemptPlaybackSteps,
+  buildRoleLineMap,
+  computeMaterialRange,
+  formatPlaybackSeconds,
+  parseShadowingSeconds,
+  resolvePlaybackMediaUrl,
+} from "@/lib/curator-shadowing-playback";
 import {
   ShadowingSessionDto,
   ShadowingSessionMemberDto,
@@ -232,6 +253,20 @@ export default function CuratorShadowingDetailPage() {
   const [reevalError, setReevalError] = useState<string | null>(null);
   const [justReevaluated, setJustReevaluated] = useState(false);
 
+  // Video comparison & synced learner audio state
+  const [videoDetail, setVideoDetail] = useState<VideoDetailDto | null>(null);
+  const [roleLines, setRoleLines] = useState<ShadowingRoleLineDto[]>([]);
+  const [isLoadingMedia, setIsLoadingMedia] = useState(false);
+  const [playbackMode, setPlaybackMode] =
+    useState<CuratorVideoPlaybackMode>("idle");
+  const playbackModeRef = useRef<CuratorVideoPlaybackMode>("idle");
+  const [activeStepId, setActiveStepId] = useState<string | null>(null);
+  const [activeCaption, setActiveCaption] = useState("");
+  const videoRef = useRef<RoomVideoRef>(null);
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const playbackTokenRef = useRef<number>(0);
+  const cancelActiveStepRef = useRef<(() => void) | null>(null);
+
   const fetchSessionAndAttempts = useCallback(
     async (silent = false) => {
       if (!sessionId) return;
@@ -336,12 +371,117 @@ export default function CuratorShadowingDetailPage() {
     fetchSessionAndAttempts(false);
   }, [fetchSessionAndAttempts]);
 
+  const stopSyncedPlayback = useCallback(() => {
+    playbackTokenRef.current += 1;
+    if (cancelActiveStepRef.current) {
+      const cancel = cancelActiveStepRef.current;
+      cancelActiveStepRef.current = null;
+      cancel();
+    }
+    if (activeAudioRef.current) {
+      const audio = activeAudioRef.current;
+      activeAudioRef.current = null;
+      try {
+        audio.onplay = null;
+        audio.onended = null;
+        audio.onpause = null;
+        audio.onerror = null;
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      } catch {}
+    }
+    videoRef.current?.pause();
+    videoRef.current?.setMuted(false);
+    setPlaybackMode("idle");
+    setActiveStepId(null);
+    setActiveCaption("");
+  }, []);
+
   useEffect(() => {
+    stopSyncedPlayback();
     setExpandedAssessmentDetailIds({});
     setSelectedAssessmentId(null);
     setIsReevaluating(false);
     setReevalError(null);
-  }, [selectedAttemptId]);
+  }, [selectedAttemptId, stopSyncedPlayback]);
+
+  useEffect(() => {
+    playbackModeRef.current = playbackMode;
+  }, [playbackMode]);
+
+  useEffect(() => {
+    stopSyncedPlayback();
+  }, [activeTab, skippedFilter, detailPage, stopSyncedPlayback]);
+
+  useEffect(() => {
+    return () => {
+      stopSyncedPlayback();
+    };
+  }, [stopSyncedPlayback]);
+
+  useEffect(() => {
+    const videoId = session?.material?.video?.id;
+    const materialId = session?.material?.id;
+    if (!sessionId || !videoId) {
+      setVideoDetail(null);
+      setRoleLines([]);
+      return;
+    }
+
+    let isCancelled = false;
+    setIsLoadingMedia(true);
+
+    const loadMedia = async () => {
+      try {
+        const videoPromise = videoApi.getVideoById(videoId).catch(() => null);
+        const linesPromise = (async () => {
+          const collected: ShadowingRoleLineDto[] = [];
+          let pageNumber = 1;
+          while (pageNumber <= 50) {
+            let matRes: ShadowingMaterialDto | null = null;
+            try {
+              matRes = await shadowingSessionApi.getShadowingSessionMaterial(
+                sessionId,
+                { linePageNumber: pageNumber, linePageSize: 100 }
+              );
+            } catch {
+              if (materialId) {
+                matRes = await shadowingApi
+                  .getShadowingMaterialById(videoId, materialId, {
+                    linePageNumber: pageNumber,
+                    linePageSize: 100,
+                  })
+                  .catch(() => null);
+              }
+            }
+            if (!matRes) break;
+            if (Array.isArray(matRes.roleLines?.items)) {
+              collected.push(...matRes.roleLines.items);
+            }
+            if (!matRes.roleLines?.hasNextPage) break;
+            pageNumber += 1;
+          }
+          collected.sort((a, b) => a.sortOrder - b.sortOrder);
+          return collected;
+        })();
+
+        const [vid, lines] = await Promise.all([videoPromise, linesPromise]);
+        if (isCancelled) return;
+        setVideoDetail(vid);
+        setRoleLines(lines);
+      } finally {
+        if (!isCancelled) {
+          setIsLoadingMedia(false);
+        }
+      }
+    };
+
+    void loadMedia();
+    return () => {
+      isCancelled = true;
+    };
+  }, [sessionId, session?.material?.id, session?.material?.video?.id]);
 
   const fetchAttemptDetail = useCallback(async () => {
     if (!sessionId || !selectedAttemptId) {
@@ -451,6 +591,196 @@ export default function CuratorShadowingDetailPage() {
       null,
     [attempts, selectedAttemptId, attemptView]
   );
+
+  const roleLineMap = useMemo(() => buildRoleLineMap(roleLines), [roleLines]);
+  const materialRange = useMemo(
+    () => computeMaterialRange(roleLines),
+    [roleLines]
+  );
+  const playbackSteps = useMemo(
+    () =>
+      buildAttemptPlaybackSteps(
+        attemptView?.details?.items || [],
+        roleLineMap
+      ),
+    [attemptView, roleLineMap]
+  );
+
+  const playSyncedLearnerStep = useCallback(
+    (step: CuratorPlaybackStep, token: number): Promise<void> => {
+      return new Promise<void>((resolve) => {
+        if (token !== playbackTokenRef.current || !step.audioUrl) {
+          resolve();
+          return;
+        }
+
+        const audio = new Audio(step.audioUrl);
+        activeAudioRef.current = audio;
+        let finished = false;
+
+        const cleanupAudio = () => {
+          if (activeAudioRef.current === audio) {
+            activeAudioRef.current = null;
+          }
+          try {
+            audio.onplay = null;
+            audio.onended = null;
+            audio.onpause = null;
+            audio.onerror = null;
+            audio.pause();
+            audio.removeAttribute("src");
+            audio.load();
+          } catch {}
+        };
+
+        const done = () => {
+          if (finished) return;
+          finished = true;
+          if (cancelActiveStepRef.current === done) {
+            cancelActiveStepRef.current = null;
+          }
+          cleanupAudio();
+          videoRef.current?.pause();
+          videoRef.current?.setMuted(false);
+          resolve();
+        };
+
+        cancelActiveStepRef.current = done;
+
+        audio.onplay = () => {
+          if (token !== playbackTokenRef.current) {
+            done();
+            return;
+          }
+          videoRef.current?.setMuted(true);
+          videoRef.current?.playUntil(step.start, step.end);
+        };
+        audio.onended = done;
+        audio.onpause = done;
+        audio.onerror = () => {
+          toast.error("Không thể phát bản thu của học viên cho câu này.");
+          done();
+        };
+
+        audio.play().catch(() => {
+          toast.error("Trình duyệt chặn phát audio tự động.");
+          done();
+        });
+      });
+    },
+    []
+  );
+
+  const handleWatchOriginalIndependent = useCallback(async () => {
+    stopSyncedPlayback();
+    const token = ++playbackTokenRef.current;
+    setPlaybackMode("original");
+    setActiveStepId(null);
+    setActiveCaption("Đang phát video gốc độc lập (có âm thanh gốc)");
+    videoRef.current?.setMuted(false);
+    if (materialRange && materialRange.end > materialRange.start) {
+      await videoRef.current?.playSegment(
+        materialRange.start,
+        materialRange.end
+      );
+      if (token === playbackTokenRef.current) {
+        setPlaybackMode("idle");
+        setActiveStepId(null);
+        setActiveCaption("");
+      }
+    } else {
+      videoRef.current?.seekTo(0);
+      videoRef.current?.play();
+    }
+  }, [stopSyncedPlayback, materialRange]);
+
+  const handlePlayOriginalLine = useCallback(
+    async (detailId: string, line: ShadowingRoleLineDto) => {
+      if (!videoRef.current) return;
+      stopSyncedPlayback();
+      const token = ++playbackTokenRef.current;
+      const start = parseShadowingSeconds(line.startTime);
+      const rawEnd = parseShadowingSeconds(line.endTime);
+      const end = rawEnd > start ? rawEnd : start + 3;
+
+      setPlaybackMode("original");
+      setActiveStepId(detailId);
+      setActiveCaption(line.text || `Câu #${line.sortOrder}`);
+      videoRef.current.setMuted(false);
+
+      await videoRef.current.playSegment(start, end);
+      if (token === playbackTokenRef.current) {
+        setPlaybackMode("idle");
+        setActiveStepId(null);
+        setActiveCaption("");
+      }
+    },
+    [stopSyncedPlayback]
+  );
+
+  const handlePlaySyncedLearnerLine = useCallback(
+    async (
+      detail: AttemptDetailDto,
+      line: ShadowingRoleLineDto,
+      resolvedAudioUrl: string
+    ) => {
+      stopSyncedPlayback();
+      const token = ++playbackTokenRef.current;
+      const start = parseShadowingSeconds(line.startTime);
+      const rawEnd = parseShadowingSeconds(line.endTime);
+      const end = rawEnd > start ? rawEnd : start + 3;
+
+      const step: CuratorPlaybackStep = {
+        detailId: detail.id,
+        roleLineId: line.id,
+        sortOrder: line.sortOrder,
+        text: line.text || "",
+        start,
+        end,
+        audioUrl: resolvedAudioUrl,
+        isSkipped: Boolean(detail.isSkipped),
+      };
+
+      setPlaybackMode("learner_synced");
+      setActiveStepId(detail.id);
+      setActiveCaption(step.text || `Câu #${line.sortOrder}`);
+
+      await playSyncedLearnerStep(step, token);
+      if (token === playbackTokenRef.current) {
+        setPlaybackMode("idle");
+        setActiveStepId(null);
+        setActiveCaption("");
+      }
+    },
+    [stopSyncedPlayback, playSyncedLearnerStep]
+  );
+
+  const handlePlayFullAttemptSynced = useCallback(async () => {
+    const playableSteps = playbackSteps.filter((s) => Boolean(s.audioUrl));
+    if (playableSteps.length === 0) {
+      toast.error(
+        "Chưa có câu thu âm nào có đủ audio học viên và mốc thời gian."
+      );
+      return;
+    }
+
+    stopSyncedPlayback();
+    const token = ++playbackTokenRef.current;
+    setPlaybackMode("sequence");
+
+    for (const step of playableSteps) {
+      if (token !== playbackTokenRef.current) return;
+      setActiveStepId(step.detailId);
+      setActiveCaption(step.text || `Câu #${step.sortOrder}`);
+      await playSyncedLearnerStep(step, token);
+    }
+
+    if (token === playbackTokenRef.current) {
+      setPlaybackMode("idle");
+      setActiveStepId(null);
+      setActiveCaption("");
+    }
+  }, [playbackSteps, stopSyncedPlayback, playSyncedLearnerStep]);
 
   const selectedMember = selectedAttemptSummary
     ? resolveMemberForAttempt(selectedAttemptSummary)
@@ -1114,6 +1444,27 @@ export default function CuratorShadowingDetailPage() {
 
                 {/* Attempt Details Body */}
                 <div className="p-5 space-y-5">
+                  <CuratorAttemptVideoPanel
+                    video={videoDetail}
+                    isLoadingMedia={isLoadingMedia}
+                    materialRange={materialRange}
+                    playbackSteps={playbackSteps}
+                    activeStepId={activeStepId}
+                    playbackMode={playbackMode}
+                    activeCaption={activeCaption}
+                    videoRef={videoRef}
+                    onPlaySequence={handlePlayFullAttemptSynced}
+                    onStopPlayback={stopSyncedPlayback}
+                    onWatchOriginalIndependent={handleWatchOriginalIndependent}
+                    onPlaybackStopped={() => {
+                      if (playbackModeRef.current === "original") {
+                        setPlaybackMode("idle");
+                        setActiveStepId(null);
+                        setActiveCaption("");
+                      }
+                    }}
+                  />
+
                   {isLoadingAttemptView ? (
                     <div className="space-y-3 animate-pulse">
                       {Array.from({ length: 4 }).map((_, i) => (
@@ -1330,6 +1681,27 @@ export default function CuratorShadowingDetailPage() {
                             {detailItems.map((detail, idx) => {
                               const itemIndex =
                                 (detailPage - 1) * detailPageSize + idx + 1;
+                              const matchedLine = detail.roleLineId
+                                ? roleLineMap.get(
+                                    String(detail.roleLineId).toLowerCase()
+                                  )
+                                : undefined;
+                              const lineStartSec = matchedLine
+                                ? parseShadowingSeconds(matchedLine.startTime)
+                                : null;
+                              const lineEndSec = matchedLine
+                                ? Math.max(
+                                    (lineStartSec ?? 0) + 0.1,
+                                    parseShadowingSeconds(matchedLine.endTime)
+                                  )
+                                : null;
+                              const resolvedAudioUrl = resolvePlaybackMediaUrl(
+                                detail.audioUrl || detail.audioKey
+                              );
+                              const isActiveLinePlayback = isSameId(
+                                activeStepId,
+                                detail.id
+                              );
                               const matchedAssessmentDetail =
                                 assessmentDetailMap.get(
                                   String(detail.id).toLowerCase()
@@ -1346,12 +1718,17 @@ export default function CuratorShadowingDetailPage() {
                               return (
                                 <div
                                   key={detail.id}
-                                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e] p-4 space-y-3"
+                                  className={cn(
+                                    "rounded-xl border bg-slate-50/70 dark:bg-[#0e161e] p-4 space-y-3 transition-all",
+                                    isActiveLinePlayback
+                                      ? "border-[#5B8267] ring-1 ring-[#5B8267]/30 bg-[#5B8267]/5 dark:bg-[#5B8267]/10"
+                                      : "border-slate-200 dark:border-slate-800"
+                                  )}
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2 flex-wrap">
                                       <span className="w-6 h-6 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] text-xs font-bold flex items-center justify-center">
-                                        {itemIndex}
+                                        {matchedLine?.sortOrder ?? itemIndex}
                                       </span>
                                       {detail.isSkipped ? (
                                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
@@ -1370,6 +1747,16 @@ export default function CuratorShadowingDetailPage() {
                                           {formatDurationMs(detail.durationMs)}
                                         </strong>
                                       </span>
+                                      {lineStartSec !== null &&
+                                        lineEndSec !== null && (
+                                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded-md bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700">
+                                            {formatPlaybackSeconds(
+                                              lineStartSec
+                                            )}{" "}
+                                            →{" "}
+                                            {formatPlaybackSeconds(lineEndSec)}
+                                          </span>
+                                        )}
 
                                       {detailScores &&
                                         isNum(detailScores.totalScore) && (
@@ -1388,11 +1775,101 @@ export default function CuratorShadowingDetailPage() {
                                     </span>
                                   </div>
 
-                                  {!detail.isSkipped && detail.audioUrl ? (
+                                  {matchedLine?.text && (
+                                    <div className="rounded-lg bg-white/90 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 px-3 py-2 text-xs font-japanese font-semibold text-slate-800 dark:text-slate-100">
+                                      {matchedLine.text}
+                                    </div>
+                                  )}
+
+                                  {matchedLine && videoDetail && (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (
+                                            isActiveLinePlayback &&
+                                            playbackMode === "original"
+                                          ) {
+                                            stopSyncedPlayback();
+                                          } else {
+                                            void handlePlayOriginalLine(
+                                              detail.id,
+                                              matchedLine
+                                            );
+                                          }
+                                        }}
+                                        className={cn(
+                                          "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer",
+                                          isActiveLinePlayback &&
+                                            playbackMode === "original"
+                                            ? "bg-sky-600 text-white border-sky-600"
+                                            : "bg-white dark:bg-[#151f28] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-sky-500 hover:text-sky-600"
+                                        )}
+                                        title="Xem đoạn video gốc (có âm thanh gốc) của câu này để đối chiếu"
+                                      >
+                                        {isActiveLinePlayback &&
+                                        playbackMode === "original" ? (
+                                          <>
+                                            <Square className="w-3 h-3 fill-current" />
+                                            <span>Dừng video gốc</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Play className="w-3 h-3 fill-current" />
+                                            <span>Xem video gốc</span>
+                                          </>
+                                        )}
+                                      </button>
+
+                                      {!detail.isSkipped && resolvedAudioUrl && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (
+                                              isActiveLinePlayback &&
+                                              playbackMode === "learner_synced"
+                                            ) {
+                                              stopSyncedPlayback();
+                                            } else {
+                                              void handlePlaySyncedLearnerLine(
+                                                detail,
+                                                matchedLine,
+                                                resolvedAudioUrl
+                                              );
+                                            }
+                                          }}
+                                          className={cn(
+                                            "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer",
+                                            isActiveLinePlayback &&
+                                              playbackMode === "learner_synced"
+                                              ? "bg-rose-600 text-white border-rose-600"
+                                              : "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 border-[#5B8267]/30 text-[#3d654a] dark:text-[#b5dec0] hover:bg-[#5B8267] hover:text-white"
+                                          )}
+                                          title="Phát đồng bộ hình ảnh video (tắt tiếng gốc) cùng giọng thu âm của học viên"
+                                        >
+                                          {isActiveLinePlayback &&
+                                          playbackMode === "learner_synced" ? (
+                                            <>
+                                              <Square className="w-3 h-3 fill-current" />
+                                              <span>Dừng đối chiếu</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Video className="w-3 h-3" />
+                                              <span>Video + Audio học viên</span>
+                                            </>
+                                          )}
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  {!detail.isSkipped && resolvedAudioUrl ? (
                                     <audio
                                       controls
                                       preload="none"
-                                      src={detail.audioUrl}
+                                      src={resolvedAudioUrl}
+                                      onPlay={stopSyncedPlayback}
                                       className="w-full h-9"
                                     />
                                   ) : !detail.isSkipped ? (

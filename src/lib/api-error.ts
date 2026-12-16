@@ -87,6 +87,8 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "SAVED_ITEM.INVALID_STATUS": "Trạng thái từ vựng không hợp lệ.",
   "SAVED_ITEM.ALREADY_SUSPENDED": "Từ vựng này đã ở trong mục Lưu trữ (tạm ngưng) rồi.",
   "SAVED_ITEM.NOT_SUSPENDED": "Từ vựng này đang hoạt động, không cần khôi phục.",
+  "SAVED_ITEM.OVERDUE_LIMIT_REACHED": "Đang tạm khóa lưu từ mới vì bạn có quá nhiều từ quá hạn chưa ôn. Hãy ôn bớt từ quá hạn để mở khóa lại!",
+  "SAVED_ITEM.DAILY_SAVE_LIMIT_REACHED": "Bạn đã đạt giới hạn số từ được lưu trong ngày hôm nay. Vui lòng thử lại vào ngày mai.",
   "SRS.ITEM_NOT_FOUND": "Không tìm thấy thẻ từ vựng với ID đã chỉ định hoặc không thuộc về bạn.",
   "SRS.INVALID_STATUS": "Trạng thái bộ lọc từ vựng không hợp lệ.",
   "SRS.ITEM_NOT_REVIEWABLE": "Từ vựng đang bị tạm dừng hoặc đã xóa, không thể tham gia ôn tập.",
@@ -96,6 +98,8 @@ const ERROR_CODE_MAP: Record<string, string> = {
 
   // Bài thi Quiz (QUIZ, QUIZ_ATTEMPT)
   "QUIZ.INACTIVE_KNOWLEDGE_UNIT": "Danh sách chọn có từ vựng đang tạm ẩn hoặc ngừng sử dụng. Vui lòng bỏ chọn các từ này trước khi tạo Quiz.",
+  "QUIZ.MAX_ITEMS_EXCEEDED": "Danh sách từ vượt quá giới hạn tối đa cho một phiên Quiz. Vui lòng bỏ bớt từ tự chọn.",
+  "QUIZ.OVERDUE_ITEMS_REQUIRED": "Phiên Quiz phải bao gồm đủ các từ quá hạn bắt buộc. Vui lòng quay lại Sổ tay SRS để chọn lại.",
   "QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS": "Bạn đang có một bài thi đang dở dang chưa hoàn tất. Vui lòng tiếp tục làm bài hoặc hủy bài thi cũ trước khi tạo bài mới.",
   "QUIZ_ATTEMPT.EXPIRED": "Phiên kiểm tra đã hết hạn (24 giờ). Kết quả các câu đã làm được bảo toàn và cập nhật lịch ôn tập.",
   "QUIZ_ATTEMPT.NOT_FOUND": "Không tìm thấy bài thi với mã đã cung cấp.",
@@ -118,6 +122,8 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "FLASHCARD_SESSION.EMPTY_ITEMS": "Vui lòng chọn ít nhất một từ vựng để khởi tạo phiên học Flashcard.",
   "FLASHCARD_SESSION.INACTIVE_KNOWLEDGE_UNIT": "Danh sách chọn có từ vựng đang tạm ẩn hoặc ngừng sử dụng. Vui lòng bỏ chọn hoặc xóa các từ này trước khi học Flashcard.",
   "FLASHCARD_SESSION.NO_DUE_ITEMS": "Hiện tại không có từ vựng nào đến hạn để tạo phiên học Flashcard.",
+  "FLASHCARD_SESSION.MAX_ITEMS_EXCEEDED": "Danh sách từ vượt quá giới hạn tối đa cho một phiên Flashcard. Vui lòng bỏ bớt từ tự chọn.",
+  "FLASHCARD_SESSION.OVERDUE_ITEMS_REQUIRED": "Phiên Flashcard phải bao gồm đủ các từ quá hạn bắt buộc. Vui lòng quay lại Sổ tay SRS để chọn lại.",
 
   // Ngân hàng Đề thi & Tri thức (BANK_QUESTION, KNOWLEDGE_UNIT)
   "KNOWLEDGE_UNIT.CANNOT_ACTIVATE_WITHOUT_QUESTIONS": "Không thể kích hoạt từ vựng vì còn tầng ý nghĩa đang hoạt động chưa có câu hỏi (Published & Active).",
@@ -686,6 +692,27 @@ export function getApiErrorMessage(
       data.errorCode ||
       (data as any).code ||
       (typeof data.error === "string" ? data.error : undefined);
+
+    const rawDetailText =
+      typeof data.detail === "string" && data.detail.trim()
+        ? data.detail
+        : typeof data.message === "string" && data.message.trim()
+        ? data.message
+        : "";
+
+    if (rawErrorCode === "SAVED_ITEM.OVERDUE_LIMIT_REACHED" && rawDetailText) {
+      const match = rawDetailText.match(/have\s+(\d+)\s+overdue items\s*\(limit:\s*(\d+)\)/i);
+      if (match) {
+        return `Đang tạm khóa lưu từ mới vì bạn có ${match[1]}/${match[2]} từ quá hạn chưa ôn. Hãy ôn bớt để mở khóa lại!`;
+      }
+    }
+
+    if (rawErrorCode === "SAVED_ITEM.DAILY_SAVE_LIMIT_REACHED" && rawDetailText) {
+      const match = rawDetailText.match(/\((\d+)\/(\d+)\)/);
+      if (match) {
+        return `Bạn đã đạt giới hạn lưu ${match[1]}/${match[2]} từ trong ngày hôm nay. Vui lòng thử lại vào ngày mai.`;
+      }
+    }
 
     if (rawErrorCode && typeof rawErrorCode === "string" && ERROR_CODE_MAP[rawErrorCode]) {
       return ERROR_CODE_MAP[rawErrorCode];

@@ -542,6 +542,39 @@ function SrsFlashcardsContent() {
       setIsLoadingSession(false);
     };
 
+    // Không hiển thị bộ thẻ cục bộ khi Backend từ chối phiên vì vi phạm quy tắc
+    // chọn từ bắt buộc / giới hạn phiên; người học cần quay lại Sổ tay SRS để chọn lại.
+    const getSessionPolicyErrorMessage = (e: any): string | null => {
+      const d = e?.response?.data;
+      const code = String(d?.errorCode || d?.code || "").toUpperCase();
+      const detail = String(d?.detail || d?.message || "").toLowerCase();
+      if (
+        code === "FLASHCARD_SESSION.OVERDUE_ITEMS_REQUIRED" ||
+        detail.includes("flashcard_session.overdue_items_required") ||
+        detail.includes("mandatory overdue")
+      ) {
+        return "Phiên Flashcard phải bao gồm đủ các từ quá hạn bắt buộc. Vui lòng quay lại Sổ tay SRS để chọn lại.";
+      }
+      if (
+        code === "FLASHCARD_SESSION.MAX_ITEMS_EXCEEDED" ||
+        detail.includes("flashcard_session.max_items_exceeded") ||
+        detail.includes("max_items_exceeded")
+      ) {
+        return "Danh sách từ vượt quá giới hạn tối đa của một phiên Flashcard. Vui lòng quay lại Sổ tay SRS để bỏ bớt từ.";
+      }
+      return null;
+    };
+
+    const showSessionPolicyBlocked = (e: any) => {
+      const msg =
+        getSessionPolicyErrorMessage(e) ||
+        "Không thể tạo phiên Flashcard với danh sách từ đã chọn. Vui lòng quay lại Sổ tay SRS.";
+      setDeck([]);
+      setSelectedCardId("");
+      setSessionLoadNotice(msg);
+      setIsLoadingSession(false);
+    };
+
     try {
       if (!activeFlashcardSessionInitPromise) {
         activeFlashcardSessionInitPromise = (async () => {
@@ -624,23 +657,10 @@ function SrsFlashcardsContent() {
             }
           }
 
-          // 2. Xác định danh sách itemIds cần đưa vào phiên học Flashcard
-          let targetItemIds = validGuidIds;
-          if (targetItemIds.length === 0) {
-            const dueItems = (await srsApi.getSavedItems({ isActive: true, dueOnly: true })).filter(
-              (it) => !it.isRevoked && it.isKnowledgeUnitActive !== false
-            );
-            const pool =
-              dueItems.length > 0
-                ? dueItems
-                : (await srsApi.getSavedItems({ isActive: true })).filter(
-                    (it) => !it.isRevoked && it.isKnowledgeUnitActive !== false
-                  );
-            targetItemIds = pool
-              .map((it) => ("id" in it && it.id ? it.id : (it as any).cardId))
-              .filter(Boolean);
-          }
-
+          // 2. Xác định danh sách itemIds cần đưa vào phiên học Flashcard.
+          // Chỉ tạo phiên từ danh sách người học đã chọn ở Sổ tay SRS (pending launch / URL),
+          // không tự động lấy toàn bộ từ đến hạn khi vào trực tiếp /srs/flashcards.
+          const targetItemIds = validGuidIds;
           if (targetItemIds.length === 0) {
             return null;
           }
@@ -665,7 +685,9 @@ function SrsFlashcardsContent() {
         } else {
           setDeck([]);
           setSelectedCardId("");
-          setSessionLoadNotice("Sổ tay SRS của bạn hiện chưa có từ vựng nào để học Flashcard. Hãy lưu thêm từ mới từ video nhé!");
+          setSessionLoadNotice(
+            "Vui lòng quay lại Sổ tay SRS, chọn từ vựng và bấm nút bắt đầu Flashcard để tạo phiên ôn tập."
+          );
         }
         setIsLoadingSession(false);
         return;
@@ -696,6 +718,11 @@ function SrsFlashcardsContent() {
 
       if (isNoVideoContextError(err)) {
         showNoVideoContextBlocked();
+        return;
+      }
+
+      if (getSessionPolicyErrorMessage(err)) {
+        showSessionPolicyBlocked(err);
         return;
       }
 
@@ -788,6 +815,10 @@ function SrsFlashcardsContent() {
           } catch (retryErr: any) {
             if (isNoVideoContextError(retryErr)) {
               showNoVideoContextBlocked();
+              return;
+            }
+            if (getSessionPolicyErrorMessage(retryErr)) {
+              showSessionPolicyBlocked(retryErr);
               return;
             }
             if (typeof window !== "undefined") {
