@@ -149,7 +149,6 @@ export function AccountStatusTable({
             onChange={(e) => onFilterChange({ role: e.target.value as "all" | UserRole })}
             className="px-3 py-1.5 bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
           >
-            <option value="all">Mọi vai trò</option>
             <option value="learner">Học viên</option>
             <option value="curator">Biên tập viên</option>
             <option value="admin">Quản trị viên</option>
