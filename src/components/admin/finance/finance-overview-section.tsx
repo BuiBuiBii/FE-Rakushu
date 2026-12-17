@@ -247,9 +247,9 @@ export function FinanceHeroChart({
       </div>
 
       {isLoading ? (
-        <div className="flex-1 min-h-[340px] w-full rounded-2xl bg-slate-100 dark:bg-slate-800/70 animate-pulse" />
+        <div className="h-[340px] min-h-[340px] w-full flex-none rounded-2xl bg-slate-100 dark:bg-slate-800/70 animate-pulse" />
       ) : chartData.length === 0 ? (
-        <div className="flex-1 min-h-[340px] w-full flex flex-col items-center justify-center text-center p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+        <div className="h-[340px] min-h-[340px] w-full flex flex-none flex-col items-center justify-center text-center p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
           <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
             Chưa có tháng nào phát sinh dữ liệu
           </p>
@@ -258,7 +258,7 @@ export function FinanceHeroChart({
           </p>
         </div>
       ) : (
-        <div className="w-full flex-1 min-h-[340px]">
+        <div className="w-full h-[340px] min-h-[340px] flex-none">
           <ChartContainer
             config={heroChartConfig}
             className="h-full w-full [&_.recharts-cartesian-axis-tick_text]:fill-slate-700 dark:[&_.recharts-cartesian-axis-tick_text]:fill-slate-200"
