@@ -340,9 +340,9 @@ export function QuizDiagnosticsCard({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-      {/* THẺ 1: CỘT TRÁI (7 phần) - Biểu đồ trực quan 7 dạng câu hỏi */}
-      <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
+    <div className="space-y-5">
+      {/* THẺ 1: Full width - Biểu đồ trực quan 7 dạng câu hỏi */}
+      <section className="w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
         <div className="space-y-3">
           {/* Header Thẻ 1: Tên thẻ và mô tả chức năng rõ ràng */}
           <div className="flex flex-wrap items-start justify-between gap-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800">
@@ -643,8 +643,8 @@ export function QuizDiagnosticsCard({
 
       </section>
 
-      {/* THẺ 2: CỘT PHẢI (5 phần) - Dữ liệu chứng minh & Phân tích chuyên sâu */}
-      <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
+      {/* THẺ 2: Full width bên dưới - Dữ liệu chứng minh & Phân tích chuyên sâu */}
+      <section className="w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
         <div className="space-y-3 sm:space-y-3.5">
           {/* Header Thẻ 2: Dropdown Chọn dạng câu hỏi (Filter) + Mô tả chuẩn + Huy hiệu trạng thái */}
           <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
