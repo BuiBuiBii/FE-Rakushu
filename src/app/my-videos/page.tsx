@@ -11,9 +11,6 @@ import {
   Filter,
   Layers,
   Video,
-  CheckCircle2,
-  Clock,
-  XCircle,
   Loader2,
   AlertTriangle,
   AlertCircle,
@@ -23,7 +20,6 @@ import {
   RotateCw,
   ChevronLeft,
   ChevronRight,
-  Archive,
 } from "lucide-react";
 import { VideoStatusCard } from "@/components/video-management/video-status-card";
 import { EditVideoModal } from "@/components/video-management/edit-video-modal";
@@ -586,7 +582,7 @@ export default function MyVideosPage() {
       </div>
 
       {/* 2. Search Bar & Filter Controls */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
+      <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* Search input */}
           <div className="relative flex-1">
@@ -600,12 +596,29 @@ export default function MyVideosPage() {
             />
           </div>
 
-          {/* Category Dropdown */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Filter Dropdowns: Status & Category */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Filter className="w-3.5 h-3.5 text-slate-400" />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as VideoFilterTab)}
+              aria-label="Lọc theo trạng thái"
+              className="px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
+            >
+              <option value="all">Tất cả trạng thái ({stats.total})</option>
+              <option value="pending_review">Chờ kiểm định ({stats.pendingReview})</option>
+              <option value="processing">Đang xử lý ({stats.processing})</option>
+              <option value="approved">Đã duyệt ({stats.approved})</option>
+              <option value="rejected">Bị từ chối ({stats.rejected})</option>
+              {(stats.softDeleted || 0) > 0 && (
+                <option value="archived">Đã xóa bởi Curator ({stats.softDeleted})</option>
+              )}
+            </select>
+
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label="Lọc theo thể loại"
               className="px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
             >
               <option value="all">Tất cả thể loại</option>
@@ -616,80 +629,6 @@ export default function MyVideosPage() {
               ))}
             </select>
           </div>
-        </div>
-
-        {/* Status Pill Tabs */}
-        <div className="flex items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 overflow-x-auto no-scrollbar">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">
-            Trạng thái:
-          </span>
-          <button
-            type="button"
-            onClick={() => setStatusFilter("all")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${statusFilter === "all"
-              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs"
-              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
-          >
-            Tất cả ({stats.total})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter("pending_review")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "pending_review"
-              ? "bg-[#E8A33D] text-white shadow-2xs shadow-[#E8A33D]/25"
-              : "bg-amber-50 dark:bg-amber-950/30 text-[#9A5C05] dark:text-[#E8A33D] border border-amber-200/80 dark:border-amber-900/30 hover:bg-amber-100"
-              }`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Chờ kiểm định ({stats.pendingReview})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter("processing")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "processing"
-              ? "bg-[#2E90D9] text-white shadow-2xs shadow-[#2E90D9]/25"
-              : "bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 hover:bg-sky-100 dark:hover:bg-sky-950/50"
-              }`}
-          >
-            <Loader2 className={`w-3.5 h-3.5 ${statusFilter === "processing" ? "animate-spin" : ""}`} />
-            <span>Đang xử lý ({stats.processing})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter("approved")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "approved"
-              ? "bg-[#5B8267] text-white shadow-2xs shadow-[#5B8267]/25 dark:ring-1 dark:ring-[#a3c4ad]/45"
-              : "bg-[#f3f7f4] dark:bg-[#5B8267]/20 text-[#395342] dark:text-[#b5dec0] border border-[#c7dccd] dark:border-[#7da78c]/45 hover:bg-[#e2ede5] dark:hover:bg-[#5B8267]/30"
-              }`}
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Đã duyệt ({stats.approved})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter("rejected")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "rejected"
-              ? "bg-rose-600 text-white shadow-2xs shadow-rose-600/25"
-              : "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/30 hover:bg-rose-100"
-              }`}
-          >
-            <XCircle className="w-3.5 h-3.5" />
-            <span>Bị từ chối ({stats.rejected})</span>
-          </button>
-          {(stats.softDeleted || 0) > 0 && (
-            <button
-              type="button"
-              onClick={() => setStatusFilter("archived")}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "archived"
-                ? "bg-slate-700 text-white shadow-2xs shadow-slate-700/25"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750"
-                }`}
-            >
-              <Archive className="w-3.5 h-3.5 text-slate-400" />
-              <span>Đã xóa bởi Curator ({stats.softDeleted})</span>
-            </button>
-          )}
         </div>
       </div>
 
