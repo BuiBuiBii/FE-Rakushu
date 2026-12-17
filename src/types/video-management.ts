@@ -21,6 +21,7 @@ export interface ImportedVideo {
   duration?: string;
   category: string;
   categorySlug?: string;
+  categoryJapaneseName?: string;
   categoryColor?: string;
   description?: string;
   status: VideoProcessingStatus;

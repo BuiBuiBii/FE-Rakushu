@@ -146,6 +146,10 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
     },
     status: mappedStatus,
     isCuratorUpload: isCurator,
+    contentCategoryId: item.contentCategory?.id || (item as any).contentCategoryId || undefined,
+    seriesId: item.series?.id || (item as any).seriesId || undefined,
+    seriesName: item.series?.name || item.series?.japaneseName || undefined,
+    sourceType: item.sourceType || undefined,
     copyright: {
       status:
         mappedStatus === "completed"
