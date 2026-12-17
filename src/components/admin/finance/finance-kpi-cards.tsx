@@ -3,7 +3,7 @@
 import React from "react";
 import { CircleDollarSign, TrendingDown } from "lucide-react";
 import { FinanceSummaryDto } from "@/types/finance-analytics";
-import { formatVnd, formatVndShort } from "./finance-constants";
+import { formatVnd } from "./finance-constants";
 import { cn } from "@/lib/utils";
 
 interface FinanceKpiCardsProps {
@@ -43,7 +43,7 @@ function CircleKpiTile({
       {showValue && (isLoading ? (
         <div className="h-7 w-24 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
       ) : (
-        <p className={`text-xl font-black tracking-tight tabular-nums ${valueColorClass || "text-slate-950 dark:text-white"}`}>
+        <p className={`text-xl sm:text-2xl font-black tracking-tight tabular-nums whitespace-nowrap ${valueColorClass || "text-slate-950 dark:text-white"}`}>
           {ringValue}
         </p>
       ))}
@@ -55,9 +55,11 @@ function CircleKpiTile({
         </div>
       ) : (
         <div className="space-y-0.5 min-w-0 w-full">
-          <p className={cn("text-xs font-black text-slate-950 dark:text-white tabular-nums truncate", subValueClassName)}>
-            {subValue}
-          </p>
+          {subValue && (
+            <p className={cn("text-xs font-black text-slate-950 dark:text-white tabular-nums truncate", subValueClassName)}>
+              {subValue}
+            </p>
+          )}
           <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate">
             {footnote}
           </p>
@@ -145,8 +147,8 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
       {/* 3. Lợi nhuận ròng (Circle graph) */}
       <CircleKpiTile
         title="Lợi nhuận ròng"
-        ringValue={formatVndShort(netProfit).replace(" ₫", "")}
-        subValue={formatVnd(netProfit)}
+        ringValue={formatVnd(netProfit)}
+        subValue=""
         footnote={
           isProfitPositive ? "Hiệu quả dương" : "Chi phí vượt doanh thu"
         }
@@ -161,8 +163,6 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
             ? "text-[#3d654a] dark:text-[#b5dec0]"
             : "text-rose-600 dark:text-rose-400"
         }
-        showValue={false}
-        subValueClassName="text-sm sm:text-base whitespace-nowrap"
         isLoading={isLoading}
       />
 
