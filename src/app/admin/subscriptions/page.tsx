@@ -7,7 +7,6 @@ import {
   Search,
   Loader2,
   Sparkles,
-  Users,
 } from "lucide-react";
 import { showTopToast } from "@/lib/toast-helper";
 import {
@@ -39,7 +38,6 @@ import { SubscriptionTierCards } from "@/components/admin/subscription/subscript
 import { TierEditModal } from "@/components/admin/subscription/tier-edit-modal";
 import { DeleteConfirmModal } from "@/components/admin/subscription/delete-confirm-modal";
 import { FeaturesManager } from "@/components/admin/subscription/features-manager";
-import { LearnerSubscriptionsManager } from "@/components/admin/subscription/learner-subscriptions-manager";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
@@ -120,10 +118,9 @@ type PendingDeleteTarget =
   | { kind: "feature"; feature: PlanFeature };
 
 export default function AdminSubscriptionsPage() {
-  const [activeMainTab, setActiveMainTab] = useState<"plans" | "features" | "subscriptions">("plans");
+  const [activeMainTab, setActiveMainTab] = useState<"plans" | "features">("plans");
   const [tiers, setTiers] = useState<AdminSubscriptionTier[]>(INITIAL_SUBSCRIPTION_TIERS);
   const [features, setFeatures] = useState<PlanFeature[]>([]);
-  const [subscriptionsCount, setSubscriptionsCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isLoadingFeatures, setIsLoadingFeatures] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -176,9 +173,6 @@ export default function AdminSubscriptionsPage() {
       if (subsRes.status === "fulfilled") {
         const items = subsRes.value?.items || [];
         setSubscriptionsList(items);
-        if (typeof subsRes.value?.totalCount === "number") {
-          setSubscriptionsCount(subsRes.value.totalCount);
-        }
       }
     } catch (err) {
       console.warn("Could not load real payments & subscriptions for analytics:", err);
@@ -772,32 +766,6 @@ export default function AdminSubscriptionsPage() {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveMainTab("subscriptions")}
-            className={cn(
-              "pb-3 pt-1 text-xs sm:text-sm font-medium transition-colors relative flex items-center gap-2 cursor-pointer select-none whitespace-nowrap",
-              activeMainTab === "subscriptions"
-                ? "text-[#5B8267] font-semibold dark:text-[#7ba989]"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            )}
-          >
-            <Users className="w-4 h-4 shrink-0" />
-            <span>Thuê bao học viên</span>
-            <span
-              className={cn(
-                "px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-medium rounded-full border transition-colors",
-                activeMainTab === "subscriptions"
-                  ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700"
-              )}
-            >
-              {subscriptionsCount}
-            </span>
-            {activeMainTab === "subscriptions" && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
-            )}
-          </button>
         </div>
       </div>
 
@@ -884,7 +852,7 @@ export default function AdminSubscriptionsPage() {
             onSave={handleSaveTier}
           />
         </>
-      ) : activeMainTab === "features" ? (
+      ) : (
         /* Tab 2: System Features Management */
         <FeaturesManager
           features={features}
@@ -894,11 +862,6 @@ export default function AdminSubscriptionsPage() {
           onUpdateFeature={handleUpdateFeature}
           onDeleteFeature={handleDeleteFeature}
           onToggleActiveFeature={handleToggleActiveFeature}
-        />
-      ) : (
-        /* Tab 3: Learner Subscriptions Management */
-        <LearnerSubscriptionsManager
-          onTotalCountChange={setSubscriptionsCount}
         />
       )}
 
