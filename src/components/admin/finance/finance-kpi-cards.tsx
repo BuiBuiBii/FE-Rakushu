@@ -77,7 +77,7 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
 
   const expenseRatio =
     totalRevenue > 0
-      ? Math.min(100, (totalExpenses / totalRevenue) * 100)
+      ? (totalExpenses / totalRevenue) * 100
       : totalExpenses > 0
         ? 100
         : 0;
