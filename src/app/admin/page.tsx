@@ -8,7 +8,6 @@ import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { AnalyticsHeaderActions } from "@/components/admin/analytics/analytics-header";
 import { PerformanceOverviewChart } from "@/components/admin/analytics/performance-overview-chart";
 import { RecentPaymentsMiniTable } from "@/components/admin/analytics/recent-payments-mini-table";
-import { RevenueByTierTable } from "@/components/admin/analytics/revenue-by-tier-table";
 import { FinanceFilterBar } from "@/components/admin/finance/finance-filter-bar";
 import {
   FinanceHeroChart,
@@ -19,16 +18,11 @@ import {
   parseFinanceYearParam,
 } from "@/components/admin/finance/finance-constants";
 import { paymentApi } from "@/api/payment.api";
-import { subscriptionApi } from "@/api/subscription.api";
 import { adminApi } from "@/api/admin.api";
-import { planApi } from "@/api/plan.api";
 import { financeAnalyticsApi } from "@/api/finance-analytics.api";
 import { AdminPaymentItem } from "@/types/payment";
-import { SubscriptionItem } from "@/types/subscription-api";
 import { UserItemResponse } from "@/types/admin";
-import { PlanItem } from "@/types/plan";
 import { PerformanceBarData } from "@/services/admin-analytics-data";
-import { TierRevenueBreakdown } from "@/types/admin-analytics";
 import { ExternalServiceName, FinanceSummaryDto } from "@/types/finance-analytics";
 import { getApiErrorMessage } from "@/lib/api-error";
 
@@ -44,9 +38,7 @@ function AdminDashboardContent() {
 
   // Raw Data from backend
   const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
-  const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>([]);
   const [users, setUsers] = useState<UserItemResponse[]>([]);
-  const [plans, setPlans] = useState<PlanItem[]>([]);
 
   // --- Finance Analytics Tab State ---
   const [selectedYear, setSelectedYear] = useState<number>(() =>
@@ -126,17 +118,15 @@ function AdminDashboardContent() {
     return s === "completed" || s === "success" || s === "paid" || s === "successful";
   };
 
-  // Fetch real data from all 4 primary sources
+  // Fetch real data from the primary dashboard sources
   const fetchDashboardData = useCallback(async (showToast = false) => {
     setIsLoading(true);
     setError(null);
 
     try {
-      const [paymentsRes, subsRes, usersRes, plansRes] = await Promise.allSettled([
+      const [paymentsRes, usersRes] = await Promise.allSettled([
         paymentApi.getAllPayments({ pageSize: 100 }),
-        subscriptionApi.getAllSubscriptions({ pageSize: 100 }),
         adminApi.getUsers({ pageSize: 100 }),
-        planApi.getPlans(true),
       ]);
 
       let successCount = 0;
@@ -148,25 +138,11 @@ function AdminDashboardContent() {
         console.warn("Could not fetch real payments:", paymentsRes.reason);
       }
 
-      if (subsRes.status === "fulfilled") {
-        setSubscriptions(subsRes.value?.items || []);
-        successCount++;
-      } else {
-        console.warn("Could not fetch real subscriptions:", subsRes.reason);
-      }
-
       if (usersRes.status === "fulfilled") {
         setUsers(usersRes.value?.items || []);
         successCount++;
       } else {
         console.warn("Could not fetch real users:", usersRes.reason);
-      }
-
-      if (plansRes.status === "fulfilled") {
-        setPlans(plansRes.value || []);
-        successCount++;
-      } else {
-        console.warn("Could not fetch real plans:", plansRes.reason);
       }
 
       if (successCount === 0) {
@@ -325,64 +301,6 @@ function AdminDashboardContent() {
     return result;
   }, [successfulPayments, currentYear, currentMonth]);
 
-  // 5. Tier Revenue Breakdown Table
-  const tiersBreakdown: TierRevenueBreakdown[] = useMemo(() => {
-    if (plans.length === 0) {
-      return [];
-    }
-
-    return plans.map((plan) => {
-      const planPayments = successfulPayments.filter((p) => {
-        return (
-          p.planId === plan.id ||
-          p.plan?.id === plan.id ||
-          (p.plan?.code && p.plan.code.toLowerCase() === plan.code.toLowerCase())
-        );
-      });
-
-      const planRevenue = planPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
-
-      const planSubs = subscriptions.filter((s) => {
-        return (
-          s.plan?.id === plan.id ||
-          (s.plan?.code && s.plan.code.toLowerCase() === plan.code.toLowerCase())
-        );
-      });
-
-      const activeSubsCount =
-        planSubs.filter((s) => (s.status || "").toLowerCase() === "active").length ||
-        planPayments.length;
-
-      const percentageOfTotal =
-        totalRevenue > 0 ? Math.round((planRevenue / totalRevenue) * 100) : 0;
-
-      const arpu =
-        activeSubsCount > 0
-          ? Math.round(planRevenue / activeSubsCount)
-          : plan.price || 0;
-
-      let badge: string | undefined = undefined;
-      const code = (plan.code || "").toUpperCase();
-      if (code === "PRO" || plan.name?.toLowerCase().includes("pro")) {
-        badge = "Phổ biến nhất";
-      } else if (code === "VIP" || plan.name?.toLowerCase().includes("vip")) {
-        badge = "Chuyên sâu";
-      } else if (code === "BASIC" || plan.name?.toLowerCase().includes("cơ bản")) {
-        badge = "Tiết kiệm";
-      }
-
-      return {
-        tierId: plan.id,
-        tierName: plan.name || plan.code || "Gói học",
-        badge,
-        activeSubscribers: activeSubsCount,
-        monthlyRevenue: planRevenue,
-        percentageOfTotal,
-        arpu,
-      };
-    });
-  }, [plans, successfulPayments, subscriptions, totalRevenue]);
-
   // Export summary report CSV
   const handleExportCsv = () => {
     const headers = [
@@ -474,11 +392,6 @@ function AdminDashboardContent() {
 
           <RecentPaymentsMiniTable payments={successfulPayments} isLoading={isLoading} />
 
-          {/* Revenue by Tier Breakdown Table with Real Plan Distribution */}
-          <RevenueByTierTable
-            tiersBreakdown={tiersBreakdown}
-            isLoading={isLoading}
-          />
         </>
       <div className="pt-6 space-y-5 border-t border-slate-200 dark:border-slate-800">
           {summaryError && (
