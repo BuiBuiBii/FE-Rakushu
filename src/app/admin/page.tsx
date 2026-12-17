@@ -25,6 +25,7 @@ import { TierRevenueBreakdown } from "@/types/admin-analytics";
 export default function AdminDashboardPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>("Tháng này");
 
   // Raw Data from backend
   const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
@@ -102,12 +103,40 @@ export default function AdminDashboardPage() {
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth();
 
-  const prevMonthDate = useMemo(
-    () => new Date(currentYear, currentMonth - 1, 1),
-    [currentYear, currentMonth]
-  );
-  const prevYear = prevMonthDate.getFullYear();
-  const prevMonth = prevMonthDate.getMonth();
+  const periodWindow = useMemo(() => {
+    const end = new Date(now);
+    end.setHours(23, 59, 59, 999);
+    const start = new Date(now);
+    if (selectedPeriod === "Hôm nay") {
+      start.setHours(0, 0, 0, 0);
+    } else if (selectedPeriod === "Tuần này") {
+      const day = start.getDay();
+      start.setDate(start.getDate() - (day === 0 ? 6 : day - 1));
+      start.setHours(0, 0, 0, 0);
+    } else if (selectedPeriod === "Quý này") {
+      start.setMonth(Math.floor(start.getMonth() / 3) * 3, 1);
+      start.setHours(0, 0, 0, 0);
+    } else if (selectedPeriod === "Năm nay") {
+      start.setMonth(0, 1);
+      start.setHours(0, 0, 0, 0);
+    } else {
+      start.setDate(1);
+      start.setHours(0, 0, 0, 0);
+    }
+    const duration = end.getTime() - start.getTime();
+    return {
+      start,
+      end,
+      previousStart: new Date(start.getTime() - duration - 1),
+      previousEnd: new Date(start.getTime() - 1),
+    };
+  }, [now, selectedPeriod]);
+
+  const isInWindow = useCallback((value: string | undefined, start: Date, end: Date) => {
+    if (!value) return false;
+    const date = new Date(value);
+    return date >= start && date <= end;
+  }, []);
 
   // 1. Successful payments list
   const successfulPayments = useMemo(
@@ -127,9 +156,9 @@ export default function AdminDashboardPage() {
       successfulPayments.filter((p) => {
         if (!p.createdAt) return false;
         const d = new Date(p.createdAt);
-        return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
+        return isInWindow(p.createdAt, periodWindow.start, periodWindow.end);
       }),
-    [successfulPayments, currentYear, currentMonth]
+    [successfulPayments, isInWindow, periodWindow]
   );
 
   const thisMonthRevenue = useMemo(
@@ -143,9 +172,9 @@ export default function AdminDashboardPage() {
       successfulPayments.filter((p) => {
         if (!p.createdAt) return false;
         const d = new Date(p.createdAt);
-        return d.getFullYear() === prevYear && d.getMonth() === prevMonth;
+        return isInWindow(p.createdAt, periodWindow.previousStart, periodWindow.previousEnd);
       }),
-    [successfulPayments, prevYear, prevMonth]
+    [successfulPayments, isInWindow, periodWindow]
   );
 
   const lastMonthRevenue = useMemo(
@@ -194,24 +223,14 @@ export default function AdminDashboardPage() {
     [users, isLearnerUser]
   );
 
-  const countLearnersInMonth = useCallback(
-    (year: number, month: number) =>
-      learnerUsers.filter((u) => {
-        if (!u.createdAt) return false;
-        const d = new Date(u.createdAt);
-        return d.getFullYear() === year && d.getMonth() === month;
-      }).length,
-    [learnerUsers]
-  );
-
   const newLearners = useMemo(
-    () => countLearnersInMonth(currentYear, currentMonth),
-    [countLearnersInMonth, currentYear, currentMonth]
+    () => learnerUsers.filter((u) => isInWindow(u.createdAt, periodWindow.start, periodWindow.end)).length,
+    [learnerUsers, isInWindow, periodWindow]
   );
 
   const lastMonthLearners = useMemo(
-    () => countLearnersInMonth(prevYear, prevMonth),
-    [countLearnersInMonth, prevYear, prevMonth]
+    () => learnerUsers.filter((u) => isInWindow(u.createdAt, periodWindow.previousStart, periodWindow.previousEnd)).length,
+    [learnerUsers, isInWindow, periodWindow]
   );
 
   const learnersChange = useMemo(() => {
@@ -388,6 +407,7 @@ export default function AdminDashboardPage() {
       <AnalyticsHeader
         onRefresh={() => fetchDashboardData(true)}
         onExport={handleExportCsv}
+        onFilterChange={setSelectedPeriod}
         isLoading={isLoading}
       />
 
