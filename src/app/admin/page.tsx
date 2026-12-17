@@ -48,7 +48,6 @@ function AdminDashboardContent() {
   const [selectedMonths, setSelectedMonths] = useState<number[]>(() =>
     parseFinanceMonthsParam(searchParams.get("months"))
   );
-  const [sortByProfitAscending, setSortByProfitAscending] = useState<boolean>(false);
   const [summary, setSummary] = useState<FinanceSummaryDto | null>(null);
   const [isLoadingSummary, setIsLoadingSummary] = useState<boolean>(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
@@ -73,7 +72,6 @@ function AdminDashboardContent() {
       const data = await financeAnalyticsApi.getFinanceSummary({
         year: selectedYear,
         months: normalizedMonths,
-        sortByProfitAscending,
       });
       setSummary(data);
       if (showToast) {
@@ -89,7 +87,7 @@ function AdminDashboardContent() {
     } finally {
       setIsLoadingSummary(false);
     }
-  }, [selectedYear, normalizedMonths, sortByProfitAscending]);
+  }, [selectedYear, normalizedMonths]);
 
   useEffect(() => {
     fetchSummary(false);
@@ -414,8 +412,6 @@ function AdminDashboardContent() {
           <FinanceHeroChart
             summary={summary}
             isLoading={isLoadingSummary}
-            sortByProfitAscending={sortByProfitAscending}
-            onToggleSortByProfit={() => setSortByProfitAscending((prev) => !prev)}
           />
 
           <FinanceOverviewSection

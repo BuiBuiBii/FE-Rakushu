@@ -145,16 +145,12 @@ function buildFinanceChartPoints(monthlyBreakdown: MonthlyFinanceDto[]) {
 interface FinanceHeroChartProps {
   summary: FinanceSummaryDto | null;
   isLoading: boolean;
-  sortByProfitAscending: boolean;
-  onToggleSortByProfit: () => void;
   operatingProfitOnly?: boolean;
 }
 
 export function FinanceHeroChart({
   summary,
   isLoading,
-  sortByProfitAscending,
-  onToggleSortByProfit,
   operatingProfitOnly = false,
 }: FinanceHeroChartProps) {
   const [hiddenHeroSeries, setHiddenHeroSeries] = useState<
@@ -205,10 +201,6 @@ export function FinanceHeroChart({
             </h2>
           </div>
 
-          <ChartSortToggleButton
-            sortByProfitAscending={sortByProfitAscending}
-            onToggle={onToggleSortByProfit}
-          />
         </div>
 
         <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#5B8267]/12 dark:bg-[#5B8267]/20 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 self-start sm:self-auto">
