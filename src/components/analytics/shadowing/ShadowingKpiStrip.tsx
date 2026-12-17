@@ -180,21 +180,29 @@ export function ShadowingKpiStrip({
 
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-xl sm:text-2xl font-black text-[#5B8267] dark:text-[#7ca889] tabular-nums tracking-tight">
-              {data.averageOverallScore.toFixed(1)}
+              {(data.assessedAttempts ?? data.completedAttempts) > 0
+                ? data.averageOverallScore.toFixed(1)
+                : "—"}
             </span>
-            <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">/ 100đ</span>
+            {(data.assessedAttempts ?? data.completedAttempts) > 0 && (
+              <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">/ 100đ</span>
+            )}
           </div>
 
           <div className="mt-1 h-5 flex items-center truncate">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border leading-none",
-                gradeBadge.className
-              )}
-            >
-              <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
-              <span>{gradeBadge.label}</span>
-            </span>
+            {(data.assessedAttempts ?? data.completedAttempts) > 0 ? (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border leading-none",
+                  gradeBadge.className
+                )}
+              >
+                <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                <span>{gradeBadge.label}</span>
+              </span>
+            ) : (
+              <span className="text-[11px] text-slate-400">Chưa có bài chấm điểm</span>
+            )}
           </div>
         </div>
       </div>

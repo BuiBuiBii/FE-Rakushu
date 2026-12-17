@@ -1,35 +1,43 @@
 import React from "react";
 import { Layers } from "lucide-react";
-import { TierRevenueBreakdown } from "@/types/admin-analytics";
+import {
+  AdminDashboardPeriod,
+  AdminPlanRevenueBreakdownDto,
+} from "@/types/admin-dashboard";
+import { getAdminPeriodLabels } from "@/lib/analytics-formatters";
 
 interface RevenueByTierTableProps {
-  tiersBreakdown: TierRevenueBreakdown[];
+  period: AdminDashboardPeriod;
+  tiersBreakdown: AdminPlanRevenueBreakdownDto[];
   isLoading?: boolean;
 }
 
+const formatVnd = (val: number) => `${new Intl.NumberFormat("vi-VN").format(val)} ₫`;
+
 export function RevenueByTierTable({
+  period,
   tiersBreakdown,
   isLoading = false,
 }: RevenueByTierTableProps) {
-  const formatVnd = (val: number) => {
-    return new Intl.NumberFormat("vi-VN").format(val) + " ₫";
-  };
-
-  const totalSubscribers = tiersBreakdown.reduce((sum, t) => sum + t.activeSubscribers, 0);
+  const labels = getAdminPeriodLabels(period);
+  const totalActiveSubscribers = tiersBreakdown.reduce(
+    (sum, t) => sum + t.activeSubscribers,
+    0
+  );
 
   return (
     <div className="p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f2b] shadow-sm space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45">
             <Layers className="w-5 h-5" />
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-800 dark:text-white">
-              Cơ cấu doanh thu từng gói đăng ký
+              Cơ cấu doanh thu theo gói đăng ký
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Phân bổ số lượng thuê bao và đóng góp doanh thu theo gói
+              Số học viên đang có gói hiệu lực (user duy nhất) và doanh thu {labels.currentLabel.toLowerCase()}
             </p>
           </div>
         </div>
@@ -40,10 +48,10 @@ export function RevenueByTierTable({
           <thead>
             <tr className="border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#121a24] text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <th className="px-4 py-3">Gói đăng ký</th>
-              <th className="px-4 py-3">Thuê bao trả phí</th>
-              <th className="px-4 py-3">Doanh thu / tháng</th>
-              <th className="px-4 py-3">Tỷ trọng</th>
-              <th className="px-4 py-3">Bình quân</th>
+              <th className="px-4 py-3">Học viên hiệu lực</th>
+              <th className="px-4 py-3">{labels.revenueColumnLabel}</th>
+              <th className="px-4 py-3">Tỷ trọng kỳ</th>
+              <th className="px-4 py-3">Doanh thu lũy kế</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-sm">
@@ -63,7 +71,7 @@ export function RevenueByTierTable({
                     <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
                   </td>
                   <td className="px-4 py-4">
-                    <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
+                    <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
                   </td>
                 </tr>
               ))
@@ -76,58 +84,55 @@ export function RevenueByTierTable({
             ) : (
               tiersBreakdown.map((tier) => (
                 <tr
-                  key={tier.tierId}
+                  key={tier.planId}
                   className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors"
                 >
-                  {/* Tier Name */}
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-900 dark:text-white">
-                        {tier.tierName}
+                        {tier.planName}
                       </span>
-                      {tier.badge && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50">
-                          {tier.badge}
-                        </span>
-                      )}
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50">
+                        {tier.billingCycle}
+                      </span>
                     </div>
                   </td>
 
-                  {/* Active Subscribers */}
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-800 dark:text-white font-mono">
-                        {tier.activeSubscribers}
+                        {tier.activeSubscribers.toLocaleString("vi-VN")}
                       </span>
                       <span className="text-xs text-slate-400">
-                        ({totalSubscribers > 0 ? Math.round((tier.activeSubscribers / totalSubscribers) * 100) : 0}%)
+                        (
+                        {totalActiveSubscribers > 0
+                          ? Math.round((tier.activeSubscribers / totalActiveSubscribers) * 100)
+                          : 0}
+                        %)
                       </span>
                     </div>
                   </td>
 
-                  {/* Monthly Revenue */}
                   <td className="px-4 py-3.5 whitespace-nowrap font-mono font-bold text-slate-900 dark:text-white">
-                    {formatVnd(tier.monthlyRevenue)}
+                    {formatVnd(tier.periodRevenueVnd)}
                   </td>
 
-                  {/* Percentage bar */}
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     <div className="flex items-center gap-2.5">
                       <div className="w-20 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                         <div
                           className="h-full bg-[#5B8267] dark:bg-[#7da78c] rounded-full"
-                          style={{ width: `${tier.percentageOfTotal}%` }}
+                          style={{ width: `${Math.min(100, tier.revenueSharePercent)}%` }}
                         />
                       </div>
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        {tier.percentageOfTotal}%
+                        {tier.revenueSharePercent.toFixed(1)}%
                       </span>
                     </div>
                   </td>
 
-                  {/* ARPU */}
                   <td className="px-4 py-3.5 whitespace-nowrap font-mono text-xs text-slate-600 dark:text-slate-300">
-                    {formatVnd(tier.arpu)} / th
+                    {formatVnd(tier.cumulativeRevenueVnd)}
                   </td>
                 </tr>
               ))
@@ -138,4 +143,3 @@ export function RevenueByTierTable({
     </div>
   );
 }
-

@@ -7,6 +7,7 @@ import {
 export interface GetShadowingAnalyticsOptions {
   period?: ShadowingAnalyticsPeriod;
   timeZone?: string;
+  signal?: AbortSignal;
 }
 
 export const shadowingAnalyticsService = {
@@ -31,6 +32,7 @@ export const shadowingAnalyticsService = {
           period,
           timeZone: resolvedTimeZone || "Asia/Ho_Chi_Minh",
         },
+        signal: options?.signal,
       }
     );
 

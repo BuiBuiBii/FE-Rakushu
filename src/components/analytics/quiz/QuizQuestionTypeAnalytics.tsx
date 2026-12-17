@@ -235,37 +235,51 @@ export function QuizQuestionTypeAnalytics({
 
                     {/* Cột 3: Tỷ lệ đúng (%) */}
                     <td className="py-2 sm:py-2.5 px-3 text-center tabular-nums whitespace-nowrap align-middle">
-                      <span
-                        className={cn(
-                          "font-bold text-xs sm:text-sm",
-                          item.accuracyRate >= 90
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : item.accuracyRate >= 80
-                            ? "text-sky-600 dark:text-sky-400"
-                            : item.accuracyRate >= 70
-                            ? "text-amber-600 dark:text-amber-400"
-                            : "text-rose-600 dark:text-rose-400"
-                        )}
-                      >
-                        {item.accuracyRate.toFixed(1)}%
-                      </span>
+                      {item.totalAnswered <= 0 ? (
+                        <span className="font-bold text-xs sm:text-sm text-slate-400">
+                          —
+                        </span>
+                      ) : (
+                        <span
+                          className={cn(
+                            "font-bold text-xs sm:text-sm",
+                            item.accuracyRate >= 90
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : item.accuracyRate >= 80
+                              ? "text-sky-600 dark:text-sky-400"
+                              : item.accuracyRate >= 70
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-rose-600 dark:text-rose-400"
+                          )}
+                        >
+                          {item.accuracyRate.toFixed(1)}%
+                        </span>
+                      )}
                     </td>
 
                     {/* Cột 4: Thời gian TB */}
                     <td className="py-2 sm:py-2.5 px-3 text-center tabular-nums whitespace-nowrap align-middle">
-                      <span
-                        className={cn(
-                          "font-bold text-xs sm:text-sm",
-                          isOverTime
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-slate-800 dark:text-slate-200"
-                        )}
-                      >
-                        {item.avgTimeSpentSeconds.toFixed(1)}s
-                      </span>
-                      <span className="text-slate-400 text-[10px] sm:text-[11px] ml-1">
-                        / {item.expectedDurationSeconds}s
-                      </span>
+                      {item.totalAnswered <= 0 ? (
+                        <span className="font-bold text-xs sm:text-sm text-slate-400">
+                          —
+                        </span>
+                      ) : (
+                        <>
+                          <span
+                            className={cn(
+                              "font-bold text-xs sm:text-sm",
+                              isOverTime
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-slate-800 dark:text-slate-200"
+                            )}
+                          >
+                            {item.avgTimeSpentSeconds.toFixed(1)}s
+                          </span>
+                          <span className="text-slate-400 text-[10px] sm:text-[11px] ml-1">
+                            / {item.expectedDurationSeconds}s
+                          </span>
+                        </>
+                      )}
                     </td>
 
                     {/* Cột 5: Đánh giá trạng thái */}

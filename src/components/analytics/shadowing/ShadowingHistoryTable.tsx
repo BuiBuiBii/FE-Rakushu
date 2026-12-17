@@ -121,6 +121,12 @@ export function ShadowingHistoryTable({ history }: ShadowingHistoryTableProps) {
 
   // Pagination slice
   const totalPages = Math.ceil(filteredHistory.length / pageSize) || 1;
+  React.useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(1);
+    }
+  }, [currentPage, totalPages]);
+
   const paginatedItems = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredHistory.slice(start, start + pageSize);
@@ -136,9 +142,9 @@ export function ShadowingHistoryTable({ history }: ShadowingHistoryTableProps) {
     setCurrentPage(1);
   };
 
-  // Level 3 Navigation -> chuyển sang trang session Shadowing chính
-  const handleNavigateToAttempt = (sessionId: string, _attemptId: string) => {
-    router.push(`/shadowing/${sessionId}`);
+  // Level 3 Navigation -> chuyển sang trang session Shadowing chính kèm attemptId
+  const handleNavigateToAttempt = (sessionId: string, attemptId: string) => {
+    router.push(`/shadowing/${sessionId}?attemptId=${encodeURIComponent(attemptId)}`);
   };
 
   return (

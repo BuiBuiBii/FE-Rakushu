@@ -11,59 +11,52 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { TrendingUp, Layers, BarChart3, LineChart as LineChartIcon } from "lucide-react";
-import {
-  MOCK_PERFORMANCE_OVERVIEW_COLUMNS,
-  PerformanceBarData,
-} from "@/services/admin-analytics-data";
+import { AdminMonthlyRevenuePointDto } from "@/types/admin-dashboard";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 
 export interface PerformanceOverviewChartProps {
-  monthlyData?: PerformanceBarData[];
+  monthlyData?: AdminMonthlyRevenuePointDto[];
   isLoading?: boolean;
 }
 
 type ViewMode = "both" | "revenue" | "sales";
 
 export function PerformanceOverviewChart({
-  monthlyData,
+  monthlyData = [],
   isLoading = false,
 }: PerformanceOverviewChartProps) {
-  const data = (monthlyData && monthlyData.length > 0)
-    ? monthlyData
-    : MOCK_PERFORMANCE_OVERVIEW_COLUMNS;
-
   const [viewMode, setViewMode] = useState<ViewMode>("both");
 
-  // Chart configuration for CSS variables and tooltips
   const chartConfig = {
-      revenue: {
+    revenue: {
       label: "Doanh thu (VND)",
-      color: "var(--revenue-bar-color)", // Synced light (#5B8267) / dark (#6b9678)
+      color: "var(--revenue-bar-color)",
     },
     sales: {
-      label: "Lượt đăng ký (đơn)",
-      color: "#2E90D9", // Sky blue accent
+      label: "Giao dịch thành công",
+      color: "#2E90D9",
     },
   };
 
-  // Process data with numeric revenue for Recharts
   const chartData = useMemo(() => {
-    return data.map((d) => {
-      const revenueVnd =
-        d.revenueVnd ?? (d.revenueValue ? d.revenueValue * 1000 : 0);
-      return {
-        month: d.month,
-        revenue: revenueVnd,
-        sales: d.salesVolume,
-        revenueText: d.revenueText,
-        isHighlight: d.isHighlight,
-      };
-    });
-  }, [data]);
+    return monthlyData.map((d) => ({
+      month: d.label,
+      periodKey: d.periodKey,
+      revenue: d.revenueVnd,
+      sales: d.successfulTransactions,
+      uniquePayingLearners: d.uniquePayingLearners,
+    }));
+  }, [monthlyData]);
 
-  // Aggregate insights
   const insights = useMemo(() => {
-    if (chartData.length === 0) return { totalRevenue: 0, peakMonth: "—", totalSales: 0 };
+    if (chartData.length === 0) {
+      return {
+        totalRevenueText: "—",
+        avgMonthlyRevenueText: "—",
+        peakMonth: "—",
+        totalSalesText: "—",
+      };
+    }
     const totalRevenue = chartData.reduce((acc, c) => acc + c.revenue, 0);
     const totalSales = chartData.reduce((acc, c) => acc + c.sales, 0);
     const sorted = [...chartData].sort((a, b) => b.revenue - a.revenue);
@@ -79,8 +72,8 @@ export function PerformanceOverviewChart({
     return {
       totalRevenueText: formatVndShort(totalRevenue),
       avgMonthlyRevenueText: formatVndShort(Math.round(totalRevenue / chartData.length)),
-      peakMonth: `${peak.month} (${formatVndShort(peak.revenue)})`,
-      totalSalesText: `${totalSales.toLocaleString("vi-VN")} đơn`,
+      peakMonth: peak.revenue > 0 ? `${peak.periodKey} (${formatVndShort(peak.revenue)})` : "Chưa có doanh thu",
+      totalSalesText: `${totalSales.toLocaleString("vi-VN")} giao dịch`,
     };
   }, [chartData]);
 
@@ -96,13 +89,13 @@ export function PerformanceOverviewChart({
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Hiệu suất tăng trưởng & Doanh thu
+              Hiệu suất tăng trưởng &amp; Doanh thu
             </h2>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45">
               <TrendingUp className="w-3 h-3" />
-              <span>Realtime</span>
+              <span>8 tháng gần nhất</span>
             </span>
           </div>
           <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
@@ -201,7 +194,7 @@ export function PerformanceOverviewChart({
             Chưa có dữ liệu thống kê doanh số.
           </p>
           <p className="text-xs text-slate-400 mt-1">
-            Dữ liệu sẽ tự động xuất hiện khi có giao dịch thanh toán VNPay đầu tiên.
+            Dữ liệu sẽ tự động xuất hiện khi có giao dịch thanh toán hoàn tất.
           </p>
         </div>
       ) : (
@@ -254,12 +247,15 @@ export function PerformanceOverviewChart({
               <ChartTooltip
                 content={
                   <ChartTooltipContent
-                    labelFormatter={(label) => `Tháng ${label}`}
+                    labelFormatter={(label) => {
+                      const matched = chartData.find((c) => c.month === label);
+                      return matched ? `Kỳ ${matched.periodKey}` : String(label);
+                    }}
                     valueFormatter={(val, item) => {
                       if (item.dataKey === "revenue") {
                         return new Intl.NumberFormat("vi-VN").format(Number(val)) + " ₫";
                       }
-                      return `${val} đơn`;
+                      return `${val} giao dịch`;
                     }}
                   />
                 }

@@ -118,6 +118,10 @@ export interface LearnerKnowledgeCoverageDto {
   matrix?: KnowledgeMatrixCellDto[];
   unclassifiedSaved?: number;
   unclassifiedMastered?: number;
+  scope?: string;
+  totalSaved?: number;
+  totalMastered?: number;
+  overallMasteryRate?: number;
 }
 
 export interface QuizModeSummaryDto {
@@ -324,6 +328,9 @@ export interface F1VideoLearningSummaryDto {
 export interface LearnerDashboardDto {
   periodDays: AnalyticsPeriodDays;
   generatedAt: string;
+  timeZone?: string | null;
+  windowStartUtc?: string | null;
+  windowEndUtc?: string | null;
   videoLearningSummary?: F1VideoLearningSummaryDto;
   f1VideoStats?: F1VideoLearningStatsDto;
   srsAnalytics: LearnerSrsAnalyticsDto;

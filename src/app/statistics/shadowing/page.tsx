@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import {
   Mic,
@@ -24,13 +25,21 @@ import {
 } from "@/components/analytics/shadowing";
 import { cn } from "@/lib/utils";
 
-export default function ShadowingAnalyticsPage() {
-  const [period, setPeriod] = useState<ShadowingAnalyticsPeriod>("30d");
+function ShadowingAnalyticsContent() {
+  const searchParams = useSearchParams();
+  const rawPeriod = searchParams.get("period");
+  const initialPeriod: ShadowingAnalyticsPeriod =
+    rawPeriod === "7d" || rawPeriod === "30d" || rawPeriod === "90d" || rawPeriod === "all"
+      ? rawPeriod
+      : "30d";
+
+  const [period, setPeriod] = useState<ShadowingAnalyticsPeriod>(initialPeriod);
   const [data, setData] = useState<ShadowingAnalyticsDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const fetchAnalytics = useCallback(
     async (
@@ -38,6 +47,9 @@ export default function ShadowingAnalyticsPage() {
       isInitial = false,
       showToast = false
     ) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
       const seq = ++requestSeqRef.current;
       if (isInitial) {
         setIsLoading(true);
@@ -49,16 +61,20 @@ export default function ShadowingAnalyticsPage() {
       try {
         const response = await shadowingAnalyticsService.getShadowingAnalytics({
           period: selectedPeriod,
+          signal: controller.signal,
         });
         if (seq !== requestSeqRef.current) return;
         setData(response);
         if (showToast) {
           toast.success("Đã làm mới dữ liệu thống kê Shadowing.");
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.name === "CanceledError" || err?.code === "ERR_CANCELED") {
+          return;
+        }
         if (seq !== requestSeqRef.current) return;
         console.error("Failed to load shadowing analytics:", err);
-        setError("Không thể tải dữ liệu thống kê Shadowing. Vui lòng thử lại sau.");
+        setError("Không tải được dữ liệu thống kê Shadowing. Vui lòng thử lại sau.");
       } finally {
         if (seq === requestSeqRef.current) {
           setIsLoading(false);
@@ -71,6 +87,9 @@ export default function ShadowingAnalyticsPage() {
 
   useEffect(() => {
     fetchAnalytics(period, !data);
+    return () => {
+      abortControllerRef.current?.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period]);
 
@@ -188,6 +207,30 @@ export default function ShadowingAnalyticsPage() {
       {/* EMPTY STATE VIEW */}
       {isZeroData ? (
         <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-4 shadow-xs">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#0b1017] p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+            {(
+              [
+                { value: "7d", label: "7 ngày qua" },
+                { value: "30d", label: "30 ngày qua" },
+                { value: "90d", label: "90 ngày qua" },
+                { value: "all", label: "Tất cả" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => handlePeriodChange(opt.value)}
+                className={cn(
+                  "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                  period === opt.value
+                    ? "bg-[#5B8267] text-white shadow-xs"
+                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <div className="w-16 h-16 rounded-2xl bg-[#5B8267]/15 border border-[#5B8267]/30 text-[#5B8267] dark:text-[#7ca889] flex items-center justify-center">
             <Headphones className="w-8 h-8" />
           </div>
@@ -233,5 +276,19 @@ export default function ShadowingAnalyticsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ShadowingAnalyticsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full py-20 flex items-center justify-center">
+          <div className="w-7 h-7 rounded-full border-2 border-[#5B8267] border-t-transparent animate-spin" />
+        </div>
+      }
+    >
+      <ShadowingAnalyticsContent />
+    </Suspense>
   );
 }

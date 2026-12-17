@@ -129,8 +129,76 @@ export interface ContentAndStorageAnalyticsDto {
   topLargestVideos: TopLargestVideoDto[];
 }
 
+export type AdminDashboardPeriod = "today" | "week" | "month" | "quarter" | "year";
+
+export interface AdminCurrencyRevenueDto {
+  currency: string;
+  totalTransactions: number;
+  periodTransactions: number;
+  cumulativeAmount: number;
+  periodAmount: number;
+  cumulativeAmountVnd: number;
+  periodAmountVnd: number;
+}
+
+export interface AdminPlanRevenueBreakdownDto {
+  planId: string;
+  planCode: string;
+  planName: string;
+  japaneseName: string;
+  billingCycle: string;
+  planPrice: number;
+  planCurrency: string;
+  activeSubscribers: number;
+  periodPayingUsers: number;
+  periodTransactions: number;
+  periodRevenueVnd: number;
+  cumulativeRevenueVnd: number;
+  revenueSharePercent: number;
+}
+
+export interface AdminMonthlyRevenuePointDto {
+  year: number;
+  month: number;
+  label: string;
+  periodKey: string;
+  revenueVnd: number;
+  successfulTransactions: number;
+  uniquePayingLearners: number;
+}
+
+export interface AdminDashboardAnalyticsDto {
+  period: AdminDashboardPeriod;
+  timeZone: string;
+  windowStartUtc: string;
+  windowEndUtc: string;
+  previousWindowStartUtc: string;
+  previousWindowEndUtc: string;
+  currency: string;
+  usdToVndRate: number;
+  cumulativeRevenueVnd: number;
+  periodRevenueVnd: number;
+  previousPeriodRevenueVnd: number;
+  revenueGrowthPercent: number | null;
+  totalSuccessfulTransactions: number;
+  periodSuccessfulTransactions: number;
+  previousPeriodSuccessfulTransactions: number;
+  transactionsGrowthPercent: number | null;
+  totalLearners: number;
+  periodNewLearners: number;
+  previousPeriodNewLearners: number;
+  newLearnersGrowthPercent: number | null;
+  activePayingLearners: number;
+  periodPayingLearners: number;
+  arpuVnd: number | null;
+  revenueByCurrency: AdminCurrencyRevenueDto[];
+  planBreakdown: AdminPlanRevenueBreakdownDto[];
+  monthlyRevenueSeries: AdminMonthlyRevenuePointDto[];
+  generatedAt: string;
+}
+
 // ==========================================
-// DTO TỔNG HỢP DUY NHẤT: GET /api/analytics/admin/dashboard
+// DTO TỔNG HỢP DUY NHẤT: GET /api/analytics/admin/dashboard (Legacy alias if needed)
 // ==========================================
 export interface AdminDashboardDto {
   generatedAt: string;

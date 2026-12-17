@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 interface ShadowingProgressCardProps {
   shadowing: LearnerShadowingProgressDto;
   assessmentCompletionRate?: number;
+  periodDays?: number;
 }
 
 const shadowingChartConfig: ChartConfig = {
@@ -168,6 +169,7 @@ function ShadowingTooltip({
 export function ShadowingProgressCard({
   shadowing,
   assessmentCompletionRate,
+  periodDays = 30,
 }: ShadowingProgressCardProps) {
   const trendData = useMemo(
     () =>
@@ -698,7 +700,7 @@ export function ShadowingProgressCard({
 
           {/* Nút xem thống kê chi tiết tiến độ Shadowing & Luyện phát âm (giống phần trên của Quiz) */}
           <Link
-            href="/statistics/shadowing"
+            href={`/statistics/shadowing?period=${periodDays}d`}
             className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-2 group shadow-xs shrink-0 mt-auto cursor-pointer"
           >
             <span>Xem thống kê chi tiết tiến độ Shadowing & Luyện phát âm</span>

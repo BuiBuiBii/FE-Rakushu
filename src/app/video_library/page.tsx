@@ -7,7 +7,6 @@ import { SrsReviewCard } from "@/components/video/srs-review-card";
 import { CategoryFilterBar } from "@/components/video/category-filter-bar";
 import { VideoSection, VideoSectionSkeleton } from "@/components/video/video-section";
 import { HeroFeaturedSection } from "@/components/video/hero-featured-section";
-import { RECENT_SAVED_ITEMS } from "@/services/discovery-data";
 import { useRouter } from "next/navigation";
 import {
   CategoryFilter,
@@ -595,11 +594,11 @@ export default function VideoDiscoveryPage() {
     return undefined as unknown as HeroVideoData;
   }, [activeTab, curatedVideos, learnerVideos, allAvailableVideos]);
 
-  // Video đề xuất theo năng lực & sở thích từ Case 3 API (fallback sang thư viện thật nếu chưa đăng nhập)
+  // Video đề xuất theo năng lực & sở thích từ Case 3 API (fallback sang thư viện tuyển chọn thật nếu chưa có dữ liệu)
   const dynamicRecommendedVideos: VideoItem[] = useMemo(() => {
     if (krashenRecommendations.length > 0) {
       return krashenRecommendations.map((rec) => {
-        const matched = allAvailableVideos.find((v) => v.id === rec.videoId);
+        const matched = curatedVideos.find((v) => v.id === rec.videoId);
         return {
           id: rec.videoId,
           title: rec.title || matched?.title || "Video bài học",
@@ -624,8 +623,8 @@ export default function VideoDiscoveryPage() {
       });
     }
 
-    return allAvailableVideos.slice(0, 12);
-  }, [krashenRecommendations, allAvailableVideos]);
+    return curatedVideos.slice(0, 12);
+  }, [krashenRecommendations, curatedVideos]);
 
   // Nhóm các phần hiển thị: Video Tuyển Chọn (theo từng Series) và Video của tôi
   const filteredSections = useMemo(() => {
@@ -729,7 +728,7 @@ export default function VideoDiscoveryPage() {
         {/* Cột phải: SRS Review (trên) & Scheduled Shadowing Sessions (dưới) */}
         <div className="lg:col-span-5 xl:col-span-5 2xl:col-span-5 flex flex-col gap-5 justify-between">
           <div id="srs-widget-card" className="shrink-0 flex rounded-3xl transition-all">
-            <SrsReviewCard isLoading={isLoading} items={RECENT_SAVED_ITEMS} />
+            <SrsReviewCard isLoading={isLoading} />
           </div>
           <div className="flex-1 flex min-h-0">
             <ScheduledShadowingCard isLoading={isLoading} />

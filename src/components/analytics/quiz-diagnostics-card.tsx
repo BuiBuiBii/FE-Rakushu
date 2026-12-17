@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState, useRef } from "react";
+import React, { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -35,12 +35,16 @@ import {
 } from "@/types/learner-analytics";
 import { ChartConfig, ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { learnerAnalyticsService } from "@/services/learner-analytics.service";
+import { DEFAULT_ANALYTICS_TIMEZONE } from "@/lib/analytics-formatters";
+import { QuestionTypeWordEvidence } from "@/types/quiz-evidence";
 import { cn } from "@/lib/utils";
 
 interface QuizDiagnosticsCardProps {
   quizSummary: QuizSummaryDto;
   byQuestionType: QuestionTypeDiagnosticDto[];
   bestPerformingSkill?: string;
+  periodDays?: number;
 }
 
 interface QuestionTypeMetadata {
@@ -207,6 +211,7 @@ export function QuizDiagnosticsCard({
   quizSummary,
   byQuestionType,
   bestPerformingSkill,
+  periodDays = 30,
 }: QuizDiagnosticsCardProps) {
   // Chuẩn hóa dữ liệu 7 dạng câu hỏi (ưu tiên cờ performanceTier & isOverTime từ Backend)
   const chartData: DiagnosticChartRow[] = useMemo(
@@ -245,7 +250,12 @@ export function QuizDiagnosticsCard({
   }, [flaggedItems, chartData]);
 
   const [selectedTypeCode, setSelectedTypeCode] = useState<string | null>(null);
-  const [topLimit, setTopLimit] = useState<number>(5);
+  const [topLimit, setTopLimit] = useState<5 | 10 | 20>(5);
+  const [topWrongWordsOverride, setTopWrongWordsOverride] = useState<QuestionTypeWordEvidence[] | null>(null);
+  const [isLoadingTopWords, setIsLoadingTopWords] = useState(false);
+  const [topWordsPreviewFallback, setTopWordsPreviewFallback] = useState(false);
+  const topWordsSeqRef = useRef<number>(0);
+  const topWordsAbortRef = useRef<AbortController | null>(null);
   const lastClickTimeRef = useRef<{ code: string; time: number }>({ code: "", time: 0 });
 
   // Xử lý toggle chọn dạng câu hỏi (chống double-trigger do event bubbling giữa Bar & Chart container trong cùng 350ms)
@@ -265,6 +275,64 @@ export function QuizDiagnosticsCard({
     }
     return chartData.find((d) => d.questionTypeCode === defaultSelectedCode) || chartData[0];
   }, [chartData, selectedTypeCode, defaultSelectedCode]);
+
+  const fetchTopWrongWords = useCallback(
+    async (questionTypeCode: string, limit: 5 | 10 | 20) => {
+      topWordsAbortRef.current?.abort();
+      if (limit <= 5) {
+        setTopWrongWordsOverride(null);
+        setTopWordsPreviewFallback(false);
+        setIsLoadingTopWords(false);
+        return;
+      }
+
+      const controller = new AbortController();
+      topWordsAbortRef.current = controller;
+      const seq = ++topWordsSeqRef.current;
+      setIsLoadingTopWords(true);
+      setTopWordsPreviewFallback(false);
+
+      try {
+        const res = await learnerAnalyticsService.getQuizDiagnostics({
+          days: periodDays,
+          questionTypeCode,
+          limit,
+          timeZone: DEFAULT_ANALYTICS_TIMEZONE,
+          signal: controller.signal,
+        });
+        if (seq !== topWordsSeqRef.current) return;
+        const list = res.topWrongWords ?? res.selectedTypeWords?.filter((w) => w.wrongCount > 0).slice(0, limit) ?? [];
+        setTopWrongWordsOverride(list);
+      } catch (err: any) {
+        if (err?.name === "CanceledError" || err?.code === "ERR_CANCELED") {
+          return;
+        }
+        if (seq !== topWordsSeqRef.current) return;
+        setTopWrongWordsOverride(null);
+        setTopWordsPreviewFallback(true);
+      } finally {
+        if (seq === topWordsSeqRef.current) {
+          setIsLoadingTopWords(false);
+        }
+      }
+    },
+    [periodDays]
+  );
+
+  useEffect(() => {
+    if (!activeItem?.questionTypeCode) return;
+    fetchTopWrongWords(activeItem.questionTypeCode, topLimit);
+    return () => {
+      topWordsAbortRef.current?.abort();
+    };
+  }, [activeItem?.questionTypeCode, topLimit, fetchTopWrongWords]);
+
+  const displayedWrongWords = useMemo(() => {
+    if (topLimit > 5 && topWrongWordsOverride) {
+      return topWrongWordsOverride;
+    }
+    return activeItem?.weakWords ?? [];
+  }, [topLimit, topWrongWordsOverride, activeItem?.weakWords]);
 
   const activeMeta =
     QUESTION_TYPE_METADATA[
@@ -811,7 +879,7 @@ export function QuizDiagnosticsCard({
                 <span>Hiển thị:</span>
                 <select
                   value={topLimit}
-                  onChange={(e) => setTopLimit(Number(e.target.value))}
+                  onChange={(e) => setTopLimit(Number(e.target.value) as 5 | 10 | 20)}
                   className="px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111923] text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#5B8267]"
                 >
                   <option value={5}>Top 5</option>
@@ -821,13 +889,30 @@ export function QuizDiagnosticsCard({
               </div>
             </div>
 
+            {topWordsPreviewFallback && (
+              <div className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
+                <span>Chỉ tải được bản xem trước (Top 5)</span>
+                <button
+                  type="button"
+                  onClick={() => fetchTopWrongWords(activeItem.questionTypeCode, topLimit)}
+                  className="font-bold underline cursor-pointer shrink-0"
+                >
+                  Thử lại
+                </button>
+              </div>
+            )}
+
             <div className="space-y-1 max-h-[220px] overflow-y-auto pr-1">
-              {(activeItem.weakWords ?? []).length === 0 ? (
+              {isLoadingTopWords ? (
+                <div className="py-4 text-center text-xs text-slate-400 animate-pulse">
+                  Đang tải danh sách Top {topLimit}...
+                </div>
+              ) : displayedWrongWords.length === 0 ? (
                 <div className="py-5 px-3 rounded-lg bg-slate-50/80 dark:bg-[#0e161e]/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
                   Chưa ghi nhận lỗi sai nổi bật ở dạng câu hỏi này.
                 </div>
               ) : (
-                (activeItem.weakWords ?? []).slice(0, topLimit).map((item, idx) => (
+                displayedWrongWords.slice(0, topLimit).map((item, idx) => (
                   <Link
                     key={`${activeItem.questionTypeCode}-${item.savedItemId || idx}`}
                     href={item.savedItemId ? `/srs/detail/${item.savedItemId}` : "/srs"}
@@ -869,7 +954,7 @@ export function QuizDiagnosticsCard({
 
                     {/* Badge số lần sai */}
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tabular-nums bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900/50">
-                      {item.statsTag}
+                      {"statsTag" in item && item.statsTag ? item.statsTag : `${item.wrongCount} lần sai`}
                     </span>
                   </Link>
                 ))
@@ -880,7 +965,7 @@ export function QuizDiagnosticsCard({
 
         {/* Nút xem chi tiết hiệu suất Quiz */}
         <Link
-          href="/statistics/quiz"
+          href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
           className="w-full py-2 px-3.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-1.5 group shadow-xs shrink-0 mt-auto cursor-pointer"
         >
           <span>Chi tiết Hiệu suất Quiz theo 7 dạng câu hỏi</span>

@@ -55,7 +55,8 @@ function mapProfileGoal(res: LearnerProfileResponse | null): LearnerProfileGoalD
 
 export const learnerAnalyticsService = {
   async getLearnerDashboardBundle(
-    options: FetchLearnerAnalyticsOptions
+    options: FetchLearnerAnalyticsOptions,
+    signal?: AbortSignal
   ): Promise<LearnerAnalyticsBundle> {
     const {
       days,
@@ -67,7 +68,7 @@ export const learnerAnalyticsService = {
     const resolvedTz = resolveClientTimeZone(timeZone);
 
     const [srsMetrics, dashboardRes, profileRes] = await Promise.all([
-      srsApi.getScheduleMetrics(),
+      srsApi.getScheduleMetrics(resolvedTz),
       axiosClient
         .get<LearnerDashboardDto>("/api/analytics/learner/dashboard", {
           params: {
@@ -76,6 +77,7 @@ export const learnerAnalyticsService = {
             timeZone: resolvedTz,
             ...(heatmapYear ? { heatmapYear } : {}),
           },
+          signal,
         })
         .then((res) => res.data),
       profileApi.getProfile<LearnerProfileResponse>().catch(() => null),
@@ -88,7 +90,11 @@ export const learnerAnalyticsService = {
     };
   },
 
-  async getSrsHeatmap(year: number, timeZone?: string): Promise<SrsHeatmapResponseDto> {
+  async getSrsHeatmap(
+    year: number,
+    timeZone?: string,
+    signal?: AbortSignal
+  ): Promise<SrsHeatmapResponseDto> {
     const resolvedTz = resolveClientTimeZone(timeZone);
     const res = await axiosClient.get<SrsHeatmapResponseDto>(
       "/api/analytics/learner/srs-heatmap",
@@ -97,6 +103,7 @@ export const learnerAnalyticsService = {
           year,
           timeZone: resolvedTz,
         },
+        signal,
       }
     );
     return res.data;
@@ -105,14 +112,21 @@ export const learnerAnalyticsService = {
   async getQuizDiagnostics(params?: {
     days?: number;
     questionTypeCode?: string;
+    timeZone?: string;
+    limit?: 5 | 10 | 20;
+    signal?: AbortSignal;
   }): Promise<QuestionTypeDetailResponse> {
+    const resolvedTz = resolveClientTimeZone(params?.timeZone);
     const res = await axiosClient.get<QuestionTypeDetailResponse>(
       "/api/analytics/learner/quiz-diagnostics",
       {
         params: {
           ...(params?.days ? { days: params.days } : {}),
           ...(params?.questionTypeCode ? { questionTypeCode: params.questionTypeCode } : {}),
+          ...(params?.limit ? { limit: params.limit } : {}),
+          timeZone: resolvedTz,
         },
+        signal: params?.signal,
       }
     );
     return res.data;
