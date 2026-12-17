@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, BarChart3, Wallet, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { AnalyticsHeaderActions } from "@/components/admin/analytics/analytics-header";
@@ -459,7 +459,7 @@ function AdminDashboardContent() {
   };
 
   return (
-    <div className="space-y-6 pb-12 animate-fadeIn max-w-[1400px] mx-auto">
+    <div className="w-full space-y-6 pb-12 animate-fadeIn">
       {/* 1. Unified Dashboard Breadcrumb + Contextual Header Actions */}
       <AdminBreadcrumb
         items={[
@@ -487,16 +487,6 @@ function AdminDashboardContent() {
           </div>
         }
       />
-
-      {/* 2. Unified Analytics Tab */}
-      <div className="border-b border-slate-200 dark:border-slate-800">
-        <div className="relative flex items-center gap-2 pb-3 pt-1 text-xs sm:text-sm font-semibold text-[#5B8267] dark:text-[#7ba989]">
-          <BarChart3 className="w-4 h-4 shrink-0" />
-          <Wallet className="w-4 h-4 shrink-0" />
-          <span>Chỉ số &amp; Phân tích tài chính</span>
-          <span className="absolute bottom-0 left-0 h-0.5 w-64 max-w-full bg-[#5B8267]" />
-        </div>
-      </div>
 
       <>
         <>
