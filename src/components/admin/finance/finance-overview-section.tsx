@@ -194,7 +194,7 @@ export function FinanceHeroChart({
   };
 
   return (
-    <div className="h-full rounded-3xl bg-white dark:bg-[#111924] border border-slate-300/90 dark:border-slate-700/80 p-5 shadow-sm flex flex-col justify-between gap-3">
+    <div className="h-full rounded-3xl bg-white dark:bg-[#111924] border border-slate-300/90 dark:border-slate-700/80 p-4 shadow-sm flex flex-col justify-between gap-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-2">
