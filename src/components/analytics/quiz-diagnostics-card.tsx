@@ -684,27 +684,6 @@ export function QuizDiagnosticsCard({
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0 mt-0.5">
-              <span
-                className={cn(
-                  "px-2 py-0.5 rounded-full text-[10.5px] font-bold",
-                  activeItem.hasWarning
-                    ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
-                    : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
-                )}
-              >
-                {activeItem.hasWarning ? "Cần rèn luyện" : hasTiming ? "Đạt chuẩn" : "Đạt về độ chính xác"}
-              </span>
-
-              <Link
-                href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-[10px] font-bold text-slate-600 hover:text-[#5B8267] dark:text-slate-300 dark:hover:text-[#a3c4ad] transition-colors"
-                title="Xem chi tiết hiệu suất Quiz"
-              >
-                <span>Xem chi tiết</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
           </div>
 
           {/* 2 Khối Dữ Liệu Chứng Minh Thực Tế: Thu nhỏ nằm ngang nhau */}
@@ -814,6 +793,29 @@ export function QuizDiagnosticsCard({
                 </span>
               </div>
             </div>
+          </div>
+
+          {/* Trạng thái và liên kết chi tiết đặt dưới hai thẻ chỉ số */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className={cn(
+                "px-2 py-0.5 rounded-full text-[10.5px] font-bold",
+                activeItem.hasWarning
+                  ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
+                  : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
+              )}
+            >
+              {activeItem.hasWarning ? "Cần rèn luyện" : hasTiming ? "Đạt chuẩn" : "Đạt về độ chính xác"}
+            </span>
+
+            <Link
+              href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-[10px] font-bold text-slate-600 hover:text-[#5B8267] dark:text-slate-300 dark:hover:text-[#a3c4ad] transition-colors"
+              title="Xem chi tiết hiệu suất Quiz"
+            >
+              <span>Xem chi tiết</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
           </div>
 
           {/* Khối Top từ hay làm sai */}
