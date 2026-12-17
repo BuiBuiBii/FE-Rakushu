@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 
 export function AdminMainShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isFullWidthPage = pathname.startsWith("/admin/processing-logs");
+  const isFullWidthPage =
+    pathname === "/admin" || pathname.startsWith("/admin/processing-logs");
 
   return (
     <div
