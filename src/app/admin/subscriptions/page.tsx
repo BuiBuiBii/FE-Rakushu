@@ -36,8 +36,6 @@ import {
 } from "@/types/plan";
 import { SubscriptionStatsOverview } from "@/components/admin/subscription/subscription-stats-overview";
 import { SubscriptionTierCards } from "@/components/admin/subscription/subscription-tier-cards";
-import { PackageDistributionChart } from "@/components/admin/subscription/package-distribution-chart";
-import { TopSpendersCard } from "@/components/admin/subscription/top-spenders-card";
 import { TierEditModal } from "@/components/admin/subscription/tier-edit-modal";
 import { DeleteConfirmModal } from "@/components/admin/subscription/delete-confirm-modal";
 import { FeaturesManager } from "@/components/admin/subscription/features-manager";
@@ -809,10 +807,8 @@ export default function AdminSubscriptionsPage() {
           {/* Stats Overview */}
           <SubscriptionStatsOverview stats={stats} />
 
-          {/* Main Grid: Left = Packages (7 cols on XL), Right = Circle Graph & Top Spenders (5 cols on XL) */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-            {/* Left Column: Search & Filter + Tier Cards */}
-            <div className="xl:col-span-7 2xl:col-span-8 space-y-4 min-w-0">
+            {/* Packages: Search, filter and tier cards */}
+            <div className="space-y-4 min-w-0">
               {/* Filter and Search Bar */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-[#151f2b] p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
                 {/* Search */}
@@ -879,19 +875,6 @@ export default function AdminSubscriptionsPage() {
                 />
               )}
             </div>
-
-            {/* Right Column: Circle Graph (Package Distribution) & Top Spenders */}
-            <div className="xl:col-span-5 2xl:col-span-4 space-y-5">
-              <PackageDistributionChart
-                distribution={packageDistribution}
-                isLoading={isLoadingAnalytics}
-              />
-              <TopSpendersCard
-                users={topSpendingUsers}
-                isLoading={isLoadingAnalytics}
-              />
-            </div>
-          </div>
 
           {/* Edit / Create Tier Modal */}
           <TierEditModal
