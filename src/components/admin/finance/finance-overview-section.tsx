@@ -31,7 +31,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { FinanceKpiCards } from "@/components/admin/finance/finance-kpi-cards";
-import { FinanceDetailTable } from "@/components/admin/finance/finance-detail-table";
+import { FinanceDetailTableCompact } from "@/components/admin/finance/finance-detail-table-compact";
 import {
   formatOriginalCurrency,
   formatVnd,
@@ -850,7 +850,7 @@ export function FinanceOverviewSection({
 
       </>)}
 
-      <FinanceDetailTable
+      <FinanceDetailTableCompact
         expensesByService={expensesByService}
         monthlyRows={activeMonthlyRows}
         totalExpenses={totalExpenses}
