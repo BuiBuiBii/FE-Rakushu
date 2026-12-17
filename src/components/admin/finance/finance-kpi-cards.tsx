@@ -4,6 +4,7 @@ import React from "react";
 import { CircleDollarSign, TrendingDown } from "lucide-react";
 import { FinanceSummaryDto } from "@/types/finance-analytics";
 import { formatVnd, formatVndShort } from "./finance-constants";
+import { cn } from "@/lib/utils";
 
 interface FinanceKpiCardsProps {
   summary: FinanceSummaryDto | null;
@@ -19,6 +20,7 @@ interface CircleKpiTileProps {
   ringColor: string;
   valueColorClass?: string;
   showValue?: boolean;
+  subValueClassName?: string;
   isLoading: boolean;
 }
 
@@ -29,6 +31,7 @@ function CircleKpiTile({
   footnote,
   valueColorClass,
   showValue = true,
+  subValueClassName,
   isLoading,
 }: CircleKpiTileProps) {
   return (
@@ -52,7 +55,7 @@ function CircleKpiTile({
         </div>
       ) : (
         <div className="space-y-0.5 min-w-0 w-full">
-          <p className="text-xs font-black text-slate-950 dark:text-white tabular-nums truncate">
+          <p className={cn("text-xs font-black text-slate-950 dark:text-white tabular-nums truncate", subValueClassName)}>
             {subValue}
           </p>
           <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate">
@@ -159,6 +162,7 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
             : "text-rose-600 dark:text-rose-400"
         }
         showValue={false}
+        subValueClassName="text-sm sm:text-base whitespace-nowrap"
         isLoading={isLoading}
       />
 
