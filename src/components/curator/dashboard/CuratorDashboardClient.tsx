@@ -39,9 +39,13 @@ export function CuratorDashboardClient() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const loadData = useCallback(
     async (days: PeriodFilter, isInitial = false, showToast = false) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
       const seq = ++requestSeqRef.current;
       if (isInitial) {
         setIsLoading(true);
@@ -51,26 +55,35 @@ export function CuratorDashboardClient() {
       setErrorMessage(null);
 
       try {
-        const res = await curatorDashboardService.getDashboardData(days);
+        const res = await curatorDashboardService.getDashboardData(days, controller.signal);
         if (seq !== requestSeqRef.current) return;
         setData(res);
         if (showToast) {
           toast.success("Đã làm mới số liệu kiểm định.");
         }
       } catch (err: unknown) {
-      if (seq !== requestSeqRef.current) return;
-      console.error("Lỗi tải dữ liệu thống kê kiểm định:", err);
-      setErrorMessage("Không thể kết nối với máy chủ hoặc tải dữ liệu. Vui lòng thử lại.");
-    } finally {
-      if (seq === requestSeqRef.current) {
-        setIsLoading(false);
-        setIsRefreshing(false);
+        const maybeCanceled = err as { name?: string; code?: string };
+        if (maybeCanceled?.name === "CanceledError" || maybeCanceled?.code === "ERR_CANCELED") {
+          return;
+        }
+        if (seq !== requestSeqRef.current) return;
+        console.error("Lỗi tải dữ liệu thống kê kiểm định:", err);
+        setErrorMessage("Không tải được dữ liệu. Vui lòng thử lại.");
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     loadData(periodDays, data === null);
+    return () => {
+      abortControllerRef.current?.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodDays, loadData]);
 

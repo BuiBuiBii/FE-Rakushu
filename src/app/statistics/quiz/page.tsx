@@ -13,16 +13,23 @@ import { cn } from "@/lib/utils";
 function QuizStatisticsContent() {
   const searchParams = useSearchParams();
   const initialTypeCode = searchParams.get("type");
+  const rawDays = searchParams.get("days");
+  const initialDays =
+    rawDays === "7" ? 7 : rawDays === "30" ? 30 : rawDays === "90" ? 90 : undefined;
 
-  const [daysFilter, setDaysFilter] = useState<number | undefined>(undefined);
+  const [daysFilter, setDaysFilter] = useState<number | undefined>(initialDays);
   const [data, setData] = useState<QuestionTypeDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const loadQuizDiagnostics = useCallback(
     async (days?: number, initial = false, showToast = false) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
       const seq = ++requestSeqRef.current;
       try {
         if (initial) {
@@ -35,16 +42,20 @@ function QuizStatisticsContent() {
         const res = await learnerAnalyticsService.getQuizDiagnostics({
           days,
           questionTypeCode: initialTypeCode || undefined,
+          signal: controller.signal,
         });
         if (seq !== requestSeqRef.current) return;
         setData(res);
         if (showToast) {
           toast.success("Đã làm mới dữ liệu phân tích Quiz.");
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.name === "CanceledError" || err?.code === "ERR_CANCELED") {
+          return;
+        }
         if (seq !== requestSeqRef.current) return;
         console.error("Failed to fetch quiz diagnostics:", err);
-        setError("Không thể tải dữ liệu phân tích Quiz. Vui lòng thử lại.");
+        setError("Không tải được dữ liệu phân tích Quiz. Vui lòng thử lại.");
       } finally {
         if (seq === requestSeqRef.current) {
           setIsLoading(false);
@@ -57,6 +68,9 @@ function QuizStatisticsContent() {
 
   useEffect(() => {
     loadQuizDiagnostics(daysFilter, data === null);
+    return () => {
+      abortControllerRef.current?.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [daysFilter]);
 

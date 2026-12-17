@@ -245,6 +245,18 @@ export function ShadowingScoreTrendChart({
               </button>
               <button
                 type="button"
+                onClick={() => onPeriodChange("90d")}
+                className={cn(
+                  "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer min-h-[32px]",
+                  selectedPeriod === "90d"
+                    ? "bg-[#5B8267] text-white shadow-xs"
+                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                )}
+              >
+                90 ngày qua
+              </button>
+              <button
+                type="button"
                 onClick={() => onPeriodChange("all")}
                 className={cn(
                   "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer min-h-[32px]",

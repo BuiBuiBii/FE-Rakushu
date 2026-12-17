@@ -25,6 +25,7 @@ export function LearnerDashboardClient() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Interactive filtering state between KnowledgeCoverageCard and KnowledgeItemsShowcaseCard
   const [selectedLevel, setSelectedLevel] = useState<string | "ALL">("ALL");
@@ -43,6 +44,9 @@ export function LearnerDashboardClient() {
       isInitialLoad = false,
       showToast = false
     ) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
       const seq = ++requestSeqRef.current;
       if (isInitialLoad) {
         setIsLoading(true);
@@ -52,24 +56,30 @@ export function LearnerDashboardClient() {
       setErrorMessage(null);
 
       try {
-        const result = await learnerAnalyticsService.getLearnerDashboardBundle({
-          days,
-          forecastDays: 14,
-          timeZone:
-            typeof Intl !== "undefined"
-              ? Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh"
-              : "Asia/Ho_Chi_Minh",
-        });
+        const result = await learnerAnalyticsService.getLearnerDashboardBundle(
+          {
+            days,
+            forecastDays: 14,
+            timeZone:
+              typeof Intl !== "undefined"
+                ? Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh"
+                : "Asia/Ho_Chi_Minh",
+          },
+          controller.signal
+        );
         if (seq !== requestSeqRef.current) return;
         setData(result);
         if (showToast) {
           toast.success("Đã làm mới dữ liệu thống kê học tập.");
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.name === "CanceledError" || err?.code === "ERR_CANCELED") {
+          return;
+        }
         if (seq !== requestSeqRef.current) return;
         console.error("Failed to fetch learner analytics dashboard:", err);
         setErrorMessage(
-          "Không thể tải dữ liệu thống kê học tập. Vui lòng kiểm tra kết nối và thử lại."
+          "Không tải được dữ liệu thống kê học tập. Vui lòng kiểm tra kết nối và thử lại."
         );
       } finally {
         if (seq === requestSeqRef.current) {
@@ -83,6 +93,9 @@ export function LearnerDashboardClient() {
 
   useEffect(() => {
     loadAnalytics(periodDays, data === null);
+    return () => {
+      abortControllerRef.current?.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodDays]);
 
@@ -188,12 +201,14 @@ export function LearnerDashboardClient() {
             quizSummary={data.dashboard.practicePerformance.quizSummary}
             byQuestionType={data.dashboard.practicePerformance.byQuestionType}
             bestPerformingSkill={data.dashboard.bestPerformingSkill}
+            periodDays={periodDays}
           />
 
           {/* Row 4: Tiến độ Shadowing (Toàn chiều rộng) */}
           <ShadowingProgressCard
             shadowing={data.dashboard.shadowingProgress}
             assessmentCompletionRate={data.dashboard.assessmentCompletionRate}
+            periodDays={periodDays}
           />
         </div>
       </div>

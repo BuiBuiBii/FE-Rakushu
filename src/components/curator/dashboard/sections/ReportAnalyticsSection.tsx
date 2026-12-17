@@ -77,7 +77,9 @@ export function ReportAnalyticsSection({
       date: point.label,
       fullDate: point.date,
       newCount: point.createdCount,
-      resolvedCount: point.resolvedCount,
+      resolvedCount: point.closedCount ?? point.resolvedCount,
+      strictResolvedCount: point.resolvedCount,
+      dismissedCount: point.dismissedCount ?? 0,
     }));
   }, [analytics.dailyTrend]);
 
@@ -138,17 +140,18 @@ export function ReportAnalyticsSection({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã giải quyết</span>
-                <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5">
+                <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5 tabular-nums">
                   {analytics.resolvedCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  +{analytics.periodResolvedCount} trong {periodDays}n
+                  +{analytics.periodResolvedCount} trong {periodDays}n · Đã đóng:{" "}
+                  {analytics.periodClosedCount ?? analytics.periodResolvedCount}
                 </span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đang xử lý</span>
-                <span className="text-xl font-black font-mono text-sky-600 dark:text-sky-400 block my-0.5">
+                <span className="text-xl font-black font-mono text-sky-600 dark:text-sky-400 block my-0.5 tabular-nums">
                   {analytics.inReviewCount}
                 </span>
                 <span className="text-[11px] text-slate-400">đang xem</span>
@@ -156,7 +159,7 @@ export function ReportAnalyticsSection({
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ tiếp nhận</span>
-                <span className="text-xl font-black font-mono text-rose-600 dark:text-rose-400 block my-0.5">
+                <span className="text-xl font-black font-mono text-rose-600 dark:text-rose-400 block my-0.5 tabular-nums">
                   {analytics.pendingCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
@@ -165,25 +168,28 @@ export function ReportAnalyticsSection({
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium truncate" title="Thời gian xử lý trung bình">
+                <span
+                  className="text-xs text-slate-500 dark:text-slate-400 block font-medium truncate"
+                  title="Thời gian xử lý trung bình của báo cáo đóng trong kỳ"
+                >
                   Thời gian xử lý
                 </span>
-                <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
-                  {analytics.avgResolutionHours !== null ? `${analytics.avgResolutionHours}h` : "—"}
+                <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5 tabular-nums">
+                  {analytics.avgResolutionHours != null ? `${analytics.avgResolutionHours}h` : "—"}
                 </span>
-                <span className="text-[11px] text-slate-400">
-                  TB {periodDays} ngày
+                <span className="text-[11px] text-slate-400" title="Thời gian xử lý trung bình của báo cáo đóng trong kỳ">
+                  TB báo cáo đóng ({periodDays}n)
                 </span>
               </div>
             </div>
 
-            {/* 2. BIỂU ĐỒ XU HƯỚNG TIẾP NHẬN & XỬ LÝ THEO NGÀY */}
+            {/* 2. BIỂU ĐỒ XU HƯỚNG TIẾP NHẬN & ĐÓNG BÁO CÁO THEO NGÀY */}
             <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    Xu hướng tiếp nhận &amp; giải quyết ({periodDays} ngày qua)
+                    Xu hướng tiếp nhận &amp; đóng báo cáo ({periodDays} ngày qua)
                   </span>
                 </div>
                 <div className="flex items-center gap-3 text-[11px]">
@@ -191,9 +197,12 @@ export function ReportAnalyticsSection({
                     <span className="w-2 h-2 rounded-full bg-rose-500" />
                     <span>Mới nhận</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#b5dec0] font-medium">
+                  <span
+                    className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#b5dec0] font-medium"
+                    title="Đã đóng gồm cả báo cáo Đã giải quyết và Bỏ qua"
+                  >
                     <span className="w-2 h-2 rounded-full bg-[#6b9678]" />
-                    <span>Đã xử lý</span>
+                    <span>Đã đóng (Giải quyết + Bỏ qua)</span>
                   </span>
                 </div>
               </div>

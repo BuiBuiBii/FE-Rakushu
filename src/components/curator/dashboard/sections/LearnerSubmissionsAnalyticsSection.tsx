@@ -202,7 +202,7 @@ export function LearnerSubmissionsAnalyticsSection({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">
-                  Bài làm Quiz
+                  Lượt làm Quiz
                 </span>
                 <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5 tabular-nums">
                   {safeData.completedQuizAttempts}
