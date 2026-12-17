@@ -48,7 +48,6 @@ function AdminDashboardContent() {
   const [selectedMonths, setSelectedMonths] = useState<number[]>(() =>
     parseFinanceMonthsParam(searchParams.get("months"))
   );
-  const [sortByProfitAscending, setSortByProfitAscending] = useState<boolean>(false);
   const [summary, setSummary] = useState<FinanceSummaryDto | null>(null);
   const [isLoadingSummary, setIsLoadingSummary] = useState<boolean>(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
@@ -73,7 +72,6 @@ function AdminDashboardContent() {
       const data = await financeAnalyticsApi.getFinanceSummary({
         year: selectedYear,
         months: normalizedMonths,
-        sortByProfitAscending,
       });
       setSummary(data);
       if (showToast) {
@@ -89,7 +87,7 @@ function AdminDashboardContent() {
     } finally {
       setIsLoadingSummary(false);
     }
-  }, [selectedYear, normalizedMonths, sortByProfitAscending]);
+  }, [selectedYear, normalizedMonths]);
 
   useEffect(() => {
     fetchSummary(false);
@@ -208,10 +206,11 @@ function AdminDashboardContent() {
     [payments]
   );
 
-  // Total Revenue of all time
+  // Financial totals come from the same finance summary used by the finance section.
+  // Payment rows remain available only for the recent-transactions table.
   const totalRevenue = useMemo(
-    () => successfulPayments.reduce((sum, p) => sum + (p.amount || 0), 0),
-    [successfulPayments]
+    () => summary?.totalRevenue ?? 0,
+    [summary]
   );
 
   // This Month Payments & Revenue
@@ -264,43 +263,38 @@ function AdminDashboardContent() {
     [learnerUsers, isInWindow, periodWindow]
   );
 
-  // 4. Performance Monthly Bar Chart (Last 8 months dynamically)
+  const monthlyFinanceRows = useMemo(
+    () =>
+      [...(summary?.monthlyBreakdown || [])].sort(
+        (a, b) => a.month - b.month
+      ),
+    [summary]
+  );
+
+  // 4. Performance Monthly Bar Chart (same monthly finance source)
   const monthlyChartData: PerformanceBarData[] = useMemo(() => {
-    const result: PerformanceBarData[] = [];
-    for (let i = 7; i >= 0; i--) {
-      const d = new Date(currentYear, currentMonth - i, 1);
-      const mNum = d.getMonth();
-      const yNum = d.getFullYear();
-      const monthLabel = `T${mNum + 1}`;
+    return monthlyFinanceRows.map((row, index) => {
+      const revenueText = new Intl.NumberFormat("vi-VN", {
+        style: "currency",
+        currency: "VND",
+        maximumFractionDigits: 0,
+      }).format(row.revenue || 0);
 
-      const mPayments = successfulPayments.filter((p) => {
-        if (!p.createdAt) return false;
-        const pDate = new Date(p.createdAt);
-        return pDate.getFullYear() === yNum && pDate.getMonth() === mNum;
-      });
-
-      const mRevenue = mPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
-      const mSales = mPayments.length;
-
-      let revenueText = "0 ₫";
-      if (mRevenue >= 1_000_000) {
-        revenueText = `${(mRevenue / 1_000_000).toFixed(1)}M ₫`;
-      } else if (mRevenue > 0) {
-        revenueText = `${(mRevenue / 1_000).toFixed(0)}k ₫`;
-      }
-
-      result.push({
-        month: monthLabel,
-        totalCapacity: Math.max(mSales * 100, mRevenue / 1000, 1000),
-        salesVolume: mSales,
+      return {
+        month: `T${row.month}`,
+        totalCapacity: Math.max(
+          row.completedPayments * 100,
+          (row.revenue || 0) / 1000,
+          1000
+        ),
+        salesVolume: row.completedPayments,
         revenueText,
-        revenueValue: Math.max(mRevenue / 1000, 100),
-        revenueVnd: mRevenue,
-        isHighlight: i === 0,
-      });
-    }
-    return result;
-  }, [successfulPayments, currentYear, currentMonth]);
+        revenueValue: Math.max((row.revenue || 0) / 1000, 100),
+        revenueVnd: row.revenue || 0,
+        isHighlight: index === monthlyFinanceRows.length - 1,
+      };
+    });
+  }, [monthlyFinanceRows]);
 
   // Export summary report CSV
   const handleExportCsv = () => {
@@ -317,7 +311,7 @@ function AdminDashboardContent() {
       `"${totalRevenue}"`,
       `"${thisMonthRevenue}"`,
       `"${lastMonthRevenue}"`,
-      `"${successfulPayments.length}"`,
+      `"${summary?.completedPayments ?? 0}"`,
       `"${newLearners}"`,
     ];
     const csvContent =
@@ -387,7 +381,7 @@ function AdminDashboardContent() {
           {/* Middle Section: Performance Bar Chart */}
           <PerformanceOverviewChart
             monthlyData={monthlyChartData}
-            isLoading={isLoading}
+            isLoading={isLoadingSummary}
             revenueOnly
           />
 
@@ -414,8 +408,6 @@ function AdminDashboardContent() {
           <FinanceHeroChart
             summary={summary}
             isLoading={isLoadingSummary}
-            sortByProfitAscending={sortByProfitAscending}
-            onToggleSortByProfit={() => setSortByProfitAscending((prev) => !prev)}
           />
 
           <FinanceOverviewSection

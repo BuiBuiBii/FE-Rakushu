@@ -31,7 +31,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { FinanceKpiCards } from "@/components/admin/finance/finance-kpi-cards";
-import { FinanceDetailTable } from "@/components/admin/finance/finance-detail-table";
+import { MonthlyFinanceDetailTable } from "@/components/admin/finance/monthly-finance-detail-table";
 import {
   formatOriginalCurrency,
   formatVnd,
@@ -145,16 +145,12 @@ function buildFinanceChartPoints(monthlyBreakdown: MonthlyFinanceDto[]) {
 interface FinanceHeroChartProps {
   summary: FinanceSummaryDto | null;
   isLoading: boolean;
-  sortByProfitAscending: boolean;
-  onToggleSortByProfit: () => void;
   operatingProfitOnly?: boolean;
 }
 
 export function FinanceHeroChart({
   summary,
   isLoading,
-  sortByProfitAscending,
-  onToggleSortByProfit,
   operatingProfitOnly = false,
 }: FinanceHeroChartProps) {
   const [hiddenHeroSeries, setHiddenHeroSeries] = useState<
@@ -201,14 +197,10 @@ export function FinanceHeroChart({
           <div className="flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-[#5B8267] dark:text-[#b5dec0]" />
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {operatingProfitOnly ? "Chi phí vận hành & Lợi nhuận" : "Biểu đồ Quản trị Tài chính"}
+              Chi phí vận hành &amp; Lợi nhuận
             </h2>
           </div>
 
-          <ChartSortToggleButton
-            sortByProfitAscending={sortByProfitAscending}
-            onToggle={onToggleSortByProfit}
-          />
         </div>
 
         <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#5B8267]/12 dark:bg-[#5B8267]/20 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 self-start sm:self-auto">
@@ -850,10 +842,8 @@ export function FinanceOverviewSection({
 
       </>)}
 
-      <FinanceDetailTable
-        expensesByService={expensesByService}
+      <MonthlyFinanceDetailTable
         monthlyRows={activeMonthlyRows}
-        totalExpenses={totalExpenses}
         isLoading={isLoading}
         onSelectService={onSelectService}
       />

@@ -3,7 +3,8 @@
 import React from "react";
 import { CircleDollarSign, TrendingDown } from "lucide-react";
 import { FinanceSummaryDto } from "@/types/finance-analytics";
-import { formatVnd, formatVndShort } from "./finance-constants";
+import { formatVnd } from "./finance-constants";
+import { cn } from "@/lib/utils";
 
 interface FinanceKpiCardsProps {
   summary: FinanceSummaryDto | null;
@@ -18,6 +19,8 @@ interface CircleKpiTileProps {
   progress: number;
   ringColor: string;
   valueColorClass?: string;
+  showValue?: boolean;
+  subValueClassName?: string;
   isLoading: boolean;
 }
 
@@ -27,6 +30,8 @@ function CircleKpiTile({
   subValue,
   footnote,
   valueColorClass,
+  showValue = true,
+  subValueClassName,
   isLoading,
 }: CircleKpiTileProps) {
   return (
@@ -35,13 +40,13 @@ function CircleKpiTile({
         {title}
       </span>
 
-      {isLoading ? (
+      {showValue && (isLoading ? (
         <div className="h-7 w-24 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
       ) : (
-        <p className={`text-xl font-black tracking-tight tabular-nums ${valueColorClass || "text-slate-950 dark:text-white"}`}>
+        <p className={`text-xl sm:text-2xl font-black tracking-tight tabular-nums whitespace-nowrap ${valueColorClass || "text-slate-950 dark:text-white"}`}>
           {ringValue}
         </p>
-      )}
+      ))}
 
       {isLoading ? (
         <div className="space-y-1.5 w-full flex flex-col items-center">
@@ -50,9 +55,11 @@ function CircleKpiTile({
         </div>
       ) : (
         <div className="space-y-0.5 min-w-0 w-full">
-          <p className="text-xs font-black text-slate-950 dark:text-white tabular-nums truncate">
-            {subValue}
-          </p>
+          {subValue && (
+            <p className={cn("text-xs font-black text-slate-950 dark:text-white tabular-nums truncate", subValueClassName)}>
+              {subValue}
+            </p>
+          )}
           <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate">
             {footnote}
           </p>
@@ -72,7 +79,7 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
 
   const expenseRatio =
     totalRevenue > 0
-      ? Math.min(100, (totalExpenses / totalRevenue) * 100)
+      ? (totalExpenses / totalRevenue) * 100
       : totalExpenses > 0
         ? 100
         : 0;
@@ -140,8 +147,8 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
       {/* 3. Lợi nhuận ròng (Circle graph) */}
       <CircleKpiTile
         title="Lợi nhuận ròng"
-        ringValue={formatVndShort(netProfit).replace(" ₫", "")}
-        subValue={formatVnd(netProfit)}
+        ringValue={formatVnd(netProfit)}
+        subValue=""
         footnote={
           isProfitPositive ? "Hiệu quả dương" : "Chi phí vượt doanh thu"
         }

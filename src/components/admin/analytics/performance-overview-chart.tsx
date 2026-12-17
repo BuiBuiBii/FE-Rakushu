@@ -12,7 +12,6 @@ import {
 } from "recharts";
 import { TrendingUp, Layers, BarChart3, LineChart as LineChartIcon } from "lucide-react";
 import {
-  MOCK_PERFORMANCE_OVERVIEW_COLUMNS,
   PerformanceBarData,
 } from "@/services/admin-analytics-data";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -30,9 +29,7 @@ export function PerformanceOverviewChart({
   isLoading = false,
   revenueOnly = false,
 }: PerformanceOverviewChartProps) {
-  const data = (monthlyData && monthlyData.length > 0)
-    ? monthlyData
-    : MOCK_PERFORMANCE_OVERVIEW_COLUMNS;
+  const data = monthlyData ?? [];
 
   const [viewMode, setViewMode] = useState<ViewMode>(revenueOnly ? "revenue" : "both");
 
@@ -71,17 +68,13 @@ export function PerformanceOverviewChart({
     const sorted = [...chartData].sort((a, b) => b.revenue - a.revenue);
     const peak = sorted[0];
 
-    const formatVndShort = (val: number) => {
-      if (val >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(2)} tỷ ₫`;
-      if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M ₫`;
-      if (val >= 1_000) return `${(val / 1_000).toFixed(0)}k ₫`;
-      return `${val} ₫`;
-    };
+    const formatVndExact = (val: number) =>
+      `${new Intl.NumberFormat("vi-VN").format(Math.round(val))} ₫`;
 
     return {
-      totalRevenueText: formatVndShort(totalRevenue),
-      avgMonthlyRevenueText: formatVndShort(Math.round(totalRevenue / chartData.length)),
-      peakMonth: `${peak.month} (${formatVndShort(peak.revenue)})`,
+      totalRevenueText: formatVndExact(totalRevenue),
+      avgMonthlyRevenueText: formatVndExact(Math.round(totalRevenue / chartData.length)),
+      peakMonth: `${peak.month} (${formatVndExact(peak.revenue)})`,
       totalSalesText: `${totalSales.toLocaleString("vi-VN")} đơn`,
     };
   }, [chartData]);
