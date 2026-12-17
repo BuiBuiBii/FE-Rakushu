@@ -60,7 +60,6 @@ import {
   type YouTubePreviewPlayerHandle,
 } from "@/components/upload/youtube-preview-player";
 import {
-  DEFAULT_MAX_UPLOAD_DURATION_MINUTES,
   DURATION_EXCEEDED_TOAST,
   extractVideoDurationInfo,
   fetchMaxUploadDurationMinutes,
@@ -167,11 +166,9 @@ export default function CuratorUploadVideoPage() {
   const [description, setDescription] = useState<string>("");
   const [duration, setDuration] = useState<string>("00:00:00");
   const [exactVideoDurationSeconds, setExactVideoDurationSeconds] = useState<number>(0);
-  const [maxUploadDurationMinutes, setMaxUploadDurationMinutes] = useState<number>(
-    DEFAULT_MAX_UPLOAD_DURATION_MINUTES
-  );
+  const [maxUploadDurationMinutes, setMaxUploadDurationMinutes] = useState<number | null>(null);
   const exactVideoDurationSecondsRef = useRef<number>(0);
-  const maxUploadDurationMinutesRef = useRef<number>(DEFAULT_MAX_UPLOAD_DURATION_MINUTES);
+  const maxUploadDurationMinutesRef = useRef<number | null>(null);
   const fileSelectionSeqRef = useRef<number>(0);
   const rejectedYoutubeIdRef = useRef<string>("");
 
@@ -262,7 +259,7 @@ export default function CuratorUploadVideoPage() {
 
   const getMaxAllowedDurationSeconds = () => {
     const limitMinutes = maxUploadDurationMinutesRef.current;
-    return limitMinutes > 0 ? limitMinutes * 60 : 0;
+    return limitMinutes != null && limitMinutes > 0 ? limitMinutes * 60 : 0;
   };
 
   const handleDurationExceeded = () => {
@@ -998,7 +995,9 @@ export default function CuratorUploadVideoPage() {
     }
 
     const maxAllowedSeconds =
-      maxUploadDurationMinutes > 0 ? maxUploadDurationMinutes * 60 : 0;
+      maxUploadDurationMinutes != null && maxUploadDurationMinutes > 0
+        ? maxUploadDurationMinutes * 60
+        : 0;
     const currentDurationSeconds =
       exactVideoDurationSeconds > 0
         ? exactVideoDurationSeconds

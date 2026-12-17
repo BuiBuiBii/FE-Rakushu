@@ -3,7 +3,6 @@ import { SeriesResponse } from "@/types/series";
 import { systemConfigurationApi } from "@/api";
 
 export const MAX_DURATION_CONFIG_KEY = "Operation_MaxDurationUploadInMinutes";
-export const DEFAULT_MAX_UPLOAD_DURATION_MINUTES = 1;
 export const DURATION_EXCEEDED_TOAST = "video vượt quá thời lượng cho phép";
 
 export function secondsToClockString(rawSeconds: number): string {
@@ -73,10 +72,10 @@ export function extractVideoDurationInfo(
   });
 }
 
-export async function fetchMaxUploadDurationMinutes(): Promise<number> {
+export async function fetchMaxUploadDurationMinutes(): Promise<number | null> {
   try {
     const groups = await systemConfigurationApi.getSystemConfigurations();
-    if (!Array.isArray(groups)) return DEFAULT_MAX_UPLOAD_DURATION_MINUTES;
+    if (!Array.isArray(groups)) return null;
     for (const group of groups) {
       const matchedConfig = group.configurations?.find(
         (cfg) => cfg.configKey?.toLowerCase() === MAX_DURATION_CONFIG_KEY.toLowerCase()
@@ -90,9 +89,9 @@ export async function fetchMaxUploadDurationMinutes(): Promise<number> {
       }
     }
   } catch {
-    // Tài khoản không có quyền Admin giữ giá trị mặc định
+    // Tài khoản không có quyền Admin sẽ không áp giới hạn cứng 1 phút ở client
   }
-  return DEFAULT_MAX_UPLOAD_DURATION_MINUTES;
+  return null;
 }
 
 export interface SourceTypeOption {
