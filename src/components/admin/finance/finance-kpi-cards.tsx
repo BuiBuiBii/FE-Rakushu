@@ -18,6 +18,7 @@ interface CircleKpiTileProps {
   progress: number;
   ringColor: string;
   valueColorClass?: string;
+  showValue?: boolean;
   isLoading: boolean;
 }
 
@@ -27,6 +28,7 @@ function CircleKpiTile({
   subValue,
   footnote,
   valueColorClass,
+  showValue = true,
   isLoading,
 }: CircleKpiTileProps) {
   return (
@@ -35,13 +37,13 @@ function CircleKpiTile({
         {title}
       </span>
 
-      {isLoading ? (
+      {showValue && (isLoading ? (
         <div className="h-7 w-24 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
       ) : (
         <p className={`text-xl font-black tracking-tight tabular-nums ${valueColorClass || "text-slate-950 dark:text-white"}`}>
           {ringValue}
         </p>
-      )}
+      ))}
 
       {isLoading ? (
         <div className="space-y-1.5 w-full flex flex-col items-center">
@@ -156,6 +158,7 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
             ? "text-[#3d654a] dark:text-[#b5dec0]"
             : "text-rose-600 dark:text-rose-400"
         }
+        showValue={false}
         isLoading={isLoading}
       />
 
