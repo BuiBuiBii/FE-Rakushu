@@ -832,7 +832,7 @@ export function QuizDiagnosticsCard({
 
                 <Link
                   href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-[10px] font-bold text-slate-600 hover:text-[#5B8267] dark:text-slate-300 dark:hover:text-[#a3c4ad] transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#5B8267] bg-[#5B8267] hover:bg-[#476852] dark:bg-[#5B8267] dark:hover:bg-[#476852] text-[10px] font-bold text-white shadow-sm transition-colors"
                   title="Xem chi tiết hiệu suất Quiz"
                 >
                   <span>Xem chi tiết</span>
