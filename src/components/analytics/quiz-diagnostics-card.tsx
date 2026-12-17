@@ -649,8 +649,8 @@ export function QuizDiagnosticsCard({
       <section className="w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3 sm:p-4 shadow-xs flex flex-col justify-between gap-3">
         <div className="space-y-2.5 sm:space-y-3">
           {/* Header Thẻ 2: Dropdown Chọn dạng câu hỏi (Filter) + Mô tả chuẩn + Huy hiệu trạng thái */}
-          <div className="flex items-start justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-            <div className="min-w-0 flex-1">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.6fr)] gap-2.5 items-stretch pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="min-w-0 flex flex-col justify-center">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center shrink-0">
                   <ActiveIcon className="w-4 h-4 text-[#5B8267] dark:text-[#a3c4ad]" />
@@ -683,8 +683,6 @@ export function QuizDiagnosticsCard({
                 {activeMeta.formatDesc} · Chuẩn {activeItem.expectedDurationSeconds}s/câu
               </p>
             </div>
-
-          </div>
 
           {/* 2 Khối Dữ Liệu Chứng Minh Thực Tế: Thu nhỏ nằm ngang nhau */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -794,41 +792,32 @@ export function QuizDiagnosticsCard({
               </div>
             </div>
           </div>
-
-          {/* Trạng thái và liên kết chi tiết đặt dưới hai thẻ chỉ số */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              className={cn(
-                "px-2 py-0.5 rounded-full text-[10.5px] font-bold",
-                activeItem.hasWarning
-                  ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
-                  : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
-              )}
-            >
-              {activeItem.hasWarning ? "Cần rèn luyện" : hasTiming ? "Đạt chuẩn" : "Đạt về độ chính xác"}
-            </span>
-
-            <Link
-              href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-[10px] font-bold text-slate-600 hover:text-[#5B8267] dark:text-slate-300 dark:hover:text-[#a3c4ad] transition-colors"
-              title="Xem chi tiết hiệu suất Quiz"
-            >
-              <span>Xem chi tiết</span>
-              <ArrowRight className="w-3 h-3" />
-            </Link>
           </div>
 
           {/* Khối Top từ hay làm sai */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
-              <span className="flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                <span>Top từ hay làm sai</span>
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                  <span>Top từ hay làm sai</span>
+                </span>
 
-              {/* Sổ chọn lọc 5 / 10 / 20 */}
-              <div className="flex items-center gap-1.5 text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                <span>Hiển thị:</span>
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap",
+                    activeItem.hasWarning
+                      ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
+                      : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
+                  )}
+                >
+                  {activeItem.hasWarning ? "Cần rèn luyện" : hasTiming ? "Đạt chuẩn" : "Đạt về độ chính xác"}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5 text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                  <span>Hiển thị:</span>
                 <select
                   aria-label="Số từ hay làm sai"
                   value={topLimit}
@@ -839,6 +828,16 @@ export function QuizDiagnosticsCard({
                   <option value={10}>Top 10</option>
                   <option value={20}>Top 20</option>
                 </select>
+                </div>
+
+                <Link
+                  href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-[10px] font-bold text-slate-600 hover:text-[#5B8267] dark:text-slate-300 dark:hover:text-[#a3c4ad] transition-colors"
+                  title="Xem chi tiết hiệu suất Quiz"
+                >
+                  <span>Xem chi tiết</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
               </div>
             </div>
 
