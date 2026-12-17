@@ -415,7 +415,6 @@ function AdminDashboardContent() {
             isLoading={isLoadingSummary}
             sortByProfitAscending={sortByProfitAscending}
             onToggleSortByProfit={() => setSortByProfitAscending((prev) => !prev)}
-            operatingProfitOnly
           />
       </div>
       </>
