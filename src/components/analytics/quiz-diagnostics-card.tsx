@@ -697,9 +697,9 @@ export function QuizDiagnosticsCard({
               <Link
                 href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-[10px] font-bold text-slate-600 hover:text-[#5B8267] dark:text-slate-300 dark:hover:text-[#a3c4ad] transition-colors"
-                title="Mở chi tiết hiệu suất Quiz"
+                title="Xem chi tiết hiệu suất Quiz"
               >
-                <span>Mở chi tiết</span>
+                <span>Xem chi tiết</span>
                 <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
