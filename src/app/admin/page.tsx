@@ -6,7 +6,6 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { AnalyticsHeaderActions } from "@/components/admin/analytics/analytics-header";
-import { AnalyticsKpiRow } from "@/components/admin/analytics/analytics-kpi-row";
 import { PerformanceOverviewChart } from "@/components/admin/analytics/performance-overview-chart";
 import { RevenueByTierTable } from "@/components/admin/analytics/revenue-by-tier-table";
 import { FinanceFilterBar } from "@/components/admin/finance/finance-filter-bar";
@@ -270,34 +269,6 @@ function AdminDashboardContent() {
     [lastMonthPayments]
   );
 
-  // Revenue Change %
-  const revenueChange = useMemo(() => {
-    if (lastMonthRevenue > 0) {
-      return ((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100;
-    }
-    return thisMonthRevenue > 0 ? 100 : 0;
-  }, [thisMonthRevenue, lastMonthRevenue]);
-
-  // 2. Subscriptions Metrics
-  const activeSubscriptions = useMemo(
-    () =>
-      subscriptions.filter(
-        (s) => (s.status || "").toLowerCase() === "active"
-      ),
-    [subscriptions]
-  );
-
-  const totalSubscribers = activeSubscriptions.length;
-
-  const thisMonthSubscribers = thisMonthPayments.length;
-  const lastMonthSubscribers = lastMonthPayments.length;
-  const subscribersChange = useMemo(() => {
-    if (lastMonthSubscribers > 0) {
-      return ((thisMonthSubscribers - lastMonthSubscribers) / lastMonthSubscribers) * 100;
-    }
-    return thisMonthSubscribers > 0 ? 100 : 0;
-  }, [thisMonthSubscribers, lastMonthSubscribers]);
-
   const isLearnerUser = useCallback((user: UserItemResponse) => {
     const roleCode = (user.role?.code || "").trim().toUpperCase();
     if (roleCode) return roleCode === "LEARNER";
@@ -315,18 +286,6 @@ function AdminDashboardContent() {
     () => learnerUsers.filter((u) => isInWindow(u.createdAt, periodWindow.start, periodWindow.end)).length,
     [learnerUsers, isInWindow, periodWindow]
   );
-
-  const lastMonthLearners = useMemo(
-    () => learnerUsers.filter((u) => isInWindow(u.createdAt, periodWindow.previousStart, periodWindow.previousEnd)).length,
-    [learnerUsers, isInWindow, periodWindow]
-  );
-
-  const learnersChange = useMemo(() => {
-    if (lastMonthLearners > 0) {
-      return ((newLearners - lastMonthLearners) / lastMonthLearners) * 100;
-    }
-    return newLearners > 0 ? 100 : 0;
-  }, [newLearners, lastMonthLearners]);
 
   // 4. Performance Monthly Bar Chart (Last 8 months dynamically)
   const monthlyChartData: PerformanceBarData[] = useMemo(() => {
@@ -505,20 +464,6 @@ function AdminDashboardContent() {
               </button>
             </div>
           )}
-
-          {/* Top Metric KPI Cards with Real Data */}
-          <AnalyticsKpiRow
-            totalSubscribers={totalSubscribers}
-            subscribersChange={subscribersChange}
-            lastMonthSubscribers={lastMonthSubscribers}
-            newLearners={newLearners}
-            learnersChange={learnersChange}
-            lastMonthLearners={lastMonthLearners}
-            totalRevenue={totalRevenue}
-            revenueChange={revenueChange}
-            lastMonthRevenue={lastMonthRevenue}
-            isLoading={isLoading}
-          />
 
           {/* Middle Section: Performance Bar Chart */}
           <PerformanceOverviewChart
