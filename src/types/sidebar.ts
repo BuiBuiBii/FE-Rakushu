@@ -1,5 +1,13 @@
 import React from "react";
 
+export interface NavChildItem {
+  id: string;
+  label: string;
+  subtitle?: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
 export interface NavItem {
   id: string;
   label: string;
@@ -10,6 +18,13 @@ export interface NavItem {
     text: string;
     variant: "pill" | "circle";
   };
+  children?: NavChildItem[];
+}
+
+export interface NavGroupSection {
+  id: string;
+  label: string;
+  items: NavItem[];
 }
 
 export interface SidebarStreak {

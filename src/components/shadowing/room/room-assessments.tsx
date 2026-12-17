@@ -13,8 +13,10 @@ import {
   Info,
   Activity,
   ArrowLeft,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Filter,
   Award,
 } from "lucide-react";
@@ -1696,8 +1698,14 @@ export function AssessmentDetailCard({
   onSelectEntryIndex?: (idx: number) => void;
 }) {
   const [localTooltip, setLocalTooltip] = useState<TooltipState | null>(null);
+  const [isAccuracyExpanded, setIsAccuracyExpanded] = useState<boolean>(false);
   const handleHoverTooltip = onHoverTooltip ?? setLocalTooltip;
   const passAccuracyScore = useShadowingPassAccuracyScore();
+
+  useEffect(() => {
+    setIsAccuracyExpanded(false);
+  }, [ad.id]);
+
   const displayScores = useMemo(
     () => getAssessmentDisplayScores(ad, passAccuracyScore),
     [ad, passAccuracyScore]
@@ -1706,6 +1714,16 @@ export function AssessmentDetailCard({
   const { metrics } = useMemo(
     () => extractAssessmentMetricPoints(ad, passAccuracyScore),
     [ad, passAccuracyScore]
+  );
+  const accuracySubMetrics = useMemo(
+    () =>
+      metrics.filter(
+        (m) =>
+          m.key === "fluency" ||
+          m.key === "completeness" ||
+          m.key === "pronunciation"
+      ),
+    [metrics]
   );
 
   const isCuratorCard =
@@ -1729,13 +1747,12 @@ export function AssessmentDetailCard({
 
   return (
     <div
-      className={`rounded-xl p-3 space-y-3 transition-all ${
-        isCuratorCard
-          ? "border-2 border-[#5B8267]/60 dark:border-[#78A885]/60 bg-[#5B8267]/[0.05] dark:bg-[#5B8267]/[0.10] shadow-sm ring-1 ring-[#5B8267]/20"
-          : isBeforeCard
-            ? "border border-amber-500/45 dark:border-amber-500/35 bg-amber-500/[0.04] dark:bg-slate-950/40"
-            : "border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30"
-      }`}
+      className={`rounded-xl p-3 space-y-3 transition-all ${isCuratorCard
+        ? "border-2 border-[#5B8267]/60 dark:border-[#78A885]/60 bg-[#5B8267]/[0.05] dark:bg-[#5B8267]/[0.10] shadow-sm ring-1 ring-[#5B8267]/20"
+        : isBeforeCard
+          ? "border border-amber-500/45 dark:border-amber-500/35 bg-amber-500/[0.04] dark:bg-slate-950/40"
+          : "border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30"
+        }`}
     >
       {!onHoverTooltip && <FloatingTooltipPortal tooltip={localTooltip} />}
 
@@ -1746,7 +1763,7 @@ export function AssessmentDetailCard({
               entries.map((entry, idx) => {
                 const isActive = idx === activeEntryIndex;
                 const label = entry.isCurator
-                  ? "Sau chấm · Curator đánh giá (Ưu tiên)"
+                  ? "Sau chấm · Curator đánh giá"
                   : "Trước chấm · Đánh giá ban đầu";
                 return (
                   <button
@@ -1754,15 +1771,14 @@ export function AssessmentDetailCard({
                     type="button"
                     onClick={() => onSelectEntryIndex(idx)}
                     aria-pressed={isActive}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-all cursor-pointer border ${
-                      entry.isCurator
-                        ? isActive
-                          ? "bg-[#5B8267] text-white border-[#5B8267] shadow-2xs"
-                          : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#78A885] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
-                        : isActive
-                          ? "bg-amber-500 text-slate-950 border-amber-500 shadow-2xs"
-                          : "bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20"
-                    }`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-all cursor-pointer border ${entry.isCurator
+                      ? isActive
+                        ? "bg-[#5B8267] text-white border-[#5B8267] shadow-2xs"
+                        : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#78A885] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
+                      : isActive
+                        ? "bg-amber-500 text-slate-950 border-amber-500 shadow-2xs"
+                        : "bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20"
+                      }`}
                   >
                     {entry.isCurator ? (
                       <Award className="w-3.5 h-3.5 shrink-0" />
@@ -1778,8 +1794,8 @@ export function AssessmentDetailCard({
                 <Award className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {assessmentPhase === "after_curator"
-                    ? "Sau chấm · Curator đánh giá (Ưu tiên)"
-                    : "Curator đánh giá (Ưu tiên)"}
+                    ? "Sau chấm · Curator đánh giá"
+                    : "Curator đánh giá"}
                 </span>
               </span>
             ) : isBeforeCard ? (
@@ -1796,13 +1812,12 @@ export function AssessmentDetailCard({
 
             {hasDelta && scoreDelta !== null && (
               <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border tabular-nums ${
-                  scoreDelta > 0
-                    ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-                    : scoreDelta < 0
-                      ? "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300/60 dark:border-slate-700"
-                }`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border tabular-nums ${scoreDelta > 0
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  : scoreDelta < 0
+                    ? "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300/60 dark:border-slate-700"
+                  }`}
               >
                 <span>
                   Trước {beforeScore} → Sau {displayAfterScore}
@@ -1821,12 +1836,118 @@ export function AssessmentDetailCard({
           )}
         </div>
       )}
-      {/* Circle Graph (Điểm tổng) + Line Graph (Các chỉ số thành phần) */}
+      {/* Circle Graph (Điểm tổng) + Accuracy & Pitch (kèm Xem thêm thành phần Accuracy) */}
       {(isNum(totalScore) || metrics.length > 0) && (
-        <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-3 flex flex-col sm:flex-row items-center gap-4">
-          {isNum(totalScore) && <ScoreCircleGraph score={totalScore} />}
-          {metrics.length > 0 && (
-            <div className="flex-1 min-w-0 w-full space-y-1">
+        <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-3 space-y-3">
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            {isNum(totalScore) && <ScoreCircleGraph score={totalScore} />}
+
+            <div className="flex-1 min-w-0 w-full space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Điểm thành phần chính
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {/* Độ chính xác (Accuracy) + nút Xem thêm thành phần */}
+                {(() => {
+                  const accVal = displayScores.accuracyScore;
+                  const accTier = getScoreTier(accVal);
+                  return (
+                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          Độ chính xác
+                        </span>
+                        {accuracySubMetrics.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setIsAccuracyExpanded((v) => !v)}
+                            aria-expanded={isAccuracyExpanded}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#5B8267]/12 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#78A885] transition-colors cursor-pointer"
+                          >
+                            <span>{isAccuracyExpanded ? "Thu gọn" : "Xem thêm"}</span>
+                            {isAccuracyExpanded ? (
+                              <ChevronUp className="w-3 h-3" />
+                            ) : (
+                              <ChevronDown className="w-3 h-3" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-baseline gap-1">
+                        <span className={`text-xl font-extrabold tabular-nums ${accTier.textClass}`}>
+                          {isNum(accVal) ? accVal : "—"}
+                        </span>
+                        {isNum(accVal) && (
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500">/ 100</span>
+                        )}
+                      </div>
+
+                      <div className="w-full h-1.5 rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${isNum(accVal) ? Math.max(0, Math.min(100, accVal)) : 0}%`,
+                            backgroundColor: accTier.underlineColor,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Cao độ (Pitch) */}
+                {(() => {
+                  const pitchVal = displayScores.pitchScore;
+                  const pitchTier = getScoreTier(pitchVal);
+                  const isBelowThreshold =
+                    isNum(displayScores.accuracyScore) && !displayScores.isPitchThresholdMet;
+                  return (
+                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          Cao độ
+                        </span>
+                        {isBelowThreshold && (
+                          <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                            &lt; {passAccuracyScore}%
+                          </span>
+                        )}
+                      </div>
+
+                      {isNum(pitchVal) ? (
+                        <div className="flex items-baseline gap-1">
+                          <span className={`text-xl font-extrabold tabular-nums ${pitchTier.textClass}`}>
+                            {pitchVal}
+                          </span>
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500">/ 100</span>
+                        </div>
+                      ) : (
+                        <div className="text-xs font-medium text-slate-400 dark:text-slate-500 py-1">
+                          {isBelowThreshold ? "Chưa đánh giá cao độ" : "—"}
+                        </div>
+                      )}
+
+                      <div className="w-full h-1.5 rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${isNum(pitchVal) ? Math.max(0, Math.min(100, pitchVal)) : 0}%`,
+                            backgroundColor: pitchTier.underlineColor,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>
+
+          {/* Biểu đồ điểm thành phần (chỉ sổ ra khi bấm Xem thêm ở Độ chính xác) */}
+          {isAccuracyExpanded && accuracySubMetrics.length > 0 && metrics.length > 0 && (
+            <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 space-y-1 animate-in fade-in duration-150">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Biểu đồ điểm thành phần
               </div>
@@ -2368,13 +2489,12 @@ export function RoomAssessments({
                 return (
                   <div
                     key={asm.id}
-                    className={`rounded-xl p-3.5 sm:p-4 space-y-2.5 transition-all ${
-                      isCurator
-                        ? "border-2 border-[#5B8267]/60 dark:border-[#78A885]/60 bg-[#5B8267]/[0.05] dark:bg-[#5B8267]/[0.10] shadow-sm ring-1 ring-[#5B8267]/20"
-                        : isBeforeAi
-                          ? "border border-amber-500/40 dark:border-amber-500/30 bg-amber-500/[0.03] dark:bg-slate-800/30"
-                          : "border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40"
-                    }`}
+                    className={`rounded-xl p-3.5 sm:p-4 space-y-2.5 transition-all ${isCurator
+                      ? "border-2 border-[#5B8267]/60 dark:border-[#78A885]/60 bg-[#5B8267]/[0.05] dark:bg-[#5B8267]/[0.10] shadow-sm ring-1 ring-[#5B8267]/20"
+                      : isBeforeAi
+                        ? "border border-amber-500/40 dark:border-amber-500/30 bg-amber-500/[0.03] dark:bg-slate-800/30"
+                        : "border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40"
+                      }`}
                   >
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -2399,8 +2519,8 @@ export function RoomAssessments({
                             <CheckCircle2 className="w-3 h-3" />
                             <span>
                               {beforeAiOverallAsm
-                                ? "Sau chấm · Curator đánh giá (Ưu tiên)"
-                                : "Curator đánh giá (Ưu tiên)"}
+                                ? "Sau chấm · Curator đánh giá"
+                                : "Curator đánh giá"}
                             </span>
                           </span>
                         ) : isBeforeAi ? (
@@ -2417,13 +2537,12 @@ export function RoomAssessments({
 
                         {overallDelta !== null && prevOverall !== null && curOverall !== null && (
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border tabular-nums ${
-                              overallDelta > 0
-                                ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-                                : overallDelta < 0
-                                  ? "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30"
-                                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300/60 dark:border-slate-700"
-                            }`}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border tabular-nums ${overallDelta > 0
+                              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                              : overallDelta < 0
+                                ? "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300/60 dark:border-slate-700"
+                              }`}
                           >
                             <span>
                               Trước {prevOverall} → Sau {curOverall}
@@ -2629,15 +2748,8 @@ export function RoomAssessments({
                       ? getDetailTotalScore(beforeAiEntry.ad, passAccuracyScore)
                       : null;
                     const {
-                      accuracyScore: primaryAcc,
-                      pitchScore: primaryPitch,
                       totalScore: lineTotalScore,
                     } = getAssessmentDisplayScores(primaryDetail, passAccuracyScore);
-                    const subMetricLabel = formatLineMetricSubLabel(
-                      primaryAcc,
-                      primaryPitch,
-                      passAccuracyScore
-                    );
                     const lineRoleName =
                       roles.find((r) => isSameId(r.id, line?.shadowingRoleId))?.speakerName ||
                       activeRoleName;
@@ -2733,11 +2845,6 @@ export function RoomAssessments({
                               {primaryEntry?.isCurator && isNum(beforeAiScore) && (
                                 <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300">
                                   Trước chấm: {beforeAiScore}/100
-                                </span>
-                              )}
-                              {subMetricLabel && (
-                                <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                                  {subMetricLabel}
                                 </span>
                               )}
                             </div>

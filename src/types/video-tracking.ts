@@ -61,6 +61,16 @@ export interface VideoWatchProgressDto {
   encounteredLearningUnitIds: string[];
 }
 
+export interface WatchHistoryLearningUnitOccurrenceDto {
+  learningUnitId: string;
+  startTime: number;
+  endTime: number;
+  cueText: string;
+  isEncountered: boolean;
+  encounterCount: number;
+  rawPlaybackCount: number;
+}
+
 export interface WatchHistoryLearningUnitDto {
   id: string;
   knowledgeMeaningId: string;
@@ -77,6 +87,9 @@ export interface WatchHistoryLearningUnitDto {
   rawPlaybackCount: number;
   isSavedToFlashcard: boolean;
   savedItemId?: string | null;
+  occurrenceCount?: number;
+  encounteredOccurrenceCount?: number;
+  occurrences?: WatchHistoryLearningUnitOccurrenceDto[] | null;
 }
 
 export interface WatchedVideoHistoryItemDto {

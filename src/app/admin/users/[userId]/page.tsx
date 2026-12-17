@@ -20,6 +20,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { showTopToast } from "@/lib/toast-helper";
+import { isUsableAvatarUrl } from "@/lib/avatar";
 import { AdminUserAccount, AdminUserAccountDetail, AccountStatus, UserRole, UserDetailResponse, ApiUserStatus } from "@/types/admin";
 import { INITIAL_ADMIN_ACCOUNTS, getAdminUserDetail } from "@/services/admin-data";
 import { adminApi } from "@/api";
@@ -60,6 +61,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
     AdminBreadcrumbItem[]
   >([]);
   const [tabResetSignal, setTabResetSignal] = useState(0);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const handleSubBreadcrumbChange = useCallback(
     (items: AdminBreadcrumbItem[]) => {
@@ -170,7 +172,16 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
         role,
         status,
         tier: "free" as const,
-        avatarUrl: userApiData.profile?.avatar,
+        avatarUrl: (() => {
+          const cand =
+            userApiData.profile?.avatar ||
+            (userApiData.profile as any)?.avatarUrl ||
+            (userApiData as any).avatar ||
+            (userApiData as any).avatarUrl;
+          return typeof cand === "string" && isUsableAvatarUrl(cand, false)
+            ? cand.trim()
+            : undefined;
+        })(),
         createdAt: userApiData.createdAt ? new Date(userApiData.createdAt).toLocaleDateString("vi-VN") : "Chưa có",
         lastActiveAt: userApiData.updatedAt ? new Date(userApiData.updatedAt).toLocaleDateString("vi-VN") : "Gần đây",
         learningStats: {
@@ -396,9 +407,20 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
           {/* Avatar and Primary Identity */}
           <div className="flex items-start sm:items-center gap-4">
             <div className="relative">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[#5B8267]/20 to-[#2E90D9]/20 dark:from-[#27372e] dark:to-[#1d2e3a] text-[#5B8267] dark:text-[#c7dccd] font-black text-2xl sm:text-3xl flex items-center justify-center border border-slate-200 dark:border-[#7da78c]/45 shadow-sm">
-                {userDetail.name.charAt(0)}
-              </div>
+              {!avatarFailed && isUsableAvatarUrl(userDetail.avatarUrl, false) ? (
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-[#7da78c]/45 shadow-sm">
+                  <img
+                    src={userDetail.avatarUrl!.trim()}
+                    alt={userDetail.name}
+                    className="w-full h-full object-cover"
+                    onError={() => setAvatarFailed(true)}
+                  />
+                </div>
+              ) : (
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[#5B8267]/20 to-[#2E90D9]/20 dark:from-[#27372e] dark:to-[#1d2e3a] text-[#5B8267] dark:text-[#c7dccd] font-black text-2xl sm:text-3xl flex items-center justify-center border border-slate-200 dark:border-[#7da78c]/45 shadow-sm">
+                  {userDetail.name.charAt(0)}
+                </div>
+              )}
               <span
                 className={cn(
                   "absolute -bottom-1 -right-1 w-4 h-4 rounded-full ring-4 ring-white dark:ring-[#151f2b]",

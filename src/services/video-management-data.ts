@@ -242,7 +242,7 @@ export function mapLearnerVideoToImportedVideo(item: import("@/types/video-api")
     mappedStatus = "approved";
   } else if (["rejected", "declined"].includes(statusLower)) {
     mappedStatus = "rejected";
-  } else if (["processing", "encoding", "analyzing"].includes(statusLower)) {
+  } else if (["processing", "engine_processing", "encoding", "analyzing", "4"].includes(statusLower)) {
     mappedStatus = "processing";
   } else if (["canceled", "cancelled"].includes(statusLower)) {
     mappedStatus = "canceled";
@@ -291,7 +291,9 @@ export function mapLearnerVideoToImportedVideo(item: import("@/types/video-api")
     rejectReason,
     importedAt: importedDate,
     contentCategoryId: item.contentCategory?.id,
-    seriesId: item.series?.id,
+    seriesId: item.series?.id || (item as any).seriesId || undefined,
+    seriesName: item.series?.name || item.series?.japaneseName || undefined,
+    seriesSlug: item.series?.slug || undefined,
     sortOrder: item.sortOrder || 0,
     processingStage:
       mappedStatus === "importing"
@@ -301,7 +303,7 @@ export function mapLearnerVideoToImportedVideo(item: import("@/types/video-api")
           : mappedStatus === "pending_review"
             ? "Đang chờ kiểm định (Pending)"
             : mappedStatus === "processing"
-              ? "Đang tải video"
+              ? "Đang xử lý"
               : mappedStatus === "approved"
                 ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
                 : mappedStatus === "rejected"

@@ -32,6 +32,7 @@ import { WatchedVideoHistoryRow } from "@/components/history/watched-video-histo
 import { mapDtoToHistoryItem } from "@/lib/watch-history-mapper";
 import { cn } from "@/lib/utils";
 import { showTopToast } from "@/lib/toast-helper";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 export default function WatchHistoryPage() {
   const [historyItems, setHistoryItems] = useState<WatchedVideoHistoryItem[]>([]);
@@ -59,8 +60,8 @@ export default function WatchHistoryPage() {
   };
 
   // 1. Tải danh sách lịch sử & dữ liệu Adaptive Immersion từ Backend API
-  const loadHistory = async () => {
-    setIsLoading(true);
+  const loadHistory = async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
       const [historyRes, recommendationsRes, coverageRes] = await Promise.allSettled([
         videoTrackingApi.getWatchHistory(),
@@ -69,8 +70,12 @@ export default function WatchHistoryPage() {
       ]);
 
       if (historyRes.status === "fulfilled" && Array.isArray(historyRes.value)) {
-        setHistoryItems(historyRes.value.map(mapDtoToHistoryItem));
-      } else {
+        const mapped = historyRes.value.map(mapDtoToHistoryItem);
+        setHistoryItems(mapped);
+        setSelectedVideo((curr) =>
+          curr ? mapped.find((m) => m.videoId === curr.videoId) ?? curr : curr
+        );
+      } else if (!silent) {
         setHistoryItems([]);
       }
 
@@ -294,11 +299,15 @@ export default function WatchHistoryPage() {
           setSavedMeaningOverrides({});
         })
         .catch(() => {});
-    } catch {
-      showToast(
-        word.isSavedToSrs
-          ? `Không thể gỡ "${word.expression}" khỏi SRS. Vui lòng thử lại.`
-          : `Không thể lưu "${word.expression}" vào SRS. Vui lòng thử lại.`
+    } catch (err: unknown) {
+      showTopToast(
+        getApiErrorMessage(
+          err,
+          word.isSavedToSrs
+            ? `Không thể gỡ "${word.expression}" khỏi SRS. Vui lòng thử lại.`
+            : `Không thể lưu "${word.expression}" vào SRS. Vui lòng thử lại.`
+        ),
+        "error"
       );
     } finally {
       setSavingMeaningIds((prev) => ({ ...prev, [meaningId]: false }));
@@ -886,8 +895,30 @@ export default function WatchHistoryPage() {
               ? "Đã lưu từ vựng vào SRS để ôn tập ngắt quãng!"
               : "Đã xóa từ vựng khỏi danh sách ôn tập SRS."
           );
+          setHistoryItems((prev) =>
+            prev.map((video) =>
+              video.videoId !== selectedVideo?.videoId
+                ? video
+                : {
+                    ...video,
+                    learningUnits: video.learningUnits.map((u) =>
+                      u.id === unitId ? { ...u, isSavedToFlashcard: isSaved } : u
+                    ),
+                  }
+            )
+          );
+          setSelectedVideo((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  learningUnits: prev.learningUnits.map((u) =>
+                    u.id === unitId ? { ...u, isSavedToFlashcard: isSaved } : u
+                  ),
+                }
+              : prev
+          );
           setSavedMeaningOverrides({});
-          void loadHistory();
+          void loadHistory(true);
         }}
       />
     </div>

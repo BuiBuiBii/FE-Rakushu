@@ -251,4 +251,9 @@ export interface SavedSrsWord {
   recentEncounterCount?: number; // Số lần nghe thấy trong video 7 ngày qua (Case 2)
   isRevoked?: boolean;
   isKnowledgeUnitActive?: boolean;
+  jlptLevel?: string | null;
+  knowledgeType?: string | null;
+  knowledgeCollectionId?: string | null;
+  knowledgeCollectionCode?: string | null;
+  knowledgeCollectionName?: string | null;
 }

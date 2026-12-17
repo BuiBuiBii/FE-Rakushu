@@ -13,6 +13,7 @@ import {
   TrendingUp,
   Video,
   Volume2,
+  Lock,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
 import { SavedItemScheduleDto } from "@/types/srs-api";
@@ -49,6 +50,8 @@ function formatShortDate(dateStr: string): string {
 interface SrsSpotlightFlipCardProps {
   item: SavedSrsWord;
   isSelected: boolean;
+  isMandatory?: boolean;
+  isSelectionFull?: boolean;
   onToggleSelect: (id: string) => void;
   onPreviewVideo: (word: SavedSrsWord) => void;
   onFlipChange?: (flipped: boolean) => void;
@@ -58,6 +61,8 @@ interface SrsSpotlightFlipCardProps {
 export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
   item,
   isSelected,
+  isMandatory = false,
+  isSelectionFull = false,
   onToggleSelect,
   onPreviewVideo,
   onFlipChange,
@@ -128,6 +133,8 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
   );
 
   const isUnavailable = isSrsWordUnavailable(item);
+  const isSelectionBlocked =
+    isSelectionFull && !isSelected && !isMandatory;
   const unavailableLabel = item.isRevoked ? "Đã ngừng sử dụng" : "Đang tạm ẩn";
   const unavailableReason = item.isRevoked
     ? "Ý nghĩa từ vựng này đã ngừng sử dụng. Hãy xóa thẻ khỏi sổ tay SRS."
@@ -233,30 +240,54 @@ export const SrsSpotlightFlipCard: React.FC<SrsSpotlightFlipCardProps> = ({
                 "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border transition-all group/chk",
                 isUnavailable
                   ? "bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 opacity-70 cursor-not-allowed"
-                  : isSelected
-                  ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 border-[#5B8267]/60 dark:border-[#7da78c]/65 text-[#5B8267] dark:text-[#b5dec0] font-bold shadow-2xs cursor-pointer"
-                  : "bg-white/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-[#5B8267] cursor-pointer"
+                  : isMandatory
+                    ? "bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-bold shadow-2xs cursor-not-allowed"
+                    : isSelectionBlocked
+                      ? "bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 opacity-70 cursor-not-allowed"
+                      : isSelected
+                        ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 border-[#5B8267]/60 dark:border-[#7da78c]/65 text-[#5B8267] dark:text-[#b5dec0] font-bold shadow-2xs cursor-pointer"
+                        : "bg-white/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-[#5B8267] cursor-pointer"
               )}
               title={
                 isUnavailable
                   ? unavailableReason
-                  : isSelected
-                  ? "Bỏ chọn từ này"
-                  : "Bấm vào ô này để chọn ôn từ vựng"
+                  : isMandatory
+                    ? "Từ quá hạn bắt buộc ôn - không thể bỏ chọn"
+                    : isSelectionBlocked
+                      ? "Phiên ôn đã đủ số từ tối đa"
+                      : isSelected
+                        ? "Bỏ chọn từ này"
+                        : "Bấm vào ô này để chọn ôn từ vựng"
               }
             >
               <span
                 className={cn(
                   "w-3.5 h-3.5 rounded flex items-center justify-center transition-colors shrink-0",
-                  !isUnavailable && isSelected
-                    ? "bg-[#5B8267] text-white"
-                    : "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover/chk:border-[#5B8267]"
+                  isMandatory
+                    ? "bg-rose-600 text-white"
+                    : !isUnavailable && isSelected
+                      ? "bg-[#5B8267] text-white"
+                      : isSelectionBlocked
+                        ? "border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 opacity-60"
+                        : "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover/chk:border-[#5B8267]"
                 )}
               >
-                {!isUnavailable && isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                {isMandatory ? (
+                  <Lock className="w-2.5 h-2.5 stroke-[2.5]" />
+                ) : (
+                  !isUnavailable && isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />
+                )}
               </span>
               <span className="text-[11px] font-semibold">
-                {isUnavailable ? "Tạm khóa ôn" : isSelected ? "Đã chọn ôn" : "Chọn để ôn"}
+                {isUnavailable
+                  ? "Tạm khóa ôn"
+                  : isMandatory
+                    ? "Bắt buộc ôn"
+                    : isSelectionBlocked
+                      ? "Đã đủ chỗ"
+                      : isSelected
+                        ? "Đã chọn ôn"
+                        : "Chọn để ôn"}
               </span>
             </button>
 

@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
-  Sparkles,
   Check,
   Loader2,
   Clock,
@@ -912,11 +911,7 @@ export function Step2MaterialCreator({
               </>
             ) : (
               <>
-                {editingMaterial ? (
-                  <Pencil className="w-4 h-4" />
-                ) : (
-                  <Sparkles className="w-4 h-4" />
-                )}
+                {editingMaterial && <Pencil className="w-4 h-4" />}
                 <span>
                   {editingMaterial ? "Lưu cập nhật" : "Tạo trích đoạn mới"}
                 </span>

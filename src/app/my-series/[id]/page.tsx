@@ -136,11 +136,7 @@ export default function SeriesDetailPage() {
   const [editingVideo, setEditingVideo] = useState<ImportedVideo | null>(null);
   const [isEditVideoModalOpen, setIsEditVideoModalOpen] = useState(false);
 
-  // 4. State xóa video
-  const [deletingVideoId, setDeletingVideoId] = useState<string | null>(null);
-  const [isDeletingVideo, setIsDeletingVideo] = useState(false);
-
-  // 5. State modal sửa & xóa Series
+  // 4. State modal sửa & xóa Series
   const [isEditSeriesModalOpen, setIsEditSeriesModalOpen] = useState(false);
   const [isUpdatingSeries, setIsUpdatingSeries] = useState(false);
   const [isDeleteSeriesModalOpen, setIsDeleteSeriesModalOpen] = useState(false);
@@ -361,27 +357,6 @@ export default function SeriesDetailPage() {
     return filteredVideos.slice(startIndex, startIndex + VIDEOS_PER_PAGE);
   }, [filteredVideos, startIndex]);
 
-  // Xóa video
-  const handleDeleteVideo = async () => {
-    if (!deletingVideoId) return;
-    setIsDeletingVideo(true);
-    try {
-      await videoApi.deleteVideo(deletingVideoId);
-      setVideos((prev) => prev.filter((v) => v.id !== deletingVideoId));
-      showToast("Đã xóa video khỏi chuỗi bài học thành công.");
-      setDeletingVideoId(null);
-    } catch (err: any) {
-      showTopToast(
-        err?.response?.data?.message ||
-          err?.message ||
-          "Không thể xóa video này.",
-        "error"
-      );
-    } finally {
-      setIsDeletingVideo(false);
-    }
-  };
-
   // Xử lý khi chọn ảnh bìa:
   // CHỈ lưu file vào state và hiển thị preview cục bộ,
   // TUYỆT ĐỐI CHƯA gọi presign-url hay upload S3 tại đây!
@@ -498,6 +473,10 @@ export default function SeriesDetailPage() {
   // Xác nhận xóa Series
   const handleConfirmDeleteSeries = async () => {
     if (!series) return;
+    if (videos.length > 0) {
+      setDeleteSeriesError("Không thể xóa chuỗi bài học vì đang có video bên trong.");
+      return;
+    }
     setIsDeletingSeries(true);
     setDeleteSeriesError(null);
 
@@ -574,12 +553,18 @@ export default function SeriesDetailPage() {
               </button>
               <button
                 type="button"
+                disabled={isLoading || videos.length > 0}
                 onClick={() => {
+                  if (videos.length > 0) return;
                   setDeleteSeriesError(null);
                   setIsDeleteSeriesModalOpen(true);
                 }}
-                className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 text-slate-400 transition-colors cursor-pointer"
-                title="Xóa series"
+                className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 text-slate-400 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-400 dark:disabled:hover:bg-transparent dark:disabled:hover:text-slate-400"
+                title={
+                  videos.length > 0
+                    ? "Không thể xóa series vì đang có video bên trong"
+                    : "Xóa series"
+                }
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -789,24 +774,11 @@ export default function SeriesDetailPage() {
                             </div>
                           </div>
 
-                          {/* Footer: Tập 1 & trash icon button */}
+                          {/* Footer: Tập */}
                           <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/90 flex items-center justify-between gap-2">
                             <span className="text-[11px] font-medium text-slate-400 dark:text-zinc-500">
                               Tập {globalIdx + 1}
                             </span>
-
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeletingVideoId(video.id);
-                              }}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                              title="Xóa video khỏi series"
-                              aria-label="Xóa video"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
                           </div>
                         </div>
                       );
@@ -905,46 +877,7 @@ export default function SeriesDetailPage() {
         }}
       />
 
-      {/* 7. Modal Xác nhận xóa Video */}
-      {deletingVideoId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div className="text-center space-y-1">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Xác nhận xóa video này?
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Hành động này sẽ gỡ video khỏi chuỗi bài học và xóa yêu cầu này.
-                Bạn sẽ không thể khôi phục sau khi xóa.
-              </p>
-            </div>
-            <div className="flex items-center gap-3 pt-2">
-              <button
-                type="button"
-                disabled={isDeletingVideo}
-                onClick={() => setDeletingVideoId(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                disabled={isDeletingVideo}
-                onClick={handleDeleteVideo}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
-              >
-                {isDeletingVideo && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Xác nhận xóa</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── 8. Modal Chỉnh sửa Series (Thiết kế đồng bộ chuẩn với Curator) ── */}
+      {/* ── 7. Modal Chỉnh sửa Series (Thiết kế đồng bộ chuẩn với Curator) ── */}
       {isMounted && isEditSeriesModalOpen && series && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div

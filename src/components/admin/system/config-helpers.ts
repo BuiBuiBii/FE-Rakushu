@@ -42,6 +42,10 @@ const GROUP_TAB_META: Record<string, GroupTabMeta> = {
     label: "Payment Gateway",
     subtitle: "Cổng thanh toán & thời gian giao dịch",
   },
+  Operation: {
+    label: "Operation",
+    subtitle: "Giới hạn vận hành tải video, Shadowing & quy tắc ôn tập SRS",
+  },
 };
 
 export function getGroupTabMeta(groupName?: string | null): GroupTabMeta {

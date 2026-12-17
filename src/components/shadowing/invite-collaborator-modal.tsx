@@ -369,7 +369,7 @@ export function InviteCollaboratorModal({
       } else if (finalItems.length === 0) {
         setLocalError(
           lookupError ||
-            "Vui lòng nhập đúng email của tài khoản Rakushu để xác nhận."
+          "Vui lòng nhập đúng email của tài khoản Rakushu để xác nhận."
         );
         return;
       }

@@ -747,6 +747,47 @@ function parseQuizApiError(err: any): ParsedQuizError {
     (errRes?.errors ? Object.values(errRes.errors).flat().join(", ") : "");
 
   const fullRaw = `${rawMessage} ${rawCode} ${backendDetail}`.toLowerCase();
+  const errorCode = String(errRes?.errorCode || errRes?.code || "").toUpperCase();
+
+  // 0a. Thiếu từ quá hạn bắt buộc trong phiên ôn
+  if (
+    errorCode === "QUIZ.OVERDUE_ITEMS_REQUIRED" ||
+    fullRaw.includes("quiz.overdue_items_required") ||
+    fullRaw.includes("mandatory overdue")
+  ) {
+    return {
+      title: "Thiếu từ quá hạn bắt buộc",
+      message:
+        backendDetail ||
+        "Phiên ôn phải bao gồm tất cả các từ quá hạn bắt buộc (các từ quá hạn lâu nhất).",
+      suggestion:
+        "Vui lòng quay lại Sổ tay SRS để hệ thống chọn lại đúng danh sách từ bắt buộc trước khi bắt đầu.",
+      technicalDetail: `HTTP ${status}: ${backendDetail || "QUIZ.OVERDUE_ITEMS_REQUIRED"}`,
+      type: "eligibility",
+      canRetry: false,
+      showSuggestion: true,
+    };
+  }
+
+  // 0b. Vượt giới hạn từ tối đa của phiên ôn
+  if (
+    errorCode === "QUIZ.MAX_ITEMS_EXCEEDED" ||
+    fullRaw.includes("quiz.max_items_exceeded") ||
+    fullRaw.includes("max_items_exceeded")
+  ) {
+    return {
+      title: "Vượt giới hạn số từ trong phiên",
+      message:
+        backendDetail ||
+        "Danh sách từ bạn chọn vượt quá số từ tối đa cho phép trong một phiên ôn.",
+      suggestion:
+        "Vui lòng quay lại Sổ tay SRS, bỏ bớt từ tự chọn rồi bắt đầu lại.",
+      technicalDetail: `HTTP ${status}: ${backendDetail || "QUIZ.MAX_ITEMS_EXCEEDED"}`,
+      type: "eligibility",
+      canRetry: false,
+      showSuggestion: true,
+    };
+  }
 
   // 1. Quá thời gian chờ (Timeout >= 60s hoặc kết nối chậm)
   if (
@@ -1538,43 +1579,16 @@ function SrsQuizContent() {
       const preferredQuizMode =
         effectiveQuizMode === "practice" ? "Cramming" : "SrsReview";
 
-      // Trường hợp không có cardIds cụ thể (không được truyền từ Sổ tay hoặc Launch config):
-      // Tự động lấy danh sách từ vựng đến hạn ôn tập (hoặc từ đang học) từ Sổ tay (đồng bộ với Flashcard)
+      // Chỉ tạo phiên khi có danh sách từ do người học chọn từ trang Sổ tay SRS.
+      // Không tự động lấy toàn bộ từ đến hạn khi vào trực tiếp /srs/quiz.
       if (cardIds.length === 0) {
-        try {
-          const dueItems = (await srsApi.getSavedItems({ isActive: true, dueOnly: true })).filter(
-            (it) => !it.isRevoked && it.isKnowledgeUnitActive !== false
-          );
-          const pool =
-            dueItems.length > 0
-              ? dueItems
-              : (await srsApi.getSavedItems({ isActive: true })).filter(
-                  (it) => !it.isRevoked && it.isKnowledgeUnitActive !== false
-                );
-          cardIds = pool
-            .map((it) => ("id" in it && it.id ? it.id : (it as any).cardId))
-            .filter(Boolean);
-        } catch (fetchPoolErr) {
-          console.warn("Không thể tải danh sách từ vựng từ sổ tay cho Quiz:", fetchPoolErr);
-        }
-      }
-
-      if (cardIds.length === 0) {
-        setQuizLoadError({
-          title: "Sổ tay chưa có từ vựng",
-          message:
-            "Sổ tay SRS của bạn hiện chưa có từ vựng nào. Hãy khám phá các video bài học và bấm 'Lưu vào sổ tay' để bắt đầu làm bài Quiz nhé!",
-          suggestion: "Bấm nút bên dưới để quay về Sổ tay SRS hoặc khám phá video nhé!",
-          technicalDetail: "Không tìm thấy từ vựng nào trong Sổ tay SRS của bạn.",
-          type: "eligibility",
-          canRetry: false,
-        });
         setIsLoadingQuiz(false);
+        router.replace("/srs");
         return;
       }
 
-      // Đảm bảo danh sách từ vựng độc nhất và tối đa 50 từ theo quy định của đề thi Backend
-      const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
+      // Gửi đúng danh sách người học đã chọn, không cắt bớt hay tự thay từ.
+      const uniqueCardIds = Array.from(new Set(cardIds));
       setQuizCardIds(uniqueCardIds);
 
       if (uniqueCardIds.length < 1) {
@@ -1603,13 +1617,22 @@ function SrsQuizContent() {
       } catch (firstErr: any) {
           const firstErrorDetail =
             firstErr?.response?.data?.detail || firstErr?.response?.data?.message || "";
+          const firstErrorCode = String(
+            firstErr?.response?.data?.errorCode || firstErr?.response?.data?.code || ""
+          ).toUpperCase();
+          const firstErrorDetailLower = String(firstErrorDetail).toLowerCase();
+          const isMandatoryOverdueError =
+            firstErrorCode === "QUIZ.OVERDUE_ITEMS_REQUIRED" ||
+            firstErrorDetailLower.includes("mandatory overdue");
 
           // Nếu Backend báo lỗi thẻ không "eligible" cho SrsReview (do các thẻ chưa đến hạn ôn hôm nay),
-          // tự động fallback sang chế độ Cramming để học viên vẫn tạo được đề và luyện tập bình thường
+          // tự động fallback sang chế độ Cramming để học viên vẫn tạo được đề và luyện tập bình thường.
+          // Không fallback cho lỗi thiếu từ quá hạn bắt buộc vì Cramming vẫn phải giữ các từ này.
           if (
             preferredQuizMode === "SrsReview" &&
             firstErr?.response?.status === 400 &&
-            (firstErrorDetail.toLowerCase().includes("eligible") || firstErrorDetail.toLowerCase().includes("due"))
+            !isMandatoryOverdueError &&
+            (firstErrorDetailLower.includes("eligible") || firstErrorDetailLower.includes("due"))
           ) {
             console.warn(
               "Thẻ chưa đến hạn SM-2, tự động fallback sang chế độ Cramming...",

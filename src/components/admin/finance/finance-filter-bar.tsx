@@ -95,8 +95,8 @@ export function FinanceFilterBar({
     () =>
       activeService
         ? EXTERNAL_SERVICES_META.find(
-            (s) => s.id.toLowerCase() === String(activeService).toLowerCase()
-          )
+          (s) => s.id.toLowerCase() === String(activeService).toLowerCase()
+        )
         : null,
     [activeService]
   );

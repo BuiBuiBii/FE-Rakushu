@@ -12,6 +12,16 @@ export interface WatchInterval {
   end: number;   // in seconds
 }
 
+export interface WatchHistoryLearningUnitOccurrence {
+  learningUnitId: string;
+  startTime: number;
+  endTime: number;
+  cueText: string;
+  isEncountered: boolean;
+  encounterCount: number;
+  rawPlaybackCount: number;
+}
+
 export interface HistoryLearningUnit {
   id: string;
   knowledgeMeaningId?: string;
@@ -30,6 +40,9 @@ export interface HistoryLearningUnit {
   rawPlaybackCount?: number; // Tổng số lần phát thô (Raw Playback Count)
   encounteredAtInterval?: WatchInterval;
   isSavedToFlashcard?: boolean;
+  occurrenceCount?: number;
+  encounteredOccurrenceCount?: number;
+  occurrences?: WatchHistoryLearningUnitOccurrence[];
 }
 
 export interface WatchedVideoHistoryItem {
@@ -740,9 +753,26 @@ export const watchHistoryService = {
     const unit = item.learningUnits.find((u) => u.id === unitId);
     if (!unit) return false;
 
-    unit.isSavedToFlashcard = !unit.isSavedToFlashcard;
+    const nextSaved = !unit.isSavedToFlashcard;
+    const kmId = unit.knowledgeMeaningId?.trim();
+    const validKmId = kmId && kmId !== "00000000-0000-0000-0000-000000000000" ? kmId.toLowerCase() : null;
+    const exprKey = `${(unit.expression || "").trim()}::${(unit.reading || "").trim()}::${(unit.meaningVi || "").trim()}`;
+
+    item.learningUnits.forEach((u) => {
+      const uKm = u.knowledgeMeaningId?.trim();
+      const uValidKm = uKm && uKm !== "00000000-0000-0000-0000-000000000000" ? uKm.toLowerCase() : null;
+      const uExprKey = `${(u.expression || "").trim()}::${(u.reading || "").trim()}::${(u.meaningVi || "").trim()}`;
+      if (
+        u.id === unitId ||
+        (validKmId && uValidKm === validKmId) ||
+        (!validKmId && !uValidKm && uExprKey === exprKey)
+      ) {
+        u.isSavedToFlashcard = nextSaved;
+      }
+    });
+
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    return Boolean(unit.isSavedToFlashcard);
+    return nextSaved;
   },
 
   /**

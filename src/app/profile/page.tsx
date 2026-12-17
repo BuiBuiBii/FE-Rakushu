@@ -83,8 +83,8 @@ export default function ProfilePage() {
   };
 
   // Tải danh sách video đã xem gần đây thực tế từ Backend API
-  const fetchRecentWatchHistory = useCallback(async () => {
-    setIsLoadingRecentVideos(true);
+  const fetchRecentWatchHistory = useCallback(async (silent = false) => {
+    if (!silent) setIsLoadingRecentVideos(true);
     try {
       const items = await videoTrackingApi.getWatchHistory();
       if (Array.isArray(items)) {
@@ -95,7 +95,10 @@ export default function ProfilePage() {
               new Date(b.lastWatchedAt).getTime() - new Date(a.lastWatchedAt).getTime()
           );
         setRecentVideos(mapped);
-      } else {
+        setSelectedHistoryVideo((curr) =>
+          curr ? mapped.find((m) => m.videoId === curr.videoId) ?? curr : curr
+        );
+      } else if (!silent) {
         setRecentVideos([]);
       }
     } catch (err) {
@@ -312,7 +315,6 @@ export default function ProfilePage() {
     let avatarKeyToSave: string;
 
     if (avatarFile) {
-      triggerToast("⏳ Đang tải ảnh lên Amazon S3 qua Presigned URL...");
       const { key } = await storageApi.uploadFile(avatarFile);
       avatarKeyToSave = key;
       savedAvatarKeyRef.current = key;
@@ -468,8 +470,6 @@ export default function ProfilePage() {
       ...prev,
       avatar: previewUrl,
     }));
-
-    triggerToast("Đã chọn ảnh đại diện. Nhấn 'Lưu thay đổi' để hoàn tất cập nhật!");
   };
 
   // Xử lý lưu từ Modal Chỉnh sửa hồ sơ (EditProfileModal)
@@ -697,13 +697,35 @@ export default function ProfilePage() {
         video={selectedHistoryVideo}
         isOpen={isUnitsModalOpen}
         onClose={() => setIsUnitsModalOpen(false)}
-        onUpdateFlashcard={(_unitId, isSaved) => {
+        onUpdateFlashcard={(unitId, isSaved) => {
           triggerToast(
             isSaved
               ? "Đã lưu từ vựng vào SRS để ôn tập ngắt quãng!"
               : "Đã xóa từ vựng khỏi danh sách ôn tập SRS."
           );
-          void fetchRecentWatchHistory();
+          setRecentVideos((prev) =>
+            prev.map((video) =>
+              video.videoId !== selectedHistoryVideo?.videoId
+                ? video
+                : {
+                    ...video,
+                    learningUnits: video.learningUnits.map((u) =>
+                      u.id === unitId ? { ...u, isSavedToFlashcard: isSaved } : u
+                    ),
+                  }
+            )
+          );
+          setSelectedHistoryVideo((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  learningUnits: prev.learningUnits.map((u) =>
+                    u.id === unitId ? { ...u, isSavedToFlashcard: isSaved } : u
+                  ),
+                }
+              : prev
+          );
+          void fetchRecentWatchHistory(true);
         }}
       />
     </div>

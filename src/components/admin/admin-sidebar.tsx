@@ -12,7 +12,7 @@ import {
   Workflow,
   Settings,
   ShieldCheck,
-  Wallet,
+  LibraryBig,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
@@ -48,21 +48,14 @@ export function AdminSidebar() {
   const navItems = [
     {
       id: "analytics",
-      label: "Chỉ số & Doanh thu",
+      label: "Doanh thu & Tài chính",
       shortLabel: "Doanh thu",
       href: "/admin",
       icon: BarChart3,
       isActive:
         pathname === "/admin" ||
-        pathname.startsWith("/admin/analytics"),
-    },
-    {
-      id: "finance",
-      label: "Phân tích tài chính",
-      shortLabel: "Tài chính",
-      href: "/admin/finance",
-      icon: Wallet,
-      isActive: pathname.startsWith("/admin/finance"),
+        pathname.startsWith("/admin/analytics") ||
+        pathname.startsWith("/admin/finance"),
     },
     {
       id: "payments",
