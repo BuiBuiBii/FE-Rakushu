@@ -12,7 +12,6 @@ import {
 } from "recharts";
 import { TrendingUp, Layers, BarChart3, LineChart as LineChartIcon } from "lucide-react";
 import {
-  MOCK_PERFORMANCE_OVERVIEW_COLUMNS,
   PerformanceBarData,
 } from "@/services/admin-analytics-data";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -30,9 +29,7 @@ export function PerformanceOverviewChart({
   isLoading = false,
   revenueOnly = false,
 }: PerformanceOverviewChartProps) {
-  const data = (monthlyData && monthlyData.length > 0)
-    ? monthlyData
-    : MOCK_PERFORMANCE_OVERVIEW_COLUMNS;
+  const data = monthlyData ?? [];
 
   const [viewMode, setViewMode] = useState<ViewMode>(revenueOnly ? "revenue" : "both");
 
