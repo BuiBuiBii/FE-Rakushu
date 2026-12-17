@@ -98,6 +98,10 @@ export interface IngestionRequest {
   reviewedByCuratorId?: string;
   reviewedByCuratorName?: string;
   isCuratorUpload?: boolean;
+  contentCategoryId?: string;
+  seriesId?: string;
+  seriesName?: string;
+  sourceType?: string;
 }
 
 // ==========================================
