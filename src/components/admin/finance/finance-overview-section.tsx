@@ -500,6 +500,7 @@ export function FinanceOverviewSection({
 
   return (
     <div className="space-y-6">
+      {false && (<>
       {/* SECTION DIVIDER */}
       <div className="flex items-center gap-3 pt-1">
         <span className="text-xs font-extrabold uppercase tracking-widest text-slate-700 dark:text-slate-200 shrink-0">
@@ -846,6 +847,8 @@ export function FinanceOverviewSection({
         </div>
       </div>
 
+      </>)}
+
       {/* SECTION DIVIDER */}
       <div className="flex items-center gap-3 pt-1">
         <span className="text-xs font-extrabold uppercase tracking-widest text-slate-700 dark:text-slate-200 shrink-0">
@@ -861,9 +864,9 @@ export function FinanceOverviewSection({
           <div className="space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
+                <Cloud className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
                 <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                  Chi phí theo dịch vụ
+                  AWS &amp; Azure · Chi phí theo dịch vụ
                 </h3>
               </div>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
