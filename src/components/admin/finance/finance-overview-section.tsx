@@ -31,6 +31,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { FinanceKpiCards } from "@/components/admin/finance/finance-kpi-cards";
+import { FinanceDetailTable } from "@/components/admin/finance/finance-detail-table";
 import {
   formatOriginalCurrency,
   formatVnd,
@@ -849,6 +850,15 @@ export function FinanceOverviewSection({
 
       </>)}
 
+      <FinanceDetailTable
+        expensesByService={expensesByService}
+        monthlyRows={activeMonthlyRows}
+        totalExpenses={totalExpenses}
+        isLoading={isLoading}
+        onSelectService={onSelectService}
+      />
+
+      {false && (<>
       {/* SECTION DIVIDER */}
       <div className="flex items-center gap-3 pt-1">
         <span className="text-xs font-extrabold uppercase tracking-widest text-slate-700 dark:text-slate-200 shrink-0">
@@ -1062,6 +1072,7 @@ export function FinanceOverviewSection({
           </div>
         </div>
       </div>
+      </>)}
     </div>
   );
 }
