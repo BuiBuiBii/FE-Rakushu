@@ -7,10 +7,10 @@ import {
 } from "@/services/materials-analytics";
 
 /**
- * Standard contract fallback if backend GET /api/analytics/admin/dashboard
- * has not yet been deployed or returns 404 in temporary environments.
+ * This module is kept for the server-backed Admin Analytics contract.
+ * Do not return fabricated dashboard values when the endpoint is unavailable.
  */
-const DEFAULT_FALLBACK_ADMIN_DASHBOARD: AdminDashboardDto = {
+/* const DEFAULT_FALLBACK_ADMIN_DASHBOARD: AdminDashboardDto = {
   generatedAt: new Date().toISOString(),
   periodDays: 30,
   revenue: {
@@ -108,7 +108,7 @@ const DEFAULT_FALLBACK_ADMIN_DASHBOARD: AdminDashboardDto = {
       { title: "Coffee Break Conversation in Akihabara", sizeMb: 430.0, duration: "08:15", status: "Ready" },
     ],
   },
-};
+}; */
 
 export const adminAnalyticsApi = {
   /**
@@ -128,10 +128,10 @@ export const adminAnalyticsApi = {
       if (data && "data" in data && data.data && "revenue" in data.data) {
         return data.data as AdminDashboardDto;
       }
-      return DEFAULT_FALLBACK_ADMIN_DASHBOARD;
+      throw new Error("API Admin Dashboard trả về dữ liệu không hợp lệ.");
     } catch (err: any) {
-      console.warn("Backend /api/analytics/admin/dashboard returned fallback:", err?.message);
-      return DEFAULT_FALLBACK_ADMIN_DASHBOARD;
+      console.warn("Backend /api/analytics/admin/dashboard failed:", err?.message);
+      throw err;
     }
   },
 

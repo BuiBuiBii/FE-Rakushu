@@ -19,8 +19,6 @@ interface AnalyticsKpiRowProps {
   totalRevenue?: number;
   revenueChange?: number;
   lastMonthRevenue?: number;
-  retentionRate?: number;
-  churnRate?: number;
   isLoading?: boolean;
 }
 
@@ -34,8 +32,6 @@ export function AnalyticsKpiRow({
   totalRevenue = 0,
   revenueChange = 0,
   lastMonthRevenue = 0,
-  retentionRate = 94.6,
-  churnRate = 2.1,
   isLoading = false,
 }: AnalyticsKpiRowProps) {
   const formatVnd = (val: number) => {
@@ -136,7 +132,7 @@ export function AnalyticsKpiRow({
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between min-h-[160px] transition-transform hover:-translate-y-0.5">
         <div className="flex items-center justify-between">
           <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-            Doanh thu định kỳ (MRR)
+            Tổng doanh thu
           </span>
           <div className="w-10 h-10 rounded-full bg-[#476b52] dark:bg-[#3d5e47] text-white flex items-center justify-center shadow-md shadow-[#395843]/20 dark:shadow-black/30 dark:ring-1 dark:ring-[#8fbf9e]/50">
             <CircleDollarSign className="w-5 h-5" />

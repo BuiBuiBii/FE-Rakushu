@@ -170,10 +170,7 @@ export default function AdminDashboardPage() {
     [subscriptions]
   );
 
-  const totalSubscribers = useMemo(() => {
-    if (activeSubscriptions.length > 0) return activeSubscriptions.length;
-    return successfulPayments.length;
-  }, [activeSubscriptions, successfulPayments]);
+  const totalSubscribers = activeSubscriptions.length;
 
   const thisMonthSubscribers = thisMonthPayments.length;
   const lastMonthSubscribers = lastMonthPayments.length;
@@ -269,18 +266,17 @@ export default function AdminDashboardPage() {
         ? `${(totalRevenue / 1_000_000).toFixed(1)}M ₫`
         : new Intl.NumberFormat("vi-VN").format(totalRevenue) + " ₫";
 
-    // Target calculation: e.g. based on this month revenue vs benchmark
-    const percentage = Math.min(
-      100,
-      Math.max(15, Math.round((thisMonthRevenue / Math.max(lastMonthRevenue * 1.2, 5000000)) * 100))
-    );
+    // This is a comparison with the previous month, not a fabricated target.
+    const percentage = lastMonthRevenue > 0
+      ? Math.min(100, Math.max(0, Math.round((thisMonthRevenue / lastMonthRevenue) * 100)))
+      : 0;
 
     const signSales = subscribersChange >= 0 ? "+" : "";
     const signRev = revenueChange >= 0 ? "+" : "";
 
     return {
       percentage: totalRevenue > 0 ? percentage : 0,
-      label: "Tăng trưởng doanh số",
+      label: "So với tháng trước",
       totalSales: `${successfulPayments.length.toLocaleString("vi-VN")}`,
       salesChange: `${signSales}${subscribersChange.toFixed(1)}%`,
       totalRevenue: formattedRev,
@@ -349,7 +345,6 @@ export default function AdminDashboardPage() {
         monthlyRevenue: planRevenue,
         percentageOfTotal,
         arpu,
-        renewalRate: 95,
       };
     });
   }, [plans, successfulPayments, subscriptions, totalRevenue]);

@@ -22,7 +22,7 @@ export interface TierRevenueBreakdown {
   monthlyRevenue: number;
   percentageOfTotal: number;
   arpu: number; // Average revenue per user
-  renewalRate: number; // %
+  renewalRate?: number; // %; only shown when provided by the backend
 }
 
 export interface ServiceHealthStatus {

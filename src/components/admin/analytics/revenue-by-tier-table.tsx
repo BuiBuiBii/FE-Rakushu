@@ -43,7 +43,7 @@ export function RevenueByTierTable({
               <th className="px-4 py-3">Thuê bao trả phí</th>
               <th className="px-4 py-3">Doanh thu / tháng</th>
               <th className="px-4 py-3">Tỷ trọng</th>
-              <th className="px-4 py-3">ARPU bình quân</th>
+              <th className="px-4 py-3">Doanh thu bình quân / thuê bao</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-sm">

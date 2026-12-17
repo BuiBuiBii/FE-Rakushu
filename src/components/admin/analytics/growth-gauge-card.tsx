@@ -2,7 +2,6 @@
 
 import React from "react";
 import { ArrowUpRight, Target, Sparkles } from "lucide-react";
-import { MOCK_GROWTH_GAUGE } from "@/services/admin-analytics-data";
 
 export interface GrowthGaugeCardProps {
   percentage?: number;
@@ -16,13 +15,13 @@ export interface GrowthGaugeCardProps {
 }
 
 export function GrowthGaugeCard({
-  percentage = MOCK_GROWTH_GAUGE.percentage,
-  label = MOCK_GROWTH_GAUGE.label,
-  totalSales = MOCK_GROWTH_GAUGE.totalSales,
-  salesChange = MOCK_GROWTH_GAUGE.salesChange,
-  totalRevenue = MOCK_GROWTH_GAUGE.totalRevenue,
-  revenueChange = MOCK_GROWTH_GAUGE.revenueChange,
-  targetRevenue = "200.0M ₫",
+  percentage = 0,
+  label = "So với tháng trước",
+  totalSales = "—",
+  salesChange = "—",
+  totalRevenue = "—",
+  revenueChange = "—",
+  targetRevenue,
   isLoading = false,
 }: GrowthGaugeCardProps) {
   // Segmented semi-circle arc math
@@ -127,7 +126,7 @@ export function GrowthGaugeCard({
           </span>
           <div className="mt-1 flex items-center gap-1 text-[11px] text-[#5B8267] dark:text-[#b5dec0] font-semibold">
             <Sparkles className="w-3 h-3" />
-            <span>Mục tiêu: {targetRevenue}</span>
+            {targetRevenue && <span>Mục tiêu: {targetRevenue}</span>}
           </div>
         </div>
       </div>
