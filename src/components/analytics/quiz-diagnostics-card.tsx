@@ -358,12 +358,12 @@ export function QuizDiagnosticsCard({
           </div>
 
           {/* Thanh 3 chỉ số Tóm tắt (Mini Stat Strip) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/70 dark:border-slate-800 p-2 text-xs tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/70 dark:border-slate-800 p-1.5 text-[11px] tabular-nums">
             {/* 1. Tổng lượt làm Quiz */}
-            <div className="sm:pr-3.5 flex flex-col justify-between">
+            <div className="sm:pr-2.5 flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-1 h-4">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
+                <div className="flex items-center gap-1 h-3.5">
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block truncate">
                     Tổng lượt làm Quiz
                   </span>
                   <Tooltip>
@@ -380,16 +380,16 @@ export function QuizDiagnosticsCard({
                     </TooltipContent>
                   </Tooltip>
                 </div>
-                <div className="flex items-baseline gap-1 mt-1">
-                  <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
                     {quizSummary.totalCompletedAttempts}
                   </span>
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     bài làm
                   </span>
                 </div>
               </div>
-              <span className="text-[10.5px] text-slate-400 dark:text-slate-500 block mt-1 truncate">
+              <span className="text-[9.5px] text-slate-400 dark:text-slate-500 block mt-0.5 truncate">
                 {typeof quizSummary.totalAnsweredQuestions === "number" && quizSummary.totalAnsweredQuestions > 0
                   ? `Đã làm ${quizSummary.totalAnsweredQuestions} câu hỏi`
                   : "Gồm kiểm tra & ôn tập"}
@@ -397,27 +397,27 @@ export function QuizDiagnosticsCard({
             </div>
 
             {/* 2. Điểm trung bình Quiz */}
-            <div className="pt-2 sm:pt-0 sm:px-3.5 flex flex-col justify-between">
+            <div className="pt-1 sm:pt-0 sm:px-2.5 flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-1 h-4">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
+                <div className="flex items-center gap-1 h-3.5">
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block truncate">
                     Điểm trung bình Quiz
                   </span>
                 </div>
-                <div className="flex items-baseline gap-0.5 mt-1">
-                  <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
+                <div className="flex items-baseline gap-0.5 mt-0.5">
+                  <span className="text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
                     {quizSummary.totalCompletedAttempts > 0
                       ? quizSummary.averageScore.toFixed(1)
                       : "—"}
                   </span>
                   {quizSummary.totalCompletedAttempts > 0 && (
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       %
                     </span>
                   )}
                 </div>
               </div>
-              <span className="text-[10.5px] text-slate-400 dark:text-slate-500 block mt-1 truncate">
+              <span className="text-[9.5px] text-slate-400 dark:text-slate-500 block mt-0.5 truncate">
                 SRS:{" "}
                 {srsMode && srsMode.completedCount > 0
                   ? `${srsMode.averageScore.toFixed(1)}%`
@@ -433,27 +433,27 @@ export function QuizDiagnosticsCard({
             <div
               onClick={() => bestSkill && handleToggleType(bestSkill.questionTypeCode)}
               className={cn(
-                "pt-2 sm:pt-0 sm:pl-3.5 cursor-pointer group transition-colors flex flex-col justify-between rounded-lg sm:rounded-none",
+                "pt-1 sm:pt-0 sm:pl-2.5 cursor-pointer group transition-colors flex flex-col justify-between rounded-lg sm:rounded-none",
                 selectedTypeCode === bestSkill?.questionTypeCode && "bg-[#5B8267]/10 dark:bg-[#5B8267]/25"
               )}
               title="Bấm để xem chi tiết kỹ năng này"
             >
               <div>
-                <div className="flex items-center gap-1 h-4">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate group-hover:text-slate-700 dark:group-hover:text-slate-200">
+                <div className="flex items-center gap-1 h-3.5">
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block truncate group-hover:text-slate-700 dark:group-hover:text-slate-200">
                     Dạng có tỷ lệ đúng cao nhất
                   </span>
                 </div>
-                <div className="flex items-baseline gap-1.5 mt-1 min-w-0">
-                  <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums shrink-0">
+                <div className="flex items-baseline gap-1.5 mt-0.5 min-w-0">
+                  <span className="text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums shrink-0">
                     {bestSkill ? `${bestSkill.accuracyRate.toFixed(1)}%` : "—"}
                   </span>
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate">
                     {bestSkill?.questionTypeName || "—"}
                   </span>
                 </div>
               </div>
-              <span className="text-[10.5px] text-slate-400 dark:text-slate-500 block mt-1 truncate">
+              <span className="text-[9.5px] text-slate-400 dark:text-slate-500 block mt-0.5 truncate">
                 Phản xạ {bestSkill?.avgTimeSpentSeconds > 0 ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"} · Chuẩn {bestSkill.expectedDurationSeconds}s
               </span>
             </div>
