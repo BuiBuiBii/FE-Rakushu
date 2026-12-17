@@ -40,10 +40,11 @@ import {
   mapLearnerVideoToIngestionRequest,
 } from "@/services/curator-requests-mapper";
 import { markVideoSoftDeleted } from "@/services/video-management-data";
-import { contentCategoryApi, processingJobLogApi, seriesApi, videoApi } from "@/api";
+import { contentCategoryApi, processingJobLogApi, seriesApi, userApi, videoApi } from "@/api";
 import { curatorAnalyticsApi, CuratorVideosSummaryCountsDto } from "@/api/curator-analytics.api";
 import { ContentCategoryResponse } from "@/types/content-category";
 import { SeriesResponse } from "@/types/series";
+import { UserLookupDto } from "@/types/user";
 import {
   LearnerVideoItem,
   GetLearnerVideosParams,
@@ -167,6 +168,7 @@ export default function CuratorVideosPage() {
   const [seriesList, setSeriesList] = useState<SeriesResponse[]>([]);
   const [isFilterPopoverOpen, setIsFilterPopoverOpen] = useState<boolean>(false);
   const filterPopoverRef = useRef<HTMLDivElement | null>(null);
+  const userLookupCacheRef = useRef<Map<string, (UserLookupDto & { id?: string; userId?: string }) | null>>(new Map());
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{
@@ -448,6 +450,23 @@ export default function CuratorVideosPage() {
 
   const latestFetchIdRef = useRef<number>(0);
 
+  const applyCachedUsers = useCallback((items: IngestionRequest[]): IngestionRequest[] => {
+    return items.map((req) => {
+      const emailKey = req.learner.learnerEmail?.trim().toLowerCase();
+      if (!emailKey) return req;
+      const cached = userLookupCacheRef.current.get(emailKey);
+      if (!cached) return req;
+      return {
+        ...req,
+        learner: {
+          ...req.learner,
+          learnerAvatar: cached.avatarUrl || req.learner.learnerAvatar,
+          learnerName: cached.fullName?.trim() || req.learner.learnerName,
+        },
+      };
+    });
+  }, []);
+
   // Fetch data from GET /api/videos
   const fetchRequests = useCallback(
     async (page: number = 1, showRefresh: boolean = false) => {
@@ -488,10 +507,71 @@ export default function CuratorVideosPage() {
 
         if (data && Array.isArray(data.items)) {
           if (data.items.length > 0) {
-            const mapped: IngestionRequest[] = data.items.map((item: LearnerVideoItem) =>
-              mapLearnerVideoToIngestionRequest(item)
+            const mapped: IngestionRequest[] = applyCachedUsers(
+              data.items.map((item: LearnerVideoItem) =>
+                mapLearnerVideoToIngestionRequest(item)
+              )
             );
             setRequests(mapped);
+
+            // Làm giàu avatar & tên thật người đăng từ GET /api/users/by-email
+            const uncachedEmails = Array.from(
+              new Set(
+                mapped
+                  .map((r) => r.learner.learnerEmail?.trim())
+                  .filter(
+                    (email): email is string =>
+                      Boolean(email) &&
+                      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
+                      !userLookupCacheRef.current.has(email.toLowerCase())
+                  )
+              )
+            );
+
+            if (uncachedEmails.length > 0) {
+              void Promise.allSettled(
+                uncachedEmails.map(async (email) => {
+                  try {
+                    const res = await userApi.getUserByEmail(email);
+                    const user = ((res as any)?.data || res) as
+                      | (UserLookupDto & { id?: string; userId?: string })
+                      | null;
+                    userLookupCacheRef.current.set(email.toLowerCase(), user || null);
+                    return { email: email.toLowerCase(), user };
+                  } catch {
+                    userLookupCacheRef.current.set(email.toLowerCase(), null);
+                    return null;
+                  }
+                })
+              ).then((results) => {
+                if (fetchId !== latestFetchIdRef.current) return;
+                const resolvedMap = new Map<
+                  string,
+                  UserLookupDto & { id?: string; userId?: string }
+                >();
+                for (const result of results) {
+                  if (result.status === "fulfilled" && result.value?.user) {
+                    resolvedMap.set(result.value.email, result.value.user);
+                  }
+                }
+                if (resolvedMap.size === 0) return;
+                setRequests((prev) =>
+                  prev.map((req) => {
+                    const key = req.learner.learnerEmail?.trim().toLowerCase();
+                    const user = key ? resolvedMap.get(key) : undefined;
+                    if (!user) return req;
+                    return {
+                      ...req,
+                      learner: {
+                        ...req.learner,
+                        learnerAvatar: user.avatarUrl || req.learner.learnerAvatar,
+                        learnerName: user.fullName?.trim() || req.learner.learnerName,
+                      },
+                    };
+                  })
+                );
+              });
+            }
 
             // Nếu GET /api/videos chưa trả về createdAt, lấy ngày tạo thật từ chi tiết video hoặc processing log
             const missingDateIds = mapped.filter((r) => !r.createdAt).map((r) => r.id);
@@ -586,6 +666,7 @@ export default function CuratorVideosPage() {
     [
       pagination.pageSize,
       debouncedSearch,
+      applyCachedUsers,
       contentCategoryFilter,
       seriesFilter,
       sourceTypeFilter,
@@ -1464,19 +1545,19 @@ export default function CuratorVideosPage() {
                         <td className="py-3.5 px-3 align-middle whitespace-nowrap">
                           <div className="flex items-center gap-2.5">
                             <div className="relative w-7 h-7 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-[#5B8267]/15">
+                              <span className="absolute inset-0 flex items-center justify-center font-bold text-[10px] text-[#5B8267] dark:text-[#7ba989] font-mono">
+                                {getInitials(req.learner.learnerName)}
+                              </span>
                               {req.learner.learnerAvatar ? (
                                 <img
                                   src={req.learner.learnerAvatar}
                                   alt={req.learner.learnerName}
-                                  className="w-full h-full object-cover"
+                                  className="relative z-10 w-full h-full object-cover"
                                   onError={(e) => {
                                     (e.target as HTMLElement).style.display = "none";
                                   }}
                                 />
                               ) : null}
-                              <span className="absolute inset-0 flex items-center justify-center font-bold text-[10px] text-[#5B8267] dark:text-[#7ba989] font-mono">
-                                {getInitials(req.learner.learnerName)}
-                              </span>
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
@@ -1812,8 +1893,20 @@ export default function CuratorVideosPage() {
                       {/* Uploader & Status Info */}
                       <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-6 h-6 rounded-full bg-[#5B8267]/15 flex items-center justify-center text-[10px] font-bold text-[#5B8267] dark:text-[#7ba989] shrink-0 font-mono">
-                            {getInitials(req.learner.learnerName)}
+                          <div className="relative w-6 h-6 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-[#5B8267]/15">
+                            <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-[#5B8267] dark:text-[#7ba989] font-mono">
+                              {getInitials(req.learner.learnerName)}
+                            </span>
+                            {req.learner.learnerAvatar ? (
+                              <img
+                                src={req.learner.learnerAvatar}
+                                alt={req.learner.learnerName}
+                                className="relative z-10 w-full h-full object-cover"
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display = "none";
+                                }}
+                              />
+                            ) : null}
                           </div>
                           <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[100px] text-[11px]">
                             {req.learner.learnerName}

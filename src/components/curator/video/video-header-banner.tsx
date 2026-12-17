@@ -146,9 +146,19 @@ export function VideoLearnerInfoCard({ video }: { video: StudioVideo }) {
       {/* 1. Dòng 1: Chỉ hiển thị thông tin khi video do Learner gửi lên (Không hiển thị thông tin Curator) */}
       {!isCurated && (
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap pb-2 border-b border-slate-100 dark:border-slate-800/70 text-xs sm:text-sm">
-          <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
-            <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-blue-500/15 text-blue-600 dark:text-blue-400">
+          <span className="inline-flex items-center gap-2 font-bold text-slate-900 dark:text-white">
+            <span className="relative w-7 h-7 rounded-full overflow-hidden flex items-center justify-center shrink-0 bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/20">
               <User className="w-3.5 h-3.5" />
+              {video.uploaderAvatar && (
+                <img
+                  src={video.uploaderAvatar}
+                  alt={video.uploaderName || "Học viên"}
+                  className="absolute inset-0 z-10 w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = "none";
+                  }}
+                />
+              )}
             </span>
             <span>{video.uploaderName || "Học viên"}</span>
           </span>
