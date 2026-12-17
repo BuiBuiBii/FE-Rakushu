@@ -71,20 +71,13 @@ export function PerformanceOverviewChart({
     const sorted = [...chartData].sort((a, b) => b.revenue - a.revenue);
     const peak = sorted[0];
 
-    const formatVndShort = (val: number) => {
-      if (val >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(2)} tỷ ₫`;
-      if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M ₫`;
-      if (val >= 1_000) return `${(val / 1_000).toFixed(0)}k ₫`;
-      return `${val} ₫`;
-    };
-
     const formatVndExact = (val: number) =>
       `${new Intl.NumberFormat("vi-VN").format(Math.round(val))} ₫`;
 
     return {
       totalRevenueText: formatVndExact(totalRevenue),
-      avgMonthlyRevenueText: formatVndShort(Math.round(totalRevenue / chartData.length)),
-      peakMonth: `${peak.month} (${formatVndShort(peak.revenue)})`,
+      avgMonthlyRevenueText: formatVndExact(Math.round(totalRevenue / chartData.length)),
+      peakMonth: `${peak.month} (${formatVndExact(peak.revenue)})`,
       totalSalesText: `${totalSales.toLocaleString("vi-VN")} đơn`,
     };
   }, [chartData]);
