@@ -3,12 +3,13 @@
 import React from "react";
 import Link from "next/link";
 import {
-  Play,
   BookOpen,
   Sparkles,
   Trash2,
   AlertTriangle,
   ExternalLink,
+  Youtube,
+  FileVideo,
   Loader2,
   Edit3,
   Tag,
@@ -17,9 +18,9 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { ImportedVideo } from "@/types/video-management";
+import { getCategoryVietnameseName } from "@/types/category-videos";
 import { LearnerVideoStatusBadge } from "./learner-video-status-badge";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
-import { toSlug } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 
 interface VideoStatusCardProps {
@@ -44,14 +45,20 @@ export function VideoStatusCard({
   const isPendingReview = !isSoftDeleted && video.status === "pending_review";
   const isRejected = !isSoftDeleted && video.status === "rejected";
   const isProcessing = !isSoftDeleted && video.status === "processing";
+  const isYouTubeSource =
+    video.sourceType === "url" &&
+    (!video.sourceUrl || /youtube\.com|youtu\.be/i.test(video.sourceUrl));
   const hasApprovedStats =
     isApproved &&
     (video.vocabularyCount !== undefined || video.grammarPointsCount !== undefined);
+  const categoryViName =
+    getCategoryVietnameseName(video.category, video.categorySlug) || video.category;
+  const categoryJaName = video.categoryJapaneseName?.trim();
 
   return (
     <div
       className={cn(
-        "rounded-3xl border p-4 sm:p-5 shadow-2xs transition-all duration-200 flex flex-col md:flex-row gap-4 sm:gap-5 items-start relative group",
+        "h-full rounded-3xl border p-5 shadow-2xs transition-all duration-200 flex flex-col sm:flex-row gap-5 items-stretch relative group",
         isSoftDeleted
           ? "bg-slate-100/90 dark:bg-[#121920]/90 border-slate-300 dark:border-slate-800 grayscale contrast-90 opacity-75 hover:opacity-90 shadow-none"
           : "bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 hover:shadow-md"
@@ -60,7 +67,7 @@ export function VideoStatusCard({
       {/* 1. Thumbnail Container */}
       <div
         className={cn(
-          "w-full md:w-56 lg:w-64 aspect-video rounded-2xl overflow-hidden relative shrink-0 border",
+          "w-full sm:w-52 lg:w-56 xl:w-72 aspect-video sm:aspect-auto sm:min-h-[200px] sm:self-stretch rounded-2xl overflow-hidden relative shrink-0 border",
           isSoftDeleted
             ? "bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
             : "bg-slate-100 dark:bg-slate-800 border-slate-100 dark:border-slate-750"
@@ -70,7 +77,7 @@ export function VideoStatusCard({
           src={video.thumbnail}
           alt={video.title}
           className={cn(
-            "w-full h-full object-cover transition-all duration-300",
+            "w-full h-full sm:absolute sm:inset-0 object-cover transition-all duration-300",
             isSoftDeleted ? "grayscale brightness-90" : "group-hover:scale-103"
           )}
           onError={(e) => {
@@ -79,36 +86,47 @@ export function VideoStatusCard({
           }}
         />
 
-        {/* Source Badge (Youtube link) */}
-        {!isSoftDeleted && video.sourceType === "url" && (
-          <div className="absolute top-2.5 left-2.5">
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/60 text-white backdrop-blur-md flex items-center gap-1">
-              <ExternalLink className="w-3 h-3" />
-              <span>Link URL</span>
-            </span>
+        {/* Source Badge: YouTube hoặc Tệp từ máy tính */}
+        {!isSoftDeleted && (
+          <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none">
+            {video.sourceType === "url" ? (
+              isYouTubeSource ? (
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black/70 text-white backdrop-blur-md border border-white/15 flex items-center gap-1 shadow-xs">
+                  <Youtube className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                  <span>YouTube</span>
+                </span>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black/70 text-white backdrop-blur-md border border-white/15 flex items-center gap-1 shadow-xs">
+                  <ExternalLink className="w-3 h-3 text-sky-300 shrink-0" />
+                  <span>Link URL</span>
+                </span>
+              )
+            ) : (
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black/70 text-white backdrop-blur-md border border-white/15 flex items-center gap-1 shadow-xs">
+                <FileVideo className="w-3 h-3 text-[#a3c4ad] shrink-0" />
+                <span>Tệp từ máy</span>
+              </span>
+            )}
           </div>
         )}
 
         {/* Duration or File Size Badge */}
         {!isSoftDeleted && (video.duration || video.fileSize) && (
-          <div className="absolute bottom-2.5 right-2.5">
+          <div className="absolute bottom-2.5 right-2.5 z-10 pointer-events-none">
             <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-black/75 text-white backdrop-blur-xs">
               {video.duration || video.fileSize}
             </span>
           </div>
         )}
 
-        {/* Center Overlay Icon for Approved */}
+        {/* Clickable thumbnail link for Approved (without center Play icon) */}
         {isApproved && (
           <Link
             href={`/watch/${video.id}`}
-            className="absolute inset-0 bg-black/20 hover:bg-black/35 flex items-center justify-center transition-colors group/play"
+            className="absolute inset-0 bg-transparent hover:bg-black/10 transition-colors"
             title="Bấm để vào học ngay"
-          >
-            <div className="w-11 h-11 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-lg group-hover/play:scale-110 active:scale-95 transition-all">
-              <Play className="w-5 h-5 fill-white ml-0.5" />
-            </div>
-          </Link>
+            aria-label={`Vào học ${video.title}`}
+          />
         )}
 
         {/* Overlay Spinner for Importing / Moderating / Processing / Pending */}
@@ -157,11 +175,11 @@ export function VideoStatusCard({
           {/* Header Row: Category + Reject Reason & Status Badge */}
           <div className="flex items-start justify-between gap-2 flex-wrap mb-1.5">
             <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
-              {/* Category Slug Badge với màu sắc Curator */}
+              {/* Category Badge tiếng Việt & tiếng Nhật với màu sắc Curator */}
               {video.category && video.category !== "Chưa phân loại" ? (
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold transition-all shadow-2xs font-mono shrink-0",
+                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold transition-all shadow-2xs shrink-0 max-w-full",
                     isSoftDeleted && "bg-slate-200! text-slate-600! dark:bg-slate-800! dark:text-slate-400! border-slate-300! dark:border-slate-700!"
                   )}
                   style={
@@ -173,10 +191,22 @@ export function VideoStatusCard({
                           border: `1px solid ${video.categoryColor || "#5B8267"}40`,
                         }
                   }
-                  title={video.category}
+                  title={
+                    categoryJaName && categoryJaName !== categoryViName
+                      ? `${categoryViName} · ${categoryJaName}`
+                      : categoryViName
+                  }
                 >
                   <Tag className="w-3 h-3 shrink-0" />
-                  <span>{video.categorySlug || toSlug(video.category)}</span>
+                  <span className="truncate">{categoryViName}</span>
+                  {categoryJaName && categoryJaName !== categoryViName && (
+                    <>
+                      <span className="opacity-60 shrink-0">·</span>
+                      <span className="font-japanese font-medium truncate">
+                        {categoryJaName}
+                      </span>
+                    </>
+                  )}
                 </span>
               ) : (
                 <span className="text-xs font-semibold text-slate-400 shrink-0">
@@ -202,29 +232,42 @@ export function VideoStatusCard({
                 </Link>
               )}
 
-              {/* Lý do từ chối cùng hàng với thể loại (hiển thị đầy đủ, không cắt 3 chấm) */}
-              {isRejected && video.rejectReason && (
-                <span
-                  className="inline-flex items-start gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 min-w-0 max-w-full whitespace-normal break-words leading-relaxed"
-                >
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-500" />
-                  <span className="whitespace-normal break-words">
-                    <strong className="font-bold">Lý do từ chối:</strong> {video.rejectReason}
-                  </span>
-                </span>
-              )}
             </div>
 
-            {/* Status Pill chuẩn Figma */}
-            <LearnerVideoStatusBadge
-              status={video.status}
-              isSoftDeleted={isSoftDeleted}
-              size="sm"
-            />
+            {/* Status Pill & Action Icons ở góc trên bên phải */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <LearnerVideoStatusBadge
+                status={video.status}
+                isSoftDeleted={isSoftDeleted}
+                size="sm"
+              />
+              {(isPendingReview || isRejected || isApproved) && (
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => onEdit?.(video)}
+                  className="p-1.5 rounded-lg border border-slate-200/80 dark:border-slate-700/80 text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 hover:border-[#5B8267]/30 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Chỉnh sửa thông tin video"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {isPendingReview && (
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => onDelete?.(video.id)}
+                  className="p-1.5 rounded-lg border border-slate-200/80 dark:border-slate-700/80 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 hover:border-rose-200 dark:hover:border-rose-900/50 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Xóa yêu cầu video này"
+                >
+                  {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" /> : <Trash2 className="w-3.5 h-3.5" />}
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Title, Description & Inline Actions */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          {/* Title & Description */}
+          <div className="space-y-1">
             <div className="flex-1 min-w-0">
               <div>
                 {isApproved ? (
@@ -253,12 +296,19 @@ export function VideoStatusCard({
                 </p>
               )}
 
-              {/* User Description */}
-              {video.description && (
+              {/* Lý do từ chối thay thế mô tả nếu video bị từ chối */}
+              {isRejected && video.rejectReason ? (
+                <div className="mt-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 text-xs font-medium flex items-start gap-2 leading-relaxed">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+                  <p className="whitespace-normal break-words">
+                    <strong className="font-bold">Lý do từ chối:</strong> {video.rejectReason}
+                  </p>
+                </div>
+              ) : video.description ? (
                 <div className="mt-2 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
                   <RichTextViewer content={video.description} compact />
                 </div>
-              )}
+              ) : null}
 
               {/* Panel: Đã bị xóa bởi Curator */}
               {isSoftDeleted && (
@@ -270,37 +320,11 @@ export function VideoStatusCard({
                 </div>
               )}
             </div>
-
-            {/* Inline Side Actions cho trạng thái Chờ kiểm định / Bị từ chối */}
-            {(isPendingReview || isRejected) && (
-              <div className="flex items-center gap-1.5 self-end shrink-0">
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => onEdit?.(video)}
-                  className="p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 hover:border-[#5B8267]/30 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Chỉnh sửa thông tin video"
-                >
-                  <Edit3 className="w-4 h-4" />
-                </button>
-                {isPendingReview && (
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={() => onDelete?.(video.id)}
-                    className="p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 hover:border-rose-200 dark:hover:border-rose-900/50 transition-colors cursor-pointer disabled:opacity-50"
-                    title="Xóa yêu cầu video này"
-                  >
-                    {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
-                  </button>
-                )}
-              </div>
-            )}
           </div>
         </div>
 
         {/* 3. Bottom Row: Chỉ hiển thị cho trạng thái cần CTA/thống kê dưới cùng */}
-        {(isApproved || isSoftDeleted || isProcessing) && (
+        {((isApproved && hasApprovedStats) || isSoftDeleted || isProcessing) && (
           <div
             className={cn(
               "flex items-center pt-2 border-t border-slate-100 dark:border-slate-800/80 flex-wrap gap-2",
@@ -327,54 +351,35 @@ export function VideoStatusCard({
             )}
 
             {/* Action CTAs */}
-            <div className="flex items-center gap-2">
-              {isApproved && (
-                <>
-                  <Link
-                    href={`/watch/${video.id}`}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-98 transition-all"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-white" />
-                    <span>Vào học</span>
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={() => onEdit?.(video)}
-                    className="p-2 rounded-xl text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 transition-colors cursor-pointer disabled:opacity-50"
-                    title="Chỉnh sửa thông tin video"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-                </>
-              )}
+            {(isSoftDeleted || isProcessing) && (
+              <div className="flex items-center gap-2">
+                {isSoftDeleted && (
+                  <div className="flex items-center gap-2">
+                    <span className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-slate-200/90 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold inline-flex items-center select-none border border-slate-300/80 dark:border-slate-700">
+                      Không khả dụng
+                    </span>
+                    {onDelete && (
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={() => onDelete(video.id)}
+                        className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
+                        title="Xóa thẻ video này khỏi danh sách"
+                      >
+                        {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
+                      </button>
+                    )}
+                  </div>
+                )}
 
-              {isSoftDeleted && (
-                <div className="flex items-center gap-2">
-                  <span className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-slate-200/90 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold inline-flex items-center select-none border border-slate-300/80 dark:border-slate-700">
-                    Không khả dụng
-                  </span>
-                  {onDelete && (
-                    <button
-                      type="button"
-                      disabled={isDeleting}
-                      onClick={() => onDelete(video.id)}
-                      className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
-                      title="Xóa thẻ video này khỏi danh sách"
-                    >
-                      {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {isProcessing && (
-                <div className="min-h-[40px] px-4 py-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold text-xs inline-flex items-center gap-2 select-none shadow-2xs">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600 dark:text-sky-400" />
-                  <span>Đang xử lý...</span>
-                </div>
-              )}
-            </div>
+                {isProcessing && (
+                  <div className="min-h-[40px] px-4 py-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold text-xs inline-flex items-center gap-2 select-none shadow-2xs">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600 dark:text-sky-400" />
+                    <span>Đang xử lý...</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

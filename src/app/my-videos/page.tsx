@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,7 +8,7 @@ import {
   Home,
   Plus,
   Search,
-  Filter,
+  SlidersHorizontal,
   Layers,
   Video,
   Loader2,
@@ -34,12 +34,9 @@ import {
   VideoProcessingStatus,
 } from "@/types/video-management";
 import { videoApi, profileApi, seriesApi } from "@/api";
-import {
-  GetLearnerVideosParams,
-  LearnerVideoItem,
-  resolveVideoRejectionReason,
-} from "@/types/video-api";
+import { LearnerVideoItem, GetLearnerVideosParams, resolveVideoRejectionReason } from "@/types/video-api";
 import { ContentCategoryItem } from "@/types/profile";
+import { getCategoryVietnameseName } from "@/types/category-videos";
 import { SeriesResponse } from "@/types/series";
 import { toSlug } from "@/lib/slug";
 import { cn } from "@/lib/utils";
@@ -121,6 +118,11 @@ function mapLearnerVideoToImportedVideo(
     matchedCat?.slug ||
     (categoryName !== "Chưa phân loại" ? toSlug(categoryName) : undefined);
 
+  const categoryJapaneseName =
+    item.contentCategory?.japaneseName ||
+    matchedCat?.japaneseName ||
+    undefined;
+
   const categoryColor = getCategoryCuratorColor(matchedCat || item.contentCategory);
 
   const importedDate = item.createdAt
@@ -131,10 +133,18 @@ function mapLearnerVideoToImportedVideo(
     })
     : "Mới đây";
 
+  const normalizedSourceType = item.sourceType?.toLowerCase() || "";
   const isUrl =
-    item.sourceType?.toLowerCase() === "url" ||
-    item.sourceType === "ImportedFromExternal" ||
-    Boolean(item.sourceUrl && (item.sourceUrl.includes("youtube") || item.sourceUrl.includes("http")));
+    normalizedSourceType === "url" ||
+    normalizedSourceType === "importedfromexternal" ||
+    (normalizedSourceType !== "uploadedbylearner" &&
+      normalizedSourceType !== "curated" &&
+      Boolean(
+        item.sourceUrl &&
+          (item.sourceUrl.includes("youtube") ||
+            item.sourceUrl.includes("youtu.be") ||
+            item.sourceUrl.includes("http"))
+      ));
 
   const rejectReason =
     mappedStatus === "rejected" ? resolveVideoRejectionReason(item) : undefined;
@@ -153,6 +163,7 @@ function mapLearnerVideoToImportedVideo(
     duration: item.duration || undefined,
     category: categoryName,
     categorySlug,
+    categoryJapaneseName,
     categoryColor,
     description: item.description,
     status: mappedStatus,
@@ -203,7 +214,12 @@ export default function MyVideosPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [seriesFilter, setSeriesFilter] = useState<string>("all");
+  const [sourceTypeFilter, setSourceTypeFilter] = useState<
+    "all" | "UploadedByLearner" | "ImportedFromExternal"
+  >("all");
   const [sortOrderFilter, setSortOrderFilter] = useState<"default" | "asc" | "desc">("default");
+  const [isFilterPopoverOpen, setIsFilterPopoverOpen] = useState<boolean>(false);
+  const filterPopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     profileApi
@@ -250,6 +266,9 @@ export default function MyVideosPage() {
       } else if (seriesFilter !== "all") {
         params.seriesId = seriesFilter;
       }
+      if (sourceTypeFilter !== "all") {
+        params.sourceType = sourceTypeFilter;
+      }
       if (sortOrderFilter === "asc") {
         params.sortAscending = true;
       } else if (sortOrderFilter === "desc") {
@@ -285,7 +304,7 @@ export default function MyVideosPage() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [curatorCats, categoryFilter, seriesFilter, sortOrderFilter]);
+  }, [curatorCats, categoryFilter, seriesFilter, sourceTypeFilter, sortOrderFilter]);
 
   useEffect(() => {
     if (curatorCats.length > 0 || mySeriesMap.size > 0) {
@@ -303,6 +322,7 @@ export default function MyVideosPage() {
             ...(matched
               ? {
                   categorySlug: matched.slug || v.categorySlug || toSlug(v.category),
+                  categoryJapaneseName: matched.japaneseName || v.categoryJapaneseName,
                   categoryColor: getCategoryCuratorColor(matched),
                 }
               : {}),
@@ -326,23 +346,35 @@ export default function MyVideosPage() {
   const stats = useMemo(() => calculateVideoManagementStats(videos), [videos]);
 
   // All active categories from system API merged with any category present on loaded videos
-  const categories = useMemo(() => {
+  const categoryOptions = useMemo(() => {
     const seen = new Set<string>();
-    const list: string[] = [];
+    const list: { value: string; label: string }[] = [];
+
+    const formatCategoryLabel = (name: string, slugOrCode?: string, jaName?: string) => {
+      const viName = getCategoryVietnameseName(name, slugOrCode) || name;
+      const trimmedJa = jaName?.trim();
+      return trimmedJa && trimmedJa !== viName ? `${viName} · ${trimmedJa}` : viName;
+    };
 
     curatorCats
       .filter((c) => c && c.name && c.isActive !== false)
       .forEach((c) => {
         if (!seen.has(c.name)) {
           seen.add(c.name);
-          list.push(c.name);
+          list.push({
+            value: c.name,
+            label: formatCategoryLabel(c.name, c.slug || c.code, c.japaneseName),
+          });
         }
       });
 
     videos.forEach((v) => {
       if (v.category && !seen.has(v.category)) {
         seen.add(v.category);
-        list.push(v.category);
+        list.push({
+          value: v.category,
+          label: formatCategoryLabel(v.category, v.categorySlug, v.categoryJapaneseName),
+        });
       }
     });
 
@@ -412,7 +444,14 @@ export default function MyVideosPage() {
       } else if (seriesFilter !== "all" && video.seriesId !== seriesFilter) {
         return false;
       }
-      // 4. Search query
+      // 4. Source type filter (Tệp từ máy vs YouTube)
+      if (sourceTypeFilter === "UploadedByLearner" && video.sourceType !== "upload") {
+        return false;
+      }
+      if (sourceTypeFilter === "ImportedFromExternal" && video.sourceType !== "url") {
+        return false;
+      }
+      // 5. Search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesTitle = video.title.toLowerCase().includes(query);
@@ -434,7 +473,16 @@ export default function MyVideosPage() {
       });
     }
     return list;
-  }, [videos, statusFilter, categoryFilter, seriesFilter, searchQuery, sortOrderFilter, apiError]);
+  }, [
+    videos,
+    statusFilter,
+    categoryFilter,
+    seriesFilter,
+    sourceTypeFilter,
+    searchQuery,
+    sortOrderFilter,
+    apiError,
+  ]);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingVideo, setEditingVideo] = useState<ImportedVideo | null>(null);
@@ -447,6 +495,53 @@ export default function MyVideosPage() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Đóng popover bộ lọc khi click ra ngoài hoặc nhấn Escape
+  useEffect(() => {
+    if (!isFilterPopoverOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        filterPopoverRef.current &&
+        !filterPopoverRef.current.contains(event.target as Node)
+      ) {
+        setIsFilterPopoverOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsFilterPopoverOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isFilterPopoverOpen]);
+
+  const activePopoverFilterCount =
+    (categoryFilter !== "all" ? 1 : 0) +
+    (seriesFilter !== "all" ? 1 : 0) +
+    (sourceTypeFilter !== "all" ? 1 : 0) +
+    (sortOrderFilter !== "default" ? 1 : 0);
+
+  const selectedCategoryLabel = useMemo(
+    () => categoryOptions.find((c) => c.value === categoryFilter)?.label || categoryFilter,
+    [categoryOptions, categoryFilter]
+  );
+
+  const selectedSeriesName = useMemo(() => {
+    if (seriesFilter === "standalone") return "Video đơn lẻ";
+    return seriesOptions.find((s) => s.id === seriesFilter)?.name || seriesFilter;
+  }, [seriesOptions, seriesFilter]);
+
+  const sourceTypeLabelMap: Record<string, string> = {
+    UploadedByLearner: "Tệp từ máy",
+    ImportedFromExternal: "YouTube",
+  };
 
   const showToast = (message: string, type: "success" | "error" | "info" = "success") => {
     showTopToast(message, type);
@@ -617,7 +712,7 @@ export default function MyVideosPage() {
   };
 
   return (
-    <div className="space-y-6 pb-20 pt-1 animate-in fade-in duration-300">
+    <div className="space-y-7 pb-6 pt-1 animate-in fade-in duration-300">
       {/* 1. Breadcrumb & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <nav
@@ -657,29 +752,170 @@ export default function MyVideosPage() {
         </div>
       </div>
 
-      {/* 2. Search Bar & Filter Controls */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          {/* Search input */}
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm kiếm video đã nhập theo tiêu đề, ghi chú hoặc nội dung..."
-              className="w-full pl-10 pr-4 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
-            />
-          </div>
+      {/* 2. Search Bar & Filter Controls (Popover Style giống Curator) */}
+      <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+          <div className="flex flex-1 items-center gap-2.5 flex-wrap">
+            {/* Filter Popover Button & Panel (đầu thanh search) */}
+            <div className="relative" ref={filterPopoverRef}>
+              <button
+                type="button"
+                onClick={() => setIsFilterPopoverOpen((prev) => !prev)}
+                aria-expanded={isFilterPopoverOpen}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl border text-xs font-semibold transition-all cursor-pointer ${
+                  isFilterPopoverOpen || activePopoverFilterCount > 0
+                    ? "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-[#a3c4ad]"
+                    : "border-slate-200/80 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600"
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Bộ lọc</span>
+                {activePopoverFilterCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#5B8267] text-white text-[10px] font-bold">
+                    {activePopoverFilterCount}
+                  </span>
+                )}
+              </button>
 
-          {/* Filter Dropdowns: Status & Category */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
+              {isFilterPopoverOpen && (
+                <div className="absolute left-0 top-full mt-2 w-[310px] sm:w-[400px] z-40 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-4 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2">
+                      <SlidersHorizontal className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989]" />
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">
+                        Bộ lọc
+                      </span>
+                    </div>
+                    {activePopoverFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategoryFilter("all");
+                          setSeriesFilter("all");
+                          setSourceTypeFilter("all");
+                          setSortOrderFilter("default");
+                        }}
+                        className="text-[11px] font-semibold text-rose-500 hover:text-rose-600 cursor-pointer"
+                      >
+                        Xóa bộ lọc
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Content Category Filter */}
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Thể loại nội dung
+                      </label>
+                      <select
+                        value={categoryFilter}
+                        onChange={(e) => setCategoryFilter(e.target.value)}
+                        aria-label="Lọc theo thể loại"
+                        className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
+                      >
+                        <option value="all">Tất cả thể loại</option>
+                        {categoryOptions.map((cat) => (
+                          <option key={cat.value} value={cat.value}>
+                            {cat.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Series Filter */}
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Series bài học
+                      </label>
+                      <select
+                        value={seriesFilter}
+                        onChange={(e) => setSeriesFilter(e.target.value)}
+                        aria-label="Lọc theo series"
+                        className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
+                      >
+                        <option value="all">Tất cả series</option>
+                        <option value="standalone">Video đơn lẻ</option>
+                        {seriesOptions.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* SourceType Filter */}
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Loại nguồn
+                      </label>
+                      <select
+                        value={sourceTypeFilter}
+                        onChange={(e) =>
+                          setSourceTypeFilter(
+                            e.target.value as "all" | "UploadedByLearner" | "ImportedFromExternal"
+                          )
+                        }
+                        aria-label="Lọc theo nguồn video"
+                        className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
+                      >
+                        <option value="all">Tất cả nguồn</option>
+                        <option value="UploadedByLearner">Tệp từ máy</option>
+                        <option value="ImportedFromExternal">YouTube</option>
+                      </select>
+                    </div>
+
+                    {/* Sort Order Filter */}
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Thứ tự sắp xếp
+                      </label>
+                      <select
+                        value={sortOrderFilter}
+                        onChange={(e) =>
+                          setSortOrderFilter(e.target.value as "default" | "asc" | "desc")
+                        }
+                        aria-label="Sắp xếp theo thứ tự"
+                        className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
+                      >
+                        <option value="default">Mặc định</option>
+                        <option value="asc">Tăng dần</option>
+                        <option value="desc">Giảm dần</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setIsFilterPopoverOpen(false)}
+                      className="px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Xong
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Search input */}
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm kiếm video đã nhập theo tiêu đề, ghi chú hoặc nội dung..."
+                className="w-full pl-10 pr-4 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
+              />
+            </div>
+
+            {/* Status Filter Dropdown */}
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as VideoFilterTab)}
               aria-label="Lọc theo trạng thái"
-              className="px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
+              className="px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer shrink-0"
             >
               <option value="all">Tất cả trạng thái ({stats.total})</option>
               <option value="pending_review">Chờ kiểm định ({stats.pendingReview})</option>
@@ -690,48 +926,67 @@ export default function MyVideosPage() {
                 <option value="archived">Đã xóa bởi Curator ({stats.softDeleted})</option>
               )}
             </select>
-
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              aria-label="Lọc theo thể loại"
-              className="px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
-            >
-              <option value="all">Tất cả thể loại</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={seriesFilter}
-              onChange={(e) => setSeriesFilter(e.target.value)}
-              aria-label="Lọc theo series"
-              className="max-w-[190px] truncate px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
-            >
-              <option value="all">Tất cả series</option>
-              <option value="standalone">Video đơn lẻ</option>
-              {seriesOptions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={sortOrderFilter}
-              onChange={(e) => setSortOrderFilter(e.target.value as "default" | "asc" | "desc")}
-              aria-label="Sắp xếp theo thứ tự"
-              className="px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
-            >
-              <option value="default">Thứ tự: Mặc định</option>
-              <option value="asc">Thứ tự: Tăng dần</option>
-              <option value="desc">Thứ tự: Giảm dần</option>
-            </select>
           </div>
         </div>
+
+        {/* Active Popover Filter Chips */}
+        {activePopoverFilterCount > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[11px]">
+            <span className="font-semibold text-slate-400">Đang lọc:</span>
+            {categoryFilter !== "all" && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-medium">
+                <span>Thể loại: {selectedCategoryLabel}</span>
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter("all")}
+                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                  aria-label="Xóa lọc thể loại"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {seriesFilter !== "all" && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-medium">
+                <span>Series: {selectedSeriesName}</span>
+                <button
+                  type="button"
+                  onClick={() => setSeriesFilter("all")}
+                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                  aria-label="Xóa lọc series"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {sourceTypeFilter !== "all" && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-medium">
+                <span>Loại nguồn: {sourceTypeLabelMap[sourceTypeFilter] || sourceTypeFilter}</span>
+                <button
+                  type="button"
+                  onClick={() => setSourceTypeFilter("all")}
+                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                  aria-label="Xóa lọc loại nguồn"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {sortOrderFilter !== "default" && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-medium">
+                <span>Thứ tự: {sortOrderFilter === "asc" ? "Tăng dần" : "Giảm dần"}</span>
+                <button
+                  type="button"
+                  onClick={() => setSortOrderFilter("default")}
+                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                  aria-label="Xóa lọc thứ tự"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Thông báo lỗi nếu có */}
@@ -752,15 +1007,15 @@ export default function MyVideosPage() {
         </div>
       )}
 
-      {/* 4. List of Imported Videos */}
+      {/* 4. List of Imported Videos (2 videos per row on large screens) */}
       {isLoading ? (
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 xl:gap-8">
+          {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-2xs animate-pulse flex flex-col md:flex-row gap-4 sm:gap-5 items-start"
+              className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-2xs animate-pulse flex flex-col sm:flex-row gap-5 items-stretch"
             >
-              <div className="w-full md:w-56 lg:w-64 aspect-video rounded-2xl bg-slate-200 dark:bg-slate-800 shrink-0" />
+              <div className="w-full sm:w-52 lg:w-56 xl:w-72 aspect-video sm:aspect-auto sm:min-h-[200px] sm:self-stretch rounded-2xl bg-slate-200 dark:bg-slate-800 shrink-0" />
               <div className="flex-1 space-y-3 w-full py-1">
                 <div className="h-6 bg-slate-200 dark:bg-slate-700 rounded-xl w-3/4" />
                 <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded-lg w-1/3" />
@@ -770,8 +1025,8 @@ export default function MyVideosPage() {
           ))}
         </div>
       ) : filteredVideos.length > 0 ? (
-        <div className="space-y-4">
-          <div className="space-y-4">
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 xl:gap-8 items-stretch">
             {filteredVideos.map((video) => (
               <VideoStatusCard
                 key={video.id}
@@ -823,13 +1078,23 @@ export default function MyVideosPage() {
               Không tìm thấy video nào
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              {searchQuery || statusFilter !== "all" || categoryFilter !== "all" || seriesFilter !== "all" || sortOrderFilter !== "default"
+              {searchQuery ||
+              statusFilter !== "all" ||
+              categoryFilter !== "all" ||
+              seriesFilter !== "all" ||
+              sourceTypeFilter !== "all" ||
+              sortOrderFilter !== "default"
                 ? "Không có video nào khớp với bộ lọc hiện tại. Thử chọn lại trạng thái hoặc tìm kiếm từ khóa khác."
                 : "Bạn chưa nhập video bài học nào. Hãy dán link YouTube hoặc tải file video từ máy để bắt đầu phân tích AI."}
             </p>
           </div>
           <div className="flex items-center justify-center gap-3 pt-2">
-            {(searchQuery || statusFilter !== "all" || categoryFilter !== "all" || seriesFilter !== "all" || sortOrderFilter !== "default") && (
+            {(searchQuery ||
+              statusFilter !== "all" ||
+              categoryFilter !== "all" ||
+              seriesFilter !== "all" ||
+              sourceTypeFilter !== "all" ||
+              sortOrderFilter !== "default") && (
               <button
                 type="button"
                 onClick={() => {
@@ -837,6 +1102,7 @@ export default function MyVideosPage() {
                   setStatusFilter("all");
                   setCategoryFilter("all");
                   setSeriesFilter("all");
+                  setSourceTypeFilter("all");
                   setSortOrderFilter("default");
                 }}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
