@@ -340,12 +340,12 @@ export function QuizDiagnosticsCard({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* THẺ 1: Full width - Biểu đồ trực quan 7 dạng câu hỏi */}
-      <section className="w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
-        <div className="space-y-3">
+      <section className="w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3 sm:p-4 shadow-xs flex flex-col justify-between gap-3">
+        <div className="space-y-2.5">
           {/* Header Thẻ 1: Tên thẻ và mô tả chức năng rõ ràng */}
-          <div className="flex flex-wrap items-start justify-between gap-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div>
               <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100 flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-[#5B8267]" />
@@ -358,7 +358,7 @@ export function QuizDiagnosticsCard({
           </div>
 
           {/* Thanh 3 chỉ số Tóm tắt (Mini Stat Strip) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/70 dark:border-slate-800 p-2.5 text-xs tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/70 dark:border-slate-800 p-2 text-xs tabular-nums">
             {/* 1. Tổng lượt làm Quiz */}
             <div className="sm:pr-3.5 flex flex-col justify-between">
               <div>
@@ -460,7 +460,7 @@ export function QuizDiagnosticsCard({
           </div>
 
           {/* Legend biểu đồ 4 màu chuẩn đồng bộ với Bảng chi tiết */}
-          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 text-[10.5px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 pt-1">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 text-[10.5px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 pt-0.5">
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span className="w-2.5 h-2.5 rounded-xs bg-[#10B981]" />
               Rất tốt (≥ 90%)
@@ -488,7 +488,7 @@ export function QuizDiagnosticsCard({
           </div>
 
           {/* Composed Bar + Line Chart */}
-          <ChartContainer config={diagnosticsChartConfig} className="h-[260px] sm:h-[270px] w-full">
+          <ChartContainer config={diagnosticsChartConfig} className="h-[230px] sm:h-[245px] w-full">
             <ComposedChart
               data={chartData}
               margin={{ top: 8, right: 6, left: -16, bottom: 14 }}
@@ -644,10 +644,10 @@ export function QuizDiagnosticsCard({
       </section>
 
       {/* THẺ 2: Full width bên dưới - Dữ liệu chứng minh & Phân tích chuyên sâu */}
-      <section className="w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
-        <div className="space-y-3 sm:space-y-3.5">
+      <section className="w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3 sm:p-4 shadow-xs flex flex-col justify-between gap-3">
+        <div className="space-y-2.5 sm:space-y-3">
           {/* Header Thẻ 2: Dropdown Chọn dạng câu hỏi (Filter) + Mô tả chuẩn + Huy hiệu trạng thái */}
-          <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-start justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center shrink-0">
