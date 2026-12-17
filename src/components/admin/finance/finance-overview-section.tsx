@@ -204,10 +204,12 @@ export function FinanceHeroChart({
             </h2>
           </div>
 
-          <ChartSortToggleButton
-            sortByProfitAscending={sortByProfitAscending}
-            onToggle={onToggleSortByProfit}
-          />
+          {!operatingProfitOnly && (
+            <ChartSortToggleButton
+              sortByProfitAscending={sortByProfitAscending}
+              onToggle={onToggleSortByProfit}
+            />
+          )}
         </div>
 
         <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#5B8267]/12 dark:bg-[#5B8267]/20 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 self-start sm:self-auto">
@@ -217,6 +219,7 @@ export function FinanceHeroChart({
 
       <FinanceKpiCards summary={summary} isLoading={isLoading} />
 
+      {!operatingProfitOnly && <>
       {/* Framed Pill Legend Controls */}
       <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">
          <LegendSeriesButton
@@ -388,6 +391,7 @@ export function FinanceHeroChart({
           </ChartContainer>
         </div>
       )}
+      </>}
     </div>
   );
 }
