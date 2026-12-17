@@ -31,4 +31,12 @@ export interface QuestionTypeDetailResponse {
   wordsByType?: Record<string, QuestionTypeWordEvidence[]>;
   selectedTypeWords: QuestionTypeWordEvidence[];
   defaultSelectedWeakestTypeId?: string | null;
+  periodDays?: number | null;
+  timeZone?: string | null;
+  windowStartUtc?: string | null;
+  windowEndUtc?: string | null;
+  topWrongWords?: QuestionTypeWordEvidence[] | null;
+  topWrongWordsTotalCount?: number;
+  topWrongWordsHasMore?: boolean;
+  topWrongWordsLimit?: number;
 }

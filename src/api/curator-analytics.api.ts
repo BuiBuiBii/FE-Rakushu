@@ -62,6 +62,8 @@ export interface CuratorReportDailyTrendPointDto {
   label: string;
   createdCount: number;
   resolvedCount: number;
+  dismissedCount?: number;
+  closedCount?: number;
 }
 
 export interface CuratorReportCategoryBreakdownDto {
@@ -102,6 +104,8 @@ export interface CuratorReportsAnalyticsDto {
   targetTypeBreakdown: CuratorReportTargetTypeBreakdownDto[];
   priorityReports: CuratorPriorityReportItemDto[];
   unresolvedReportsCount?: number;
+  periodDismissedCount?: number;
+  periodClosedCount?: number;
 }
 
 export interface CuratorStatusBreakdownDto {
@@ -254,17 +258,22 @@ export interface CuratorHighErrorQuestionsResponseDto {
   totalPages: number;
   levelCounts: CuratorLevelErrorCountDto[];
   items: CuratorHighErrorQuestionItemDto[];
+  timeZone?: string | null;
+  windowStartUtc?: string | null;
+  windowEndUtc?: string | null;
 }
 
 export interface CuratorDashboardApiResponse {
   periodDays: number;
   timeZone: string;
   generatedAt: string;
+  windowStartUtc?: string | null;
+  windowEndUtc?: string | null;
   reports: CuratorReportsAnalyticsDto;
   videos: CuratorVideosAnalyticsDto;
   questionBank: CuratorQuestionBankAnalyticsDto;
   knowledge: CuratorKnowledgeAnalyticsDto;
-  learnerActivity?: CuratorLearnerActivityAnalyticsDto | null;
+  learnerActivity?: (CuratorLearnerActivityAnalyticsDto & { totalCorrectItems?: number }) | null;
 }
 
 export interface GetCuratorDashboardParams {
@@ -292,11 +301,12 @@ export const curatorAnalyticsApi = {
    * Real-time aggregated analytics across Reports, Videos, Question Bank, and Knowledge
    */
   getDashboard: async (
-    params: GetCuratorDashboardParams = {}
+    params: GetCuratorDashboardParams = {},
+    signal?: AbortSignal
   ): Promise<CuratorDashboardApiResponse> => {
     const response = await axiosClient.get<CuratorDashboardApiResponse>(
       "/api/analytics/curator/dashboard",
-      { params }
+      { params, signal }
     );
     return response.data;
   },
@@ -305,9 +315,10 @@ export const curatorAnalyticsApi = {
    * GET /api/analytics/curator/summary
    * Lightweight database-wide KPI counts for Curator subpages & sidebar badges
    */
-  getSummary: async (): Promise<CuratorSummaryResponse> => {
+  getSummary: async (signal?: AbortSignal): Promise<CuratorSummaryResponse> => {
     const response = await axiosClient.get<CuratorSummaryResponse>(
-      "/api/analytics/curator/summary"
+      "/api/analytics/curator/summary",
+      { signal }
     );
     return response.data;
   },
@@ -317,11 +328,12 @@ export const curatorAnalyticsApi = {
    * Paginated drill-down list of high-error bank questions with JLPT level, question type, min-attempts, and search filters
    */
   getHighErrorQuestions: async (
-    params: GetCuratorHighErrorQuestionsParams = {}
+    params: GetCuratorHighErrorQuestionsParams = {},
+    signal?: AbortSignal
   ): Promise<CuratorHighErrorQuestionsResponseDto> => {
     const response = await axiosClient.get<CuratorHighErrorQuestionsResponseDto>(
       "/api/analytics/curator/high-error-questions",
-      { params }
+      { params, signal }
     );
     return response.data;
   },

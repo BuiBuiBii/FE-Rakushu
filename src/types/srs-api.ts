@@ -224,6 +224,7 @@ export interface SrsCoverageStatisticsDto {
   }>;
   unclassifiedSaved?: number;
   unclassifiedMastered?: number;
+  scope?: string;
 }
 
 export type QuestionAnswerMode = "MultipleChoice" | "Typing";

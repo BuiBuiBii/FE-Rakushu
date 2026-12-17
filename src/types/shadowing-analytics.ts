@@ -33,6 +33,7 @@ export interface ShadowingScoreTrendPoint {
 export interface ShadowingAnalyticsDetailResponse {
   totalAttempts: number;
   completedAttempts: number;
+  assessedAttempts?: number;
   totalRecordedSeconds: number;
   completedLinesCount?: number;
   skippedLinesCount?: number;
@@ -41,6 +42,10 @@ export interface ShadowingAnalyticsDetailResponse {
   scoreTrend: ShadowingScoreTrendPoint[];
   history: ShadowingHistoryItem[];
   gradeDistribution?: ScoreGradeDistribution | null;
+  period?: string | null;
+  timeZone?: string | null;
+  windowStartUtc?: string | null;
+  windowEndUtc?: string | null;
 }
 
 export type ShadowingAnalyticsPeriod = "7d" | "30d" | "90d" | "all";

@@ -56,7 +56,8 @@ import {
 } from "@/components/curator/video";
 import type { StepperStepId } from "@/components/curator/video/cue-workflow-stepper";
 import { OovCandidate } from "@/types/curator";
-import { videoApi, speakerApi, contentCategoryApi, seriesApi, transcriptSpeakerApi, learningUnitApi, knowledgeMeaningApi } from "@/api";
+import { videoApi, speakerApi, contentCategoryApi, seriesApi, transcriptSpeakerApi, learningUnitApi, knowledgeMeaningApi, userApi } from "@/api";
+import { UserLookupDto } from "@/types/user";
 import { LearnerVideoItem, VideoStatus, VideoStatusName } from "@/types/video-api";
 import { TranscriptSpeakerDto } from "@/types/transcript-speaker";
 import { SpeakerDto } from "@/types/speaker";
@@ -1040,6 +1041,9 @@ function CuratorStudioWorkspaceContent() {
                   ? prev.src
                   : studioVideo.src,
               thumbnailUrl: prev.thumbnailUrl || studioVideo.thumbnailUrl,
+              uploaderAvatar: prev.uploaderAvatar || studioVideo.uploaderAvatar,
+              uploaderName: prev.uploaderName || studioVideo.uploaderName,
+              proficiency: prev.proficiency || studioVideo.proficiency,
               cues: canSyncCues ? studioVideo.cues : prev.cues,
               characterSpeakers: canSyncCues
                 ? studioVideo.characterSpeakers
@@ -1093,6 +1097,61 @@ function CuratorStudioWorkspaceContent() {
       isMountedRef.current = false;
     };
   }, [fetchVideoData]);
+
+  // Bổ sung ảnh đại diện, tên hiển thị và trình độ JLPT người đăng từ GET /api/users/by-email
+  const uploaderCacheRef = useRef<Map<string, UserLookupDto | null>>(new Map());
+  useEffect(() => {
+    const email = video?.uploaderEmail?.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === "learner@rakushu.edu.vn") {
+      return;
+    }
+
+    const emailKey = email.toLowerCase();
+    const applyUser = (user: UserLookupDto) => {
+      setVideo((prev) => {
+        if (!prev || prev.uploaderEmail?.trim().toLowerCase() !== emailKey) return prev;
+        const nextAvatar = user.avatarUrl?.trim() || prev.uploaderAvatar;
+        const nextName = user.fullName?.trim() || prev.uploaderName;
+        const nextJlpt = (user.jlptLevel?.trim() || prev.proficiency) as StudioVideo["proficiency"];
+        if (
+          nextAvatar === prev.uploaderAvatar &&
+          nextName === prev.uploaderName &&
+          nextJlpt === prev.proficiency
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          uploaderAvatar: nextAvatar,
+          uploaderName: nextName,
+          proficiency: nextJlpt,
+        };
+      });
+    };
+
+    const cached = uploaderCacheRef.current.get(emailKey);
+    if (cached !== undefined) {
+      if (cached) applyUser(cached);
+      return;
+    }
+
+    let active = true;
+    userApi
+      .getUserByEmail(email)
+      .then((res) => {
+        if (!active) return;
+        const user = (((res as any)?.data || res) || null) as UserLookupDto | null;
+        uploaderCacheRef.current.set(emailKey, user);
+        if (user) applyUser(user);
+      })
+      .catch(() => {
+        uploaderCacheRef.current.set(emailKey, null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [video?.uploaderEmail]);
 
   // Polling mỗi 5 giây để tự động cập nhật trạng thái xử lý & transcript mới nhất
   useEffect(() => {
