@@ -344,8 +344,9 @@ export function QuizDiagnosticsCard({
       {/* THẺ 1: Full width - Biểu đồ trực quan 7 dạng câu hỏi */}
       <section className="w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3 sm:p-4 shadow-xs flex flex-col justify-between gap-3">
         <div className="space-y-2.5">
-          {/* Header Thẻ 1: Tên thẻ và mô tả chức năng rõ ràng */}
-          <div className="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+            {/* Header Thẻ 1: Tên thẻ và mô tả chức năng rõ ràng */}
+            <div className="flex flex-wrap items-start justify-between gap-2 lg:flex-1">
             <div>
               <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100 flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-[#5B8267]" />
@@ -355,10 +356,10 @@ export function QuizDiagnosticsCard({
                 Hiển thị {chartData.length}/{byQuestionType.length} dạng câu hỏi đã trả lời
               </p>
             </div>
-          </div>
+            </div>
 
           {/* Thanh 3 chỉ số Tóm tắt (Mini Stat Strip) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/70 dark:border-slate-800 p-1.5 text-[11px] tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex-1 lg:max-w-[760px] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/70 dark:border-slate-800 p-1.5 text-[11px] tabular-nums">
             {/* 1. Tổng lượt làm Quiz */}
             <div className="sm:pr-2.5 flex flex-col justify-between">
               <div>
@@ -457,6 +458,7 @@ export function QuizDiagnosticsCard({
                 Phản xạ {bestSkill?.avgTimeSpentSeconds > 0 ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"} · Chuẩn {bestSkill.expectedDurationSeconds}s
               </span>
             </div>
+          </div>
           </div>
 
           {/* Legend biểu đồ 4 màu chuẩn đồng bộ với Bảng chi tiết */}
