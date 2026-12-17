@@ -4,7 +4,6 @@ import React from "react";
 import { CircleDollarSign, TrendingDown } from "lucide-react";
 import { FinanceSummaryDto } from "@/types/finance-analytics";
 import { formatVnd, formatVndShort } from "./finance-constants";
-import { cn } from "@/lib/utils";
 
 interface FinanceKpiCardsProps {
   summary: FinanceSummaryDto | null;
@@ -27,16 +26,9 @@ function CircleKpiTile({
   ringValue,
   subValue,
   footnote,
-  progress,
-  ringColor,
   valueColorClass,
   isLoading,
 }: CircleKpiTileProps) {
-  const radius = 24;
-  const circumference = 2 * Math.PI * radius;
-  const clamped = Math.min(100, Math.max(0, progress));
-  const strokeDashoffset = circumference - (clamped / 100) * circumference;
-
   return (
     <div className="rounded-2xl p-3 sm:p-3.5 bg-white dark:bg-[#111924] border border-slate-300/90 dark:border-slate-700/80 hover:border-slate-400 dark:hover:border-slate-600 shadow-sm flex flex-col items-center justify-between text-center gap-1.5 transition-all">
       <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
@@ -44,44 +36,11 @@ function CircleKpiTile({
       </span>
 
       {isLoading ? (
-        <div className="w-16 h-16 rounded-full border-4 border-slate-200 dark:border-slate-700 animate-pulse my-0.5" />
+        <div className="h-7 w-24 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
       ) : (
-        <div className="relative w-[64px] h-[64px] flex items-center justify-center shrink-0">
-          <svg
-            className="w-full h-full -rotate-90"
-            viewBox="0 0 76 76"
-            aria-hidden="true"
-          >
-            <circle
-              cx="38"
-              cy="38"
-              r={radius}
-              fill="none"
-              className="stroke-slate-200 dark:stroke-slate-800"
-              strokeWidth="6"
-            />
-            <circle
-              cx="38"
-              cy="38"
-              r={radius}
-              fill="none"
-              stroke={ringColor}
-              strokeWidth="6"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={strokeDashoffset}
-              className="transition-all duration-500 ease-out"
-            />
-          </svg>
-          <span
-            className={cn(
-              "absolute inset-0 flex items-center justify-center text-xs font-black tracking-tight tabular-nums px-1",
-              valueColorClass || "text-slate-950 dark:text-white"
-            )}
-          >
-            {ringValue}
-          </span>
-        </div>
+        <p className={`text-xl font-black tracking-tight tabular-nums ${valueColorClass || "text-slate-950 dark:text-white"}`}>
+          {ringValue}
+        </p>
       )}
 
       {isLoading ? (
