@@ -78,8 +78,11 @@ export function PerformanceOverviewChart({
       return `${val} ₫`;
     };
 
+    const formatVndExact = (val: number) =>
+      `${new Intl.NumberFormat("vi-VN").format(Math.round(val))} ₫`;
+
     return {
-      totalRevenueText: formatVndShort(totalRevenue),
+      totalRevenueText: formatVndExact(totalRevenue),
       avgMonthlyRevenueText: formatVndShort(Math.round(totalRevenue / chartData.length)),
       peakMonth: `${peak.month} (${formatVndShort(peak.revenue)})`,
       totalSalesText: `${totalSales.toLocaleString("vi-VN")} đơn`,
