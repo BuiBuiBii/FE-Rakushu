@@ -26,7 +26,6 @@ import {
 } from "lucide-react";
 import {
   ScoreGradeDistribution,
-  ShadowingAnalyticsPeriod,
   ShadowingHistoryItem,
   ShadowingScoreTrendPoint,
 } from "@/types/shadowing-analytics";
@@ -36,8 +35,6 @@ interface ShadowingScoreTrendChartProps {
   scoreTrend: ShadowingScoreTrendPoint[];
   history: ShadowingHistoryItem[];
   gradeDistribution?: ScoreGradeDistribution | null;
-  selectedPeriod: ShadowingAnalyticsPeriod;
-  onPeriodChange: (period: ShadowingAnalyticsPeriod) => void;
 }
 
 // Colors for the 3 trend lines
@@ -59,8 +56,6 @@ export function ShadowingScoreTrendChart({
   scoreTrend,
   history,
   gradeDistribution: serverGradeDistribution,
-  selectedPeriod,
-  onPeriodChange,
 }: ShadowingScoreTrendChartProps) {
   // State to toggle lines on/off from legend
   const [visibleLines, setVisibleLines] = useState({
@@ -217,57 +212,6 @@ export function ShadowingScoreTrendChart({
               </div>
             </div>
 
-            {/* Time Filter Tabs */}
-            <div className="inline-flex items-center bg-slate-100 dark:bg-[#0b1017] p-1 rounded-xl border border-slate-200 dark:border-slate-800 self-start sm:self-auto">
-              <button
-                type="button"
-                onClick={() => onPeriodChange("7d")}
-                className={cn(
-                  "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer min-h-[32px]",
-                  selectedPeriod === "7d"
-                    ? "bg-[#5B8267] text-white shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                )}
-              >
-                7 ngày qua
-              </button>
-              <button
-                type="button"
-                onClick={() => onPeriodChange("30d")}
-                className={cn(
-                  "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer min-h-[32px]",
-                  selectedPeriod === "30d"
-                    ? "bg-[#5B8267] text-white shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                )}
-              >
-                30 ngày qua
-              </button>
-              <button
-                type="button"
-                onClick={() => onPeriodChange("90d")}
-                className={cn(
-                  "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer min-h-[32px]",
-                  selectedPeriod === "90d"
-                    ? "bg-[#5B8267] text-white shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                )}
-              >
-                90 ngày qua
-              </button>
-              <button
-                type="button"
-                onClick={() => onPeriodChange("all")}
-                className={cn(
-                  "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer min-h-[32px]",
-                  selectedPeriod === "all"
-                    ? "bg-[#5B8267] text-white shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                )}
-              >
-                Tất cả
-              </button>
-            </div>
           </div>
 
           {/* Interactive Legend: click to show/hide lines (Đã bỏ hậu tố tiếng Anh per user request) */}

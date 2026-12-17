@@ -30,6 +30,8 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
+import { FinanceKpiCards } from "@/components/admin/finance/finance-kpi-cards";
+import { FinanceDetailTable } from "@/components/admin/finance/finance-detail-table";
 import {
   formatOriginalCurrency,
   formatVnd,
@@ -145,6 +147,7 @@ interface FinanceHeroChartProps {
   isLoading: boolean;
   sortByProfitAscending: boolean;
   onToggleSortByProfit: () => void;
+  operatingProfitOnly?: boolean;
 }
 
 export function FinanceHeroChart({
@@ -152,6 +155,7 @@ export function FinanceHeroChart({
   isLoading,
   sortByProfitAscending,
   onToggleSortByProfit,
+  operatingProfitOnly = false,
 }: FinanceHeroChartProps) {
   const [hiddenHeroSeries, setHiddenHeroSeries] = useState<
     Record<HeroSeriesKey, boolean>
@@ -191,13 +195,13 @@ export function FinanceHeroChart({
   };
 
   return (
-    <div className="h-full rounded-3xl bg-white dark:bg-[#111924] border border-slate-300/90 dark:border-slate-700/80 p-5 shadow-sm flex flex-col justify-between gap-3">
+    <div className="h-full rounded-3xl bg-white dark:bg-[#111924] border border-slate-300/90 dark:border-slate-700/80 p-4 shadow-sm flex flex-col justify-between gap-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-[#5B8267] dark:text-[#b5dec0]" />
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
-              Biểu đồ Quản trị Tài chính
+              {operatingProfitOnly ? "Chi phí vận hành & Lợi nhuận" : "Biểu đồ Quản trị Tài chính"}
             </h2>
           </div>
 
@@ -212,38 +216,41 @@ export function FinanceHeroChart({
         </span>
       </div>
 
+      <FinanceKpiCards summary={summary} isLoading={isLoading} />
+
+      <>
       {/* Framed Pill Legend Controls */}
       <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">
-        <LegendSeriesButton
+         <LegendSeriesButton
           hidden={hiddenHeroSeries.netProfit}
           onToggle={() => toggleHeroSeries("netProfit")}
           swatchClassName="border-2 border-[#2E90D9] bg-[#2E90D9]/25"
           label="Lợi nhuận ròng"
-        />
-        <LegendSeriesButton
+          />
+         <LegendSeriesButton
           hidden={hiddenHeroSeries.expenses}
           onToggle={() => toggleHeroSeries("expenses")}
           swatchClassName="border border-amber-500 bg-amber-500/45"
           label="Tổng chi phí"
         />
-        <LegendSeriesButton
+         <LegendSeriesButton
           hidden={hiddenHeroSeries.profitMargin}
           onToggle={() => toggleHeroSeries("profitMargin")}
           swatchClassName="border-2 border-dashed border-[#7da78c] dark:border-[#b5dec0] bg-[#5B8267]/10"
           label="Biên LN (%)"
         />
-        <LegendSeriesButton
+         {!operatingProfitOnly && <LegendSeriesButton
           hidden={hiddenHeroSeries.revenue}
           onToggle={() => toggleHeroSeries("revenue")}
           swatchClassName="border border-[#7da78c] bg-[#5B8267]/45"
           label="Doanh thu"
-        />
+         />}
       </div>
 
       {isLoading ? (
-        <div className="flex-1 min-h-[250px] w-full rounded-2xl bg-slate-100 dark:bg-slate-800/70 animate-pulse" />
+        <div className="h-[340px] min-h-[340px] w-full flex-none rounded-2xl bg-slate-100 dark:bg-slate-800/70 animate-pulse" />
       ) : chartData.length === 0 ? (
-        <div className="flex-1 min-h-[250px] w-full flex flex-col items-center justify-center text-center p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+        <div className="h-[340px] min-h-[340px] w-full flex flex-none flex-col items-center justify-center text-center p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
           <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
             Chưa có tháng nào phát sinh dữ liệu
           </p>
@@ -252,7 +259,7 @@ export function FinanceHeroChart({
           </p>
         </div>
       ) : (
-        <div className="w-full flex-1 min-h-[260px]">
+        <div className="w-full h-[340px] min-h-[340px] flex-none">
           <ChartContainer
             config={heroChartConfig}
             className="h-full w-full [&_.recharts-cartesian-axis-tick_text]:fill-slate-700 dark:[&_.recharts-cartesian-axis-tick_text]:fill-slate-200"
@@ -322,7 +329,7 @@ export function FinanceHeroChart({
                 }
               />
 
-              {!hiddenHeroSeries.revenue && (
+              {!operatingProfitOnly && !hiddenHeroSeries.revenue && (
                 <Bar
                   yAxisId="vnd"
                   dataKey="revenue"
@@ -383,6 +390,7 @@ export function FinanceHeroChart({
           </ChartContainer>
         </div>
       )}
+      </>
     </div>
   );
 }
@@ -493,6 +501,7 @@ export function FinanceOverviewSection({
 
   return (
     <div className="space-y-6">
+      {false && (<>
       {/* SECTION DIVIDER */}
       <div className="flex items-center gap-3 pt-1">
         <span className="text-xs font-extrabold uppercase tracking-widest text-slate-700 dark:text-slate-200 shrink-0">
@@ -839,6 +848,17 @@ export function FinanceOverviewSection({
         </div>
       </div>
 
+      </>)}
+
+      <FinanceDetailTable
+        expensesByService={expensesByService}
+        monthlyRows={activeMonthlyRows}
+        totalExpenses={totalExpenses}
+        isLoading={isLoading}
+        onSelectService={onSelectService}
+      />
+
+      {false && (<>
       {/* SECTION DIVIDER */}
       <div className="flex items-center gap-3 pt-1">
         <span className="text-xs font-extrabold uppercase tracking-widest text-slate-700 dark:text-slate-200 shrink-0">
@@ -854,9 +874,9 @@ export function FinanceOverviewSection({
           <div className="space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
+                <Cloud className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
                 <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                  Chi phí theo dịch vụ
+                  AWS &amp; Azure · Chi phí theo dịch vụ
                 </h3>
               </div>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
@@ -1052,6 +1072,7 @@ export function FinanceOverviewSection({
           </div>
         </div>
       </div>
+      </>)}
     </div>
   );
 }

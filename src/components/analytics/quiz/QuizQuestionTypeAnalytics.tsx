@@ -46,15 +46,16 @@ export function QuizQuestionTypeAnalytics({
 }: QuizQuestionTypeAnalyticsProps) {
   // Ưu tiên defaultSelectedWeakestTypeId / isWeakest do Backend tính sẵn
   const weakestType = useMemo(() => {
+    const attempted = typesOverview.filter((t) => t.totalAnswered > 0);
     if (defaultWeakestTypeCode) {
-      const fromServer = typesOverview.find(
+      const fromServer = attempted.find(
         (t) => t.code.toUpperCase() === defaultWeakestTypeCode.toUpperCase()
       );
       if (fromServer) return fromServer;
     }
-    const explicit = typesOverview.find((t) => t.isWeakest);
+    const explicit = attempted.find((t) => t.isWeakest);
     if (explicit) return explicit;
-    return [...typesOverview].sort((a, b) => a.accuracyRate - b.accuracyRate)[0];
+    return attempted.sort((a, b) => a.accuracyRate - b.accuracyRate)[0];
   }, [typesOverview, defaultWeakestTypeCode]);
 
   // State dạng câu hỏi người dùng tự chọn (nếu chưa chọn tay thì tự theo ?type= hoặc dạng yếu nhất của kỳ hiện tại)
@@ -79,7 +80,7 @@ export function QuizQuestionTypeAnalytics({
   // Tìm index (1-based) và thông tin của dạng đang chọn
   const activeIndex = useMemo(() => {
     const idx = typesOverview.findIndex((t) => t.code === selectedTypeCode);
-    return idx >= 0 ? idx + 1 : 7;
+    return idx >= 0 ? idx + 1 : undefined;
   }, [typesOverview, selectedTypeCode]);
 
   const activeType = useMemo(() => {
@@ -92,7 +93,10 @@ export function QuizQuestionTypeAnalytics({
 
   // Lấy danh sách từ vựng chứng minh của dạng đang chọn
   const activeWords = useMemo(() => {
-    return wordsByType[selectedTypeCode] || [];
+    const key = Object.keys(wordsByType).find(
+      (code) => code.toUpperCase() === selectedTypeCode.toUpperCase()
+    );
+    return key ? wordsByType[key] : [];
   }, [wordsByType, selectedTypeCode]);
 
   const resolvePerformanceTier = (item: QuestionTypeSummary): "EXCELLENT" | "GOOD" | "AVERAGE" | "WEAK" => {
@@ -107,7 +111,7 @@ export function QuizQuestionTypeAnalytics({
   };
 
   // Hàm hiển thị 4 trạng thái tương ứng performanceTier từ Backend:
-  // 🟢 EXCELLENT (≥ 90%) | 🔵 GOOD (80 - 89.9%) | 🟡 AVERAGE (70 - 79.9%) | 🔴 WEAK (< 70% hoặc dạng yếu nhất)
+  // 🟢 EXCELLENT (≥ 90%) | 🔵 GOOD (80 - 89.9%) | 🟡 AVERAGE (70 - 79.9%) | 🔴 WEAK (< 70%)
   const getStatusBadge = (item: QuestionTypeSummary) => {
     if (item.totalAnswered === 0) {
       return (
@@ -118,7 +122,7 @@ export function QuizQuestionTypeAnalytics({
       );
     }
     const tier = resolvePerformanceTier(item);
-    if (item.isWeakest || tier === "WEAK") {
+    if (tier === "WEAK") {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-900 shadow-2xs">
           <span>🔴</span>
@@ -152,9 +156,6 @@ export function QuizQuestionTypeAnalytics({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-10 gap-5 items-stretch flex-1 min-h-0 h-full max-h-full lg:grid-rows-[1fr]">
-      {/* ========================================================================= */}
-      {/* BẢNG TỔNG HỢP 7 DẠNG CÂU HỎI (TỶ LỆ 6/10 - 60% FIT VỚI ĐÁY TRANG) */}
-      {/* ========================================================================= */}
       <section className="lg:col-span-6 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col h-full min-h-0 max-h-full overflow-hidden space-y-3">
         {/* Header Khối 1 */}
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -162,18 +163,17 @@ export function QuizQuestionTypeAnalytics({
             <div className="flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
               <h2 className="text-sm sm:text-base font-bold text-[#2D3436] dark:text-slate-100 tracking-tight">
-                BẢNG TỔNG HỢP 7 DẠNG CÂU HỎI
+                BẢNG TỔNG HỢP {typesOverview.length} DẠNG CÂU HỎI
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              So sánh tổng số câu, độ chính xác và phản xạ thời gian của cả 7 dạng câu hỏi
+              So sánh số câu đã làm, tỷ lệ đúng và thời gian trả lời trung bình theo từng dạng
             </p>
           </div>
         </div>
 
-        {/* Bảng 7 dạng câu hỏi - Cố định 100% kích thước không co giãn */}
         <div className="overflow-x-auto flex-1 flex flex-col min-h-0 -mx-4 sm:mx-0">
-          <table className="w-full text-left text-xs border-collapse flex-1 h-full table-fixed">
+          <table className="w-full text-left text-xs border-collapse table-fixed">
             <thead className="shrink-0">
               <tr className="border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-[#0e161e]/60 uppercase tracking-wider">
                 <th className="py-2.5 px-3 font-semibold w-[34%] min-w-[170px]">Dạng câu hỏi</th>
@@ -185,7 +185,7 @@ export function QuizQuestionTypeAnalytics({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 h-full">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {typesOverview.map((item) => {
                 const isSelected = item.code === selectedTypeCode;
                 const Icon = QUESTION_TYPE_ICON_MAP[item.code] || BookOpen;
@@ -203,7 +203,7 @@ export function QuizQuestionTypeAnalytics({
                       isSelected
                         ? "bg-slate-50 dark:bg-[#0e161e]/80 ring-2 ring-inset ring-[#5B8267] font-semibold"
                         : "hover:bg-slate-50/90 dark:hover:bg-slate-900/50",
-                      item.isWeakest && !isSelected && "bg-rose-50/30 dark:bg-rose-950/15"
+                      item.totalAnswered > 0 && item.accuracyRate < 70 && !isSelected && "bg-rose-50/30 dark:bg-rose-950/15"
                     )}
                   >
                     {/* Cột 1: Dạng câu hỏi */}
@@ -235,51 +235,37 @@ export function QuizQuestionTypeAnalytics({
 
                     {/* Cột 3: Tỷ lệ đúng (%) */}
                     <td className="py-2 sm:py-2.5 px-3 text-center tabular-nums whitespace-nowrap align-middle">
-                      {item.totalAnswered <= 0 ? (
-                        <span className="font-bold text-xs sm:text-sm text-slate-400">
-                          —
-                        </span>
-                      ) : (
-                        <span
-                          className={cn(
-                            "font-bold text-xs sm:text-sm",
-                            item.accuracyRate >= 90
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : item.accuracyRate >= 80
-                              ? "text-sky-600 dark:text-sky-400"
-                              : item.accuracyRate >= 70
-                              ? "text-amber-600 dark:text-amber-400"
-                              : "text-rose-600 dark:text-rose-400"
-                          )}
-                        >
-                          {item.accuracyRate.toFixed(1)}%
-                        </span>
-                      )}
+                      <span
+                        className={cn(
+                          "font-bold text-xs sm:text-sm",
+                          item.totalAnswered === 0 ? "text-slate-400" : item.accuracyRate >= 90
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : item.accuracyRate >= 80
+                            ? "text-sky-600 dark:text-sky-400"
+                            : item.accuracyRate >= 70
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        )}
+                      >
+                        {item.totalAnswered > 0 ? `${item.accuracyRate.toFixed(1)}%` : "—"}
+                      </span>
                     </td>
 
                     {/* Cột 4: Thời gian TB */}
                     <td className="py-2 sm:py-2.5 px-3 text-center tabular-nums whitespace-nowrap align-middle">
-                      {item.totalAnswered <= 0 ? (
-                        <span className="font-bold text-xs sm:text-sm text-slate-400">
-                          —
-                        </span>
-                      ) : (
-                        <>
-                          <span
-                            className={cn(
-                              "font-bold text-xs sm:text-sm",
-                              isOverTime
-                                ? "text-rose-600 dark:text-rose-400"
-                                : "text-slate-800 dark:text-slate-200"
-                            )}
-                          >
-                            {item.avgTimeSpentSeconds.toFixed(1)}s
-                          </span>
-                          <span className="text-slate-400 text-[10px] sm:text-[11px] ml-1">
-                            / {item.expectedDurationSeconds}s
-                          </span>
-                        </>
-                      )}
+                      <span
+                        className={cn(
+                          "font-bold text-xs sm:text-sm",
+                          isOverTime
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-slate-800 dark:text-slate-200"
+                        )}
+                      >
+                        {item.totalAnswered > 0 && item.avgTimeSpentSeconds > 0 ? `${item.avgTimeSpentSeconds.toFixed(1)}s` : "—"}
+                      </span>
+                      <span className="text-slate-400 text-[10px] sm:text-[11px] ml-1">
+                        / {item.expectedDurationSeconds}s
+                      </span>
                     </td>
 
                     {/* Cột 5: Đánh giá trạng thái */}

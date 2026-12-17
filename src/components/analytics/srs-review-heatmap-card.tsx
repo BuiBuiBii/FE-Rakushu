@@ -51,6 +51,8 @@ export function SrsReviewHeatmapCard({ className }: SrsReviewHeatmapCardProps) {
   const [selectedYear, setSelectedYear] = useState<number>(currentRealYear);
   const [heatmapByYear, setHeatmapByYear] = useState<Record<number, DailyReviewHeatmapPointDto[]>>({});
   const [isLoadingYear, setIsLoadingYear] = useState<boolean>(true);
+  const [heatmapError, setHeatmapError] = useState<boolean>(false);
+  const [retryKey, setRetryKey] = useState<number>(0);
   const [showFullYear, setShowFullYear] = useState<boolean>(false);
 
   const [hoveredCell, setHoveredCell] = useState<{
@@ -62,11 +64,13 @@ export function SrsReviewHeatmapCard({ className }: SrsReviewHeatmapCardProps) {
   useEffect(() => {
     if (selectedYear in heatmapByYear) {
       setIsLoadingYear(false);
+      setHeatmapError(false);
       return;
     }
 
     let cancelled = false;
     setIsLoadingYear(true);
+    setHeatmapError(false);
 
     learnerAnalyticsService
       .getSrsHeatmap(selectedYear)
@@ -76,12 +80,13 @@ export function SrsReviewHeatmapCard({ className }: SrsReviewHeatmapCardProps) {
             ...prev,
             [selectedYear]: res.dailyReviewHeatmap ?? [],
           }));
+          setHeatmapError(false);
         }
       })
       .catch((err) => {
         console.error(`Failed to load SRS heatmap for year ${selectedYear}:`, err);
         if (!cancelled) {
-          setHeatmapByYear((prev) => ({ ...prev, [selectedYear]: [] }));
+          setHeatmapError(true);
         }
       })
       .finally(() => {
@@ -91,7 +96,7 @@ export function SrsReviewHeatmapCard({ className }: SrsReviewHeatmapCardProps) {
     return () => {
       cancelled = true;
     };
-  }, [selectedYear, heatmapByYear]);
+  }, [selectedYear, retryKey]);
 
   const activeHeatmap = useMemo(
     () => heatmapByYear[selectedYear] ?? [],
@@ -376,7 +381,20 @@ export function SrsReviewHeatmapCard({ className }: SrsReviewHeatmapCardProps) {
 
       {/* 2. Tight Heatmap Grid (Zero bloated padding around 4 edges) */}
       <div className="rounded-xl bg-[#F8FAFC]/90 dark:bg-[#0d1520] border border-slate-200/80 dark:border-slate-800/90 px-2.5 py-2">
-        {isLoadingYear && activeHeatmap.length === 0 ? (
+        {heatmapError ? (
+          <div className="py-8 flex flex-col items-center justify-center gap-3 text-center">
+            <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+              Chưa tải được lịch ôn tập
+            </p>
+            <button
+              type="button"
+              onClick={() => setRetryKey((value) => value + 1)}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#5B8267] text-white text-xs font-bold hover:bg-[#4a6b54] transition-colors"
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : isLoadingYear && activeHeatmap.length === 0 ? (
           <div className="py-8 flex flex-col items-center justify-center gap-1.5 text-slate-400">
             <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
             <span className="text-[11px]">Đang tải nhịp độ ôn tập năm {selectedYear}...</span>

@@ -112,36 +112,12 @@ export function VideoAnalyticsSection({
       ? analytics.pendingReviewTotal
       : analytics.reviewingCount + analytics.pendingCount;
 
-  const otherStatusCount =
-    typeof analytics.otherStatusCount === "number"
-      ? analytics.otherStatusCount
-      : analytics.draftCount +
-        analytics.processingCount +
-        analytics.rejectedCount +
-        analytics.archivedCount;
-
-  const otherBreakdownText = useMemo(() => {
-    const knownExtra =
-      analytics.processingCount +
-      analytics.draftCount +
-      analytics.rejectedCount +
-      analytics.archivedCount;
-    const uncategorized = Math.max(0, otherStatusCount - knownExtra);
-    const parts = [
-      analytics.processingCount > 0 ? `${analytics.processingCount} xử lý` : null,
-      analytics.draftCount > 0 ? `${analytics.draftCount} nháp` : null,
-      analytics.rejectedCount > 0 ? `${analytics.rejectedCount} từ chối` : null,
-      analytics.archivedCount > 0 ? `${analytics.archivedCount} lưu trữ` : null,
-      uncategorized > 0 ? `${uncategorized} khác` : null,
-    ].filter(Boolean);
-    return parts.length > 0 ? parts.join(" • ") : "0 nháp • 0 từ chối";
-  }, [
-    analytics.processingCount,
-    analytics.draftCount,
-    analytics.rejectedCount,
-    analytics.archivedCount,
-    otherStatusCount,
-  ]);
+  const otherStatusCount = analytics.otherStatusCount ??
+    Math.max(0, analytics.totalVideos - analytics.readyCount - pendingReviewTotal);
+  const otherBreakdownText = (analytics.statusBreakdown ?? [])
+    .filter(({ status, count }) => count > 0 && !["Ready", "Pending", "Reviewing"].includes(status))
+    .map(({ status, count }) => `${count} ${VIDEO_STATUS_META[status]?.label.toLowerCase() ?? status}`)
+    .join(" • ");
 
   const pipelineData = useMemo(() => {
     const items = analytics.statusBreakdown ?? [];
@@ -216,13 +192,13 @@ export function VideoAnalyticsSection({
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">
                     Phụ đề &amp; đơn vị học chưa duyệt
                   </span>
-                  <span className="text-[10px] text-slate-400 block truncate mt-0.5">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
                     {analytics.lowConfidenceLearningUnitsCount} đơn vị độ tin cậy thấp (&lt;70%)
                   </span>
                 </div>
                 <div className="text-right shrink-0">
                   <span className="text-xs font-bold text-amber-600 dark:text-amber-400 block font-mono whitespace-nowrap bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-900/40">
-                    {analytics.unreviewedTranscriptsCount} phụ đề • {analytics.unreviewedLearningUnitsCount} từ
+                    {analytics.unreviewedTranscriptsCount} phụ đề • {analytics.unreviewedLearningUnitsCount} đơn vị
                   </span>
                 </div>
               </div>
@@ -232,8 +208,8 @@ export function VideoAnalyticsSection({
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">
                     Tỷ lệ video đạt chuẩn phát hành
                   </span>
-                  <span className="text-[10px] text-slate-400 block truncate mt-0.5">
-                    +{analytics.periodAddedCount} mới • {analytics.periodReadyCount} sẵn sàng ({periodDays}n)
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                    {analytics.periodAddedCount} video mới • {analytics.periodReadyCount} video sẵn sàng được cập nhật trong {periodDays} ngày
                   </span>
                 </div>
                 <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-[#b5dec0] shrink-0">
@@ -446,7 +422,7 @@ export function VideoAnalyticsSection({
                           </span>
                           {v.unreviewedUnitsCount > 0 && (
                             <span className="font-mono text-[10px] text-amber-600 dark:text-amber-400 shrink-0">
-                              • {v.unreviewedUnitsCount} từ chưa duyệt
+                              • {v.unreviewedUnitsCount} đơn vị chưa duyệt
                             </span>
                           )}
                         </div>

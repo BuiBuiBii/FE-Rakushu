@@ -26,6 +26,7 @@ import {
   YAxis,
 } from "recharts";
 import {
+  AnalyticsPeriodDays,
   LearnerShadowingProgressDto,
   ShadowingScoreTrendPointDto,
 } from "@/types/learner-analytics";
@@ -34,9 +35,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 
 interface ShadowingProgressCardProps {
+  periodDays: AnalyticsPeriodDays;
   shadowing: LearnerShadowingProgressDto;
   assessmentCompletionRate?: number;
-  periodDays?: number;
 }
 
 const shadowingChartConfig: ChartConfig = {
@@ -167,9 +168,9 @@ function ShadowingTooltip({
 }
 
 export function ShadowingProgressCard({
+  periodDays,
   shadowing,
   assessmentCompletionRate,
-  periodDays = 30,
 }: ShadowingProgressCardProps) {
   const trendData = useMemo(
     () =>
@@ -181,6 +182,9 @@ export function ShadowingProgressCard({
   );
 
   const isEmpty = shadowing.assessedAttempts === 0;
+  // The API counts submitted and skipped lines separately.
+  const totalLines = shadowing.totalLinesSubmitted + shadowing.skippedLinesCount;
+  const detailsHref = `/statistics/shadowing?days=${periodDays}`;
 
   const yAxisMin = useMemo(() => {
     if (trendData.length === 0) return 50;
@@ -248,16 +252,18 @@ export function ShadowingProgressCard({
             <Mic className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad]" />
           </div>
           <h3 className="text-sm font-bold text-[#2D3436] dark:text-slate-100">
-            Chưa có phiên Shadowing nào được chấm điểm
+            Chưa có lượt Shadowing được chấm trong {periodDays} ngày qua
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm leading-relaxed">
-            Hoàn thành lượt luyện nói đầu tiên để theo dõi xu hướng tổng điểm, độ chính xác phát âm và ngữ điệu Pitch theo thời gian.
+            {shadowing.totalAttempts > 0
+              ? `Đã ghi nhận ${shadowing.totalAttempts} lượt luyện, chưa có điểm đánh giá.`
+              : "Hãy chọn khoảng thời gian khác hoặc bắt đầu một lượt luyện nói."}
           </p>
           <Link
-            href="/shadowing"
+            href={shadowing.totalAttempts > 0 ? detailsHref : "/shadowing"}
             className="mt-5 inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-colors cursor-pointer"
           >
-            <span>Khám phá phiên Shadowing</span>
+            <span>{shadowing.totalAttempts > 0 ? "Chi tiết Shadowing" : "Khám phá phiên Shadowing"}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -327,11 +333,11 @@ export function ShadowingProgressCard({
               </span>
               <div className="flex items-baseline gap-1 mt-0.5">
                 <span className="font-extrabold text-base text-[#2E90D9] dark:text-sky-400">
-                  {shadowing.skipRate.toFixed(1)}%
+                  {totalLines > 0 ? `${shadowing.skipRate.toFixed(1)}%` : "—"}
                 </span>
               </div>
               <span className="text-[10px] text-slate-400 block mt-0.5">
-                {shadowing.skippedLinesCount}/{shadowing.totalLinesSubmitted} câu thoại
+                {totalLines > 0 ? `${shadowing.skippedLinesCount}/${totalLines} câu thoại` : "Chưa có câu thoại"}
               </span>
             </div>
           </div>
@@ -632,7 +638,7 @@ export function ShadowingProgressCard({
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
                 <span className="flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                  <span>Top từ cần cải thiện phát âm</span>
+                  <span>Top câu cần cải thiện trong bài này</span>
                 </span>
                 {weakPronunciationWords.length > 3 && (
                   <span className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500">
@@ -700,7 +706,7 @@ export function ShadowingProgressCard({
 
           {/* Nút xem thống kê chi tiết tiến độ Shadowing & Luyện phát âm (giống phần trên của Quiz) */}
           <Link
-            href={`/statistics/shadowing?period=${periodDays}d`}
+            href={detailsHref}
             className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-2 group shadow-xs shrink-0 mt-auto cursor-pointer"
           >
             <span>Xem thống kê chi tiết tiến độ Shadowing & Luyện phát âm</span>

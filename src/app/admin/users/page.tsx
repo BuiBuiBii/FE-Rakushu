@@ -63,7 +63,7 @@ export default function AdminAccountStatusPage() {
   const [filterState, setFilterState] = useState<AccountFilterState>({
     search: "",
     status: "all",
-    role: "all",
+    role: "learner",
   });
   const [selectedUserForModal, setSelectedUserForModal] = useState<AdminUserAccount | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);

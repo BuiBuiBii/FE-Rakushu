@@ -1,16 +1,14 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react";
+import React, { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, BarChart3, Wallet, Loader2, CalendarRange } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { AnalyticsHeaderActions } from "@/components/admin/analytics/analytics-header";
-import { AnalyticsKpiRow } from "@/components/admin/analytics/analytics-kpi-row";
 import { PerformanceOverviewChart } from "@/components/admin/analytics/performance-overview-chart";
-import { RevenueByTierTable } from "@/components/admin/analytics/revenue-by-tier-table";
+import { RecentPaymentsMiniTable } from "@/components/admin/analytics/recent-payments-mini-table";
 import { FinanceFilterBar } from "@/components/admin/finance/finance-filter-bar";
-import { FinanceKpiCards } from "@/components/admin/finance/finance-kpi-cards";
 import {
   FinanceHeroChart,
   FinanceOverviewSection,
@@ -20,42 +18,28 @@ import {
   parseFinanceMonthsParam,
   parseFinanceYearParam,
 } from "@/components/admin/finance/finance-constants";
-import { adminAnalyticsApi } from "@/api/admin-analytics.api";
+import { paymentApi } from "@/api/payment.api";
+import { adminApi } from "@/api/admin.api";
 import { financeAnalyticsApi } from "@/api/finance-analytics.api";
-import {
-  AdminDashboardAnalyticsDto,
-  AdminDashboardPeriod,
-} from "@/types/admin-dashboard";
+import { AdminPaymentItem } from "@/types/payment";
+import { UserItemResponse } from "@/types/admin";
+import { PerformanceBarData } from "@/services/admin-analytics-data";
 import { ExternalServiceName, FinanceSummaryDto } from "@/types/finance-analytics";
-import {
-  DEFAULT_ANALYTICS_TIMEZONE,
-  formatGrowthPercent,
-  formatWindowRangeLabel,
-} from "@/lib/analytics-formatters";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { cn } from "@/lib/utils";
-
-type AdminAnalyticsTab = "revenue" | "finance";
 
 function AdminDashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentYear = useMemo(() => new Date().getFullYear(), []);
 
-  const urlTab = searchParams.get("tab") === "finance" ? "finance" : "revenue";
-  const [activeTab, setActiveTab] = useState<AdminAnalyticsTab>(urlTab);
-
-  useEffect(() => {
-    setActiveTab(urlTab);
-  }, [urlTab]);
-
-  // --- Revenue Tab State (server-aggregated) ---
-  const [period, setPeriod] = useState<AdminDashboardPeriod>("month");
-  const [dashboard, setDashboard] = useState<AdminDashboardAnalyticsDto | null>(null);
+  // --- Revenue Tab State ---
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const requestSeqRef = useRef(0);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>("Tháng này");
+
+  // Raw Data from backend
+  const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
+  const [users, setUsers] = useState<UserItemResponse[]>([]);
 
   // --- Finance Analytics Tab State ---
   const [selectedYear, setSelectedYear] = useState<number>(() =>
@@ -75,61 +59,54 @@ function AdminDashboardContent() {
   }, [searchParams, currentYear]);
 
   const normalizedMonths = useMemo(
-    () => (selectedMonths.length === 0 ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : selectedMonths),
+    () =>
+      selectedMonths.length > 0
+        ? [...selectedMonths].sort((a, b) => a - b)
+        : undefined,
     [selectedMonths]
   );
 
-  const fetchSummary = useCallback(
-    async (showToast = false) => {
-      setIsLoadingSummary(true);
-      setSummaryError(null);
-      try {
-        const res = await financeAnalyticsApi.getFinanceSummary({
-          year: selectedYear,
-          months: normalizedMonths,
-          sortByProfitAscending,
-        });
-        setSummary(res);
-        if (showToast) {
-          toast.success("Đã cập nhật số liệu phân tích tài chính.");
-        }
-      } catch (err) {
-        const message = getApiErrorMessage(err, "Không tải được dữ liệu tài chính.");
-        setSummaryError(message);
-        if (showToast) {
-          toast.error(message);
-        }
-      } finally {
-        setIsLoadingSummary(false);
+  const fetchSummary = useCallback(async (showToast = false) => {
+    setIsLoadingSummary(true);
+    setSummaryError(null);
+    try {
+      const data = await financeAnalyticsApi.getFinanceSummary({
+        year: selectedYear,
+        months: normalizedMonths,
+        sortByProfitAscending,
+      });
+      setSummary(data);
+      if (showToast) {
+        toast.success("Đã làm mới số liệu phân tích tài chính.");
       }
-    },
-    [selectedYear, normalizedMonths, sortByProfitAscending]
-  );
+    } catch (err: unknown) {
+      setSummaryError(
+        getApiErrorMessage(
+          err,
+          "Không thể tải dữ liệu tổng quan tài chính từ máy chủ."
+        )
+      );
+    } finally {
+      setIsLoadingSummary(false);
+    }
+  }, [selectedYear, normalizedMonths, sortByProfitAscending]);
 
   useEffect(() => {
-    if (activeTab === "finance") {
-      fetchSummary(false);
-    }
-  }, [activeTab, fetchSummary]);
-
-  const handleTabChange = (tab: AdminAnalyticsTab) => {
-    setActiveTab(tab);
-    if (tab === "finance") {
-      router.replace(buildFinanceRouteUrl(null, selectedYear, normalizedMonths));
-    } else {
-      router.replace("/admin");
-    }
-  };
+    fetchSummary(false);
+  }, [fetchSummary]);
 
   const handleYearChange = (year: number) => {
     setSelectedYear(year);
-    router.replace(buildFinanceRouteUrl(null, year, normalizedMonths));
+    router.replace(buildFinanceRouteUrl(null, year, selectedMonths), {
+      scroll: false,
+    });
   };
 
   const handleMonthsChange = (months: number[]) => {
-    const next = months.length === 0 ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : months;
-    setSelectedMonths(next);
-    router.replace(buildFinanceRouteUrl(null, selectedYear, next));
+    setSelectedMonths(months);
+    router.replace(buildFinanceRouteUrl(null, selectedYear, months), {
+      scroll: false,
+    });
   };
 
   const handleSelectService = (service: ExternalServiceName | null) => {
@@ -137,119 +114,242 @@ function AdminDashboardContent() {
     router.push(buildFinanceRouteUrl(service, selectedYear, selectedMonths));
   };
 
-  const fetchDashboardData = useCallback(
-    async (targetPeriod: AdminDashboardPeriod, showToast = false) => {
-      abortControllerRef.current?.abort();
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
-      const seq = ++requestSeqRef.current;
+  const isSuccessfulPayment = (status?: string) => {
+    const s = (status || "").toLowerCase();
+    return s === "completed" || s === "success" || s === "paid" || s === "successful";
+  };
 
-      setIsLoading(true);
-      setError(null);
+  // Fetch real data from the primary dashboard sources
+  const fetchDashboardData = useCallback(async (showToast = false) => {
+    setIsLoading(true);
+    setError(null);
 
-      try {
-        const data = await adminAnalyticsApi.getAdminDashboard(
-          targetPeriod,
-          DEFAULT_ANALYTICS_TIMEZONE,
-          controller.signal
-        );
-        if (seq !== requestSeqRef.current) return;
-        setDashboard(data);
-        if (showToast) {
-          toast.success("Đã làm mới dữ liệu tổng quan hệ thống.");
-        }
-      } catch (err: any) {
-        if (err?.name === "CanceledError" || err?.code === "ERR_CANCELED") {
-          return;
-        }
-        if (seq !== requestSeqRef.current) return;
-        setDashboard(null);
-        setError(getApiErrorMessage(err, "Không tải được dữ liệu thống kê quản trị."));
-      } finally {
-        if (seq === requestSeqRef.current) {
-          setIsLoading(false);
-        }
+    try {
+      const [paymentsRes, usersRes] = await Promise.allSettled([
+        paymentApi.getAllPayments({ pageSize: 100 }),
+        adminApi.getUsers({ pageSize: 100 }),
+      ]);
+
+      let successCount = 0;
+
+      if (paymentsRes.status === "fulfilled") {
+        setPayments(paymentsRes.value?.items || []);
+        successCount++;
+      } else {
+        console.warn("Could not fetch real payments:", paymentsRes.reason);
       }
-    },
-    []
-  );
+
+      if (usersRes.status === "fulfilled") {
+        setUsers(usersRes.value?.items || []);
+        successCount++;
+      } else {
+        console.warn("Could not fetch real users:", usersRes.reason);
+      }
+
+      if (successCount === 0) {
+        setError("Không thể đồng bộ dữ liệu doanh thu thời gian thực. Vui lòng thử lại.");
+      } else if (showToast) {
+        toast.success("Đã làm mới dữ liệu tổng quan hệ thống.");
+      }
+    } catch (err: any) {
+      console.error("Dashboard data fetching error:", err);
+      setError("Không thể đồng bộ dữ liệu doanh thu thời gian thực. Đang hiển thị bản lưu gần nhất.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchDashboardData(period, false);
-    return () => {
-      abortControllerRef.current?.abort();
+    fetchDashboardData(false);
+  }, [fetchDashboardData]);
+
+  // Calculations for Real Metrics
+  const now = useMemo(() => new Date(), []);
+  const currentMonth = now.getMonth();
+
+  const periodWindow = useMemo(() => {
+    const end = new Date(now);
+    end.setHours(23, 59, 59, 999);
+    const start = new Date(now);
+    if (selectedPeriod === "Hôm nay") {
+      start.setHours(0, 0, 0, 0);
+    } else if (selectedPeriod === "Tuần này") {
+      const day = start.getDay();
+      start.setDate(start.getDate() - (day === 0 ? 6 : day - 1));
+      start.setHours(0, 0, 0, 0);
+    } else if (selectedPeriod === "Quý này") {
+      start.setMonth(Math.floor(start.getMonth() / 3) * 3, 1);
+      start.setHours(0, 0, 0, 0);
+    } else if (selectedPeriod === "Năm nay") {
+      start.setMonth(0, 1);
+      start.setHours(0, 0, 0, 0);
+    } else {
+      start.setDate(1);
+      start.setHours(0, 0, 0, 0);
+    }
+    const duration = end.getTime() - start.getTime();
+    return {
+      start,
+      end,
+      previousStart: new Date(start.getTime() - duration - 1),
+      previousEnd: new Date(start.getTime() - 1),
     };
-  }, [period, fetchDashboardData]);
+  }, [now, selectedPeriod]);
 
+  const isInWindow = useCallback((value: string | undefined, start: Date, end: Date) => {
+    if (!value) return false;
+    const date = new Date(value);
+    return date >= start && date <= end;
+  }, []);
+
+  // 1. Successful payments list
+  const successfulPayments = useMemo(
+    () => payments.filter((p) => isSuccessfulPayment(p.status)),
+    [payments]
+  );
+
+  // Total Revenue of all time
+  const totalRevenue = useMemo(
+    () => successfulPayments.reduce((sum, p) => sum + (p.amount || 0), 0),
+    [successfulPayments]
+  );
+
+  // This Month Payments & Revenue
+  const thisMonthPayments = useMemo(
+    () =>
+      successfulPayments.filter((p) => {
+        if (!p.createdAt) return false;
+        const d = new Date(p.createdAt);
+        return isInWindow(p.createdAt, periodWindow.start, periodWindow.end);
+      }),
+    [successfulPayments, isInWindow, periodWindow]
+  );
+
+  const thisMonthRevenue = useMemo(
+    () => thisMonthPayments.reduce((sum, p) => sum + (p.amount || 0), 0),
+    [thisMonthPayments]
+  );
+
+  // Last Month Payments & Revenue
+  const lastMonthPayments = useMemo(
+    () =>
+      successfulPayments.filter((p) => {
+        if (!p.createdAt) return false;
+        const d = new Date(p.createdAt);
+        return isInWindow(p.createdAt, periodWindow.previousStart, periodWindow.previousEnd);
+      }),
+    [successfulPayments, isInWindow, periodWindow]
+  );
+
+  const lastMonthRevenue = useMemo(
+    () => lastMonthPayments.reduce((sum, p) => sum + (p.amount || 0), 0),
+    [lastMonthPayments]
+  );
+
+  const isLearnerUser = useCallback((user: UserItemResponse) => {
+    const roleCode = (user.role?.code || "").trim().toUpperCase();
+    if (roleCode) return roleCode === "LEARNER";
+    const roleName = (user.role?.name || "").trim().toLowerCase();
+    return roleName === "learner" || roleName.includes("học viên");
+  }, []);
+
+  // 3. New Learners Metrics (chỉ tính tài khoản có vai trò Learner)
+  const learnerUsers = useMemo(
+    () => users.filter(isLearnerUser),
+    [users, isLearnerUser]
+  );
+
+  const newLearners = useMemo(
+    () => learnerUsers.filter((u) => isInWindow(u.createdAt, periodWindow.start, periodWindow.end)).length,
+    [learnerUsers, isInWindow, periodWindow]
+  );
+
+  // 4. Performance Monthly Bar Chart (Last 8 months dynamically)
+  const monthlyChartData: PerformanceBarData[] = useMemo(() => {
+    const result: PerformanceBarData[] = [];
+    for (let i = 7; i >= 0; i--) {
+      const d = new Date(currentYear, currentMonth - i, 1);
+      const mNum = d.getMonth();
+      const yNum = d.getFullYear();
+      const monthLabel = `T${mNum + 1}`;
+
+      const mPayments = successfulPayments.filter((p) => {
+        if (!p.createdAt) return false;
+        const pDate = new Date(p.createdAt);
+        return pDate.getFullYear() === yNum && pDate.getMonth() === mNum;
+      });
+
+      const mRevenue = mPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+      const mSales = mPayments.length;
+
+      let revenueText = "0 ₫";
+      if (mRevenue >= 1_000_000) {
+        revenueText = `${(mRevenue / 1_000_000).toFixed(1)}M ₫`;
+      } else if (mRevenue > 0) {
+        revenueText = `${(mRevenue / 1_000).toFixed(0)}k ₫`;
+      }
+
+      result.push({
+        month: monthLabel,
+        totalCapacity: Math.max(mSales * 100, mRevenue / 1000, 1000),
+        salesVolume: mSales,
+        revenueText,
+        revenueValue: Math.max(mRevenue / 1000, 100),
+        revenueVnd: mRevenue,
+        isHighlight: i === 0,
+      });
+    }
+    return result;
+  }, [successfulPayments, currentYear, currentMonth]);
+
+  // Export summary report CSV
   const handleExportCsv = () => {
-    if (!dashboard) return;
-    const rows: string[][] = [
-      ["Kỳ thống kê", dashboard.period, "Múi giờ", dashboard.timeZone],
-      ["Từ UTC", dashboard.windowStartUtc, "Đến UTC", dashboard.windowEndUtc],
-      ["Học viên trả phí đang hiệu lực", String(dashboard.activePayingLearners)],
-      ["Học viên trả phí trong kỳ", String(dashboard.periodPayingLearners)],
-      ["Giao dịch thành công trong kỳ", String(dashboard.periodSuccessfulTransactions)],
-      ["Tổng giao dịch thành công", String(dashboard.totalSuccessfulTransactions)],
-      ["Học viên mới trong kỳ", String(dashboard.periodNewLearners)],
-      ["Tổng học viên", String(dashboard.totalLearners)],
-      ["Doanh thu trong kỳ (VND)", String(dashboard.periodRevenueVnd)],
-      ["Doanh thu kỳ trước (VND)", String(dashboard.previousPeriodRevenueVnd)],
-      ["Tăng trưởng doanh thu (%)", formatGrowthPercent(dashboard.revenueGrowthPercent)],
-      ["Tổng doanh thu lũy kế (VND)", String(dashboard.cumulativeRevenueVnd)],
-      ["ARPU (VND)", dashboard.arpuVnd != null ? String(dashboard.arpuVnd) : "—"],
-      [],
-      ["Gói đăng ký", "Chu kỳ", "Học viên hiệu lực", "Doanh thu kỳ (VND)", "Tỷ trọng (%)", "Doanh thu lũy kế (VND)"],
-      ...dashboard.planBreakdown.map((p) => [
-        p.planName,
-        p.billingCycle,
-        String(p.activeSubscribers),
-        String(p.periodRevenueVnd),
-        String(p.revenueSharePercent),
-        String(p.cumulativeRevenueVnd),
-      ]),
+    const headers = [
+      "Thời gian xuất",
+      "Tổng doanh thu toàn hệ thống",
+      "Doanh thu tháng này",
+      "Doanh thu tháng trước",
+      "Số đơn thành công",
+      "Học viên mới tháng này",
     ];
-
-    const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
+    const row = [
+      `"${new Date().toLocaleString("vi-VN")}"`,
+      `"${totalRevenue}"`,
+      `"${thisMonthRevenue}"`,
+      `"${lastMonthRevenue}"`,
+      `"${successfulPayments.length}"`,
+      `"${newLearners}"`,
+    ];
+    const csvContent =
+      "data:text/csv;charset=utf-8,\uFEFF" +
+      [headers.join(","), row.join(",")].join("\n");
+    const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
-    link.href = url;
+    link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `rakushu_admin_analytics_${dashboard.period}_${new Date().toISOString().split("T")[0]}.csv`
+      `bao_cao_doanh_thu_rakushu_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    toast.success("Đã xuất báo cáo số liệu thống kê định dạng CSV.");
   };
 
-  const windowRangeLabel = useMemo(
-    () =>
-      formatWindowRangeLabel(
-        dashboard?.windowStartUtc,
-        dashboard?.windowEndUtc,
-        dashboard?.timeZone ?? DEFAULT_ANALYTICS_TIMEZONE
-      ),
-    [dashboard]
-  );
-
   return (
-    <div className="space-y-6 pb-24">
-      {/* 1. Breadcrumb Header & Actions */}
+    <div className="w-full space-y-6 pb-12 animate-fadeIn">
+      {/* 1. Unified Dashboard Breadcrumb + Contextual Header Actions */}
       <AdminBreadcrumb
         items={[
-          { label: "Quản trị" },
-          {
-            label:
-              activeTab === "finance"
-                ? "Phân tích tài chính"
-                : "Chỉ số & Doanh thu",
-          },
+          { label: "Chỉ số & Phân tích tài chính" },
         ]}
         rightSlot={
-          activeTab === "finance" ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <AnalyticsHeaderActions
+              onRefresh={() => fetchDashboardData(true)}
+              onExport={handleExportCsv}
+              onFilterChange={setSelectedPeriod}
+              isLoading={isLoading}
+            />
             <FinanceFilterBar
               selectedYear={selectedYear}
               onYearChange={handleYearChange}
@@ -261,116 +361,40 @@ function AdminDashboardContent() {
               onSynced={() => fetchSummary(false)}
               isLoading={isLoadingSummary}
             />
-          ) : (
-            <AnalyticsHeaderActions
-              period={period}
-              onFilterChange={setPeriod}
-              onRefresh={() => fetchDashboardData(period, true)}
-              onExport={handleExportCsv}
-              isLoading={isLoading}
-              canExport={Boolean(dashboard)}
-            />
-          )
+          </div>
         }
       />
 
-      {/* 2. Section Switcher Tabs */}
-      <div className="border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-6 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => handleTabChange("revenue")}
-            className={cn(
-              "pb-3 pt-1 text-xs sm:text-sm font-medium transition-colors relative flex items-center gap-2 cursor-pointer select-none whitespace-nowrap",
-              activeTab === "revenue"
-                ? "text-[#5B8267] font-semibold dark:text-[#7ba989]"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            )}
-          >
-            <BarChart3 className="w-4 h-4 shrink-0" />
-            <span>Chỉ số &amp; Doanh thu</span>
-            {activeTab === "revenue" && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabChange("finance")}
-            className={cn(
-              "pb-3 pt-1 text-xs sm:text-sm font-medium transition-colors relative flex items-center gap-2 cursor-pointer select-none whitespace-nowrap",
-              activeTab === "finance"
-                ? "text-[#5B8267] font-semibold dark:text-[#7ba989]"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            )}
-          >
-            <Wallet className="w-4 h-4 shrink-0" />
-            <span>Phân tích tài chính</span>
-            {activeTab === "finance" && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
-            )}
-          </button>
-        </div>
-
-        {activeTab === "revenue" && windowRangeLabel && (
-          <div className="pb-2 text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <CalendarRange className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>
-              Kỳ dữ liệu: {windowRangeLabel} ({dashboard?.timeZone ?? DEFAULT_ANALYTICS_TIMEZONE})
-            </span>
-          </div>
-        )}
-      </div>
-
-      {activeTab === "revenue" ? (
+      <>
         <>
+          {/* Error alert notice if fetch fails */}
           {error && (
-            <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-3">
+            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>Không tải được dữ liệu: {error}</span>
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>{error}</span>
               </div>
               <button
                 type="button"
-                onClick={() => fetchDashboardData(period, false)}
-                className="font-bold underline cursor-pointer shrink-0"
+                onClick={() => fetchDashboardData(false)}
+                className="font-semibold underline hover:text-amber-900 ml-2"
               >
                 Thử lại
               </button>
             </div>
           )}
 
-          <AnalyticsKpiRow
-            period={period}
-            activePayingLearners={dashboard?.activePayingLearners ?? null}
-            periodPayingLearners={dashboard?.periodPayingLearners ?? null}
-            periodSuccessfulTransactions={dashboard?.periodSuccessfulTransactions ?? null}
-            totalSuccessfulTransactions={dashboard?.totalSuccessfulTransactions ?? null}
-            periodNewLearners={dashboard?.periodNewLearners ?? null}
-            previousPeriodNewLearners={dashboard?.previousPeriodNewLearners ?? null}
-            newLearnersGrowthPercent={dashboard?.newLearnersGrowthPercent ?? null}
-            totalLearners={dashboard?.totalLearners ?? null}
-            periodRevenueVnd={dashboard?.periodRevenueVnd ?? null}
-            previousPeriodRevenueVnd={dashboard?.previousPeriodRevenueVnd ?? null}
-            cumulativeRevenueVnd={dashboard?.cumulativeRevenueVnd ?? null}
-            revenueGrowthPercent={dashboard?.revenueGrowthPercent ?? null}
-            arpuVnd={dashboard?.arpuVnd ?? null}
-            isLoading={isLoading}
-          />
-
+          {/* Middle Section: Performance Bar Chart */}
           <PerformanceOverviewChart
-            monthlyData={dashboard?.monthlyRevenueSeries ?? []}
+            monthlyData={monthlyChartData}
             isLoading={isLoading}
+            revenueOnly
           />
 
-          <RevenueByTierTable
-            period={period}
-            tiersBreakdown={dashboard?.planBreakdown ?? []}
-            isLoading={isLoading}
-          />
+          <RecentPaymentsMiniTable payments={successfulPayments} isLoading={isLoading} />
+
         </>
-      ) : (
-        <>
+      <div className="pt-6 space-y-5 border-t border-slate-200 dark:border-slate-800">
           {summaryError && (
             <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -387,27 +411,20 @@ function AdminDashboardContent() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-            <div className="xl:col-span-5 flex flex-col">
-              <FinanceKpiCards summary={summary} isLoading={isLoadingSummary} />
-            </div>
-            <div className="xl:col-span-7 flex flex-col">
-              <FinanceHeroChart
-                summary={summary}
-                isLoading={isLoadingSummary}
-                sortByProfitAscending={sortByProfitAscending}
-                onToggleSortByProfit={() => setSortByProfitAscending((prev) => !prev)}
-              />
-            </div>
-          </div>
+          <FinanceHeroChart
+            summary={summary}
+            isLoading={isLoadingSummary}
+            sortByProfitAscending={sortByProfitAscending}
+            onToggleSortByProfit={() => setSortByProfitAscending((prev) => !prev)}
+          />
 
           <FinanceOverviewSection
             summary={summary}
             isLoading={isLoadingSummary}
-            onSelectService={(svc) => handleSelectService(svc)}
+            onSelectService={handleSelectService}
           />
-        </>
-      )}
+      </div>
+      </>
     </div>
   );
 }
@@ -425,3 +442,4 @@ export default function AdminDashboardPage() {
     </Suspense>
   );
 }
+

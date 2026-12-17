@@ -99,14 +99,6 @@ export function AdminSidebar() {
       icon: Workflow,
       isActive: pathname.startsWith("/admin/processing-logs"),
     },
-    {
-      id: "materials",
-      label: "Thống kê học liệu",
-      shortLabel: "Học liệu",
-      href: "/admin/materials",
-      icon: LibraryBig,
-      isActive: pathname.startsWith("/admin/materials"),
-    },
   ];
 
   return (

@@ -172,10 +172,11 @@ export function QuizEvidenceWordTable({
         );
         break;
       case "SLOWEST":
-        result.sort((a, b) => b.avgTimeSeconds - a.avgTimeSeconds);
-        break;
       case "FASTEST":
-        result.sort((a, b) => a.avgTimeSeconds - b.avgTimeSeconds);
+        result = result.filter((word) => word.avgTimeSeconds > 0);
+        result.sort((a, b) => filterMode === "FASTEST"
+          ? a.avgTimeSeconds - b.avgTimeSeconds
+          : b.avgTimeSeconds - a.avgTimeSeconds);
         break;
       case "ALL":
       default:
@@ -493,7 +494,7 @@ export function QuizEvidenceWordTable({
                       title="Thời gian phản xạ trung bình cho mỗi câu hỏi chứa từ này"
                     >
                       <Clock className="w-2.5 h-2.5 text-slate-400" />
-                      <span>TB: <strong className="font-bold text-slate-700 dark:text-slate-200">{item.avgTimeSeconds.toFixed(1)}s</strong></span>
+                      <span>TB: <strong className="font-bold text-slate-700 dark:text-slate-200">{item.avgTimeSeconds > 0 ? `${item.avgTimeSeconds.toFixed(1)}s` : "—"}</strong></span>
                     </span>
                   </div>
                 </div>

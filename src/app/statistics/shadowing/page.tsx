@@ -1,8 +1,8 @@
 "use client";
 
+import { useStatisticsPeriod } from "@/components/analytics/use-statistics-period";
 import React, { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import {
   Mic,
@@ -25,21 +25,22 @@ import {
 } from "@/components/analytics/shadowing";
 import { cn } from "@/lib/utils";
 
-function ShadowingAnalyticsContent() {
-  const searchParams = useSearchParams();
-  const rawPeriod = searchParams.get("period");
-  const initialPeriod: ShadowingAnalyticsPeriod =
-    rawPeriod === "7d" || rawPeriod === "30d" || rawPeriod === "90d" || rawPeriod === "all"
-      ? rawPeriod
-      : "30d";
+export default function ShadowingAnalyticsPage() {
+  return (
+    <Suspense fallback={<p>Đang tải thống kê Shadowing…</p>}>
+      <ShadowingAnalyticsContent />
+    </Suspense>
+  );
+}
 
-  const [period, setPeriod] = useState<ShadowingAnalyticsPeriod>(initialPeriod);
+function ShadowingAnalyticsContent() {
+  const { days, setDays, backHref } = useStatisticsPeriod(30);
+  const period: ShadowingAnalyticsPeriod = days ? `${days}d` : "all";
   const [data, setData] = useState<ShadowingAnalyticsDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
-  const abortControllerRef = useRef<AbortController | null>(null);
 
   const fetchAnalytics = useCallback(
     async (
@@ -47,9 +48,6 @@ function ShadowingAnalyticsContent() {
       isInitial = false,
       showToast = false
     ) => {
-      abortControllerRef.current?.abort();
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
       const seq = ++requestSeqRef.current;
       if (isInitial) {
         setIsLoading(true);
@@ -61,20 +59,16 @@ function ShadowingAnalyticsContent() {
       try {
         const response = await shadowingAnalyticsService.getShadowingAnalytics({
           period: selectedPeriod,
-          signal: controller.signal,
         });
         if (seq !== requestSeqRef.current) return;
         setData(response);
         if (showToast) {
           toast.success("Đã làm mới dữ liệu thống kê Shadowing.");
         }
-      } catch (err: any) {
-        if (err?.name === "CanceledError" || err?.code === "ERR_CANCELED") {
-          return;
-        }
+      } catch (err) {
         if (seq !== requestSeqRef.current) return;
         console.error("Failed to load shadowing analytics:", err);
-        setError("Không tải được dữ liệu thống kê Shadowing. Vui lòng thử lại sau.");
+        setError("Không thể tải dữ liệu thống kê Shadowing. Vui lòng thử lại sau.");
       } finally {
         if (seq === requestSeqRef.current) {
           setIsLoading(false);
@@ -86,16 +80,9 @@ function ShadowingAnalyticsContent() {
   );
 
   useEffect(() => {
-    fetchAnalytics(period, !data);
-    return () => {
-      abortControllerRef.current?.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period]);
-
-  const handlePeriodChange = (newPeriod: ShadowingAnalyticsPeriod) => {
-    setPeriod(newPeriod);
-  };
+    setData(null);
+    fetchAnalytics(period, true);
+  }, [period, fetchAnalytics]);
 
   // 1. LOADING STATE (SKELETON)
   if (isLoading && !data) {
@@ -155,7 +142,7 @@ function ShadowingAnalyticsContent() {
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{error}</p>
           <div className="pt-2 flex items-center justify-center gap-3">
             <Link
-              href="/statistics"
+              href={backHref}
               className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 transition-colors min-h-[40px] flex items-center"
             >
               Về Thống kê
@@ -183,6 +170,25 @@ function ShadowingAnalyticsContent() {
       {data && (
         <ShadowingKpiStrip
           data={data}
+          backHref={backHref}
+          periodFilter={
+            <div role="group" aria-label="Thời gian luyện nói" className="flex flex-wrap bg-slate-100 dark:bg-[#0b1017] p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+              {([7, 30, 90, undefined] as const).map((value) => (
+                <button
+                  type="button"
+                  key={value ?? "all"}
+                  aria-pressed={days === value}
+                  onClick={() => setDays(value)}
+                  className={cn(
+                    "px-3 py-1 rounded-lg text-xs font-semibold min-h-[32px]",
+                    days === value ? "bg-[#5B8267] text-white" : "text-slate-600 dark:text-slate-400"
+                  )}
+                >
+                  {value ? `${value} ngày` : "Tất cả"}
+                </button>
+              ))}
+            </div>
+          }
           onRefresh={() => fetchAnalytics(period, false, true)}
           isRefreshing={isRefreshing}
         />
@@ -207,30 +213,6 @@ function ShadowingAnalyticsContent() {
       {/* EMPTY STATE VIEW */}
       {isZeroData ? (
         <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-4 shadow-xs">
-          <div className="inline-flex items-center bg-slate-100 dark:bg-[#0b1017] p-1 rounded-xl border border-slate-200 dark:border-slate-800">
-            {(
-              [
-                { value: "7d", label: "7 ngày qua" },
-                { value: "30d", label: "30 ngày qua" },
-                { value: "90d", label: "90 ngày qua" },
-                { value: "all", label: "Tất cả" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => handlePeriodChange(opt.value)}
-                className={cn(
-                  "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
-                  period === opt.value
-                    ? "bg-[#5B8267] text-white shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                )}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
           <div className="w-16 h-16 rounded-2xl bg-[#5B8267]/15 border border-[#5B8267]/30 text-[#5B8267] dark:text-[#7ca889] flex items-center justify-center">
             <Headphones className="w-8 h-8" />
           </div>
@@ -240,7 +222,7 @@ function ShadowingAnalyticsContent() {
               Chưa có dữ liệu bài tập Shadowing
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-              Bạn chưa hoàn thành bài luyện nói nào. Hãy tham gia phòng luyện tập để thu âm, cải thiện phản xạ và so khớp cao độ Pitch Accent với người bản xứ!
+              Chưa có lượt luyện nói trong khoảng thời gian đã chọn. Hãy chọn kỳ khác hoặc bắt đầu luyện tập.
             </p>
           </div>
 
@@ -267,8 +249,6 @@ function ShadowingAnalyticsContent() {
             scoreTrend={data.scoreTrend}
             history={data.history}
             gradeDistribution={data.gradeDistribution}
-            selectedPeriod={period}
-            onPeriodChange={handlePeriodChange}
           />
 
           {/* KHỐI 3: BẢNG LỊCH SỬ TẤT CẢ CÁC BÀI ĐÃ LUYỆN TẬP */}
@@ -276,19 +256,5 @@ function ShadowingAnalyticsContent() {
         </div>
       )}
     </div>
-  );
-}
-
-export default function ShadowingAnalyticsPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="w-full py-20 flex items-center justify-center">
-          <div className="w-7 h-7 rounded-full border-2 border-[#5B8267] border-t-transparent animate-spin" />
-        </div>
-      }
-    >
-      <ShadowingAnalyticsContent />
-    </Suspense>
   );
 }

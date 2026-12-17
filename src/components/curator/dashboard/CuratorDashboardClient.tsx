@@ -39,13 +39,9 @@ export function CuratorDashboardClient() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const requestSeqRef = useRef<number>(0);
-  const abortControllerRef = useRef<AbortController | null>(null);
 
   const loadData = useCallback(
     async (days: PeriodFilter, isInitial = false, showToast = false) => {
-      abortControllerRef.current?.abort();
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
       const seq = ++requestSeqRef.current;
       if (isInitial) {
         setIsLoading(true);
@@ -55,20 +51,17 @@ export function CuratorDashboardClient() {
       setErrorMessage(null);
 
       try {
-        const res = await curatorDashboardService.getDashboardData(days, controller.signal);
+        const res = await curatorDashboardService.getDashboardData(days);
         if (seq !== requestSeqRef.current) return;
+        if (res.periodDays !== days) throw new Error("Khoảng thời gian thống kê không khớp.");
         setData(res);
         if (showToast) {
           toast.success("Đã làm mới số liệu kiểm định.");
         }
       } catch (err: unknown) {
-        const maybeCanceled = err as { name?: string; code?: string };
-        if (maybeCanceled?.name === "CanceledError" || maybeCanceled?.code === "ERR_CANCELED") {
-          return;
-        }
         if (seq !== requestSeqRef.current) return;
         console.error("Lỗi tải dữ liệu thống kê kiểm định:", err);
-        setErrorMessage("Không tải được dữ liệu. Vui lòng thử lại.");
+        setErrorMessage("Không thể kết nối với máy chủ hoặc tải dữ liệu. Vui lòng thử lại.");
       } finally {
         if (seq === requestSeqRef.current) {
           setIsLoading(false);
@@ -81,17 +74,14 @@ export function CuratorDashboardClient() {
 
   useEffect(() => {
     loadData(periodDays, data === null);
-    return () => {
-      abortControllerRef.current?.abort();
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodDays, loadData]);
 
-  if (isLoading && !data) {
+  if (!errorMessage && (isLoading || data?.periodDays !== periodDays)) {
     return <CuratorDashboardSkeleton />;
   }
 
-  if (errorMessage && !data) {
+  if (errorMessage && data?.periodDays !== periodDays) {
     return (
       <div className="w-full py-16 flex flex-col items-center justify-center text-center px-4">
         <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#151f28] border border-rose-200 dark:border-rose-900/60 p-6 space-y-3 shadow-xs">
@@ -147,6 +137,7 @@ export function CuratorDashboardClient() {
               <button
                 key={opt.value}
                 type="button"
+                aria-pressed={periodDays === opt.value}
                 disabled={isRefreshing && periodDays === opt.value}
                 onClick={() => {
                   if (opt.value === periodDays) return;

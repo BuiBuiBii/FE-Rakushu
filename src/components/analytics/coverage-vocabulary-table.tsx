@@ -22,6 +22,7 @@ import { SrsItemDto } from "@/types/srs-api";
 interface CoverageVocabularyTableProps {
   items: SrsItemDto[];
   isLoading: boolean;
+  onRetry?: () => void;
   selectedLevel: string;
   selectedType: string;
   selectedStatus: string;
@@ -50,6 +51,7 @@ const TYPE_NAMES: Record<string, string> = {
 export function CoverageVocabularyTable({
   items,
   isLoading,
+  onRetry,
   selectedLevel,
   selectedType,
   selectedStatus,
@@ -166,7 +168,7 @@ export function CoverageVocabularyTable({
               <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-emerald-400" />
               <span>Danh sách từ vựng chi tiết</span>
               <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">
-                {totalCount} mục
+                {isLoading || onRetry ? "—" : totalCount} mục
               </span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -304,6 +306,13 @@ export function CoverageVocabularyTable({
                   </td>
                 </tr>
               ))
+            ) : onRetry ? (
+              <tr>
+                <td colSpan={7} className="p-8 text-center">
+                  <span role="alert">Không tải được danh sách từ vựng.</span>{" "}
+                  <button className="underline" onClick={onRetry} type="button">Thử lại</button>
+                </td>
+              </tr>
             ) : paginatedItems.length === 0 ? (
               <tr>
                 <td colSpan={7} className="p-8 text-center">
@@ -413,7 +422,7 @@ export function CoverageVocabularyTable({
       </div>
 
       {/* Pagination Footer */}
-      {totalPages > 1 && (
+      {!isLoading && !onRetry && totalPages > 1 && (
         <div className="flex items-center justify-between gap-2 pt-2 text-xs text-slate-500">
           <div>
             Hiển thị{" "}

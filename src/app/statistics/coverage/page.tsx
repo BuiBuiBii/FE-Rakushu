@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import Link from "next/link";
+import { useStatisticsPeriod } from "@/components/analytics/use-statistics-period";
 import { useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -34,7 +35,13 @@ const KNOWLEDGE_TYPE_LABELS: Record<string, string> = {
 
 function KnowledgeCoverageContent() {
   const searchParams = useSearchParams();
-  const initialLevel = searchParams.get("level") || "ALL";
+  const { backHref } = useStatisticsPeriod();
+  const level = searchParams.get("level") ?? "";
+  const type = searchParams.get("type") ?? "";
+  const mastery = searchParams.get("mastery");
+  const initialLevel = /^N[1-5]$/.test(level) ? level : "ALL";
+  const initialType = Object.keys(KNOWLEDGE_TYPE_LABELS).includes(type) ? type : "ALL";
+  const initialStatus = mastery === "MASTERED" ? "Mastered" : mastery === "LEARNING" ? "Saved" : "ALL";
 
   const [coverageData, setCoverageData] = useState<SrsCoverageStatisticsDto | null>(null);
   const [items, setItems] = useState<SrsItemDto[]>([]);
@@ -44,14 +51,13 @@ function KnowledgeCoverageContent() {
   const [isLoadingItems, setIsLoadingItems] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [itemsError, setItemsError] = useState<string | null>(null);
-  const coverageSeqRef = useRef<number>(0);
-  const itemsSeqRef = useRef<number>(0);
+  const [itemsError, setItemsError] = useState(false);
+  const itemsRequest = useRef(0);
 
   // Bộ lọc đồng bộ giữa Biểu đồ cột và Bảng từ vựng
   const [selectedLevel, setSelectedLevel] = useState<string>(initialLevel);
-  const [selectedType, setSelectedType] = useState<string>("ALL");
-  const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  const [selectedType, setSelectedType] = useState<string>(initialType);
+  const [selectedStatus, setSelectedStatus] = useState<string>(initialStatus);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
 
@@ -68,31 +74,26 @@ function KnowledgeCoverageContent() {
 
   // Nạp dữ liệu thống kê ma trận từ backend
   const fetchCoverage = useCallback(async (): Promise<boolean> => {
-    const seq = ++coverageSeqRef.current;
     setIsLoading(true);
     setError(null);
     try {
       const data = await srsApi.getCoverageStatistics();
-      if (seq !== coverageSeqRef.current) return false;
       setCoverageData(data);
       return true;
     } catch (err: any) {
-      if (seq !== coverageSeqRef.current) return false;
       console.error("Lỗi tải thống kê độ phủ kiến thức:", err);
-      setError("Không tải được dữ liệu thống kê từ máy chủ. Vui lòng thử lại.");
+      setError("Không thể tải dữ liệu thống kê từ máy chủ. Vui lòng thử lại.");
       return false;
     } finally {
-      if (seq === coverageSeqRef.current) {
-        setIsLoading(false);
-      }
+      setIsLoading(false);
     }
   }, []);
 
   // Nạp danh sách từ vựng chi tiết phân trang thực (server-side filtering & pagination)
   const fetchItems = useCallback(async (): Promise<boolean> => {
-    const seq = ++itemsSeqRef.current;
+    const id = ++itemsRequest.current;
     setIsLoadingItems(true);
-    setItemsError(null);
+    setItemsError(false);
     try {
       const res = await srsApi.getSavedItemsPaged({
         jlptLevel: selectedLevel !== "ALL" ? selectedLevel : undefined,
@@ -104,23 +105,25 @@ function KnowledgeCoverageContent() {
         page,
         pageSize,
       });
-      if (seq !== itemsSeqRef.current) return false;
+      if (id !== itemsRequest.current) return false;
+      if (page > 1 && page > res.totalPages) {
+        setPage(Math.max(1, res.totalPages));
+        return true;
+      }
       setItems(res.items);
       setTotalCount(res.totalCount);
       setTotalPages(Math.max(1, res.totalPages));
       return true;
-    } catch (err: any) {
-      if (seq !== itemsSeqRef.current) return false;
+    } catch (err) {
+      if (id !== itemsRequest.current) return false;
       console.error("Lỗi tải danh sách từ vựng chi tiết:", err);
+      setItemsError(true);
       setItems([]);
       setTotalCount(0);
       setTotalPages(1);
-      setItemsError("Không tải được dữ liệu danh sách từ vựng. Vui lòng thử lại.");
       return false;
     } finally {
-      if (seq === itemsSeqRef.current) {
-        setIsLoadingItems(false);
-      }
+      if (id === itemsRequest.current) setIsLoadingItems(false);
     }
   }, [selectedLevel, selectedType, selectedStatus, debouncedSearch, page, pageSize]);
 
@@ -246,7 +249,7 @@ function KnowledgeCoverageContent() {
         <nav aria-label="Breadcrumb" className="py-0 shrink-0">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
             <Link
-              href="/statistics"
+              href={backHref}
               className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors group font-semibold"
             >
               <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-[#5B8267]" />
@@ -256,14 +259,6 @@ function KnowledgeCoverageContent() {
             <span className="font-bold text-slate-900 dark:text-white">
               Độ phủ kiến thức &amp; Sổ từ cá nhân
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/12 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/25">
-              Từ trước đến nay
-            </span>
-            {(coverageData?.unclassifiedSaved ?? 0) > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                Chưa phân cấp JLPT: {coverageData?.unclassifiedSaved} mục ({coverageData?.unclassifiedMastered ?? 0} thành thạo)
-              </span>
-            )}
           </div>
         </nav>
 
@@ -309,38 +304,31 @@ function KnowledgeCoverageContent() {
           isRefreshing && "opacity-60 pointer-events-none"
         )}
       >
-        {isLoading && !coverageData ? (
-          <div className="h-72 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 animate-pulse" />
-        ) : (
-          <CoverageStackedChart
-            coverageData={coverageData}
-            selectedLevel={selectedLevel}
-            selectedType={selectedType}
-            onSelectCell={handleSelectCell}
-            onSelectLevelHeader={handleSelectLevelHeader}
-            onSelectTypeHeader={handleSelectTypeHeader}
-            onResetFilter={handleResetFilter}
-          />
-        )}
+        {coverageData ? (
+          <>
+            {(coverageData.unclassifiedSaved ?? 0) > 0 && (
+              <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+                Tổng số thẻ gồm {coverageData.unclassifiedSaved} mục chưa xếp cấp độ JLPT.
+              </p>
+            )}
+            <CoverageStackedChart
+              coverageData={coverageData}
+              selectedLevel={selectedLevel}
+              selectedType={selectedType}
+              onSelectCell={handleSelectCell}
+              onSelectLevelHeader={handleSelectLevelHeader}
+              onSelectTypeHeader={handleSelectTypeHeader}
+              onResetFilter={handleResetFilter}
+            />
+          </>
+        ) : isLoading && <p role="status">Đang tải độ phủ kiến thức…</p>}
       </div>
-
-      {itemsError && (
-        <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 p-4 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
-          <span>{itemsError}</span>
-          <button
-            type="button"
-            onClick={fetchItems}
-            className="font-bold underline cursor-pointer shrink-0"
-          >
-            Thử lại
-          </button>
-        </div>
-      )}
 
       {/* Bảng Danh sách từ vựng chi tiết & Drill-down */}
       <CoverageVocabularyTable
         items={items}
         isLoading={isLoadingItems}
+        onRetry={itemsError ? fetchItems : undefined}
         selectedLevel={selectedLevel}
         selectedType={selectedType}
         selectedStatus={selectedStatus}

@@ -8,10 +8,9 @@ import {
   Layers,
   SlidersHorizontal,
 } from "lucide-react";
-import { BankQuestionStatsDto } from "@/types/srs-api";
 import { KnowledgeCollectionDto } from "@/types/knowledge-collection";
 import { KnowledgeUnitDto } from "@/types/knowledge-unit";
-import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
+import { curatorAnalyticsApi, type CuratorQuestionBankSummaryCountsDto } from "@/api/curator-analytics.api";
 import { cn } from "@/lib/utils";
 
 // Sub-components
@@ -51,13 +50,7 @@ function QuestionBankContent() {
   );
 
   // Stats cache
-  const [bankStats, setBankStats] = useState<BankQuestionStatsDto>({
-    total: 0,
-    withVideo: 0,
-    withAudio: 0,
-    textOnly: 0,
-    media: 0,
-  });
+  const [bankStats, setBankStats] = useState<CuratorQuestionBankSummaryCountsDto | null>(null);
   const [isStatsLoading, setIsStatsLoading] = useState<boolean>(true);
 
   // Load database-wide stats via single lightweight summary API
@@ -65,14 +58,9 @@ function QuestionBankContent() {
     setIsStatsLoading(true);
     try {
       const summary = await curatorAnalyticsApi.getSummary();
-      setBankStats({
-        total: summary.questionBank.totalQuestions,
-        withVideo: summary.questionBank.withVideoCount,
-        withAudio: summary.questionBank.withAudioCount,
-        textOnly: summary.questionBank.textOnlyCount,
-        media: summary.questionBank.mediaCount,
-      });
-    } catch (err: any) {
+      setBankStats(summary.questionBank);
+    } catch (err) {
+      setBankStats(null);
       console.error("Lỗi khi tải số liệu thống kê ngân hàng câu hỏi:", err);
     } finally {
       setIsStatsLoading(false);
@@ -147,6 +135,7 @@ function QuestionBankContent() {
       <QuestionBankKpiCards
         stats={bankStats}
         isLoading={isStatsLoading}
+        onRetry={loadStats}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
       />

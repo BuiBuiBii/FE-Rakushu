@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState, useRef, useEffect, useCallback } from "react";
+import React, { useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -29,22 +29,21 @@ import {
   YAxis,
 } from "recharts";
 import {
+  AnalyticsPeriodDays,
   QuestionTypeDiagnosticDto,
   QuizQuestionTypeCode,
   QuizSummaryDto,
 } from "@/types/learner-analytics";
 import { ChartConfig, ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { learnerAnalyticsService } from "@/services/learner-analytics.service";
-import { DEFAULT_ANALYTICS_TIMEZONE } from "@/lib/analytics-formatters";
-import { QuestionTypeWordEvidence } from "@/types/quiz-evidence";
+import { useQuizWords } from "./use-quiz-words";
 import { cn } from "@/lib/utils";
 
 interface QuizDiagnosticsCardProps {
+  periodDays: AnalyticsPeriodDays;
   quizSummary: QuizSummaryDto;
   byQuestionType: QuestionTypeDiagnosticDto[];
   bestPerformingSkill?: string;
-  periodDays?: number;
 }
 
 interface QuestionTypeMetadata {
@@ -180,7 +179,7 @@ function QuizDiagnosticTooltip({
                 : "font-bold text-[#6366F1] dark:text-indigo-400"
             }
           >
-            {row.avgTimeSpentSeconds.toFixed(1)}s
+            {row.avgTimeSpentSeconds > 0 ? `${row.avgTimeSpentSeconds.toFixed(1)}s` : "—"}
           </span>
         </div>
         <div className="flex items-center justify-between gap-4">
@@ -208,22 +207,20 @@ function QuizDiagnosticTooltip({
 }
 
 export function QuizDiagnosticsCard({
+  periodDays,
   quizSummary,
   byQuestionType,
   bestPerformingSkill,
-  periodDays = 30,
 }: QuizDiagnosticsCardProps) {
   // Chuẩn hóa dữ liệu 7 dạng câu hỏi (ưu tiên cờ performanceTier & isOverTime từ Backend)
   const chartData: DiagnosticChartRow[] = useMemo(
     () =>
-      byQuestionType.map((item) => {
+      byQuestionType.filter((item) => item.answeredCount > 0).map((item) => {
         const tier = (item.performanceTier || "").toUpperCase();
         const isLowAccuracy =
           tier === "WEAK" || (!tier && item.accuracyRate < 70);
-        const isOverTime =
-          typeof item.isOverTime === "boolean"
-            ? item.isOverTime
-            : item.avgTimeSpentSeconds > item.expectedDurationSeconds;
+        const isOverTime = item.avgTimeSpentSeconds > 0 && item.expectedDurationSeconds > 0 &&
+          (item.isOverTime ?? item.avgTimeSpentSeconds > item.expectedDurationSeconds);
         const meta =
           QUESTION_TYPE_METADATA[
             item.questionTypeCode as keyof typeof QUESTION_TYPE_METADATA
@@ -250,12 +247,7 @@ export function QuizDiagnosticsCard({
   }, [flaggedItems, chartData]);
 
   const [selectedTypeCode, setSelectedTypeCode] = useState<string | null>(null);
-  const [topLimit, setTopLimit] = useState<5 | 10 | 20>(5);
-  const [topWrongWordsOverride, setTopWrongWordsOverride] = useState<QuestionTypeWordEvidence[] | null>(null);
-  const [isLoadingTopWords, setIsLoadingTopWords] = useState(false);
-  const [topWordsPreviewFallback, setTopWordsPreviewFallback] = useState(false);
-  const topWordsSeqRef = useRef<number>(0);
-  const topWordsAbortRef = useRef<AbortController | null>(null);
+  const [topLimit, setTopLimit] = useState<number>(5);
   const lastClickTimeRef = useRef<{ code: string; time: number }>({ code: "", time: 0 });
 
   // Xử lý toggle chọn dạng câu hỏi (chống double-trigger do event bubbling giữa Bar & Chart container trong cùng 350ms)
@@ -276,64 +268,7 @@ export function QuizDiagnosticsCard({
     return chartData.find((d) => d.questionTypeCode === defaultSelectedCode) || chartData[0];
   }, [chartData, selectedTypeCode, defaultSelectedCode]);
 
-  const fetchTopWrongWords = useCallback(
-    async (questionTypeCode: string, limit: 5 | 10 | 20) => {
-      topWordsAbortRef.current?.abort();
-      if (limit <= 5) {
-        setTopWrongWordsOverride(null);
-        setTopWordsPreviewFallback(false);
-        setIsLoadingTopWords(false);
-        return;
-      }
-
-      const controller = new AbortController();
-      topWordsAbortRef.current = controller;
-      const seq = ++topWordsSeqRef.current;
-      setIsLoadingTopWords(true);
-      setTopWordsPreviewFallback(false);
-
-      try {
-        const res = await learnerAnalyticsService.getQuizDiagnostics({
-          days: periodDays,
-          questionTypeCode,
-          limit,
-          timeZone: DEFAULT_ANALYTICS_TIMEZONE,
-          signal: controller.signal,
-        });
-        if (seq !== topWordsSeqRef.current) return;
-        const list = res.topWrongWords ?? res.selectedTypeWords?.filter((w) => w.wrongCount > 0).slice(0, limit) ?? [];
-        setTopWrongWordsOverride(list);
-      } catch (err: any) {
-        if (err?.name === "CanceledError" || err?.code === "ERR_CANCELED") {
-          return;
-        }
-        if (seq !== topWordsSeqRef.current) return;
-        setTopWrongWordsOverride(null);
-        setTopWordsPreviewFallback(true);
-      } finally {
-        if (seq === topWordsSeqRef.current) {
-          setIsLoadingTopWords(false);
-        }
-      }
-    },
-    [periodDays]
-  );
-
-  useEffect(() => {
-    if (!activeItem?.questionTypeCode) return;
-    fetchTopWrongWords(activeItem.questionTypeCode, topLimit);
-    return () => {
-      topWordsAbortRef.current?.abort();
-    };
-  }, [activeItem?.questionTypeCode, topLimit, fetchTopWrongWords]);
-
-  const displayedWrongWords = useMemo(() => {
-    if (topLimit > 5 && topWrongWordsOverride) {
-      return topWrongWordsOverride;
-    }
-    return activeItem?.weakWords ?? [];
-  }, [topLimit, topWrongWordsOverride, activeItem?.weakWords]);
-
+  const weakWords = useQuizWords(activeItem, periodDays, topLimit);
   const activeMeta =
     QUESTION_TYPE_METADATA[
       activeItem?.questionTypeCode as keyof typeof QUESTION_TYPE_METADATA
@@ -352,6 +287,7 @@ export function QuizDiagnosticsCard({
 
   // Tính chênh lệch thời gian so với chuẩn
   const timeDelta = (activeItem?.avgTimeSpentSeconds ?? 0) - (activeItem?.expectedDurationSeconds ?? 1);
+  const hasTiming = activeItem?.avgTimeSpentSeconds > 0 && activeItem.expectedDurationSeconds > 0;
   const isFasterThanStandard = timeDelta <= 0;
 
   // Xếp hạng 7 dạng câu hỏi theo độ chính xác (ưu tiên bestPerformingSkill từ Backend)
@@ -370,7 +306,6 @@ export function QuizDiagnosticsCard({
     }
     return rankedItems[0];
   }, [bestPerformingSkill, chartData, rankedItems]);
-  const weakestSkill = rankedItems[rankedItems.length - 1];
 
   if (!activeItem) {
     return (
@@ -378,10 +313,12 @@ export function QuizDiagnosticsCard({
         <HelpCircle className="w-8 h-8 text-slate-300 dark:text-slate-600" />
         <div className="space-y-1 max-w-md">
           <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100">
-            Chưa có dữ liệu chẩn đoán Quiz
+            Chưa có câu trả lời Quiz trong {periodDays} ngày qua
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Hoàn thành bài kiểm tra SRS Quiz đầu tiên để xem phân tích 7 dạng câu hỏi và từ vựng hay sai.
+            {quizSummary.totalCompletedAttempts > 0
+              ? `Có ${quizSummary.totalCompletedAttempts} lượt đã kết thúc nhưng chưa có câu trả lời để đánh giá.`
+              : "Hãy chọn khoảng thời gian khác hoặc làm Quiz để xem kết quả."}
           </p>
         </div>
         <Link
@@ -403,30 +340,31 @@ export function QuizDiagnosticsCard({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-      {/* THẺ 1: CỘT TRÁI (7 phần) - Biểu đồ trực quan 7 dạng câu hỏi */}
-      <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
-        <div className="space-y-3">
-          {/* Header Thẻ 1: Tên thẻ và mô tả chức năng rõ ràng */}
-          <div className="flex flex-wrap items-start justify-between gap-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+    <div className="space-y-4">
+      {/* THẺ 1: Full width - Biểu đồ trực quan 7 dạng câu hỏi */}
+      <section className="w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3 sm:p-4 shadow-xs flex flex-col justify-between gap-3">
+        <div className="space-y-2.5">
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+            {/* Header Thẻ 1: Tên thẻ và mô tả chức năng rõ ràng */}
+            <div className="flex flex-wrap items-start justify-between gap-2 lg:flex-1">
             <div>
               <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100 flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-[#5B8267]" />
-                <span>Hiệu suất Quiz theo 7 dạng câu hỏi</span>
+                <span>Hiệu suất Quiz trong {periodDays} ngày qua</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                So sánh tỷ lệ đúng (%) và thời gian phản hồi thực tế với chuẩn đề bài
+                Hiển thị {chartData.length}/{byQuestionType.length} dạng câu hỏi đã trả lời
               </p>
             </div>
-          </div>
+            </div>
 
           {/* Thanh 3 chỉ số Tóm tắt (Mini Stat Strip) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/70 dark:border-slate-800 p-2.5 text-xs tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex-1 lg:max-w-[760px] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl bg-[#F8FAFC] dark:bg-[#0e161e]/70 border border-slate-200/70 dark:border-slate-800 p-1.5 text-[11px] tabular-nums">
             {/* 1. Tổng lượt làm Quiz */}
-            <div className="sm:pr-3.5 flex flex-col justify-between">
+            <div className="sm:pr-2.5 flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-1 h-4">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
+                <div className="flex items-center gap-1 h-3.5">
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block truncate">
                     Tổng lượt làm Quiz
                   </span>
                   <Tooltip>
@@ -438,21 +376,21 @@ export function QuizDiagnosticsCard({
                     <TooltipContent>
                       <p className="font-semibold">Tổng lượt làm Quiz</p>
                       <p className="text-[11px] text-slate-300 mt-0.5">
-                        Tổng hợp số bài quiz đã hoàn thành trong khoảng thời gian đã chọn, bao gồm bài ôn tập SRS và luyện tập tự do.
+                        Gồm các lượt ôn tập SRS và luyện tập tự do đã hoàn thành hoặc hết giờ trong kỳ.
                       </p>
                     </TooltipContent>
                   </Tooltip>
                 </div>
-                <div className="flex items-baseline gap-1 mt-1">
-                  <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
                     {quizSummary.totalCompletedAttempts}
                   </span>
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     bài làm
                   </span>
                 </div>
               </div>
-              <span className="text-[10.5px] text-slate-400 dark:text-slate-500 block mt-1 truncate">
+              <span className="text-[9.5px] text-slate-400 dark:text-slate-500 block mt-0.5 truncate">
                 {typeof quizSummary.totalAnsweredQuestions === "number" && quizSummary.totalAnsweredQuestions > 0
                   ? `Đã làm ${quizSummary.totalAnsweredQuestions} câu hỏi`
                   : "Gồm kiểm tra & ôn tập"}
@@ -460,27 +398,27 @@ export function QuizDiagnosticsCard({
             </div>
 
             {/* 2. Điểm trung bình Quiz */}
-            <div className="pt-2 sm:pt-0 sm:px-3.5 flex flex-col justify-between">
+            <div className="pt-1 sm:pt-0 sm:px-2.5 flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-1 h-4">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
+                <div className="flex items-center gap-1 h-3.5">
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block truncate">
                     Điểm trung bình Quiz
                   </span>
                 </div>
-                <div className="flex items-baseline gap-0.5 mt-1">
-                  <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
+                <div className="flex items-baseline gap-0.5 mt-0.5">
+                  <span className="text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums">
                     {quizSummary.totalCompletedAttempts > 0
                       ? quizSummary.averageScore.toFixed(1)
                       : "—"}
                   </span>
                   {quizSummary.totalCompletedAttempts > 0 && (
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       %
                     </span>
                   )}
                 </div>
               </div>
-              <span className="text-[10.5px] text-slate-400 dark:text-slate-500 block mt-1 truncate">
+              <span className="text-[9.5px] text-slate-400 dark:text-slate-500 block mt-0.5 truncate">
                 SRS:{" "}
                 {srsMode && srsMode.completedCount > 0
                   ? `${srsMode.averageScore.toFixed(1)}%`
@@ -492,38 +430,39 @@ export function QuizDiagnosticsCard({
               </span>
             </div>
 
-            {/* 3. Kỹ năng xuất sắc nhất ⭐ */}
+            {/* 3. Dạng có tỷ lệ đúng cao nhất */}
             <div
               onClick={() => bestSkill && handleToggleType(bestSkill.questionTypeCode)}
               className={cn(
-                "pt-2 sm:pt-0 sm:pl-3.5 cursor-pointer group transition-colors flex flex-col justify-between rounded-lg sm:rounded-none",
+                "pt-1 sm:pt-0 sm:pl-2.5 cursor-pointer group transition-colors flex flex-col justify-between rounded-lg sm:rounded-none",
                 selectedTypeCode === bestSkill?.questionTypeCode && "bg-[#5B8267]/10 dark:bg-[#5B8267]/25"
               )}
               title="Bấm để xem chi tiết kỹ năng này"
             >
               <div>
-                <div className="flex items-center gap-1 h-4">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate group-hover:text-slate-700 dark:group-hover:text-slate-200">
-                    Kỹ năng xuất sắc nhất ⭐
+                <div className="flex items-center gap-1 h-3.5">
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block truncate group-hover:text-slate-700 dark:group-hover:text-slate-200">
+                    Dạng có tỷ lệ đúng cao nhất
                   </span>
                 </div>
-                <div className="flex items-baseline gap-1.5 mt-1 min-w-0">
-                  <span className="text-xl font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums shrink-0">
+                <div className="flex items-baseline gap-1.5 mt-0.5 min-w-0">
+                  <span className="text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 tabular-nums shrink-0">
                     {bestSkill ? `${bestSkill.accuracyRate.toFixed(1)}%` : "—"}
                   </span>
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate">
                     {bestSkill?.questionTypeName || "—"}
                   </span>
                 </div>
               </div>
-              <span className="text-[10.5px] text-slate-400 dark:text-slate-500 block mt-1 truncate">
-                Phản xạ {bestSkill ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"} · Chuẩn {bestSkill?.expectedDurationSeconds ?? 15}s
+              <span className="text-[9.5px] text-slate-400 dark:text-slate-500 block mt-0.5 truncate">
+                Phản xạ {bestSkill?.avgTimeSpentSeconds > 0 ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"} · Chuẩn {bestSkill.expectedDurationSeconds}s
               </span>
             </div>
           </div>
+          </div>
 
           {/* Legend biểu đồ 4 màu chuẩn đồng bộ với Bảng chi tiết */}
-          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 text-[10.5px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 pt-1">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 text-[10.5px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 pt-0.5">
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span className="w-2.5 h-2.5 rounded-xs bg-[#10B981]" />
               Rất tốt (≥ 90%)
@@ -551,7 +490,7 @@ export function QuizDiagnosticsCard({
           </div>
 
           {/* Composed Bar + Line Chart */}
-          <ChartContainer config={diagnosticsChartConfig} className="h-[260px] sm:h-[270px] w-full">
+          <ChartContainer config={diagnosticsChartConfig} className="h-[230px] sm:h-[245px] w-full">
             <ComposedChart
               data={chartData}
               margin={{ top: 8, right: 6, left: -16, bottom: 14 }}
@@ -673,7 +612,7 @@ export function QuizDiagnosticsCard({
               <Line
                 yAxisId="time"
                 type="monotone"
-                dataKey="avgTimeSpentSeconds"
+                dataKey={(row: DiagnosticChartRow) => row.avgTimeSpentSeconds > 0 ? row.avgTimeSpentSeconds : null}
                 stroke="#6366F1"
                 strokeWidth={2.25}
                 dot={(props) => {
@@ -682,7 +621,7 @@ export function QuizDiagnosticsCard({
                     cy?: number;
                     payload?: DiagnosticChartRow;
                   };
-                  if (typeof cx !== "number" || typeof cy !== "number") return <g key="empty" />;
+                  if (typeof cx !== "number" || typeof cy !== "number") return <g key={payload?.questionTypeCode} />;
                   const isOver = Boolean(payload?.isOverTime);
                   const isSelected = payload?.questionTypeCode === selectedTypeCode;
                   return (
@@ -706,12 +645,12 @@ export function QuizDiagnosticsCard({
 
       </section>
 
-      {/* THẺ 2: CỘT PHẢI (5 phần) - Dữ liệu chứng minh & Phân tích chuyên sâu */}
-      <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
-        <div className="space-y-3 sm:space-y-3.5">
+      {/* THẺ 2: Full width bên dưới - Dữ liệu chứng minh & Phân tích chuyên sâu */}
+      <section className="w-full rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-3 sm:p-4 shadow-xs flex flex-col justify-between gap-3">
+        <div className="space-y-2.5 sm:space-y-3">
           {/* Header Thẻ 2: Dropdown Chọn dạng câu hỏi (Filter) + Mô tả chuẩn + Huy hiệu trạng thái */}
-          <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-            <div className="min-w-0 flex-1">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.6fr)] gap-2.5 items-stretch pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="min-w-0 flex flex-col justify-center">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center shrink-0">
                   <ActiveIcon className="w-4 h-4 text-[#5B8267] dark:text-[#a3c4ad]" />
@@ -744,18 +683,6 @@ export function QuizDiagnosticsCard({
                 {activeMeta.formatDesc} · Chuẩn {activeItem.expectedDurationSeconds}s/câu
               </p>
             </div>
-
-            <span
-              className={cn(
-                "px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0 mt-0.5",
-                activeItem.hasWarning
-                  ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
-                  : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
-              )}
-            >
-              {activeItem.hasWarning ? "Cần rèn luyện" : "Đạt chuẩn"}
-            </span>
-          </div>
 
           {/* 2 Khối Dữ Liệu Chứng Minh Thực Tế: Thu nhỏ nằm ngang nhau */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -840,7 +767,7 @@ export function QuizDiagnosticsCard({
                         : "text-[#6366F1] dark:text-indigo-400"
                     )}
                   >
-                    {activeItem.avgTimeSpentSeconds.toFixed(1)}s
+                    {hasTiming ? `${activeItem.avgTimeSpentSeconds.toFixed(1)}s` : "—"}
                   </span>
                   <span className="text-[11px] text-slate-400">thực tế</span>
                 </div>
@@ -855,64 +782,79 @@ export function QuizDiagnosticsCard({
                       : "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
                   )}
                 >
-                  {isFasterThanStandard
+                  {!hasTiming ? "Chưa có dữ liệu thời gian" : timeDelta === 0 ? "Bằng chuẩn" : isFasterThanStandard
                     ? `Nhanh hơn ${Math.abs(timeDelta).toFixed(1)}s`
                     : `Chậm hơn ${timeDelta.toFixed(1)}s`}
                 </span>
                 <span className="text-slate-400 font-medium">
-                  {isFasterThanStandard ? "Phản xạ tối ưu" : "Vượt thời gian"}
+                  {hasTiming && (isFasterThanStandard ? "Trong thời gian chuẩn" : "Vượt thời gian")}
                 </span>
               </div>
             </div>
           </div>
+          </div>
 
           {/* Khối Top từ hay làm sai */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
-              <span className="flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                <span>Top từ hay làm sai</span>
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                  <span>Top từ hay làm sai</span>
+                </span>
 
-              {/* Sổ chọn lọc 5 / 10 / 20 */}
-              <div className="flex items-center gap-1.5 text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                <span>Hiển thị:</span>
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap",
+                    activeItem.hasWarning
+                      ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
+                      : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
+                  )}
+                >
+                  {activeItem.hasWarning ? "Cần rèn luyện" : hasTiming ? "Đạt chuẩn" : "Đạt về độ chính xác"}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5 text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                  <span>Hiển thị:</span>
                 <select
+                  aria-label="Số từ hay làm sai"
                   value={topLimit}
-                  onChange={(e) => setTopLimit(Number(e.target.value) as 5 | 10 | 20)}
+                  onChange={(e) => setTopLimit(Number(e.target.value))}
                   className="px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111923] text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#5B8267]"
                 >
                   <option value={5}>Top 5</option>
                   <option value={10}>Top 10</option>
                   <option value={20}>Top 20</option>
                 </select>
+                </div>
+
+                <Link
+                  href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#5B8267] bg-[#5B8267] hover:bg-[#476852] dark:bg-[#5B8267] dark:hover:bg-[#476852] text-[10px] font-bold text-white shadow-sm transition-colors"
+                  title="Xem chi tiết hiệu suất Quiz"
+                >
+                  <span>Xem chi tiết</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
               </div>
             </div>
 
-            {topWordsPreviewFallback && (
-              <div className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
-                <span>Chỉ tải được bản xem trước (Top 5)</span>
-                <button
-                  type="button"
-                  onClick={() => fetchTopWrongWords(activeItem.questionTypeCode, topLimit)}
-                  className="font-bold underline cursor-pointer shrink-0"
-                >
-                  Thử lại
-                </button>
-              </div>
-            )}
-
-            <div className="space-y-1 max-h-[220px] overflow-y-auto pr-1">
-              {isLoadingTopWords ? (
-                <div className="py-4 text-center text-xs text-slate-400 animate-pulse">
-                  Đang tải danh sách Top {topLimit}...
-                </div>
-              ) : displayedWrongWords.length === 0 ? (
+            <div className="h-[190px] space-y-1 overflow-y-auto pr-1">
+              {weakWords.loading && <p role="status" className="text-xs">Đang tải thêm từ…</p>}
+              {weakWords.error && (
+                <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">
+                  Chưa tải được danh sách đầy đủ. Đang hiển thị 5 từ đầu.{" "}
+                  <button type="button" className="underline" onClick={weakWords.retry}>Thử lại</button>
+                </p>
+              )}
+              {weakWords.words.length === 0 ? (
                 <div className="py-5 px-3 rounded-lg bg-slate-50/80 dark:bg-[#0e161e]/50 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
                   Chưa ghi nhận lỗi sai nổi bật ở dạng câu hỏi này.
                 </div>
               ) : (
-                displayedWrongWords.slice(0, topLimit).map((item, idx) => (
+                weakWords.words.map((item, idx) => (
                   <Link
                     key={`${activeItem.questionTypeCode}-${item.savedItemId || idx}`}
                     href={item.savedItemId ? `/srs/detail/${item.savedItemId}` : "/srs"}
@@ -938,7 +880,7 @@ export function QuizDiagnosticsCard({
                       <div className="min-w-0">
                         <div className="flex items-baseline gap-1.5 flex-wrap">
                           <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#a3c4ad] font-japanese leading-tight">
-                            {(item as any).word || item.expression || "—"}
+                            {item.word || item.expression || "—"}
                           </span>
                           {item.reading && (
                             <span className="text-[11px] text-slate-400 font-japanese leading-tight">
@@ -954,7 +896,7 @@ export function QuizDiagnosticsCard({
 
                     {/* Badge số lần sai */}
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tabular-nums bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900/50">
-                      {"statsTag" in item && item.statsTag ? item.statsTag : `${item.wrongCount} lần sai`}
+                      {item.statsTag || `Sai ${item.wrongCount} lần`}
                     </span>
                   </Link>
                 ))
@@ -963,14 +905,6 @@ export function QuizDiagnosticsCard({
           </div>
         </div>
 
-        {/* Nút xem chi tiết hiệu suất Quiz */}
-        <Link
-          href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
-          className="w-full py-2 px-3.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-1.5 group shadow-xs shrink-0 mt-auto cursor-pointer"
-        >
-          <span>Chi tiết Hiệu suất Quiz theo 7 dạng câu hỏi</span>
-          <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] group-hover:translate-x-0.5 transition-transform" />
-        </Link>
       </section>
     </div>
   );
