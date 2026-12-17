@@ -34,7 +34,11 @@ import {
   VideoProcessingStatus,
 } from "@/types/video-management";
 import { videoApi, profileApi, seriesApi } from "@/api";
-import { LearnerVideoItem, resolveVideoRejectionReason } from "@/types/video-api";
+import {
+  GetLearnerVideosParams,
+  LearnerVideoItem,
+  resolveVideoRejectionReason,
+} from "@/types/video-api";
 import { ContentCategoryItem } from "@/types/profile";
 import { SeriesResponse } from "@/types/series";
 import { toSlug } from "@/lib/slug";
@@ -198,6 +202,8 @@ export default function MyVideosPage() {
   const [statusFilter, setStatusFilter] = useState<VideoFilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [seriesFilter, setSeriesFilter] = useState<string>("all");
+  const [sortOrderFilter, setSortOrderFilter] = useState<"default" | "asc" | "desc">("default");
 
   useEffect(() => {
     profileApi
@@ -232,7 +238,25 @@ export default function MyVideosPage() {
     setApiError(null);
 
     try {
-      const data = await videoApi.getMyVideos({ pageNumber: page });
+      const params: GetLearnerVideosParams = { pageNumber: page };
+      if (categoryFilter !== "all") {
+        const matchedCat = curatorCats.find((c) => c.name === categoryFilter);
+        if (matchedCat?.id) {
+          params.contentCategoryId = matchedCat.id;
+        }
+      }
+      if (seriesFilter === "standalone") {
+        params.pageSize = 100;
+      } else if (seriesFilter !== "all") {
+        params.seriesId = seriesFilter;
+      }
+      if (sortOrderFilter === "asc") {
+        params.sortAscending = true;
+      } else if (sortOrderFilter === "desc") {
+        params.sortAscending = false;
+      }
+
+      const data = await videoApi.getMyVideos(params);
       if (data && Array.isArray(data.items)) {
         if (data.items.length > 0) {
           const mapped = data.items.map((item) =>
@@ -261,7 +285,7 @@ export default function MyVideosPage() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [curatorCats]);
+  }, [curatorCats, categoryFilter, seriesFilter, sortOrderFilter]);
 
   useEffect(() => {
     if (curatorCats.length > 0 || mySeriesMap.size > 0) {
@@ -301,15 +325,50 @@ export default function MyVideosPage() {
   // Compute live stats
   const stats = useMemo(() => calculateVideoManagementStats(videos), [videos]);
 
-  // Unique categories for filter dropdown
+  // All active categories from system API merged with any category present on loaded videos
   const categories = useMemo(() => {
-    const set = new Set(videos.map((v) => v.category));
-    return Array.from(set);
-  }, [videos]);
+    const seen = new Set<string>();
+    const list: string[] = [];
+
+    curatorCats
+      .filter((c) => c && c.name && c.isActive !== false)
+      .forEach((c) => {
+        if (!seen.has(c.name)) {
+          seen.add(c.name);
+          list.push(c.name);
+        }
+      });
+
+    videos.forEach((v) => {
+      if (v.category && !seen.has(v.category)) {
+        seen.add(v.category);
+        list.push(v.category);
+      }
+    });
+
+    return list;
+  }, [curatorCats, videos]);
+
+  // Unique series options for filter dropdown (merged from mySeriesMap + loaded videos)
+  const seriesOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    mySeriesMap.forEach((s, id) => {
+      const label = s.name || s.japaneseName;
+      if (id && label) {
+        map.set(id, label);
+      }
+    });
+    videos.forEach((v) => {
+      if (v.seriesId && v.seriesName && !map.has(v.seriesId)) {
+        map.set(v.seriesId, v.seriesName);
+      }
+    });
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [mySeriesMap, videos]);
 
   // Filtered videos according to Moderation Flow (Flow 1: Digestion)
   const filteredVideos = useMemo(() => {
-    return videos.filter((video) => {
+    const list = videos.filter((video) => {
       // 1. Status filter: Chờ kiểm định | Đang xử lý | Đã duyệt | Bị từ chối | Đã xóa bởi Curator
       if (statusFilter !== "all") {
         if (
@@ -345,7 +404,15 @@ export default function MyVideosPage() {
       if (categoryFilter !== "all" && video.category !== categoryFilter) {
         return false;
       }
-      // 3. Search query
+      // 3. Series filter
+      if (seriesFilter === "standalone") {
+        if (video.seriesId || video.seriesName) {
+          return false;
+        }
+      } else if (seriesFilter !== "all" && video.seriesId !== seriesFilter) {
+        return false;
+      }
+      // 4. Search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesTitle = video.title.toLowerCase().includes(query);
@@ -358,7 +425,16 @@ export default function MyVideosPage() {
       }
       return true;
     });
-  }, [videos, statusFilter, categoryFilter, searchQuery]);
+
+    // Fallback sort client-side khi dùng mock data
+    if (apiError && sortOrderFilter !== "default") {
+      return [...list].sort((a, b) => {
+        const diff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+        return sortOrderFilter === "asc" ? diff : -diff;
+      });
+    }
+    return list;
+  }, [videos, statusFilter, categoryFilter, seriesFilter, searchQuery, sortOrderFilter, apiError]);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingVideo, setEditingVideo] = useState<ImportedVideo | null>(null);
@@ -583,9 +659,9 @@ export default function MyVideosPage() {
 
       {/* 2. Search Bar & Filter Controls */}
       <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           {/* Search input */}
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -627,6 +703,32 @@ export default function MyVideosPage() {
                   {cat}
                 </option>
               ))}
+            </select>
+
+            <select
+              value={seriesFilter}
+              onChange={(e) => setSeriesFilter(e.target.value)}
+              aria-label="Lọc theo series"
+              className="max-w-[190px] truncate px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
+            >
+              <option value="all">Tất cả series</option>
+              <option value="standalone">Video đơn lẻ</option>
+              {seriesOptions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={sortOrderFilter}
+              onChange={(e) => setSortOrderFilter(e.target.value as "default" | "asc" | "desc")}
+              aria-label="Sắp xếp theo thứ tự"
+              className="px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
+            >
+              <option value="default">Thứ tự: Mặc định</option>
+              <option value="asc">Thứ tự: Tăng dần</option>
+              <option value="desc">Thứ tự: Giảm dần</option>
             </select>
           </div>
         </div>
@@ -721,19 +823,21 @@ export default function MyVideosPage() {
               Không tìm thấy video nào
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              {searchQuery || statusFilter !== "all" || categoryFilter !== "all"
+              {searchQuery || statusFilter !== "all" || categoryFilter !== "all" || seriesFilter !== "all" || sortOrderFilter !== "default"
                 ? "Không có video nào khớp với bộ lọc hiện tại. Thử chọn lại trạng thái hoặc tìm kiếm từ khóa khác."
                 : "Bạn chưa nhập video bài học nào. Hãy dán link YouTube hoặc tải file video từ máy để bắt đầu phân tích AI."}
             </p>
           </div>
           <div className="flex items-center justify-center gap-3 pt-2">
-            {(searchQuery || statusFilter !== "all" || categoryFilter !== "all") && (
+            {(searchQuery || statusFilter !== "all" || categoryFilter !== "all" || seriesFilter !== "all" || sortOrderFilter !== "default") && (
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery("");
                   setStatusFilter("all");
                   setCategoryFilter("all");
+                  setSeriesFilter("all");
+                  setSortOrderFilter("default");
                 }}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >

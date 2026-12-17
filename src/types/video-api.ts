@@ -83,6 +83,8 @@ export interface GetLearnerVideosParams {
   search?: string; // fallback alias
   contentCategoryId?: string;
   seriesId?: string;
+  sourceType?: string;
+  sortAscending?: boolean;
   userId?: string;
   status?: string;
 }
