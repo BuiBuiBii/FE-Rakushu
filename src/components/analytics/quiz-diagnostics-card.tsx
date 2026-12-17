@@ -682,16 +682,27 @@ export function QuizDiagnosticsCard({
               </p>
             </div>
 
-            <span
-              className={cn(
-                "px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0 mt-0.5",
-                activeItem.hasWarning
-                  ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
-                  : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
-              )}
-            >
-              {activeItem.hasWarning ? "Cần rèn luyện" : hasTiming ? "Đạt chuẩn" : "Đạt về độ chính xác"}
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0 mt-0.5">
+              <span
+                className={cn(
+                  "px-2 py-0.5 rounded-full text-[10.5px] font-bold",
+                  activeItem.hasWarning
+                    ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
+                    : "bg-[#f3f7f4] dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/50"
+                )}
+              >
+                {activeItem.hasWarning ? "Cần rèn luyện" : hasTiming ? "Đạt chuẩn" : "Đạt về độ chính xác"}
+              </span>
+
+              <Link
+                href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-[10px] font-bold text-slate-600 hover:text-[#5B8267] dark:text-slate-300 dark:hover:text-[#a3c4ad] transition-colors"
+                title="Mở chi tiết hiệu suất Quiz"
+              >
+                <span>Mở chi tiết</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
           </div>
 
           {/* 2 Khối Dữ Liệu Chứng Minh Thực Tế: Thu nhỏ nằm ngang nhau */}
@@ -827,7 +838,7 @@ export function QuizDiagnosticsCard({
               </div>
             </div>
 
-            <div className="space-y-1 max-h-[220px] overflow-y-auto pr-1">
+            <div className="h-[190px] space-y-1 overflow-y-auto pr-1">
               {weakWords.loading && <p role="status" className="text-xs">Đang tải thêm từ…</p>}
               {weakWords.error && (
                 <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">
@@ -891,14 +902,6 @@ export function QuizDiagnosticsCard({
           </div>
         </div>
 
-        {/* Nút xem chi tiết hiệu suất Quiz */}
-        <Link
-          href={`/statistics/quiz?days=${periodDays}&type=${encodeURIComponent(activeItem.questionTypeCode)}`}
-          className="w-full py-2 px-3.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-1.5 group shadow-xs shrink-0 mt-auto cursor-pointer"
-        >
-          <span>Chi tiết hiệu suất Quiz theo dạng câu hỏi</span>
-          <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] group-hover:translate-x-0.5 transition-transform" />
-        </Link>
       </section>
     </div>
   );
