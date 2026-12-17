@@ -201,7 +201,7 @@ export function FinanceHeroChart({
           <div className="flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-[#5B8267] dark:text-[#b5dec0]" />
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {operatingProfitOnly ? "Chi phí vận hành & Lợi nhuận" : "Biểu đồ Quản trị Tài chính"}
+              Chi phí vận hành &amp; Lợi nhuận
             </h2>
           </div>
 
