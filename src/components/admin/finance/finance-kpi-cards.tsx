@@ -120,7 +120,7 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
   const isProfitPositive = netProfit >= 0;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 h-full">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
       {/* 1. Tổng doanh thu (Nổi bật số liệu, không circle graph) */}
       <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#5B8267]/16 via-white to-white dark:from-[#5B8267]/28 dark:via-[#121c27] dark:to-[#101822] border border-[#5B8267]/50 dark:border-[#7da78c]/65 shadow-sm flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between gap-2">

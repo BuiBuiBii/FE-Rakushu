@@ -30,6 +30,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
+import { FinanceKpiCards } from "@/components/admin/finance/finance-kpi-cards";
 import {
   formatOriginalCurrency,
   formatVnd,
@@ -213,6 +214,8 @@ export function FinanceHeroChart({
           Năm {summary?.year || new Date().getFullYear()}
         </span>
       </div>
+
+      <FinanceKpiCards summary={summary} isLoading={isLoading} />
 
       {/* Framed Pill Legend Controls */}
       <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">

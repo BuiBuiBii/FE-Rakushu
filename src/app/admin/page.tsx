@@ -10,7 +10,6 @@ import { PerformanceOverviewChart } from "@/components/admin/analytics/performan
 import { RecentPaymentsMiniTable } from "@/components/admin/analytics/recent-payments-mini-table";
 import { RevenueByTierTable } from "@/components/admin/analytics/revenue-by-tier-table";
 import { FinanceFilterBar } from "@/components/admin/finance/finance-filter-bar";
-import { FinanceKpiCards } from "@/components/admin/finance/finance-kpi-cards";
 import {
   FinanceHeroChart,
 } from "@/components/admin/finance/finance-overview-section";
@@ -498,21 +497,13 @@ function AdminDashboardContent() {
             </div>
           )}
 
-          {/* Top Telemetry Band: 2x2 KPI Grid (trái) + Hero Graph Chart (phải) */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-            <div className="xl:col-span-5 flex flex-col">
-              <FinanceKpiCards summary={summary} isLoading={isLoadingSummary} />
-            </div>
-            <div className="xl:col-span-7 flex flex-col">
-              <FinanceHeroChart
-                summary={summary}
-                isLoading={isLoadingSummary}
-                sortByProfitAscending={sortByProfitAscending}
-                onToggleSortByProfit={() => setSortByProfitAscending((prev) => !prev)}
-                operatingProfitOnly
-              />
-            </div>
-          </div>
+          <FinanceHeroChart
+            summary={summary}
+            isLoading={isLoadingSummary}
+            sortByProfitAscending={sortByProfitAscending}
+            onToggleSortByProfit={() => setSortByProfitAscending((prev) => !prev)}
+            operatingProfitOnly
+          />
       </div>
       </>
     </div>
