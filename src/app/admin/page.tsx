@@ -11,6 +11,7 @@ import { RecentPaymentsMiniTable } from "@/components/admin/analytics/recent-pay
 import { FinanceFilterBar } from "@/components/admin/finance/finance-filter-bar";
 import {
   FinanceHeroChart,
+  FinanceOverviewSection,
 } from "@/components/admin/finance/finance-overview-section";
 import {
   buildFinanceRouteUrl,
@@ -415,6 +416,12 @@ function AdminDashboardContent() {
             isLoading={isLoadingSummary}
             sortByProfitAscending={sortByProfitAscending}
             onToggleSortByProfit={() => setSortByProfitAscending((prev) => !prev)}
+          />
+
+          <FinanceOverviewSection
+            summary={summary}
+            isLoading={isLoadingSummary}
+            onSelectService={handleSelectService}
           />
       </div>
       </>
