@@ -33,21 +33,11 @@ import { PerformanceBarData } from "@/services/admin-analytics-data";
 import { TierRevenueBreakdown } from "@/types/admin-analytics";
 import { ExternalServiceName, FinanceSummaryDto } from "@/types/finance-analytics";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { cn } from "@/lib/utils";
-
-type AdminAnalyticsTab = "revenue" | "finance";
 
 function AdminDashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentYear = useMemo(() => new Date().getFullYear(), []);
-
-  const urlTab = searchParams.get("tab") === "finance" ? "finance" : "revenue";
-  const [activeTab, setActiveTab] = useState<AdminAnalyticsTab>(urlTab);
-
-  useEffect(() => {
-    setActiveTab(urlTab);
-  }, [urlTab]);
 
   // --- Revenue Tab State ---
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -111,21 +101,8 @@ function AdminDashboardContent() {
   }, [selectedYear, normalizedMonths, sortByProfitAscending]);
 
   useEffect(() => {
-    if (activeTab === "finance") {
-      fetchSummary(false);
-    }
-  }, [activeTab, fetchSummary]);
-
-  const handleTabChange = (nextTab: AdminAnalyticsTab) => {
-    setActiveTab(nextTab);
-    if (nextTab === "finance") {
-      router.replace(buildFinanceRouteUrl(null, selectedYear, selectedMonths), {
-        scroll: false,
-      });
-    } else {
-      router.replace("/admin", { scroll: false });
-    }
-  };
+    fetchSummary(false);
+  }, [fetchSummary]);
 
   const handleYearChange = (year: number) => {
     setSelectedYear(year);
@@ -486,15 +463,16 @@ function AdminDashboardContent() {
       {/* 1. Unified Dashboard Breadcrumb + Contextual Header Actions */}
       <AdminBreadcrumb
         items={[
-          {
-            label:
-              activeTab === "finance"
-                ? "Phân tích tài chính"
-                : "Chỉ số & Doanh thu",
-          },
+          { label: "Chỉ số & Phân tích tài chính" },
         ]}
         rightSlot={
-          activeTab === "finance" ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <AnalyticsHeaderActions
+              onRefresh={() => fetchDashboardData(true)}
+              onExport={handleExportCsv}
+              onFilterChange={setSelectedPeriod}
+              isLoading={isLoading}
+            />
             <FinanceFilterBar
               selectedYear={selectedYear}
               onYearChange={handleYearChange}
@@ -506,57 +484,21 @@ function AdminDashboardContent() {
               onSynced={() => fetchSummary(false)}
               isLoading={isLoadingSummary}
             />
-          ) : (
-            <AnalyticsHeaderActions
-              onRefresh={() => fetchDashboardData(true)}
-              onExport={handleExportCsv}
-              onFilterChange={setSelectedPeriod}
-              isLoading={isLoading}
-            />
-          )
+          </div>
         }
       />
 
-      {/* 2. Section Switcher Tabs */}
+      {/* 2. Unified Analytics Tab */}
       <div className="border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-6 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => handleTabChange("revenue")}
-            className={cn(
-              "pb-3 pt-1 text-xs sm:text-sm font-medium transition-colors relative flex items-center gap-2 cursor-pointer select-none whitespace-nowrap",
-              activeTab === "revenue"
-                ? "text-[#5B8267] font-semibold dark:text-[#7ba989]"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            )}
-          >
-            <BarChart3 className="w-4 h-4 shrink-0" />
-            <span>Chỉ số &amp; Doanh thu</span>
-            {activeTab === "revenue" && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabChange("finance")}
-            className={cn(
-              "pb-3 pt-1 text-xs sm:text-sm font-medium transition-colors relative flex items-center gap-2 cursor-pointer select-none whitespace-nowrap",
-              activeTab === "finance"
-                ? "text-[#5B8267] font-semibold dark:text-[#7ba989]"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            )}
-          >
-            <Wallet className="w-4 h-4 shrink-0" />
-            <span>Phân tích tài chính</span>
-            {activeTab === "finance" && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
-            )}
-          </button>
+        <div className="relative flex items-center gap-2 pb-3 pt-1 text-xs sm:text-sm font-semibold text-[#5B8267] dark:text-[#7ba989]">
+          <BarChart3 className="w-4 h-4 shrink-0" />
+          <Wallet className="w-4 h-4 shrink-0" />
+          <span>Chỉ số &amp; Phân tích tài chính</span>
+          <span className="absolute bottom-0 left-0 h-0.5 w-64 max-w-full bg-[#5B8267]" />
         </div>
       </div>
 
-      {activeTab === "revenue" ? (
+      <>
         <>
           {/* Error alert notice if fetch fails */}
           {error && (
@@ -601,8 +543,7 @@ function AdminDashboardContent() {
             isLoading={isLoading}
           />
         </>
-      ) : (
-        <>
+      <div className="pt-6 space-y-5 border-t border-slate-200 dark:border-slate-800">
           {summaryError && (
             <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -640,8 +581,8 @@ function AdminDashboardContent() {
             isLoading={isLoadingSummary}
             onSelectService={(svc) => handleSelectService(svc)}
           />
-        </>
-      )}
+      </div>
+      </>
     </div>
   );
 }
