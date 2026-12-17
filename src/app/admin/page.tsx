@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { AnalyticsHeaderActions } from "@/components/admin/analytics/analytics-header";
 import { PerformanceOverviewChart } from "@/components/admin/analytics/performance-overview-chart";
+import { RecentPaymentsMiniTable } from "@/components/admin/analytics/recent-payments-mini-table";
 import { RevenueByTierTable } from "@/components/admin/analytics/revenue-by-tier-table";
 import { FinanceFilterBar } from "@/components/admin/finance/finance-filter-bar";
 import { FinanceKpiCards } from "@/components/admin/finance/finance-kpi-cards";
@@ -471,6 +472,8 @@ function AdminDashboardContent() {
             isLoading={isLoading}
             revenueOnly
           />
+
+          <RecentPaymentsMiniTable payments={successfulPayments} isLoading={isLoading} />
 
           {/* Revenue by Tier Breakdown Table with Real Plan Distribution */}
           <RevenueByTierTable
