@@ -13,7 +13,6 @@ import { FinanceFilterBar } from "@/components/admin/finance/finance-filter-bar"
 import { FinanceKpiCards } from "@/components/admin/finance/finance-kpi-cards";
 import {
   FinanceHeroChart,
-  FinanceOverviewSection,
 } from "@/components/admin/finance/finance-overview-section";
 import {
   buildFinanceRouteUrl,
@@ -525,6 +524,7 @@ function AdminDashboardContent() {
           <PerformanceOverviewChart
             monthlyData={monthlyChartData}
             isLoading={isLoading}
+            revenueOnly
           />
 
           {/* Revenue by Tier Breakdown Table with Real Plan Distribution */}
@@ -561,16 +561,10 @@ function AdminDashboardContent() {
                 isLoading={isLoadingSummary}
                 sortByProfitAscending={sortByProfitAscending}
                 onToggleSortByProfit={() => setSortByProfitAscending((prev) => !prev)}
+                operatingProfitOnly
               />
             </div>
           </div>
-
-          {/* Side-by-side Cloud/Range Charts, Expenses by Service & Monthly Financial Table */}
-          <FinanceOverviewSection
-            summary={summary}
-            isLoading={isLoadingSummary}
-            onSelectService={(svc) => handleSelectService(svc)}
-          />
       </div>
       </>
     </div>

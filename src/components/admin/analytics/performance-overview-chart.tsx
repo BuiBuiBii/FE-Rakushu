@@ -20,6 +20,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 export interface PerformanceOverviewChartProps {
   monthlyData?: PerformanceBarData[];
   isLoading?: boolean;
+  revenueOnly?: boolean;
 }
 
 type ViewMode = "both" | "revenue" | "sales";
@@ -27,12 +28,13 @@ type ViewMode = "both" | "revenue" | "sales";
 export function PerformanceOverviewChart({
   monthlyData,
   isLoading = false,
+  revenueOnly = false,
 }: PerformanceOverviewChartProps) {
   const data = (monthlyData && monthlyData.length > 0)
     ? monthlyData
     : MOCK_PERFORMANCE_OVERVIEW_COLUMNS;
 
-  const [viewMode, setViewMode] = useState<ViewMode>("both");
+  const [viewMode, setViewMode] = useState<ViewMode>(revenueOnly ? "revenue" : "both");
 
   // Chart configuration for CSS variables and tooltips
   const chartConfig = {
@@ -106,12 +108,14 @@ export function PerformanceOverviewChart({
             </span>
           </div>
           <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-            Phân tích đa trục: Doanh thu (VND) và Số lượng đơn kích hoạt gói qua các tháng
+             {revenueOnly
+               ? "Theo dõi doanh thu theo các tháng"
+               : "Phân tích đa trục: Doanh thu (VND) và Số lượng đơn kích hoạt gói qua các tháng"}
           </p>
         </div>
 
         {/* View Mode Toggle */}
-        <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-slate-800/60 p-1 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 self-start sm:self-auto">
+         {!revenueOnly && <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-slate-800/60 p-1 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setViewMode("both")}
@@ -148,11 +152,11 @@ export function PerformanceOverviewChart({
             <LineChartIcon className="w-3.5 h-3.5" />
             <span>Số đơn</span>
           </button>
-        </div>
+         </div>}
       </div>
 
       {/* Mini Insight Highlights */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/60">
+      <div className={`grid grid-cols-2 ${revenueOnly ? "sm:grid-cols-3" : "sm:grid-cols-4"} gap-2.5 mb-5 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/60`}>
         <div>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold block">
             Tổng chu kỳ
@@ -177,14 +181,14 @@ export function PerformanceOverviewChart({
             {insights.peakMonth}
           </span>
         </div>
-        <div>
+        {!revenueOnly && <div>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold block">
             Tổng đơn hàng
           </span>
           <span className="text-sm font-black text-[#2E90D9] tabular-nums">
             {insights.totalSalesText}
           </span>
-        </div>
+        </div>}
       </div>
 
       {/* Recharts Canvas */}

@@ -145,6 +145,7 @@ interface FinanceHeroChartProps {
   isLoading: boolean;
   sortByProfitAscending: boolean;
   onToggleSortByProfit: () => void;
+  operatingProfitOnly?: boolean;
 }
 
 export function FinanceHeroChart({
@@ -152,6 +153,7 @@ export function FinanceHeroChart({
   isLoading,
   sortByProfitAscending,
   onToggleSortByProfit,
+  operatingProfitOnly = false,
 }: FinanceHeroChartProps) {
   const [hiddenHeroSeries, setHiddenHeroSeries] = useState<
     Record<HeroSeriesKey, boolean>
@@ -197,7 +199,7 @@ export function FinanceHeroChart({
           <div className="flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-[#5B8267] dark:text-[#b5dec0]" />
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
-              Biểu đồ Quản trị Tài chính
+              {operatingProfitOnly ? "Chi phí vận hành & Lợi nhuận" : "Biểu đồ Quản trị Tài chính"}
             </h2>
           </div>
 
@@ -214,30 +216,30 @@ export function FinanceHeroChart({
 
       {/* Framed Pill Legend Controls */}
       <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">
-        <LegendSeriesButton
+         <LegendSeriesButton
           hidden={hiddenHeroSeries.netProfit}
           onToggle={() => toggleHeroSeries("netProfit")}
           swatchClassName="border-2 border-[#2E90D9] bg-[#2E90D9]/25"
           label="Lợi nhuận ròng"
-        />
-        <LegendSeriesButton
+          />
+         <LegendSeriesButton
           hidden={hiddenHeroSeries.expenses}
           onToggle={() => toggleHeroSeries("expenses")}
           swatchClassName="border border-amber-500 bg-amber-500/45"
           label="Tổng chi phí"
         />
-        <LegendSeriesButton
+         <LegendSeriesButton
           hidden={hiddenHeroSeries.profitMargin}
           onToggle={() => toggleHeroSeries("profitMargin")}
           swatchClassName="border-2 border-dashed border-[#7da78c] dark:border-[#b5dec0] bg-[#5B8267]/10"
           label="Biên LN (%)"
         />
-        <LegendSeriesButton
+         {!operatingProfitOnly && <LegendSeriesButton
           hidden={hiddenHeroSeries.revenue}
           onToggle={() => toggleHeroSeries("revenue")}
           swatchClassName="border border-[#7da78c] bg-[#5B8267]/45"
           label="Doanh thu"
-        />
+         />}
       </div>
 
       {isLoading ? (
@@ -322,7 +324,7 @@ export function FinanceHeroChart({
                 }
               />
 
-              {!hiddenHeroSeries.revenue && (
+              {!operatingProfitOnly && !hiddenHeroSeries.revenue && (
                 <Bar
                   yAxisId="vnd"
                   dataKey="revenue"
