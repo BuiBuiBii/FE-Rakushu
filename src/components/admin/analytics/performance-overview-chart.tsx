@@ -193,14 +193,14 @@ export function PerformanceOverviewChart({
 
       {/* Recharts Canvas */}
       {isLoading ? (
-        <div className="h-72 w-full flex items-center justify-center">
+        <div className="h-64 w-full flex items-center justify-center">
           <div className="space-y-3 w-full animate-pulse">
             <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-1/3" />
-            <div className="h-56 bg-slate-100 dark:bg-slate-800 rounded-2xl w-full" />
+            <div className="h-48 bg-slate-100 dark:bg-slate-800 rounded-2xl w-full" />
           </div>
         </div>
       ) : chartData.length === 0 ? (
-        <div className="h-72 w-full flex flex-col items-center justify-center text-center p-6 border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-2xl">
+        <div className="h-64 w-full flex flex-col items-center justify-center text-center p-6 border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-2xl">
           <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
             Chưa có dữ liệu thống kê doanh số.
           </p>
@@ -209,7 +209,7 @@ export function PerformanceOverviewChart({
           </p>
         </div>
       ) : (
-        <div className="w-full h-72">
+        <div className="w-full h-64">
           <ChartContainer
             config={chartConfig}
             className="h-full w-full [--revenue-bar-color:#5B8267] dark:[--revenue-bar-color:#6b9678]"
