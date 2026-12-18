@@ -108,6 +108,9 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       .getVideoWatchProgress(params.videoId)
       .then((res) => {
         if (!isMounted || !res) return;
+        if (res.isCompleted) {
+          setIsVideoCompleted(true);
+        }
         if (res.lastWatchedSecond >= 3 && !res.isCompleted) {
           setResumePromptSecond(res.lastWatchedSecond);
           setResumeCoveragePercent(Math.round((res.completionRate || 0) * 100));
@@ -706,13 +709,23 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   }, [activeSubtitles, activeSubtitleId]);
 
   // ── Thông tin siêu dữ liệu video (chuẩn Curator để hiển thị Info Card và Breadcrumb) ──
+  const [isVideoCompleted, setIsVideoCompleted] = useState(false);
+
   const isCurated = useMemo(() => {
+    if (realVideo?.sourceType) {
+      return realVideo.sourceType.toLowerCase() === "curated";
+    }
     return (
-      realVideo?.sourceType?.toLowerCase() === "curated" ||
       !realVideo?.learner?.fullName ||
       /curator|biên tập|tuyển chọn|admin/i.test(realVideo?.learner?.fullName || "")
     );
   }, [realVideo]);
+
+  const videoLastUpdatedAt = realVideo?.updatedAt ?? realVideo?.createdAt;
+  const isVideoReportDisabled =
+    !isCurated &&
+    videoLastUpdatedAt != null &&
+    Date.now() - new Date(videoLastUpdatedAt).getTime() > 24 * 60 * 60 * 1000;
 
   const categoryName = realVideo?.contentCategory?.name || "Chưa phân loại";
   const seriesName = realVideo?.series?.name || realVideo?.series?.japaneseName;
@@ -862,13 +875,15 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     // Ghi nhận khoảng thời gian phát liên tục thực tế (không tính tua nhảy cóc)
     if (isPlaying) {
       if (playbackSegmentStartRef.current === null) {
-        playbackSegmentStartRef.current = currSec;
+        playbackSegmentStartRef.current = currSec <= 1.5 ? 0 : currSec;
         lastPlaybackTimeRef.current = currSec;
       } else if (lastPlaybackTimeRef.current !== null) {
         const diff = currSec - lastPlaybackTimeRef.current;
-        if (diff >= 0 && diff < 2.5) {
+        const currentRate = videoRef.current?.playbackRate || playbackRateRef.current || 1.0;
+        const maxNormalStep = Math.max(3.5, currentRate * 2.5);
+        if (diff >= 0 && diff < maxNormalStep) {
           lastPlaybackTimeRef.current = currSec;
-          if (currSec - playbackSegmentStartRef.current >= 5.0) {
+          if (currSec - playbackSegmentStartRef.current >= 2.0) {
             flushPlaybackSegment();
           }
         } else {
@@ -1543,6 +1558,12 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                       <span>Nội dung Tuyển chọn (Curated)</span>
                     </span>
                   )}
+                  {isVideoCompleted && (
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/12 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1 shrink-0">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <span>Đã xem xong</span>
+                    </span>
+                  )}
                 </div>
               </div>
             )}
@@ -1561,7 +1582,35 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 isPlaying={isPlaying}
                 onTogglePlay={handleTogglePlay}
                 onTimeUpdate={handleTimeUpdate}
-                onEnded={() => setIsPlaying(false)}
+                onEnded={() => {
+                  const effectiveDuration = duration || totalDurationSeconds;
+                  const capturedStart =
+                    playbackSegmentStartRef.current ??
+                    lastPlaybackTimeRef.current ??
+                    Math.max(0, effectiveDuration - 2);
+                  setIsPlaying(false);
+                  setIsVideoCompleted(true);
+                  if (params.videoId && effectiveDuration > 1) {
+                    const start = Math.min(capturedStart, effectiveDuration);
+                    const end = Math.round(effectiveDuration * 100) / 100;
+                    videoTrackingApi
+                      .recordWatchHeartbeat(params.videoId, {
+                        currentPositionSeconds: end,
+                        watchedRange:
+                          end > start
+                            ? {
+                                startSeconds: Math.round(start * 100) / 100,
+                                endSeconds: end,
+                              }
+                            : null,
+                        playbackRate: videoRef.current?.playbackRate || playbackRateRef.current || 1,
+                        videoDurationSeconds: end,
+                      })
+                      .catch(() => {});
+                  }
+                  playbackSegmentStartRef.current = null;
+                  lastPlaybackTimeRef.current = null;
+                }}
                 onSeek={(seconds) => {
                   setCurrentTime(seconds);
                   const matchedSub = resolveSubtitleAtTime(activeSubtitles, seconds);
@@ -1630,6 +1679,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           <ContextualPanel
             videoId={params.videoId}
             isCurated={isCurated}
+            isReportDisabled={isVideoReportDisabled}
+            reportDisabledReason="Video cá nhân đã quá 24 giờ kể từ lần cập nhật gần nhất, không thể báo cáo"
             subtitles={activeSubtitles}
             activeSubtitleId={activeSubtitleId}
             currentTime={currentTime}
@@ -1677,6 +1728,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             onClose={() => setViewingLearningUnit(null)}
             videoId={params.videoId}
             isCurated={isCurated}
+            isReportDisabled={isVideoReportDisabled}
+            reportDisabledReason="Video cá nhân đã quá 24 giờ kể từ lần cập nhật gần nhất, không thể báo cáo"
             segmentId={viewingLearningUnit.segmentId}
             learningUnitId={viewingLearningUnit.learningUnitId}
             sentenceJp={matchedSub?.japanese}

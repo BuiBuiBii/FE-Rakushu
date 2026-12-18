@@ -32,6 +32,8 @@ export interface LearnerLearningUnitModalProps {
   onClose: () => void;
   videoId: string;
   isCurated?: boolean;
+  isReportDisabled?: boolean;
+  reportDisabledReason?: string;
   segmentId: string;
   learningUnitId: string;
   sentenceJp?: string;
@@ -53,6 +55,8 @@ export function LearnerLearningUnitModal({
   onClose,
   videoId,
   isCurated,
+  isReportDisabled = false,
+  reportDisabledReason,
   segmentId,
   learningUnitId,
   sentenceJp,
@@ -377,9 +381,20 @@ export function LearnerLearningUnitModal({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setIsReportOpen(true)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-              title="Báo cáo sai sót về đơn vị học tập này"
+              disabled={isReportDisabled}
+              onClick={() => {
+                if (!isReportDisabled) setIsReportOpen(true);
+              }}
+              className={`p-1.5 rounded-lg transition-colors ${
+                isReportDisabled
+                  ? "text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-60"
+                  : "text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+              }`}
+              title={
+                isReportDisabled
+                  ? reportDisabledReason || "Đã hết thời hạn báo cáo"
+                  : "Báo cáo sai sót về đơn vị học tập này"
+              }
             >
               <Flag className="w-4 h-4" />
             </button>
@@ -565,11 +580,28 @@ export function LearnerLearningUnitModal({
         <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28] flex items-center justify-start">
           <button
             type="button"
-            onClick={() => setIsReportOpen(true)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-            title="Báo cáo sai sót về từ vựng này"
+            disabled={isReportDisabled}
+            onClick={() => {
+              if (!isReportDisabled) setIsReportOpen(true);
+            }}
+            className={`inline-flex items-center gap-1.5 text-xs font-medium transition-colors ${
+              isReportDisabled
+                ? "text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-60"
+                : "text-slate-400 hover:text-rose-600 cursor-pointer"
+            }`}
+            title={
+              isReportDisabled
+                ? reportDisabledReason || "Đã hết thời hạn báo cáo"
+                : "Báo cáo sai sót về từ vựng này"
+            }
           >
-            <Flag className="w-3.5 h-3.5 text-rose-500" />
+            <Flag
+              className={`w-3.5 h-3.5 ${
+                isReportDisabled
+                  ? "text-slate-300 dark:text-slate-600"
+                  : "text-rose-500"
+              }`}
+            />
             <span>Báo cáo từ vựng này</span>
           </button>
         </div>
