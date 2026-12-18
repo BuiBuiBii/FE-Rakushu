@@ -16,8 +16,6 @@ interface CircleKpiTileProps {
   ringValue: string;
   subValue: string;
   footnote: string;
-  progress: number;
-  ringColor: string;
   valueColorClass?: string;
   showValue?: boolean;
   subValueClassName?: string;
@@ -35,7 +33,7 @@ function CircleKpiTile({
   isLoading,
 }: CircleKpiTileProps) {
   return (
-    <div className="rounded-2xl p-3 sm:p-3.5 bg-white dark:bg-[#111924] border border-slate-300/90 dark:border-slate-700/80 hover:border-slate-400 dark:hover:border-slate-600 shadow-sm flex flex-col items-center justify-between text-center gap-1.5 transition-all">
+    <div className="min-w-0 p-3 sm:p-4 flex flex-col items-start justify-between gap-1.5">
       <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
         {title}
       </span>
@@ -49,7 +47,7 @@ function CircleKpiTile({
       ))}
 
       {isLoading ? (
-        <div className="space-y-1.5 w-full flex flex-col items-center">
+        <div className="space-y-1.5 w-full flex flex-col items-start">
           <div className="h-4 w-24 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
           <div className="h-3 w-16 bg-slate-100 dark:bg-slate-800/70 rounded animate-pulse" />
         </div>
@@ -86,9 +84,9 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
   const isProfitPositive = netProfit >= 0;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-      {/* 1. Tổng doanh thu (Nổi bật số liệu, không circle graph) */}
-      <div className="rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-[#5B8267]/16 via-white to-white dark:from-[#5B8267]/28 dark:via-[#121c27] dark:to-[#101822] border border-[#5B8267]/50 dark:border-[#7da78c]/65 shadow-sm flex flex-col justify-between gap-2">
+    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/80 dark:bg-[#111924] shadow-sm grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/90 dark:divide-slate-700/80">
+      {/* 1. Tổng doanh thu */}
+      <div className="min-w-0 p-3 sm:p-4 flex flex-col justify-between gap-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#395342] dark:text-[#b5dec0]">
             Tổng doanh thu
@@ -113,8 +111,8 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
         </p>
       </div>
 
-      {/* 2. Tổng chi phí (Nổi bật số liệu, không circle graph) */}
-      <div className="rounded-2xl p-3 sm:p-3.5 bg-white dark:bg-[#111924] border border-slate-300/90 dark:border-slate-700/80 hover:border-slate-400 dark:hover:border-slate-600 shadow-sm flex flex-col justify-between gap-2">
+      {/* 2. Tổng chi phí */}
+      <div className="min-w-0 p-3 sm:p-4 flex flex-col justify-between gap-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
             Tổng chi phí
@@ -144,7 +142,7 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
         </div>
       </div>
 
-      {/* 3. Lợi nhuận ròng (Circle graph) */}
+      {/* 3. Lợi nhuận ròng */}
       <CircleKpiTile
         title="Lợi nhuận ròng"
         ringValue={formatVnd(netProfit)}
@@ -152,12 +150,6 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
         footnote={
           isProfitPositive ? "Hiệu quả dương" : "Chi phí vượt doanh thu"
         }
-        progress={
-          isProfitPositive
-            ? Math.min(100, Math.max(12, profitMargin))
-            : Math.min(100, Math.abs(profitMargin))
-        }
-        ringColor={isProfitPositive ? "#7da78c" : "#f43f5e"}
         valueColorClass={
           isProfitPositive
             ? "text-[#3d654a] dark:text-[#b5dec0]"
