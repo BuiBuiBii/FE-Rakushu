@@ -661,8 +661,8 @@ export default function SrsWordDetailPage() {
                 </div>
               </div>
 
-              {/* Ô 2: Ô VIDEO NGỮ CẢNH GỌN GÀNG, KHÔNG BỊ TRÀN XUỐNG DƯỚI */}
-              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-1.5 h-[295px] max-h-[295px]">
+              {/* Ô 2: Ô VIDEO NGỮ CẢNH GỌN GÀNG, ĐÚNG TỈ LỆ 16:9 */}
+              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs flex flex-col justify-between gap-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
                     <Video className="w-3 h-3 text-[#5B8267]" />
@@ -687,7 +687,7 @@ export default function SrsWordDetailPage() {
                       />
                     </div>
                   ) : (
-                    <div className="relative w-full aspect-video max-h-[170px] rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800/60 border border-dashed border-slate-200/80 dark:border-slate-700 flex flex-col items-center justify-center gap-1.5 text-slate-400 px-4 text-center mx-auto">
+                    <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800/60 border border-dashed border-slate-200/80 dark:border-slate-700 flex flex-col items-center justify-center gap-1.5 text-slate-400 px-4 text-center mx-auto">
                       <Video className="w-6 h-6" />
                       <span className="text-[11px] font-medium">
                         Bạn chưa nghe phân đoạn video nào chứa từ này
