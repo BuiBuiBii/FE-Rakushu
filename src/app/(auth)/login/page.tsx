@@ -34,7 +34,7 @@ function decodeJwtPayload(token: string): Record<string, any> | null {
 /**
  * Xác định trang đích dựa trên vai trò (Role) của người dùng:
  * - Admin -> /admin
- * - Curator -> /curator/dashboard
+ * - Curator -> /curator/videos
  * - Learner / Khác -> /video_library
  */
 async function determineRedirectUrl(loginResponse?: any): Promise<string> {
@@ -79,7 +79,7 @@ async function determineRedirectUrl(loginResponse?: any): Promise<string> {
   }
   if (normalized.includes("curator")) {
     setStoredUserRole("curator");
-    return "/curator/dashboard";
+    return "/curator/videos";
   }
   setStoredUserRole("learner");
   return "/video_library";
