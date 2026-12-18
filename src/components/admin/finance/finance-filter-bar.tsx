@@ -25,7 +25,7 @@ interface FinanceFilterBarProps {
   onMonthsChange: (months: number[]) => void;
   activeService: ExternalServiceName | null;
   onSelectService: (service: ExternalServiceName | null) => void;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   onSynced?: () => Promise<void> | void;
   isLoading?: boolean;
 }
@@ -129,7 +129,7 @@ export function FinanceFilterBar({
       if (onSynced) {
         await onSynced();
       } else {
-        onRefresh();
+        onRefresh?.();
       }
     } catch (err: unknown) {
       const status = (err as { response?: { status?: number; data?: unknown } })?.response?.status;
@@ -370,15 +370,17 @@ export function FinanceFilterBar({
       </button>
 
       {/* Refresh Button */}
-      <button
-        type="button"
-        onClick={onRefresh}
-        disabled={isLoading || isSyncing}
-        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#496b53] disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer disabled:cursor-not-allowed"
-      >
-        <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
-        <span>{isLoading ? "Đang tải..." : "Làm mới"}</span>
-      </button>
+      {onRefresh && (
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={isLoading || isSyncing}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#496b53] disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer disabled:cursor-not-allowed"
+        >
+          <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
+          <span>{isLoading ? "Đang tải..." : "Làm mới"}</span>
+        </button>
+      )}
     </div>
   );
 }

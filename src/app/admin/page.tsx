@@ -166,6 +166,10 @@ function AdminDashboardContent() {
     fetchDashboardData(false);
   }, [fetchDashboardData]);
 
+  const handleRefreshAll = useCallback(async () => {
+    await Promise.all([fetchDashboardData(true), fetchSummary(false)]);
+  }, [fetchDashboardData, fetchSummary]);
+
   // 1. Successful payments list
   const successfulPayments = useMemo(
     () => payments.filter((p) => isSuccessfulPayment(p.status)),
@@ -249,7 +253,7 @@ function AdminDashboardContent() {
           <div className="flex flex-wrap items-center justify-end gap-2">
             <AnalyticsHeaderActions
               period={selectedPeriod}
-              onRefresh={() => fetchDashboardData(true)}
+              onRefresh={handleRefreshAll}
               onExport={handleExportCsv}
               onFilterChange={setSelectedPeriod}
               isLoading={isLoading}
@@ -261,7 +265,6 @@ function AdminDashboardContent() {
               onMonthsChange={handleMonthsChange}
               activeService={null}
               onSelectService={handleSelectService}
-              onRefresh={() => fetchSummary(true)}
               onSynced={() => fetchSummary(false)}
               isLoading={isLoadingSummary}
             />

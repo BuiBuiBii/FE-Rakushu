@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ChevronDown, Cloud, Database, Receipt } from "lucide-react";
 import { MonthlyFinanceDto } from "@/types/finance-analytics";
 import { formatOriginalCurrency, formatVnd, matchExpenseToServiceKey } from "./finance-constants";
@@ -40,8 +40,8 @@ export function MonthlyFinanceDetailTable({ monthlyRows, isLoading = false, onSe
                 const services = [...(item.expensesByService || [])].sort((a, b) => (b.cost || 0) - (a.cost || 0));
                 const isExpanded = expandedMonth === item.month;
                 return (
-                  <>
-                    <tr key={`month-${item.month}`} className="cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40" onClick={() => setExpandedMonth(isExpanded ? null : item.month)}>
+                  <Fragment key={`month-${item.month}`}>
+                    <tr className="cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40" onClick={() => setExpandedMonth(isExpanded ? null : item.month)}>
                       <td className="px-5 py-3.5"><span className="inline-flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200"><ChevronDown className={cn("h-4 w-4 text-[#47765a] transition-transform", isExpanded && "rotate-180")} />Tháng {item.month}</span></td>
                       <td className="px-3 py-3.5 text-right font-semibold text-[#47765a] dark:text-[#b5dec0]">{formatVnd(item.revenue || 0)}</td>
                       <td className="px-3 py-3.5 text-right font-semibold text-slate-800 dark:text-slate-200">{formatVnd(item.expenses || 0)}</td>
@@ -50,7 +50,7 @@ export function MonthlyFinanceDetailTable({ monthlyRows, isLoading = false, onSe
                       <td className="px-5 py-3.5 text-right font-semibold text-slate-700 dark:text-slate-300">{(item.completedPayments || 0).toLocaleString("vi-VN")}</td>
                     </tr>
                     {isExpanded && (
-                      <tr key={`details-${item.month}`}>
+                      <tr>
                         <td colSpan={6} className="bg-slate-50/70 px-5 py-4 dark:bg-slate-800/30">
                           {services.length === 0 ? (
                             <p className="text-xs text-slate-400">Tháng này chưa có chi phí dịch vụ AWS/Azure.</p>
@@ -63,7 +63,7 @@ export function MonthlyFinanceDetailTable({ monthlyRows, isLoading = false, onSe
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 );
               })}
             </tbody>
