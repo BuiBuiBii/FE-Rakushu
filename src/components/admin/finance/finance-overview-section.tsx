@@ -5,7 +5,6 @@ import {
   ComposedChart,
   Bar,
   Line,
-  Area,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -40,7 +39,7 @@ import {
 } from "./finance-constants";
 import { cn } from "@/lib/utils";
 
-type HeroSeriesKey = "revenue" | "expenses" | "netProfit" | "profitMargin";
+type HeroSeriesKey = "revenue" | "expenses" | "profitMargin";
 type ArchitectureSeriesKey =
   | "profitMargin"
   | "awsExpenses"
@@ -158,7 +157,6 @@ export function FinanceHeroChart({
   >({
     revenue: false,
     expenses: false,
-    netProfit: false,
     profitMargin: false,
   });
 
@@ -179,10 +177,6 @@ export function FinanceHeroChart({
     expenses: {
       label: "Tổng chi phí (VND)",
       color: "#f59e0b",
-    },
-    netProfit: {
-      label: "Lợi nhuận ròng (VND)",
-      color: "#2E90D9",
     },
     profitMargin: {
       label: "Biên lợi nhuận (%)",
@@ -213,12 +207,6 @@ export function FinanceHeroChart({
       <>
       {/* Framed Pill Legend Controls */}
       <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">
-         <LegendSeriesButton
-          hidden={hiddenHeroSeries.netProfit}
-          onToggle={() => toggleHeroSeries("netProfit")}
-          swatchClassName="border-2 border-[#2E90D9] bg-[#2E90D9]/25"
-          label="Lợi nhuận ròng"
-          />
          <LegendSeriesButton
           hidden={hiddenHeroSeries.expenses}
           onToggle={() => toggleHeroSeries("expenses")}
@@ -262,10 +250,6 @@ export function FinanceHeroChart({
               margin={{ top: 8, right: 8, left: 2, bottom: 4 }}
             >
               <defs>
-                <linearGradient id="netProfitAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#2E90D9" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="#2E90D9" stopOpacity={0.02} />
-                </linearGradient>
                 <linearGradient id="revenueBarGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#5B8267" stopOpacity={0.58} />
                   <stop offset="100%" stopColor="#5B8267" stopOpacity={0.22} />
@@ -344,25 +328,6 @@ export function FinanceHeroChart({
                   strokeWidth={1.25}
                   radius={[4, 4, 0, 0]}
                   barSize={22}
-                />
-              )}
-
-              {!hiddenHeroSeries.netProfit && (
-                <Area
-                  yAxisId="vnd"
-                  type="monotone"
-                  dataKey="netProfit"
-                  name="Lợi nhuận ròng"
-                  stroke="#2E90D9"
-                  strokeWidth={2.5}
-                  fill="url(#netProfitAreaGrad)"
-                  dot={{
-                    r: 3.5,
-                    fill: "#2E90D9",
-                    stroke: "#ffffff",
-                    strokeWidth: 1.2,
-                  }}
-                  activeDot={{ r: 5.5, fill: "#2E90D9" }}
                 />
               )}
 

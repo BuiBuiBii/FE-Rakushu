@@ -160,7 +160,7 @@ export function KnowledgeAnalyticsSection({
             {/* 1. Ba ô tóm tắt quy mô */}
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Tổng số bộ sưu tập</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Bộ sưu tập</span>
                 <span className="text-xl font-black font-mono text-purple-600 dark:text-purple-400 block my-0.5">
                   {analytics.totalCollections}
                 </span>
@@ -170,22 +170,22 @@ export function KnowledgeAnalyticsSection({
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Mục từ điển hoạt động</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Mục từ hoạt động</span>
                 <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5">
                   {analytics.activeUnitsCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  Toàn kho có {analytics.periodNewUnitsCount} mục mới trong {periodDays} ngày
+                  +{analytics.periodNewUnitsCount} mục mới / {periodDays} ngày
                 </span>
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đơn vị kiến thức chờ kích hoạt</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Chờ kích hoạt</span>
                 <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
                   {analytics.pendingUnitsCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  Có {analytics.lowConfidenceLearningUnitsCount} đơn vị học tập trong video cần kiểm tra (độ tin cậy &lt;70%)
+                  Đơn vị tri thức chưa được kích hoạt trong kho
                 </span>
               </div>
             </div>

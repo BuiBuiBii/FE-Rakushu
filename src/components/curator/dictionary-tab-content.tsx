@@ -32,6 +32,7 @@ import {
 } from "@/components/curator/dictionary-category-view";
 import { ContentKnowledgeCollectionView } from "@/components/curator/content-knowledge-collection-view";
 import { KnowledgeCollectionView } from "@/components/curator/knowledge-collection-view";
+import { contentKnowledgeCollectionApi } from "@/api/content-knowledge-collection.api";
 import type { KnowledgeUnitCollectionContext } from "@/components/curator/knowledge-unit-view";
 import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
 import {
@@ -71,6 +72,25 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
   const [masterCollectionsTotal, setMasterCollectionsTotal] = useState<number | null>(null);
   const [contentCollectionsTotal, setContentCollectionsTotal] = useState<number | null>(null);
   const [isViewingCollectionDetail, setIsViewingCollectionDetail] = useState<boolean>(false);
+
+  // Load the tab count immediately so it is available before the tab is opened.
+  useEffect(() => {
+    let isMounted = true;
+    contentKnowledgeCollectionApi
+      .getContentKnowledgeCollections({ pageNumber: 1, pageSize: 1 })
+      .then((result) => {
+        if (isMounted && typeof result?.totalCount === "number") {
+          setContentCollectionsTotal(result.totalCount);
+        }
+      })
+      .catch((error) => {
+        console.warn("[DictionaryTabContent] Không thể tải tổng số liên kết theo thể loại:", error);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Category view state: null = Show category cards grid; string (e.g. "anime" or "all") = Show word list for that category
   const [selectedCategoryCode, setSelectedCategoryCode] = useState<string | null>(null);
@@ -305,16 +325,18 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
             >
               <FolderTree className="w-3.5 h-3.5" />
               <span>Bộ sưu tập Tri thức</span>
-              <span
-                className={cn(
-                  "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
-                  subTab === "knowledge-collections"
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-500"
-                )}
-              >
-                {masterCollectionsTotal ?? "API"}
-              </span>
+              {masterCollectionsTotal !== null && (
+                <span
+                  className={cn(
+                    "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                    subTab === "knowledge-collections"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                  )}
+                >
+                  {masterCollectionsTotal}
+                </span>
+              )}
             </button>
 
             {/* Tab 2: GET /api/content-knowledge-collections */}
@@ -330,16 +352,18 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
             >
               <Layers className="w-3.5 h-3.5" />
               <span>Liên kết theo Thể loại</span>
-              <span
-                className={cn(
-                  "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
-                  subTab === "content-collections"
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-500"
-                )}
-              >
-                {contentCollectionsTotal ?? "API"}
-              </span>
+              {contentCollectionsTotal !== null && (
+                <span
+                  className={cn(
+                    "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                    subTab === "content-collections"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                  )}
+                >
+                  {contentCollectionsTotal}
+                </span>
+              )}
             </button>
 
             {/* Tab 3: Entries (Ẩn theo yêu cầu) */}

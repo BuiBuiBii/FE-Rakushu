@@ -141,7 +141,7 @@ export function ShadowingScoreTrendChart({
         <div className="border-b border-slate-100 dark:border-slate-800 pb-1">
           <p className="font-bold text-slate-800 dark:text-slate-200">{pointData?.date}</p>
           <p className="text-[11px] text-[#5B8267] dark:text-[#7ca889] font-medium font-japanese truncate">
-            {pointData?.materialName || "Bài luyện Shadowing"}
+            {pointData?.materialName || "Bài luyện nói"}
           </p>
         </div>
         <div className="space-y-1">
@@ -207,7 +207,7 @@ export function ShadowingScoreTrendChart({
                   Xu hướng điểm số theo thời gian
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Đối sánh Tổng điểm, Độ chính xác &amp; Cao độ Pitch Accent
+                  Đối sánh Tổng điểm, Độ chính xác &amp; Cao độ
                 </p>
               </div>
             </div>
@@ -266,7 +266,7 @@ export function ShadowingScoreTrendChart({
                 <Activity className="w-7 h-7 text-slate-400 dark:text-slate-500 mb-1.5" />
                 <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Chưa có đủ dữ liệu biểu đồ</p>
                 <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-                  Hãy hoàn thành thêm các bài luyện Shadowing để kích hoạt biểu đồ tiến độ.
+                  Hãy hoàn thành thêm các bài luyện nói để kích hoạt biểu đồ tiến độ.
                 </p>
               </div>
             ) : (
@@ -405,7 +405,7 @@ export function ShadowingScoreTrendChart({
                   Đạt chuẩn (≥ 80đ)
                 </p>
                 <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
-                  Pass · Chuẩn âm sắc &amp; cao độ
+                  Đạt chuẩn · Chuẩn âm sắc &amp; cao độ
                 </p>
               </div>
             </div>

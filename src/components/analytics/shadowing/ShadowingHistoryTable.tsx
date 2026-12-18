@@ -188,8 +188,8 @@ export function ShadowingHistoryTable({ history }: ShadowingHistoryTableProps) {
               className="bg-slate-50 dark:bg-[#0b1017] border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-hidden focus:border-[#5B8267] transition-all min-h-[36px] cursor-pointer"
             >
               <option value="ALL">Mọi hình thức chấm</option>
-              <option value="Automated">AI Auto</option>
-              <option value="CuratorReevaluation">Curator thẩm định</option>
+              <option value="Automated">Chấm tự động</option>
+              <option value="CuratorReevaluation">Biên tập viên đánh giá</option>
             </select>
 
             {/* Grade Filter */}
@@ -202,7 +202,7 @@ export function ShadowingHistoryTable({ history }: ShadowingHistoryTableProps) {
               className="bg-slate-50 dark:bg-[#0b1017] border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-hidden focus:border-[#5B8267] transition-all min-h-[36px] cursor-pointer"
             >
               <option value="ALL">Mọi mức điểm</option>
-              <option value="PASS_80">Đạt chuẩn (≥ 80đ) - Pass</option>
+              <option value="PASS_80">Đạt chuẩn (≥ 80đ)</option>
               <option value="UNDER_80">Dưới 80đ (60 - 79đ)</option>
               <option value="UNDER_60">Dưới 60đ (30 - 59đ)</option>
               <option value="UNDER_30">Dưới 30đ (&lt; 30đ)</option>

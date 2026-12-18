@@ -42,7 +42,7 @@ export function ShadowingKpiStrip({
   const getGradeBadge = (score: number) => {
     if (score >= 80) {
       return {
-        label: "Đạt chuẩn (Pass)",
+        label: "Đạt chuẩn",
         className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
       };
     }
@@ -86,7 +86,7 @@ export function ShadowingKpiStrip({
             </Link>
             <span className="text-slate-300 dark:text-slate-700">/</span>
             <span className="font-bold text-slate-900 dark:text-white">
-              Lịch sử &amp; Tiến độ Shadowing
+              Lịch sử &amp; Tiến độ luyện nói
             </span>
           </div>
         </nav>
