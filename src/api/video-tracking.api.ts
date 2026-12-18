@@ -9,6 +9,8 @@ import {
   WatchedVideoHistoryItemDto,
 } from "@/types/video-tracking";
 
+let latestHeartbeatPromise: Promise<unknown> | null = null;
+
 export const videoTrackingApi = {
   /**
    * 1. POST /api/tracking/videos/{videoId}/watch-heartbeat
@@ -19,11 +21,20 @@ export const videoTrackingApi = {
     videoId: string,
     payload: RecordWatchHeartbeatPayload
   ): Promise<RecordWatchHeartbeatResponseDto> => {
-    const response = await axiosClient.post<any>(
-      `/api/tracking/videos/${videoId}/watch-heartbeat`,
-      payload
-    );
-    return (response.data?.data || response.data) as RecordWatchHeartbeatResponseDto;
+    const reqPromise = axiosClient
+      .post<any>(`/api/tracking/videos/${videoId}/watch-heartbeat`, payload)
+      .then(
+        (response) =>
+          (response.data?.data || response.data) as RecordWatchHeartbeatResponseDto
+      );
+    latestHeartbeatPromise = reqPromise;
+    try {
+      return await reqPromise;
+    } finally {
+      if (latestHeartbeatPromise === reqPromise) {
+        latestHeartbeatPromise = null;
+      }
+    }
   },
 
   /**
@@ -44,6 +55,9 @@ export const videoTrackingApi = {
    * Lấy toàn bộ lịch sử xem video kèm dải khoảng xem và danh sách từ vựng đã chạm.
    */
   getWatchHistory: async (signal?: AbortSignal): Promise<WatchedVideoHistoryItemDto[]> => {
+    if (latestHeartbeatPromise) {
+      await latestHeartbeatPromise.catch(() => {});
+    }
     const response = await axiosClient.get<any>(
       "/api/tracking/videos/watch-history",
       { signal }

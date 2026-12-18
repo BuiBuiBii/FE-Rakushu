@@ -102,7 +102,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   // Fetch watch progress from Backend for Resume support (GET /api/tracking/videos/{videoId}/watch-progress)
   useEffect(() => {
     let isMounted = true;
-    if (!params.videoId || initialTimeParam) return;
+    if (!params.videoId) return;
 
     videoTrackingApi
       .getVideoWatchProgress(params.videoId)
@@ -111,7 +111,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         if (res.isCompleted) {
           setIsVideoCompleted(true);
         }
-        if (res.lastWatchedSecond >= 3 && !res.isCompleted) {
+        if (!initialTimeParam && res.lastWatchedSecond >= 3 && !res.isCompleted) {
           setResumePromptSecond(res.lastWatchedSecond);
           setResumeCoveragePercent(Math.round((res.completionRate || 0) * 100));
         }
@@ -119,9 +119,13 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       .catch(() => {
         // Fallback to localStorage watchHistoryService if offline
         const localItem = watchHistoryService.getByVideoId(params.videoId);
-        if (isMounted && localItem && localItem.lastPosition >= 3 && localItem.watchCoveragePercent < 90) {
-          setResumePromptSecond(localItem.lastPosition);
-          setResumeCoveragePercent(localItem.watchCoveragePercent);
+        if (isMounted && localItem) {
+          if (localItem.watchCoveragePercent >= 90) {
+            setIsVideoCompleted(true);
+          } else if (!initialTimeParam && localItem.lastPosition >= 3) {
+            setResumePromptSecond(localItem.lastPosition);
+            setResumeCoveragePercent(localItem.watchCoveragePercent);
+          }
         }
       });
 
@@ -734,6 +738,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   // ── Tracking dải thời gian xem thực tế: "Xem đến đâu - Chạm từ vựng đến đó" ──
   const playbackSegmentStartRef = useRef<number | null>(null);
   const lastPlaybackTimeRef = useRef<number | null>(null);
+  const lastFlushedEndRef = useRef<number | null>(null);
 
   const flushPlaybackSegment = useCallback(() => {
     if (
@@ -748,8 +753,13 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       const playbackRate =
         videoRef.current?.playbackRate || playbackRateRef.current || 1.0;
 
-      // Dwell Guard (>= 1.5s continuous playback): discard rapid clicks/scrubs from vocabulary encounter scanning
-      if (deltaSeconds >= 1.5) {
+      const continuesPriorSegment =
+        lastFlushedEndRef.current !== null &&
+        Math.abs(start - lastFlushedEndRef.current) <= 1.0;
+
+      // Dwell Guard: >= 1.0s, or >= 0.25s when seamlessly continuing from the last flushed end (e.g., pause/resume)
+      if (deltaSeconds >= 1.0 || (continuesPriorSegment && deltaSeconds >= 0.25)) {
+        lastFlushedEndRef.current = end;
         const unitsList = activeSubtitles.flatMap((sub) =>
           (sub.tokens || [])
             .filter((tok) => tok.meaningId || tok.jlpt || tok.meaning)
@@ -793,6 +803,9 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               duration > 1 ? Math.round(duration * 100) / 100 : undefined,
           })
           .then((res) => {
+            if (res?.isCompleted) {
+              setIsVideoCompleted(true);
+            }
             if (res && res.srsAdjustedItemsCount > 0) {
               const adjustedWords = (res.srsAdjustedItems || [])
                 .slice(0, 3)
@@ -875,7 +888,17 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     // Ghi nhận khoảng thời gian phát liên tục thực tế (không tính tua nhảy cóc)
     if (isPlaying) {
       if (playbackSegmentStartRef.current === null) {
-        playbackSegmentStartRef.current = currSec <= 1.5 ? 0 : currSec;
+        if (currSec <= 1.5) {
+          playbackSegmentStartRef.current = 0;
+        } else if (
+          lastFlushedEndRef.current !== null &&
+          currSec >= lastFlushedEndRef.current &&
+          currSec - lastFlushedEndRef.current <= 1.0
+        ) {
+          playbackSegmentStartRef.current = lastFlushedEndRef.current;
+        } else {
+          playbackSegmentStartRef.current = currSec;
+        }
         lastPlaybackTimeRef.current = currSec;
       } else if (lastPlaybackTimeRef.current !== null) {
         const diff = currSec - lastPlaybackTimeRef.current;
@@ -1589,7 +1612,6 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                     lastPlaybackTimeRef.current ??
                     Math.max(0, effectiveDuration - 2);
                   setIsPlaying(false);
-                  setIsVideoCompleted(true);
                   if (params.videoId && effectiveDuration > 1) {
                     const start = Math.min(capturedStart, effectiveDuration);
                     const end = Math.round(effectiveDuration * 100) / 100;
@@ -1605,6 +1627,11 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                             : null,
                         playbackRate: videoRef.current?.playbackRate || playbackRateRef.current || 1,
                         videoDurationSeconds: end,
+                      })
+                      .then((res) => {
+                        if (res?.isCompleted) {
+                          setIsVideoCompleted(true);
+                        }
                       })
                       .catch(() => {});
                   }
