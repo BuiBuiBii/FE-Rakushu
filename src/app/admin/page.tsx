@@ -19,10 +19,13 @@ import {
   parseFinanceYearParam,
 } from "@/components/admin/finance/finance-constants";
 import { paymentApi } from "@/api/payment.api";
-import { adminApi } from "@/api/admin.api";
+import { adminAnalyticsApi } from "@/api/admin-analytics.api";
 import { financeAnalyticsApi } from "@/api/finance-analytics.api";
 import { AdminPaymentItem } from "@/types/payment";
-import { UserItemResponse } from "@/types/admin";
+import {
+  AdminDashboardAnalyticsDto,
+  AdminDashboardPeriod,
+} from "@/types/admin-dashboard";
 import { PerformanceBarData } from "@/services/admin-analytics-data";
 import { ExternalServiceName, FinanceSummaryDto } from "@/types/finance-analytics";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -35,11 +38,13 @@ function AdminDashboardContent() {
   // --- Revenue Tab State ---
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedPeriod, setSelectedPeriod] = useState<string>("Tháng này");
+  const [selectedPeriod, setSelectedPeriod] =
+    useState<AdminDashboardPeriod>("month");
 
   // Raw Data from backend
   const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
-  const [users, setUsers] = useState<UserItemResponse[]>([]);
+  const [adminDashboard, setAdminDashboard] =
+    useState<AdminDashboardAnalyticsDto | null>(null);
 
   // --- Finance Analytics Tab State ---
   const [selectedYear, setSelectedYear] = useState<number>(() =>
@@ -123,25 +128,25 @@ function AdminDashboardContent() {
     setError(null);
 
     try {
-      const [paymentsRes, usersRes] = await Promise.allSettled([
+      const [dashboardRes, paymentsRes] = await Promise.allSettled([
+        adminAnalyticsApi.getAdminDashboard({ period: selectedPeriod }),
         paymentApi.getAllPayments({ pageSize: 100 }),
-        adminApi.getUsers({ pageSize: 100 }),
       ]);
 
       let successCount = 0;
+
+      if (dashboardRes.status === "fulfilled") {
+        setAdminDashboard(dashboardRes.value);
+        successCount++;
+      } else {
+        console.warn("Could not fetch admin dashboard analytics:", dashboardRes.reason);
+      }
 
       if (paymentsRes.status === "fulfilled") {
         setPayments(paymentsRes.value?.items || []);
         successCount++;
       } else {
         console.warn("Could not fetch real payments:", paymentsRes.reason);
-      }
-
-      if (usersRes.status === "fulfilled") {
-        setUsers(usersRes.value?.items || []);
-        successCount++;
-      } else {
-        console.warn("Could not fetch real users:", usersRes.reason);
       }
 
       if (successCount === 0) {
@@ -155,50 +160,11 @@ function AdminDashboardContent() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [selectedPeriod]);
 
   useEffect(() => {
     fetchDashboardData(false);
   }, [fetchDashboardData]);
-
-  // Calculations for Real Metrics
-  const now = useMemo(() => new Date(), []);
-  const currentMonth = now.getMonth();
-
-  const periodWindow = useMemo(() => {
-    const end = new Date(now);
-    end.setHours(23, 59, 59, 999);
-    const start = new Date(now);
-    if (selectedPeriod === "Hôm nay") {
-      start.setHours(0, 0, 0, 0);
-    } else if (selectedPeriod === "Tuần này") {
-      const day = start.getDay();
-      start.setDate(start.getDate() - (day === 0 ? 6 : day - 1));
-      start.setHours(0, 0, 0, 0);
-    } else if (selectedPeriod === "Quý này") {
-      start.setMonth(Math.floor(start.getMonth() / 3) * 3, 1);
-      start.setHours(0, 0, 0, 0);
-    } else if (selectedPeriod === "Năm nay") {
-      start.setMonth(0, 1);
-      start.setHours(0, 0, 0, 0);
-    } else {
-      start.setDate(1);
-      start.setHours(0, 0, 0, 0);
-    }
-    const duration = end.getTime() - start.getTime();
-    return {
-      start,
-      end,
-      previousStart: new Date(start.getTime() - duration - 1),
-      previousEnd: new Date(start.getTime() - 1),
-    };
-  }, [now, selectedPeriod]);
-
-  const isInWindow = useCallback((value: string | undefined, start: Date, end: Date) => {
-    if (!value) return false;
-    const date = new Date(value);
-    return date >= start && date <= end;
-  }, []);
 
   // 1. Successful payments list
   const successfulPayments = useMemo(
@@ -206,95 +172,38 @@ function AdminDashboardContent() {
     [payments]
   );
 
-  // Financial totals come from the same finance summary used by the finance section.
+  // Aggregate revenue and period metrics come from the Admin Dashboard endpoint.
   // Payment rows remain available only for the recent-transactions table.
-  const totalRevenue = useMemo(
-    () => summary?.totalRevenue ?? 0,
-    [summary]
-  );
+  const totalRevenue = adminDashboard?.cumulativeRevenueVnd ?? 0;
 
-  // This Month Payments & Revenue
-  const thisMonthPayments = useMemo(
-    () =>
-      successfulPayments.filter((p) => {
-        if (!p.createdAt) return false;
-        const d = new Date(p.createdAt);
-        return isInWindow(p.createdAt, periodWindow.start, periodWindow.end);
-      }),
-    [successfulPayments, isInWindow, periodWindow]
-  );
-
-  const thisMonthRevenue = useMemo(
-    () => thisMonthPayments.reduce((sum, p) => sum + (p.amount || 0), 0),
-    [thisMonthPayments]
-  );
-
-  // Last Month Payments & Revenue
-  const lastMonthPayments = useMemo(
-    () =>
-      successfulPayments.filter((p) => {
-        if (!p.createdAt) return false;
-        const d = new Date(p.createdAt);
-        return isInWindow(p.createdAt, periodWindow.previousStart, periodWindow.previousEnd);
-      }),
-    [successfulPayments, isInWindow, periodWindow]
-  );
-
-  const lastMonthRevenue = useMemo(
-    () => lastMonthPayments.reduce((sum, p) => sum + (p.amount || 0), 0),
-    [lastMonthPayments]
-  );
-
-  const isLearnerUser = useCallback((user: UserItemResponse) => {
-    const roleCode = (user.role?.code || "").trim().toUpperCase();
-    if (roleCode) return roleCode === "LEARNER";
-    const roleName = (user.role?.name || "").trim().toLowerCase();
-    return roleName === "learner" || roleName.includes("học viên");
-  }, []);
-
-  // 3. New Learners Metrics (chỉ tính tài khoản có vai trò Learner)
-  const learnerUsers = useMemo(
-    () => users.filter(isLearnerUser),
-    [users, isLearnerUser]
-  );
-
-  const newLearners = useMemo(
-    () => learnerUsers.filter((u) => isInWindow(u.createdAt, periodWindow.start, periodWindow.end)).length,
-    [learnerUsers, isInWindow, periodWindow]
-  );
-
-  const monthlyFinanceRows = useMemo(
-    () =>
-      [...(summary?.monthlyBreakdown || [])].sort(
-        (a, b) => a.month - b.month
-      ),
-    [summary]
-  );
-
-  // 4. Performance Monthly Bar Chart (same monthly finance source)
+  // Performance trend uses the same server-side aggregate as the Admin KPIs.
   const monthlyChartData: PerformanceBarData[] = useMemo(() => {
-    return monthlyFinanceRows.map((row, index) => {
+    const activeMonths = (adminDashboard?.monthlyRevenueSeries || [])
+      .filter((row) => row.revenueVnd !== 0 || row.successfulTransactions > 0)
+      .sort((a, b) => a.periodKey.localeCompare(b.periodKey));
+
+    return activeMonths.map((row, index) => {
       const revenueText = new Intl.NumberFormat("vi-VN", {
         style: "currency",
         currency: "VND",
         maximumFractionDigits: 0,
-      }).format(row.revenue || 0);
+      }).format(row.revenueVnd || 0);
 
       return {
-        month: `T${row.month}`,
+        month: row.label || `T${row.month}`,
         totalCapacity: Math.max(
-          row.completedPayments * 100,
-          (row.revenue || 0) / 1000,
+          row.successfulTransactions * 100,
+          (row.revenueVnd || 0) / 1000,
           1000
         ),
-        salesVolume: row.completedPayments,
+        salesVolume: row.successfulTransactions,
         revenueText,
-        revenueValue: Math.max((row.revenue || 0) / 1000, 100),
-        revenueVnd: row.revenue || 0,
-        isHighlight: index === monthlyFinanceRows.length - 1,
+        revenueValue: Math.max((row.revenueVnd || 0) / 1000, 100),
+        revenueVnd: row.revenueVnd || 0,
+        isHighlight: index === activeMonths.length - 1,
       };
     });
-  }, [monthlyFinanceRows]);
+  }, [adminDashboard]);
 
   // Export summary report CSV
   const handleExportCsv = () => {
@@ -309,10 +218,10 @@ function AdminDashboardContent() {
     const row = [
       `"${new Date().toLocaleString("vi-VN")}"`,
       `"${totalRevenue}"`,
-      `"${thisMonthRevenue}"`,
-      `"${lastMonthRevenue}"`,
-      `"${summary?.completedPayments ?? 0}"`,
-      `"${newLearners}"`,
+      `"${adminDashboard?.periodRevenueVnd ?? 0}"`,
+      `"${adminDashboard?.previousPeriodRevenueVnd ?? 0}"`,
+      `"${adminDashboard?.totalSuccessfulTransactions ?? 0}"`,
+      `"${adminDashboard?.periodNewLearners ?? 0}"`,
     ];
     const csvContent =
       "data:text/csv;charset=utf-8,\uFEFF" +
@@ -339,6 +248,7 @@ function AdminDashboardContent() {
         rightSlot={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <AnalyticsHeaderActions
+              period={selectedPeriod}
               onRefresh={() => fetchDashboardData(true)}
               onExport={handleExportCsv}
               onFilterChange={setSelectedPeriod}
@@ -381,7 +291,7 @@ function AdminDashboardContent() {
           {/* Middle Section: Performance Bar Chart */}
           <PerformanceOverviewChart
             monthlyData={monthlyChartData}
-            isLoading={isLoadingSummary}
+            isLoading={isLoading}
             revenueOnly
           />
 

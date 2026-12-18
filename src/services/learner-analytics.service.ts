@@ -121,13 +121,23 @@ export const learnerAnalyticsService = {
   async getQuizDiagnostics(params?: {
     days?: number;
     questionTypeCode?: string;
+    timeZone?: string;
+    limit?: number;
   }): Promise<QuestionTypeDetailResponse> {
+    const timeZone =
+      params?.timeZone ||
+      (typeof Intl !== "undefined"
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : "") ||
+      "Asia/Ho_Chi_Minh";
     const res = await axiosClient.get<QuestionTypeDetailResponse>(
       "/api/analytics/learner/quiz-diagnostics",
       {
         params: {
           ...(params?.days ? { days: params.days } : {}),
           ...(params?.questionTypeCode ? { questionTypeCode: params.questionTypeCode } : {}),
+          timeZone,
+          ...(params?.limit ? { limit: params.limit } : {}),
         },
       }
     );

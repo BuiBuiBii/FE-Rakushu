@@ -79,7 +79,7 @@ export const QuestionBankKpiCards: React.FC<QuestionBankKpiCardsProps> = ({
       <KpiCard
         title="Tổng số câu hỏi"
         value={stats?.totalQuestions?.toLocaleString("vi-VN") ?? "—"}
-        subtitle={stats ? `${stats.publishedCount ?? "—"} đã xuất bản · ${stats.draftCount ?? "—"} bản nháp` : "Đang tải…"}
+        subtitle={stats ? `${stats.inactiveCount ?? "—"} không hoạt động · ${stats.mediaCount ?? "—"} có media` : "Đang tải…"}
         icon={HelpCircle}
         accent={activeTab === "explorer"}
         onClick={onSelectTab ? () => onSelectTab("explorer") : undefined}

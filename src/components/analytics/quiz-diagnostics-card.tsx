@@ -455,7 +455,7 @@ export function QuizDiagnosticsCard({
                 </div>
               </div>
               <span className="text-[9.5px] text-slate-400 dark:text-slate-500 block mt-0.5 truncate">
-                Phản xạ {bestSkill?.avgTimeSpentSeconds > 0 ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"} · Chuẩn {bestSkill.expectedDurationSeconds}s
+                Phản xạ {bestSkill?.avgTimeSpentSeconds > 0 ? `${bestSkill.avgTimeSpentSeconds.toFixed(1)}s` : "—"} · Chuẩn {bestSkill?.expectedDurationSeconds ?? "—"}s
               </span>
             </div>
           </div>

@@ -214,6 +214,7 @@ export function LearnerDashboardClient() {
 
           {/* Row 4: Tiến độ Shadowing (Toàn chiều rộng) */}
           <ShadowingProgressCard
+            key={data.generatedAt}
             periodDays={periodDays}
             shadowing={data.shadowingProgress}
             assessmentCompletionRate={data.assessmentCompletionRate}

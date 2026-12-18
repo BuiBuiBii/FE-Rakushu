@@ -77,14 +77,14 @@ export function ReportAnalyticsSection({
       date: point.label,
       fullDate: point.date,
       newCount: point.createdCount,
-      resolvedCount: point.resolvedCount,
+      closedCount: point.closedCount,
     }));
   }, [analytics.dailyTrend]);
 
   const maxVal = useMemo(() => {
     if (dailyTrendData.length === 0) return 5;
     const maxNumber = Math.max(
-      ...dailyTrendData.map((d) => Math.max(d.newCount, d.resolvedCount)),
+      ...dailyTrendData.map((d) => Math.max(d.newCount, d.closedCount)),
       3
     );
     return maxNumber < 5 ? 5 : maxNumber + 2;
@@ -193,7 +193,11 @@ export function ReportAnalyticsSection({
                   </span>
                   <span className="inline-flex items-center gap-1 text-[#5B8267] dark:text-[#b5dec0] font-medium">
                     <span className="w-2 h-2 rounded-full bg-[#6b9678]" />
-                    <span>Đã đóng ({analytics.periodResolvedCount})</span>
+                    <span>
+                      Đã đóng (
+                      {analytics.periodClosedCount}
+                      )
+                    </span>
                   </span>
                 </div>
               </div>
@@ -249,7 +253,7 @@ export function ReportAnalyticsSection({
                         content={({ active, payload, label }) => {
                           if (active && payload && payload.length) {
                             const newCount = payload.find((p) => p.dataKey === "newCount")?.value ?? 0;
-                            const resolvedCount = payload.find((p) => p.dataKey === "resolvedCount")?.value ?? 0;
+                            const closedCount = payload.find((p) => p.dataKey === "closedCount")?.value ?? 0;
                             return (
                               <div className="rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 p-2.5 shadow-lg text-xs space-y-1 z-50">
                                 <p className="font-bold text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800 pb-1">
@@ -267,7 +271,7 @@ export function ReportAnalyticsSection({
                                     <span className="w-2 h-2 rounded-full bg-[#6b9678]" />
                                     <span>Đã đóng</span>
                                   </span>
-                                  <span className="font-mono font-bold">{resolvedCount}</span>
+                                  <span className="font-mono font-bold">{closedCount}</span>
                                 </div>
                               </div>
                             );
@@ -290,7 +294,7 @@ export function ReportAnalyticsSection({
 
                       <Area
                         type="monotone"
-                        dataKey="resolvedCount"
+                        dataKey="closedCount"
                         name="Đã đóng"
                         stroke="#6b9678"
                         strokeWidth={2}

@@ -1,5 +1,8 @@
 import { axiosClient } from "./axios-client";
-import { AdminDashboardDto } from "@/types/admin-dashboard";
+import {
+  AdminDashboardAnalyticsDto,
+  AdminDashboardPeriod,
+} from "@/types/admin-dashboard";
 import {
   getTranscriptionStats,
   parseCategoryCount,
@@ -116,19 +119,28 @@ export const adminAnalyticsApi = {
    * Lấy toàn bộ số liệu tổng hợp vĩ mô 4 khối cho Admin Dashboard.
    * Backend và DB tính toán sẵn 100%.
    */
-  getAdminDashboard: async (): Promise<AdminDashboardDto> => {
+  getAdminDashboard: async (params: {
+    period?: AdminDashboardPeriod;
+    timeZone?: string;
+  } = {}): Promise<AdminDashboardAnalyticsDto> => {
     try {
-      const response = await axiosClient.get<AdminDashboardDto | { data: AdminDashboardDto }>(
-        "/api/analytics/admin/dashboard"
-      );
+      const timeZone =
+        params.timeZone ||
+        (typeof Intl !== "undefined"
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone
+          : "") ||
+        "Asia/Ho_Chi_Minh";
+      const response = await axiosClient.get<
+        AdminDashboardAnalyticsDto | { data: AdminDashboardAnalyticsDto }
+      >("/api/analytics/admin/dashboard", {
+        params: {
+          period: params.period || "month",
+          timeZone,
+        },
+      });
       const data = response.data;
-      if (data && "revenue" in data && "users" in data) {
-        return data as AdminDashboardDto;
-      }
-      if (data && "data" in data && data.data && "revenue" in data.data) {
-        return data.data as AdminDashboardDto;
-      }
-      throw new Error("API Admin Dashboard trả về dữ liệu không hợp lệ.");
+      if ("data" in data) return data.data;
+      return data;
     } catch (err: any) {
       console.warn("Backend /api/analytics/admin/dashboard failed:", err?.message);
       throw err;
