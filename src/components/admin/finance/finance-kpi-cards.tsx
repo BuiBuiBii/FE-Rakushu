@@ -21,15 +21,15 @@ function CircleKpiTile({
   isLoading,
 }: CircleKpiTileProps) {
   return (
-    <div className="min-w-0 p-3 sm:p-4 flex flex-col items-start justify-between gap-1.5">
-      <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+    <div>
+      <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold block">
         {title}
       </span>
 
       {isLoading ? (
         <div className="h-7 w-24 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
       ) : (
-        <p className="text-base sm:text-lg font-black text-slate-950 dark:text-white tracking-tight tabular-nums whitespace-nowrap">
+        <p className="text-sm font-bold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
           {ringValue}
         </p>
       )}
@@ -43,10 +43,10 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
   const netProfit = summary?.netProfit ?? 0;
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/80 dark:bg-[#111924] shadow-sm grid grid-cols-1 sm:grid-cols-3">
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/60">
       {/* 1. Tổng doanh thu */}
-      <div className="min-w-0 p-3 sm:p-4 flex flex-col justify-between gap-2">
-        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+      <div>
+        <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold block">
           Tổng doanh thu
         </span>
 
@@ -54,7 +54,7 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
           {isLoading ? (
             <div className="h-6 w-32 bg-slate-200 dark:bg-slate-800 rounded-lg animate-pulse" />
           ) : (
-            <p className="text-base sm:text-lg font-black text-slate-950 dark:text-white tracking-tight tabular-nums leading-tight">
+            <p className="text-sm font-black text-slate-900 dark:text-white tabular-nums">
               {formatVnd(totalRevenue)}
             </p>
           )}
@@ -63,8 +63,8 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
       </div>
 
       {/* 2. Tổng chi phí */}
-      <div className="min-w-0 p-3 sm:p-4 flex flex-col justify-between gap-2">
-        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+      <div>
+        <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold block">
           Tổng chi phí
         </span>
 
@@ -72,7 +72,7 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
           {isLoading ? (
             <div className="h-6 w-32 bg-slate-200 dark:bg-slate-800 rounded-lg animate-pulse" />
           ) : (
-            <p className="text-base sm:text-lg font-black text-slate-950 dark:text-white tracking-tight tabular-nums leading-tight">
+            <p className="text-sm font-black text-[#5B8267] dark:text-[#b5dec0] tabular-nums">
               {formatVnd(totalExpenses)}
             </p>
           )}
