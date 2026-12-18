@@ -476,12 +476,22 @@ export default function ShadowingLobbyPage() {
     }
   };
 
+  const isExpiredSession = (session: ShadowingSessionDto) =>
+    String(session.status || "").toLowerCase().trim() === "expired";
+
+  // Ẩn các phiên đã hết hạn (Expired) khỏi danh sách Phòng công khai
+  const visiblePublicSessions = useMemo(
+    () => publicSessions.filter((session) => !isExpiredSession(session)),
+    [publicSessions]
+  );
+
   // Filter "Phòng của tôi": chỉ giữ phòng do chính người dùng làm chủ phòng (hoặc phòng riêng tư được mời)
   // Phòng công khai của người dùng khác đã tham gia sẽ hiển thị ở mục "Phòng công khai"
   const displayedMySessions = useMemo(() => {
-    if (!currentUserId) return mySessions;
+    const nonExpired = mySessions.filter((session) => !isExpiredSession(session));
+    if (!currentUserId) return nonExpired;
     const myIdLower = currentUserId.toLowerCase();
-    return mySessions.filter((session) => {
+    return nonExpired.filter((session) => {
       const isHost =
         !!session.host?.id && session.host.id.toLowerCase() === myIdLower;
       const isPrivate =
@@ -505,7 +515,7 @@ export default function ShadowingLobbyPage() {
       <LobbyHeader
         activeFilter={activeFilter}
         onFilterChange={handleFilterChange}
-        publicCount={publicSessions.length}
+        publicCount={visiblePublicSessions.length}
         myCount={displayedMySessions.length}
         activeMemberSession={activeMemberSession}
         invitations={invitations}
@@ -537,7 +547,7 @@ export default function ShadowingLobbyPage() {
       {/* 2. Full-Width Session Directory (Mặc định: Phòng công khai) */}
       <SessionsDirectory
         mode={activeFilter}
-        sessions={activeFilter === "public" ? publicSessions : displayedMySessions}
+        sessions={activeFilter === "public" ? visiblePublicSessions : displayedMySessions}
         isLoading={activeFilter === "public" ? isLoadingPublic : isLoadingMine}
         currentUserId={currentUserId}
         activeMemberSession={activeMemberSession}
