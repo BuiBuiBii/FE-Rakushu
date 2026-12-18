@@ -526,22 +526,50 @@ export function RoomTimelineLines({
                   {isMemberMine(focusedMember) &&
                     focusedEntry?.attemptId &&
                     focusedAssessments.length > 0 &&
-                    !focusedAssessments.some((a) => a.type === "CuratorReevaluation") &&
-                    (reevalRequestedAttemptIds[focusedEntry.attemptId] ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-                        <Flag className="w-3 h-3" />
-                        <span>Đã gửi yêu cầu chấm lại</span>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setIsReevalModalOpen(true)}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#E8A33D]/14 hover:bg-[#E8A33D]/25 text-amber-800 dark:text-amber-300 border border-[#E8A33D]/35 transition-colors cursor-pointer"
-                      >
-                        <Flag className="w-3 h-3" />
-                        <span>Yêu cầu chấm lại</span>
-                      </button>
-                    ))}
+                    (() => {
+                      const hasCuratorReeval = focusedAssessments.some(
+                        (a) => a.type === "CuratorReevaluation"
+                      );
+                      const isOver24h =
+                        focusedLatestAsm?.createdAt != null &&
+                        Date.now() -
+                          new Date(focusedLatestAsm.createdAt).getTime() >
+                          24 * 60 * 60 * 1000;
+                      const isDisabled = hasCuratorReeval || isOver24h;
+                      const disabledTitle = hasCuratorReeval
+                        ? "Lượt này đã được chuyên viên chấm lại"
+                        : isOver24h
+                          ? "Đã quá 24 giờ kể từ lúc chấm, không thể yêu cầu chấm lại"
+                          : "Yêu cầu chuyên viên chấm lại";
+
+                      if (reevalRequestedAttemptIds[focusedEntry.attemptId]) {
+                        return (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                            <Flag className="w-3 h-3" />
+                            <span>Đã gửi yêu cầu chấm lại</span>
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <button
+                          type="button"
+                          disabled={isDisabled}
+                          title={disabledTitle}
+                          onClick={() => {
+                            if (!isDisabled) setIsReevalModalOpen(true);
+                          }}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border transition-colors ${
+                            isDisabled
+                              ? "bg-slate-100 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-70"
+                              : "bg-[#E8A33D]/14 hover:bg-[#E8A33D]/25 text-amber-800 dark:text-amber-300 border-[#E8A33D]/35 cursor-pointer"
+                          }`}
+                        >
+                          <Flag className="w-3 h-3" />
+                          <span>Yêu cầu chấm lại</span>
+                        </button>
+                      );
+                    })()}
                 </div>
 
                 {focusedEntry?.loading && (
