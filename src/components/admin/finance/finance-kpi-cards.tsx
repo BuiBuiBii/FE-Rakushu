@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { CircleDollarSign, TrendingDown } from "lucide-react";
 import { FinanceSummaryDto } from "@/types/finance-analytics";
 import { formatVnd } from "./finance-constants";
 import { cn } from "@/lib/utils";
@@ -84,58 +83,48 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
   const isProfitPositive = netProfit >= 0;
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/80 dark:bg-[#111924] shadow-sm grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/90 dark:divide-slate-700/80">
+    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/80 dark:bg-[#111924] shadow-sm grid grid-cols-1 sm:grid-cols-3">
       {/* 1. Tổng doanh thu */}
       <div className="min-w-0 p-3 sm:p-4 flex flex-col justify-between gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#395342] dark:text-[#b5dec0]">
-            Tổng doanh thu
-          </span>
-          <div className="w-7 h-7 rounded-lg bg-[#5B8267] text-white flex items-center justify-center shadow-xs shrink-0">
-            <CircleDollarSign className="w-4 h-4" />
-          </div>
-        </div>
+        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+          Tổng doanh thu
+        </span>
 
         <div>
           {isLoading ? (
-            <div className="h-9 w-36 bg-slate-200 dark:bg-slate-800 rounded-xl animate-pulse" />
+            <div className="h-6 w-32 bg-slate-200 dark:bg-slate-800 rounded-lg animate-pulse" />
           ) : (
-            <p className="text-xl sm:text-2xl font-black text-slate-950 dark:text-white tracking-tight tabular-nums leading-tight">
+            <p className="text-base sm:text-lg font-black text-slate-950 dark:text-white tracking-tight tabular-nums leading-tight">
               {formatVnd(totalRevenue)}
             </p>
           )}
         </div>
 
-        <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+        <p className="text-[10px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400">
           {completedPayments.toLocaleString("vi-VN")} giao dịch hoàn tất
         </p>
       </div>
 
       {/* 2. Tổng chi phí */}
       <div className="min-w-0 p-3 sm:p-4 flex flex-col justify-between gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-            Tổng chi phí
-          </span>
-          <div className="w-7 h-7 rounded-lg bg-amber-500/15 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center justify-center shrink-0">
-            <TrendingDown className="w-4 h-4" />
-          </div>
-        </div>
+        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+          Tổng chi phí
+        </span>
 
         <div>
           {isLoading ? (
-            <div className="h-9 w-32 bg-slate-200 dark:bg-slate-800 rounded-xl animate-pulse" />
+            <div className="h-6 w-32 bg-slate-200 dark:bg-slate-800 rounded-lg animate-pulse" />
           ) : (
-            <p className="text-xl sm:text-2xl font-black text-amber-700 dark:text-amber-300 tracking-tight tabular-nums leading-tight">
+            <p className="text-base sm:text-lg font-black text-amber-700 dark:text-amber-300 tracking-tight tabular-nums leading-tight">
               {formatVnd(totalExpenses)}
             </p>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+        <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400">
           <span>Chiếm {expenseRatio.toFixed(1)}% doanh thu</span>
           {usdRate > 0 && (
-            <span className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
+            <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
               1$ = {new Intl.NumberFormat("vi-VN").format(usdRate)} ₫
             </span>
           )}
