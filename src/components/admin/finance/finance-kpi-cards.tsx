@@ -86,7 +86,7 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
   const isProfitPositive = netProfit >= 0;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
       {/* 1. Tổng doanh thu (Nổi bật số liệu, không circle graph) */}
       <div className="rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-[#5B8267]/16 via-white to-white dark:from-[#5B8267]/28 dark:via-[#121c27] dark:to-[#101822] border border-[#5B8267]/50 dark:border-[#7da78c]/65 shadow-sm flex flex-col justify-between gap-2">
         <div className="flex items-center justify-between gap-2">
@@ -166,21 +166,6 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
         isLoading={isLoading}
       />
 
-      {/* 4. Biên lợi nhuận (Circle graph) */}
-      <CircleKpiTile
-        title="Biên độ lợi nhuận"
-        ringValue={`${profitMargin.toFixed(1)}%`}
-        subValue={isProfitPositive ? "Lãi ròng ổn định" : "Biên lợi nhuận âm"}
-        footnote={isProfitPositive ? "Tỷ suất sinh lời" : "Cần tối ưu chi phí"}
-        progress={Math.min(100, Math.max(0, Math.abs(profitMargin)))}
-        ringColor={profitMargin >= 0 ? "#2E90D9" : "#f43f5e"}
-        valueColorClass={
-          profitMargin >= 0
-            ? "text-sky-700 dark:text-sky-300"
-            : "text-rose-600 dark:text-rose-400"
-        }
-        isLoading={isLoading}
-      />
     </div>
   );
 }
