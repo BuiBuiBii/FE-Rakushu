@@ -209,7 +209,7 @@ export const SrsRetentionChart: React.FC<SrsRetentionChartProps> = ({
       <svg
         viewBox={`0 0 ${svgWidth} ${svgHeight}`}
         className="w-full h-full overflow-visible"
-        preserveAspectRatio="none"
+        preserveAspectRatio="xMidYMid meet"
         onMouseLeave={() => setActiveIndex(null)}
       >
         <defs>

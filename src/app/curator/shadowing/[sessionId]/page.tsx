@@ -817,13 +817,19 @@ export default function CuratorShadowingDetailPage() {
     return assessmentsList[assessmentsList.length - 1];
   }, [assessmentsList]);
 
+  const hasActiveReevaluationReport = Boolean(
+    (attemptView as AttemptWithAssessmentsDto | null)
+      ?.hasActiveReevaluationReport
+  );
+
   const canReevaluate = useMemo(() => {
     return (
       assessmentsList.length > 0 &&
       assessmentsList.length < 2 &&
-      !assessmentsList.some((a) => a.type === "CuratorReevaluation")
+      !assessmentsList.some((a) => a.type === "CuratorReevaluation") &&
+      hasActiveReevaluationReport
     );
-  }, [assessmentsList]);
+  }, [assessmentsList, hasActiveReevaluationReport]);
 
   const startReevaluation = useCallback(() => {
     if (!latestAssessment) return;
@@ -1540,11 +1546,21 @@ export default function CuratorShadowingDetailPage() {
                                     <span>Đánh giá lại (Curator)</span>
                                   </button>
                                 )
+                              ) : assessmentsList.length >= 2 ? (
+                                <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
+                                  Đã đạt tối đa 2 lần đánh giá
+                                </span>
                               ) : (
-                                assessmentsList.length >= 2 && (
-                                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
-                                    Đã đạt tối đa 2 lần đánh giá
-                                  </span>
+                                assessmentsList.length > 0 && (
+                                  <button
+                                    type="button"
+                                    disabled
+                                    title="Chưa có báo cáo yêu cầu chấm lại từ người học"
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800/70 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-70"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    <span>Đánh giá lại (Curator)</span>
+                                  </button>
                                 )
                               )}
                             </div>

@@ -43,6 +43,8 @@ interface LearnerCharacterSpeaker {
 interface ContextualPanelProps {
   videoId?: string;
   isCurated?: boolean;
+  isReportDisabled?: boolean;
+  reportDisabledReason?: string;
   subtitles: SubtitleItem[];
   activeSubtitleId: string;
   currentTime?: number;
@@ -68,6 +70,8 @@ interface ContextualPanelProps {
 export function ContextualPanel({
   videoId,
   isCurated,
+  isReportDisabled = false,
+  reportDisabledReason,
   subtitles,
   activeSubtitleId,
   currentTime,
@@ -1333,8 +1337,10 @@ export function ContextualPanel({
                           {/* Nút Báo cáo câu thoại / phụ đề này */}
                           <button
                             type="button"
+                            disabled={isReportDisabled}
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (isReportDisabled) return;
                               const timeSec = sub.timeInSeconds ?? 0;
                               const hrs = Math.floor(timeSec / 3600);
                               const mins = Math.floor((timeSec % 3600) / 60);
@@ -1348,10 +1354,24 @@ export function ContextualPanel({
                                 speaker: sub.speaker,
                               });
                             }}
-                            className="p-1 rounded text-[10px] transition-all cursor-pointer text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900"
-                            title="Báo cáo sai sót về câu thoại / phụ đề này"
+                            className={`p-1 rounded text-[10px] transition-all border border-transparent ${
+                              isReportDisabled
+                                ? "text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-60"
+                                : "cursor-pointer text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:border-rose-200 dark:hover:border-rose-900"
+                            }`}
+                            title={
+                              isReportDisabled
+                                ? reportDisabledReason || "Đã hết thời hạn báo cáo"
+                                : "Báo cáo sai sót về câu thoại / phụ đề này"
+                            }
                           >
-                            <Flag className="w-3 h-3 text-rose-500" />
+                            <Flag
+                              className={`w-3 h-3 ${
+                                isReportDisabled
+                                  ? "text-slate-300 dark:text-slate-600"
+                                  : "text-rose-500"
+                              }`}
+                            />
                           </button>
                         </div>
                       </div>

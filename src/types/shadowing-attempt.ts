@@ -78,6 +78,7 @@ export interface AttemptWithAssessmentsDto {
   details?: AttemptDetailDtoPaginatedList | null;
   missingLines?: MissingRoleLineDto[] | null;
   assessments?: AssessmentWithDetailsDto[] | null;
+  hasActiveReevaluationReport?: boolean;
 }
 
 export interface GetShadowingAttemptParams {
