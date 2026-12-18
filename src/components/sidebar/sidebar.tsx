@@ -16,10 +16,13 @@ import {
   isUsableAvatarUrl,
   resolveAvatarSrc,
 } from "@/lib/avatar";
+import { LogoutConfirmDialog } from "@/components/auth/logout-confirm-dialog";
 
 export function Sidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const [isPinned, setIsPinned] = useState<boolean>(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [userProfile, setUserProfile] = useState<{
     name: string;
     level: string;
@@ -117,6 +120,16 @@ export function Sidebar() {
   const isExpanded = isPinned || isHovered;
   const isCollapsed = !isExpanded;
 
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await authApi.logout();
+    } catch {}
+    clearAuthTokens();
+    clearStoredUserRole();
+    window.location.href = "/login";
+  };
+
   return (
     <div className="relative shrink-0 select-none">
       {/* 1. Fixed Spacer giữ chiều rộng cố định vĩnh viễn (80px) trong luồng document
@@ -164,14 +177,7 @@ export function Sidebar() {
           {/* Learner logout */}
           <button
             type="button"
-            onClick={async () => {
-              try {
-                await authApi.logout();
-              } catch {}
-              clearAuthTokens();
-              clearStoredUserRole();
-              window.location.href = "/login";
-            }}
+            onClick={() => setShowLogoutConfirm(true)}
             className="flex items-center h-10 w-full rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-colors overflow-hidden cursor-pointer"
             title={isCollapsed ? "Đăng xuất" : undefined}
           >
@@ -233,6 +239,12 @@ export function Sidebar() {
           </Link>
         </div>
       </aside>
+      <LogoutConfirmDialog
+        open={showLogoutConfirm}
+        isLoggingOut={isLoggingOut}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }
