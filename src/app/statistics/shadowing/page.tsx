@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 
 export default function ShadowingAnalyticsPage() {
   return (
-    <Suspense fallback={<p>Đang tải thống kê Shadowing…</p>}>
+    <Suspense fallback={<p>Đang tải thống kê luyện nói…</p>}>
       <ShadowingAnalyticsContent />
     </Suspense>
   );
@@ -63,12 +63,12 @@ function ShadowingAnalyticsContent() {
         if (seq !== requestSeqRef.current) return;
         setData(response);
         if (showToast) {
-          toast.success("Đã làm mới dữ liệu thống kê Shadowing.");
+      toast.success("Đã làm mới dữ liệu thống kê luyện nói.");
         }
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
         console.error("Failed to load shadowing analytics:", err);
-        setError("Không thể tải dữ liệu thống kê Shadowing. Vui lòng thử lại sau.");
+      setError("Không thể tải dữ liệu thống kê luyện nói. Vui lòng thử lại sau.");
       } finally {
         if (seq === requestSeqRef.current) {
           setIsLoading(false);
@@ -138,7 +138,7 @@ function ShadowingAnalyticsContent() {
           <div className="w-12 h-12 rounded-full bg-rose-500/15 text-rose-500 dark:text-rose-400 flex items-center justify-center mx-auto border border-rose-500/30">
             <AlertCircle className="w-6 h-6" />
           </div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Không thể tải dữ liệu Shadowing</h2>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Không thể tải dữ liệu luyện nói</h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{error}</p>
           <div className="pt-2 flex items-center justify-center gap-3">
             <Link
@@ -219,7 +219,7 @@ function ShadowingAnalyticsContent() {
 
           <div className="space-y-1.5 max-w-md">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-              Chưa có dữ liệu bài tập Shadowing
+              Chưa có dữ liệu bài tập luyện nói
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
               Chưa có lượt luyện nói trong khoảng thời gian đã chọn. Hãy chọn kỳ khác hoặc bắt đầu luyện tập.
@@ -232,7 +232,7 @@ function ShadowingAnalyticsContent() {
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs bg-[#5B8267] hover:bg-[#4d6f57] text-white shadow-md transition-all hover:scale-[1.02] cursor-pointer min-h-[44px]"
             >
               <Mic className="w-4 h-4" />
-              <span>Khám phá các bài Shadowing ngay</span>
+              <span>Khám phá các bài luyện nói ngay</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>

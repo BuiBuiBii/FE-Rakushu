@@ -40,12 +40,12 @@ function QuizStatisticsContent() {
         if (seq !== requestSeqRef.current) return;
         setData(res);
         if (showToast) {
-          toast.success("Đã làm mới dữ liệu phân tích Quiz.");
+          toast.success("Đã làm mới dữ liệu phân tích bài kiểm tra.");
         }
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
         console.error("Failed to fetch quiz diagnostics:", err);
-        setError("Không thể tải dữ liệu phân tích Quiz. Vui lòng thử lại.");
+        setError("Không thể tải dữ liệu phân tích bài kiểm tra. Vui lòng thử lại.");
       } finally {
         if (seq === requestSeqRef.current) {
           setIsLoading(false);
@@ -76,7 +76,7 @@ function QuizStatisticsContent() {
             </Link>
             <span className="text-slate-300 dark:text-slate-700">/</span>
             <span className="font-bold text-slate-900 dark:text-white">
-              Phân tích các dạng câu hỏi Quiz SRS
+              Phân tích các dạng câu hỏi ôn tập
             </span>
           </div>
         </nav>
@@ -126,14 +126,14 @@ function QuizStatisticsContent() {
           <div className="rounded-2xl bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 p-12 flex flex-col items-center justify-center gap-3 min-h-[360px]">
             <Loader2 className="w-7 h-7 animate-spin text-[#5B8267]" />
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Đang tải dữ liệu phân tích Quiz...
+              Đang tải dữ liệu phân tích bài kiểm tra...
             </p>
           </div>
         ) : error && !data ? (
           <div className="rounded-2xl bg-white dark:bg-[#111923] border border-rose-200/80 dark:border-rose-900/60 p-10 flex flex-col items-center justify-center text-center gap-3 min-h-[320px]">
             <AlertCircle className="w-7 h-7 text-rose-500" />
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Không thể tải dữ liệu phân tích Quiz
+              Không thể tải dữ liệu phân tích bài kiểm tra
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md">
               {error}

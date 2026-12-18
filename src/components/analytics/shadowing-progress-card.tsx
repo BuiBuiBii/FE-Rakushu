@@ -50,7 +50,7 @@ const shadowingChartConfig: ChartConfig = {
     color: "#2E90D9",
   },
   pitchSimilarityScore: {
-    label: "Ngữ điệu Pitch",
+    label: "Ngữ điệu cao độ",
     color: "#E8A33D",
   },
 };
@@ -122,12 +122,12 @@ function ShadowingTooltip({
             {isCurator ? (
               <>
                 <UserCheck className="w-3 h-3" />
-                Curator chấm lại
+                Biên tập viên đánh giá lại
               </>
             ) : (
               <>
                 <Sparkles className="w-3 h-3" />
-                Automated
+                Chấm tự động
               </>
             )}
           </span>
@@ -156,7 +156,7 @@ function ShadowingTooltip({
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
             <span className="w-2 h-2 rounded-full bg-[#E8A33D]" />
-            Ngữ điệu Pitch
+            Ngữ điệu cao độ
           </span>
           <span className="font-bold text-[#2D3436] dark:text-white">
             {row.pitchSimilarityScore.toFixed(1)}
@@ -240,10 +240,10 @@ export function ShadowingProgressCard({
           <div>
             <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100 flex items-center gap-2">
               <Mic className="w-5 h-5 text-[#5B8267]" />
-              <span>Tiến độ Shadowing & Luyện phát âm</span>
+              <span>Tiến độ luyện nói & Phát âm</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Theo dõi điểm phát âm tổng thể, độ chính xác và tương đồng ngữ điệu Pitch
+              Theo dõi điểm phát âm tổng thể, độ chính xác và tương đồng ngữ điệu cao độ
             </p>
           </div>
         </div>
@@ -253,7 +253,7 @@ export function ShadowingProgressCard({
             <Mic className="w-5 h-5 text-[#5B8267] dark:text-[#a3c4ad]" />
           </div>
           <h3 className="text-sm font-bold text-[#2D3436] dark:text-slate-100">
-            Chưa có lượt Shadowing được chấm trong {periodDays} ngày qua
+            Chưa có lượt luyện nói được chấm trong {periodDays} ngày qua
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm leading-relaxed">
             {shadowing.totalAttempts > 0
@@ -264,7 +264,7 @@ export function ShadowingProgressCard({
             href={shadowing.totalAttempts > 0 ? detailsHref : "/shadowing"}
             className="mt-5 inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-colors cursor-pointer"
           >
-            <span>{shadowing.totalAttempts > 0 ? "Chi tiết Shadowing" : "Khám phá phiên Shadowing"}</span>
+            <span>{shadowing.totalAttempts > 0 ? "Chi tiết luyện nói" : "Khám phá phiên luyện nói"}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -283,10 +283,10 @@ export function ShadowingProgressCard({
             <div>
               <h2 className="text-base font-bold text-[#2D3436] dark:text-slate-100 flex items-center gap-2">
                 <Mic className="w-5 h-5 text-[#5B8267]" />
-                <span>Tiến độ Shadowing & Luyện phát âm</span>
+                <span>Tiến độ luyện nói & Phát âm</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Theo dõi xu hướng 3 trục: Tổng điểm, Độ chính xác & Ngữ điệu Pitch
+                Theo dõi xu hướng 3 trục: Tổng điểm, Độ chính xác & Ngữ điệu cao độ
               </p>
             </div>
           </div>
@@ -361,7 +361,7 @@ export function ShadowingProgressCard({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-[#E8A33D]" />
-              Ngữ điệu Pitch{" "}
+              Ngữ điệu cao độ{" "}
               <strong className="tabular-nums text-[#2D3436] dark:text-white">
                 ({shadowing.averagePitchSimilarityScore?.toFixed(1) ?? "—"})
               </strong>
@@ -490,11 +490,11 @@ export function ShadowingProgressCard({
                 activeDot={{ r: 5.5 }}
               />
 
-              {/* 3. Đường Ngữ điệu Pitch (Warm Amber) */}
+              {/* 3. Đường ngữ điệu cao độ (Warm Amber) */}
               <Line
                 type="monotone"
                 dataKey="pitchSimilarityScore"
-                name="Ngữ điệu Pitch"
+                name="Ngữ điệu cao độ"
                 stroke="#E8A33D"
                 strokeWidth={2.5}
                 dot={(props) => {
@@ -595,12 +595,12 @@ export function ShadowingProgressCard({
                 </div>
               </div>
 
-              {/* Thẻ 2: Ngữ điệu Pitch & Độ chính xác */}
+              {/* Thẻ 2: Ngữ điệu cao độ & Độ chính xác */}
               <div className="p-2 sm:p-2.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex flex-col justify-between gap-1.5 min-h-[58px]">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                     <Waves className="w-3.5 h-3.5 text-[#2E90D9] dark:text-sky-400 shrink-0" />
-                    <span>Độ khớp cao độ Pitch</span>
+                    <span>Độ khớp cao độ</span>
                   </span>
                   <span
                     className={cn(
@@ -628,7 +628,7 @@ export function ShadowingProgressCard({
                       : `Lệch ${pitchDelta.toFixed(1)}`}
                   </span>
                   <span className="text-slate-500 dark:text-slate-400 font-medium truncate">
-                    {activeItem.pitchSimilarityScore >= 80 ? "Ngữ điệu chuẩn" : "Cần luyện Pitch"}
+                    {activeItem.pitchSimilarityScore >= 80 ? "Ngữ điệu chuẩn" : "Cần luyện thêm"}
                   </span>
                 </div>
               </div>
@@ -639,7 +639,7 @@ export function ShadowingProgressCard({
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
                 <span className="flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                  <span>Top câu cần cải thiện trong bài này</span>
+                  <span>Câu cần cải thiện nhiều nhất trong bài này</span>
                 </span>
                 {weakPronunciationWords.length > 3 && (
                   <span className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500">
@@ -710,7 +710,7 @@ export function ShadowingProgressCard({
             href={detailsHref}
             className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#2D3436] dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 transition-all flex items-center justify-center gap-2 group shadow-xs shrink-0 mt-auto cursor-pointer"
           >
-            <span>Xem thống kê chi tiết tiến độ Shadowing & Luyện phát âm</span>
+            <span>Xem thống kê chi tiết tiến độ luyện nói & Phát âm</span>
             <ArrowRight className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#a3c4ad] group-hover:translate-x-0.5 transition-transform" />
           </Link>
         </section>

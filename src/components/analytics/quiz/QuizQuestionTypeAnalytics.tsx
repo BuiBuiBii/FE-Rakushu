@@ -20,6 +20,7 @@ import {
 } from "@/types/quiz-evidence";
 import { QuizEvidenceWordTable } from "./QuizEvidenceWordTable";
 import { cn } from "@/lib/utils";
+import { getQuestionTypeByCode } from "@/types/question-bank";
 
 const QUESTION_TYPE_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   WORD_TO_MEANING: BookOpen,
@@ -30,6 +31,10 @@ const QUESTION_TYPE_ICON_MAP: Record<string, React.ComponentType<{ className?: s
   VIDEO_CLOZE: Video,
   AUDIO_DICTATION: Headphones,
 };
+
+function getVietnameseQuestionTypeName(code: string, fallback?: string | null): string {
+  return getQuestionTypeByCode(code)?.name || fallback || code;
+}
 
 interface QuizQuestionTypeAnalyticsProps {
   typesOverview: QuestionTypeSummary[];
@@ -220,7 +225,7 @@ export function QuizQuestionTypeAnalytics({
                           <Icon className="w-3.5 h-3.5" />
                         </div>
                         <span className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate">
-                          {item.name}
+                          {getVietnameseQuestionTypeName(item.code, item.name)}
                         </span>
                       </div>
                     </td>
@@ -286,7 +291,7 @@ export function QuizQuestionTypeAnalytics({
       <div className="lg:col-span-4 w-full h-full min-h-0 max-h-full flex flex-col overflow-hidden">
         <QuizEvidenceWordTable
           selectedTypeIndex={activeIndex}
-          selectedTypeName={activeType?.name || selectedTypeCode}
+          selectedTypeName={getVietnameseQuestionTypeName(activeType?.code || selectedTypeCode, activeType?.name)}
           selectedTypeCode={activeType?.code || selectedTypeCode}
           words={activeWords}
         />
