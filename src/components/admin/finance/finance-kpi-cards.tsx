@@ -15,7 +15,6 @@ interface CircleKpiTileProps {
   ringValue: string;
   subValue: string;
   footnote: string;
-  valueColorClass?: string;
   showValue?: boolean;
   subValueClassName?: string;
   isLoading: boolean;
@@ -26,21 +25,20 @@ function CircleKpiTile({
   ringValue,
   subValue,
   footnote,
-  valueColorClass,
   showValue = true,
   subValueClassName,
   isLoading,
 }: CircleKpiTileProps) {
   return (
     <div className="min-w-0 p-3 sm:p-4 flex flex-col items-start justify-between gap-1.5">
-      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+      <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
         {title}
       </span>
 
       {showValue && (isLoading ? (
         <div className="h-7 w-24 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
       ) : (
-        <p className={`text-xl sm:text-2xl font-black tracking-tight tabular-nums whitespace-nowrap ${valueColorClass || "text-slate-950 dark:text-white"}`}>
+        <p className="text-base sm:text-lg font-black text-slate-950 dark:text-white tracking-tight tabular-nums whitespace-nowrap">
           {ringValue}
         </p>
       ))}
@@ -70,7 +68,6 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
   const totalRevenue = summary?.totalRevenue ?? 0;
   const totalExpenses = summary?.totalExpenses ?? 0;
   const netProfit = summary?.netProfit ?? 0;
-  const profitMargin = summary?.profitMargin ?? 0;
   const completedPayments = summary?.completedPayments ?? 0;
   const usdRate = summary?.usdToVndRate ?? 0;
 
@@ -115,7 +112,7 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
           {isLoading ? (
             <div className="h-6 w-32 bg-slate-200 dark:bg-slate-800 rounded-lg animate-pulse" />
           ) : (
-            <p className="text-base sm:text-lg font-black text-amber-700 dark:text-amber-300 tracking-tight tabular-nums leading-tight">
+            <p className="text-base sm:text-lg font-black text-slate-950 dark:text-white tracking-tight tabular-nums leading-tight">
               {formatVnd(totalExpenses)}
             </p>
           )}
@@ -138,11 +135,6 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
         subValue=""
         footnote={
           isProfitPositive ? "Hiệu quả dương" : "Chi phí vượt doanh thu"
-        }
-        valueColorClass={
-          isProfitPositive
-            ? "text-[#3d654a] dark:text-[#b5dec0]"
-            : "text-rose-600 dark:text-rose-400"
         }
         isLoading={isLoading}
       />
