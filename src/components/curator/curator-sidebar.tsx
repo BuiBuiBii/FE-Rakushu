@@ -26,6 +26,7 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { authApi, clearAuthTokens, getAccessToken, profileApi } from "@/api";
 import { curatorAnalyticsApi } from "@/api/curator-analytics.api";
 import { clearStoredUserRole, decodeJwtPayload } from "@/lib/role-auth";
+import { LogoutConfirmDialog } from "@/components/auth/logout-confirm-dialog";
 
 interface CuratorUserSummary {
   displayName: string;
@@ -74,6 +75,8 @@ function resolveUserFromToken(): CuratorUserSummary {
 
 export function CuratorSidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isPinned, setIsPinned] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("curator_sidebar_pinned") === "true";
@@ -172,6 +175,16 @@ export function CuratorSidebar() {
   // Khi hover hoặc khi người dùng chủ động ghim (pin) mở
   const isExpanded = isPinned || isHovered;
 
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await authApi.logout();
+    } catch {}
+    clearAuthTokens();
+    clearStoredUserRole();
+    window.location.href = "/login";
+  };
+
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const handleSidebarWheel = (e: React.WheelEvent) => {
@@ -190,14 +203,6 @@ export function CuratorSidebar() {
     badge?: string;
     isActive: boolean;
   }> = [
-    {
-      id: "dashboard",
-      label: "Tổng quan",
-      shortLabel: "Tổng quan",
-      href: "/curator/dashboard",
-      icon: LayoutDashboard,
-      isActive: pathname === "/curator" || pathname.startsWith("/curator/dashboard"),
-    },
     {
       id: "videos",
       label: "Video & Phụ đề",
@@ -288,6 +293,14 @@ export function CuratorSidebar() {
       href: "/curator/processing-logs",
       icon: Workflow,
       isActive: pathname.startsWith("/curator/processing-logs"),
+    },
+    {
+      id: "dashboard",
+      label: "Tổng quan",
+      shortLabel: "Tổng quan",
+      href: "/curator/dashboard",
+      icon: LayoutDashboard,
+      isActive: pathname === "/curator" || pathname.startsWith("/curator/dashboard"),
     },
   ];
 
@@ -449,14 +462,7 @@ export function CuratorSidebar() {
           {/* Đăng xuất khỏi phân hệ Curator */}
           <button
             type="button"
-            onClick={async () => {
-              try {
-                await authApi.logout();
-              } catch { }
-              clearAuthTokens();
-              clearStoredUserRole();
-              window.location.href = "/login";
-            }}
+            onClick={() => setShowLogoutConfirm(true)}
             className="flex items-center h-10 w-full rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-colors overflow-hidden cursor-pointer"
             title={!isExpanded ? "Đăng xuất" : undefined}
           >
@@ -485,7 +491,7 @@ export function CuratorSidebar() {
             )}
           >
             <div
-              className="w-10 h-10 rounded-full bg-[#e2ede5] dark:bg-[#27372e] text-[#395342] dark:text-[#c7dccd] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-[#a3c4ad] dark:ring-[#7da78c]/65 mx-0.5"
+              className="box-border w-10 h-10 rounded-full border-2 border-[#a3c4ad] dark:border-[#7da78c]/65 bg-[#e2ede5] dark:bg-[#27372e] text-[#395342] dark:text-[#c7dccd] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm mx-0.5"
               title={
                 currentUser.email
                   ? `${currentUser.displayName} (${currentUser.email})`
@@ -513,6 +519,13 @@ export function CuratorSidebar() {
           </div>
         </div>
       </aside>
+
+      <LogoutConfirmDialog
+        open={showLogoutConfirm}
+        isLoggingOut={isLoggingOut}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }

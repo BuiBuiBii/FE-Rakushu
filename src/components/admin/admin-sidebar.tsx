@@ -20,9 +20,12 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { authApi, clearAuthTokens } from "@/api";
 import { clearStoredUserRole } from "@/lib/role-auth";
 import { SidebarUserCard } from "@/components/layout/sidebar-user-card";
+import { LogoutConfirmDialog } from "@/components/auth/logout-confirm-dialog";
 
 export function AdminSidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isPinned, setIsPinned] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("admin_sidebar_pinned") === "true";
@@ -39,6 +42,16 @@ export function AdminSidebar() {
       }
       return next;
     });
+  };
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await authApi.logout();
+    } catch {}
+    clearAuthTokens();
+    clearStoredUserRole();
+    window.location.href = "/login";
   };
 
   // Tự động mở rộng khi di chuột hoặc khi người dùng ghim (pin) mở
@@ -236,14 +249,7 @@ export function AdminSidebar() {
         <div className="w-full pt-4 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col gap-2.5 pb-1">
           <button
             type="button"
-            onClick={async () => {
-              try {
-                await authApi.logout();
-              } catch {}
-              clearAuthTokens();
-              clearStoredUserRole();
-              window.location.href = "/login";
-            }}
+            onClick={() => setShowLogoutConfirm(true)}
             className="flex items-center h-10 w-full rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-colors overflow-hidden cursor-pointer"
             title={!isExpanded ? "Đăng xuất" : undefined}
           >
@@ -266,6 +272,13 @@ export function AdminSidebar() {
           <SidebarUserCard isExpanded={isExpanded} variant="admin" />
         </div>
       </aside>
+
+      <LogoutConfirmDialog
+        open={showLogoutConfirm}
+        isLoggingOut={isLoggingOut}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }

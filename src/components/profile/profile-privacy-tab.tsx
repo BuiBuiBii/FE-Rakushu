@@ -419,7 +419,7 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
                 Xác nhận đăng xuất?
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                Bạn có chắc chắn muốn đăng xuất khỏi tài khoản của mình? Tiến độ học và chuỗi streak đã được lưu an toàn.
+                Bạn có chắc chắn muốn đăng xuất khỏi tài khoản của mình?
               </p>
             </div>
 

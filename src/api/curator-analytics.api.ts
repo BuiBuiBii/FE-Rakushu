@@ -25,10 +25,6 @@ export interface CuratorVideosSummaryCountsDto {
 
 export interface CuratorQuestionBankSummaryCountsDto {
   totalQuestions: number;
-  publishedCount: number;
-  draftCount: number;
-  publishedRatePercent: number;
-  draftRatePercent: number;
   inactiveCount: number;
   mediaCount: number;
   withAudioCount: number;
@@ -62,8 +58,8 @@ export interface CuratorReportDailyTrendPointDto {
   label: string;
   createdCount: number;
   resolvedCount: number;
-  dismissedCount?: number;
-  closedCount?: number;
+  dismissedCount: number;
+  closedCount: number;
 }
 
 export interface CuratorReportCategoryBreakdownDto {
@@ -97,7 +93,7 @@ export interface CuratorReportsAnalyticsDto {
   resolvedCount: number;
   dismissedCount: number;
   periodNewCount: number;
-  periodResolvedCount: number;
+  periodClosedCount: number;
   avgResolutionHours: number | null;
   dailyTrend: CuratorReportDailyTrendPointDto[];
   categoryBreakdown: CuratorReportCategoryBreakdownDto[];
@@ -105,7 +101,6 @@ export interface CuratorReportsAnalyticsDto {
   priorityReports: CuratorPriorityReportItemDto[];
   unresolvedReportsCount?: number;
   periodDismissedCount?: number;
-  periodClosedCount?: number;
 }
 
 export interface CuratorStatusBreakdownDto {
@@ -155,12 +150,9 @@ export interface CuratorQuestionTypeBreakdownDto {
   code: string;
   name: string;
   totalCount: number;
-  publishedCount: number;
-  draftCount: number;
-  draftPercent: number;
 }
 
-export interface CuratorDraftQuestionItemDto {
+export interface CuratorRecentQuestionItemDto {
   id: string;
   questionTypeCode: string;
   questionTypeName: string;
@@ -171,11 +163,14 @@ export interface CuratorDraftQuestionItemDto {
   jlptLevel?: string | null;
 }
 
+/** @deprecated The backend now calls these recent questions, not drafts. */
+export type CuratorDraftQuestionItemDto = CuratorRecentQuestionItemDto;
+
 export interface CuratorQuestionBankAnalyticsDto extends CuratorQuestionBankSummaryCountsDto {
   periodCreatedCount: number;
-  periodReviewedCount: number;
   typeDistribution: CuratorQuestionTypeBreakdownDto[];
-  recentDraftQuestions: CuratorDraftQuestionItemDto[];
+  recentQuestions: CuratorRecentQuestionItemDto[];
+  mediaRatePercent?: number;
 }
 
 export interface CuratorCollectionTypeBreakdownDto {

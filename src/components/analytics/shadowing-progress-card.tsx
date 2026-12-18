@@ -181,7 +181,8 @@ export function ShadowingProgressCard({
     [shadowing.scoreTrend]
   );
 
-  const isEmpty = shadowing.assessedAttempts === 0;
+  const assessedAttempts = shadowing.assessedAttempts;
+  const isEmpty = assessedAttempts === 0;
   // The API counts submitted and skipped lines separately.
   const totalLines = shadowing.totalLinesSubmitted + shadowing.skippedLinesCount;
   const detailsHref = `/statistics/shadowing?days=${periodDays}`;
@@ -298,7 +299,7 @@ export function ShadowingProgressCard({
               </span>
               <div className="flex items-baseline gap-1 mt-0.5">
                 <span className="font-extrabold text-base text-[#2D3436] dark:text-white">
-                  {shadowing.assessedAttempts}
+                  {assessedAttempts}
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
                   / {shadowing.totalAttempts} lượt
@@ -308,7 +309,7 @@ export function ShadowingProgressCard({
                 Tỷ lệ hoàn tất{" "}
                 {typeof assessmentCompletionRate === "number"
                   ? Math.round(assessmentCompletionRate)
-                  : Math.round((shadowing.assessedAttempts / Math.max(1, shadowing.totalAttempts)) * 100)}
+                  : Math.round((assessedAttempts / Math.max(1, shadowing.totalAttempts)) * 100)}
                 %
               </span>
             </div>
@@ -587,7 +588,7 @@ export function ShadowingProgressCard({
                   <span className="text-[10.5px] font-semibold text-[#5B8267] dark:text-[#a3c4ad] shrink-0">
                     {activeItem.overallScore >= 85
                       ? "Rất xuất sắc"
-                      : activeItem.overallScore >= 75
+                    : activeItem.overallScore >= 80
                       ? "Đạt chuẩn"
                       : "Cần cải thiện"}
                   </span>

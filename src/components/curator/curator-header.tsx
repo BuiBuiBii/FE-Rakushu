@@ -1,15 +1,28 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, Layers, MessageSquareQuote, ShieldCheck, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { authApi, clearAuthTokens } from "@/api";
 import { clearStoredUserRole } from "@/lib/role-auth";
+import { LogoutConfirmDialog } from "@/components/auth/logout-confirm-dialog";
 
 export function CuratorHeader() {
   const pathname = usePathname();
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await authApi.logout();
+    } catch {}
+    clearAuthTokens();
+    clearStoredUserRole();
+    window.location.href = "/login";
+  };
 
   const navLinks = [
     {
@@ -106,14 +119,7 @@ export function CuratorHeader() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={async () => {
-                try {
-                  await authApi.logout();
-                } catch {}
-                clearAuthTokens();
-                clearStoredUserRole();
-                window.location.href = "/login";
-              }}
+              onClick={() => setShowLogoutConfirm(true)}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors min-h-[44px] cursor-pointer"
               title="Đăng xuất"
             >
@@ -138,6 +144,12 @@ export function CuratorHeader() {
           </div>
         </div>
       </div>
+      <LogoutConfirmDialog
+        open={showLogoutConfirm}
+        isLoggingOut={isLoggingOut}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={handleLogout}
+      />
     </header>
   );
 }

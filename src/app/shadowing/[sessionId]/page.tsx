@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Loader2, AlertCircle, ListOrdered, FileText } from "lucide-react";
 import toast from "react-hot-toast";
@@ -70,7 +70,9 @@ import {
 export default function ShadowingRoomPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const sessionId = params.sessionId as string;
+  const requestedAttemptId = searchParams.get("attemptId")?.trim() || null;
 
   // Authentication & Identity (initialized synchronously from token if present)
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
@@ -523,7 +525,11 @@ export default function ShadowingRoomPage() {
           }
         }
 
+        const requestedAttempt = requestedAttemptId
+          ? fetchedAttempts.find((a) => isSameId(a.id, requestedAttemptId))
+          : null;
         const activeAttempt =
+          requestedAttempt ||
           myAttempts.find((a) => a.status === "InProgress") ||
           (myAttempts.length ? myAttempts[myAttempts.length - 1] : null);
 
@@ -579,7 +585,7 @@ export default function ShadowingRoomPage() {
     } catch (e: any) {
       console.warn("Lỗi tải tiến độ session:", e);
     }
-  }, [sessionId, currentUserId]);
+  }, [sessionId, currentUserId, requestedAttemptId]);
 
   // 3. Main Data Fetcher
   const loadFullRoomData = useCallback(async () => {

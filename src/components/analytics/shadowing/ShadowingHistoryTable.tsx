@@ -9,8 +9,6 @@ import {
   Volume2,
   Clock,
   Calendar,
-  Sparkles,
-  UserCheck,
   ChevronLeft,
   ChevronRight,
   ArrowUpDown,
@@ -241,16 +239,15 @@ export function ShadowingHistoryTable({ history }: ShadowingHistoryTableProps) {
       ) : (
         <div className="space-y-3.5">
           <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-            <table className="w-full text-left border-collapse table-fixed min-w-[960px]">
+            <table className="w-full text-left border-collapse table-fixed min-w-[900px]">
               <colgroup>
                 <col className="w-[24%] min-w-[200px]" />
                 <col className="w-[12%] min-w-[105px]" />
                 <col className="w-[13%] min-w-[125px]" />
                 <col className="w-[9%] min-w-[85px]" />
-                <col className="w-[13%] min-w-[125px]" />
-                <col className="w-[8%] min-w-[80px]" />
-                <col className="w-[8%] min-w-[80px]" />
-                <col className="w-[13%] min-w-[145px]" />
+                <col className="w-[15%] min-w-[145px]" />
+                <col className="w-[9%] min-w-[80px]" />
+                <col className="w-[18%] min-w-[145px]" />
               </colgroup>
               <thead>
                 <tr className="bg-slate-50 dark:bg-[#0b1017] border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider h-[42px]">
@@ -332,9 +329,6 @@ export function ShadowingHistoryTable({ history }: ShadowingHistoryTableProps) {
                       )}
                     </button>
                   </th>
-                  <th scope="col" className="py-2.5 px-3">
-                    Hình thức
-                  </th>
                   <th scope="col" className="py-2.5 px-3 text-center">
                     Hành động
                   </th>
@@ -342,8 +336,6 @@ export function ShadowingHistoryTable({ history }: ShadowingHistoryTableProps) {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
                 {paginatedItems.map((item) => {
-                  const isCurator = item.assessmentType === "CuratorReevaluation";
-
                   return (
                     <tr
                       key={item.attemptId}
@@ -399,7 +391,7 @@ export function ShadowingHistoryTable({ history }: ShadowingHistoryTableProps) {
                           </span>
                           <span className="text-slate-300 dark:text-slate-700">|</span>
                           <span className="text-amber-600 dark:text-amber-400 tabular-nums">
-                            Pitch: <strong className="font-bold text-slate-800 dark:text-slate-200">{item.pitchScore.toFixed(0)}đ</strong>
+                            Cao độ: <strong className="font-bold text-slate-800 dark:text-slate-200">{item.pitchScore.toFixed(0)}đ</strong>
                           </span>
                         </div>
                       </td>
@@ -422,31 +414,7 @@ export function ShadowingHistoryTable({ history }: ShadowingHistoryTableProps) {
                         </span>
                       </td>
 
-                      {/* CỘT 7: Hình thức chấm */}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span
-                          className={cn(
-                            "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold border",
-                            isCurator
-                              ? "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30"
-                              : "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ca889] border-[#5B8267]/30"
-                          )}
-                        >
-                          {isCurator ? (
-                            <>
-                              <UserCheck className="w-3 h-3" />
-                              <span>Curator</span>
-                            </>
-                          ) : (
-                            <>
-                              <Sparkles className="w-3 h-3" />
-                              <span>AI Auto</span>
-                            </>
-                          )}
-                        </span>
-                      </td>
-
-                      {/* CỘT 8: Hành động (Action) - Căn giữa cân đối */}
+                      {/* CỘT 7: Hành động (Action) - Căn giữa cân đối */}
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         <button
                           type="button"

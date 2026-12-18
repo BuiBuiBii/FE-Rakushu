@@ -43,28 +43,29 @@ export function ShadowingKpiStrip({
     if (score >= 80) {
       return {
         label: "Đạt chuẩn (Pass)",
-        className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+        className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
       };
     }
     if (score >= 60) {
       return {
         label: "Dưới 80đ (Khá)",
-        className: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+        className: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
       };
     }
     if (score >= 30) {
       return {
         label: "Dưới 60đ (Trung bình)",
-        className: "bg-orange-500/15 text-orange-400 border-orange-500/30",
+        className: "bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30",
       };
     }
     return {
       label: "Dưới 30đ (Cần cải thiện)",
-      className: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+      className: "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30",
     };
   };
 
-  const hasScore = data.completedAttempts > 0 && Number.isFinite(data.averageOverallScore);
+  const assessedAttempts = data.assessedAttempts ?? data.completedAttempts;
+  const hasScore = assessedAttempts > 0 && Number.isFinite(data.averageOverallScore);
   const gradeBadge = hasScore ? getGradeBadge(data.averageOverallScore) : {
     label: "Chưa có lượt được chấm",
     className: "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400",
@@ -128,7 +129,7 @@ export function ShadowingKpiStrip({
           </div>
 
           <div className="mt-1 h-5 flex items-center text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            <span>{data.completedAttempts} lượt được chấm điểm</span>
+      <span>{assessedAttempts} lượt được chấm điểm</span>
           </div>
         </div>
 

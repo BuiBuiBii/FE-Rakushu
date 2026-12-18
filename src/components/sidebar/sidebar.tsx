@@ -2,22 +2,27 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { LogOut } from "lucide-react";
 import { SidebarHeader } from "./sidebar-header";
 import { SidebarNav } from "./sidebar-nav";
 import { SidebarVipCard } from "./sidebar-vip-card";
 import { cn } from "@/lib/utils";
-import { profileApi } from "@/api";
+import { authApi, clearAuthTokens, profileApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
+import { clearStoredUserRole } from "@/lib/role-auth";
 import {
   DEFAULT_AVATAR_URL,
   extractProfileAvatarUrl,
   isUsableAvatarUrl,
   resolveAvatarSrc,
 } from "@/lib/avatar";
+import { LogoutConfirmDialog } from "@/components/auth/logout-confirm-dialog";
 
 export function Sidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const [isPinned, setIsPinned] = useState<boolean>(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [userProfile, setUserProfile] = useState<{
     name: string;
     level: string;
@@ -115,6 +120,16 @@ export function Sidebar() {
   const isExpanded = isPinned || isHovered;
   const isCollapsed = !isExpanded;
 
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await authApi.logout();
+    } catch {}
+    clearAuthTokens();
+    clearStoredUserRole();
+    window.location.href = "/login";
+  };
+
   return (
     <div className="relative shrink-0 select-none">
       {/* 1. Fixed Spacer giữ chiều rộng cố định vĩnh viễn (80px) trong luồng document
@@ -159,6 +174,28 @@ export function Sidebar() {
           {/* Bottom VIP Pro Upgrade Card */}
           <SidebarVipCard isCollapsed={isCollapsed} />
 
+          {/* Learner logout */}
+          <button
+            type="button"
+            onClick={() => setShowLogoutConfirm(true)}
+            className="flex items-center h-10 w-full rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-colors overflow-hidden cursor-pointer"
+            title={isCollapsed ? "Đăng xuất" : undefined}
+          >
+            <div className="w-11 h-10 flex items-center justify-center shrink-0">
+              <LogOut className="w-4 h-4 shrink-0" />
+            </div>
+            <span
+              className={cn(
+                "text-xs font-semibold whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
+                !isCollapsed
+                  ? "opacity-100 max-w-[160px] translate-x-0 ml-1 pointer-events-auto delay-75"
+                  : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
+              )}
+            >
+              Đăng xuất
+            </span>
+          </button>
+
           {/* Learner user preview (Avatar giữ nguyên vị trí, text trượt mở êm ru, link sang /profile) */}
           <Link
             href="/profile"
@@ -170,7 +207,7 @@ export function Sidebar() {
             )}
             title={isCollapsed ? `${userProfile?.name || "Learner One"} (${userProfile?.level || "N5"})` : undefined}
           >
-            <div className="w-10 h-10 rounded-full bg-[#e2ede5] dark:bg-[#27372e] text-[#395342] dark:text-[#c7dccd] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-[#a3c4ad] dark:ring-[#7da78c]/65 mx-0.5 overflow-hidden">
+            <div className="box-border w-10 h-10 rounded-full border-2 border-[#a3c4ad] dark:border-[#7da78c]/65 bg-[#e2ede5] dark:bg-[#27372e] text-[#395342] dark:text-[#c7dccd] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm mx-0.5 overflow-hidden">
               <img
                 src={resolveAvatarSrc(userProfile?.avatarUrl)}
                 alt={userProfile?.name || "Learner"}
@@ -202,6 +239,12 @@ export function Sidebar() {
           </Link>
         </div>
       </aside>
+      <LogoutConfirmDialog
+        open={showLogoutConfirm}
+        isLoggingOut={isLoggingOut}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }

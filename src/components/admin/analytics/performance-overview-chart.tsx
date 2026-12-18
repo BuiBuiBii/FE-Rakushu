@@ -251,7 +251,9 @@ export function PerformanceOverviewChart({
               <ChartTooltip
                 content={
                   <ChartTooltipContent
-                    labelFormatter={(label) => `Tháng ${label}`}
+                    labelFormatter={(label) =>
+                      `Tháng ${String(label).replace(/^T/i, "")}`
+                    }
                     valueFormatter={(val, item) => {
                       if (item.dataKey === "revenue") {
                         return new Intl.NumberFormat("vi-VN").format(Number(val)) + " ₫";

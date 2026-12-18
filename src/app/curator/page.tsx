@@ -1,18 +1,12 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { CuratorDashboardClient } from "@/components/curator/dashboard/CuratorDashboardClient";
-import { CuratorDashboardSkeleton } from "@/components/curator/dashboard/CuratorDashboardSkeleton";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
-  title: "Thống kê số liệu kiểm định ngôn ngữ (Curator Analytics) | Rakushu",
+  title: "Video & Phụ đề (Curator) | Rakushu",
   description:
-    "Trung tâm phân tích số liệu kiểm định phụ đề Whisper, thích ứng từ mới OOV, tỷ lệ giải quyết sự cố và độ phủ ngân hàng câu hỏi SRS trên Rakushu.",
+    "Quản lý, kiểm định và xử lý nội dung video, phụ đề và đơn vị học tập trên Rakushu.",
 };
 
 export default function CuratorPage() {
-  return (
-    <Suspense fallback={<CuratorDashboardSkeleton />}>
-      <CuratorDashboardClient />
-    </Suspense>
-  );
+  redirect("/curator/videos");
 }
