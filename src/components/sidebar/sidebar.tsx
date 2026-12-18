@@ -170,7 +170,7 @@ export function Sidebar() {
             )}
             title={isCollapsed ? `${userProfile?.name || "Learner One"} (${userProfile?.level || "N5"})` : undefined}
           >
-            <div className="w-10 h-10 rounded-full bg-[#e2ede5] dark:bg-[#27372e] text-[#395342] dark:text-[#c7dccd] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-[#a3c4ad] dark:ring-[#7da78c]/65 mx-0.5 overflow-hidden">
+            <div className="box-border w-10 h-10 rounded-full border-2 border-[#a3c4ad] dark:border-[#7da78c]/65 bg-[#e2ede5] dark:bg-[#27372e] text-[#395342] dark:text-[#c7dccd] font-bold text-xs flex items-center justify-center shrink-0 shadow-sm mx-0.5 overflow-hidden">
               <img
                 src={resolveAvatarSrc(userProfile?.avatarUrl)}
                 alt={userProfile?.name || "Learner"}

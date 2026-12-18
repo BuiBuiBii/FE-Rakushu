@@ -147,19 +147,19 @@ export function SidebarUserCard({ isExpanded, variant }: SidebarUserCardProps) {
           title={tooltipText}
           onError={() => setAvatarLoadError(true)}
           className={cn(
-            "w-10 h-10 rounded-full object-cover shrink-0 mx-0.5",
+            "box-border w-10 h-10 rounded-full border-2 object-cover shrink-0 mx-0.5",
             variant === "curator"
-              ? "shadow-sm ring-2 ring-slate-200 dark:ring-slate-800/80"
-              : "shadow-md ring-2 ring-slate-200 dark:ring-slate-800/80"
+              ? "border-slate-200 shadow-sm dark:border-slate-800/80"
+              : "border-slate-200 shadow-md dark:border-slate-800/80"
           )}
         />
       ) : (
         <div
           className={cn(
-            "w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shrink-0 mx-0.5",
+            "box-border w-10 h-10 rounded-full border-2 font-bold text-xs flex items-center justify-center shrink-0 mx-0.5",
             variant === "curator"
-              ? "bg-[#e2ede5] text-[#395342] dark:bg-[#27372e] dark:text-[#c7dccd] shadow-sm ring-2 ring-[#a3c4ad] dark:ring-[#7da78c]/65"
-              : "bg-gradient-to-tr from-[#5B8267] to-[#466850] text-white shadow-md ring-2 ring-[#a3c4ad] dark:ring-[#7da78c]/65"
+              ? "border-[#a3c4ad] bg-[#e2ede5] text-[#395342] shadow-sm dark:border-[#7da78c]/65 dark:bg-[#27372e] dark:text-[#c7dccd]"
+              : "border-[#a3c4ad] bg-gradient-to-tr from-[#5B8267] to-[#466850] text-white shadow-md dark:border-[#7da78c]/65"
           )}
           title={tooltipText}
         >
