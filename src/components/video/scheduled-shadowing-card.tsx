@@ -33,6 +33,9 @@ import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 3;
 
+const isSameId = (a?: string | null, b?: string | null) =>
+  Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+
 interface ScheduledShadowingCardProps {
   isLoading?: boolean;
 }
@@ -130,8 +133,8 @@ export function ScheduledShadowingCard({
           if (st !== "scheduled") return;
           const alreadyMember = Boolean(
             currentUserId &&
-              (s.host?.id === currentUserId ||
-                (s.members || []).some((m) => m.user?.id === currentUserId))
+              (isSameId(s.host?.id, currentUserId) ||
+                (s.members || []).some((m) => isSameId(m.user?.id, currentUserId)))
           );
           mergedMap.set(s.id, { ...s, isMine: alreadyMember });
         });
@@ -170,7 +173,27 @@ export function ScheduledShadowingCard({
     fetchScheduledSessions();
   }, [fetchScheduledSessions]);
 
+  const activeMemberSession = useMemo(() => {
+    return (
+      sessions.find((s) => {
+        const st = String(s.status || "").toLowerCase().trim();
+        if (st !== "scheduled" && st !== "inprogress") return false;
+        const isHost = isSameId(s.host?.id, currentUserId);
+        const isMem = (s.members || []).some((m) =>
+          isSameId(m.user?.id, currentUserId)
+        );
+        return Boolean(s.isMine) || isHost || isMem;
+      }) || null
+    );
+  }, [sessions, currentUserId]);
+
   const handleJoinPublicSession = async (sessionId: string) => {
+    if (activeMemberSession && !isSameId(activeMemberSession.id, sessionId)) {
+      const msg = `Bạn đang là thành viên của phòng "${activeMemberSession.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước khi tham gia phòng khác.`;
+      setJoinError(msg);
+      toast.error(msg);
+      return;
+    }
     try {
       setJoinError(null);
       setJoiningId(sessionId);
@@ -267,9 +290,14 @@ export function ScheduledShadowingCard({
           </div>
         ) : (
           paginatedSessions.map((session) => {
-            const isHost =
-              Boolean(currentUserId) && session.host?.id === currentUserId;
+            const isHost = isSameId(session.host?.id, currentUserId);
             const isMember = Boolean(session.isMine) || isHost;
+            const isOtherActiveBlocked = Boolean(
+              activeMemberSession && !isSameId(activeMemberSession.id, session.id)
+            );
+            const activeBlockReason = isOtherActiveBlocked
+              ? `Bạn đang là thành viên của phòng "${activeMemberSession?.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước khi vào phòng khác.`
+              : undefined;
             const isInProgress =
               String(session.status || "").toLowerCase() === "inprogress";
             const isPrivate =
@@ -361,28 +389,40 @@ export function ScheduledShadowingCard({
                   </div>
 
                   {isMember ? (
-                    <Link
-                      href={`/shadowing/${session.id}`}
-                      className={cn(
-                        "px-3 py-1.5 rounded-xl text-xs font-bold text-white transition-all inline-flex items-center gap-1 shadow-2xs shrink-0",
-                        isInProgress
-                          ? "bg-[#5B8267] hover:bg-[#476952] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] dark:ring-1 dark:ring-[#a3c4ad]/45"
-                          : "bg-[#5B8267] hover:bg-[#476952] dark:bg-[#5B8267] dark:hover:bg-[#6b9678]"
-                      )}
-                    >
-                      <span>{isInProgress ? "Vào luyện" : "Vào phòng"}</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
+                    isOtherActiveBlocked ? (
+                      <button
+                        type="button"
+                        disabled
+                        title={activeBlockReason}
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed inline-flex items-center gap-1 shrink-0"
+                      >
+                        <span>Đang ở phòng khác</span>
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/shadowing/${session.id}`}
+                        className={cn(
+                          "px-3 py-1.5 rounded-xl text-xs font-bold text-white transition-all inline-flex items-center gap-1 shadow-2xs shrink-0",
+                          isInProgress
+                            ? "bg-[#5B8267] hover:bg-[#476952] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] dark:ring-1 dark:ring-[#a3c4ad]/45"
+                            : "bg-[#5B8267] hover:bg-[#476952] dark:bg-[#5B8267] dark:hover:bg-[#6b9678]"
+                        )}
+                      >
+                        <span>{isInProgress ? "Vào luyện" : "Vào phòng"}</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    )
                   ) : (
                     <button
                       type="button"
                       onClick={() => handleJoinPublicSession(session.id)}
-                      disabled={isFull || isJoining}
+                      disabled={isFull || isJoining || isOtherActiveBlocked}
+                      title={isOtherActiveBlocked ? activeBlockReason : undefined}
                       className={cn(
-                        "px-3 py-1.5 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1 shadow-2xs shrink-0 cursor-pointer",
-                        isFull
-                          ? "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
-                          : "bg-[#5B8267] hover:bg-[#476952] text-white"
+                        "px-3 py-1.5 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1 shadow-2xs shrink-0",
+                        isFull || isOtherActiveBlocked
+                          ? "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none"
+                          : "bg-[#5B8267] hover:bg-[#476952] text-white cursor-pointer"
                       )}
                     >
                       {isJoining ? (
@@ -390,6 +430,8 @@ export function ScheduledShadowingCard({
                           <Loader2 className="w-3 h-3 animate-spin" />
                           <span>Đang vào...</span>
                         </>
+                      ) : isOtherActiveBlocked ? (
+                        <span>Đang ở phòng khác</span>
                       ) : isFull ? (
                         <span>Đủ người</span>
                       ) : (

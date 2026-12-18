@@ -245,7 +245,7 @@ export function EditSessionModal({
                 </span>
               </label>
               <div className="flex items-center gap-1">
-                {[5, 15, 30].map((mins) => (
+                {[15, 30].map((mins) => (
                   <button
                     key={mins}
                     type="button"

@@ -115,6 +115,10 @@ export function SessionsDirectory({
     const q = searchTerm.trim().toLowerCase();
     return sessions
       .filter((s) => {
+        if (String(s.status || "").toLowerCase().trim() === "expired") {
+          return false;
+        }
+
         if (visibilityFilter !== "all") {
           const vis = String(s.visibility || "Public").toLowerCase().trim();
           if (vis !== visibilityFilter.toLowerCase()) return false;
@@ -202,7 +206,7 @@ export function SessionsDirectory({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                {isPublic ? "Phòng công khai" : "Phòng của tôi"}
+                {isPublic ? "Phòng luyện nói" : "Phòng của tôi"}
               </h1>
               <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 {filteredSessions.length} phòng
@@ -352,6 +356,10 @@ export function SessionsDirectory({
               ? `Bạn đang là thành viên của phòng "${activeMemberSession?.title || "khác"}". Vui lòng rời hoặc hoàn thành phòng hiện tại trước khi vào phòng khác.`
               : undefined;
             const sessionScore = sessionScores?.get(session.id.toLowerCase());
+            const isCompletedAndAssessed =
+              (normStatus === "completed" || normStatus === "assessed") &&
+              (normStatus === "assessed" ||
+                Boolean(sessionScore && isNum(sessionScore.overallScore)));
             const fillPercent = Math.min(
               100,
               Math.round((currentMembers / Math.max(1, maxMembers)) * 100)
@@ -550,7 +558,13 @@ export function SessionsDirectory({
                           : "bg-[#5B8267] hover:bg-[#476952] text-white cursor-pointer"
                       )}
                     >
-                      <span>{isOtherActiveBlocked && isActiveRoom ? "Đang ở phòng khác" : "Vào phòng"}</span>
+                      <span>
+                        {isOtherActiveBlocked && isActiveRoom
+                          ? "Đang ở phòng khác"
+                          : isCompletedAndAssessed
+                            ? "Xem kết quả"
+                            : "Vào phòng"}
+                      </span>
                       {!(isOtherActiveBlocked && isActiveRoom) && (
                         <ArrowRight className="w-3.5 h-3.5" />
                       )}

@@ -158,13 +158,13 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "CATEGORY.NOT_FOUND": "Không tìm thấy thể loại nội dung yêu cầu.",
 
   // Luyện tập Shadowing (Material, Session, Member, Invitation, Attempt)
-  "SHADOWING_MATERIAL.NOT_FOUND": "Không tìm thấy trích đoạn luyện tập yêu cầu.",
-  "SHADOWING_MATERIAL.NOT_READY": "Trích đoạn video vẫn đang được xử lý âm thanh. Vui lòng chờ đến khi chuyển sang trạng thái Sẵn sàng.",
-  "SHADOWING_MATERIAL.IN_USE": "Không thể xóa trích đoạn vì đang được sử dụng trong một phòng luyện tập.",
-  "SHADOWING_MATERIAL_HAS_SESSIONS": "Trích đoạn này đã được thiết lập trong phòng luyện nói, không thể xóa.",
-  "SHADOWING_MATERIAL_RANGE_EXISTS": "Trích đoạn này đã tồn tại.",
+  "SHADOWING_MATERIAL.NOT_FOUND": "Không tìm thấy phân đoạn luyện tập yêu cầu.",
+  "SHADOWING_MATERIAL.NOT_READY": "Phân đoạn video vẫn đang được xử lý âm thanh. Vui lòng chờ đến khi chuyển sang trạng thái Sẵn sàng.",
+  "SHADOWING_MATERIAL.IN_USE": "Không thể xóa phân đoạn vì đang được sử dụng trong một phòng luyện tập.",
+  "SHADOWING_MATERIAL_HAS_SESSIONS": "Phân đoạn này đã được thiết lập trong phòng luyện nói, không thể xóa.",
+  "SHADOWING_MATERIAL_RANGE_EXISTS": "Phân đoạn này đã tồn tại.",
   "SHADOWING_MATERIAL.INVALID_RANGE": "Phạm vi câu thoại được chọn không hợp lệ. Câu bắt đầu phải đứng trước câu kết thúc.",
-  "SHADOWING_MATERIAL.INSUFFICIENT_ROLES": "Cần chọn ít nhất 2 nhân vật tham gia đối thoại để tạo trích đoạn.",
+  "SHADOWING_MATERIAL.INSUFFICIENT_ROLES": "Cần chọn ít nhất 2 nhân vật tham gia đối thoại để tạo phân đoạn.",
   "SHADOWING_SESSION.NOT_FOUND": "Không tìm thấy phòng luyện tập Shadowing yêu cầu.",
   "SHADOWING_SESSION.FULL": "Phòng luyện tập đã đủ số lượng thành viên theo số vai diễn.",
   "SHADOWING_SESSION.ALREADY_JOINED": "Bạn đã là thành viên của phòng luyện tập này rồi.",
@@ -321,11 +321,11 @@ const DETAIL_TRANSLATIONS: Record<string, string> = {
 
   // Luyện tập Shadowing (thông báo tiếng Anh từ Backend)
   "shadowing session not found": "Không tìm thấy phòng luyện tập Shadowing yêu cầu.",
-  "shadowing material not found": "Không tìm thấy trích đoạn luyện tập yêu cầu.",
-  "material is not ready": "Trích đoạn video vẫn đang được xử lý âm thanh. Vui lòng chờ trạng thái Sẵn sàng.",
-  "material is in use": "Không thể xóa trích đoạn vì đang được sử dụng trong một phòng luyện tập.",
-  "the material already has sessions": "Trích đoạn này đã được thiết lập trong phòng luyện nói, không thể xóa.",
-  "a material with the same start and end segment already exists": "Trích đoạn này đã tồn tại.",
+  "shadowing material not found": "Không tìm thấy phân đoạn luyện tập yêu cầu.",
+  "material is not ready": "Phân đoạn video vẫn đang được xử lý âm thanh. Vui lòng chờ trạng thái Sẵn sàng.",
+  "material is in use": "Không thể xóa phân đoạn vì đang được sử dụng trong một phòng luyện tập.",
+  "the material already has sessions": "Phân đoạn này đã được thiết lập trong phòng luyện nói, không thể xóa.",
+  "a material with the same start and end segment already exists": "Phân đoạn này đã tồn tại.",
   "session is full": "Phòng luyện tập đã đủ số lượng thành viên tối đa.",
   "role is already taken": "Vai diễn này đã được thành viên khác chọn. Vui lòng chọn vai khác.",
   "already a member": "Bạn đã là thành viên của phòng luyện tập này rồi.",
@@ -555,10 +555,10 @@ function translateEnglishValidation(message: string): string {
     return "Bạn chưa phải là thành viên của phòng luyện tập này.";
   }
   if (/material.*in\s+use|used\s+by\s+.*session/i.test(trimmed)) {
-    return "Không thể xóa trích đoạn vì đang được sử dụng trong phòng luyện tập.";
+    return "Không thể xóa phân đoạn vì đang được sử dụng trong phòng luyện tập.";
   }
   if (/material.*not\s+ready|processing/i.test(trimmed)) {
-    return "Trích đoạn video đang được xử lý âm thanh. Vui lòng đợi đến khi trạng thái Sẵn sàng.";
+    return "Phân đoạn video đang được xử lý âm thanh. Vui lòng đợi đến khi trạng thái Sẵn sàng.";
   }
   if (/scheduled.*future|start.*time.*past|must\s+be\s+in\s+the\s+future/i.test(trimmed)) {
     return "Thời gian bắt đầu dự kiến phải lớn hơn thời điểm hiện tại.";

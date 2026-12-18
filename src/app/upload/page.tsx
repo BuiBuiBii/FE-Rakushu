@@ -1926,11 +1926,17 @@ function UploadContent() {
                 </div>
               </div>
 
-              {/* Mô tả video */}
-              <div className="space-y-1">
+              {/* Tóm tắt nội dung video */}
+              <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
-                  Mô tả video bài học <span className="text-rose-500 font-extrabold">*</span>
+                  Tóm tắt nội dung video <span className="text-rose-500 font-extrabold">*</span>
                 </label>
+                <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/90 dark:border-amber-800/50 text-[11px] font-medium text-amber-800 dark:text-amber-300 leading-relaxed">
+                  <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="font-semibold">Lưu ý:</strong> Cung cấp tóm tắt, mô tả nội dung video để phục vụ chức năng Hỏi Đáp với AI.
+                  </span>
+                </div>
                 <textarea
                   rows={3}
                   value={description}

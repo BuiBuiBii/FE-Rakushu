@@ -157,14 +157,19 @@ function getUsageFeatureMeta(usage: SubscriptionUsageItem): {
   if (
     combined.includes("MATERIAL") ||
     combined.includes("TẠO TÀI LIỆU") ||
-    combined.includes("HỌC LIỆU")
+    combined.includes("HỌC LIỆU") ||
+    combined.includes("PHÂN ĐOẠN")
   ) {
-    const cleanLabel = rawName
+    const replaced = rawName
       ? rawName
-        .replace(/tài liệu\s+shadowing/gi, "học liệu")
-        .replace(/shadowing/gi, "học liệu")
-      : "Tạo học liệu";
-    return { label: cleanLabel, unit: "học liệu", color: "#c054ff", icon: "material", slot: "material" };
+          .replace(/tạo\s+học\s+liệu/gi, "Tạo phân đoạn")
+          .replace(/học\s+liệu/gi, "phân đoạn")
+          .replace(/tài\s+liệu\s+shadowing/gi, "phân đoạn")
+          .replace(/tài\s+liệu/gi, "phân đoạn")
+          .replace(/shadowing/gi, "phân đoạn")
+      : "Tạo phân đoạn";
+    const cleanLabel = /phân đoạn/i.test(replaced) ? replaced : "Tạo phân đoạn";
+    return { label: cleanLabel, unit: "phân đoạn", color: "#c054ff", icon: "material", slot: "material" };
   }
   if (
     combined.includes("SHADOWING") ||
@@ -932,7 +937,7 @@ export function VideoLibraryStatsStrip() {
                     />
                     <div>
                       <h3 className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight">
-                        Luyện nói &amp; Tạo học liệu
+                        Luyện nói &amp; Tạo phân đoạn
                       </h3>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         {derived.assessedSessions}/{derived.totalSessions} phiên chấm điểm • TB {derived.avgTotal.toFixed(1)}đ
@@ -941,7 +946,7 @@ export function VideoLibraryStatsStrip() {
                   </div>
                 </div>
 
-                {/* 2 Subscription Usages: Luyện nói + Tạo học liệu */}
+                {/* 2 Subscription Usages: Luyện nói + Tạo phân đoạn */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <SubscriptionUsageCard
                     usage={usageBySlot.speaking}
@@ -952,8 +957,8 @@ export function VideoLibraryStatsStrip() {
                   />
                   <SubscriptionUsageCard
                     usage={usageBySlot.material}
-                    fallbackLabel="Tạo học liệu"
-                    fallbackUnit="học liệu"
+                    fallbackLabel="Tạo phân đoạn"
+                    fallbackUnit="phân đoạn"
                     fallbackColor="#c054ff"
                     fallbackIcon="material"
                   />
