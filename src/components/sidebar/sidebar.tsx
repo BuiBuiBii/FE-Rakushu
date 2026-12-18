@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { LogOut } from "lucide-react";
 import { SidebarHeader } from "./sidebar-header";
 import { SidebarNav } from "./sidebar-nav";
 import { SidebarVipCard } from "./sidebar-vip-card";
 import { cn } from "@/lib/utils";
-import { profileApi } from "@/api";
+import { authApi, clearAuthTokens, profileApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
+import { clearStoredUserRole } from "@/lib/role-auth";
 import {
   DEFAULT_AVATAR_URL,
   extractProfileAvatarUrl,
@@ -158,6 +160,35 @@ export function Sidebar() {
         <div className="w-full pt-3 border-t border-slate-200 dark:border-slate-800/80 flex flex-col gap-2 pb-1 mt-auto shrink-0">
           {/* Bottom VIP Pro Upgrade Card */}
           <SidebarVipCard isCollapsed={isCollapsed} />
+
+          {/* Learner logout */}
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await authApi.logout();
+              } catch {}
+              clearAuthTokens();
+              clearStoredUserRole();
+              window.location.href = "/login";
+            }}
+            className="flex items-center h-10 w-full rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-colors overflow-hidden cursor-pointer"
+            title={isCollapsed ? "Đăng xuất" : undefined}
+          >
+            <div className="w-11 h-10 flex items-center justify-center shrink-0">
+              <LogOut className="w-4 h-4 shrink-0" />
+            </div>
+            <span
+              className={cn(
+                "text-xs font-semibold whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
+                !isCollapsed
+                  ? "opacity-100 max-w-[160px] translate-x-0 ml-1 pointer-events-auto delay-75"
+                  : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
+              )}
+            >
+              Đăng xuất
+            </span>
+          </button>
 
           {/* Learner user preview (Avatar giữ nguyên vị trí, text trượt mở êm ru, link sang /profile) */}
           <Link
