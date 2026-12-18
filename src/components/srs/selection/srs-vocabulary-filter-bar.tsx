@@ -57,7 +57,6 @@ export function SrsVocabularyFilterBar({
             <option value="ALL">Tất cả collection ({totalCount})</option>
             {collectionFacets.map((facet) => (
               <option key={facet.value} value={facet.value}>
-                {facet.code ? `[${facet.code}] ` : ""}
                 {facet.label} ({facet.count})
               </option>
             ))}

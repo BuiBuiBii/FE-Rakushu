@@ -319,9 +319,7 @@ export function EmbeddedVideoClip({
         onMouseLeave={() => setIsHovered(false)}
         className={cn(
           "relative aspect-video w-full rounded-2xl border bg-black overflow-hidden text-white transition-all duration-300 group",
-          minimalControls
-            ? "max-h-[165px] sm:max-h-[175px]"
-            : "max-h-[360px] sm:max-h-[400px] lg:max-h-[430px]",
+          "max-h-[360px] sm:max-h-[400px] lg:max-h-[430px]",
           "border-slate-200/90 dark:border-slate-800 shadow-sm"
         )}
       >

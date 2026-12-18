@@ -369,6 +369,7 @@ function normalizeQuizAttempt(raw: any): QuizAttemptDto {
   const rawQuestions = Array.isArray(raw?.questions) ? raw.questions : [];
   return {
     id: raw?.id ?? "",
+    quizId: raw?.quizId ?? "",
     status: raw?.status || "InProgress",
     mode: raw?.mode ?? "SrsReview",
     score: raw?.score ?? null,
@@ -1073,7 +1074,11 @@ export const srsApi = {
    * 2.8 (SRS 2.0) Tạo lượt thi mới từ đề Quiz gốc (Retry Quiz)
    * Endpoints: POST /api/srs/quizzes/{quizId}/retry -> GET /api/srs/attempts/{newAttemptId}
    */
-  retryQuiz: async (quizId: string): Promise<QuizAttemptDto> => {
+  retryQuiz: async (
+    quizId: string,
+    options?: { cancelActiveIfInProgress?: boolean }
+  ): Promise<QuizAttemptDto> => {
+    const cancelActiveIfInProgress = options?.cancelActiveIfInProgress ?? true;
     let response: any;
     try {
       response = await axiosClient.post<any>(
@@ -1085,9 +1090,10 @@ export const srsApi = {
         err?.response?.data?.errorCode || err?.response?.data?.code || "";
       const detailStr = String(err?.response?.data?.detail || "");
       if (
-        status === 409 ||
-        errCode === "QUIZ_ATTEMPT.ALREADY_IN_PROGRESS" ||
-        detailStr.toLowerCase().includes("in progress")
+        cancelActiveIfInProgress &&
+        (status === 409 ||
+          errCode === "QUIZ_ATTEMPT.ALREADY_IN_PROGRESS" ||
+          detailStr.toLowerCase().includes("in progress"))
       ) {
         try {
           const activeList = await srsApi.getAttempts({

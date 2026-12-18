@@ -49,12 +49,9 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <Layers className="w-4 h-4 text-slate-500 shrink-0" />
             <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
-              Thẻ từ vựng ({cards.length})
+              Phiên ôn tập ({cards.length})
             </h2>
           </div>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
-            {completedCount} Đã duyệt
-          </span>
         </div>
 
         {/* Search Bar */}
