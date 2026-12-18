@@ -313,7 +313,7 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
                     : "bg-slate-100 dark:bg-slate-800 text-slate-500"
                 )}
               >
-                {masterCollectionsTotal ?? "API"}
+                {masterCollectionsTotal ?? "…"}
               </span>
             </button>
 
@@ -338,7 +338,7 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
                     : "bg-slate-100 dark:bg-slate-800 text-slate-500"
                 )}
               >
-                {contentCollectionsTotal ?? "API"}
+                {contentCollectionsTotal ?? "…"}
               </span>
             </button>
 
