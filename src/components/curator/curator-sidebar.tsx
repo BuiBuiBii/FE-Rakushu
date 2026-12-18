@@ -191,14 +191,6 @@ export function CuratorSidebar() {
     isActive: boolean;
   }> = [
     {
-      id: "dashboard",
-      label: "Tổng quan",
-      shortLabel: "Tổng quan",
-      href: "/curator/dashboard",
-      icon: LayoutDashboard,
-      isActive: pathname === "/curator" || pathname.startsWith("/curator/dashboard"),
-    },
-    {
       id: "videos",
       label: "Video & Phụ đề",
       shortLabel: "Video",
@@ -288,6 +280,14 @@ export function CuratorSidebar() {
       href: "/curator/processing-logs",
       icon: Workflow,
       isActive: pathname.startsWith("/curator/processing-logs"),
+    },
+    {
+      id: "dashboard",
+      label: "Tổng quan",
+      shortLabel: "Tổng quan",
+      href: "/curator/dashboard",
+      icon: LayoutDashboard,
+      isActive: pathname === "/curator" || pathname.startsWith("/curator/dashboard"),
     },
   ];
 
