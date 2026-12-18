@@ -2,6 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import { SrsSubNav } from "@/components/srs/srs-sub-nav";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -1528,6 +1529,57 @@ function SrsHistoryPageContent() {
     useState<FlashcardSessionSummaryDto | null>(null);
   const [quizEvalTimedOut, setQuizEvalTimedOut] = useState(false);
   const [isRefreshingQuizEval, setIsRefreshingQuizEval] = useState(false);
+  const [retryingQuizId, setRetryingQuizId] = useState<string | null>(null);
+  const [retryConflictModal, setRetryConflictModal] = useState<{
+    quizId: string;
+    activeAttemptId?: string;
+  } | null>(null);
+
+  const handleRetryQuiz = useCallback(
+    async (quizId?: string | null, forceCancelActive = false) => {
+      if (!quizId || retryingQuizId) return;
+      setRetryingQuizId(quizId);
+      try {
+        const newAttempt = await srsApi.retryQuiz(quizId, {
+          cancelActiveIfInProgress: forceCancelActive,
+        });
+        setRetryConflictModal(null);
+        savePendingQuizResume(newAttempt.id);
+        router.push("/srs/quiz");
+      } catch (err: any) {
+        const status = err?.response?.status;
+        const errCode =
+          err?.response?.data?.errorCode || err?.response?.data?.code || "";
+        const detailStr = String(err?.response?.data?.detail || "");
+        const isInProgressConflict =
+          !forceCancelActive &&
+          (status === 409 ||
+            errCode === "QUIZ_ATTEMPT.ALREADY_IN_PROGRESS" ||
+            detailStr.toLowerCase().includes("in progress"));
+
+        if (isInProgressConflict) {
+          let activeAttemptId = quizItemsRef.current.find(
+            (i) => i.status === "InProgress"
+          )?.id;
+          if (!activeAttemptId) {
+            const activeList = await srsApi
+              .getAttempts({ status: "InProgress", pageNumber: 1, pageSize: 1 })
+              .catch(() => null);
+            activeAttemptId = activeList?.items?.[0]?.id;
+          }
+          setRetryConflictModal({ quizId, activeAttemptId });
+          return;
+        }
+
+        toast.error(
+          getApiErrorMessage(err, "Không thể tạo phiên ôn tập Quiz mới.")
+        );
+      } finally {
+        setRetryingQuizId(null);
+      }
+    },
+    [retryingQuizId, router]
+  );
 
   const lastHandledDeepLinkRef = useRef<string | null>(null);
   const modalContainerRef = useRef<HTMLDivElement | null>(null);
@@ -2529,12 +2581,97 @@ function SrsHistoryPageContent() {
 
             {/* Modal Footer */}
             <div className="px-4 sm:px-5 py-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50/70 dark:bg-slate-900 shrink-0">
+              {detailKind === "quiz" &&
+                (quizDetail?.quizId ||
+                  quizSessionDetail?.quizId ||
+                  (quizSummaryFallback as { quizId?: string } | null)?.quizId) && (
+                  <button
+                    type="button"
+                    disabled={!!retryingQuizId}
+                    onClick={() => {
+                      const qId =
+                        quizDetail?.quizId ||
+                        quizSessionDetail?.quizId ||
+                        (quizSummaryFallback as { quizId?: string } | null)?.quizId;
+                      void handleRetryQuiz(qId);
+                    }}
+                    className="px-5 py-2 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {retryingQuizId ? "Đang tạo phiên..." : "Làm lại"}
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={closeDetailModal}
                 className="px-5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
                 Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal cảnh báo khi đang có phiên Quiz InProgress */}
+      {retryConflictModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="retry-conflict-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+            <div className="p-5 space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3
+                    id="retry-conflict-title"
+                    className="text-sm font-bold text-slate-900 dark:text-slate-100"
+                  >
+                    Bạn đang có phiên Quiz chưa hoàn thành
+                  </h3>
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    Nếu tạo phiên ôn tập mới, phiên Quiz đang làm dở hiện tại sẽ bị hủy. Bạn muốn tiếp tục phiên cũ hay hủy để làm lại phiên này?
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={!!retryingQuizId}
+                onClick={() => setRetryConflictModal(null)}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                Đóng
+              </button>
+              {retryConflictModal.activeAttemptId && (
+                <button
+                  type="button"
+                  disabled={!!retryingQuizId}
+                  onClick={() => {
+                    const activeId = retryConflictModal.activeAttemptId!;
+                    setRetryConflictModal(null);
+                    savePendingQuizResume(activeId);
+                    router.push("/srs/quiz");
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  Tiếp tục phiên đang làm
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!!retryingQuizId}
+                onClick={() => {
+                  void handleRetryQuiz(retryConflictModal.quizId, true);
+                }}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {retryingQuizId ? "Đang xử lý..." : "Hủy phiên cũ & Làm lại"}
               </button>
             </div>
           </div>

@@ -606,6 +606,7 @@ export interface GetQuizAttemptsParams {
  */
 export interface QuizAttemptSummaryDto {
   id: string;
+  quizId?: string | null;
   mode?: string | null;
   status?: SrsSessionStatus | string | null;
   score?: number | null;
