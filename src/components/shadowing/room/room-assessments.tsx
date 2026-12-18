@@ -1268,14 +1268,7 @@ function PitchContourChart({
         return xf(ats[k]);
       };
       const yP = top + ph + 30;
-
-      const dts = Al.diff_ts || [];
-      const dd = Al.diff || [];
-      const mx = Math.max(0.1, ...dd.filter(isNum).map(Math.abs));
-      const dTop = top + ph + 40;
-      const dH = 60;
-      svgHeight = dTop + dH + 8;
-      const dy = (v: number) => dTop + dH / 2 - (v / mx) * (dH / 2 - 3);
+      svgHeight = top + ph + 44;
 
       const cursorX =
         hoverIdx != null && ats[hoverIdx] != null ? xf(ats[hoverIdx]) : null;
@@ -1325,43 +1318,12 @@ function PitchContourChart({
             PINK
           )}
 
-          {/* Deviation Sub-chart */}
-          <rect
-            x={pl}
-            y={dTop}
-            width={W - pl - pr}
-            height={dH}
-            fill="none"
-            className="stroke-slate-200 dark:stroke-slate-700"
-          />
-          <line
-            x1={pl}
-            x2={W - pr}
-            y1={dTop + dH / 2}
-            y2={dTop + dH / 2}
-            className="stroke-slate-200 dark:stroke-slate-700"
-          />
-          <path
-            d={buildLinePath(dts, dd, xf, dy, -1e9, 1e9)}
-            fill="none"
-            stroke="#ef4444"
-            strokeWidth={1.5}
-          />
-          <text
-            x={pl + 4}
-            y={dTop + 11}
-            fontSize={10}
-            className="fill-slate-500 dark:fill-slate-400"
-          >
-            lệch (gốc − người nói), ±{round2(mx)}
-          </text>
-
           {cursorX != null && (
             <line
               x1={cursorX}
               x2={cursorX}
               y1={top}
-              y2={dTop + dH}
+              y2={top + ph}
               stroke="#64748b"
               strokeDasharray="3 3"
             />
@@ -1644,30 +1606,6 @@ function PitchContourChart({
           Không có dữ liệu căn chỉnh DTW cho biểu đồ này.
         </p>
       )}
-
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-        <span>
-          Độ giống cao độ:{" "}
-          <strong className="text-slate-800 dark:text-slate-200">
-            {(() => {
-              const p = resolvePitchScore(detail, pitchData);
-              return p != null ? round1(p) : "—";
-            })()}
-          </strong>
-        </span>
-        <span>·</span>
-        <span>
-          Khoảng cách TB sau DTW:{" "}
-          <strong className="text-slate-800 dark:text-slate-200">
-            {isNum(pitchData.mean_distance) ? round2(pitchData.mean_distance) : "—"}
-          </strong>{" "}
-          (cao độ chuẩn hoá)
-        </span>
-        <span>·</span>
-        <span>
-          Thời lượng: gốc {round2(Tc.duration || 0)}s / người nói {round2(St.duration || 0)}s
-        </span>
-      </div>
     </div>
   );
 }

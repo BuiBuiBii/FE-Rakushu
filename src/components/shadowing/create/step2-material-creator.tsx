@@ -66,20 +66,20 @@ export function Step2MaterialCreator({
   const validateMaterialName = (rawValue: string): string | null => {
     const trimmed = rawValue.trim();
     if (!trimmed) {
-      return "Vui lòng nhập tên trích đoạn.";
+      return "Vui lòng nhập tên phân đoạn.";
     }
     if (trimmed.length < 3) {
-      return "Tên trích đoạn cần có ít nhất 3 ký tự.";
+      return "Tên phân đoạn cần có ít nhất 3 ký tự.";
     }
     if (trimmed.length > 100) {
-      return "Tên trích đoạn không được vượt quá 100 ký tự.";
+      return "Tên phân đoạn không được vượt quá 100 ký tự.";
     }
     if (
       !/[a-zA-Z0-9\u00C0-\u024F\u1E00-\u1EFF\u3040-\u309F\u30A0-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uFF00-\uFFEF]/.test(
         trimmed
       )
     ) {
-      return "Tên trích đoạn phải chứa ít nhất một chữ cái hoặc chữ số.";
+      return "Tên phân đoạn phải chứa ít nhất một chữ cái hoặc chữ số.";
     }
     const lower = trimmed.toLowerCase();
     const currentEditingOriginalName = (editingMaterial?.name || "")
@@ -91,7 +91,7 @@ export function Step2MaterialCreator({
         (existing) => existing.trim().toLowerCase() === lower
       )
     ) {
-      return "Tên trích đoạn này đã tồn tại trong video. Vui lòng chọn tên khác.";
+      return "Tên phân đoạn này đã tồn tại trong video. Vui lòng chọn tên khác.";
     }
     return null;
   };
@@ -276,7 +276,7 @@ export function Step2MaterialCreator({
       return;
     }
     if (segments.length === 0) {
-      const msg = "Video này chưa có dữ liệu câu thoại để tạo trích đoạn.";
+      const msg = "Video này chưa có dữ liệu câu thoại để tạo phân đoạn.";
       setFormError(msg);
       toast.error(msg);
       return;
@@ -330,7 +330,7 @@ export function Step2MaterialCreator({
           speakerIds: selectedSpeakerIds,
         });
 
-        toast.success("Đã cập nhật trích đoạn. Hệ thống đang xử lý lại...");
+        toast.success("Đã cập nhật phân đoạn. Hệ thống đang xử lý lại...");
         setMaterialName("");
         setNameError(null);
         setNameTouched(false);
@@ -345,7 +345,7 @@ export function Step2MaterialCreator({
           speakerIds: selectedSpeakerIds,
         });
 
-        toast.success("Đã tạo trích đoạn. Hệ thống đang tiến hành bóc tách...");
+        toast.success("Đã tạo phân đoạn. Hệ thống đang tiến hành bóc tách...");
         setMaterialName("");
         setNameError(null);
         setNameTouched(false);
@@ -359,8 +359,8 @@ export function Step2MaterialCreator({
       let msg = getApiErrorMessage(
         err,
         editingMaterial
-          ? "Không thể cập nhật trích đoạn. Vui lòng thử lại."
-          : "Không thể tạo trích đoạn. Vui lòng thử lại."
+          ? "Không thể cập nhật phân đoạn. Vui lòng thử lại."
+          : "Không thể tạo phân đoạn. Vui lòng thử lại."
       );
       if (
         editingMaterial &&
@@ -370,7 +370,7 @@ export function Step2MaterialCreator({
           rawErr.includes("material is in use") ||
           msg.toLowerCase().includes("không thể xóa"))
       ) {
-        msg = "Trích đoạn này đã có phòng được tạo nên không thể cập nhật.";
+        msg = "Phân đoạn này đã có phòng được tạo nên không thể cập nhật.";
       }
       setFormError(msg);
       toast.error(msg);
@@ -387,7 +387,7 @@ export function Step2MaterialCreator({
           Chưa chọn video bài học
         </p>
         <p className="text-xs mt-1 max-w-sm mx-auto">
-          Vui lòng chọn một video ở Bước 1 bên trái để xem hình thu nhỏ, danh sách câu thoại và tạo trích đoạn luyện tập.
+          Vui lòng chọn một video ở Bước 1 bên trái để xem hình thu nhỏ, danh sách câu thoại và tạo phân đoạn luyện tập.
         </p>
       </div>
     );
@@ -412,8 +412,8 @@ export function Step2MaterialCreator({
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               {editingMaterial
-                ? `Cập nhật trích đoạn: ${editingMaterial.name || "Trích đoạn"}`
-                : "Tạo trích đoạn luyện tập"}
+                ? `Cập nhật phân đoạn: ${editingMaterial.name || "Phân đoạn"}`
+                : "Tạo phân đoạn luyện tập"}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {editingMaterial
@@ -498,7 +498,7 @@ export function Step2MaterialCreator({
               htmlFor="material-name-input"
               className="text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
-              Tên trích đoạn <span className="text-rose-500">*</span>
+              Tên phân đoạn <span className="text-rose-500">*</span>
             </label>
             <span
               className={cn(
@@ -559,7 +559,7 @@ export function Step2MaterialCreator({
               <p className="text-[11px] text-slate-400">
                 {pickStep === "start"
                   ? "Nhấp vào câu muốn chọn làm điểm bắt đầu (hoặc dùng nút Đặt đầu / Đặt cuối)."
-                  : "Đang chọn tiếp điểm kết thúc cho đoạn trích."}
+                  : "Đang chọn tiếp điểm kết thúc cho phân đoạn."}
               </p>
             </div>
 
@@ -589,7 +589,7 @@ export function Step2MaterialCreator({
               </div>
             ) : segments.length === 0 ? (
               <div className="py-10 text-center text-xs text-slate-400">
-                Video này chưa có câu thoại nào để tạo trích đoạn.
+                Video này chưa có câu thoại nào để tạo phân đoạn.
               </div>
             ) : (
               segments.map((sub, idx) => {
@@ -906,14 +906,14 @@ export function Step2MaterialCreator({
                 <span>
                   {editingMaterial
                     ? "Đang cập nhật..."
-                    : "Đang tạo trích đoạn..."}
+                    : "Đang tạo phân đoạn..."}
                 </span>
               </>
             ) : (
               <>
                 {editingMaterial && <Pencil className="w-4 h-4" />}
                 <span>
-                  {editingMaterial ? "Lưu cập nhật" : "Tạo trích đoạn mới"}
+                  {editingMaterial ? "Lưu cập nhật" : "Tạo phân đoạn mới"}
                 </span>
               </>
             )}

@@ -83,14 +83,14 @@ export function ExistingMaterialsCard({
     try {
       setDeletingId(matId);
       await shadowingApi.deleteShadowingMaterial(matId);
-      toast.success("Đã xóa trích đoạn");
+      toast.success("Đã xóa phân đoạn");
       setConfirmDeleteMaterial(null);
       onRefreshMaterials();
     } catch (err: unknown) {
       toast.error(
         getApiErrorMessage(
           err,
-          "Không thể xóa trích đoạn lúc này. Có thể trích đoạn đang được sử dụng trong một phòng luyện tập."
+          "Không thể xóa phân đoạn lúc này. Có thể phân đoạn đang được sử dụng trong một phòng luyện tập."
         )
       );
     } finally {
@@ -116,10 +116,10 @@ export function ExistingMaterialsCard({
           </div>
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-              Các trích đoạn đã có của video này
+              Các phân đoạn đã có của video này
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Chọn trích đoạn Sẵn sàng để thiết lập phòng
+              Chọn phân đoạn Sẵn sàng để thiết lập phòng
             </p>
           </div>
         </div>
@@ -136,16 +136,16 @@ export function ExistingMaterialsCard({
       {/* Content */}
       {!videoId ? (
         <div className="flex-1 min-h-[140px] p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-center text-center text-xs text-slate-400">
-          Vui lòng chọn video ở Bước 1 để xem các trích đoạn đã tạo.
+          Vui lòng chọn video ở Bước 1 để xem các phân đoạn đã tạo.
         </div>
       ) : isLoadingMaterials ? (
         <div className="flex-1 min-h-[140px] py-8 flex items-center justify-center text-slate-400 gap-2">
           <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
-          <span className="text-xs">Đang tải danh sách trích đoạn...</span>
+          <span className="text-xs">Đang tải danh sách phân đoạn...</span>
         </div>
       ) : materials.length === 0 ? (
         <div className="flex-1 min-h-[140px] p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-center text-center text-xs text-slate-400">
-          Video này chưa có trích đoạn nào. Hãy tạo trích đoạn đầu tiên ở Bước 2 bên phải.
+          Video này chưa có phân đoạn nào. Hãy tạo phân đoạn đầu tiên ở Bước 2 bên phải.
         </div>
       ) : (
         <>
@@ -176,7 +176,7 @@ export function ExistingMaterialsCard({
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                          {mat.name || "Trích đoạn hội thoại"}
+                          {mat.name || "Phân đoạn hội thoại"}
                         </p>
 
                         {isReady ? (
@@ -207,7 +207,7 @@ export function ExistingMaterialsCard({
                                 ? "text-amber-600 bg-amber-100 dark:bg-amber-950/40"
                                 : "text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10"
                             )}
-                            title="Cập nhật trích đoạn"
+                            title="Cập nhật phân đoạn"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -218,7 +218,7 @@ export function ExistingMaterialsCard({
                           onClick={(e) => handleDeleteMaterial(mat, e)}
                           disabled={isDeleting}
                           className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all cursor-pointer"
-                          title="Xóa trích đoạn"
+                          title="Xóa phân đoạn"
                         >
                           {isDeleting ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
@@ -379,19 +379,19 @@ export function ExistingMaterialsCard({
 
               <div className="text-center space-y-1">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Xác nhận xóa trích đoạn này?
+                  Xác nhận xóa phân đoạn này?
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {confirmDeleteMaterial.name ? (
                     <>
-                      Hành động này sẽ xóa trích đoạn{" "}
+                      Hành động này sẽ xóa phân đoạn{" "}
                       <strong className="text-slate-700 dark:text-slate-200">
                         &ldquo;{confirmDeleteMaterial.name}&rdquo;
                       </strong>
                       .{" "}
                     </>
                   ) : (
-                    "Hành động này sẽ xóa trích đoạn đã chọn. "
+                    "Hành động này sẽ xóa phân đoạn đã chọn. "
                   )}
                   Bạn sẽ không thể khôi phục sau khi xóa.
                 </p>

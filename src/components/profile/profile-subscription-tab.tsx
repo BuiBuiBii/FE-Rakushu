@@ -442,14 +442,23 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
   const showPendingInList = subFilter === "all" || subFilter === "pending";
   const visiblePendingPayments = showPendingInList ? pendingPayments : [];
 
-  // Chuẩn hóa tên tính năng hiển thị cho đồng bộ (Tạo tài liệu shadowing -> Tạo học liệu, Luyện tập shadowing -> Luyện nói)
+  // Chuẩn hóa tên tính năng hiển thị cho đồng bộ (Tạo tài liệu shadowing / Tạo học liệu -> Tạo phân đoạn, Luyện tập shadowing -> Luyện nói)
   const formatFeatureDisplayName = (rawNameOrCode: string): string => {
     const raw = rawNameOrCode || "Tính năng";
     const s = raw.toUpperCase();
-    if (s.includes("MATERIAL") || s.includes("TẠO TÀI LIỆU") || s.includes("HỌC LIỆU")) {
-      return raw
-        .replace(/tài liệu\s+shadowing/gi, "học liệu")
-        .replace(/shadowing/gi, "học liệu");
+    if (
+      s.includes("MATERIAL") ||
+      s.includes("TẠO TÀI LIỆU") ||
+      s.includes("HỌC LIỆU") ||
+      s.includes("PHÂN ĐOẠN")
+    ) {
+      const replaced = raw
+        .replace(/tạo\s+học\s+liệu/gi, "Tạo phân đoạn")
+        .replace(/học\s+liệu/gi, "phân đoạn")
+        .replace(/tài\s+liệu\s+shadowing/gi, "phân đoạn")
+        .replace(/tài\s+liệu/gi, "phân đoạn")
+        .replace(/shadowing/gi, "phân đoạn");
+      return /phân đoạn/i.test(replaced) ? replaced : "Tạo phân đoạn";
     }
     if (s.includes("SHADOWING") || s.includes("PRONUNCIATION") || s.includes("TALK") || s.includes("LUYỆN TẬP")) {
       return raw
@@ -468,7 +477,12 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
     if (s.includes("QUIZ") || s.includes("KIỂM TRA")) {
       return <Sparkles className="w-4 h-4 shrink-0" style={{ color }} />;
     }
-    if (s.includes("MATERIAL") || s.includes("TẠO TÀI LIỆU") || s.includes("HỌC LIỆU")) {
+    if (
+      s.includes("MATERIAL") ||
+      s.includes("TẠO TÀI LIỆU") ||
+      s.includes("HỌC LIỆU") ||
+      s.includes("PHÂN ĐOẠN")
+    ) {
       return <FileText className="w-4 h-4 shrink-0" style={{ color }} />;
     }
     if (
@@ -489,7 +503,12 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
     if (s.includes("VIDEO")) return "#E8A33D";
     if (s.includes("QUIZ") || s.includes("KIỂM TRA")) return "#2E90D9";
     if (s.includes("CHAT") || s.includes("AI")) return "#5B8267";
-    if (s.includes("MATERIAL") || s.includes("TẠO TÀI LIỆU") || s.includes("HỌC LIỆU")) {
+    if (
+      s.includes("MATERIAL") ||
+      s.includes("TẠO TÀI LIỆU") ||
+      s.includes("HỌC LIỆU") ||
+      s.includes("PHÂN ĐOẠN")
+    ) {
       return "#8E44AD";
     }
     if (

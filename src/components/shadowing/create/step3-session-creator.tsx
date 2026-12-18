@@ -195,7 +195,7 @@ export function Step3SessionCreator({
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors self-start sm:self-auto"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Quay lại tạo trích đoạn</span>
+          <span>Quay lại tạo phân đoạn</span>
         </button>
       </div>
 
@@ -218,7 +218,7 @@ export function Step3SessionCreator({
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-bold text-[#5B8267] dark:text-emerald-400 uppercase tracking-wider">
-              Trích đoạn đã chọn
+              Phân đoạn đã chọn
             </span>
             <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white/85 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 shrink-0">
               {(selectedMaterial.roles || []).length} nhân vật
@@ -226,7 +226,7 @@ export function Step3SessionCreator({
           </div>
 
           <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
-            {selectedMaterial.name || "Trích đoạn hội thoại"}
+            {selectedMaterial.name || "Phân đoạn hội thoại"}
           </p>
 
           {videoTitle && (
@@ -324,7 +324,7 @@ export function Step3SessionCreator({
                 Thời gian bắt đầu dự kiến
               </label>
               <div className="flex items-center gap-1">
-                {[5, 15, 30].map((mins) => (
+                {[15, 30].map((mins) => (
                   <button
                     key={mins}
                     type="button"
