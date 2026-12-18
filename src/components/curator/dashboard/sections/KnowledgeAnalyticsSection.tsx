@@ -180,12 +180,12 @@ export function KnowledgeAnalyticsSection({
               </div>
 
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Mục từ chưa kích hoạt</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đơn vị kiến thức chờ kích hoạt</span>
                 <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
                   {analytics.pendingUnitsCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  Trong video có {analytics.lowConfidenceLearningUnitsCount} đơn vị độ tin cậy thấp
+                  Có {analytics.lowConfidenceLearningUnitsCount} đơn vị học tập trong video cần kiểm tra (độ tin cậy &lt;70%)
                 </span>
               </div>
             </div>

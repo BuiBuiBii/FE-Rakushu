@@ -193,7 +193,7 @@ export function VideoAnalyticsSection({
                     Phụ đề &amp; đơn vị học chưa duyệt
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                    {analytics.lowConfidenceLearningUnitsCount} đơn vị độ tin cậy thấp (&lt;70%)
+                    Có {analytics.lowConfidenceLearningUnitsCount} đơn vị học tập cần kiểm tra (độ tin cậy &lt;70%)
                   </span>
                 </div>
                 <div className="text-right shrink-0">
