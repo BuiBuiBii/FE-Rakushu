@@ -305,16 +305,18 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
             >
               <FolderTree className="w-3.5 h-3.5" />
               <span>Bộ sưu tập Tri thức</span>
-              <span
-                className={cn(
-                  "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
-                  subTab === "knowledge-collections"
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-500"
-                )}
-              >
-                {masterCollectionsTotal ?? "…"}
-              </span>
+              {masterCollectionsTotal !== null && (
+                <span
+                  className={cn(
+                    "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                    subTab === "knowledge-collections"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                  )}
+                >
+                  {masterCollectionsTotal}
+                </span>
+              )}
             </button>
 
             {/* Tab 2: GET /api/content-knowledge-collections */}
@@ -330,16 +332,18 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
             >
               <Layers className="w-3.5 h-3.5" />
               <span>Liên kết theo Thể loại</span>
-              <span
-                className={cn(
-                  "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
-                  subTab === "content-collections"
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-500"
-                )}
-              >
-                {contentCollectionsTotal ?? "…"}
-              </span>
+              {contentCollectionsTotal !== null && (
+                <span
+                  className={cn(
+                    "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                    subTab === "content-collections"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                  )}
+                >
+                  {contentCollectionsTotal}
+                </span>
+              )}
             </button>
 
             {/* Tab 3: Entries (Ẩn theo yêu cầu) */}
