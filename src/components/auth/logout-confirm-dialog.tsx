@@ -47,7 +47,7 @@ export function LogoutConfirmDialog({
             id="logout-dialog-description"
             className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed"
           >
-            Bạn có chắc chắn muốn đăng xuất khỏi tài khoản của mình? Tiến độ học và chuỗi streak đã được lưu an toàn.
+            Bạn có chắc chắn muốn đăng xuất khỏi tài khoản của mình?
           </p>
         </div>
 
