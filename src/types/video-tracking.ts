@@ -132,6 +132,8 @@ export interface EncounteredVocabularySuggestionDto {
   encounterSources: EncounterSourceDto[];
 }
 
+export type VideoRecommendationMode = "interest" | "ability";
+
 export interface KrashenVideoRecommendationDto {
   videoId: string;
   title: string;
@@ -140,13 +142,24 @@ export interface KrashenVideoRecommendationDto {
   durationFormatted: string;
   categoryName?: string | null;
   seriesTitle?: string | null;
-  totalVocabularyCount: number;
-  knownVocabularyCount: number;
-  newVocabularyCount: number;
-  knownRatio: number;
-  comprehensibilityScore: number;
-  difficultyLabel: "Ideal" | "Challenging" | "Review" | string;
+  totalVocabularyCount?: number | null;
+  knownVocabularyCount?: number | null;
+  newVocabularyCount?: number | null;
+  knownRatio?: number | null;
+  comprehensibilityScore?: number | null;
+  difficultyLabel?: "Ideal" | "Challenging" | "Review" | string | null;
   recommendationReason: string;
+  isCompleted?: boolean;
+  matchesUserInterest?: boolean;
+}
+
+export interface VideoRecommendationsResponseDto {
+  mode: VideoRecommendationMode | string;
+  hasEnoughLearningData: boolean;
+  knownVocabularyCount: number;
+  minimumKnownVocabularyCount: number;
+  canCalculateScore: boolean;
+  items: KrashenVideoRecommendationDto[];
 }
 
 export interface JlptLevelCoverageDto {

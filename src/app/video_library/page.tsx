@@ -208,12 +208,12 @@ export default function VideoDiscoveryPage() {
 
     initializeUserAndCategories();
 
-    // Tải đề xuất video theo năng lực & sở thích (Case 3 API - tối đa 12 để hỗ trợ "Xem tất cả")
+    // Tải đề xuất video theo sở thích (mode=interest, tối đa 12 để hỗ trợ "Xem tất cả")
     videoTrackingApi
-      .getVideoRecommendations({ limit: 12 })
+      .getVideoRecommendations({ mode: "interest", limit: 12 })
       .then((res) => {
         if (isMounted) {
-          setKrashenRecommendations(Array.isArray(res) ? res : []);
+          setKrashenRecommendations(res.items || []);
         }
       })
       .catch(() => {
@@ -612,11 +612,15 @@ export default function VideoDiscoveryPage() {
           seriesId: matched?.seriesId,
           seriesSlug: matched?.seriesSlug,
           seriesName: rec.seriesTitle || matched?.seriesName,
-          knownWordsCount: rec.knownVocabularyCount,
-          newWordsCount: rec.newVocabularyCount,
-          knownRatio: rec.knownRatio,
-          comprehensibilityScore: rec.comprehensibilityScore,
+          totalVocabularyCount: rec.totalVocabularyCount ?? null,
+          knownWordsCount: rec.knownVocabularyCount ?? null,
+          newWordsCount: rec.newVocabularyCount ?? null,
+          knownRatio: rec.knownRatio ?? null,
+          comprehensibilityScore: rec.comprehensibilityScore ?? null,
+          difficultyLabel: rec.difficultyLabel ?? null,
           recommendationReason: rec.recommendationReason,
+          isCompleted: rec.isCompleted,
+          matchesUserInterest: rec.matchesUserInterest,
           isCurator: true,
           description: matched?.description || rec.recommendationReason,
         };

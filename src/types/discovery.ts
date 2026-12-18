@@ -21,11 +21,15 @@ export interface VideoItem {
   watchVideoId?: string; // ID của video đầu tiên trong chuỗi
   listeners?: string; // Deprecated: không có trong database schema
   categoryId?: string;
-  knownWordsCount?: number; // Số từ đã biết
-  newWordsCount?: number; // Số từ mới
-  knownRatio?: number; // Tỷ lệ từ đã biết (0 - 1)
-  comprehensibilityScore?: number; // Độ phù hợp năng lực hiện tại (%)
+  totalVocabularyCount?: number | null; // Tổng số từ vựng phân biệt
+  knownWordsCount?: number | null; // Số từ đã biết
+  newWordsCount?: number | null; // Số từ mới
+  knownRatio?: number | null; // Tỷ lệ từ đã biết (0 - 1)
+  comprehensibilityScore?: number | null; // Độ phù hợp năng lực hiện tại (%)
+  difficultyLabel?: "Ideal" | "Challenging" | "Review" | string | null; // Nhãn độ khó Krashen
   recommendationReason?: string; // Lý do đề xuất
+  isCompleted?: boolean;
+  matchesUserInterest?: boolean;
 }
 
 export interface VideoSection {
