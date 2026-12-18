@@ -185,7 +185,7 @@ export function KnowledgeAnalyticsSection({
                   {analytics.pendingUnitsCount}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  {analytics.lowConfidenceLearningUnitsCount} mục trong video cần kiểm tra lại
+                  Đơn vị tri thức chưa được kích hoạt trong kho
                 </span>
               </div>
             </div>
