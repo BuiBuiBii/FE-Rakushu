@@ -224,6 +224,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
   useEffect(() => {
     setIsRecommendationDismissed(false);
+    setHasReachedVideoEnd(false);
     setKrashenRecommendations([]);
     setRecommendationStrategy("");
     setRecError(null);
@@ -607,10 +608,17 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const effectiveDuration = duration > 0 ? duration : totalDurationSeconds;
 
   const [isVideoCompleted, setIsVideoCompleted] = useState(false);
+  const [hasReachedVideoEnd, setHasReachedVideoEnd] = useState(false);
 
-  // Chỉ gọi API đề xuất khi Backend xác nhận video đạt >= 90% và đã tải metadata video (tránh gọi thừa / thiếu excludeSeriesId)
+  // Hiện đề xuất khi người học tua/phát tới đoạn cuối video (>= 90% hoặc kết thúc),
+  // tách biệt hoàn toàn với isVideoCompleted (xác nhận xem thực 90% từ BE để gắn badge "Đã xem xong").
+  const isRecommendationVisible =
+    (effectiveDuration > 0 && currentTime / effectiveDuration >= 0.9) ||
+    hasReachedVideoEnd;
+
+  // Chỉ gọi API đề xuất khi tới cuối video và đã tải metadata video (tránh gọi thừa / thiếu excludeSeriesId)
   useEffect(() => {
-    if (!isVideoCompleted || !isRealVideoLoaded || !params.videoId) return;
+    if (!isRecommendationVisible || !isRealVideoLoaded || !params.videoId) return;
 
     const excludeSeriesId = realVideo?.series?.id || undefined;
     const requestKey = `${params.videoId}|${excludeSeriesId ?? ""}|${recRetryNonce}`;
@@ -668,18 +676,18 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     return () => {
       isMounted = false;
     };
-  }, [isVideoCompleted, isRealVideoLoaded, params.videoId, realVideo?.series?.id, recRetryNonce]);
+  }, [isRecommendationVisible, isRealVideoLoaded, params.videoId, realVideo?.series?.id, recRetryNonce]);
 
-  // Tự động cuộn nhẹ tới khu vực đề xuất khi Backend xác nhận video đạt >= 90%
+  // Tự động cuộn nhẹ tới khu vực đề xuất khi tới cuối video
   useEffect(() => {
-    if (!isVideoCompleted || isRecommendationDismissed) return;
+    if (!isRecommendationVisible || isRecommendationDismissed) return;
     if (recommendationContainerRef.current) {
       recommendationContainerRef.current.scrollIntoView({
         behavior: "smooth",
         block: "nearest",
       });
     }
-  }, [isVideoCompleted, isRecommendationDismissed]);
+  }, [isRecommendationVisible, isRecommendationDismissed]);
 
   // Danh sách phụ đề đang kích hoạt: Chỉ sử dụng dữ liệu transcript học tập thực tế từ API
   const activeSubtitles = useMemo(() => {
@@ -1609,6 +1617,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                     lastPlaybackTimeRef.current ??
                     Math.max(0, effectiveDuration - 2);
                   setIsPlaying(false);
+                  setHasReachedVideoEnd(true);
                   if (params.videoId && effectiveDuration > 1) {
                     const start = Math.min(capturedStart, effectiveDuration);
                     const end = Math.round(effectiveDuration * 100) / 100;
@@ -1694,7 +1703,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 isRecommendationsLoading={isRecLoading}
                 recommendationsError={recError}
                 onRetryRecommendations={() => setRecRetryNonce((n) => n + 1)}
-                isVisible={isVideoCompleted}
+                isVisible={isRecommendationVisible}
                 isDismissed={isRecommendationDismissed}
                 onDismiss={() => setIsRecommendationDismissed(true)}
                 onReopen={() => setIsRecommendationDismissed(false)}
