@@ -109,11 +109,13 @@ export const videoTrackingApi = {
     mode?: VideoRecommendationMode;
     excludeVideoId?: string;
     excludeVideoIds?: string[];
+    excludeSeriesId?: string;
     limit?: number;
   }): Promise<VideoRecommendationsResponseDto> => {
     const searchParams = new URLSearchParams();
     if (params?.mode) searchParams.set("mode", params.mode);
     if (params?.excludeVideoId) searchParams.set("excludeVideoId", params.excludeVideoId);
+    if (params?.excludeSeriesId) searchParams.set("excludeSeriesId", params.excludeSeriesId);
     if (params?.limit !== undefined) searchParams.set("limit", String(params.limit));
     if (params?.excludeVideoIds?.length) {
       for (const id of params.excludeVideoIds) {
