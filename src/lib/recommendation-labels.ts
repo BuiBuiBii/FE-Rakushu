@@ -61,6 +61,39 @@ export function getVideoLibraryRecommendationTitle(strategy?: string | null): st
   }
 }
 
+export function getWatchRecommendationHeading(strategy?: string | null): {
+  title: string;
+  subtitle: string;
+} {
+  switch (strategy) {
+    case "ability":
+      return {
+        title: "Gợi ý video theo năng lực hiện tại",
+        subtitle: "Đề xuất theo công thức Krashen i+1 dựa trên vốn từ đã biết của bạn",
+      };
+    case "hybrid":
+      return {
+        title: "Video đề xuất theo sở thích và năng lực",
+        subtitle: "Kết hợp sở thích cá nhân và mức độ vừa sức Krashen i+1",
+      };
+    case "interest":
+      return {
+        title: "Video đề xuất dựa trên sở thích của bạn",
+        subtitle: "Gợi ý theo thứ tự ưu tiên các thể loại bạn quan tâm",
+      };
+    case "discovery":
+      return {
+        title: "Khám phá video dành cho bạn",
+        subtitle: "Video tuyển chọn đa dạng giúp bạn khám phá nội dung học tập",
+      };
+    default:
+      return {
+        title: "Video đề xuất tiếp theo",
+        subtitle: "Gợi ý các bài học phù hợp để tiếp tục hành trình nghe hiểu",
+      };
+  }
+}
+
 export function buildDiverseFallbackVideos<
   T extends { id: string; categoryId?: string; tag?: string; seriesId?: string }
 >(videos: T[], excludeVideoId?: string, limit = 12): T[] {

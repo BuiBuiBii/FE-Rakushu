@@ -6,6 +6,7 @@ import {
   formatKnownRatioLabel,
   formatNewWordsLabel,
   getDifficultyMeta,
+  getWatchRecommendationHeading,
 } from "@/lib/recommendation-labels";
 import {
   FolderKanban,
@@ -13,6 +14,9 @@ import {
   X,
   ChevronRight,
   ArrowRight,
+  RotateCcw,
+  AlertCircle,
+  Sparkles,
 } from "lucide-react";
 import { LearnerVideoItem } from "@/types/video-api";
 import { KrashenVideoRecommendationDto } from "@/types/video-tracking";
@@ -28,8 +32,11 @@ interface BelowSubtitleRecommendationsProps {
   categoryName?: string;
   currentVideoId: string;
   seriesVideos: LearnerVideoItem[];
-  categoryVideos: LearnerVideoItem[];
   recommendedItems?: KrashenVideoRecommendationDto[];
+  recommendationStrategy?: string;
+  isRecommendationsLoading?: boolean;
+  recommendationsError?: string | null;
+  onRetryRecommendations?: () => void;
   isVisible: boolean;
   isDismissed: boolean;
   onDismiss: () => void;
@@ -74,22 +81,22 @@ export function BelowSubtitleRecommendations({
   categoryName,
   currentVideoId,
   seriesVideos,
-  categoryVideos,
   recommendedItems = [],
+  recommendationStrategy,
+  isRecommendationsLoading = false,
+  recommendationsError = null,
+  onRetryRecommendations,
   isVisible,
   isDismissed,
   onDismiss,
   onReopen,
 }: BelowSubtitleRecommendationsProps) {
   const hasSeries = Boolean(seriesId && seriesVideos && seriesVideos.length > 1);
-  const displayedKrashen = (recommendedItems || []).slice(0, 4);
-  // Giới hạn tối đa 4 video đề xuất
-  const displayedRecommended = (categoryVideos || []).slice(0, 4);
-  const hasKrashen = displayedKrashen.length > 0;
-  const hasCategory = hasKrashen || displayedRecommended.length > 0;
+  const displayedRecommended = (recommendedItems || []).slice(0, 4);
+  const heading = getWatchRecommendationHeading(recommendationStrategy);
 
-  const [activeTab, setActiveTab] = useState<"series" | "category">(
-    hasSeries ? "series" : "category"
+  const [activeTab, setActiveTab] = useState<"series" | "recommended">(
+    hasSeries ? "series" : "recommended"
   );
   const userPickedTabRef = useRef(false);
 
@@ -99,7 +106,7 @@ export function BelowSubtitleRecommendations({
     }
   }, [hasSeries]);
 
-  if (!isVisible || (!hasSeries && !hasCategory)) {
+  if (!isVisible) {
     return null;
   }
 
@@ -163,8 +170,8 @@ export function BelowSubtitleRecommendations({
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-center">
-            {/* Tabs switcher nếu có cả Series và Video đề xuất */}
-            {hasSeries && hasCategory && (
+            {/* Tabs switcher khi video thuộc Series */}
+            {hasSeries && (
               <div className="flex items-center bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-xl text-xs font-semibold">
                 <button
                   type="button"
@@ -186,11 +193,11 @@ export function BelowSubtitleRecommendations({
                   type="button"
                   onClick={() => {
                     userPickedTabRef.current = true;
-                    setActiveTab("category");
+                    setActiveTab("recommended");
                   }}
                   className={cn(
                     "px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer",
-                    activeTab === "category"
+                    activeTab === "recommended"
                       ? "bg-white dark:bg-[#1a2533] text-[#5B8267] dark:text-[#7ba989] shadow-xs font-bold"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   )}
@@ -337,30 +344,72 @@ export function BelowSubtitleRecommendations({
           </div>
         )}
 
-        {/* ── TAB 2: Video đề xuất theo năng lực hiện tại (Case 3 API) / Fallback đa thể loại ── */}
-        {(activeTab === "category" || !hasSeries) && hasCategory && (
+        {/* ── TAB 2: Video đề xuất từ Backend (ability -> nếu thiếu dữ liệu thì interest/discovery) ── */}
+        {(activeTab === "recommended" || !hasSeries) && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
-                {hasKrashen
-                  ? "Gợi ý video theo năng lực hiện tại của bạn"
-                  : "Gợi ý bài học hấp dẫn dành cho bạn"}
-              </span>
-              <span className="text-[11px] text-slate-400">
-                {hasKrashen ? displayedKrashen.length : displayedRecommended.length} video đề xuất
-              </span>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs">
+              <div className="space-y-0.5">
+                <span className="font-semibold text-slate-800 dark:text-slate-200 block">
+                  {heading.title}
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                  {heading.subtitle}
+                </span>
+              </div>
+              {!isRecommendationsLoading && !recommendationsError && (
+                <span className="text-[11px] text-slate-400 shrink-0">
+                  {displayedRecommended.length} video đề xuất
+                </span>
+              )}
             </div>
 
-            {hasKrashen ? (
+            {isRecommendationsLoading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {displayedKrashen.map((rec) => {
-                  const matchedFallback =
-                    seriesVideos.find((v) => v.id === rec.videoId) ||
-                    categoryVideos.find((v) => v.id === rec.videoId);
-                  const thumb =
-                    rec.thumbnailUrl ||
-                    (matchedFallback ? getThumbnailUrl(matchedFallback) : null) ||
-                    "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
+                {[0, 1, 2, 3].map((idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 space-y-3 animate-pulse"
+                  >
+                    <div className="aspect-video w-full rounded-xl bg-slate-200 dark:bg-slate-800" />
+                    <div className="space-y-2">
+                      <div className="h-4 w-4/5 rounded bg-slate-200 dark:bg-slate-800" />
+                      <div className="h-3 w-1/2 rounded bg-slate-100 dark:bg-slate-800/70" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : recommendationsError ? (
+              <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-5 text-center space-y-2.5">
+                <AlertCircle className="w-5 h-5 text-rose-500 mx-auto" />
+                <p className="text-xs sm:text-sm font-medium text-rose-700 dark:text-rose-300">
+                  {recommendationsError}
+                </p>
+                {onRetryRecommendations && (
+                  <button
+                    type="button"
+                    onClick={onRetryRecommendations}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Thử lại</span>
+                  </button>
+                )}
+              </div>
+            ) : displayedRecommended.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/40 p-6 text-center space-y-1.5">
+                <Sparkles className="w-5 h-5 text-slate-400 mx-auto" />
+                <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300">
+                  Chưa có video đề xuất phù hợp ngoài chuỗi hiện tại
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Bạn có thể khám phá thêm video mới trong Kho video.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {displayedRecommended.map((rec) => {
+                  const thumb = rec.thumbnailUrl || FALLBACK_THUMBNAIL;
+                  const hasScore = rec.comprehensibilityScore != null;
                   return (
                     <Link
                       key={rec.videoId}
@@ -379,7 +428,7 @@ export function BelowSubtitleRecommendations({
                           }}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        {rec.comprehensibilityScore != null && (
+                        {hasScore && (
                           <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[11px] font-bold backdrop-blur-xs shadow-xs">
                             Phù hợp {rec.comprehensibilityScore}%
                           </div>
@@ -396,18 +445,27 @@ export function BelowSubtitleRecommendations({
                         >
                           {rec.title}
                         </h5>
+                        {rec.seriesTitle && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            Series: {rec.seriesTitle}
+                          </div>
+                        )}
                         {rec.knownRatio != null &&
                           rec.knownVocabularyCount != null &&
-                          rec.totalVocabularyCount != null && (
+                          rec.totalVocabularyCount != null ? (
                             <div className="text-xs text-slate-500 dark:text-slate-400">
                               {formatKnownRatioLabel(rec.knownRatio)} ({rec.knownVocabularyCount}/{rec.totalVocabularyCount} từ)
                             </div>
-                          )}
+                          ) : rec.recommendationReason ? (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                              {rec.recommendationReason}
+                            </div>
+                          ) : null}
                         <div className="pt-0.5 flex items-center gap-1.5 flex-wrap">
                           <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] truncate max-w-full">
                             {rec.categoryName || "Tuyển chọn"}
                           </span>
-                          {rec.difficultyLabel && (
+                          {hasScore && rec.difficultyLabel && (
                             <span
                               className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-medium border ${
                                 getDifficultyMeta(rec.difficultyLabel).pillClass
@@ -416,7 +474,7 @@ export function BelowSubtitleRecommendations({
                               {getDifficultyMeta(rec.difficultyLabel).label}
                             </span>
                           )}
-                          {rec.newVocabularyCount != null && (
+                          {hasScore && rec.newVocabularyCount != null && (
                             <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300">
                               {formatNewWordsLabel(rec.newVocabularyCount)}
                             </span>
@@ -426,46 +484,6 @@ export function BelowSubtitleRecommendations({
                     </Link>
                   );
                 })}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {displayedRecommended.map((item) => (
-                  <Link
-                    key={item.id}
-                    href={`/watch/${item.id}`}
-                    className="group rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 hover:border-[#5B8267]/50 hover:shadow-sm transition-all flex flex-col justify-between"
-                  >
-                    <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-800 mb-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={getThumbnailUrl(item)}
-                        alt={item.title}
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = FALLBACK_THUMBNAIL;
-                        }}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 font-mono text-[11px] text-white">
-                        {formatDuration(item.duration)}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <h5
-                        className="text-sm font-bold text-slate-800 dark:text-slate-200 line-clamp-2 group-hover:text-[#5B8267] transition-colors leading-snug"
-                        title={item.title}
-                      >
-                        {item.title}
-                      </h5>
-                      <div className="pt-0.5">
-                        <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] truncate max-w-full">
-                          {item.contentCategory?.name || "Tuyển chọn"}
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
               </div>
             )}
           </div>

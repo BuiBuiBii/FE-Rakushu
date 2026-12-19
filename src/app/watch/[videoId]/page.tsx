@@ -75,10 +75,13 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
   // Danh sách các video trong cùng chuỗi bài học (Series)
   const [seriesVideos, setSeriesVideos] = useState<LearnerVideoItem[]>([]);
-  // Danh sách các video có cùng thể loại nội dung (Content Category fallback)
-  const [categoryVideos, setCategoryVideos] = useState<LearnerVideoItem[]>([]);
-  // Danh sách video đề xuất cá nhân hóa theo năng lực (Case 3 API)
+  const [isRealVideoLoaded, setIsRealVideoLoaded] = useState<boolean>(false);
+  // Danh sách video đề xuất từ Backend (ability -> nếu chưa đủ dữ liệu thì gọi interest)
   const [krashenRecommendations, setKrashenRecommendations] = useState<KrashenVideoRecommendationDto[]>([]);
+  const [recommendationStrategy, setRecommendationStrategy] = useState<string>("");
+  const [isRecLoading, setIsRecLoading] = useState<boolean>(false);
+  const [recError, setRecError] = useState<string | null>(null);
+  const [recRetryNonce, setRecRetryNonce] = useState<number>(0);
   const [isRecommendationDismissed, setIsRecommendationDismissed] = useState<boolean>(false);
   const [resumePromptSecond, setResumePromptSecond] = useState<number | null>(null);
   const [resumeCoveragePercent, setResumeCoveragePercent] = useState<number>(0);
@@ -137,18 +140,29 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   // Fetch real video from backend API if available
   useEffect(() => {
     let isMounted = true;
-    if (params.videoId) {
-      videoApi
-        .getVideoById(params.videoId)
-        .then((res) => {
-          if (isMounted && res) {
-            setRealVideo(res);
-          }
-        })
-        .catch((err) => {
-          console.warn("Không thể tải chi tiết video từ API:", err);
-        });
+    setIsRealVideoLoaded(false);
+    setRealVideo(null);
+    if (!params.videoId) {
+      setIsRealVideoLoaded(true);
+      return;
     }
+
+    videoApi
+      .getVideoById(params.videoId)
+      .then((res) => {
+        if (isMounted && res) {
+          setRealVideo(res);
+        }
+      })
+      .catch((err) => {
+        console.warn("Không thể tải chi tiết video từ API:", err);
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsRealVideoLoaded(true);
+        }
+      });
+
     return () => {
       isMounted = false;
     };
@@ -204,91 +218,18 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     };
   }, [realVideo?.series?.id, realVideo?.series?.isActive]);
 
-  // Reset trạng thái đóng gợi ý & tải đề xuất video theo năng lực (mode=ability) khi đổi video
-  const hasRefreshedRecsOnCompleteRef = useRef<string | null>(null);
+  // Reset trạng thái đóng gợi ý & dữ liệu đề xuất khi đổi video
+  const recRequestSeqRef = useRef<number>(0);
+  const loadedRecKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     setIsRecommendationDismissed(false);
-    hasRefreshedRecsOnCompleteRef.current = null;
-    let isMounted = true;
-
-    videoTrackingApi
-      .getVideoRecommendations({ mode: "ability", excludeVideoId: params.videoId, limit: 4 })
-      .then((res) => {
-        if (isMounted) {
-          setKrashenRecommendations(res.items || []);
-        }
-      })
-      .catch(() => {
-        if (isMounted) setKrashenRecommendations([]);
-      });
-
-    return () => {
-      isMounted = false;
-    };
+    setKrashenRecommendations([]);
+    setRecommendationStrategy("");
+    setRecError(null);
+    setIsRecLoading(false);
+    loadedRecKeyRef.current = null;
   }, [params.videoId]);
-
-  // Tải danh sách video đa dạng thể loại fallback (Tối đa 4 video)
-  useEffect(() => {
-    let isMounted = true;
-
-    videoApi
-      .getCuratedVideos({ pageSize: 50 })
-      .then((res) => {
-        if (!isMounted) return;
-        const items = Array.isArray(res?.items) ? res.items : [];
-        const currentSeriesId = realVideo?.series?.id;
-
-        const approved = items.filter((it) => {
-          if (it.id === params.videoId) return false;
-          // Không lặp lại các video cùng chuỗi bài học (đã có tab riêng Trong chuỗi)
-          if (currentSeriesId && it.series?.id === currentSeriesId) return false;
-
-          const statusStr = String(it.status ?? "").toLowerCase().trim();
-          return (
-            statusStr === "6" ||
-            ["ready", "approved", "completed", "published"].includes(statusStr) ||
-            (String(it.sourceType ?? "").toLowerCase() === "curated" &&
-              !["draft", "rejected", "pending"].includes(statusStr))
-          );
-        });
-
-        // Ưu tiên chọn các video thuộc các thể loại khác nhau để đa dạng hóa gợi ý
-        const diverseList: LearnerVideoItem[] = [];
-        const seenCategories = new Set<string>();
-
-        // Lượt 1: Mỗi thể loại lấy 1 video đại diện
-        for (const item of approved) {
-          const catKey = item.contentCategory?.id || item.contentCategory?.name || "other";
-          if (!seenCategories.has(catKey)) {
-            seenCategories.add(catKey);
-            diverseList.push(item);
-            if (diverseList.length >= 4) break;
-          }
-        }
-
-        // Lượt 2: Nếu chưa đủ 4 video thì bổ sung thêm các video khác
-        if (diverseList.length < 4) {
-          const diverseIds = new Set(diverseList.map((v) => v.id));
-          for (const item of approved) {
-            if (!diverseIds.has(item.id)) {
-              diverseList.push(item);
-              if (diverseList.length >= 4) break;
-            }
-          }
-        }
-
-        // Chỉ hiển thị tối đa 4 video
-        setCategoryVideos(diverseList.slice(0, 4));
-      })
-      .catch(() => {
-        if (isMounted) setCategoryVideos([]);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [realVideo?.contentCategory?.id, realVideo?.series?.id, params.videoId]);
 
   // Fetch Learner Transcript endpoint: GET /api/videos/{videoId}/transcript/learning
   useEffect(() => {
@@ -667,34 +608,78 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
   const [isVideoCompleted, setIsVideoCompleted] = useState(false);
 
-  // Tự động cuộn nhẹ & làm mới gợi ý 1 lần khi Backend xác nhận video đạt >= 90% (isVideoCompleted)
+  // Chỉ gọi API đề xuất khi Backend xác nhận video đạt >= 90% và đã tải metadata video (tránh gọi thừa / thiếu excludeSeriesId)
   useEffect(() => {
-    if (!isVideoCompleted) return;
+    if (!isVideoCompleted || !isRealVideoLoaded || !params.videoId) return;
 
-    if (
-      params.videoId &&
-      hasRefreshedRecsOnCompleteRef.current !== params.videoId
-    ) {
-      hasRefreshedRecsOnCompleteRef.current = params.videoId;
-      videoTrackingApi
-        .getVideoRecommendations({
+    const excludeSeriesId = realVideo?.series?.id || undefined;
+    const requestKey = `${params.videoId}|${excludeSeriesId ?? ""}|${recRetryNonce}`;
+    if (loadedRecKeyRef.current === requestKey) return;
+    loadedRecKeyRef.current = requestKey;
+
+    const seq = ++recRequestSeqRef.current;
+    let isMounted = true;
+
+    const loadRecommendations = async () => {
+      setIsRecLoading(true);
+      setRecError(null);
+
+      try {
+        const abilityRes = await videoTrackingApi.getVideoRecommendations({
           mode: "ability",
-          excludeVideoId: params.videoId,
           limit: 4,
-        })
-        .then((res) => {
-          setKrashenRecommendations(res.items || []);
-        })
-        .catch(() => {});
-    }
+          excludeVideoId: params.videoId,
+          excludeSeriesId,
+        });
 
-    if (!isRecommendationDismissed && recommendationContainerRef.current) {
+        if (!isMounted || seq !== recRequestSeqRef.current) return;
+
+        if (!abilityRes.hasEnoughLearningData) {
+          const interestRes = await videoTrackingApi.getVideoRecommendations({
+            mode: "interest",
+            limit: 4,
+            excludeVideoId: params.videoId,
+            excludeSeriesId,
+          });
+
+          if (!isMounted || seq !== recRequestSeqRef.current) return;
+
+          setKrashenRecommendations(interestRes.items || []);
+          setRecommendationStrategy(interestRes.recommendationStrategy || "interest");
+        } else {
+          setKrashenRecommendations(abilityRes.items || []);
+          setRecommendationStrategy(abilityRes.recommendationStrategy || "ability");
+        }
+      } catch {
+        if (!isMounted || seq !== recRequestSeqRef.current) return;
+        setKrashenRecommendations([]);
+        setRecommendationStrategy("");
+        setRecError("Không thể tải danh sách video đề xuất. Vui lòng thử lại.");
+        loadedRecKeyRef.current = null;
+      } finally {
+        if (isMounted && seq === recRequestSeqRef.current) {
+          setIsRecLoading(false);
+        }
+      }
+    };
+
+    loadRecommendations();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isVideoCompleted, isRealVideoLoaded, params.videoId, realVideo?.series?.id, recRetryNonce]);
+
+  // Tự động cuộn nhẹ tới khu vực đề xuất khi Backend xác nhận video đạt >= 90%
+  useEffect(() => {
+    if (!isVideoCompleted || isRecommendationDismissed) return;
+    if (recommendationContainerRef.current) {
       recommendationContainerRef.current.scrollIntoView({
         behavior: "smooth",
         block: "nearest",
       });
     }
-  }, [isVideoCompleted, isRecommendationDismissed, params.videoId]);
+  }, [isVideoCompleted, isRecommendationDismissed]);
 
   // Danh sách phụ đề đang kích hoạt: Chỉ sử dụng dữ liệu transcript học tập thực tế từ API
   const activeSubtitles = useMemo(() => {
@@ -1704,8 +1689,11 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 categoryName={realVideo?.contentCategory?.name}
                 currentVideoId={params.videoId}
                 seriesVideos={seriesVideos}
-                categoryVideos={categoryVideos}
                 recommendedItems={krashenRecommendations}
+                recommendationStrategy={recommendationStrategy}
+                isRecommendationsLoading={isRecLoading}
+                recommendationsError={recError}
+                onRetryRecommendations={() => setRecRetryNonce((n) => n + 1)}
                 isVisible={isVideoCompleted}
                 isDismissed={isRecommendationDismissed}
                 onDismiss={() => setIsRecommendationDismissed(true)}
