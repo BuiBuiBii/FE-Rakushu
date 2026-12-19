@@ -34,7 +34,6 @@ import {
   ToggleRight,
   ArrowRight,
   Home,
-  ShieldCheck,
 } from "lucide-react";
 import { seriesApi, storageApi, videoApi } from "@/api";
 import { showTopToast } from "@/lib/toast-helper";
@@ -683,34 +682,19 @@ export default function CuratorSeriesPage() {
 
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
-      {/* ── 1. Breadcrumbs & Header ── */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-1">
-          {/* Breadcrumbs */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
-            <Link
-              href="/curator"
-              className="hover:text-[#5B8267] dark:hover:text-[#88be96] flex items-center gap-1 transition-colors"
-            >
-              <Home className="w-3.5 h-3.5" />
-              <span>Curator</span>
-            </Link>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-            <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
-              Chuỗi bài học
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Quản lý Chuỗi bài học
-            </h1>
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-[#5B8267]/15 text-[#3d654a] dark:text-[#88be96] border border-[#5B8267]/25 inline-flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3" />
-              <span>Curated Series</span>
-            </span>
-          </div>
-        </div>
+      {/* ── 1. Breadcrumbs ── */}
+      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+        <Link
+          href="/curator"
+          className="hover:text-[#5B8267] dark:hover:text-[#88be96] flex items-center gap-1 transition-colors"
+        >
+          <Home className="w-3.5 h-3.5" />
+          <span>Curator</span>
+        </Link>
+        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+        <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
+          Chuỗi bài học
+        </span>
       </div>
 
       {/* ── 2. Search & Tabs Filter & View Mode & Create Series ── */}

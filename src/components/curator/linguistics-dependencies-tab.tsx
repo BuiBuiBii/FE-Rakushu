@@ -1098,13 +1098,12 @@ export const LinguisticsDependenciesTab: React.FC = () => {
                 <th className="py-3 px-4">Tên tiếng Nhật (係り受け)</th>
                 <th className="py-3 px-4">Tên tiếng Việt</th>
                 <th className="py-3 px-4">Mô tả chức năng ngữ pháp</th>
-                <th className="py-3 px-4 text-center">Trực quan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
               {isLoading && relations.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
+                  <td colSpan={4} className="py-8 text-center text-slate-400">
                     <div className="flex items-center justify-center gap-2 text-xs">
                       <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
                       <span>Đang nạp dữ liệu quan hệ cú pháp...</span>
@@ -1113,7 +1112,7 @@ export const LinguisticsDependenciesTab: React.FC = () => {
                 </tr>
               ) : filteredRelations.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
+                  <td colSpan={4} className="py-8 text-center text-slate-400">
                     Không tìm thấy quan hệ cú pháp phù hợp với từ khóa &quot;{searchQuery}&quot;
                   </td>
                 </tr>
@@ -1146,22 +1145,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 max-w-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                         {r.descriptionVi}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setHighlightedRel(r.depRel);
-                          }}
-                          className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
-                            isHighlighted
-                              ? "bg-[#5B8267] text-white"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#5B8267]"
-                          }`}
-                        >
-                          {isHighlighted ? "Đang chọn" : "Xem cây"}
-                        </button>
                       </td>
                     </tr>
                   );
