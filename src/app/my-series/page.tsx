@@ -46,6 +46,10 @@ import {
   validateUpdateSeries,
   toSeriesSlug,
   JAPANESE_CHARACTERS_REGEX,
+  findDuplicateSeriesDisplayOrder,
+  getSeriesDuplicateOrderMessage,
+  getNextAvailableSeriesDisplayOrder,
+  normalizeSeriesDisplayOrderInput,
 } from "@/types/series";
 import { cn } from "@/lib/utils";
 import { showTopToast } from "@/lib/toast-helper";
@@ -77,7 +81,7 @@ export default function MySeriesPage() {
   const [formDescription, setFormDescription] = useState("");
   const [formThumbnailKey, setFormThumbnailKey] = useState("");
   const [selectedThumbnailFile, setSelectedThumbnailFile] = useState<File | null>(null);
-  const [formDisplayOrder, setFormDisplayOrder] = useState<number>(0);
+  const [formDisplayOrder, setFormDisplayOrder] = useState<number>(1);
   const [formIsActive, setFormIsActive] = useState<boolean>(true);
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string>("");
   const [isUploadingThumbnail, setIsUploadingThumbnail] = useState<boolean>(false);
@@ -235,7 +239,7 @@ export default function MySeriesPage() {
     setFormThumbnailKey("");
     setSelectedThumbnailFile(null);
     setThumbnailPreviewUrl("");
-    setFormDisplayOrder(seriesList.length);
+    setFormDisplayOrder(getNextAvailableSeriesDisplayOrder(seriesList));
     setFormIsActive(true);
     setFormError(null);
     setFieldErrors({});
@@ -253,7 +257,7 @@ export default function MySeriesPage() {
     setFormThumbnailKey(item.thumbnailKey || "");
     setSelectedThumbnailFile(null);
     setThumbnailPreviewUrl(item.thumbnailKey || "");
-    setFormDisplayOrder(item.displayOrder ?? 0);
+    setFormDisplayOrder(Math.max(1, item.displayOrder ?? 1));
     setFormIsActive(item.isActive !== false);
     setFormError(null);
     setFieldErrors({});
@@ -342,6 +346,18 @@ export default function MySeriesPage() {
         setFormError(firstErr || "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại.");
         return;
       }
+    }
+
+    const duplicateOrderSeries = findDuplicateSeriesDisplayOrder(
+      seriesList,
+      Number(formDisplayOrder),
+      editingSeries?.id
+    );
+    if (duplicateOrderSeries) {
+      const dupMsg = getSeriesDuplicateOrderMessage(Number(formDisplayOrder), duplicateOrderSeries);
+      setFieldErrors((prev) => ({ ...prev, displayOrder: dupMsg }));
+      setFormError(dupMsg);
+      return;
     }
 
     setIsSubmitting(true);
@@ -740,7 +756,7 @@ export default function MySeriesPage() {
             onChange={(e) => setSortBy(e.target.value as any)}
             className="h-9 px-3 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:border-[#5B8267] cursor-pointer"
           >
-            <option value="order_asc">Thứ tự (#0 ➔ #N)</option>
+            <option value="order_asc">Thứ tự (#1 ➔ #N)</option>
             <option value="order_desc">Thứ tự ngược lại</option>
             <option value="name_asc">Tên (A-Z)</option>
             <option value="newest">Mới tạo gần đây</option>
@@ -1265,24 +1281,48 @@ export default function MySeriesPage() {
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Thứ tự hiển thị
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={formDisplayOrder}
-                    onChange={(e) => setFormDisplayOrder(Number(e.target.value) || 0)}
-                    placeholder="0"
-                    className={cn(
-                      "w-full h-11 px-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
-                      fieldErrors.displayOrder
-                        ? "border-red-500 dark:border-red-500"
-                        : "border-slate-200 dark:border-slate-700"
-                    )}
-                  />
-                  {fieldErrors.displayOrder && (
-                    <span className="text-[11px] text-red-500 mt-1 block">
-                      {fieldErrors.displayOrder}
-                    </span>
-                  )}
+                  {(() => {
+                    const duplicateOrderSeries = findDuplicateSeriesDisplayOrder(
+                      seriesList,
+                      Number(formDisplayOrder),
+                      editingSeries?.id
+                    );
+                    const displayOrderError =
+                      fieldErrors.displayOrder ||
+                      (duplicateOrderSeries
+                        ? getSeriesDuplicateOrderMessage(Number(formDisplayOrder), duplicateOrderSeries)
+                        : undefined);
+                    return (
+                      <>
+                        <input
+                          type="number"
+                          min={1}
+                          value={formDisplayOrder}
+                          onChange={(e) => {
+                            setFormDisplayOrder(normalizeSeriesDisplayOrderInput(e.target.value));
+                            setFieldErrors((prev) => {
+                              if (!prev.displayOrder) return prev;
+                              const copy = { ...prev };
+                              delete copy.displayOrder;
+                              return copy;
+                            });
+                          }}
+                          placeholder="1"
+                          className={cn(
+                            "w-full h-11 px-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
+                            displayOrderError
+                              ? "border-red-500 dark:border-red-500"
+                              : "border-slate-200 dark:border-slate-700"
+                          )}
+                        />
+                        {displayOrderError && (
+                          <span className="text-[11px] text-red-500 mt-1 block">
+                            {displayOrderError}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -1434,8 +1474,18 @@ export default function MySeriesPage() {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || isUploadingThumbnail}
-                  className="px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#496a53] text-white text-xs font-bold shadow-md shadow-[#5B8267]/20 inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                  disabled={
+                    isSubmitting ||
+                    isUploadingThumbnail ||
+                    Boolean(
+                      findDuplicateSeriesDisplayOrder(
+                        seriesList,
+                        Number(formDisplayOrder),
+                        editingSeries?.id
+                      )
+                    )
+                  }
+                  className="px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#496a53] text-white text-xs font-bold shadow-md shadow-[#5B8267]/20 inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSubmitting || isUploadingThumbnail ? (
                     <>

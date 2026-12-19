@@ -510,13 +510,13 @@ export default function CuratorVideosPage() {
       );
 
       const statusLabelsVi: Record<VideoStatusName, string> = {
-        Draft: "Bản nháp (Draft = 1)",
-        Pending: "Chờ kiểm định (Pending = 2)",
-        Rejected: "Bị từ chối (Rejected = 3)",
-        Processing: "Đang xử lý (Processing = 4)",
-        Reviewing: "Đang kiểm duyệt (Reviewing = 5)",
-        Ready: "Sẵn sàng (Ready = 6)",
-        Archived: "Đã lưu trữ (Archived = 7)",
+        Draft: "Bản nháp",
+        Pending: "Chờ kiểm định",
+        Rejected: "Bị từ chối",
+        Processing: "Đang xử lý",
+        Reviewing: "Đang kiểm duyệt",
+        Ready: "Sẵn sàng",
+        Archived: "Đã lưu trữ",
       };
 
       if (targetStatus === "Archived") {

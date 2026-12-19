@@ -44,6 +44,7 @@ import {
   UpdateSeriesRequest,
   SeriesFormErrors,
   validateUpdateSeries,
+  normalizeSeriesDisplayOrderInput,
 } from "@/types/series";
 import { LearnerVideoItem } from "@/types/video-api";
 import {
@@ -150,7 +151,7 @@ export default function SeriesDetailPage() {
   const [isUploadingThumbnail, setIsUploadingThumbnail] = useState(false);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
   const [seriesFormDescription, setSeriesFormDescription] = useState("");
-  const [seriesFormDisplayOrder, setSeriesFormDisplayOrder] = useState<number>(0);
+  const [seriesFormDisplayOrder, setSeriesFormDisplayOrder] = useState<number>(1);
   const [seriesFormIsActive, setSeriesFormIsActive] = useState(true);
   const [seriesFieldErrors, setSeriesFieldErrors] = useState<SeriesFormErrors>({});
   const [seriesSubmitError, setSeriesSubmitError] = useState<string | null>(null);
@@ -289,7 +290,10 @@ export default function SeriesDetailPage() {
           sourceList = [];
         }
 
-        const mappedVideos: ImportedVideo[] = sourceList.map(mapLearnerVideoToImportedVideo);
+        // Chỉ hiển thị các video đã ở trạng thái sẵn sàng học tập
+        const mappedVideos: ImportedVideo[] = sourceList
+          .map(mapLearnerVideoToImportedVideo)
+          .filter((video) => !video.isSoftDeleted && video.status === "approved");
 
         // Sắp xếp video theo sortOrder tăng dần (hoặc thứ tự bài học)
         mappedVideos.sort(
@@ -384,7 +388,7 @@ export default function SeriesDetailPage() {
     setSelectedThumbnailFile(null);
     setThumbnailPreviewUrl(series.thumbnailKey || "");
     setSeriesFormDescription(series.description || "");
-    setSeriesFormDisplayOrder(series.displayOrder ?? 0);
+    setSeriesFormDisplayOrder(Math.max(1, series.displayOrder ?? 1));
     setSeriesFormIsActive(series.isActive ?? true);
     setSeriesFieldErrors({});
     setSeriesSubmitError(null);
@@ -703,12 +707,12 @@ export default function SeriesDetailPage() {
                   <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
                     {searchQuery
                       ? "Không tìm thấy video nào phù hợp với từ khóa"
-                      : "Chưa có video nào trong chuỗi bài học này"}
+                      : "Chưa có video nào ở trạng thái sẵn sàng trong chuỗi bài học này"}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
                     {searchQuery
                       ? "Hãy thử tìm kiếm bằng từ khóa khác."
-                      : "Bạn có thể tải lên video bài học mới vào chuỗi này để bắt đầu học tập."}
+                      : "Các video mới tải lên sẽ hiển thị tại đây sau khi được xử lý và duyệt sang trạng thái sẵn sàng."}
                   </p>
                   {!searchQuery && (
                     <Link
@@ -946,11 +950,23 @@ export default function SeriesDetailPage() {
                 </label>
                 <input
                   type="number"
-                  min={0}
+                  min={1}
                   value={seriesFormDisplayOrder}
-                  onChange={(e) => setSeriesFormDisplayOrder(Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    setSeriesFormDisplayOrder(normalizeSeriesDisplayOrderInput(e.target.value));
+                    setSeriesFieldErrors((prev) => {
+                      if (!prev.displayOrder) return prev;
+                      const copy = { ...prev };
+                      delete copy.displayOrder;
+                      return copy;
+                    });
+                  }}
+                  placeholder="1"
                   className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
                 />
+                {seriesFieldErrors.displayOrder && (
+                  <p className="text-xs text-red-500 mt-1">{seriesFieldErrors.displayOrder}</p>
+                )}
               </div>
 
               {/* Ảnh bìa chuỗi bài (Upload từ file) */}

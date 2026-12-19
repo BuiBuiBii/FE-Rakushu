@@ -107,11 +107,11 @@ export function validateCreateSeries(data: Partial<CreateSeriesRequest>): {
     errors.japaneseName = "Tên tiếng Nhật không được vượt quá 150 ký tự.";
   }
 
-  // 4. Validate displayOrder (Tùy chọn, mặc định 0)
+  // 4. Validate displayOrder (Tùy chọn, mặc định 1, tối thiểu 1)
   if (data.displayOrder !== undefined && data.displayOrder !== null) {
     const num = Number(data.displayOrder);
-    if (isNaN(num) || num < 0 || !Number.isInteger(num)) {
-      errors.displayOrder = "Thứ tự sắp xếp phải là số nguyên không âm (≥ 0).";
+    if (isNaN(num) || num < 1 || !Number.isInteger(num)) {
+      errors.displayOrder = "Thứ tự hiển thị phải là số nguyên dương (≥ 1).";
     }
   }
 
@@ -164,8 +164,8 @@ export function validateUpdateSeries(data: Partial<UpdateSeriesRequest>): {
 
   if (data.displayOrder !== undefined && data.displayOrder !== null) {
     const num = Number(data.displayOrder);
-    if (isNaN(num) || num < 0 || !Number.isInteger(num)) {
-      errors.displayOrder = "Thứ tự sắp xếp phải là số nguyên không âm (≥ 0).";
+    if (isNaN(num) || num < 1 || !Number.isInteger(num)) {
+      errors.displayOrder = "Thứ tự hiển thị phải là số nguyên dương (≥ 1).";
     }
   }
 
@@ -183,4 +183,50 @@ export function validateUpdateSeries(data: Partial<UpdateSeriesRequest>): {
     isValid: Object.keys(errors).length === 0,
     errors,
   };
+}
+
+/**
+ * Tìm series khác đang dùng trùng thứ tự hiển thị (displayOrder)
+ */
+export function findDuplicateSeriesDisplayOrder(
+  seriesList: SeriesResponse[],
+  displayOrder: number,
+  excludeSeriesId?: string
+): SeriesResponse | undefined {
+  if (!Number.isFinite(displayOrder)) return undefined;
+  return seriesList.find(
+    (s) =>
+      (!excludeSeriesId || s.id !== excludeSeriesId) &&
+      (s.displayOrder ?? 0) === displayOrder
+  );
+}
+
+/**
+ * Tạo thông báo validation khi trùng thứ tự hiển thị series
+ */
+export function getSeriesDuplicateOrderMessage(
+  displayOrder: number,
+  conflictingSeries: SeriesResponse
+): string {
+  const title = conflictingSeries.name || conflictingSeries.japaneseName || conflictingSeries.slug;
+  return `Thứ tự hiển thị #${displayOrder} đã được sử dụng bởi chuỗi bài "${title}". Vui lòng chọn số khác.`;
+}
+
+/**
+ * Chuẩn hóa giá trị nhập thứ tự hiển thị series, luôn tối thiểu là 1
+ */
+export function normalizeSeriesDisplayOrderInput(rawValue: string): number {
+  const parsed = Number.parseInt(rawValue, 10);
+  return Number.isNaN(parsed) || parsed < 1 ? 1 : parsed;
+}
+
+/**
+ * Gợi ý giá trị displayOrder chưa bị trùng khi mở modal tạo mới series (tối thiểu là 1)
+ */
+export function getNextAvailableSeriesDisplayOrder(seriesList: SeriesResponse[]): number {
+  const usedOrders = new Set(seriesList.map((s) => s.displayOrder ?? 0));
+  const candidate = Math.max(1, seriesList.length + 1);
+  if (!usedOrders.has(candidate)) return candidate;
+  const maxOrder = seriesList.reduce((max, s) => Math.max(max, s.displayOrder ?? 0), 0);
+  return Math.max(1, maxOrder + 1);
 }

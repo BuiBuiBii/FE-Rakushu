@@ -10,8 +10,6 @@ import {
   Sparkles,
   Save,
   Trash2,
-  Film,
-  ExternalLink,
   AlertCircle,
   Home,
   ChevronRight,
@@ -642,17 +640,6 @@ export default function CategoryDetailPage() {
                   {new Date(category.updatedAt).toLocaleDateString("vi-VN")}
                 </span>
               </div>
-            </div>
-
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-              <Link
-                href={`/curator/videos?category=${code}`}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-[#5B8267]/30 dark:border-[#7da78c]/45 text-[#5B8267] dark:text-[#b5dec0] hover:bg-[#5B8267]/10 transition-colors"
-              >
-                <Film className="w-3.5 h-3.5" />
-                <span>Xem các video thuộc thể loại này</span>
-                <ExternalLink className="w-3 h-3 ml-0.5" />
-              </Link>
             </div>
           </div>
         </div>

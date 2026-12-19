@@ -40,6 +40,7 @@ import {
   UpdateSeriesRequest,
   SeriesFormErrors,
   validateUpdateSeries,
+  normalizeSeriesDisplayOrderInput,
 } from "@/types/series";
 import { LearnerVideoItem } from "@/types/video-api";
 import { cn } from "@/lib/utils";
@@ -126,7 +127,7 @@ export default function CuratorSeriesDetailPage() {
   const [formThumbnailKey, setFormThumbnailKey] = useState("");
   const [selectedThumbnailFile, setSelectedThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string>("");
-  const [formDisplayOrder, setFormDisplayOrder] = useState<number>(0);
+  const [formDisplayOrder, setFormDisplayOrder] = useState<number>(1);
   const [formIsActive, setFormIsActive] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<SeriesFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -246,7 +247,7 @@ export default function CuratorSeriesDetailPage() {
     setFormThumbnailKey(series.thumbnailKey || "");
     setSelectedThumbnailFile(null);
     setThumbnailPreviewUrl(series.thumbnailKey || "");
-    setFormDisplayOrder(series.displayOrder ?? 0);
+    setFormDisplayOrder(Math.max(1, series.displayOrder ?? 1));
     setFormIsActive(series.isActive !== false);
     setFieldErrors({});
     setFormError(null);
@@ -810,11 +811,23 @@ export default function CuratorSeriesDetailPage() {
                 <label className="block text-xs font-bold mb-1">Thứ tự hiển thị</label>
                 <input
                   type="number"
-                  min={0}
+                  min={1}
                   value={formDisplayOrder}
-                  onChange={(e) => setFormDisplayOrder(Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    setFormDisplayOrder(normalizeSeriesDisplayOrderInput(e.target.value));
+                    setFieldErrors((prev) => {
+                      if (!prev.displayOrder) return prev;
+                      const copy = { ...prev };
+                      delete copy.displayOrder;
+                      return copy;
+                    });
+                  }}
+                  placeholder="1"
                   className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono text-xs"
                 />
+                {fieldErrors.displayOrder && (
+                  <p className="text-xs text-red-500 mt-1">{fieldErrors.displayOrder}</p>
+                )}
               </div>
 
               {/* Ảnh bìa chuỗi bài (Upload từ file) */}
