@@ -14,7 +14,6 @@ import {
   Play,
   ArrowRight,
   Info,
-  Download,
   Upload,
   FileJson,
   AlertCircle,
@@ -22,7 +21,6 @@ import {
   Plus,
   Pencil,
   Trash2,
-  RefreshCw,
   Loader2,
   Database,
 } from "lucide-react";
@@ -902,7 +900,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
   const [activeSampleId, setActiveSampleId] = useState<string>("sample-1");
   const [highlightedRel, setHighlightedRel] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // API State
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -1050,98 +1047,8 @@ export const LinguisticsDependenciesTab: React.FC = () => {
     }
   };
 
-  const handleExportJson = useCallback(() => {
-    const exportData = {
-      module: "Rakushu Dependency Syntax Standards (係り受け)",
-      schemaVersion: "2.0.0",
-      exportedAt: new Date().toISOString(),
-      standard: "Universal Dependencies v2 & GiNZA Bunsetsu",
-      totalRelations: relations.length,
-      relations,
-    };
-    const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `rakushu-dependencies-standards-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast("Đã xuất tệp Master Data 係り受け thành công!");
-  }, [relations, showToast]);
-
-  const handleImportSuccess = (imported: DependencyRelationRecord[]) => {
-    setRelations(imported);
-    showToast(`Đã nạp thành công ${imported.length} nhãn quan hệ cú pháp!`);
-  };
-
   return (
     <div className="space-y-6">
-      {/* ── Sub-header / Tab-level Action Bar ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#151f28] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 font-japanese">
-              <Network className="w-5 h-5 text-[#5B8267]" />
-              係り受け (Cú pháp phụ thuộc &amp; Cụm Bunsetsu)
-            </h2>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 font-medium">
-              Universal Dependencies
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Mô hình hóa cấu trúc quan hệ phụ thuộc cú pháp giữa các vế câu (係り受け関係) phục vụ phân tích ngữ nghĩa và bóc tách câu thoại
-          </p>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => {
-              setEditingRelation(null);
-              setIsRelationModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm"
-            title="Thêm quan hệ cú pháp mới"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Thêm quan hệ</span>
-          </button>
-          <button
-            type="button"
-            onClick={loadRelations}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm disabled:opacity-50"
-            title="Làm mới dữ liệu từ API"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? "animate-spin text-[#5B8267]" : ""}`} />
-            <span>Làm mới</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
-            title="Xuất Master Data 係り受け dạng JSON"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
-            <span>Xuất JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
-            title="Nhập Master Data 係り受け từ JSON"
-          >
-            <Upload className="w-3.5 h-3.5 text-slate-500" />
-            <span>Nhập JSON</span>
-          </button>
-        </div>
-      </div>
-
       {/* ── Banner: If Database is empty, allow 1-click seeding ── */}
       {!hasBackendData && !isLoading && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50">
@@ -1237,7 +1144,7 @@ export const LinguisticsDependenciesTab: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3 flex-wrap">
           {isLoading ? (
             <div className="flex items-center gap-1.5 text-xs text-[#5B8267]">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1248,6 +1155,18 @@ export const LinguisticsDependenciesTab: React.FC = () => {
               Tổng cộng: <strong className="text-slate-800 dark:text-slate-200 font-mono">{filteredRelations.length}</strong> nhãn chuẩn 係り受け
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setEditingRelation(null);
+              setIsRelationModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm shrink-0"
+            title="Thêm quan hệ cú pháp mới"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Thêm quan hệ</span>
+          </button>
         </div>
       </div>
 
@@ -1387,13 +1306,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
         onClose={() => setDeletingRelation(null)}
         onConfirm={handleDeleteRelation}
         isSubmitting={isSubmitting}
-      />
-
-      {/* ── Import Modal ── */}
-      <ImportDependenciesModal
-        isOpen={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        onImport={handleImportSuccess}
       />
     </div>
   );

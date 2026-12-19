@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Tag,
   Network,
-  Users,
 } from "lucide-react";
 import { LinguisticsPosTab } from "@/components/curator/linguistics-pos-tab";
 import { LinguisticsDependenciesTab } from "@/components/curator/linguistics-dependencies-tab";
@@ -22,21 +21,18 @@ const TAB_CONFIG: {
   label: string;
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
 }[] = [
   {
     id: "pos",
     label: "Từ loại",
     shortLabel: "Từ loại",
     icon: Tag,
-    badge: "Japanese & UPOS",
   },
   {
     id: "dependencies",
-    label: "係り受け (Cú pháp phụ thuộc)",
-    shortLabel: "係り受け",
+    label: "Cú pháp phụ thuộc",
+    shortLabel: "Cú pháp phụ thuộc",
     icon: Network,
-    badge: "Universal Dependencies",
   },
 ];
 
@@ -105,38 +101,13 @@ function LinguisticsContent() {
           href="/curator/linguistics"
           className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
         >
-          Tiêu chuẩn Ngôn ngữ Master Data
+          Tiêu chuẩn Ngôn ngữ
         </Link>
         <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
         <span className="font-semibold text-slate-800 dark:text-slate-200">
           {TAB_CONFIG.find((t) => t.id === activeTab)?.label}
         </span>
       </nav>
-
-      {/* ── Page Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-            Tiêu chuẩn Ngôn ngữ Master Data
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
-              Linguistic Standards Hub
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Quản trị chuẩn hóa danh mục từ loại tiếng Nhật và cây quan hệ cú pháp 係り受け
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <Link
-            href="/curator/learner-levels"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-[#5B8267]/10 hover:text-[#5B8267] dark:hover:text-[#b5dec0] border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
-          >
-            <Users className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0]" />
-            <span>Xem Level Người Dùng ➔</span>
-          </Link>
-        </div>
-      </div>
 
       {/* ── Tab Switcher ── */}
       <div className="flex border-b border-slate-200 dark:border-slate-800 gap-4 sm:gap-6 overflow-x-auto">
@@ -156,17 +127,6 @@ function LinguisticsContent() {
             >
               <Icon className="w-4 h-4 shrink-0" />
               <span>{tab.label}</span>
-              {tab.badge && (
-                <span
-                  className={`px-1.5 py-0.5 text-[10px] font-mono font-medium rounded-full border ${
-                    isActive
-                      ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border-[#5B8267]/30 dark:border-[#7da78c]/45"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700"
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              )}
               {isActive && (
                 <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
               )}

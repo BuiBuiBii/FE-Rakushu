@@ -14,7 +14,6 @@ import {
   Check,
   X,
   Layers,
-  Download,
   Upload,
   Globe2,
   Languages,
@@ -22,7 +21,6 @@ import {
   Sparkles,
   Plus,
   Trash2,
-  RefreshCw,
   Loader2,
   Database,
 } from "lucide-react";
@@ -1022,7 +1020,6 @@ export const LinguisticsPosTab: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingPos, setEditingPos] = useState<JapanesePosRecord | null>(null);
   const [deletingPos, setDeletingPos] = useState<JapanesePosRecord | null>(null);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const showToast = useCallback((msg: string, type?: "success" | "error" | "warning" | "info") => {
     showTopToast(msg, type);
@@ -1053,30 +1050,6 @@ export const LinguisticsPosTab: React.FC = () => {
   useEffect(() => {
     loadPosRecords();
   }, [loadPosRecords]);
-
-  const handleExportJson = useCallback(() => {
-    const exportData = {
-      module: "Rakushu Part of Speech Standards",
-      schemaVersion: "2.0.0",
-      exportedAt: new Date().toISOString(),
-      japanesePosCount: posList.length,
-      universalPosCount: UPOS_CATEGORIES.length,
-      japanesePosList: posList,
-      universalPosCategories: UPOS_CATEGORIES,
-    };
-    const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `rakushu-pos-standards-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast("Đã xuất tệp Master Data Từ loại thành công!");
-  }, [posList, showToast]);
 
   const filteredJapanesePos = useMemo(() => {
     return posList.filter((item) => {
@@ -1211,72 +1184,8 @@ export const LinguisticsPosTab: React.FC = () => {
     }
   };
 
-  const handleImportSuccess = (imported: JapanesePosRecord[]) => {
-    setPosList(imported);
-    showToast(`Đã cập nhật ${imported.length} thẻ từ loại thành công!`);
-  };
-
   return (
     <div className="space-y-6">
-      {/* ── Sub-header / Tab-level Action Bar ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#151f28] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Tag className="w-5 h-5 text-[#5B8267]" />
-              Chuẩn hóa Danh mục Từ loại (Part of Speech)
-            </h2>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 font-medium">
-              Japanese &amp; UPOS
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Hệ thống phân định từ loại tiếng Nhật (UniDic/Sudachi) tương thích với chuẩn quốc tế Universal POS (UPOS 17 Tags)
-          </p>
-        </div>
-
-        {/* Tab-level Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm"
-            title="Thêm thẻ từ loại tiếng Nhật mới"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Thêm từ loại</span>
-          </button>
-          <button
-            type="button"
-            onClick={loadPosRecords}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm disabled:opacity-50"
-            title="Làm mới dữ liệu từ API"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? "animate-spin text-[#5B8267]" : ""}`} />
-            <span>Làm mới</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
-            title="Xuất Master Data Từ loại dạng JSON"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
-            <span>Xuất JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
-            title="Nhập cấu hình Master Data Từ loại từ JSON"
-          >
-            <Upload className="w-3.5 h-3.5 text-slate-500" />
-            <span>Nhập JSON</span>
-          </button>
-        </div>
-      </div>
-
       {/* ── Banner: If Database is empty, allow 1-click seeding ── */}
       {!hasBackendData && !isLoading && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50">
@@ -1351,9 +1260,9 @@ export const LinguisticsPosTab: React.FC = () => {
           </button>
         </div>
 
-        {/* Filter bar */}
-        <div className="flex items-center gap-2 flex-1 sm:max-w-md justify-end">
-          <div className="relative flex-1">
+        {/* Filter bar + Create button */}
+        <div className="flex items-center gap-2 flex-1 lg:max-w-2xl justify-end flex-wrap sm:flex-nowrap">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
             <input
               type="text"
@@ -1382,6 +1291,16 @@ export const LinguisticsPosTab: React.FC = () => {
               ))}
             </select>
           )}
+
+          <button
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm shrink-0"
+            title="Thêm thẻ từ loại tiếng Nhật mới"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Thêm từ loại</span>
+          </button>
         </div>
       </div>
 
@@ -1397,7 +1316,6 @@ export const LinguisticsPosTab: React.FC = () => {
             ) : (
               <span>Hiển thị {filteredJapanesePos.length} thẻ từ loại tiếng Nhật</span>
             )}
-            <span className="italic">* Phân loại theo UniDic / GiNZA và tự động ánh xạ UPOS</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1585,12 +1503,6 @@ export const LinguisticsPosTab: React.FC = () => {
         onClose={() => setDeletingPos(null)}
         onConfirm={handleDeletePos}
         isSubmitting={isSubmitting}
-      />
-
-      <ImportPosModal
-        isOpen={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        onImport={handleImportSuccess}
       />
     </div>
   );
