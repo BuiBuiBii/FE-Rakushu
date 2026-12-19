@@ -136,6 +136,8 @@ export const videoTrackingApi = {
         minimumKnownVocabularyCount: 20,
         canCalculateScore: raw.some((r) => r?.comprehensibilityScore != null),
         items: raw,
+        hasInterests: false,
+        recommendationStrategy: params?.mode ?? "ability",
       };
     }
 
@@ -146,6 +148,8 @@ export const videoTrackingApi = {
       minimumKnownVocabularyCount: Number(raw?.minimumKnownVocabularyCount ?? 20),
       canCalculateScore: Boolean(raw?.canCalculateScore),
       items: Array.isArray(raw?.items) ? raw.items : [],
+      hasInterests: Boolean(raw?.hasInterests),
+      recommendationStrategy: raw?.recommendationStrategy ?? raw?.mode ?? params?.mode ?? "ability",
     };
   },
 

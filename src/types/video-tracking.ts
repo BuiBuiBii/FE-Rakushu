@@ -153,6 +153,12 @@ export interface KrashenVideoRecommendationDto {
   matchesUserInterest?: boolean;
 }
 
+export type RecommendationStrategy =
+  | "discovery"
+  | "interest"
+  | "ability"
+  | "hybrid";
+
 export interface VideoRecommendationsResponseDto {
   mode: VideoRecommendationMode | string;
   hasEnoughLearningData: boolean;
@@ -160,6 +166,8 @@ export interface VideoRecommendationsResponseDto {
   minimumKnownVocabularyCount: number;
   canCalculateScore: boolean;
   items: KrashenVideoRecommendationDto[];
+  hasInterests?: boolean;
+  recommendationStrategy?: RecommendationStrategy | string;
 }
 
 export interface JlptLevelCoverageDto {

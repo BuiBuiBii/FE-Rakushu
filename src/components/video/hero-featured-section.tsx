@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 interface HeroFeaturedSectionProps {
   heroVideo?: HeroVideoData;
   recommendedVideos?: VideoItem[];
+  recommendedTitle?: string;
   isLoading?: boolean;
   part?: "all" | "hero" | "recommended";
 }
@@ -70,6 +71,7 @@ export function HeroFeaturedSectionSkeleton({
 export function HeroFeaturedSection({
   heroVideo,
   recommendedVideos = [],
+  recommendedTitle,
   isLoading,
   part = "all",
 }: HeroFeaturedSectionProps) {
@@ -603,7 +605,7 @@ export function HeroFeaturedSection({
       <div className="space-y-3 pt-1">
         <div className="flex items-center justify-between px-1">
           <h3 className="text-sm font-extrabold text-[#2d3436] dark:text-white tracking-tight">
-            Video đề xuất dựa trên sở thích của bạn
+            {recommendedTitle || "Video đề xuất dựa trên sở thích của bạn"}
           </h3>
           <button
             type="button"
