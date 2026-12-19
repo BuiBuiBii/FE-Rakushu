@@ -231,14 +231,14 @@ export function mapLearnerVideoToImportedVideo(item: import("@/types/video-api")
   );
 
   let mappedStatus: import("@/types/video-management").VideoProcessingStatus = "pending_review";
-  const statusLower = (item.status || "").toLowerCase().trim();
+  const statusLower = String(item.status ?? "").toLowerCase().trim();
   if (isSoftDeleted) {
     mappedStatus = "archived";
   } else if (statusLower === "importing") {
     mappedStatus = "importing";
   } else if (statusLower === "moderating") {
     mappedStatus = "moderating";
-  } else if (["approved", "published", "completed", "ready"].includes(statusLower)) {
+  } else if (["approved", "published", "completed", "ready", "6"].includes(statusLower)) {
     mappedStatus = "approved";
   } else if (["rejected", "declined"].includes(statusLower)) {
     mappedStatus = "rejected";

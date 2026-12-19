@@ -548,6 +548,7 @@ export default function MyVideosPage() {
   };
 
   const handleEdit = (video: ImportedVideo) => {
+    if (video.status === "rejected") return;
     router.push(`/my-videos/${video.id}/edit`);
   };
 

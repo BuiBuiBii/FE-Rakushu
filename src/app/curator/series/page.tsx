@@ -34,7 +34,6 @@ import {
   ToggleRight,
   ArrowRight,
   Home,
-  ShieldCheck,
 } from "lucide-react";
 import { seriesApi, storageApi, videoApi } from "@/api";
 import { showTopToast } from "@/lib/toast-helper";
@@ -47,8 +46,19 @@ import {
   validateUpdateSeries,
   toSeriesSlug,
   JAPANESE_CHARACTERS_REGEX,
+  findDuplicateSeriesDisplayOrder,
+  getSeriesDuplicateOrderMessage,
+  getNextAvailableSeriesDisplayOrder,
+  normalizeSeriesDisplayOrderInput,
 } from "@/types/series";
 import { cn } from "@/lib/utils";
+
+/** Tự động gắn hậu tố `-curator` cho đường dẫn định danh khi tạo series mới. */
+function withCuratorSlugSuffix(rawSlug: string): string {
+  const cleaned = rawSlug.trim().toLowerCase().replace(/-+$/, "");
+  if (!cleaned) return "";
+  return cleaned.endsWith("-curator") ? cleaned : `${cleaned}-curator`;
+}
 
 export default function CuratorSeriesPage() {
   const [isMounted, setIsMounted] = useState<boolean>(false);
@@ -81,7 +91,7 @@ export default function CuratorSeriesPage() {
   const [formThumbnailKey, setFormThumbnailKey] = useState("");
   const [selectedThumbnailFile, setSelectedThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string>("");
-  const [formDisplayOrder, setFormDisplayOrder] = useState<number>(0);
+  const [formDisplayOrder, setFormDisplayOrder] = useState<number>(1);
   const [formIsActive, setFormIsActive] = useState<boolean>(true);
   const [isUploadingThumbnail, setIsUploadingThumbnail] = useState<boolean>(false);
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
@@ -188,7 +198,7 @@ export default function CuratorSeriesPage() {
       setFieldErrors((prev) => ({ ...prev, name: undefined }));
     }
     if (!isSlugManual && !editingSeries) {
-      const autoSlug = toSeriesSlug(val);
+      const autoSlug = withCuratorSlugSuffix(toSeriesSlug(val));
       setFormSlug(autoSlug);
       if (!autoSlug.trim()) {
         setFieldErrors((prev) => ({ ...prev, slug: "Không thể thiếu đường dẫn định danh." }));
@@ -247,7 +257,7 @@ export default function CuratorSeriesPage() {
     setFormThumbnailKey("");
     setSelectedThumbnailFile(null);
     setThumbnailPreviewUrl("");
-    setFormDisplayOrder(seriesList.length);
+    setFormDisplayOrder(getNextAvailableSeriesDisplayOrder(seriesList));
     setFormIsActive(true);
     setFormError(null);
     setFieldErrors({});
@@ -265,7 +275,7 @@ export default function CuratorSeriesPage() {
     setFormThumbnailKey(item.thumbnailKey || "");
     setSelectedThumbnailFile(null);
     setThumbnailPreviewUrl(item.thumbnailKey || "");
-    setFormDisplayOrder(item.displayOrder ?? 0);
+    setFormDisplayOrder(Math.max(1, item.displayOrder ?? 1));
     setFormIsActive(item.isActive !== false);
     setFormError(null);
     setFieldErrors({});
@@ -309,7 +319,10 @@ export default function CuratorSeriesPage() {
     setFormError(null);
     setFieldErrors({});
 
-    const effectiveSlug = (formSlug.trim() || toSeriesSlug(formName)).toLowerCase();
+    const rawEffectiveSlug = (formSlug.trim() || toSeriesSlug(formName)).toLowerCase();
+    const effectiveSlug = editingSeries
+      ? rawEffectiveSlug
+      : withCuratorSlugSuffix(rawEffectiveSlug);
     const effectiveThumbnail =
       formThumbnailKey.trim() || (selectedThumbnailFile ? "has-image-file" : "") || thumbnailPreviewUrl;
 
@@ -354,6 +367,18 @@ export default function CuratorSeriesPage() {
         setFormError(firstErr || "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại.");
         return;
       }
+    }
+
+    const duplicateOrderSeries = findDuplicateSeriesDisplayOrder(
+      seriesList,
+      Number(formDisplayOrder),
+      editingSeries?.id
+    );
+    if (duplicateOrderSeries) {
+      const dupMsg = getSeriesDuplicateOrderMessage(Number(formDisplayOrder), duplicateOrderSeries);
+      setFieldErrors((prev) => ({ ...prev, displayOrder: dupMsg }));
+      setFormError(dupMsg);
+      return;
     }
 
     setIsSubmitting(true);
@@ -657,34 +682,19 @@ export default function CuratorSeriesPage() {
 
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
-      {/* ── 1. Breadcrumbs & Header ── */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-1">
-          {/* Breadcrumbs */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
-            <Link
-              href="/curator"
-              className="hover:text-[#5B8267] dark:hover:text-[#88be96] flex items-center gap-1 transition-colors"
-            >
-              <Home className="w-3.5 h-3.5" />
-              <span>Curator</span>
-            </Link>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-            <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
-              Chuỗi bài học
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Quản lý Chuỗi bài học
-            </h1>
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-[#5B8267]/15 text-[#3d654a] dark:text-[#88be96] border border-[#5B8267]/25 inline-flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3" />
-              <span>Curated Series</span>
-            </span>
-          </div>
-        </div>
+      {/* ── 1. Breadcrumbs ── */}
+      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+        <Link
+          href="/curator"
+          className="hover:text-[#5B8267] dark:hover:text-[#88be96] flex items-center gap-1 transition-colors"
+        >
+          <Home className="w-3.5 h-3.5" />
+          <span>Curator</span>
+        </Link>
+        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+        <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
+          Chuỗi bài học
+        </span>
       </div>
 
       {/* ── 2. Search & Tabs Filter & View Mode & Create Series ── */}
@@ -758,7 +768,7 @@ export default function CuratorSeriesPage() {
             onChange={(e) => setSortBy(e.target.value as any)}
             className="h-9 px-3 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:border-[#5B8267] cursor-pointer"
           >
-            <option value="order_asc">Thứ tự (#0 ➔ #N)</option>
+            <option value="order_asc">Thứ tự (#1 ➔ #N)</option>
             <option value="order_desc">Thứ tự ngược lại</option>
             <option value="name_asc">Tên (A-Z)</option>
             <option value="newest">Mới tạo gần đây</option>
@@ -1232,7 +1242,7 @@ export default function CuratorSeriesPage() {
                     disabled={Boolean(editingSeries)}
                     value={formSlug}
                     onChange={(e) => handleSlugChange(e.target.value)}
-                    placeholder="luyen-nghe-n2-anime"
+                    placeholder="luyen-nghe-n2-anime-curator"
                     className={cn(
                       "w-full h-11 px-3.5 rounded-xl border font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
                       editingSeries
@@ -1254,24 +1264,48 @@ export default function CuratorSeriesPage() {
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Thứ tự hiển thị
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={formDisplayOrder}
-                    onChange={(e) => setFormDisplayOrder(Number(e.target.value) || 0)}
-                    placeholder="0"
-                    className={cn(
-                      "w-full h-11 px-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
-                      fieldErrors.displayOrder
-                        ? "border-red-500 dark:border-red-500"
-                        : "border-slate-200 dark:border-slate-700"
-                    )}
-                  />
-                  {fieldErrors.displayOrder && (
-                    <span className="text-[11px] text-red-500 mt-1 block">
-                      {fieldErrors.displayOrder}
-                    </span>
-                  )}
+                  {(() => {
+                    const duplicateOrderSeries = findDuplicateSeriesDisplayOrder(
+                      seriesList,
+                      Number(formDisplayOrder),
+                      editingSeries?.id
+                    );
+                    const displayOrderError =
+                      fieldErrors.displayOrder ||
+                      (duplicateOrderSeries
+                        ? getSeriesDuplicateOrderMessage(Number(formDisplayOrder), duplicateOrderSeries)
+                        : undefined);
+                    return (
+                      <>
+                        <input
+                          type="number"
+                          min={1}
+                          value={formDisplayOrder}
+                          onChange={(e) => {
+                            setFormDisplayOrder(normalizeSeriesDisplayOrderInput(e.target.value));
+                            setFieldErrors((prev) => {
+                              if (!prev.displayOrder) return prev;
+                              const copy = { ...prev };
+                              delete copy.displayOrder;
+                              return copy;
+                            });
+                          }}
+                          placeholder="1"
+                          className={cn(
+                            "w-full h-11 px-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
+                            displayOrderError
+                              ? "border-red-500 dark:border-red-500"
+                              : "border-slate-200 dark:border-slate-700"
+                          )}
+                        />
+                        {displayOrderError && (
+                          <span className="text-[11px] text-red-500 mt-1 block">
+                            {displayOrderError}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -1423,8 +1457,18 @@ export default function CuratorSeriesPage() {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || isUploadingThumbnail}
-                  className="px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#496a53] text-white text-xs font-bold shadow-md shadow-[#5B8267]/20 inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                  disabled={
+                    isSubmitting ||
+                    isUploadingThumbnail ||
+                    Boolean(
+                      findDuplicateSeriesDisplayOrder(
+                        seriesList,
+                        Number(formDisplayOrder),
+                        editingSeries?.id
+                      )
+                    )
+                  }
+                  className="px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#496a53] text-white text-xs font-bold shadow-md shadow-[#5B8267]/20 inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSubmitting || isUploadingThumbnail ? (
                     <>

@@ -2047,7 +2047,7 @@ export default function CuratorUploadVideoPage() {
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#5B8267]" />
                   <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                    Tóm tắt nạp video
+                    Tóm tắt thông tin video
                   </span>
                 </div>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">

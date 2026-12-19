@@ -239,7 +239,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-2.5 flex-wrap">
           <h3 className="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white uppercase">
-            Trình độ
+            Cấp độ JLPT
           </h3>
           <span
             className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border"

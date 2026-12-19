@@ -472,28 +472,20 @@ export default function CuratorSpeakersPage() {
 
   return (
     <div className="space-y-6 pb-16">
-      {/* ── Breadcrumb & Top Bar ── */}
-      <div className="space-y-1">
-        <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <Link
-            href="/curator"
-            className="hover:text-slate-800 dark:hover:text-white transition-colors flex items-center gap-1"
-          >
-            <Home className="w-3.5 h-3.5" />
-            <span>Curator</span>
-          </Link>
-          <ChevronRight className="w-3 h-3 text-slate-400" />
-          <span className="font-semibold text-slate-800 dark:text-slate-200">
-            Người nói &amp; Nhân vật
-          </span>
-        </nav>
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <Users className="w-6 h-6 text-[#5B8267]" />
-            <span>Quản lý Người nói &amp; Nhân vật</span>
-          </h1>
-        </div>
-      </div>
+      {/* ── Breadcrumb ── */}
+      <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <Link
+          href="/curator"
+          className="hover:text-slate-800 dark:hover:text-white transition-colors flex items-center gap-1"
+        >
+          <Home className="w-3.5 h-3.5" />
+          <span>Curator</span>
+        </Link>
+        <ChevronRight className="w-3 h-3 text-slate-400" />
+        <span className="font-semibold text-slate-800 dark:text-slate-200">
+          Người nói &amp; Nhân vật
+        </span>
+      </nav>
 
       {/* ── Search & Actions Bar ── */}
       <div className="bg-white dark:bg-[#151f28] rounded-2xl p-3 sm:p-4 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">

@@ -241,7 +241,7 @@ export function VideoStatusCard({
                 isSoftDeleted={isSoftDeleted}
                 size="sm"
               />
-              {(isPendingReview || isRejected || isApproved) && (
+              {(isPendingReview || isApproved) && (
                 <button
                   type="button"
                   disabled={isDeleting}

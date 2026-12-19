@@ -26,6 +26,11 @@ import {
 import { contentCategoryApi } from "@/api";
 import {
   validateCreateCategory,
+  findDuplicateCategoryDisplayOrder,
+  getCategoryDuplicateOrderMessage,
+  getNextAvailableCategoryDisplayOrder,
+  normalizeCategoryDisplayOrderInput,
+  type CategoryOrderCandidate,
   type CategoryFormErrors,
   type CreateContentCategoryRequest,
 } from "@/types/content-category";
@@ -54,6 +59,8 @@ export default function NewCategoryPage() {
   const [badgeColor, setBadgeColor] = useState("#5B8267");
   const [status, setStatus] = useState<"active" | "draft">("active");
   const [displayOrder, setDisplayOrder] = useState<number>(1);
+  const [isDisplayOrderManual, setIsDisplayOrderManual] = useState(false);
+  const [existingCategories, setExistingCategories] = useState<CategoryOrderCandidate[]>([]);
 
   // ── Attached Initial AI Policy Fields ──
   const [policyName, setPolicyName] = useState("");
@@ -72,6 +79,33 @@ export default function NewCategoryPage() {
   const [fieldErrors, setFieldErrors] = useState<CategoryFormErrors>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Tải danh sách thể loại hiện có để kiểm tra trùng & gợi ý thứ tự hiển thị
+  useEffect(() => {
+    let isCancelled = false;
+    const localCache = loadCategoriesFromStorage();
+    contentCategoryApi
+      .getAll()
+      .then((all) => {
+        if (isCancelled) return;
+        const list: CategoryOrderCandidate[] =
+          Array.isArray(all) && all.length > 0 ? all : localCache;
+        setExistingCategories(list);
+        if (!isDisplayOrderManual) {
+          setDisplayOrder(getNextAvailableCategoryDisplayOrder(list));
+        }
+      })
+      .catch(() => {
+        if (isCancelled) return;
+        setExistingCategories(localCache);
+        if (!isDisplayOrderManual) {
+          setDisplayOrder(getNextAvailableCategoryDisplayOrder(localCache));
+        }
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [isDisplayOrderManual]);
 
   // Auto-generate suggested policy name when nameVi changes
   useEffect(() => {
@@ -117,6 +151,21 @@ export default function NewCategoryPage() {
     if (!validation.isValid) {
       setFieldErrors(validation.errors);
       setErrorMsg("Vui lòng kiểm tra lại các trường dữ liệu bị lỗi bên dưới.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    const duplicateOrderCategory = findDuplicateCategoryDisplayOrder(
+      existingCategories,
+      Number(payload.displayOrder)
+    );
+    if (duplicateOrderCategory) {
+      const dupMsg = getCategoryDuplicateOrderMessage(
+        Number(payload.displayOrder),
+        duplicateOrderCategory
+      );
+      setFieldErrors((prev) => ({ ...prev, displayOrder: dupMsg }));
+      setErrorMsg(dupMsg);
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
@@ -488,27 +537,46 @@ export default function NewCategoryPage() {
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                       Thứ tự hiển thị
                     </label>
-                    <input
-                      type="number"
-                      min={1}
-                      value={displayOrder}
-                      onChange={(e) => {
-                        setDisplayOrder(parseInt(e.target.value) || 1);
-                        if (fieldErrors.displayOrder) {
-                          setFieldErrors((prev) => ({ ...prev, displayOrder: undefined }));
-                        }
-                      }}
-                      className={`w-full px-3 py-2 text-xs rounded-xl border ${
-                        fieldErrors.displayOrder
-                          ? "border-red-400 dark:border-red-500 focus:ring-red-400/20"
-                          : "border-slate-200 dark:border-slate-700 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
-                      } bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 font-mono font-bold focus:outline-none focus:ring-2`}
-                    />
-                    {fieldErrors.displayOrder && (
-                      <span className="text-[10px] text-red-500 mt-1 block font-medium">
-                        {fieldErrors.displayOrder}
-                      </span>
-                    )}
+                    {(() => {
+                      const duplicateOrderCategory = findDuplicateCategoryDisplayOrder(
+                        existingCategories,
+                        Number(displayOrder)
+                      );
+                      const displayOrderError =
+                        fieldErrors.displayOrder ||
+                        (duplicateOrderCategory
+                          ? getCategoryDuplicateOrderMessage(
+                              Number(displayOrder),
+                              duplicateOrderCategory
+                            )
+                          : undefined);
+                      return (
+                        <>
+                          <input
+                            type="number"
+                            min={1}
+                            value={displayOrder}
+                            onChange={(e) => {
+                              setIsDisplayOrderManual(true);
+                              setDisplayOrder(normalizeCategoryDisplayOrderInput(e.target.value));
+                              if (fieldErrors.displayOrder) {
+                                setFieldErrors((prev) => ({ ...prev, displayOrder: undefined }));
+                              }
+                            }}
+                            className={`w-full px-3 py-2 text-xs rounded-xl border ${
+                              displayOrderError
+                                ? "border-red-400 dark:border-red-500 focus:ring-red-400/20"
+                                : "border-slate-200 dark:border-slate-700 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
+                            } bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 font-mono font-bold focus:outline-none focus:ring-2`}
+                          />
+                          {displayOrderError && (
+                            <span className="text-[10px] text-red-500 mt-1 block font-medium">
+                              {displayOrderError}
+                            </span>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
 
                   {/* Trạng thái phát hành */}
