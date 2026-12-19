@@ -8,8 +8,9 @@ import {
   ChevronRight,
   Tag,
   Network,
+  Search,
 } from "lucide-react";
-import { LinguisticsPosTab } from "@/components/curator/linguistics-pos-tab";
+import { LinguisticsPosTab, UPOS_CATEGORIES } from "@/components/curator/linguistics-pos-tab";
 import { LinguisticsDependenciesTab } from "@/components/curator/linguistics-dependencies-tab";
 
 // ─── Tab definitions ──────────────────────────────────────────────────────────
@@ -58,6 +59,8 @@ function LinguisticsContent() {
       : "pos"
   );
   const [tabLoading, setTabLoading] = useState(false);
+  const [posSearchQuery, setPosSearchQuery] = useState("");
+  const [posUposFilter, setPosUposFilter] = useState("all");
 
   // Tab param validation & normalization
   useEffect(() => {
@@ -109,30 +112,60 @@ function LinguisticsContent() {
         </span>
       </nav>
 
-      {/* ── Tab Switcher ── */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800 gap-4 sm:gap-6 overflow-x-auto">
-        {TAB_CONFIG.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
+      {/* ── Tab Switcher & Inline Filter Controls ── */}
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex gap-4 sm:gap-6 overflow-x-auto">
+          {TAB_CONFIG.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
 
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-2 ${
-                isActive
-                  ? "text-[#5B8267] dark:text-[#b5dec0] font-semibold"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-2 ${
+                  isActive
+                    ? "text-[#5B8267] dark:text-[#b5dec0] font-semibold"
+                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{tab.label}</span>
+                {isActive && (
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {activeTab === "pos" && (
+          <div className="flex items-center gap-2 flex-1 md:max-w-md justify-end pb-2 flex-wrap sm:flex-nowrap">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Tìm thẻ tiếng Nhật (名詞, NOUN, 動詞, ví dụ...)"
+                value={posSearchQuery}
+                onChange={(e) => setPosSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267]"
+              />
+            </div>
+
+            <select
+              value={posUposFilter}
+              onChange={(e) => setPosUposFilter(e.target.value)}
+              className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
             >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span>{tab.label}</span>
-              {isActive && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
-              )}
-            </button>
-          );
-        })}
+              <option value="all">Lọc: Tất cả UPOS</option>
+              {UPOS_CATEGORIES.map((u) => (
+                <option key={u.tag} value={u.tag}>
+                  {u.tag}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* ── Tab Content Area ── */}
@@ -141,7 +174,12 @@ function LinguisticsContent() {
           <SkeletonBlock rows={5} />
         ) : (
           <>
-            {activeTab === "pos" && <LinguisticsPosTab />}
+            {activeTab === "pos" && (
+              <LinguisticsPosTab
+                searchQuery={posSearchQuery}
+                selectedUposFilter={posUposFilter}
+              />
+            )}
             {activeTab === "dependencies" && <LinguisticsDependenciesTab />}
           </>
         )}

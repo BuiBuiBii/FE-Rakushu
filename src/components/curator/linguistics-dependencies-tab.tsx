@@ -526,7 +526,7 @@ const ImportDependenciesModal: React.FC<ImportDependenciesModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2">
@@ -692,7 +692,7 @@ const DependencyRelationModal: React.FC<DependencyRelationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -834,7 +834,7 @@ const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
   if (!isOpen || !item) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
@@ -906,11 +906,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [hasBackendData, setHasBackendData] = useState<boolean>(false);
 
-  // CRUD Modals State
-  const [isRelationModalOpen, setIsRelationModalOpen] = useState<boolean>(false);
-  const [editingRelation, setEditingRelation] = useState<DependencyRelationRecord | null>(null);
-  const [deletingRelation, setDeletingRelation] = useState<DependencyRelationRecord | null>(null);
-
   const showToast = useCallback((msg: string, type?: "success" | "error" | "warning" | "info") => {
     showTopToast(msg, type);
   }, []);
@@ -957,71 +952,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
         r.exampleJa.includes(q)
     );
   }, [relations, searchQuery]);
-
-  // Handle Create or Update
-  const handleSaveRelation = async (formData: {
-    code: string;
-    name: string;
-    japaneseName: string;
-    description: string;
-  }) => {
-    setIsSubmitting(true);
-    try {
-      if (editingRelation) {
-        // If the item exists in backend, update it
-        if (!editingRelation.id.startsWith("dep-")) {
-          await dependencyRelationshipApi.update(editingRelation.id, {
-            name: formData.name,
-            japaneseName: formData.japaneseName,
-            description: formData.description,
-          });
-        } else {
-          // If editing a local mock item, create it in backend
-          await dependencyRelationshipApi.create({
-            code: formData.code,
-            name: formData.name,
-            japaneseName: formData.japaneseName,
-            description: formData.description,
-          });
-        }
-        showToast(`Đã lưu quan hệ cú pháp 「${formData.code}」 thành công!`);
-      } else {
-        // Create new
-        await dependencyRelationshipApi.create({
-          code: formData.code,
-          name: formData.name,
-          japaneseName: formData.japaneseName,
-          description: formData.description,
-        });
-        showToast(`Đã tạo mới quan hệ cú pháp 「${formData.code}」 thành công!`);
-      }
-      await loadRelations();
-    } catch (err: unknown) {
-      console.error("Lỗi khi lưu quan hệ cú pháp:", err);
-      throw err;
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Handle Delete
-  const handleDeleteRelation = async () => {
-    if (!deletingRelation) return;
-    setIsSubmitting(true);
-    try {
-      if (!deletingRelation.id.startsWith("dep-")) {
-        await dependencyRelationshipApi.delete(deletingRelation.id);
-      }
-      showToast(`Đã xóa quan hệ cú pháp 「${deletingRelation.depRel}」 thành công!`);
-      setDeletingRelation(null);
-      await loadRelations();
-    } catch (err: unknown) {
-      console.error("Lỗi khi xóa quan hệ cú pháp:", err);
-      showToast("Không thể xóa quan hệ cú pháp.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   // Seed standard relations to backend
   const handleSeedMasterData = async () => {
@@ -1155,18 +1085,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
               Tổng cộng: <strong className="text-slate-800 dark:text-slate-200 font-mono">{filteredRelations.length}</strong> nhãn chuẩn 係り受け
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setEditingRelation(null);
-              setIsRelationModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm shrink-0"
-            title="Thêm quan hệ cú pháp mới"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Thêm quan hệ</span>
-          </button>
         </div>
       </div>
 
@@ -1180,15 +1098,13 @@ export const LinguisticsDependenciesTab: React.FC = () => {
                 <th className="py-3 px-4">Tên tiếng Nhật (係り受け)</th>
                 <th className="py-3 px-4">Tên tiếng Việt</th>
                 <th className="py-3 px-4">Mô tả chức năng ngữ pháp</th>
-                <th className="py-3 px-4">Ví dụ thực tế</th>
                 <th className="py-3 px-4 text-center">Trực quan</th>
-                <th className="py-3 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
               {isLoading && relations.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                  <td colSpan={5} className="py-8 text-center text-slate-400">
                     <div className="flex items-center justify-center gap-2 text-xs">
                       <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
                       <span>Đang nạp dữ liệu quan hệ cú pháp...</span>
@@ -1197,7 +1113,7 @@ export const LinguisticsDependenciesTab: React.FC = () => {
                 </tr>
               ) : filteredRelations.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                  <td colSpan={5} className="py-8 text-center text-slate-400">
                     Không tìm thấy quan hệ cú pháp phù hợp với từ khóa &quot;{searchQuery}&quot;
                   </td>
                 </tr>
@@ -1231,11 +1147,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
                       <td className="py-3.5 px-4 max-w-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                         {r.descriptionVi}
                       </td>
-                      <td className="py-3.5 px-4 font-japanese text-slate-800 dark:text-slate-100">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                          {r.exampleJa}
-                        </span>
-                      </td>
                       <td className="py-3.5 px-4 text-center">
                         <button
                           type="button"
@@ -1252,32 +1163,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
                           {isHighlighted ? "Đang chọn" : "Xem cây"}
                         </button>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <div
-                          className="flex items-center justify-end gap-1"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingRelation(r);
-                              setIsRelationModalOpen(true);
-                            }}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                            title="Chỉnh sửa quan hệ cú pháp"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingRelation(r)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                            title="Xóa quan hệ cú pháp"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
                     </tr>
                   );
                 })
@@ -1286,27 +1171,6 @@ export const LinguisticsDependenciesTab: React.FC = () => {
           </table>
         </div>
       </div>
-
-      {/* ── Create / Edit Modal ── */}
-      <DependencyRelationModal
-        isOpen={isRelationModalOpen}
-        onClose={() => {
-          setIsRelationModalOpen(false);
-          setEditingRelation(null);
-        }}
-        onSubmit={handleSaveRelation}
-        initialData={editingRelation}
-        isSubmitting={isSubmitting}
-      />
-
-      {/* ── Delete Confirm Modal ── */}
-      <DeleteConfirmModal
-        isOpen={Boolean(deletingRelation)}
-        item={deletingRelation}
-        onClose={() => setDeletingRelation(null)}
-        onConfirm={handleDeleteRelation}
-        isSubmitting={isSubmitting}
-      />
     </div>
   );
 };
