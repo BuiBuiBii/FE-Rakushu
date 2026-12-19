@@ -6,7 +6,6 @@ import {
   CATEGORIES_WITH_CONTENT,
   CategoryItem,
 } from "./create-profile-interests-section";
-import { LearningTimeLineChart } from "./learning-time-line-chart";
 import { cn } from "@/lib/utils";
 import { profileApi } from "@/api";
 import { ContentCategoryItem } from "@/types/profile";
@@ -27,22 +26,18 @@ interface ContentCategoryInterestsProps {
 
 export const ContentCategoryInterestsSkeleton: React.FC = () => {
   return (
-    <div className="bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm space-y-6 animate-pulse">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+    <div className="h-full bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-5 md:p-6 shadow-sm space-y-5 animate-pulse">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-2">
           <div className="h-6 w-52 bg-slate-200 dark:bg-slate-700 rounded-lg" />
-          <div className="h-3.5 w-80 bg-slate-100 dark:bg-slate-800 rounded-md" />
+          <div className="h-3.5 w-64 bg-slate-100 dark:bg-slate-800 rounded-md" />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {[1, 2, 3, 4, 5, 6].map((i) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {[1, 2, 3, 4].map((i) => (
           <div key={i} className="h-16 w-full rounded-2xl bg-slate-100 dark:bg-[#0e161e]/60" />
         ))}
-      </div>
-
-      <div className="pt-2">
-        <div className="h-48 rounded-2xl bg-slate-100 dark:bg-[#0e161e]/60" />
       </div>
     </div>
   );
@@ -116,10 +111,6 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
   isEditing = false,
   selectedInterestIds = [],
   categories: propCategories,
-  dailyLearningMinutes = 20,
-  sessionDurationMinutes = 10,
-  onDailyLearningMinutesChange,
-  onSessionDurationMinutesChange,
   onToggleInterest,
   onStartEdit,
   isLoading = false,
@@ -197,9 +188,9 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
   }
 
   return (
-    <div className="bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md animate-in fade-in slide-in-from-bottom-3 duration-500">
+    <div className="h-full flex flex-col bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-5 md:p-6 shadow-sm transition-all hover:shadow-md animate-in fade-in slide-in-from-bottom-3 duration-500">
       {/* 1. Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3.5 border-b border-slate-200 dark:border-slate-800">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white uppercase">
@@ -221,7 +212,7 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
       {isEditing ? (
         <div className="space-y-4">
           {/* Edit Mode: Chọn thể loại trực tiếp */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             {displayCategories.map((cat) => {
               const isSelected = isCategorySelected(cat, selectedInterestIds);
               return (
@@ -282,20 +273,11 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
               );
             })}
           </div>
-
-          {/* Biểu đồ Line Chart Nhịp độ học tập (Chế độ chỉnh sửa) */}
-          <LearningTimeLineChart
-            dailyLearningMinutes={dailyLearningMinutes}
-            sessionDurationMinutes={sessionDurationMinutes}
-            isEditing={true}
-            onDailyLearningMinutesChange={onDailyLearningMinutesChange}
-            onSessionDurationMinutesChange={onSessionDurationMinutesChange}
-          />
         </div>
       ) : (
         /* View Mode: Hiển thị tất cả thể loại, các phần chưa chọn chuyển sang màu xám nhạt thay vì ẩn đi */
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+        <div className="flex-1 flex flex-col justify-center">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             {displayCategories.map((cat) => {
               const isSelected = isCategorySelected(cat, selectedInterestIds);
 
@@ -350,13 +332,6 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
               );
             })}
           </div>
-
-          {/* Biểu đồ Line Chart Nhịp độ học tập (Chế độ xem) */}
-          <LearningTimeLineChart
-            dailyLearningMinutes={dailyLearningMinutes}
-            sessionDurationMinutes={sessionDurationMinutes}
-            isEditing={false}
-          />
         </div>
       )}
     </div>

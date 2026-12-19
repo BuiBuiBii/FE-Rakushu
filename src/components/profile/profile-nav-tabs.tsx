@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import { User, ShieldCheck, Crown } from "lucide-react";
+import { User, Crown } from "lucide-react";
 
-export type ProfileTabId = "profile" | "subscription" | "privacy";
+export type ProfileTabId = "profile" | "subscription";
 
 interface TabItem {
   id: ProfileTabId;
@@ -13,9 +13,8 @@ interface TabItem {
 }
 
 const TABS: TabItem[] = [
-  { id: "profile", label: "Profile", badge: "Hồ sơ", icon: User },
+  { id: "profile", label: "Profile", badge: "Hồ sơ & Bảo mật", icon: User },
   { id: "subscription", label: "Subscription", badge: "Gói học", icon: Crown },
-  { id: "privacy", label: "Privacy", badge: "Bảo mật", icon: ShieldCheck },
 ];
 
 interface ProfileNavTabsProps {
@@ -32,8 +31,8 @@ export function ProfileNavTabs({
   if (isLoading) {
     return (
       <div className="w-full border-b border-slate-200 dark:border-slate-800 animate-pulse">
-        <div className="grid grid-cols-3 w-full">
-          {[1, 2, 3].map((i) => (
+        <div className="grid grid-cols-2 w-full">
+          {[1, 2].map((i) => (
             <div key={i} className="pb-3 pt-1 flex items-center justify-center gap-2">
               <div className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700" />
               <div className="h-4 w-16 sm:w-20 rounded bg-slate-200 dark:bg-slate-700" />
@@ -46,7 +45,7 @@ export function ProfileNavTabs({
 
   return (
     <div className="w-full border-b border-slate-200 dark:border-slate-800">
-      <div className="grid grid-cols-3 w-full">
+      <div className="grid grid-cols-2 w-full">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;

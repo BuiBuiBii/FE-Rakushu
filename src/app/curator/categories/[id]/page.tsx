@@ -27,6 +27,7 @@ import {
 } from "@/services/curator-categories-data";
 import { contentCategoryApi } from "@/api";
 import { showTopToast } from "@/lib/toast-helper";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
   validateUpdateCategory,
   type UpdateContentCategoryRequest,
@@ -254,23 +255,25 @@ export default function CategoryDetailPage() {
   // ── Delete Category (DELETE /api/content-categories/{id}) ──
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const handleDeleteCategory = async () => {
-    if (!category) return;
+    if (!category || isDeleting) return;
     setIsDeleting(true);
+    setDeleteError(null);
     try {
       await contentCategoryApi.delete(category.id);
       const existing = loadCategoriesFromStorage();
       saveCategoriesToStorage(existing.filter((c) => c.id !== category.id));
+      setShowDeleteConfirm(false);
+      showToast(`✓ Đã xóa thể loại 「${category.nameVi}」 khỏi hệ thống`);
       router.push("/curator/categories");
     } catch (err: unknown) {
-      console.warn("DELETE /api/content-categories/{id} failed, removing locally:", err);
-      const existing = loadCategoriesFromStorage();
-      saveCategoriesToStorage(existing.filter((c) => c.id !== category.id));
-      router.push("/curator/categories");
+      const msg = getApiErrorMessage(err, "Không thể xóa thể loại này. Vui lòng thử lại!");
+      setDeleteError(msg);
+      showToast(msg, "error");
     } finally {
       setIsDeleting(false);
-      setShowDeleteConfirm(false);
     }
   };
 
@@ -343,7 +346,10 @@ export default function CategoryDetailPage() {
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
           <button
             type="button"
-            onClick={() => setShowDeleteConfirm(true)}
+            onClick={() => {
+              setDeleteError(null);
+              setShowDeleteConfirm(true);
+            }}
             disabled={isDeleting}
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-red-200 dark:border-red-900/40 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 text-xs font-semibold transition-colors min-h-[44px] cursor-pointer disabled:opacity-50"
             title="Xóa thể loại này"
@@ -659,7 +665,7 @@ export default function CategoryDetailPage() {
           aria-modal="true"
           className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
         >
-          <div className="absolute inset-0" onClick={() => !isDeleting && setShowDeleteConfirm(false)} />
+          <div className="absolute inset-0" onClick={() => { if (!isDeleting) { setShowDeleteConfirm(false); setDeleteError(null); } }} />
           <div className="relative w-full max-w-md bg-white dark:bg-[#131c24] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-red-500/10 dark:bg-red-500/15 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
@@ -676,10 +682,20 @@ export default function CategoryDetailPage() {
               </div>
             </div>
 
+            {deleteError && (
+              <div className="mt-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                <span className="font-semibold leading-relaxed">{deleteError}</span>
+              </div>
+            )}
+
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
                 type="button"
-                onClick={() => setShowDeleteConfirm(false)}
+                onClick={() => {
+                  setShowDeleteConfirm(false);
+                  setDeleteError(null);
+                }}
                 disabled={isDeleting}
                 className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
               >

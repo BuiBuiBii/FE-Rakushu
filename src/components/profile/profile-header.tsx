@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { Edit3, Check, X, Upload, Loader2, Award } from "lucide-react";
+import { Edit3, Check, X, Upload, Loader2 } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { DEFAULT_AVATAR_URL, resolveAvatarSrc } from "@/lib/avatar";
@@ -64,11 +64,9 @@ export const ProfileHeaderSkeleton: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 pt-5 border-t border-slate-200 dark:border-slate-800 space-y-4">
-        <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded-md" />
-        <div className="h-12 w-full bg-slate-200/70 dark:bg-slate-800 rounded-xl" />
-        <div className="h-12 w-full bg-slate-200/70 dark:bg-slate-800 rounded-xl" />
-        <div className="h-12 w-full bg-slate-200/70 dark:bg-slate-800 rounded-xl" />
+      <div className="mt-auto pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="h-4 w-32 bg-slate-200 dark:bg-slate-700 rounded-md" />
+        <div className="h-4 w-28 bg-slate-200 dark:bg-slate-700 rounded-md" />
       </div>
     </div>
   );
@@ -359,84 +357,47 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         </div>
       </div>
 
-      {/* Phần dưới: Thông tin trình độ & Hồ sơ học tập */}
-      <div className="relative z-10 flex-1 flex flex-col justify-between gap-4 pt-5 border-t border-slate-200 dark:border-slate-800">
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Award className="w-4 h-4 text-[#5B8267]" />
-            <h3 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
-              Hồ sơ & Trình độ học tập
-            </h3>
-          </div>
-
-          <div className="space-y-3">
-            {/* Trình độ JLPT */}
-            <div>
-              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">
-                Cấp độ tiếng Nhật hiện tại
-              </label>
-              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e]/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                <span>{profile.currentLevel}</span>
-                <span className="text-[11px] font-bold text-[#E8A33D]">
-                  Level hiện tại
-                </span>
-              </div>
-            </div>
-
-            {/* Mục tiêu */}
-            <div>
-              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">
-                Mục tiêu luyện tập mỗi ngày
-              </label>
-              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e]/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                <span>{profile.dailyLearningMinutes || 20} phút / ngày</span>
-              </div>
-            </div>
-          </div>
+      {/* Chân card: Thống kê gọn hoặc nút Hủy / Lưu thay đổi */}
+      {isEditing ? (
+        <div className="relative z-10 mt-auto pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5 animate-in fade-in duration-200">
+          <button
+            type="button"
+            onClick={onCancelEdit}
+            disabled={isSaving}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white dark:bg-[#0e161e] border-2 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs shadow-xs transition-all active:scale-98 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Hủy</span>
+          </button>
+          <button
+            type="button"
+            onClick={onSaveEdit}
+            disabled={isSaving}
+            className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d7057] text-white font-extrabold text-xs shadow-md shadow-[#5B8267]/25 hover:shadow-lg transition-all active:scale-98 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Đang lưu...</span>
+              </>
+            ) : (
+              <>
+                <Check className="w-3.5 h-3.5 stroke-[3]" />
+                <span>Lưu thay đổi</span>
+              </>
+            )}
+          </button>
         </div>
-
-        {/* Chân card: Thống kê gọn hoặc nút Hủy / Lưu thay đổi */}
-        {isEditing ? (
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5 animate-in fade-in duration-200">
-            <button
-              type="button"
-              onClick={onCancelEdit}
-              disabled={isSaving}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white dark:bg-[#0e161e] border-2 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs shadow-xs transition-all active:scale-98 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Hủy</span>
-            </button>
-            <button
-              type="button"
-              onClick={onSaveEdit}
-              disabled={isSaving}
-              className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d7057] text-white font-extrabold text-xs shadow-md shadow-[#5B8267]/25 hover:shadow-lg transition-all active:scale-98 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {isSaving ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Đang lưu...</span>
-                </>
-              ) : (
-                <>
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                  <span>Lưu thay đổi</span>
-                </>
-              )}
-            </button>
-          </div>
-        ) : (
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-500 dark:text-slate-400">
-              Tham gia: {profile.joinedDate || "Mới tham gia"}
-            </span>
-            <span className="font-bold text-slate-700 dark:text-slate-300">
-              {matchedCategories.length} thể loại yêu thích
-            </span>
-          </div>
-        )}
-      </div>
+      ) : (
+        <div className="relative z-10 mt-auto pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+          <span className="font-bold text-slate-500 dark:text-slate-400">
+            Tham gia: {profile.joinedDate || "Mới tham gia"}
+          </span>
+          <span className="font-bold text-slate-700 dark:text-slate-300">
+            {matchedCategories.length} thể loại yêu thích
+          </span>
+        </div>
+      )}
     </div>
   );
 };
