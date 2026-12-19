@@ -23,6 +23,8 @@ import {
   Trash2,
   Loader2,
   Database,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import type { JapanesePosRecord, UniversalPosTag } from "@/types/curator";
 import { japanesePartOfSpeechApi } from "@/api";
@@ -895,6 +897,14 @@ export const LinguisticsPosTab: React.FC<LinguisticsPosTabProps> = ({
 }) => {
   const [posList, setPosList] = useState<JapanesePosRecord[]>(INITIAL_POS_RECORDS);
 
+  // Pagination State (9 cards / trang)
+  const CARDS_PER_PAGE = 9;
+  const [currentPage, setCurrentPage] = useState<number>(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedUposFilter]);
+
   // API State
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -949,6 +959,14 @@ export const LinguisticsPosTab: React.FC<LinguisticsPosTabProps> = ({
       return true;
     });
   }, [posList, selectedUposFilter, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredJapanesePos.length / CARDS_PER_PAGE));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * CARDS_PER_PAGE;
+  const paginatedJapanesePos = useMemo(
+    () => filteredJapanesePos.slice(startIndex, startIndex + CARDS_PER_PAGE),
+    [filteredJapanesePos, startIndex]
+  );
 
   // Seed standard POS to backend
   const handleSeedMasterData = async () => {
@@ -1015,12 +1033,24 @@ export const LinguisticsPosTab: React.FC<LinguisticsPosTabProps> = ({
                 <span>Đang tải danh sách từ loại...</span>
               </div>
             ) : (
-              <span>Hiển thị {filteredJapanesePos.length} thẻ từ loại tiếng Nhật</span>
+              <span>
+                {filteredJapanesePos.length === 0
+                  ? "Hiển thị 0 thẻ từ loại tiếng Nhật"
+                  : `Hiển thị ${startIndex + 1}–${Math.min(
+                      startIndex + CARDS_PER_PAGE,
+                      filteredJapanesePos.length
+                    )} / ${filteredJapanesePos.length} thẻ từ loại tiếng Nhật`}
+              </span>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredJapanesePos.map((item) => (
+          {filteredJapanesePos.length === 0 && !isLoading ? (
+            <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-400">
+              Không tìm thấy thẻ từ loại phù hợp.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {paginatedJapanesePos.map((item) => (
               <div
                 key={item.id}
                 className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:border-[#5B8267]/50 transition-all flex flex-col justify-between space-y-4"
@@ -1065,8 +1095,64 @@ export const LinguisticsPosTab: React.FC<LinguisticsPosTabProps> = ({
                   </span>
                 </div>
               </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── Pagination Bar (9 cards / trang) ── */}
+          {!isLoading && totalPages > 1 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs">
+              <span className="text-slate-500 dark:text-slate-400">
+                Trang{" "}
+                <strong className="text-slate-800 dark:text-white font-mono">
+                  {safeCurrentPage}
+                </strong>{" "}
+                /{" "}
+                <strong className="text-slate-800 dark:text-white font-mono">
+                  {totalPages}
+                </strong>
+              </span>
+
+              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safeCurrentPage <= 1}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Trước</span>
+                </button>
+
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setCurrentPage(page)}
+                      className={`w-8 h-8 rounded-xl font-mono font-bold text-xs transition-colors cursor-pointer ${
+                        page === safeCurrentPage
+                          ? "bg-[#5B8267] text-white shadow-xs"
+                          : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safeCurrentPage >= totalPages}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <span>Sau</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
     </div>
   );
