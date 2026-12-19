@@ -13,8 +13,8 @@ interface TabItem {
 }
 
 const TABS: TabItem[] = [
-  { id: "profile", label: "Profile", badge: "Hồ sơ & Bảo mật", icon: User },
-  { id: "subscription", label: "Subscription", badge: "Gói học", icon: Crown },
+  { id: "profile", label: "Hồ sơ", icon: User },
+  { id: "subscription", label: "Gói học", icon: Crown },
 ];
 
 interface ProfileNavTabsProps {
