@@ -12,6 +12,7 @@ import {
   XCircle,
   ChevronRight,
   ChevronLeft,
+  ChevronDown,
   Home,
   ShieldCheck,
   ArrowRight,
@@ -53,6 +54,168 @@ import {
 } from "@/types/video-api";
 import { CuratorVideoStatusBadge } from "@/components/curator/curator-video-status-badge";
 import { showTopToast } from "@/lib/toast-helper";
+import { cn } from "@/lib/utils";
+
+function getCategoryColor(category?: Partial<ContentCategoryResponse> | null): string {
+  if (!category) return "#5B8267";
+  if (category.themeColor && category.themeColor.trim()) return category.themeColor.trim();
+  if (category.badgeColor && category.badgeColor.trim()) return category.badgeColor.trim();
+
+  const palette = [
+    "#5B8267",
+    "#2E90D9",
+    "#E8A33D",
+    "#E86A92",
+    "#7C3AED",
+    "#E11D48",
+    "#10B981",
+    "#0D9488",
+    "#475569",
+  ];
+  const str = category.code || category.name || category.id || "";
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return palette[Math.abs(hash) % palette.length];
+}
+
+interface FilterDropdownOption {
+  value: string;
+  label: string;
+  subLabel?: string;
+  dotColor?: string;
+}
+
+interface CuratorFilterDropdownProps {
+  value: string;
+  options: FilterDropdownOption[];
+  onChange: (value: string) => void;
+  ariaLabel: string;
+  placeholder?: string;
+  triggerClassName?: string;
+  menuClassName?: string;
+}
+
+function CuratorFilterDropdown({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  placeholder = "Chọn...",
+  triggerClassName,
+  menuClassName,
+}: CuratorFilterDropdownProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
+
+  const selected = options.find((opt) => opt.value === value) || options[0];
+
+  return (
+    <div className="relative" ref={containerRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-label={ariaLabel}
+        aria-expanded={isOpen}
+        className={cn(
+          "w-full rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none transition-all flex items-center justify-between gap-2 text-left border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 cursor-pointer",
+          triggerClassName
+        )}
+      >
+        {selected ? (
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            {selected.dotColor && (
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: selected.dotColor }}
+              />
+            )}
+            <span className="truncate">{selected.label}</span>
+            {selected.subLabel && (
+              <span className="text-[11px] text-slate-400 truncate">
+                ({selected.subLabel})
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="text-slate-400 truncate">{placeholder}</span>
+        )}
+        <ChevronDown
+          className={cn(
+            "w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150",
+            isOpen && "rotate-180"
+          )}
+        />
+      </button>
+
+      {isOpen && (
+        <div
+          className={cn(
+            "absolute top-full left-0 min-w-full mt-1 z-50 bg-white dark:bg-[#151f28] rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 p-1.5 space-y-0.5 max-h-56 overflow-y-auto",
+            menuClassName
+          )}
+        >
+          {options.map((opt) => {
+            const isSel = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  onChange(opt.value);
+                  setIsOpen(false);
+                }}
+                className={cn(
+                  "w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                  isSel
+                    ? "bg-[#5B8267]/15 text-[#5B8267] font-bold"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+                )}
+              >
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  {opt.dotColor && (
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: opt.dotColor }}
+                    />
+                  )}
+                  <span className="truncate">{opt.label}</span>
+                  {opt.subLabel && (
+                    <span className="text-[10px] text-slate-400 truncate">
+                      ({opt.subLabel})
+                    </span>
+                  )}
+                </div>
+                {isSel && <Check className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Helper for user initials avatar fallback
 function getInitials(name: string) {
@@ -715,17 +878,28 @@ export default function CuratorVideosPage() {
 
   // Dropdown options for ContentCategory & Series (all metadata merged with loaded videos)
   const categoryOptions = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, { id: string; name: string; japaneseName?: string; color: string }>();
     contentCategories
       .filter((c) => c && c.id && c.name && c.isActive !== false)
-      .forEach((c) => map.set(c.id, c.name));
+      .forEach((c) =>
+        map.set(c.id, {
+          id: c.id,
+          name: c.name,
+          japaneseName: c.japaneseName || undefined,
+          color: getCategoryColor(c),
+        })
+      );
     requests.forEach((req) => {
       const catName = req.videos?.[0]?.category;
       if (req.contentCategoryId && catName && catName !== "Chưa phân loại" && !map.has(req.contentCategoryId)) {
-        map.set(req.contentCategoryId, catName);
+        map.set(req.contentCategoryId, {
+          id: req.contentCategoryId,
+          name: catName,
+          color: getCategoryColor({ id: req.contentCategoryId, name: catName }),
+        });
       }
     });
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+    return Array.from(map.values());
   }, [contentCategories, requests]);
 
   const seriesOptions = useMemo(() => {
@@ -743,6 +917,66 @@ export default function CuratorVideosPage() {
     });
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [seriesList, requests]);
+
+  const categoryDropdownOptions = useMemo<FilterDropdownOption[]>(
+    () => [
+      { value: "all", label: "Tất cả thể loại" },
+      ...categoryOptions.map((cat) => ({
+        value: cat.id,
+        label: cat.name,
+        subLabel: cat.japaneseName,
+        dotColor: cat.color,
+      })),
+    ],
+    [categoryOptions]
+  );
+
+  const seriesDropdownOptions = useMemo<FilterDropdownOption[]>(
+    () => [
+      { value: "all", label: "Tất cả series" },
+      { value: "standalone", label: "Video đơn lẻ" },
+      ...seriesOptions.map((s) => ({
+        value: s.id,
+        label: s.name,
+      })),
+    ],
+    [seriesOptions]
+  );
+
+  const sourceTypeDropdownOptions = useMemo<FilterDropdownOption[]>(
+    () => [
+      { value: "all", label: "Tất cả loại nguồn" },
+      { value: "Curated", label: "Video tuyển chọn" },
+      { value: "UploadedByLearner", label: "Học viên tải lên" },
+      { value: "ImportedFromExternal", label: "Liên kết ngoài" },
+    ],
+    []
+  );
+
+  const sortOrderDropdownOptions = useMemo<FilterDropdownOption[]>(
+    () => [
+      { value: "default", label: "Mặc định" },
+      { value: "asc", label: "Tăng dần" },
+      { value: "desc", label: "Giảm dần" },
+    ],
+    []
+  );
+
+  const statusDropdownOptions = useMemo<FilterDropdownOption[]>(
+    () => [
+      { value: "all", label: "Tất cả trạng thái" },
+      { value: "draft", label: "Bản nháp" },
+      { value: "importing", label: "Đang nhập video" },
+      { value: "moderating", label: "Đang kiểm duyệt nội dung" },
+      { value: "pending_review", label: "Chờ duyệt" },
+      { value: "rejected", label: "Bị từ chối" },
+      { value: "engine_processing", label: "Đang xử lý" },
+      { value: "reviewing", label: "Cần kiểm duyệt" },
+      { value: "completed", label: "Sẵn sàng" },
+      { value: "archived", label: "Đã lưu trữ" },
+    ],
+    []
+  );
 
   // Client-side filtering for UI tabs (status, standalone series)
   const filteredRequests = useMemo(() => {
@@ -1151,7 +1385,7 @@ export default function CuratorVideosPage() {
                   </button>
 
                   {isFilterPopoverOpen && (
-                    <div className="absolute left-0 top-full mt-2 w-[310px] sm:w-[400px] z-40 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl p-4 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute left-0 top-full mt-2 w-[320px] sm:w-[440px] z-40 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl p-4 space-y-4 animate-in fade-in zoom-in-95 duration-150">
                       <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2">
                           <SlidersHorizontal className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989]" />
@@ -1182,22 +1416,16 @@ export default function CuratorVideosPage() {
                           <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                             Thể loại nội dung
                           </label>
-                          <select
+                          <CuratorFilterDropdown
                             value={contentCategoryFilter}
-                            onChange={(e) => {
-                              setContentCategoryFilter(e.target.value);
+                            options={categoryDropdownOptions}
+                            onChange={(val) => {
+                              setContentCategoryFilter(val);
                               resetToFirstPage();
                             }}
-                            aria-label="Lọc theo thể loại nội dung"
-                            className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
-                          >
-                            <option value="all">Tất cả thể loại</option>
-                            {categoryOptions.map((cat) => (
-                              <option key={cat.id} value={cat.id}>
-                                {cat.name}
-                              </option>
-                            ))}
-                          </select>
+                            ariaLabel="Lọc theo thể loại nội dung"
+                            menuClassName="w-64 sm:w-72"
+                          />
                         </div>
 
                         {/* Series Filter */}
@@ -1205,23 +1433,16 @@ export default function CuratorVideosPage() {
                           <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                             Series bài học
                           </label>
-                          <select
+                          <CuratorFilterDropdown
                             value={seriesFilter}
-                            onChange={(e) => {
-                              setSeriesFilter(e.target.value);
+                            options={seriesDropdownOptions}
+                            onChange={(val) => {
+                              setSeriesFilter(val);
                               resetToFirstPage();
                             }}
-                            aria-label="Lọc theo series"
-                            className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
-                          >
-                            <option value="all">Tất cả series</option>
-                            <option value="standalone">Video đơn lẻ</option>
-                            {seriesOptions.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.name}
-                              </option>
-                            ))}
-                          </select>
+                            ariaLabel="Lọc theo series"
+                            menuClassName="w-64 sm:w-72"
+                          />
                         </div>
 
                         {/* SourceType Filter */}
@@ -1229,20 +1450,15 @@ export default function CuratorVideosPage() {
                           <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                             Loại nguồn
                           </label>
-                          <select
+                          <CuratorFilterDropdown
                             value={sourceTypeFilter}
-                            onChange={(e) => {
-                              setSourceTypeFilter(e.target.value);
+                            options={sourceTypeDropdownOptions}
+                            onChange={(val) => {
+                              setSourceTypeFilter(val);
                               resetToFirstPage();
                             }}
-                            aria-label="Lọc theo loại nguồn"
-                            className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
-                          >
-                            <option value="all">Tất cả loại nguồn</option>
-                            <option value="Curated">Video tuyển chọn</option>
-                            <option value="UploadedByLearner">Học viên tải lên</option>
-                            <option value="ImportedFromExternal">Liên kết ngoài</option>
-                          </select>
+                            ariaLabel="Lọc theo loại nguồn"
+                          />
                         </div>
 
                         {/* Sort Ascending Filter */}
@@ -1250,19 +1466,15 @@ export default function CuratorVideosPage() {
                           <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                             Thứ tự sắp xếp
                           </label>
-                          <select
+                          <CuratorFilterDropdown
                             value={sortOrderFilter}
-                            onChange={(e) => {
-                              setSortOrderFilter(e.target.value as "default" | "asc" | "desc");
+                            options={sortOrderDropdownOptions}
+                            onChange={(val) => {
+                              setSortOrderFilter(val as "default" | "asc" | "desc");
                               resetToFirstPage();
                             }}
-                            aria-label="Sắp xếp theo thứ tự"
-                            className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
-                          >
-                            <option value="default">Mặc định</option>
-                            <option value="asc">Tăng dần</option>
-                            <option value="desc">Giảm dần</option>
-                          </select>
+                            ariaLabel="Sắp xếp theo thứ tự"
+                          />
                         </div>
                       </div>
 
@@ -1292,23 +1504,15 @@ export default function CuratorVideosPage() {
                 </div>
 
                 {/* Status Filter */}
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as any)}
-                  aria-label="Lọc theo trạng thái"
-                  className="text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
-                >
-                  <option value="all">Tất cả trạng thái</option>
-                  <option value="draft">Bản nháp</option>
-                  <option value="importing">Đang nhập video</option>
-                  <option value="moderating">Đang kiểm duyệt nội dung</option>
-                  <option value="pending_review">Chờ duyệt</option>
-                  <option value="rejected">Bị từ chối</option>
-                  <option value="engine_processing">Đang xử lý</option>
-                  <option value="reviewing">Cần kiểm duyệt</option>
-                  <option value="completed">Sẵn sàng</option>
-                  <option value="archived">Đã lưu trữ</option>
-                </select>
+                <div className="w-full sm:w-48 shrink-0">
+                  <CuratorFilterDropdown
+                    value={statusFilter}
+                    options={statusDropdownOptions}
+                    onChange={(val) => setStatusFilter(val as "all" | IngestionRequestStatus)}
+                    ariaLabel="Lọc theo trạng thái"
+                    menuClassName="right-0 left-auto w-56"
+                  />
+                </div>
               </div>
 
               {/* View Mode Toggle */}
