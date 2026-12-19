@@ -233,10 +233,9 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
                 </span>
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl font-black font-mono text-purple-600 dark:text-purple-400">
-                    #{category.displayOrder ?? 0}
+                    #{category.displayOrder ?? 1}
                   </span>
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-1">0 là ưu tiên cao nhất</span>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
@@ -368,7 +367,7 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
                   <span className="text-slate-400">•</span>
                   <span>Thứ tự hiển thị:</span>
                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                    #{category.displayOrder ?? 0}
+                    #{category.displayOrder ?? 1}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -447,7 +446,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
   const [badgeColor, setBadgeColor] = useState("#5B8267");
   const [icon, setIcon] = useState("🎬");
   const [status, setStatus] = useState<"active" | "draft">("active");
-  const [displayOrder, setDisplayOrder] = useState<number>(0);
+  const [displayOrder, setDisplayOrder] = useState<number>(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Synchronize state when category changes
@@ -460,7 +459,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
       setBadgeColor(category.badgeColor || "#5B8267");
       setIcon(category.icon || "🎬");
       setStatus(category.status || "active");
-      setDisplayOrder(category.displayOrder ?? 0);
+      setDisplayOrder(category.displayOrder ?? 1);
       setErrorMsg(null);
     }
   }, [category]);
@@ -511,7 +510,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
       nameJa: nameJa.trim(),
       nameVi: nameVi.trim(),
       description: description.trim(),
-      displayOrder: Number(displayOrder) || 0,
+      displayOrder: Number(displayOrder) || 1,
       badgeColor,
       icon: icon.trim() || "🎬",
       status,
@@ -621,7 +620,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                        Tên tiếng Nhật (JA) <span className="text-red-500">*</span>
+                        Tên tiếng Nhật <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="text"
@@ -631,13 +630,13 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                         className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white font-japanese focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] transition-all"
                       />
                       <span className="text-[10px] text-slate-400 mt-1 block">
-                        Hiển thị font tiếng Nhật (Kanji/Kana)
+                        Hiển thị font tiếng Nhật
                       </span>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                        Tên tiếng Việt (VI) <span className="text-red-500">*</span>
+                        Tên tiếng Việt <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="text"
@@ -655,7 +654,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                        Mã định danh Slug (URL) <span className="text-red-500">*</span>
+                        Mã định danh Slug <span className="text-red-500">*</span>
                       </label>
                       <div className="relative">
                         <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono text-xs">
@@ -676,19 +675,16 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                        Thứ tự hiển thị (Order)
+                        Thứ tự hiển thị
                       </label>
                       <input
                         type="number"
-                        min={0}
+                        min={1}
                         value={displayOrder}
-                        onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 0)}
-                        placeholder="0"
+                        onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 1)}
+                        placeholder="1"
                         className="w-full px-3.5 py-2 text-xs font-mono font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] transition-all"
                       />
-                      <span className="text-[10px] text-slate-400 mt-1 block">
-                        0 là ưu tiên cao nhất
-                      </span>
                     </div>
 
                     <div>
@@ -1359,7 +1355,7 @@ function CategoriesContent() {
       await contentCategoryApi.update(editingCategory.id, {
         name: data.nameVi || editingCategory.nameVi,
         japaneseName: data.nameJa || editingCategory.nameJa,
-        displayOrder: Number(data.displayOrder ?? editingCategory.displayOrder ?? 0),
+        displayOrder: Number(data.displayOrder ?? editingCategory.displayOrder ?? 1),
         themeColor: data.badgeColor || editingCategory.badgeColor,
         isActive: data.status === "active",
         description: data.description ?? editingCategory.description ?? "",
