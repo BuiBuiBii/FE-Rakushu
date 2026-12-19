@@ -69,8 +69,8 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
             loading="lazy"
           />
 
-          {/* Fit score badge on top-left of thumbnail (Case 3) */}
-          {video.comprehensibilityScore !== undefined && (
+          {/* Fit score badge on top-left of thumbnail (only when score is calculated) */}
+          {video.comprehensibilityScore != null && (
             <div className="absolute top-2 left-2 z-10">
               <span className="px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
                 Phù hợp {video.comprehensibilityScore}%
@@ -78,14 +78,16 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
             </div>
           )}
 
-          {/* Vocabulary stats badge on top-right of thumbnail */}
-          {video.knownWordsCount !== undefined && video.newWordsCount !== undefined && (
+          {/* Vocabulary stats badge on top-right of thumbnail (only when score is calculated) */}
+          {video.knownWordsCount != null && video.newWordsCount != null && (
             <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
-              <span className="px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs ring-1 ring-[#a3c4ad]/40">
-                {video.knownWordsCount} từ đã biết
-              </span>
+              {video.knownRatio != null && (
+                <span className="px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs ring-1 ring-[#a3c4ad]/40">
+                  Quen ~{Math.round(video.knownRatio * 100)}%
+                </span>
+              )}
               <span className="px-2 py-0.5 rounded-md bg-sky-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
-                {video.newWordsCount} từ mới
+                {video.newWordsCount} từ có thể chưa quen
               </span>
             </div>
           )}

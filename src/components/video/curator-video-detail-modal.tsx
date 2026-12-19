@@ -107,7 +107,7 @@ export function CuratorVideoDetailModal({
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
 
             {/* Fit score badge on top-left */}
-            {video.comprehensibilityScore !== undefined && (
+            {video.comprehensibilityScore != null && (
               <div className="absolute top-2.5 left-2.5 z-10">
                 <span className="px-2.5 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
                   Phù hợp {video.comprehensibilityScore}%
@@ -116,13 +116,15 @@ export function CuratorVideoDetailModal({
             )}
 
             {/* Vocabulary stats badge */}
-            {video.knownWordsCount !== undefined && video.newWordsCount !== undefined && (
+            {video.knownWordsCount != null && video.newWordsCount != null && (
               <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10">
-                <span className="px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs ring-1 ring-[#a3c4ad]/40">
-                  {video.knownWordsCount} từ đã biết
-                </span>
+                {video.knownRatio != null && (
+                  <span className="px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs ring-1 ring-[#a3c4ad]/40">
+                    Độ quen thuộc ước tính {Math.round(video.knownRatio * 100)}%
+                  </span>
+                )}
                 <span className="px-2 py-0.5 rounded-md bg-sky-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
-                  {video.newWordsCount} từ mới
+                  {video.newWordsCount} từ có thể chưa quen
                 </span>
               </div>
             )}

@@ -33,10 +33,27 @@ import { mapDtoToHistoryItem } from "@/lib/watch-history-mapper";
 import { cn } from "@/lib/utils";
 import { showTopToast } from "@/lib/toast-helper";
 import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  formatKnownRatioLabel,
+  formatNewWordsLabel,
+  getDifficultyMeta,
+} from "@/lib/recommendation-labels";
 
 export default function WatchHistoryPage() {
   const [historyItems, setHistoryItems] = useState<WatchedVideoHistoryItem[]>([]);
   const [recommendations, setRecommendations] = useState<KrashenVideoRecommendationDto[]>([]);
+  const [recMeta, setRecMeta] = useState<{
+    hasEnoughLearningData: boolean;
+    knownVocabularyCount: number;
+    minimumKnownVocabularyCount: number;
+    canCalculateScore: boolean;
+  }>({
+    hasEnoughLearningData: false,
+    knownVocabularyCount: 0,
+    minimumKnownVocabularyCount: 20,
+    canCalculateScore: false,
+  });
+  const [recError, setRecError] = useState<boolean>(false);
   const [coverageOverview, setCoverageOverview] = useState<VocabularyCoverageOverviewDto | null>(null);
   const [savingMeaningIds, setSavingMeaningIds] = useState<Record<string, boolean>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -65,7 +82,7 @@ export default function WatchHistoryPage() {
     try {
       const [historyRes, recommendationsRes, coverageRes] = await Promise.allSettled([
         videoTrackingApi.getWatchHistory(),
-        videoTrackingApi.getVideoRecommendations({ limit: 4 }),
+        videoTrackingApi.getVideoRecommendations({ mode: "ability", limit: 4 }),
         videoTrackingApi.getVocabularyCoverage(),
       ]);
 
@@ -80,7 +97,16 @@ export default function WatchHistoryPage() {
       }
 
       if (recommendationsRes.status === "fulfilled") {
-        setRecommendations(recommendationsRes.value || []);
+        setRecError(false);
+        setRecommendations(recommendationsRes.value.items || []);
+        setRecMeta({
+          hasEnoughLearningData: recommendationsRes.value.hasEnoughLearningData,
+          knownVocabularyCount: recommendationsRes.value.knownVocabularyCount,
+          minimumKnownVocabularyCount: recommendationsRes.value.minimumKnownVocabularyCount,
+          canCalculateScore: recommendationsRes.value.canCalculateScore,
+        });
+      } else {
+        setRecError(true);
       }
 
       if (coverageRes.status === "fulfilled") {
@@ -213,14 +239,23 @@ export default function WatchHistoryPage() {
     // Đồng bộ lại Độ phủ JLPT, Danh sách từ đã chạm và Gợi ý video ngay lập tức sau khi xóa
     Promise.allSettled([
       videoTrackingApi.getVocabularyCoverage(),
-      videoTrackingApi.getVideoRecommendations({ limit: 4 }),
+      videoTrackingApi.getVideoRecommendations({ mode: "ability", limit: 4 }),
     ]).then(([coverageRes, recRes]) => {
       if (coverageRes.status === "fulfilled") {
         setCoverageOverview(coverageRes.value);
         setSavedMeaningOverrides({});
       }
       if (recRes.status === "fulfilled") {
-        setRecommendations(recRes.value || []);
+        setRecError(false);
+        setRecommendations(recRes.value.items || []);
+        setRecMeta({
+          hasEnoughLearningData: recRes.value.hasEnoughLearningData,
+          knownVocabularyCount: recRes.value.knownVocabularyCount,
+          minimumKnownVocabularyCount: recRes.value.minimumKnownVocabularyCount,
+          canCalculateScore: recRes.value.canCalculateScore,
+        });
+      } else {
+        setRecError(true);
       }
     });
   };
@@ -292,13 +327,25 @@ export default function WatchHistoryPage() {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("srs_saved_items_changed"));
       }
-      videoTrackingApi
-        .getVocabularyCoverage()
-        .then((cov) => {
-          setCoverageOverview(cov);
+      Promise.allSettled([
+        videoTrackingApi.getVocabularyCoverage(),
+        videoTrackingApi.getVideoRecommendations({ mode: "ability", limit: 4 }),
+      ]).then(([covRes, recRes]) => {
+        if (covRes.status === "fulfilled") {
+          setCoverageOverview(covRes.value);
           setSavedMeaningOverrides({});
-        })
-        .catch(() => {});
+        }
+        if (recRes.status === "fulfilled") {
+          setRecError(false);
+          setRecommendations(recRes.value.items || []);
+          setRecMeta({
+            hasEnoughLearningData: recRes.value.hasEnoughLearningData,
+            knownVocabularyCount: recRes.value.knownVocabularyCount,
+            minimumKnownVocabularyCount: recRes.value.minimumKnownVocabularyCount,
+            canCalculateScore: recRes.value.canCalculateScore,
+          });
+        }
+      });
     } catch (err: unknown) {
       showTopToast(
         getApiErrorMessage(
@@ -670,64 +717,121 @@ export default function WatchHistoryPage() {
                   </p>
                 </div>
 
-                {recommendations.length > 0 ? (
-                  <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                    {recommendations.map((rec) => (
-                      <div
-                        key={rec.videoId}
-                        className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0d141d] border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3"
-                      >
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span
-                              className={cn(
-                                "px-2 py-0.5 rounded-full text-[10px] font-bold",
-                                rec.difficultyLabel === "Ideal"
-                                  ? "bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/50"
-                                  : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
-                              )}
-                            >
-                              Đã biết {Math.round(rec.knownRatio * 100)}% từ vựng
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989]">
-                              Phù hợp: {rec.comprehensibilityScore}%
-                            </span>
-                            {rec.categoryName && (
-                              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                {rec.categoryName}
-                              </span>
-                            )}
-                            <span className="text-[11px] text-slate-500">
-                              ({rec.knownVocabularyCount}/{rec.totalVocabularyCount} từ • +{rec.newVocabularyCount} từ mới)
-                            </span>
-                          </div>
-                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                            {rec.title}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                            {rec.recommendationReason}
-                          </p>
-                        </div>
-
-                        <Link
-                          href={`/watch/${rec.videoId}`}
-                          className="px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[11px] font-bold shrink-0 transition-colors"
-                        >
-                          ▶ Xem ngay
-                        </Link>
-                      </div>
-                    ))}
+                {recError ? (
+                  <div className="py-8 px-4 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/25 flex flex-col items-center justify-center text-center space-y-2.5">
+                    <p className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                      Không thể tải gợi ý video theo năng lực
+                    </p>
+                    <p className="text-[11px] text-rose-600/80 dark:text-rose-400/80 max-w-sm">
+                      Đã xảy ra lỗi khi kết nối máy chủ. Vui lòng thử tải lại.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void loadHistory(true)}
+                      className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Thử lại
+                    </button>
                   </div>
-                ) : (
-                  <div className="py-10 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0d141d]/60 flex flex-col items-center justify-center text-center space-y-2.5">
+                ) : recommendations.length > 0 ? (
+                  <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                    {recommendations.map((rec) => {
+                      const diffMeta = getDifficultyMeta(rec.difficultyLabel);
+                      return (
+                        <div
+                          key={rec.videoId}
+                          title={rec.recommendationReason}
+                          className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0d141d] border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3"
+                        >
+                          <div className="space-y-1 min-w-0 text-left">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {rec.comprehensibilityScore != null && (
+                                <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-[#5B8267]/15 text-[#395342] dark:text-[#b5dec0]">
+                                  Phù hợp {rec.comprehensibilityScore}%
+                                </span>
+                              )}
+                              {rec.difficultyLabel && (
+                                <span
+                                  className={cn(
+                                    "px-2 py-0.5 rounded-md text-[10.5px] font-semibold border",
+                                    diffMeta.pillClass
+                                  )}
+                                >
+                                  {diffMeta.label}
+                                </span>
+                              )}
+                              {rec.categoryName && (
+                                <span className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                  {rec.categoryName}
+                                </span>
+                              )}
+                            </div>
+
+                            <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                              {rec.title}
+                            </p>
+
+                            {rec.knownRatio != null && rec.newVocabularyCount != null && (
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                {formatKnownRatioLabel(rec.knownRatio)} ·{" "}
+                                {formatNewWordsLabel(rec.newVocabularyCount)}
+                              </p>
+                            )}
+                          </div>
+
+                          <Link
+                            href={`/watch/${rec.videoId}`}
+                            className="px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[11px] font-bold shrink-0 transition-colors"
+                          >
+                            ▶ Xem ngay
+                          </Link>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : !recMeta.hasEnoughLearningData ? (
+                  <div className="py-8 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0d141d]/60 flex flex-col items-center justify-center text-center space-y-2.5">
                     <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] flex items-center justify-center">
                       <Sparkles className="w-5 h-5" />
                     </div>
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      Chưa đủ dữ liệu vốn từ để gợi ý theo năng lực
+                      Đang phân tích năng lực của bạn
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed">
-                      Hãy xem video (chạm lặp từ vựng ≥ 3 lần) hoặc ôn tập SRS để hệ thống phân tích độ hiểu và đề xuất bài học phù hợp nhất cho bạn.
+                      Hệ thống đã ghi nhận {recMeta.knownVocabularyCount}/{recMeta.minimumKnownVocabularyCount} từ vựng quen thuộc. Hãy tiếp tục xem video hoặc ôn tập flashcard để nhận gợi ý phù hợp với năng lực của bạn.
+                    </p>
+                    <div className="w-full max-w-xs h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-[#5B8267] transition-all duration-300"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round(
+                              (recMeta.knownVocabularyCount /
+                                Math.max(1, recMeta.minimumKnownVocabularyCount)) *
+                                100
+                            )
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <Link
+                      href="/video_library"
+                      className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-colors"
+                    >
+                      <span>Khám phá Kho video</span>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="py-8 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0d141d]/60 flex flex-col items-center justify-center text-center space-y-2.5">
+                    <div className="w-10 h-10 rounded-2xl bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center">
+                      <Sparkles className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                      Hiện chưa có video tuyển chọn phù hợp với năng lực của bạn
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed">
+                      Hệ thống đã ghi nhận đủ dữ liệu học tập ({recMeta.knownVocabularyCount} từ quen thuộc) nhưng hiện chưa tìm thấy video tuyển chọn có từ vựng trùng khớp để tính gợi ý.
                     </p>
                     <Link
                       href="/video_library"

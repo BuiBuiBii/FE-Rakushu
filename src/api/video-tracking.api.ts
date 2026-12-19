@@ -4,6 +4,8 @@ import {
   KrashenVideoRecommendationDto,
   RecordWatchHeartbeatPayload,
   RecordWatchHeartbeatResponseDto,
+  VideoRecommendationMode,
+  VideoRecommendationsResponseDto,
   VideoWatchProgressDto,
   VocabularyCoverageOverviewDto,
   WatchedVideoHistoryItemDto,
@@ -100,19 +102,55 @@ export const videoTrackingApi = {
   },
 
   /**
-   * 7. GET /api/tracking/video-recommendations (Case 3)
-   * Đề xuất video tiếp theo theo công thức Krashen i+1 (80%-85% từ đã biết).
+   * 7. GET /api/tracking/video-recommendations
+   * Đề xuất video theo sở thích (mode=interest) hoặc năng lực Krashen i+1 (mode=ability).
    */
   getVideoRecommendations: async (params?: {
+    mode?: VideoRecommendationMode;
     excludeVideoId?: string;
+    excludeVideoIds?: string[];
     limit?: number;
-  }): Promise<KrashenVideoRecommendationDto[]> => {
-    const response = await axiosClient.get<any>(
-      "/api/tracking/video-recommendations",
-      { params }
-    );
-    const raw = response.data?.data || response.data;
-    return Array.isArray(raw) ? raw : [];
+  }): Promise<VideoRecommendationsResponseDto> => {
+    const searchParams = new URLSearchParams();
+    if (params?.mode) searchParams.set("mode", params.mode);
+    if (params?.excludeVideoId) searchParams.set("excludeVideoId", params.excludeVideoId);
+    if (params?.limit !== undefined) searchParams.set("limit", String(params.limit));
+    if (params?.excludeVideoIds?.length) {
+      for (const id of params.excludeVideoIds) {
+        if (id) searchParams.append("excludeVideoIds", id);
+      }
+    }
+
+    const qs = searchParams.toString();
+    const url = qs
+      ? `/api/tracking/video-recommendations?${qs}`
+      : "/api/tracking/video-recommendations";
+    const response = await axiosClient.get<any>(url);
+    const raw = response.data?.data ?? response.data;
+
+    if (Array.isArray(raw)) {
+      return {
+        mode: params?.mode ?? "ability",
+        hasEnoughLearningData: raw.length > 0,
+        knownVocabularyCount: 0,
+        minimumKnownVocabularyCount: 20,
+        canCalculateScore: raw.some((r) => r?.comprehensibilityScore != null),
+        items: raw,
+        hasInterests: false,
+        recommendationStrategy: params?.mode ?? "ability",
+      };
+    }
+
+    return {
+      mode: raw?.mode ?? params?.mode ?? "ability",
+      hasEnoughLearningData: Boolean(raw?.hasEnoughLearningData),
+      knownVocabularyCount: Number(raw?.knownVocabularyCount ?? 0),
+      minimumKnownVocabularyCount: Number(raw?.minimumKnownVocabularyCount ?? 20),
+      canCalculateScore: Boolean(raw?.canCalculateScore),
+      items: Array.isArray(raw?.items) ? raw.items : [],
+      hasInterests: Boolean(raw?.hasInterests),
+      recommendationStrategy: raw?.recommendationStrategy ?? raw?.mode ?? params?.mode ?? "ability",
+    };
   },
 
   /**

@@ -204,16 +204,19 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     };
   }, [realVideo?.series?.id, realVideo?.series?.isActive]);
 
-  // Reset trạng thái đóng gợi ý & tải đề xuất video theo năng lực (Case 3 API) khi đổi video
+  // Reset trạng thái đóng gợi ý & tải đề xuất video theo năng lực (mode=ability) khi đổi video
+  const hasRefreshedRecsOnCompleteRef = useRef<string | null>(null);
+
   useEffect(() => {
     setIsRecommendationDismissed(false);
+    hasRefreshedRecsOnCompleteRef.current = null;
     let isMounted = true;
 
     videoTrackingApi
-      .getVideoRecommendations({ excludeVideoId: params.videoId, limit: 4 })
+      .getVideoRecommendations({ mode: "ability", excludeVideoId: params.videoId, limit: 4 })
       .then((res) => {
         if (isMounted) {
-          setKrashenRecommendations(Array.isArray(res) ? res : []);
+          setKrashenRecommendations(res.items || []);
         }
       })
       .catch(() => {
@@ -662,25 +665,36 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   // Thời lượng hiệu lực thực tế để tính tỷ lệ tiến độ xem video
   const effectiveDuration = duration > 0 ? duration : totalDurationSeconds;
 
-  // Kiểm tra điều kiện đạt từ 90% thời lượng video trở lên
-  const isAtNinetyPercent = useMemo(() => {
-    if (effectiveDuration <= 5 || currentTime <= 0) return false;
-    return currentTime / effectiveDuration >= 0.9;
-  }, [currentTime, effectiveDuration]);
+  const [isVideoCompleted, setIsVideoCompleted] = useState(false);
 
-  // Tự động cho phép gợi ý xuất hiện lại nếu người dùng tua lùi lại trước 75%
+  // Tự động cuộn nhẹ & làm mới gợi ý 1 lần khi Backend xác nhận video đạt >= 90% (isVideoCompleted)
   useEffect(() => {
-    if (effectiveDuration > 10 && currentTime / effectiveDuration < 0.75) {
-      setIsRecommendationDismissed(false);
-    }
-  }, [currentTime, effectiveDuration]);
+    if (!isVideoCompleted) return;
 
-  // Tự động cuộn nhẹ xuống khu vực gợi ý bài học khi vừa đạt 90%
-  useEffect(() => {
-    if (isAtNinetyPercent && !isRecommendationDismissed && recommendationContainerRef.current) {
-      recommendationContainerRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (
+      params.videoId &&
+      hasRefreshedRecsOnCompleteRef.current !== params.videoId
+    ) {
+      hasRefreshedRecsOnCompleteRef.current = params.videoId;
+      videoTrackingApi
+        .getVideoRecommendations({
+          mode: "ability",
+          excludeVideoId: params.videoId,
+          limit: 4,
+        })
+        .then((res) => {
+          setKrashenRecommendations(res.items || []);
+        })
+        .catch(() => {});
     }
-  }, [isAtNinetyPercent, isRecommendationDismissed]);
+
+    if (!isRecommendationDismissed && recommendationContainerRef.current) {
+      recommendationContainerRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  }, [isVideoCompleted, isRecommendationDismissed, params.videoId]);
 
   // Danh sách phụ đề đang kích hoạt: Chỉ sử dụng dữ liệu transcript học tập thực tế từ API
   const activeSubtitles = useMemo(() => {
@@ -713,8 +727,6 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   }, [activeSubtitles, activeSubtitleId]);
 
   // ── Thông tin siêu dữ liệu video (chuẩn Curator để hiển thị Info Card và Breadcrumb) ──
-  const [isVideoCompleted, setIsVideoCompleted] = useState(false);
-
   const isCurated = useMemo(() => {
     if (realVideo?.sourceType) {
       return realVideo.sourceType.toLowerCase() === "curated";
@@ -1694,7 +1706,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 seriesVideos={seriesVideos}
                 categoryVideos={categoryVideos}
                 recommendedItems={krashenRecommendations}
-                isVisible={isAtNinetyPercent}
+                isVisible={isVideoCompleted}
                 isDismissed={isRecommendationDismissed}
                 onDismiss={() => setIsRecommendationDismissed(true)}
                 onReopen={() => setIsRecommendationDismissed(false)}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, useRef } from "react";
 import { HeaderSearch } from "@/components/video/header-search";
 import { ScheduledShadowingCard } from "@/components/video/scheduled-shadowing-card";
 import { SrsReviewCard } from "@/components/video/srs-review-card";
@@ -19,6 +19,10 @@ import { profileApi, videoApi, contentCategoryApi, seriesApi, videoTrackingApi }
 import { LearnerProfileResponse } from "@/types/profile";
 import { LearnerVideoItem, GetLearnerVideosParams } from "@/types/video-api";
 import { KrashenVideoRecommendationDto } from "@/types/video-tracking";
+import {
+  buildDiverseFallbackVideos,
+  getVideoLibraryRecommendationTitle,
+} from "@/lib/recommendation-labels";
 import { showTopToast } from "@/lib/toast-helper";
 
 export default function VideoDiscoveryPage() {
@@ -54,7 +58,10 @@ export default function VideoDiscoveryPage() {
   const [learnerVideos, setLearnerVideos] = useState<VideoItem[]>([]);
   // Danh sách video đề xuất cá nhân hóa (Case 3: /api/tracking/video-recommendations)
   const [krashenRecommendations, setKrashenRecommendations] = useState<KrashenVideoRecommendationDto[]>([]);
+  const [recommendationStrategy, setRecommendationStrategy] = useState<string>("interest");
+  const [recApiFailed, setRecApiFailed] = useState<boolean>(false);
   const [isRecLoading, setIsRecLoading] = useState<boolean>(true);
+  const recRequestSeqRef = useRef<number>(0);
   // Trạng thái tải dữ liệu
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isVideoLoading, setIsVideoLoading] = useState<boolean>(true);
@@ -208,25 +215,49 @@ export default function VideoDiscoveryPage() {
 
     initializeUserAndCategories();
 
-    // Tải đề xuất video theo năng lực & sở thích (Case 3 API - tối đa 12 để hỗ trợ "Xem tất cả")
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const heroVideoId = curatedVideos[0]?.id ?? "";
+
+  // Tải đề xuất video sau khi đã xác định Hero Video để loại trừ Hero khỏi Recommendation (tránh race condition)
+  useEffect(() => {
+    if (isVideoLoading) return;
+
+    const seq = ++recRequestSeqRef.current;
+    let isMounted = true;
+    setIsRecLoading(true);
+    setRecApiFailed(false);
+
     videoTrackingApi
-      .getVideoRecommendations({ limit: 12 })
+      .getVideoRecommendations({
+        mode: "interest",
+        limit: 12,
+        excludeVideoId: heroVideoId || undefined,
+      })
       .then((res) => {
-        if (isMounted) {
-          setKrashenRecommendations(Array.isArray(res) ? res : []);
-        }
+        if (!isMounted || seq !== recRequestSeqRef.current) return;
+        setKrashenRecommendations(res.items || []);
+        setRecommendationStrategy(res.recommendationStrategy || "interest");
+        setRecApiFailed(false);
       })
       .catch(() => {
-        if (isMounted) setKrashenRecommendations([]);
+        if (!isMounted || seq !== recRequestSeqRef.current) return;
+        setKrashenRecommendations([]);
+        setRecApiFailed(true);
       })
       .finally(() => {
-        if (isMounted) setIsRecLoading(false);
+        if (isMounted && seq === recRequestSeqRef.current) {
+          setIsRecLoading(false);
+        }
       });
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isVideoLoading, heroVideoId]);
 
   // Gọi API lấy toàn bộ video (cả Tuyển chọn & Video học viên đã duyệt) mỗi khi tìm kiếm hoặc đổi thể loại
   useEffect(() => {
@@ -594,37 +625,48 @@ export default function VideoDiscoveryPage() {
     return undefined as unknown as HeroVideoData;
   }, [activeTab, curatedVideos, learnerVideos, allAvailableVideos]);
 
-  // Video đề xuất theo năng lực & sở thích từ Case 3 API (fallback sang thư viện tuyển chọn thật nếu chưa có dữ liệu)
+  // Video đề xuất (mode=interest: discovery/interest/ability/hybrid), fallback đa dạng chỉ khi API lỗi
   const dynamicRecommendedVideos: VideoItem[] = useMemo(() => {
-    if (krashenRecommendations.length > 0) {
-      return krashenRecommendations.map((rec) => {
-        const matched = curatedVideos.find((v) => v.id === rec.videoId);
-        return {
-          id: rec.videoId,
-          title: rec.title || matched?.title || "Video bài học",
-          thumbnail:
-            rec.thumbnailUrl ||
-            matched?.thumbnail ||
-            "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop",
-          duration: rec.durationFormatted || matched?.duration || "03:00",
-          tag: rec.categoryName || matched?.tag || "Video Tuyển Chọn",
-          tagTheme: "green",
-          seriesId: matched?.seriesId,
-          seriesSlug: matched?.seriesSlug,
-          seriesName: rec.seriesTitle || matched?.seriesName,
-          knownWordsCount: rec.knownVocabularyCount,
-          newWordsCount: rec.newVocabularyCount,
-          knownRatio: rec.knownRatio,
-          comprehensibilityScore: rec.comprehensibilityScore,
-          recommendationReason: rec.recommendationReason,
-          isCurator: true,
-          description: matched?.description || rec.recommendationReason,
-        };
-      });
+    if (!recApiFailed) {
+      return krashenRecommendations
+        .filter((rec) => rec.videoId !== heroVideoId)
+        .map((rec) => {
+          const matched = curatedVideos.find((v) => v.id === rec.videoId);
+          return {
+            id: rec.videoId,
+            title: rec.title || matched?.title || "Video bài học",
+            thumbnail:
+              rec.thumbnailUrl ||
+              matched?.thumbnail ||
+              "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop",
+            duration: rec.durationFormatted || matched?.duration || "03:00",
+            tag: rec.categoryName || matched?.tag || "Video Tuyển Chọn",
+            tagTheme: "green" as const,
+            seriesId: matched?.seriesId,
+            seriesSlug: matched?.seriesSlug,
+            seriesName: rec.seriesTitle || matched?.seriesName,
+            totalVocabularyCount: rec.totalVocabularyCount ?? null,
+            knownWordsCount: rec.knownVocabularyCount ?? null,
+            newWordsCount: rec.newVocabularyCount ?? null,
+            knownRatio: rec.knownRatio ?? null,
+            comprehensibilityScore: rec.comprehensibilityScore ?? null,
+            difficultyLabel: rec.difficultyLabel ?? null,
+            recommendationReason: rec.recommendationReason,
+            isCompleted: rec.isCompleted,
+            matchesUserInterest: rec.matchesUserInterest,
+            isCurator: true,
+            description: matched?.description || rec.recommendationReason,
+          };
+        });
     }
 
-    return curatedVideos.slice(0, 12);
-  }, [krashenRecommendations, curatedVideos]);
+    return buildDiverseFallbackVideos(curatedVideos, heroVideoId, 12);
+  }, [krashenRecommendations, curatedVideos, heroVideoId, recApiFailed]);
+
+  const dynamicRecommendedTitle = useMemo(
+    () => getVideoLibraryRecommendationTitle(recApiFailed ? "discovery" : recommendationStrategy),
+    [recApiFailed, recommendationStrategy]
+  );
 
   // Nhóm các phần hiển thị: Video Tuyển Chọn (theo từng Series) và Video của tôi
   const filteredSections = useMemo(() => {
@@ -736,11 +778,12 @@ export default function VideoDiscoveryPage() {
         </div>
       </div>
 
-      {/* 3. Video đề xuất dựa trên sở thích của bạn */}
+      {/* 3. Đề xuất video (Discovery / Sở thích / Năng lực) */}
       <HeroFeaturedSection
         part="recommended"
         isLoading={isLoading || isVideoLoading || isRecLoading}
         recommendedVideos={dynamicRecommendedVideos}
+        recommendedTitle={dynamicRecommendedTitle}
       />
 
       {/* 5. Toàn bộ Thanh điều khiển trên cùng 1 hàng: Tab thể loại (trái) + Tab Video Curator/Video của tôi + Thanh tìm kiếm + Nút Import video */}

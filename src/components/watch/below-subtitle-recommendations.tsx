@@ -1,7 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  formatKnownRatioLabel,
+  formatNewWordsLabel,
+  getDifficultyMeta,
+} from "@/lib/recommendation-labels";
 import {
   FolderKanban,
   Play,
@@ -86,6 +91,13 @@ export function BelowSubtitleRecommendations({
   const [activeTab, setActiveTab] = useState<"series" | "category">(
     hasSeries ? "series" : "category"
   );
+  const userPickedTabRef = useRef(false);
+
+  useEffect(() => {
+    if (hasSeries && !userPickedTabRef.current) {
+      setActiveTab("series");
+    }
+  }, [hasSeries]);
 
   if (!isVisible || (!hasSeries && !hasCategory)) {
     return null;
@@ -156,7 +168,10 @@ export function BelowSubtitleRecommendations({
               <div className="flex items-center bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-xl text-xs font-semibold">
                 <button
                   type="button"
-                  onClick={() => setActiveTab("series")}
+                  onClick={() => {
+                    userPickedTabRef.current = true;
+                    setActiveTab("series");
+                  }}
                   className={cn(
                     "px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer",
                     activeTab === "series"
@@ -169,7 +184,10 @@ export function BelowSubtitleRecommendations({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("category")}
+                  onClick={() => {
+                    userPickedTabRef.current = true;
+                    setActiveTab("category");
+                  }}
                   className={cn(
                     "px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer",
                     activeTab === "category"
@@ -361,9 +379,11 @@ export function BelowSubtitleRecommendations({
                           }}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[11px] font-bold backdrop-blur-xs shadow-xs">
-                          Phù hợp {rec.comprehensibilityScore}%
-                        </div>
+                        {rec.comprehensibilityScore != null && (
+                          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/95 text-white text-[11px] font-bold backdrop-blur-xs shadow-xs">
+                            Phù hợp {rec.comprehensibilityScore}%
+                          </div>
+                        )}
                         <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 font-mono text-[11px] text-white">
                           {rec.durationFormatted}
                         </div>
@@ -376,16 +396,31 @@ export function BelowSubtitleRecommendations({
                         >
                           {rec.title}
                         </h5>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          Đã biết {Math.round(rec.knownRatio * 100)}% ({rec.knownVocabularyCount}/{rec.totalVocabularyCount} từ)
-                        </div>
+                        {rec.knownRatio != null &&
+                          rec.knownVocabularyCount != null &&
+                          rec.totalVocabularyCount != null && (
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
+                              {formatKnownRatioLabel(rec.knownRatio)} ({rec.knownVocabularyCount}/{rec.totalVocabularyCount} từ)
+                            </div>
+                          )}
                         <div className="pt-0.5 flex items-center gap-1.5 flex-wrap">
                           <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] truncate max-w-full">
                             {rec.categoryName || "Tuyển chọn"}
                           </span>
-                          <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300">
-                            +{rec.newVocabularyCount} từ mới
-                          </span>
+                          {rec.difficultyLabel && (
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                                getDifficultyMeta(rec.difficultyLabel).pillClass
+                              }`}
+                            >
+                              {getDifficultyMeta(rec.difficultyLabel).label}
+                            </span>
+                          )}
+                          {rec.newVocabularyCount != null && (
+                            <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                              {formatNewWordsLabel(rec.newVocabularyCount)}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </Link>
