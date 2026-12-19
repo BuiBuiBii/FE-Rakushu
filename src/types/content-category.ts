@@ -85,8 +85,9 @@ export function validateCreateCategory(data: Partial<CreateContentCategoryReques
 
   // Validate Display Order
   if (data.displayOrder !== undefined && data.displayOrder !== null) {
-    if (isNaN(Number(data.displayOrder)) || Number(data.displayOrder) < 0) {
-      errors.displayOrder = "Thứ tự hiển thị phải là số nguyên không âm (≥ 0).";
+    const num = Number(data.displayOrder);
+    if (isNaN(num) || num < 1 || !Number.isInteger(num)) {
+      errors.displayOrder = "Thứ tự hiển thị phải là số nguyên dương (≥ 1).";
     }
   }
 
@@ -127,8 +128,9 @@ export function validateUpdateCategory(data: Partial<UpdateContentCategoryReques
 
   // Validate Display Order
   if (data.displayOrder !== undefined && data.displayOrder !== null) {
-    if (isNaN(Number(data.displayOrder)) || Number(data.displayOrder) < 0) {
-      errors.displayOrder = "Thứ tự hiển thị phải là số nguyên không âm (≥ 0).";
+    const num = Number(data.displayOrder);
+    if (isNaN(num) || num < 1 || !Number.isInteger(num)) {
+      errors.displayOrder = "Thứ tự hiển thị phải là số nguyên dương (≥ 1).";
     }
   }
 
@@ -143,4 +145,67 @@ export function validateUpdateCategory(data: Partial<UpdateContentCategoryReques
     isValid: Object.keys(errors).length === 0,
     errors,
   };
+}
+
+export interface CategoryOrderCandidate {
+  id: string;
+  displayOrder?: number;
+  name?: string;
+  nameVi?: string;
+  japaneseName?: string;
+  nameJa?: string;
+  code?: string;
+}
+
+/**
+ * Chuẩn hóa giá trị nhập thứ tự hiển thị thể loại, luôn tối thiểu là 1
+ */
+export function normalizeCategoryDisplayOrderInput(rawValue: string): number {
+  const parsed = Number.parseInt(rawValue, 10);
+  return Number.isNaN(parsed) || parsed < 1 ? 1 : parsed;
+}
+
+/**
+ * Tìm thể loại khác đang dùng trùng thứ tự hiển thị (displayOrder)
+ */
+export function findDuplicateCategoryDisplayOrder<T extends CategoryOrderCandidate>(
+  categories: T[],
+  displayOrder: number,
+  excludeCategoryId?: string
+): T | undefined {
+  if (!Number.isFinite(displayOrder)) return undefined;
+  return categories.find(
+    (c) =>
+      (!excludeCategoryId || c.id !== excludeCategoryId) &&
+      (c.displayOrder ?? 1) === displayOrder
+  );
+}
+
+/**
+ * Tạo thông báo validation khi trùng thứ tự hiển thị thể loại
+ */
+export function getCategoryDuplicateOrderMessage(
+  displayOrder: number,
+  conflictingCategory: CategoryOrderCandidate
+): string {
+  const title =
+    conflictingCategory.name ||
+    conflictingCategory.nameVi ||
+    conflictingCategory.japaneseName ||
+    conflictingCategory.nameJa ||
+    conflictingCategory.code;
+  return `Thứ tự hiển thị #${displayOrder} đã được sử dụng bởi thể loại "${title}". Vui lòng chọn số khác.`;
+}
+
+/**
+ * Gợi ý giá trị displayOrder chưa bị trùng khi tạo mới thể loại (tối thiểu là 1)
+ */
+export function getNextAvailableCategoryDisplayOrder<T extends CategoryOrderCandidate>(
+  categories: T[]
+): number {
+  const usedOrders = new Set(categories.map((c) => c.displayOrder ?? 1));
+  const candidate = Math.max(1, categories.length + 1);
+  if (!usedOrders.has(candidate)) return candidate;
+  const maxOrder = categories.reduce((max, c) => Math.max(max, c.displayOrder ?? 0), 0);
+  return Math.max(1, maxOrder + 1);
 }

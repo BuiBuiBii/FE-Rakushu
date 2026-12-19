@@ -41,7 +41,12 @@ import {
 import { contentCategoryApi } from "@/api";
 import { showTopToast } from "@/lib/toast-helper";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { validateUpdateCategory } from "@/types/content-category";
+import {
+  validateUpdateCategory,
+  findDuplicateCategoryDisplayOrder,
+  getCategoryDuplicateOrderMessage,
+  normalizeCategoryDisplayOrderInput,
+} from "@/types/content-category";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 
@@ -432,6 +437,7 @@ interface CategoryEditModalProps {
   onClose: () => void;
   onSubmit: (data: Partial<CategoryWithPolicies>) => void;
   category: CategoryWithPolicies | null;
+  existingCategories?: CategoryWithPolicies[];
 }
 
 const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
@@ -439,6 +445,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
   onClose,
   onSubmit,
   category,
+  existingCategories = [],
 }) => {
   const [code, setCode] = useState("");
   const [nameJa, setNameJa] = useState("");
@@ -492,9 +499,11 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
       return;
     }
 
+    const effectiveDisplayOrder = Number(displayOrder) || 1;
     const validation = validateUpdateCategory({
       name: nameVi.trim(),
       japaneseName: nameJa.trim(),
+      displayOrder: effectiveDisplayOrder,
       themeColor: badgeColor,
       isActive: status === "active",
       description: description.trim(),
@@ -503,6 +512,18 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
     if (!validation.isValid) {
       const firstError = Object.values(validation.errors)[0];
       setErrorMsg(firstError || "Vui lòng kiểm tra lại thông tin chỉnh sửa.");
+      return;
+    }
+
+    const duplicateOrderCategory = findDuplicateCategoryDisplayOrder(
+      existingCategories,
+      effectiveDisplayOrder,
+      category.id
+    );
+    if (duplicateOrderCategory) {
+      setErrorMsg(
+        getCategoryDuplicateOrderMessage(effectiveDisplayOrder, duplicateOrderCategory)
+      );
       return;
     }
 
@@ -678,14 +699,43 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                         Thứ tự hiển thị
                       </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={displayOrder}
-                        onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 1)}
-                        placeholder="1"
-                        className="w-full px-3.5 py-2 text-xs font-mono font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] transition-all"
-                      />
+                      {(() => {
+                        const duplicateOrderCategory = findDuplicateCategoryDisplayOrder(
+                          existingCategories,
+                          Number(displayOrder),
+                          category.id
+                        );
+                        const displayOrderError = duplicateOrderCategory
+                          ? getCategoryDuplicateOrderMessage(
+                              Number(displayOrder),
+                              duplicateOrderCategory
+                            )
+                          : null;
+                        return (
+                          <>
+                            <input
+                              type="number"
+                              min={1}
+                              value={displayOrder}
+                              onChange={(e) => {
+                                setDisplayOrder(normalizeCategoryDisplayOrderInput(e.target.value));
+                                setErrorMsg(null);
+                              }}
+                              placeholder="1"
+                              className={`w-full px-3.5 py-2 text-xs font-mono font-medium rounded-xl border bg-white dark:bg-[#121920] text-slate-900 dark:text-white focus:outline-none focus:ring-1 transition-all ${
+                                displayOrderError
+                                  ? "border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-red-500"
+                                  : "border-slate-200 dark:border-slate-700 focus:border-[#5B8267] focus:ring-[#5B8267]"
+                              }`}
+                            />
+                            {displayOrderError && (
+                              <span className="text-[10px] text-red-500 mt-1 block font-medium">
+                                {displayOrderError}
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
 
                     <div>
@@ -1681,6 +1731,7 @@ function CategoriesContent() {
          onClose={closeEditModal}
          onSubmit={handleEditSubmit}
          category={editingCategory}
+         existingCategories={categories}
        />
 
        {/* ── Category Delete Confirmation Modal (z-[70]) ── */}

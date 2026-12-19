@@ -28,6 +28,10 @@ import { showTopToast } from "@/lib/toast-helper";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
   validateUpdateCategory,
+  findDuplicateCategoryDisplayOrder,
+  getCategoryDuplicateOrderMessage,
+  normalizeCategoryDisplayOrderInput,
+  type CategoryOrderCandidate,
   type UpdateContentCategoryRequest,
 } from "@/types/content-category";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
@@ -63,6 +67,8 @@ export default function CategoryDetailPage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [category, setCategory] = useState<CategoryWithPolicies | null>(null);
+  const [existingCategories, setExistingCategories] = useState<CategoryOrderCandidate[]>([]);
+  const [displayOrderError, setDisplayOrderError] = useState<string | null>(null);
 
   // ── Category Core Fields ──
   const [code, setCode] = useState("");
@@ -95,6 +101,17 @@ export default function CategoryDetailPage() {
       setIsLoading(true);
       const localCache = loadCategoriesFromStorage();
       const localFound = getCategoryByIdOrCode(categoryIdentifier);
+
+      contentCategoryApi
+        .getAll()
+        .then((all) => {
+          if (!isCancelled) {
+            setExistingCategories(Array.isArray(all) && all.length > 0 ? all : localCache);
+          }
+        })
+        .catch(() => {
+          if (!isCancelled) setExistingCategories(localCache);
+        });
 
       try {
         // 1. Try GET /api/content-categories/{id}
@@ -194,10 +211,30 @@ export default function CategoryDetailPage() {
     // Client-side validation
     const validation = validateUpdateCategory(payload);
     if (!validation.isValid) {
+      if (validation.errors.displayOrder) {
+        setDisplayOrderError(validation.errors.displayOrder);
+      }
       const firstError = Object.values(validation.errors)[0];
-      showToast(firstError || "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.");
+      showToast(firstError || "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.", "error");
       return;
     }
+
+    const duplicateOrderCategory = findDuplicateCategoryDisplayOrder(
+      existingCategories,
+      Number(payload.displayOrder),
+      category.id
+    );
+    if (duplicateOrderCategory) {
+      const dupMsg = getCategoryDuplicateOrderMessage(
+        Number(payload.displayOrder),
+        duplicateOrderCategory
+      );
+      setDisplayOrderError(dupMsg);
+      showToast(dupMsg, "error");
+      return;
+    }
+
+    setDisplayOrderError(null);
 
     setIsSaving(true);
     try {
@@ -439,17 +476,43 @@ export default function CategoryDetailPage() {
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Thứ tự hiển thị
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={displayOrder}
-                  onChange={(e) => {
-                    setDisplayOrder(parseInt(e.target.value) || 1);
-                    setHasUnsavedChanges(true);
-                  }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                  placeholder="1"
-                />
+                {(() => {
+                  const duplicateOrderCategory = findDuplicateCategoryDisplayOrder(
+                    existingCategories,
+                    Number(displayOrder),
+                    category.id
+                  );
+                  const currentDisplayOrderError =
+                    displayOrderError ||
+                    (duplicateOrderCategory
+                      ? getCategoryDuplicateOrderMessage(Number(displayOrder), duplicateOrderCategory)
+                      : null);
+                  return (
+                    <>
+                      <input
+                        type="number"
+                        min={1}
+                        value={displayOrder}
+                        onChange={(e) => {
+                          setDisplayOrder(normalizeCategoryDisplayOrderInput(e.target.value));
+                          setDisplayOrderError(null);
+                          setHasUnsavedChanges(true);
+                        }}
+                        className={`w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 dark:bg-[#0e161e] font-mono text-xs text-slate-900 dark:text-white focus:outline-none ${
+                          currentDisplayOrderError
+                            ? "border-red-500 dark:border-red-500 focus:border-red-500"
+                            : "border-slate-200 dark:border-slate-700 focus:border-[#5B8267]"
+                        }`}
+                        placeholder="1"
+                      />
+                      {currentDisplayOrderError && (
+                        <span className="text-[11px] text-red-500 mt-1 block font-medium">
+                          {currentDisplayOrderError}
+                        </span>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               <div className="space-y-1">
