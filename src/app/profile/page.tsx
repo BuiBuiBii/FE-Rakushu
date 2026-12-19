@@ -544,14 +544,12 @@ export default function ProfilePage() {
         currentLevel: newLevel,
         jlptTarget: newLevel,
       }));
-      triggerToast(`Đã chọn trình độ: JLPT ${newLevel}! Nhấn "Lưu thay đổi" để hoàn tất.`);
     } else {
       setProfile((prev) => ({
         ...prev,
         currentLevel: newLevel,
         jlptTarget: newLevel,
       }));
-      triggerToast(`Đã cập nhật trình độ hiện tại: JLPT ${newLevel}!`);
     }
   };
 
@@ -582,8 +580,8 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="w-full space-y-7 pb-12">
-      {/* 1. Profile Navigation Tabs: Profile | Subscription | Privacy */}
+    <div className="w-full space-y-5 pb-10">
+      {/* 1. Profile Navigation Tabs: Profile (Hồ sơ & Bảo mật) | Subscription */}
       <ProfileNavTabs
         isLoading={isLoading}
         activeTab={activeTab}
@@ -592,36 +590,80 @@ export default function ProfilePage() {
 
       {/* 2. Tab Contents */}
       {activeTab === "profile" && (
-        <div className="space-y-6">
-          {/* Mục 1: Trình độ hiện tại JLPT (N5 → N1) */}
-          <TargetLevelBarChart
-            isLoading={isLoading}
-            currentLevel={isEditing ? draftProfile.currentLevel : profile.currentLevel}
-            totalImmersionHours={profile.totalImmersionHours}
-            totalVocabLearned={profile.totalVocabLearned || 3420}
-            totalShadowingCount={profile.totalShadowingCount || 48}
-            isEditing={isEditing}
-            onSelectCurrentLevel={handleUpdateCurrentLevel}
-          />
+        <div className="space-y-5">
+          {/* Hàng 1: Thông tin cá nhân (Trái) & Đăng nhập / Bảo mật (Phải) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-5 flex flex-col">
+              <ProfileHeader
+                isLoading={isLoading}
+                isSaving={isSaving}
+                profile={profile}
+                activeSubscription={activeSubscription}
+                isEditing={isEditing}
+                draftName={draftProfile.name}
+                draftBio={draftProfile.bio}
+                draftAvatar={draftProfile.avatar}
+                selectedInterests={isEditing ? draftProfile.interests : profile.interests}
+                onDraftNameChange={handleDraftNameChange}
+                onDraftBioChange={handleDraftBioChange}
+                onAvatarChange={handleCycleAvatar}
+                onAvatarFileSelect={handleAvatarFileSelect}
+                onStartEdit={handleStartEdit}
+                onSaveEdit={handleSaveEdit}
+                onCancelEdit={handleCancelEdit}
+                onOpenEditModal={() => setIsEditModalOpen(true)}
+                onSelectSubscriptionTab={() => setActiveTab("subscription")}
+              />
+            </div>
 
-          {/* Mục 2: Sở thích nội dung học tập */}
-          <ContentCategoryInterests
-            isLoading={isLoading}
-            isEditing={isEditing}
-            selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}
-            dailyLearningMinutes={isEditing ? draftProfile.dailyLearningMinutes : profile.dailyLearningMinutes}
-            sessionDurationMinutes={isEditing ? draftProfile.sessionDurationMinutes : profile.sessionDurationMinutes}
-            onDailyLearningMinutesChange={(mins) =>
-              setDraftProfile((prev) => ({ ...prev, dailyLearningMinutes: mins }))
-            }
-            onSessionDurationMinutesChange={(mins) =>
-              setDraftProfile((prev) => ({ ...prev, sessionDurationMinutes: mins }))
-            }
-            onToggleInterest={handleToggleInterest}
-            onStartEdit={handleStartEdit}
-          />
+            <div className="lg:col-span-7 flex flex-col">
+              <ProfilePrivacyTab
+                profile={profile}
+                isEditing={isEditing}
+                currentPassword={currentPassword}
+                draftPassword={draftPassword}
+                draftConfirmPassword={draftConfirmPassword}
+                onDraftPasswordChange={setDraftPassword}
+                onDraftConfirmPasswordChange={setDraftConfirmPassword}
+                onToast={triggerToast}
+              />
+            </div>
+          </div>
 
-          {/* Mục 4: Video đã xem gần đây (Recently Watched - Dữ liệu thật từ lịch sử xem) */}
+          {/* Hàng 2: Trình độ hiện tại JLPT (Trái) & Sở thích nội dung học tập (Phải) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-6 flex flex-col">
+              <TargetLevelBarChart
+                isLoading={isLoading}
+                currentLevel={isEditing ? draftProfile.currentLevel : profile.currentLevel}
+                totalImmersionHours={profile.totalImmersionHours}
+                totalVocabLearned={profile.totalVocabLearned || 3420}
+                totalShadowingCount={profile.totalShadowingCount || 48}
+                isEditing={isEditing}
+                onSelectCurrentLevel={handleUpdateCurrentLevel}
+              />
+            </div>
+
+            <div className="lg:col-span-6 flex flex-col">
+              <ContentCategoryInterests
+                isLoading={isLoading}
+                isEditing={isEditing}
+                selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}
+                dailyLearningMinutes={isEditing ? draftProfile.dailyLearningMinutes : profile.dailyLearningMinutes}
+                sessionDurationMinutes={isEditing ? draftProfile.sessionDurationMinutes : profile.sessionDurationMinutes}
+                onDailyLearningMinutesChange={(mins) =>
+                  setDraftProfile((prev) => ({ ...prev, dailyLearningMinutes: mins }))
+                }
+                onSessionDurationMinutesChange={(mins) =>
+                  setDraftProfile((prev) => ({ ...prev, sessionDurationMinutes: mins }))
+                }
+                onToggleInterest={handleToggleInterest}
+                onStartEdit={handleStartEdit}
+              />
+            </div>
+          </div>
+
+          {/* Hàng 3: Video đã xem gần đây */}
           <RecentlyWatchedVideos
             isLoading={isLoading || isLoadingRecentVideos}
             videos={recentVideos}
@@ -638,48 +680,6 @@ export default function ProfilePage() {
           streakDays={profile.streakDays}
           targetLevel={`JLPT ${profile.jlptTarget}`}
         />
-      )}
-
-      {activeTab === "privacy" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          {/* Cột trái: Avatar, Tên, Trình độ (Level), Thể loại đã thích */}
-          <div className="lg:col-span-5 flex flex-col">
-            <ProfileHeader
-              isLoading={isLoading}
-              isSaving={isSaving}
-              profile={profile}
-              activeSubscription={activeSubscription}
-              isEditing={isEditing}
-              draftName={draftProfile.name}
-              draftBio={draftProfile.bio}
-              draftAvatar={draftProfile.avatar}
-              selectedInterests={isEditing ? draftProfile.interests : profile.interests}
-              onDraftNameChange={handleDraftNameChange}
-              onDraftBioChange={handleDraftBioChange}
-              onAvatarChange={handleCycleAvatar}
-              onAvatarFileSelect={handleAvatarFileSelect}
-              onStartEdit={handleStartEdit}
-              onSaveEdit={handleSaveEdit}
-              onCancelEdit={handleCancelEdit}
-              onOpenEditModal={() => setIsEditModalOpen(true)}
-              onSelectSubscriptionTab={() => setActiveTab("subscription")}
-            />
-          </div>
-
-          {/* Cột phải: Email, Placeholder Password, Reset Password, Logout */}
-          <div className="lg:col-span-7 flex flex-col">
-            <ProfilePrivacyTab
-              profile={profile}
-              isEditing={isEditing}
-              currentPassword={currentPassword}
-              draftPassword={draftPassword}
-              draftConfirmPassword={draftConfirmPassword}
-              onDraftPasswordChange={setDraftPassword}
-              onDraftConfirmPasswordChange={setDraftConfirmPassword}
-              onToast={triggerToast}
-            />
-          </div>
-        </div>
       )}
 
       {/* Profile Edit Modal */}

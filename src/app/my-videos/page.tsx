@@ -728,7 +728,7 @@ export default function MyVideosPage() {
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
-            Video đã nhập
+            Video của tôi
           </span>
         </nav>
 
@@ -905,7 +905,7 @@ export default function MyVideosPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm kiếm video đã nhập theo tiêu đề, ghi chú hoặc nội dung..."
+                placeholder="Tìm kiếm video của tôi theo tiêu đề, ghi chú hoặc nội dung..."
                 className="w-full pl-10 pr-4 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
               />
             </div>

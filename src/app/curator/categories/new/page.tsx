@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Tag,
-  ArrowLeft,
   Check,
   ChevronRight,
   Home,
@@ -13,10 +12,8 @@ import {
   CheckCircle2,
   Wand2,
   Plus,
-  Play,
   Layers,
   Sparkles,
-  Eye,
   Sliders,
   X,
 } from "lucide-react";
@@ -56,7 +53,7 @@ export default function NewCategoryPage() {
   const [description, setDescription] = useState("");
   const [badgeColor, setBadgeColor] = useState("#5B8267");
   const [status, setStatus] = useState<"active" | "draft">("active");
-  const [displayOrder, setDisplayOrder] = useState<number>(0);
+  const [displayOrder, setDisplayOrder] = useState<number>(1);
 
   // ── Attached Initial AI Policy Fields ──
   const [policyName, setPolicyName] = useState("");
@@ -109,7 +106,7 @@ export default function NewCategoryPage() {
       code: code.trim().toLowerCase(),
       name: nameVi.trim(),
       japaneseName: nameJa.trim(),
-      displayOrder: Number(displayOrder) || 0,
+      displayOrder: Number(displayOrder) || 1,
       themeColor: badgeColor,
       isActive: status === "active",
       description: description.trim(),
@@ -223,52 +220,32 @@ export default function NewCategoryPage() {
 
   return (
     <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 pb-8">
-      {/* ── Breadcrumb Navigation ── */}
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1"
-      >
-        <Link
-          href="/curator/videos"
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+      {/* ── Breadcrumb Navigation & Action Controls ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1 sm:pb-0"
         >
-          <Home className="w-3.5 h-3.5 shrink-0" />
-          <span>Curator</span>
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <Link
-          href="/curator/categories"
-          className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
-        >
-          Thể loại nội dung
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <span className="font-semibold text-slate-800 dark:text-slate-200">
-          Tạo thể loại mới
-        </span>
-      </nav>
-
-      {/* ── Master Header với nút hành động cạnh tiêu đề ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-3">
+          <Link
+            href="/curator/videos"
+            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+          >
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span>Curator</span>
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <Link
             href="/curator/categories"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#151f28] transition-colors shrink-0"
-            title="Quay lại danh mục thể loại"
+            className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            Thể loại nội dung
           </Link>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              Tạo thể loại mới
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Thiết lập danh mục nội dung, nhận diện trực quan và cấu hình phát hành
-            </p>
-          </div>
-        </div>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="font-semibold text-slate-800 dark:text-slate-200">
+            Tạo thể loại mới
+          </span>
+        </nav>
 
-        {/* Nút hành động trên Header */}
         <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
           <Link
             href="/curator/categories"
@@ -295,12 +272,9 @@ export default function NewCategoryPage() {
         </div>
       )}
 
-      {/* ── BỐ CỤC CHÍNH: FORM RỘNG (1FR) + PREVIEW CỐ ĐỊNH (360-380PX, STICKY TOP-6) ── */}
+      {/* ── BỐ CỤC CHÍNH: FORM NHẬP LIỆU ── */}
       <form onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_400px] 2xl:grid-cols-[1fr_420px] gap-6 items-start">
-          {/* ════════════════════════════════════════════════════════════════════
-              CỘT TRÁI: FORM NHẬP LIỆU RỘNG RÃI
-          ════════════════════════════════════════════════════════════════════ */}
+        <div className="space-y-6">
           <div className="space-y-6">
             <section className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -310,7 +284,7 @@ export default function NewCategoryPage() {
                   </div>
                   <div>
                     <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Hồ sơ Thể loại Nội dung (Content Profile)
+                      Hồ sơ Thể loại Nội dung
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       Định danh chuẩn mực, tên tiếng Nhật Noto Sans JP và nhận diện màu sắc
@@ -325,7 +299,7 @@ export default function NewCategoryPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Mã định danh (Slug / Code) <span className="text-red-500">*</span>
+                      Mã định danh <span className="text-red-500">*</span>
                     </label>
                     {nameVi && !code && (
                       <button
@@ -367,7 +341,7 @@ export default function NewCategoryPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Tên tiếng Nhật (JA) <span className="text-red-500">*</span>
+                    Tên tiếng Nhật <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -398,7 +372,7 @@ export default function NewCategoryPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Tên tiếng Việt (VI) <span className="text-red-500">*</span>
+                    Tên tiếng Việt <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -448,7 +422,7 @@ export default function NewCategoryPage() {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Màu sắc nhận diện (Theme Color)
+                      Màu sắc nhận diện
                     </label>
                     <span className="text-[10px] font-mono font-bold uppercase text-slate-500">
                       {badgeColor}
@@ -516,10 +490,10 @@ export default function NewCategoryPage() {
                     </label>
                     <input
                       type="number"
-                      min={0}
+                      min={1}
                       value={displayOrder}
                       onChange={(e) => {
-                        setDisplayOrder(parseInt(e.target.value) || 0);
+                        setDisplayOrder(parseInt(e.target.value) || 1);
                         if (fieldErrors.displayOrder) {
                           setFieldErrors((prev) => ({ ...prev, displayOrder: undefined }));
                         }
@@ -530,9 +504,6 @@ export default function NewCategoryPage() {
                           : "border-slate-200 dark:border-slate-700 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
                       } bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 font-mono font-bold focus:outline-none focus:ring-2`}
                     />
-                    <span className="text-[10px] text-slate-400 mt-1 block">
-                      0 là ưu tiên cao nhất
-                    </span>
                     {fieldErrors.displayOrder && (
                       <span className="text-[10px] text-red-500 mt-1 block font-medium">
                         {fieldErrors.displayOrder}
@@ -550,165 +521,13 @@ export default function NewCategoryPage() {
                       onChange={(e) => setStatus(e.target.value as "active" | "draft")}
                       className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
                     >
-                      <option value="active">Hoạt động (Active)</option>
-                      <option value="draft">Bản nháp (Draft)</option>
+                      <option value="active">Hoạt động</option>
+                      <option value="draft">Bản nháp</option>
                     </select>
                   </div>
                 </div>
               </div>
             </section>
-          </div>
-
-          {/* ════════════════════════════════════════════════════════════════════
-              CỘT PHẢI (CỐ ĐỊNH 360-380PX, STICKY TOP-6): XEM TRƯỚC HỮU ÍCH
-          ════════════════════════════════════════════════════════════════════ */}
-          <div className="sticky top-6 self-start space-y-4">
-            <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-              {/* Header card preview */}
-              <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Eye className="w-4 h-4 text-[#5B8267]" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                    Xem trước hiển thị thực tế
-                  </span>
-                </div>
-                <span
-                  className="px-2 py-0.5 rounded text-[10px] font-mono font-bold text-white shadow-2xs"
-                  style={{ backgroundColor: badgeColor }}
-                >
-                  #{code || "slug"}
-                </span>
-              </div>
-
-              <div className="p-4 space-y-4">
-                {/* ── Khối 1: Hiển thị Thẻ định danh chính ── */}
-                <div
-                  className="p-3.5 rounded-xl border transition-all"
-                  style={{
-                    backgroundColor: `${badgeColor}12`,
-                    borderColor: `${badgeColor}40`,
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="font-japanese font-bold text-base text-slate-900 dark:text-white truncate">
-                        {nameJa || "日本語カテゴリ名"}
-                      </div>
-                      <div className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate mt-0.5">
-                        {nameVi || "Tên tiếng Việt thể loại"}
-                      </div>
-                    </div>
-                    <span
-                      className="px-2 py-0.5 rounded text-[10px] font-mono font-bold text-white shadow-2xs shrink-0"
-                      style={{ backgroundColor: badgeColor }}
-                    >
-                      #{code || "slug"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* ── Khối 2: Xem trước Item trong Menu Navigation của người học ── */}
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                    1. Giao diện Item trong Menu:
-                  </span>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] hover:border-slate-300 transition-colors">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shadow-2xs shrink-0"
-                        style={{ backgroundColor: badgeColor }}
-                      />
-                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
-                        {nameVi || "Tên tiếng Việt"}
-                      </span>
-                    </div>
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                  </div>
-                </div>
-
-                {/* ── Khối 3: Xem trước Badge trên Thẻ Video bài học ── */}
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                    2. Badge gắn trên Thẻ Video:
-                  </span>
-                  <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center group shadow-xs">
-                    {/* Simulated thumbnail background */}
-                    <img
-                      src="https://images.unsplash.com/photo-1578632767115-351597cf2477?w=640&q=80"
-                      alt="Demo thumbnail"
-                      className="w-full h-full object-cover opacity-60"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />
-
-                    {/* Badge thể loại góc trên bên trái */}
-                    <div className="absolute top-2 left-2 flex items-center gap-1">
-                      <span
-                        className="px-2 py-0.5 rounded-md text-[10px] font-bold text-white shadow-xs backdrop-blur-xs flex items-center gap-1"
-                        style={{ backgroundColor: badgeColor }}
-                      >
-                        <span>#{code || "slug"}</span>
-                      </span>
-                    </div>
-
-                    {/* Duration badge góc dưới bên phải */}
-                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-black/80 text-white">
-                      14:20
-                    </span>
-
-                    {/* Play icon ở giữa */}
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center text-white">
-                      <Play className="w-3.5 h-3.5 fill-white ml-0.5" />
-                    </div>
-
-                    {/* Simulated Video Title ở dưới */}
-                    <div className="absolute bottom-2 left-2 text-[11px] font-bold text-white truncate max-w-[65%]">
-                      Video mẫu tiếng Nhật
-                    </div>
-                  </div>
-                </div>
-
-                {/* ── Khối 4: Trạng thái & Thứ tự hiển thị ── */}
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-100 dark:border-slate-800 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Trạng thái:</span>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                        status === "active"
-                          ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45"
-                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
-                      }`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          status === "active" ? "bg-[#5B8267] dark:bg-[#7da78c]" : "bg-amber-500"
-                        }`}
-                      />
-                      <span>{status === "active" ? "Hoạt động" : "Bản nháp"}</span>
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Thứ tự ưu tiên:</span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                      #{displayOrder}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Màu chủ đạo:</span>
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="w-3 h-3 rounded-full border border-black/10"
-                        style={{ backgroundColor: badgeColor }}
-                      />
-                      <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                        {badgeColor}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </form>

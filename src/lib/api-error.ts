@@ -62,6 +62,9 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "FEATURE.NOT_FOUND": "Không tìm thấy tính năng yêu cầu.",
   "FEATURE.ALREADY_EXISTS": "Tính năng này đã tồn tại.",
   "FEATURE.CANNOT_DELETE_IN_USE": "Không thể xóa tính năng đang được áp dụng trong các gói cước.",
+  "CONTENT_CATEGORY.IN_USE": "Thể loại này đang được sử dụng, không thể xóa.",
+  "CONTENT_CATEGORY.CANNOT_DELETE_IN_USE": "Thể loại này đang được sử dụng, không thể xóa.",
+  "CONTENT_CATEGORY.NOT_FOUND": "Không tìm thấy thể loại bài học yêu cầu.",
 
   // User & Roles
   "USER.NOT_FOUND": "Không tìm thấy tài khoản với email này.",
@@ -280,6 +283,8 @@ const DETAIL_TRANSLATIONS: Record<string, string> = {
   "failed to create video": "Khởi tạo bài học thất bại. Vui lòng thử lại sau!",
   "series not found": "Không tìm thấy series yêu cầu.",
   "category not found": "Không tìm thấy thể loại bài học yêu cầu.",
+  "cannot delete category that is currently in use": "Thể loại này đang được sử dụng, không thể xóa.",
+  "cannot delete category that is currently in use (has related content)": "Thể loại này đang được sử dụng, không thể xóa.",
   "a feature with this code already exists": "Tính năng này đã tồn tại.",
   "a feature with this name already exists": "Tính năng này đã tồn tại.",
   "feature already exists": "Tính năng này đã tồn tại.",

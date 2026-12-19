@@ -18,7 +18,7 @@ export function VideoManagementStats({
   const cards = [
     {
       id: "all" as const,
-      label: "Tất cả video đã nhập",
+      label: "Tất cả video của tôi",
       displayValue: `${stats.total}`,
       unit: "video",
       subtext: "Kho bài học cá nhân",

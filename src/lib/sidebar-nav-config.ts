@@ -63,7 +63,7 @@ export const SIDEBAR_NAV_GROUPS: SidebarNavGroupConfig[] = [
       },
       {
         id: "my-videos",
-        label: "Video đã nhập",
+        label: "Video của tôi",
         subtitle: "Quản lý & xử lý AI",
         href: "/my-videos",
         iconKey: "listVideo",

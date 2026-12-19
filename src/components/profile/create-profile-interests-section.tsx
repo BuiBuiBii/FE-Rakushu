@@ -4,7 +4,6 @@ import React, { useMemo } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { JLPTLevel, ContentCategoryItem } from "@/types/profile";
-import { LearningTimeLineChart } from "./learning-time-line-chart";
 import { toSlug } from "@/lib/slug";
 
 export interface CategoryItem {
@@ -663,15 +662,6 @@ export function CreateProfileInterestsSection({
           );
         })}
       </div>
-
-      {/* 3. Biểu đồ Line Chart Nhịp độ học tập (Chế độ thiết lập mục tiêu) */}
-      <LearningTimeLineChart
-        dailyLearningMinutes={dailyLearningMinutes}
-        sessionDurationMinutes={sessionDurationMinutes}
-        isEditing={true}
-        onDailyLearningMinutesChange={onDailyLearningMinutesChange}
-        onSessionDurationMinutesChange={onSessionDurationMinutesChange}
-      />
     </div>
   );
 }

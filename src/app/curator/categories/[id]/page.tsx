@@ -9,7 +9,6 @@ import {
   Check,
   Sparkles,
   Save,
-  Copy,
   Trash2,
   Film,
   ExternalLink,
@@ -28,6 +27,7 @@ import {
 } from "@/services/curator-categories-data";
 import { contentCategoryApi } from "@/api";
 import { showTopToast } from "@/lib/toast-helper";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
   validateUpdateCategory,
   type UpdateContentCategoryRequest,
@@ -74,14 +74,13 @@ export default function CategoryDetailPage() {
   const [badgeColor, setBadgeColor] = useState("#5B8267");
   const [icon, setIcon] = useState("🎬");
   const [status, setStatus] = useState<"active" | "draft">("active");
-  const [displayOrder, setDisplayOrder] = useState<number>(0);
+  const [displayOrder, setDisplayOrder] = useState<number>(1);
   const [linguisticDomain, setLinguisticDomain] = useState("media");
   const [policies, setPolicies] = useState<ProcessingPolicy[]>([]);
 
 
 
-  // Feedback Toast & Copy Status
-  const [copiedSlug, setCopiedSlug] = useState(false);
+  // Feedback Toast Status
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -112,7 +111,7 @@ export default function CategoryDetailPage() {
           setBadgeColor(merged.badgeColor || "#5B8267");
           setIcon(merged.icon || "🎬");
           setStatus(merged.status || "active");
-          setDisplayOrder(merged.displayOrder ?? 0);
+          setDisplayOrder(merged.displayOrder ?? 1);
           setPolicies(merged.policies || []);
           if (merged.code === "news") setLinguisticDomain("formal");
           else if (merged.code === "business") setLinguisticDomain("business");
@@ -136,7 +135,7 @@ export default function CategoryDetailPage() {
             setBadgeColor(merged.badgeColor || "#5B8267");
             setIcon(merged.icon || "🎬");
             setStatus(merged.status || "active");
-            setDisplayOrder(merged.displayOrder ?? 0);
+            setDisplayOrder(merged.displayOrder ?? 1);
             setPolicies(merged.policies || []);
             if (merged.code === "news") setLinguisticDomain("formal");
             else if (merged.code === "business") setLinguisticDomain("business");
@@ -161,7 +160,7 @@ export default function CategoryDetailPage() {
           setBadgeColor(localFound.badgeColor || "#5B8267");
           setIcon(localFound.icon || "🎬");
           setStatus(localFound.status || "active");
-          setDisplayOrder(localFound.displayOrder ?? 0);
+          setDisplayOrder(localFound.displayOrder ?? 1);
           setPolicies(localFound.policies || []);
           if (localFound.code === "news") setLinguisticDomain("formal");
           else if (localFound.code === "business") setLinguisticDomain("business");
@@ -181,16 +180,6 @@ export default function CategoryDetailPage() {
     };
   }, [categoryIdentifier]);
 
-  const handleCopySlug = () => {
-    if (!code) return;
-    navigator.clipboard.writeText(code);
-    setCopiedSlug(true);
-    showToast(`Đã sao chép mã slug #${code} vào bộ nhớ tạm!`);
-    setTimeout(() => setCopiedSlug(false), 2000);
-  };
-
-
-
   // ── Save Master Category Changes (PUT /api/content-categories/{id}) ──
   const handleSaveCategory = async () => {
     if (!category) return;
@@ -198,7 +187,7 @@ export default function CategoryDetailPage() {
     const payload: UpdateContentCategoryRequest = {
       name: nameVi.trim(),
       japaneseName: nameJa.trim(),
-      displayOrder: Number(displayOrder) || 0,
+      displayOrder: Number(displayOrder) || 1,
       themeColor: badgeColor,
       isActive: status === "active",
       description: description.trim(),
@@ -224,7 +213,7 @@ export default function CategoryDetailPage() {
         nameJa: nameJa.trim(),
         nameVi: nameVi.trim(),
         description: description.trim(),
-        displayOrder: Number(displayOrder) || 0,
+        displayOrder: Number(displayOrder) || 1,
         badgeColor,
         icon,
         status,
@@ -245,7 +234,7 @@ export default function CategoryDetailPage() {
         nameJa: nameJa.trim(),
         nameVi: nameVi.trim(),
         description: description.trim(),
-        displayOrder: Number(displayOrder) || 0,
+        displayOrder: Number(displayOrder) || 1,
         badgeColor,
         icon,
         status,
@@ -266,23 +255,25 @@ export default function CategoryDetailPage() {
   // ── Delete Category (DELETE /api/content-categories/{id}) ──
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const handleDeleteCategory = async () => {
-    if (!category) return;
+    if (!category || isDeleting) return;
     setIsDeleting(true);
+    setDeleteError(null);
     try {
       await contentCategoryApi.delete(category.id);
       const existing = loadCategoriesFromStorage();
       saveCategoriesToStorage(existing.filter((c) => c.id !== category.id));
+      setShowDeleteConfirm(false);
+      showToast(`✓ Đã xóa thể loại 「${category.nameVi}」 khỏi hệ thống`);
       router.push("/curator/categories");
     } catch (err: unknown) {
-      console.warn("DELETE /api/content-categories/{id} failed, removing locally:", err);
-      const existing = loadCategoriesFromStorage();
-      saveCategoriesToStorage(existing.filter((c) => c.id !== category.id));
-      router.push("/curator/categories");
+      const msg = getApiErrorMessage(err, "Không thể xóa thể loại này. Vui lòng thử lại!");
+      setDeleteError(msg);
+      showToast(msg, "error");
     } finally {
       setIsDeleting(false);
-      setShowDeleteConfirm(false);
     }
   };
 
@@ -325,92 +316,40 @@ export default function CategoryDetailPage() {
 
   return (
     <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
-      {/* ── Breadcrumb Navigation ── */}
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1"
-      >
-        <Link
-          href="/curator/videos"
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
+      {/* ── Breadcrumb Navigation & Action Controls ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1 sm:pb-0"
         >
-          <Home className="w-3.5 h-3.5 shrink-0" />
-          <span>Curator</span>
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <Link
-          href="/curator/categories"
-          className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
-        >
-          Thể loại nội dung
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <span className="font-semibold text-slate-800 dark:text-slate-200">
-          Chi tiết: {category.nameVi}
-        </span>
-      </nav>
-
-      {/* ── Master Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-3">
+          <Link
+            href="/curator/videos"
+            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
+          >
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span>Curator</span>
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <Link
             href="/curator/categories"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#151f28] transition-colors shrink-0 cursor-pointer"
-            title="Quay lại danh mục thể loại"
+            className="hover:text-[#5B8267] dark:hover:text-[#b5dec0] transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            Thể loại nội dung
           </Link>
-          <div
-            className="hidden"
-            style={{
-              backgroundColor: `${badgeColor}18`,
-              borderColor: `${badgeColor}40`,
-            }}
-          >
-            {/* icon removed */}
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold font-japanese text-slate-900 dark:text-white">
-                {nameJa} <span className="font-sans font-normal text-slate-500 text-base sm:text-lg">– {nameVi}</span>
-              </h1>
-              <button
-                type="button"
-                onClick={handleCopySlug}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold text-white shadow-xs hover:opacity-90 transition-all cursor-pointer"
-                style={{ backgroundColor: badgeColor }}
-                title="Bấm để copy mã slug"
-              >
-                <span>#{code}</span>
-                {copiedSlug ? <Check className="w-3 h-3 text-white" /> : <Copy className="w-3 h-3 text-white/80" />}
-              </button>
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                  status === "active"
-                    ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45"
-                    : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                }`}
-              >
-                {status === "active" ? "Hoạt động" : "Bản nháp"}
-              </span>
-              {false && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-                  Có thay đổi chưa lưu
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Quản lý định nghĩa tri thức và thông tin nhận diện thể loại video
-            </p>
-          </div>
-        </div>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="font-semibold text-slate-800 dark:text-slate-200">
+            Chi tiết: {category.nameVi}
+          </span>
+        </nav>
 
         {/* Action Controls */}
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
           <button
             type="button"
-            onClick={() => setShowDeleteConfirm(true)}
+            onClick={() => {
+              setDeleteError(null);
+              setShowDeleteConfirm(true);
+            }}
             disabled={isDeleting}
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-red-200 dark:border-red-900/40 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 text-xs font-semibold transition-colors min-h-[44px] cursor-pointer disabled:opacity-50"
             title="Xóa thể loại này"
@@ -449,7 +388,7 @@ export default function CategoryDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Tên tiếng Nhật (Kanji/Kana) <span className="text-red-500">*</span>
+                  Tên tiếng Nhật <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -484,7 +423,7 @@ export default function CategoryDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Mã định danh Slug (Code) <span className="text-red-500">*</span>
+                  Mã định danh Slug <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -500,22 +439,19 @@ export default function CategoryDetailPage() {
 
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Thứ tự hiển thị (Display Order)
+                  Thứ tự hiển thị
                 </label>
                 <input
                   type="number"
-                  min={0}
+                  min={1}
                   value={displayOrder}
                   onChange={(e) => {
-                    setDisplayOrder(parseInt(e.target.value) || 0);
+                    setDisplayOrder(parseInt(e.target.value) || 1);
                     setHasUnsavedChanges(true);
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                  placeholder="0"
+                  placeholder="1"
                 />
-                <span className="text-[10px] text-slate-400 block">
-                  0 là ưu tiên cao nhất
-                </span>
               </div>
 
               <div className="space-y-1">
@@ -530,8 +466,8 @@ export default function CategoryDetailPage() {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
                 >
-                  <option value="active">Đang hoạt động (Khả dụng)</option>
-                  <option value="draft">Bản nháp (Nội bộ kiểm định)</option>
+                  <option value="active">Đang hoạt động</option>
+                  <option value="draft">Bản nháp</option>
                 </select>
               </div>
             </div>
@@ -540,7 +476,7 @@ export default function CategoryDetailPage() {
             <div className="grid grid-cols-1 gap-4 pt-1">
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Màu sắc nhận diện (Brand Accent)
+                  Màu sắc nhận diện
                 </label>
                 <div className="flex items-center gap-2 flex-wrap">
                   {COLOR_PRESETS.map((color) => (
@@ -691,16 +627,8 @@ export default function CategoryDetailPage() {
 
             <div className="space-y-2 divide-y divide-slate-100 dark:divide-slate-800">
               <div className="flex items-center justify-between pt-1">
-                <span className="text-slate-500">Mã ID hệ thống:</span>
-                <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{category.id}</span>
-              </div>
-              <div className="flex items-center justify-between pt-2">
                 <span className="text-slate-500">Thứ tự hiển thị:</span>
                 <span className="font-mono font-bold text-slate-800 dark:text-slate-200">#{displayOrder}</span>
-              </div>
-              <div className="flex items-center justify-between pt-2">
-                <span className="text-slate-500">Tổng số video liên kết:</span>
-                <span className="font-bold text-[#5B8267] dark:text-[#b5dec0]">{category.totalVideosCount || 0} video</span>
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-slate-500">Khởi tạo:</span>
@@ -737,7 +665,7 @@ export default function CategoryDetailPage() {
           aria-modal="true"
           className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
         >
-          <div className="absolute inset-0" onClick={() => !isDeleting && setShowDeleteConfirm(false)} />
+          <div className="absolute inset-0" onClick={() => { if (!isDeleting) { setShowDeleteConfirm(false); setDeleteError(null); } }} />
           <div className="relative w-full max-w-md bg-white dark:bg-[#131c24] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-red-500/10 dark:bg-red-500/15 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
@@ -754,10 +682,20 @@ export default function CategoryDetailPage() {
               </div>
             </div>
 
+            {deleteError && (
+              <div className="mt-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                <span className="font-semibold leading-relaxed">{deleteError}</span>
+              </div>
+            )}
+
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
                 type="button"
-                onClick={() => setShowDeleteConfirm(false)}
+                onClick={() => {
+                  setShowDeleteConfirm(false);
+                  setDeleteError(null);
+                }}
                 disabled={isDeleting}
                 className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
               >

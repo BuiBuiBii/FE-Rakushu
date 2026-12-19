@@ -771,7 +771,7 @@ function UploadContent() {
       throw new Error("Tệp ảnh bìa bị lỗi hoặc có dung lượng bằng 0 byte.");
     }
     setIsUploadingThumbnail(true);
-    setStatusText("Đang tải ảnh bìa lên S3...");
+    setStatusText("Đang tải ảnh bìa...");
     try {
       const res = await storageApi.smartUploadFile(file);
       setThumbnailKey(res.key);
@@ -794,7 +794,7 @@ function UploadContent() {
     setUploadProgress(0);
     setUploadedBytes(0);
     setTotalBytes(file.size);
-    setStatusText("Đang khởi tạo phiên tải (Multipart)...");
+    setStatusText("Đang khởi tạo phiên tải...");
 
     const result = await storageApi.smartUploadFile(file, {
       concurrency: 4,
@@ -806,12 +806,12 @@ function UploadContent() {
         setStatusText(
           percent === 100
             ? "Đang hoàn tất ghép tệp trên máy chủ..."
-            : `Đang tải video lên S3 (${percent}%)...`
+            : `Đang tải video (${percent}%)...`
         );
       },
     });
 
-    setStatusText("Tải tệp video lên S3 thành công!");
+    setStatusText("Tải tệp video thành công!");
     setVideoKey(result.key);
     return result.key;
   };
@@ -1133,7 +1133,7 @@ function UploadContent() {
 
       // 1. Upload thumbnail lên S3 nếu có file ảnh mới, hoặc tự lấy thumbnail YouTube nếu import YouTube
       if (selectedThumbnailFile && !activeThumbnailKey) {
-        setStatusText("Đang tải ảnh bìa lên S3...");
+        setStatusText("Đang tải ảnh bìa...");
         activeThumbnailKey = await performUploadThumbnailFile(selectedThumbnailFile);
       } else if (!activeThumbnailKey && youtubeVideoId) {
         setStatusText("Đang lấy ảnh bìa từ YouTube...");

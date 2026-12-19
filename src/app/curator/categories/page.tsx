@@ -40,6 +40,7 @@ import {
 } from "@/services/curator-categories-data";
 import { contentCategoryApi } from "@/api";
 import { showTopToast } from "@/lib/toast-helper";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { validateUpdateCategory } from "@/types/content-category";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
@@ -233,10 +234,9 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
                 </span>
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl font-black font-mono text-purple-600 dark:text-purple-400">
-                    #{category.displayOrder ?? 0}
+                    #{category.displayOrder ?? 1}
                   </span>
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-1">0 là ưu tiên cao nhất</span>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
@@ -368,7 +368,7 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
                   <span className="text-slate-400">•</span>
                   <span>Thứ tự hiển thị:</span>
                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                    #{category.displayOrder ?? 0}
+                    #{category.displayOrder ?? 1}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -447,7 +447,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
   const [badgeColor, setBadgeColor] = useState("#5B8267");
   const [icon, setIcon] = useState("🎬");
   const [status, setStatus] = useState<"active" | "draft">("active");
-  const [displayOrder, setDisplayOrder] = useState<number>(0);
+  const [displayOrder, setDisplayOrder] = useState<number>(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Synchronize state when category changes
@@ -460,7 +460,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
       setBadgeColor(category.badgeColor || "#5B8267");
       setIcon(category.icon || "🎬");
       setStatus(category.status || "active");
-      setDisplayOrder(category.displayOrder ?? 0);
+      setDisplayOrder(category.displayOrder ?? 1);
       setErrorMsg(null);
     }
   }, [category]);
@@ -511,7 +511,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
       nameJa: nameJa.trim(),
       nameVi: nameVi.trim(),
       description: description.trim(),
-      displayOrder: Number(displayOrder) || 0,
+      displayOrder: Number(displayOrder) || 1,
       badgeColor,
       icon: icon.trim() || "🎬",
       status,
@@ -621,7 +621,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                        Tên tiếng Nhật (JA) <span className="text-red-500">*</span>
+                        Tên tiếng Nhật <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="text"
@@ -631,13 +631,13 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                         className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white font-japanese focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] transition-all"
                       />
                       <span className="text-[10px] text-slate-400 mt-1 block">
-                        Hiển thị font tiếng Nhật (Kanji/Kana)
+                        Hiển thị font tiếng Nhật
                       </span>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                        Tên tiếng Việt (VI) <span className="text-red-500">*</span>
+                        Tên tiếng Việt <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="text"
@@ -655,7 +655,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                        Mã định danh Slug (URL) <span className="text-red-500">*</span>
+                        Mã định danh Slug <span className="text-red-500">*</span>
                       </label>
                       <div className="relative">
                         <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono text-xs">
@@ -676,19 +676,16 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                        Thứ tự hiển thị (Order)
+                        Thứ tự hiển thị
                       </label>
                       <input
                         type="number"
-                        min={0}
+                        min={1}
                         value={displayOrder}
-                        onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 0)}
-                        placeholder="0"
+                        onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 1)}
+                        placeholder="1"
                         className="w-full px-3.5 py-2 text-xs font-mono font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] transition-all"
                       />
-                      <span className="text-[10px] text-slate-400 mt-1 block">
-                        0 là ưu tiên cao nhất
-                      </span>
                     </div>
 
                     <div>
@@ -979,6 +976,8 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
 interface CategoryDeleteModalProps {
   isOpen: boolean;
   category: CategoryWithPolicies | null;
+  isDeleting?: boolean;
+  errorMessage?: string | null;
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -986,19 +985,21 @@ interface CategoryDeleteModalProps {
 const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
   isOpen,
   category,
+  isDeleting = false,
+  errorMessage = null,
   onClose,
   onConfirm,
 }) => {
   // Close on Escape key press
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !isDeleting) onClose();
     };
     if (isOpen) {
       window.addEventListener("keydown", handleKeyDown);
     }
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, isDeleting, onClose]);
 
   if (!isOpen || !category) return null;
 
@@ -1012,7 +1013,7 @@ const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
       className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
       {/* Click outside backdrop to close */}
-      <div className="absolute inset-0" onClick={onClose} />
+      <div className="absolute inset-0" onClick={() => !isDeleting && onClose()} />
 
       {/* Modal Window */}
       <div className="relative w-full max-w-md bg-white dark:bg-[#131c24] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
@@ -1037,7 +1038,8 @@ const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            disabled={isDeleting}
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
             title="Đóng (Esc)"
           >
             <X className="w-4 h-4" />
@@ -1083,22 +1085,32 @@ const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
           </div>
         )}
 
+        {/* API Validation Error */}
+        {errorMessage && (
+          <div className="mt-3.5 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 text-xs flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+            <span className="font-semibold leading-relaxed">{errorMessage}</span>
+          </div>
+        )}
+
         {/* Action Buttons */}
         <div className="mt-6 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors min-h-[44px] cursor-pointer"
+            disabled={isDeleting}
+            className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors min-h-[44px] cursor-pointer disabled:opacity-50"
           >
             Hủy bỏ
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-sm transition-all hover:scale-102 active:scale-98 min-h-[44px] cursor-pointer"
+            disabled={isDeleting}
+            className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-sm transition-all hover:scale-102 active:scale-98 min-h-[44px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <Trash2 className="w-4 h-4" />
-            <span>Xác nhận xóa</span>
+            <span>{isDeleting ? "Đang xóa..." : "Xác nhận xóa"}</span>
           </button>
         </div>
       </div>
@@ -1277,6 +1289,8 @@ function CategoriesContent() {
 
   // Delete Confirmation Modal state
   const [deleteCategory, setDeleteCategory] = useState<CategoryWithPolicies | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Fetch categories from GET /api/content-categories with local storage fallback
   const fetchCategories = useCallback(async (isRefresh = false) => {
@@ -1359,7 +1373,7 @@ function CategoriesContent() {
       await contentCategoryApi.update(editingCategory.id, {
         name: data.nameVi || editingCategory.nameVi,
         japaneseName: data.nameJa || editingCategory.nameJa,
-        displayOrder: Number(data.displayOrder ?? editingCategory.displayOrder ?? 0),
+        displayOrder: Number(data.displayOrder ?? editingCategory.displayOrder ?? 1),
         themeColor: data.badgeColor || editingCategory.badgeColor,
         isActive: data.status === "active",
         description: data.description ?? editingCategory.description ?? "",
@@ -1486,14 +1500,17 @@ function CategoriesContent() {
   const handleDeleteCategory = (id: string) => {
     const cat = categories.find((c) => c.id === id);
     if (!cat) return;
+    setDeleteError(null);
     setDeleteCategory(cat);
   };
 
   const handleConfirmDelete = async () => {
-    if (!deleteCategory) return;
+    if (!deleteCategory || isDeleting) return;
     const catId = deleteCategory.id;
     const catName = deleteCategory.nameVi;
 
+    setIsDeleting(true);
+    setDeleteError(null);
     try {
       await contentCategoryApi.delete(catId);
       const updated = categories.filter((c) => c.id !== catId);
@@ -1504,20 +1521,18 @@ function CategoriesContent() {
       }
       setDeleteCategory(null);
       showToast(`✓ Đã xóa thể loại 「${catName}」 khỏi hệ thống`);
-    } catch (err) {
-      console.warn("DELETE /api/content-categories/{id} failed, deleting locally:", err);
-      const updated = categories.filter((c) => c.id !== catId);
-      setCategories(updated);
-      saveCategoriesToStorage(updated);
-      if (detailCategory && detailCategory.id === catId) {
-        setDetailCategory(null);
-      }
-      setDeleteCategory(null);
-      showToast(`✓ Đã xóa thể loại 「${catName}」 khỏi bộ nhớ cục bộ`);
+    } catch (err: unknown) {
+      const msg = getApiErrorMessage(err, "Không thể xóa thể loại này. Vui lòng thử lại!");
+      setDeleteError(msg);
+      showToast(msg, "error");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   const handleCloseDelete = () => {
+    if (isDeleting) return;
+    setDeleteError(null);
     setDeleteCategory(null);
   };
 
@@ -1651,7 +1666,10 @@ function CategoriesContent() {
          category={detailCategory}
          onClose={handleCloseDetail}
          onEdit={openEditModal}
-         onDelete={(cat) => setDeleteCategory(cat)}
+         onDelete={(cat) => {
+           setDeleteError(null);
+           setDeleteCategory(cat);
+         }}
          onAddPolicy={handleAddPolicyToCategory}
          onDeletePolicy={handleDeletePolicyFromCategory}
          onSetDefaultPolicy={handleSetDefaultPolicy}
@@ -1669,6 +1687,8 @@ function CategoriesContent() {
        <CategoryDeleteModal
          isOpen={!!deleteCategory}
          category={deleteCategory}
+         isDeleting={isDeleting}
+         errorMessage={deleteError}
          onClose={handleCloseDelete}
          onConfirm={handleConfirmDelete}
        />

@@ -14,7 +14,6 @@ import {
   Check,
   X,
   Layers,
-  Download,
   Upload,
   Globe2,
   Languages,
@@ -22,7 +21,6 @@ import {
   Sparkles,
   Plus,
   Trash2,
-  RefreshCw,
   Loader2,
   Database,
 } from "lucide-react";
@@ -43,7 +41,7 @@ export interface UposCategoryInfo {
   sampleJapaneseTokens: string[];
 }
 
-const UPOS_CATEGORIES: UposCategoryInfo[] = [
+export const UPOS_CATEGORIES: UposCategoryInfo[] = [
   {
     tag: "NOUN",
     label: "Noun (Danh từ chung)",
@@ -403,7 +401,6 @@ interface CreatePosModalProps {
     name: string;
     japaneseName: string;
     description: string;
-    uposEquivalent?: UniversalPosTag;
   }) => Promise<void>;
   isSubmitting: boolean;
 }
@@ -418,7 +415,6 @@ const CreatePosModal: React.FC<CreatePosModalProps> = ({
   const [name, setName] = useState("");
   const [japaneseName, setJapaneseName] = useState("");
   const [description, setDescription] = useState("");
-  const [upos, setUpos] = useState<UniversalPosTag>("NOUN");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -427,7 +423,6 @@ const CreatePosModal: React.FC<CreatePosModalProps> = ({
       setName("");
       setJapaneseName("");
       setDescription("");
-      setUpos("NOUN");
       setError(null);
     }
   }, [isOpen]);
@@ -455,7 +450,6 @@ const CreatePosModal: React.FC<CreatePosModalProps> = ({
         name: name.trim(),
         japaneseName: japaneseName.trim(),
         description: description.trim(),
-        uposEquivalent: upos,
       });
       onClose();
     } catch (err: unknown) {
@@ -464,7 +458,7 @@ const CreatePosModal: React.FC<CreatePosModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2">
@@ -495,37 +489,18 @@ const CreatePosModal: React.FC<CreatePosModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Mã định danh (code) <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                disabled={isSubmitting}
-                placeholder="vd: NOUN-common, VERB-main..."
-                className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Chuẩn UPOS tương đương
-              </label>
-              <select
-                value={upos}
-                onChange={(e) => setUpos(e.target.value as UniversalPosTag)}
-                disabled={isSubmitting}
-                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-              >
-                {UPOS_CATEGORIES.map((u) => (
-                  <option key={u.tag} value={u.tag}>
-                    {u.tag} - {u.nameVi}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Mã định danh (code) <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              disabled={isSubmitting}
+              placeholder="vd: NOUN-common, VERB-main..."
+              className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -608,31 +583,12 @@ interface EditPosModalProps {
 const EditPosModal: React.FC<EditPosModalProps> = ({ isOpen, pos, onClose, onSave, isSubmitting }) => {
 
   const [formData, setFormData] = useState<JapanesePosRecord | null>(pos);
-  const [newExample, setNewExample] = useState("");
 
   React.useEffect(() => {
     setFormData(pos);
-    setNewExample("");
   }, [pos]);
 
   if (!isOpen || !formData) return null;
-
-  const handleAddExample = () => {
-    if (newExample.trim()) {
-      setFormData({
-        ...formData,
-        exampleTokens: [...formData.exampleTokens, newExample.trim()],
-      });
-      setNewExample("");
-    }
-  };
-
-  const handleRemoveExample = (idx: number) => {
-    setFormData({
-      ...formData,
-      exampleTokens: formData.exampleTokens.filter((_, i) => i !== idx),
-    });
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -640,7 +596,7 @@ const EditPosModal: React.FC<EditPosModalProps> = ({ isOpen, pos, onClose, onSav
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2">
@@ -675,20 +631,6 @@ const EditPosModal: React.FC<EditPosModalProps> = ({ isOpen, pos, onClose, onSav
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Phân nhóm (Sub-category)
-              </label>
-              <input
-                type="text"
-                value={formData.subCategoryJa || ""}
-                onChange={(e) => setFormData({ ...formData, subCategoryJa: e.target.value })}
-                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] font-japanese"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Tên tiếng Việt
               </label>
               <input
@@ -698,24 +640,6 @@ const EditPosModal: React.FC<EditPosModalProps> = ({ isOpen, pos, onClose, onSav
                 className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
                 required
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Ánh xạ UPOS
-              </label>
-              <select
-                value={formData.uposEquivalent}
-                onChange={(e) =>
-                  setFormData({ ...formData, uposEquivalent: e.target.value as UniversalPosTag })
-                }
-                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] font-mono"
-              >
-                {UPOS_CATEGORIES.map((u) => (
-                  <option key={u.tag} value={u.tag}>
-                    {u.tag} - {u.label}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
 
@@ -729,51 +653,6 @@ const EditPosModal: React.FC<EditPosModalProps> = ({ isOpen, pos, onClose, onSav
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
             />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Từ vựng mẫu ví dụ ({formData.exampleTokens.length})
-            </label>
-            <div className="flex gap-2 mb-2">
-              <input
-                type="text"
-                placeholder="Nhập từ ví dụ mới (VD: 歩く)"
-                value={newExample}
-                onChange={(e) => setNewExample(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleAddExample();
-                  }
-                }}
-                className="flex-1 text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] font-japanese"
-              />
-              <button
-                type="button"
-                onClick={handleAddExample}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200"
-              >
-                Thêm
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 bg-slate-50 dark:bg-[#0e161e] rounded-lg border border-slate-200 dark:border-slate-800">
-              {formData.exampleTokens.map((tok, idx) => (
-                <span
-                  key={idx}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-japanese bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
-                >
-                  <span>{tok}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveExample(idx)}
-                    className="text-slate-400 hover:text-rose-500"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
@@ -820,7 +699,7 @@ const DeletePosConfirmModal: React.FC<DeletePosConfirmModalProps> = ({
   if (!isOpen || !item) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
@@ -930,7 +809,7 @@ const ImportPosModal: React.FC<ImportPosModalProps> = ({ isOpen, onClose, onImpo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2">
@@ -1005,24 +884,21 @@ const ImportPosModal: React.FC<ImportPosModalProps> = ({ isOpen, onClose, onImpo
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export const LinguisticsPosTab: React.FC = () => {
-  const [posList, setPosList] = useState<JapanesePosRecord[]>(INITIAL_POS_RECORDS);
-  // User request: "từ loại chia ra 2 univer với japanese"
-  const [subView, setSubView] = useState<"japanese" | "universal">("japanese");
+interface LinguisticsPosTabProps {
+  searchQuery?: string;
+  selectedUposFilter?: string;
+}
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedUposFilter, setSelectedUposFilter] = useState<string>("all");
+export const LinguisticsPosTab: React.FC<LinguisticsPosTabProps> = ({
+  searchQuery = "",
+  selectedUposFilter = "all",
+}) => {
+  const [posList, setPosList] = useState<JapanesePosRecord[]>(INITIAL_POS_RECORDS);
 
   // API State
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [hasBackendData, setHasBackendData] = useState<boolean>(false);
-
-  // Modals State
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [editingPos, setEditingPos] = useState<JapanesePosRecord | null>(null);
-  const [deletingPos, setDeletingPos] = useState<JapanesePosRecord | null>(null);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const showToast = useCallback((msg: string, type?: "success" | "error" | "warning" | "info") => {
     showTopToast(msg, type);
@@ -1054,30 +930,6 @@ export const LinguisticsPosTab: React.FC = () => {
     loadPosRecords();
   }, [loadPosRecords]);
 
-  const handleExportJson = useCallback(() => {
-    const exportData = {
-      module: "Rakushu Part of Speech Standards",
-      schemaVersion: "2.0.0",
-      exportedAt: new Date().toISOString(),
-      japanesePosCount: posList.length,
-      universalPosCount: UPOS_CATEGORIES.length,
-      japanesePosList: posList,
-      universalPosCategories: UPOS_CATEGORIES,
-    };
-    const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `rakushu-pos-standards-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast("Đã xuất tệp Master Data Từ loại thành công!");
-  }, [posList, showToast]);
-
   const filteredJapanesePos = useMemo(() => {
     return posList.filter((item) => {
       if (selectedUposFilter !== "all" && item.uposEquivalent !== selectedUposFilter) {
@@ -1097,95 +949,6 @@ export const LinguisticsPosTab: React.FC = () => {
       return true;
     });
   }, [posList, selectedUposFilter, searchQuery]);
-
-  const filteredUposCategories = useMemo(() => {
-    if (!searchQuery.trim()) return UPOS_CATEGORIES;
-    const q = searchQuery.toLowerCase();
-    return UPOS_CATEGORIES.filter(
-      (u) =>
-        u.tag.toLowerCase().includes(q) ||
-        u.label.toLowerCase().includes(q) ||
-        u.nameVi.toLowerCase().includes(q) ||
-        u.descVi.toLowerCase().includes(q) ||
-        u.mappedJapanesePos.some((j) => j.toLowerCase().includes(q)) ||
-        u.sampleJapaneseTokens.some((s) => s.includes(q))
-    );
-  }, [searchQuery]);
-
-  // Handle Edit/Save POS
-  const handleSaveModal = async (updated: JapanesePosRecord) => {
-    setIsSubmitting(true);
-    try {
-      if (!updated.id.startsWith("pos-")) {
-        await japanesePartOfSpeechApi.update(updated.id, {
-          name: updated.vietnameseName,
-          japaneseName: updated.tagJa,
-          description: updated.description,
-        });
-      } else {
-        await japanesePartOfSpeechApi.create({
-          code: updated.ginzaSudachiCode,
-          name: updated.vietnameseName,
-          japaneseName: updated.tagJa,
-          description: updated.description,
-        });
-      }
-      showToast(`Đã lưu cập nhật thẻ từ loại 「${updated.tagJa}」 thành công!`);
-      setEditingPos(null);
-      await loadPosRecords();
-    } catch (err: unknown) {
-      console.error("Lỗi khi cập nhật thẻ từ loại:", err);
-      showToast("Không thể lưu cập nhật thẻ từ loại.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Handle Create POS
-  const handleCreatePos = async (data: {
-    code: string;
-    name: string;
-    japaneseName: string;
-    description: string;
-    uposEquivalent?: UniversalPosTag;
-  }) => {
-    setIsSubmitting(true);
-    try {
-      await japanesePartOfSpeechApi.create({
-        code: data.code,
-        name: data.name,
-        japaneseName: data.japaneseName,
-        description: data.description,
-      });
-      showToast(`Đã tạo mới thẻ từ loại 「${data.japaneseName}」 thành công!`);
-      setIsCreateModalOpen(false);
-      await loadPosRecords();
-    } catch (err: unknown) {
-      console.error("Lỗi khi tạo từ loại:", err);
-      throw err;
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Handle Delete POS
-  const handleDeletePos = async () => {
-    if (!deletingPos) return;
-    setIsSubmitting(true);
-    try {
-      if (!deletingPos.id.startsWith("pos-")) {
-        await japanesePartOfSpeechApi.delete(deletingPos.id);
-      }
-      showToast(`Đã xóa thẻ từ loại 「${deletingPos.tagJa}」 thành công!`);
-      setDeletingPos(null);
-      await loadPosRecords();
-    } catch (err: unknown) {
-      console.error("Lỗi khi xóa từ loại:", err);
-      showToast("Không thể xóa thẻ từ loại này.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   // Seed standard POS to backend
   const handleSeedMasterData = async () => {
@@ -1211,72 +974,8 @@ export const LinguisticsPosTab: React.FC = () => {
     }
   };
 
-  const handleImportSuccess = (imported: JapanesePosRecord[]) => {
-    setPosList(imported);
-    showToast(`Đã cập nhật ${imported.length} thẻ từ loại thành công!`);
-  };
-
   return (
     <div className="space-y-6">
-      {/* ── Sub-header / Tab-level Action Bar ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#151f28] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Tag className="w-5 h-5 text-[#5B8267]" />
-              Chuẩn hóa Danh mục Từ loại (Part of Speech)
-            </h2>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45 font-medium">
-              Japanese &amp; UPOS
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Hệ thống phân định từ loại tiếng Nhật (UniDic/Sudachi) tương thích với chuẩn quốc tế Universal POS (UPOS 17 Tags)
-          </p>
-        </div>
-
-        {/* Tab-level Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm"
-            title="Thêm thẻ từ loại tiếng Nhật mới"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Thêm từ loại</span>
-          </button>
-          <button
-            type="button"
-            onClick={loadPosRecords}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm disabled:opacity-50"
-            title="Làm mới dữ liệu từ API"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? "animate-spin text-[#5B8267]" : ""}`} />
-            <span>Làm mới</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
-            title="Xuất Master Data Từ loại dạng JSON"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
-            <span>Xuất JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
-            title="Nhập cấu hình Master Data Từ loại từ JSON"
-          >
-            <Upload className="w-3.5 h-3.5 text-slate-500" />
-            <span>Nhập JSON</span>
-          </button>
-        </div>
-      </div>
-
       {/* ── Banner: If Database is empty, allow 1-click seeding ── */}
       {!hasBackendData && !isLoading && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50">
@@ -1307,87 +1006,8 @@ export const LinguisticsPosTab: React.FC = () => {
         </div>
       )}
 
-      {/* ── Sub-view Switcher: Japanese POS vs Universal POS ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-[#151f28] p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-        <div className="inline-flex p-1 rounded-lg bg-slate-100 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => setSubView("japanese")}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-bold transition-all ${
-              subView === "japanese"
-                ? "bg-[#5B8267] text-white shadow-sm"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Languages className="w-3.5 h-3.5" />
-            <span>🇯🇵 Japanese POS (品詞分類)</span>
-            <span
-              className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                subView === "japanese" ? "bg-white/20" : "bg-slate-200 dark:bg-slate-800"
-              }`}
-            >
-              {posList.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubView("universal")}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-bold transition-all ${
-              subView === "universal"
-                ? "bg-[#5B8267] text-white shadow-sm"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Globe2 className="w-3.5 h-3.5" />
-            <span>🌐 Universal POS (UPOS chuẩn quốc tế)</span>
-            <span
-              className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                subView === "universal" ? "bg-white/20" : "bg-slate-200 dark:bg-slate-800"
-              }`}
-            >
-              17
-            </span>
-          </button>
-        </div>
-
-        {/* Filter bar */}
-        <div className="flex items-center gap-2 flex-1 sm:max-w-md justify-end">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
-            <input
-              type="text"
-              placeholder={
-                subView === "japanese"
-                  ? "Tìm thẻ tiếng Nhật (名詞, NOUN, 動詞, ví dụ...)"
-                  : "Tìm thẻ UPOS (NOUN, VERB, ADJ...)"
-              }
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267]"
-            />
-          </div>
-
-          {subView === "japanese" && (
-            <select
-              value={selectedUposFilter}
-              onChange={(e) => setSelectedUposFilter(e.target.value)}
-              className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
-            >
-              <option value="all">Lọc: Tất cả UPOS</option>
-              {UPOS_CATEGORIES.map((u) => (
-                <option key={u.tag} value={u.tag}>
-                  {u.tag}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      </div>
-
-      {/* ── Sub-view 1: Japanese POS Cards Grid ── */}
-      {subView === "japanese" && (
-        <div className="space-y-4">
+      {/* ── Japanese POS Cards Grid ── */}
+      <div className="space-y-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
             {isLoading ? (
               <div className="flex items-center gap-1.5 text-xs text-[#5B8267]">
@@ -1397,7 +1017,6 @@ export const LinguisticsPosTab: React.FC = () => {
             ) : (
               <span>Hiển thị {filteredJapanesePos.length} thẻ từ loại tiếng Nhật</span>
             )}
-            <span className="italic">* Phân loại theo UniDic / GiNZA và tự động ánh xạ UPOS</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1438,160 +1057,17 @@ export const LinguisticsPosTab: React.FC = () => {
                   <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2">
                     {item.description}
                   </p>
-
-                  {item.exampleTokens && item.exampleTokens.length > 0 && (
-                    <div className="space-y-1 pt-1">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                        Ví dụ tiêu biểu ({item.exampleTokens.length})
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {item.exampleTokens.slice(0, 7).map((tok, i) => (
-                          <span
-                            key={i}
-                            className="px-2 py-0.5 rounded text-xs font-japanese bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800"
-                          >
-                            {tok}
-                          </span>
-                        ))}
-                        {item.exampleTokens.length > 7 && (
-                          <span className="px-1.5 py-0.5 text-[10px] text-slate-400 self-center">
-                            +{item.exampleTokens.length - 7}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
                   <span className="text-[10px] font-mono text-slate-400">
                     Code: {item.ginzaSudachiCode}
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setEditingPos(item)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors"
-                      title="Chỉnh sửa thẻ từ loại"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Sửa thẻ</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingPos(item)}
-                      className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                      title="Xóa thẻ từ loại"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
                 </div>
               </div>
             ))}
           </div>
         </div>
-      )}
-
-      {/* ── Sub-view 2: Universal POS (UPOS 17 Tags Standard) ── */}
-      {subView === "universal" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Hiển thị 17 Thẻ Từ Loại Chuẩn Quốc Tế Universal Dependencies (UPOS)</span>
-            <span className="italic">* Chuẩn hóa liên ngôn ngữ cho mô hình phân tích cú pháp NLP</span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredUposCategories.map((item) => (
-              <div
-                key={item.tag}
-                className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3.5 hover:border-[#5B8267]/50 transition-all flex flex-col justify-between"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-1 rounded-md text-sm font-black font-mono bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/30 dark:border-[#7da78c]/45">
-                      {item.tag}
-                    </span>
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      {item.nameVi}
-                    </span>
-                  </div>
-
-                  <div className="text-xs font-medium text-slate-900 dark:text-white">
-                    {item.label}
-                  </div>
-
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {item.descVi}
-                  </p>
-
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                      Ánh xạ Từ loại tiếng Nhật:
-                    </span>
-                    <div className="flex flex-wrap gap-1">
-                      {item.mappedJapanesePos.map((j, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2 py-0.5 rounded text-[11px] font-japanese bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                        >
-                          {j}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 pt-1">
-                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                      Từ ví dụ tiếng Nhật:
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {item.sampleJapaneseTokens.map((tok, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2 py-0.5 rounded text-xs font-japanese bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800"
-                        >
-                          {tok}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Modals ── */}
-      <CreatePosModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSubmit={handleCreatePos}
-        isSubmitting={isSubmitting}
-      />
-
-      <EditPosModal
-        isOpen={!!editingPos}
-        pos={editingPos}
-        onClose={() => setEditingPos(null)}
-        onSave={handleSaveModal}
-        isSubmitting={isSubmitting}
-      />
-
-      <DeletePosConfirmModal
-        isOpen={Boolean(deletingPos)}
-        item={deletingPos}
-        onClose={() => setDeletingPos(null)}
-        onConfirm={handleDeletePos}
-        isSubmitting={isSubmitting}
-      />
-
-      <ImportPosModal
-        isOpen={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        onImport={handleImportSuccess}
-      />
     </div>
   );
 };
