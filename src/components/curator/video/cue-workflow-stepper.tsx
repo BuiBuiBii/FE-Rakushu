@@ -165,7 +165,7 @@ const STEPS: StepConfig[] = [
   {
     id: "speaker",
     stepNumber: 4,
-    label: "Nhân vật luyện nói",
+    label: "Nhân vật",
     shortTitle: "Nhân vật",
     icon: User,
   },
@@ -2289,13 +2289,13 @@ export function CueWorkflowStepper({
         )}
 
         {/* ══════════════════════════════════════════════════════════════════════
-            BƯỚC 4: PHÂN VAI NHÂN VẬT LUYỆN NÓI
+            BƯỚC 4: PHÂN VAI NHÂN VẬT
         ══════════════════════════════════════════════════════════════════════ */}
         {currentStep === "speaker" && (
           <div className="space-y-4 animate-in fade-in duration-150">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Bước 4 · Phân vai nhân vật luyện nói
+                Bước 4 · Phân vai nhân vật
               </h4>
               <div className="flex items-center gap-2">
                 {!isProcessing && onOpenAddCharacterModal && (
@@ -2322,7 +2322,7 @@ export function CueWorkflowStepper({
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2.5 shadow-2xs">
                 <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <div className="leading-relaxed">
-                  <strong>Trạng thái Processing:</strong> Video đang trong quá trình bóc tách tự động. Tạm thời khóa gán nhân vật luyện nói (speaker id) và tự động bỏ qua kiểm tra hợp lệ (skip validation) mục này.
+                  <strong>Trạng thái Processing:</strong> Video đang trong quá trình bóc tách tự động. Tạm thời khóa gán nhân vật (speaker id) và tự động bỏ qua kiểm tra hợp lệ (skip validation) mục này.
                 </div>
               </div>
             )}
