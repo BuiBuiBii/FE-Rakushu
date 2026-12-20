@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Lock,
   Globe,
@@ -12,9 +12,24 @@ import {
   UserPlus,
   X,
   Users,
+  ChevronDown,
+  ChevronUp,
+  MessageSquareText,
+  Volume2,
+  Square,
 } from "lucide-react";
-import { ShadowingMaterialDto } from "@/types/shadowing";
+import { shadowingApi } from "@/api/shadowing.api";
+import {
+  ShadowingMaterialDto,
+  ShadowingRoleDto,
+  ShadowingRoleLineDto,
+} from "@/types/shadowing";
 import { SpeakerDto } from "@/types/speaker";
+import { SubtitleItem } from "@/types/watch";
+import {
+  parseSeconds,
+  formatDuration,
+} from "@/components/shadowing/room/room-utils";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
 import {
@@ -25,6 +40,7 @@ import {
 
 interface Step3SessionCreatorProps {
   selectedMaterial: ShadowingMaterialDto;
+  segments?: SubtitleItem[];
   videoTitle?: string;
   videoThumbnailUrl?: string;
   speakers?: SpeakerDto[];
@@ -57,8 +73,84 @@ function getDefaultScheduledTime(minutesFromNow = 10): string {
   return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
+/** Chuẩn hóa thông tin hiển thị của nhân vật/người nói từ vai hoặc danh sách speakers. */
+function resolveSpeakerVisual(
+  speakerMap: Map<string, SpeakerDto>,
+  speakerId?: string | null,
+  inlineSpeaker?: {
+    name?: string | null;
+    japaneseName?: string | null;
+    avatarUrl?: string | null;
+    themeColor?: string | null;
+    description?: string | null;
+  } | null
+) {
+  const matched =
+    (speakerId ? speakerMap.get(String(speakerId).toLowerCase()) : undefined) ||
+    (inlineSpeaker?.name
+      ? speakerMap.get(inlineSpeaker.name.toLowerCase())
+      : undefined);
+
+  return {
+    name: inlineSpeaker?.name || matched?.name || "Nhân vật",
+    japaneseName: inlineSpeaker?.japaneseName || matched?.japaneseName,
+    avatarUrl: inlineSpeaker?.avatarUrl || matched?.avatarUrl || undefined,
+    themeColor: inlineSpeaker?.themeColor || matched?.themeColor || "#5B8267",
+    description: inlineSpeaker?.description || matched?.description,
+  };
+}
+
+function SpeakerChip({
+  name,
+  avatarUrl,
+  themeColor,
+  isUnassigned = false,
+}: {
+  name: string;
+  avatarUrl?: string;
+  themeColor: string;
+  isUnassigned?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 text-[10.5px] px-2 py-0.5 rounded-md font-semibold border max-w-[180px] truncate",
+        isUnassigned
+          ? "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"
+          : ""
+      )}
+      style={
+        isUnassigned
+          ? undefined
+          : {
+            backgroundColor: `${themeColor}14`,
+            borderColor: `${themeColor}40`,
+            color: themeColor,
+          }
+      }
+    >
+      {avatarUrl ? (
+        <img
+          src={avatarUrl}
+          alt={name}
+          className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+        />
+      ) : (
+        <span
+          className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-bold text-white shrink-0"
+          style={{ backgroundColor: themeColor }}
+        >
+          {name.charAt(0).toUpperCase()}
+        </span>
+      )}
+      <span className="truncate">{name}</span>
+    </span>
+  );
+}
+
 export function Step3SessionCreator({
   selectedMaterial,
+  segments = [],
   videoTitle,
   videoThumbnailUrl,
   speakers = [],
@@ -72,6 +164,15 @@ export function Step3SessionCreator({
   const [scheduledTime, setScheduledTime] = useState(getDefaultScheduledTime(10));
   const [invitedMembers, setInvitedMembers] = useState<InviteCollaboratorItem[]>([]);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [isPreviewExpanded, setIsPreviewExpanded] = useState(true);
+  const [previewTab, setPreviewTab] = useState<"merged" | "raw">("merged");
+  const [detailedRoles, setDetailedRoles] = useState<ShadowingRoleDto[]>(
+    selectedMaterial.roles || []
+  );
+  const [roleLines, setRoleLines] = useState<ShadowingRoleLineDto[]>([]);
+  const [isLoadingRoleLines, setIsLoadingRoleLines] = useState(false);
+  const [playingLineId, setPlayingLineId] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{
     title?: string;
     scheduledTime?: string;
@@ -87,8 +188,100 @@ export function Step3SessionCreator({
       setTitle(`Luyện nói: ${selectedMaterial.name || "Hội thoại"}`);
       setScheduledTime(getDefaultScheduledTime(10));
       setFieldErrors({});
+      setPreviewTab("merged");
     }
   }, [selectedMaterial.id, selectedMaterial.name]);
+
+  // Tải đầy đủ danh sách line đã gộp (roleLines) và roles của material đang chọn
+  useEffect(() => {
+    if (!selectedMaterial?.id || !selectedMaterial?.videoId) return;
+    let isCancelled = false;
+
+    const stopAudio = () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      setPlayingLineId(null);
+    };
+    stopAudio();
+
+    const loadMaterialDetails = async () => {
+      setIsLoadingRoleLines(true);
+      setDetailedRoles(selectedMaterial.roles || []);
+      setRoleLines([]);
+      try {
+        let page = 1;
+        let collectedLines: ShadowingRoleLineDto[] = [];
+        let fetchedRoles: ShadowingRoleDto[] = selectedMaterial.roles || [];
+
+        while (page <= 50) {
+          const res = await shadowingApi.getShadowingMaterialById(
+            selectedMaterial.videoId,
+            selectedMaterial.id,
+            { linePageNumber: page, linePageSize: 100 }
+          );
+          if (isCancelled) return;
+          if (page === 1 && Array.isArray(res?.roles) && res.roles.length > 0) {
+            fetchedRoles = res.roles;
+          }
+          if (Array.isArray(res?.roleLines?.items)) {
+            collectedLines = collectedLines.concat(res.roleLines.items);
+          }
+          if (!res?.roleLines?.hasNextPage) break;
+          page++;
+        }
+
+        if (isCancelled) return;
+        collectedLines.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        setDetailedRoles(fetchedRoles);
+        setRoleLines(collectedLines);
+      } catch {
+        if (!isCancelled) {
+          setDetailedRoles(selectedMaterial.roles || []);
+          setRoleLines([]);
+        }
+      } finally {
+        if (!isCancelled) setIsLoadingRoleLines(false);
+      }
+    };
+
+    loadMaterialDetails();
+    return () => {
+      isCancelled = true;
+      stopAudio();
+    };
+  }, [selectedMaterial]);
+
+  const handleToggleLineAudio = (line: ShadowingRoleLineDto) => {
+    if (!line.audioUrl) return;
+    if (playingLineId === line.id && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+      setPlayingLineId(null);
+      return;
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    const audio = new Audio(line.audioUrl);
+    audioRef.current = audio;
+    setPlayingLineId(line.id);
+    audio.onended = () => {
+      setPlayingLineId(null);
+      audioRef.current = null;
+    };
+    audio.onerror = () => {
+      setPlayingLineId(null);
+      audioRef.current = null;
+      toast.error("Không thể phát tệp âm thanh mẫu của line này.");
+    };
+    audio.play().catch(() => {
+      setPlayingLineId(null);
+      audioRef.current = null;
+    });
+  };
 
   const speakerMap = useMemo(() => {
     const map = new Map<string, SpeakerDto>();
@@ -98,6 +291,72 @@ export function Step3SessionCreator({
     });
     return map;
   }, [speakers]);
+
+  const materialSegmentRange = useMemo(() => {
+    if (!segments || segments.length === 0) {
+      return { startIndex: -1, endIndex: -1, items: [] as SubtitleItem[] };
+    }
+    const startIdx = segments.findIndex(
+      (s) => s.id === selectedMaterial.startTranscriptSegmentId
+    );
+    const endIdx = segments.findIndex(
+      (s) => s.id === selectedMaterial.endTranscriptSegmentId
+    );
+    if (startIdx === -1 || endIdx === -1) {
+      return { startIndex: -1, endIndex: -1, items: [] as SubtitleItem[] };
+    }
+    const from = Math.min(startIdx, endIdx);
+    const to = Math.max(startIdx, endIdx);
+    return {
+      startIndex: from,
+      endIndex: to,
+      items: segments.slice(from, to + 1),
+    };
+  }, [
+    segments,
+    selectedMaterial.startTranscriptSegmentId,
+    selectedMaterial.endTranscriptSegmentId,
+  ]);
+
+  const sortedRoles = useMemo(() => {
+    const sourceRoles =
+      detailedRoles.length > 0 ? detailedRoles : selectedMaterial.roles || [];
+    return [...sourceRoles].sort(
+      (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+    );
+  }, [detailedRoles, selectedMaterial.roles]);
+
+  const roleByIdMap = useMemo(() => {
+    const map = new Map<string, ShadowingRoleDto>();
+    sortedRoles.forEach((role) => {
+      if (role.id) map.set(role.id.toLowerCase(), role);
+    });
+    return map;
+  }, [sortedRoles]);
+
+  const mergedLineCountByRoleId = useMemo(() => {
+    const counts = new Map<string, number>();
+    roleLines.forEach((line) => {
+      if (line.shadowingRoleId) {
+        const key = line.shadowingRoleId.toLowerCase();
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+    });
+    return counts;
+  }, [roleLines]);
+
+  const lineCountBySpeakerKey = useMemo(() => {
+    const counts = new Map<string, number>();
+    materialSegmentRange.items.forEach((seg) => {
+      const idKey = seg.speaker?.id ? String(seg.speaker.id).toLowerCase() : "";
+      const nameKey = seg.speaker?.name ? seg.speaker.name.toLowerCase() : "";
+      if (idKey) counts.set(idKey, (counts.get(idKey) || 0) + 1);
+      if (nameKey && nameKey !== idKey) {
+        counts.set(nameKey, (counts.get(nameKey) || 0) + 1);
+      }
+    });
+    return counts;
+  }, [materialSegmentRange.items]);
 
   const handleQuickTime = (mins: number) => {
     setScheduledTime(getDefaultScheduledTime(mins));
@@ -154,8 +413,8 @@ export function Step3SessionCreator({
       setFieldErrors(nextErrors);
       toast.error(
         nextErrors.title ||
-          nextErrors.scheduledTime ||
-          "Vui lòng kiểm tra lại thông tin."
+        nextErrors.scheduledTime ||
+        "Vui lòng kiểm tra lại thông tin."
       );
       return;
     }
@@ -238,19 +497,8 @@ export function Step3SessionCreator({
           {/* Character chips */}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             {(selectedMaterial.roles || []).map((r) => {
-              const matchedSp =
-                (r.speakerId
-                  ? speakerMap.get(r.speakerId.toLowerCase())
-                  : undefined) ||
-                (r.speaker?.name
-                  ? speakerMap.get(r.speaker.name.toLowerCase())
-                  : undefined);
-              const roleName =
-                r.speaker?.name || matchedSp?.name || "Nhân vật";
-              const roleAvatar =
-                r.speaker?.avatarUrl || matchedSp?.avatarUrl;
-              const roleColor =
-                r.speaker?.themeColor || matchedSp?.themeColor || "#5B8267";
+              const { name: roleName, avatarUrl: roleAvatar, themeColor: roleColor } =
+                resolveSpeakerVisual(speakerMap, r.speakerId, r.speaker);
 
               return (
                 <span
@@ -281,6 +529,343 @@ export function Step3SessionCreator({
             })}
           </div>
         </div>
+      </div>
+
+      {/* Material Detail Preview: Phân đoạn đã thêm & Nhân vật */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsPreviewExpanded((prev) => !prev)}
+          className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2 flex-wrap">
+            <MessageSquareText className="w-4 h-4 text-[#5B8267] shrink-0" />
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+              Xem phân đoạn đã thêm &amp; nhân vật
+            </span>
+            {roleLines.length > 0 && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
+                {roleLines.length} line đã gộp
+              </span>
+            )}
+            {materialSegmentRange.items.length > 0 && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/12 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/20">
+                #{materialSegmentRange.startIndex + 1} (
+                {materialSegmentRange.items[0]?.timestamp}) → #
+                {materialSegmentRange.endIndex + 1} (
+                {
+                  materialSegmentRange.items[
+                    materialSegmentRange.items.length - 1
+                  ]?.timestamp
+                }
+                ) • {materialSegmentRange.items.length} câu gốc
+              </span>
+            )}
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+              {sortedRoles.length} nhân vật
+            </span>
+          </div>
+
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+            <span>{isPreviewExpanded ? "Thu gọn" : "Mở rộng"}</span>
+            {isPreviewExpanded ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </span>
+        </button>
+
+        {isPreviewExpanded && (
+          <div className="p-4 pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-4">
+            {/* 1. Danh sách nhân vật của material */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Nhân vật của phân đoạn ({sortedRoles.length})
+                </span>
+              </div>
+
+              {sortedRoles.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  Chưa có thông tin nhân vật cho phân đoạn này.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {sortedRoles.map((role, roleIdx) => {
+                    const {
+                      name: roleName,
+                      japaneseName: roleJaName,
+                      avatarUrl: roleAvatar,
+                      themeColor: roleColor,
+                      description: roleDesc,
+                    } = resolveSpeakerVisual(speakerMap, role.speakerId, role.speaker);
+                    const mergedCount =
+                      role.id
+                        ? mergedLineCountByRoleId.get(role.id.toLowerCase()) ?? 0
+                        : 0;
+                    const rawCount =
+                      (role.speakerId
+                        ? lineCountBySpeakerKey.get(role.speakerId.toLowerCase())
+                        : undefined) ??
+                      lineCountBySpeakerKey.get(roleName.toLowerCase()) ??
+                      0;
+
+                    return (
+                      <div
+                        key={role.id}
+                        className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800"
+                        style={{
+                          borderLeftColor: roleColor,
+                          borderLeftWidth: "3px",
+                        }}
+                      >
+                        {roleAvatar ? (
+                          <img
+                            src={roleAvatar}
+                            alt={roleName}
+                            className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700"
+                          />
+                        ) : (
+                          <span
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
+                            style={{ backgroundColor: roleColor }}
+                          >
+                            {roleName.charAt(0).toUpperCase()}
+                          </span>
+                        )}
+
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {roleName}
+                              </span>
+                              {roleJaName && (
+                                <span className="text-[11px] font-japanese text-slate-500 dark:text-slate-400 truncate">
+                                  ({roleJaName})
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+                              Vai #{roleIdx + 1}
+                              {roleLines.length > 0
+                                ? ` · ${mergedCount} line`
+                                : materialSegmentRange.items.length > 0
+                                  ? ` · ${rawCount} câu`
+                                  : ""}
+                            </span>
+                          </div>
+
+                          {roleDesc && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                              {roleDesc}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 2. Danh sách các line đã gộp & câu thoại gốc trong phân đoạn */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Nội dung phân đoạn đã thêm
+                </span>
+
+                <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewTab("merged")}
+                    className={cn(
+                      "px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer",
+                      previewTab === "merged"
+                        ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-[#b5dec0] shadow-2xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    )}
+                  >
+                    Các line đã gộp ({roleLines.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewTab("raw")}
+                    className={cn(
+                      "px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer",
+                      previewTab === "raw"
+                        ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-[#b5dec0] shadow-2xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    )}
+                  >
+                    Câu thoại gốc ({materialSegmentRange.items.length})
+                  </button>
+                </div>
+              </div>
+
+              {previewTab === "merged" ? (
+                isLoadingRoleLines ? (
+                  <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
+                    <span>Đang tải chi tiết các line đã gộp...</span>
+                  </div>
+                ) : roleLines.length === 0 ? (
+                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">
+                    Chưa có dữ liệu line đã gộp cho phân đoạn này.
+                  </div>
+                ) : (
+                  <div className="max-h-[240px] overflow-y-auto space-y-2 pr-1">
+                    {roleLines.map((line, idx) => {
+                      const matchedRole = line.shadowingRoleId
+                        ? roleByIdMap.get(line.shadowingRoleId.toLowerCase())
+                        : undefined;
+                      const resolved = resolveSpeakerVisual(
+                        speakerMap,
+                        matchedRole?.speakerId,
+                        matchedRole?.speaker
+                      );
+                      const startSec = parseSeconds(line.startTime);
+                      const endSec = parseSeconds(line.endTime);
+                      const durSec = Math.max(0, endSec - startSec);
+                      const isPlaying = playingLineId === line.id;
+
+                      return (
+                        <div
+                          key={line.id}
+                          className="rounded-xl p-2.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1.5"
+                          style={{
+                            borderLeftColor: resolved.themeColor,
+                            borderLeftWidth: "3px",
+                          }}
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200">
+                                Line #{line.sortOrder ?? idx + 1}
+                              </span>
+                              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                                {formatDuration(startSec)} →{" "}
+                                {formatDuration(endSec)}
+                                {durSec > 0 ? ` (${durSec.toFixed(1)}s)` : ""}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              <SpeakerChip
+                                name={resolved.name}
+                                avatarUrl={resolved.avatarUrl}
+                                themeColor={resolved.themeColor}
+                              />
+                              {line.audioUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleLineAudio(line)}
+                                  className={cn(
+                                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition-colors cursor-pointer",
+                                    isPlaying
+                                      ? "bg-[#5B8267] text-white border-[#5B8267]"
+                                      : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/50 hover:text-[#5B8267]"
+                                  )}
+                                  title={
+                                    isPlaying ? "Dừng phát" : "Nghe thử line này"
+                                  }
+                                >
+                                  {isPlaying ? (
+                                    <>
+                                      <Square className="w-2.5 h-2.5 fill-current" />
+                                      <span>Dừng</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Volume2 className="w-3 h-3" />
+                                      <span>Nghe</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <p className="text-xs font-japanese font-medium text-slate-900 dark:text-slate-100 leading-relaxed whitespace-pre-line">
+                            {line.text || "—"}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )
+              ) : materialSegmentRange.items.length === 0 ? (
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">
+                  Không tìm thấy dữ liệu câu thoại trong phạm vi phân đoạn này.
+                </div>
+              ) : (
+                <div className="max-h-[240px] overflow-y-auto space-y-2 pr-1">
+                  {materialSegmentRange.items.map((sub, idx) => {
+                    const segOrder = materialSegmentRange.startIndex + idx + 1;
+                    const isUnassigned =
+                      !sub.speaker?.name ||
+                      sub.speaker.name === "Chưa gán vai" ||
+                      sub.speaker.name.toLowerCase().startsWith("spk_");
+
+                    const resolved = resolveSpeakerVisual(
+                      speakerMap,
+                      sub.speaker?.id,
+                      sub.speaker
+                    );
+                    const displayName = isUnassigned
+                      ? "Chưa gán vai"
+                      : resolved.name;
+                    const avatarUrl = isUnassigned
+                      ? undefined
+                      : resolved.avatarUrl;
+                    const themeColor = isUnassigned
+                      ? "#94a3b8"
+                      : resolved.themeColor;
+
+                    return (
+                      <div
+                        key={sub.id}
+                        className="rounded-xl p-2.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1"
+                        style={
+                          !isUnassigned
+                            ? {
+                              borderLeftColor: themeColor,
+                              borderLeftWidth: "3px",
+                            }
+                            : undefined
+                        }
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
+                            #{segOrder} • {sub.timestamp}
+                          </span>
+
+                          <SpeakerChip
+                            name={displayName}
+                            avatarUrl={avatarUrl}
+                            themeColor={themeColor}
+                            isUnassigned={isUnassigned}
+                          />
+                        </div>
+
+                        <p className="text-xs font-japanese font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
+                          {sub.japanese}
+                        </p>
+                        {sub.vietnamese && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                            {sub.vietnamese}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Setup Form */}

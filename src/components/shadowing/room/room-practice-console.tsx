@@ -583,7 +583,11 @@ export function RoomPracticeConsole({
           {isScheduled ? (
             <>
               <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>Chờ chủ phòng bắt đầu buổi luyện tập</span>
+              <span>
+                {isHost
+                  ? "Chờ tất cả các thành viên tham gia và chọn nhân vật"
+                  : "Chờ chủ phòng bắt đầu buổi luyện tập"}
+              </span>
             </>
           ) : isCancelled ? (
             <>

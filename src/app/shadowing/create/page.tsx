@@ -464,6 +464,7 @@ export default function CreateShadowingSessionPage() {
           {selectedMaterial ? (
             <Step3SessionCreator
               selectedMaterial={selectedMaterial}
+              segments={segments}
               videoTitle={selectedVideo?.title}
               videoThumbnailUrl={videoThumbnailUrl}
               speakers={speakers}
