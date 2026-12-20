@@ -49,6 +49,7 @@ import {
   getSeriesDuplicateOrderMessage,
   getNextAvailableSeriesDisplayOrder,
   normalizeSeriesDisplayOrderInput,
+  extractSeriesThumbnailKey,
 } from "@/types/series";
 import { cn } from "@/lib/utils";
 import { showTopToast } from "@/lib/toast-helper";
@@ -253,7 +254,7 @@ export default function MySeriesPage() {
     setFormSlug(item.slug || "");
     setIsSlugManual(true);
     setFormDescription(item.description || "");
-    setFormThumbnailKey(item.thumbnailKey || "");
+    setFormThumbnailKey(extractSeriesThumbnailKey(item.thumbnailKey));
     setSelectedThumbnailFile(null);
     setThumbnailPreviewUrl(item.thumbnailKey || "");
     setFormDisplayOrder(Math.max(1, item.displayOrder ?? 1));
@@ -301,8 +302,12 @@ export default function MySeriesPage() {
     setFieldErrors({});
 
     const effectiveSlug = (formSlug.trim() || toSeriesSlug(formName)).toLowerCase();
-    const effectiveThumbnail =
-      formThumbnailKey.trim() || (selectedThumbnailFile ? "has-image-file" : "") || thumbnailPreviewUrl;
+    const existingThumbnailKey =
+      extractSeriesThumbnailKey(formThumbnailKey) ||
+      extractSeriesThumbnailKey(thumbnailPreviewUrl);
+    const effectiveThumbnail = selectedThumbnailFile
+      ? "has-image-file"
+      : existingThumbnailKey;
 
     if (!effectiveThumbnail) {
       const errMsg = "Không thể thiếu ảnh bìa chuỗi bài học.";
@@ -362,7 +367,7 @@ export default function MySeriesPage() {
     setIsSubmitting(true);
 
     try {
-      let activeThumbnailKey = formThumbnailKey.trim();
+      let activeThumbnailKey = existingThumbnailKey;
 
       // Upload file lên bộ nhớ nếu có chọn file mới
       if (selectedThumbnailFile) {
@@ -370,8 +375,8 @@ export default function MySeriesPage() {
         try {
           const uploadRes = await storageApi.uploadFile(selectedThumbnailFile);
           if (uploadRes?.key) {
-            activeThumbnailKey = uploadRes.key;
-            setFormThumbnailKey(uploadRes.key);
+            activeThumbnailKey = extractSeriesThumbnailKey(uploadRes.key);
+            setFormThumbnailKey(activeThumbnailKey);
           }
         } catch (uploadErr) {
           console.error("Lỗi khi tải ảnh bìa:", uploadErr);
@@ -384,7 +389,7 @@ export default function MySeriesPage() {
         }
       }
 
-      if (!activeThumbnailKey && !thumbnailPreviewUrl) {
+      if (!activeThumbnailKey) {
         setFormError("Không thể thiếu ảnh bìa chuỗi bài học.");
         setIsSubmitting(false);
         return;
@@ -402,6 +407,11 @@ export default function MySeriesPage() {
 
         const updated = await seriesApi.update(editingSeries.id, updatePayload);
         const resolvedUpdated = (updated as any)?.data || updated || {};
+        const resolvedThumb =
+          typeof resolvedUpdated.thumbnailKey === "string" &&
+          resolvedUpdated.thumbnailKey.startsWith("http")
+            ? resolvedUpdated.thumbnailKey
+            : thumbnailPreviewUrl || activeThumbnailKey || editingSeries.thumbnailKey;
 
         setSeriesList((prev) =>
           prev.map((s) =>
@@ -410,11 +420,11 @@ export default function MySeriesPage() {
                   ...s,
                   name: formName.trim(),
                   japaneseName: formJapaneseName.trim() || undefined,
-                  thumbnailKey: thumbnailPreviewUrl || activeThumbnailKey || s.thumbnailKey,
                   description: formDescription.trim() || undefined,
                   displayOrder: formDisplayOrder,
                   isActive: formIsActive,
                   ...resolvedUpdated,
+                  thumbnailKey: resolvedThumb,
                 }
               : s
           )
@@ -586,7 +596,7 @@ export default function MySeriesPage() {
       await seriesApi.update(series.id, {
         name: series.name,
         japaneseName: series.japaneseName,
-        thumbnailKey: series.thumbnailKey,
+        thumbnailKey: extractSeriesThumbnailKey(series.thumbnailKey) || undefined,
         description: series.description,
         displayOrder: series.displayOrder,
         isActive: newStatus,
