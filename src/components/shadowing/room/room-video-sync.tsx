@@ -25,6 +25,7 @@ import { formatDuration } from "./room-utils";
 import { cn } from "@/lib/utils";
 
 export interface RoomVideoPlayToOptions {
+  start?: number;
   muted?: boolean;
   pauseOnReach?: boolean;
 }
@@ -61,6 +62,7 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
     const segmentIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const stopAtTimeRef = useRef<number | null>(null);
     const pauseOnReachRef = useRef<boolean>(true);
+    const playbackSessionIdRef = useRef<number>(0);
     const onSegmentCompleteRef = useRef<((completed: boolean) => void) | null>(null);
     const pendingBoundedRef = useRef<{
       start?: number;
@@ -226,6 +228,7 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
     };
 
     const clearSegmentWatcher = (completed = false) => {
+      playbackSessionIdRef.current += 1;
       stopAtTimeRef.current = null;
       pauseOnReachRef.current = true;
       if (pendingBoundedRef.current) {
@@ -297,23 +300,61 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       stopAtTimeRef.current = end;
       pauseOnReachRef.current = pauseOnReach;
       onSegmentCompleteRef.current = onComplete || null;
+      const myPlaybackId = playbackSessionIdRef.current;
+      let didFallbackMuted = false;
 
       const watchPlayback = () => {
-        if (stopAtTimeRef.current !== end) return;
+        if (
+          playbackSessionIdRef.current !== myPlaybackId ||
+          stopAtTimeRef.current !== end
+        ) {
+          return;
+        }
+        if (segmentIntervalRef.current) {
+          clearInterval(segmentIntervalRef.current);
+          segmentIntervalRef.current = null;
+        }
         segmentIntervalRef.current = setInterval(() => {
-          const reached = Boolean(el && !el.seeking && el.currentTime >= end);
-          if (!el || reached || el.paused || el.ended) {
-            if (reached) {
-              if (pauseOnReach) {
-                if (!el.paused) el.pause();
-                el.currentTime = end;
-                setCurrentTime(end);
-                onTimeUpdate?.(end);
-              }
-            } else if (el && !el.paused) {
-              el.pause();
+          if (
+            playbackSessionIdRef.current !== myPlaybackId ||
+            stopAtTimeRef.current !== end
+          ) {
+            if (segmentIntervalRef.current) {
+              clearInterval(segmentIntervalRef.current);
+              segmentIntervalRef.current = null;
             }
-            clearSegmentWatcher(reached);
+            return;
+          }
+          if (!el) {
+            clearSegmentWatcher(false);
+            return;
+          }
+          if (el.seeking) {
+            return;
+          }
+          const reached = el.currentTime >= end || (el.ended && el.currentTime >= end - 0.5);
+          if (reached) {
+            if (pauseOnReach) {
+              if (!el.paused) el.pause();
+              el.currentTime = end;
+              setCurrentTime(end);
+              onTimeUpdate?.(end);
+            }
+            clearSegmentWatcher(true);
+            return;
+          }
+          if (el.paused || el.ended) {
+            if (!el.ended && !el.muted && !didFallbackMuted) {
+              didFallbackMuted = true;
+              el.muted = true;
+              setIsMuted(true);
+              el.play().catch(() => {
+                if (playbackSessionIdRef.current !== myPlaybackId) return;
+                clearSegmentWatcher(false);
+              });
+              return;
+            }
+            clearSegmentWatcher(false);
           }
         }, 30);
       };
@@ -321,12 +362,15 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       el.play()
         .then(watchPlayback)
         .catch(() => {
+          if (playbackSessionIdRef.current !== myPlaybackId) return;
           // Dự phòng khi trình duyệt chặn autoplay có âm thanh: phát tắt tiếng để thanh video vẫn chạy tới mốc dừng
+          didFallbackMuted = true;
           el.muted = true;
           setIsMuted(true);
           el.play()
             .then(watchPlayback)
             .catch(() => {
+              if (playbackSessionIdRef.current !== myPlaybackId) return;
               clearSegmentWatcher(false);
             });
         });
@@ -343,7 +387,7 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
       playTo: (targetSeconds: number, options?: RoomVideoPlayToOptions) => {
         return new Promise<boolean>((resolve) => {
           startBoundedPlayback(
-            undefined,
+            options?.start,
             targetSeconds,
             resolve,
             options?.muted ?? false,

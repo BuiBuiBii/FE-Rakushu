@@ -728,7 +728,6 @@ export function Step3SessionCreator({
                       );
                       const startSec = parseSeconds(line.startTime);
                       const endSec = parseSeconds(line.endTime);
-                      const durSec = Math.max(0, endSec - startSec);
                       const isPlaying = playingLineId === line.id;
 
                       return (
@@ -748,7 +747,6 @@ export function Step3SessionCreator({
                               <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                                 {formatDuration(startSec)} →{" "}
                                 {formatDuration(endSec)}
-                                {durSec > 0 ? ` (${durSec.toFixed(1)}s)` : ""}
                               </span>
                             </div>
 

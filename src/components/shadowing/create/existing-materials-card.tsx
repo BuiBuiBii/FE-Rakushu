@@ -24,6 +24,7 @@ interface ExistingMaterialsCardProps {
   videoId: string | null;
   speakers: SpeakerDto[];
   materials: ShadowingMaterialDto[];
+  materialIdsWithSessions?: Set<string>;
   selectedMaterialId: string | null;
   editingMaterialId?: string | null;
   onSelectMaterial: (material: ShadowingMaterialDto) => void;
@@ -36,6 +37,7 @@ export function ExistingMaterialsCard({
   videoId,
   speakers,
   materials,
+  materialIdsWithSessions,
   selectedMaterialId,
   editingMaterialId = null,
   onSelectMaterial,
@@ -155,6 +157,19 @@ export function ExistingMaterialsCard({
               const isEditing = mat.id === editingMaterialId;
               const isReady = mat.status === "Ready";
               const isDeleting = deletingId === mat.id;
+              const matAny = mat as ShadowingMaterialDto & {
+                hasSessions?: boolean;
+                sessionCount?: number;
+                sessionsCount?: number;
+                sessions?: unknown[];
+              };
+              const hasCreatedSession = Boolean(
+                (mat.id &&
+                  materialIdsWithSessions?.has(mat.id.toLowerCase())) ||
+                  matAny.hasSessions ||
+                  Number(matAny.sessionCount || matAny.sessionsCount || 0) > 0 ||
+                  (Array.isArray(matAny.sessions) && matAny.sessions.length > 0)
+              );
 
               return (
                 <div
@@ -192,7 +207,7 @@ export function ExistingMaterialsCard({
                       </div>
                     </div>
 
-                    {isReady && (
+                    {isReady && !hasCreatedSession && (
                       <div className="flex items-center gap-1 shrink-0">
                         {onEditMaterial && (
                           <button

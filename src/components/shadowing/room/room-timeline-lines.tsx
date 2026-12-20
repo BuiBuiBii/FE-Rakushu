@@ -749,10 +749,10 @@ export function RoomTimelineLines({
             assessInfo?.totalScore ?? displayScores.totalScore ?? null;
 
           const memberAudioUrl =
-            (rawState === "Completed" &&
+            ((rawState === "Completed" || rawState === "Assessed") &&
               prog?.detail &&
               !prog.detail.isSkipped &&
-              prog.detail.audioUrl) ||
+              (prog.detail.audioUrl || prog.detail.audioKey)) ||
             (!assessInfo?.attemptDetail?.isSkipped && assessInfo?.attemptDetail?.audioUrl) ||
             "";
 

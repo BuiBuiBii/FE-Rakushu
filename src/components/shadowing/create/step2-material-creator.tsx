@@ -48,7 +48,9 @@ export function Step2MaterialCreator({
 }: Step2MaterialCreatorProps) {
   const videoId = video?.id || null;
 
-  const [materialName, setMaterialName] = useState("");
+  const [materialName, setMaterialName] = useState(
+    () => editingMaterial?.name || ""
+  );
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameTouched, setNameTouched] = useState(false);
   const [startSegId, setStartSegId] = useState<string>("");
@@ -62,6 +64,8 @@ export function Step2MaterialCreator({
   );
   const pendingEditSpeakerIdsRef = useRef<string[] | null>(null);
   const wasEditingRef = useRef<boolean>(false);
+  const lastSyncedEditIdRef = useRef<string | null>(null);
+  const prevVideoIdRef = useRef<string | null>(videoId);
 
   const validateMaterialName = (rawValue: string): string | null => {
     const trimmed = rawValue.trim();
@@ -97,14 +101,28 @@ export function Step2MaterialCreator({
   };
 
   // Sync form fields when entering or exiting edit mode
+  // Sync form fields when entering or exiting edit mode
   useEffect(() => {
     if (editingMaterial) {
+      const isNewEditTarget = lastSyncedEditIdRef.current !== editingMaterial.id;
       wasEditingRef.current = true;
-      setMaterialName(editingMaterial.name || "");
-      setNameError(null);
-      setNameTouched(false);
-      setFormError(null);
-      setPickStep("start");
+
+      if (isNewEditTarget) {
+        lastSyncedEditIdRef.current = editingMaterial.id;
+        setMaterialName(editingMaterial.name || "");
+        setNameError(null);
+        setNameTouched(false);
+        setFormError(null);
+        setPickStep("start");
+
+        const roleSpeakerIds = (editingMaterial.roles || [])
+          .map((r) => r.speakerId)
+          .filter(Boolean);
+        pendingEditSpeakerIdsRef.current = roleSpeakerIds;
+        if (roleSpeakerIds.length > 0) {
+          setSelectedSpeakerIds(roleSpeakerIds);
+        }
+      }
 
       if (
         editingMaterial.startTranscriptSegmentId &&
@@ -118,16 +136,9 @@ export function Step2MaterialCreator({
       ) {
         setEndSegId(editingMaterial.endTranscriptSegmentId);
       }
-
-      const roleSpeakerIds = (editingMaterial.roles || [])
-        .map((r) => r.speakerId)
-        .filter(Boolean);
-      pendingEditSpeakerIdsRef.current = roleSpeakerIds;
-      if (roleSpeakerIds.length > 0) {
-        setSelectedSpeakerIds(roleSpeakerIds);
-      }
     } else if (wasEditingRef.current) {
       wasEditingRef.current = false;
+      lastSyncedEditIdRef.current = null;
       pendingEditSpeakerIdsRef.current = null;
       setMaterialName("");
       setNameError(null);
@@ -141,13 +152,17 @@ export function Step2MaterialCreator({
     }
   }, [editingMaterial, segments]);
 
-  // Reset form errors when switching video
+  // Reset form fields only when actually switching to a different video
   useEffect(() => {
+    if (prevVideoIdRef.current === videoId) return;
+    prevVideoIdRef.current = videoId;
+    if (editingMaterial && editingMaterial.videoId === videoId) return;
+    lastSyncedEditIdRef.current = null;
     setMaterialName("");
     setNameError(null);
     setNameTouched(false);
     setFormError(null);
-  }, [videoId]);
+  }, [videoId, editingMaterial]);
 
   // Reset & initialize segment range when switching videos or receiving segments
   useEffect(() => {

@@ -466,10 +466,10 @@ export function RoomPracticeConsole({
     if (!prevRoleItem?.line) return null;
     const prog = progressMap.get(prevRoleItem.line.id);
     const hasMemberAudio = Boolean(
-      prog?.state === "Completed" &&
+      (prog?.state === "Completed" || prog?.state === "Assessed") &&
       prog.detail &&
       !prog.detail.isSkipped &&
-      prog.detail.audioUrl
+      (prog.detail.audioUrl || prog.detail.audioKey)
     );
     if (!hasMemberAudio) return null;
     return getItemStepInfo(prevRoleItem, members, progressMap);
@@ -737,16 +737,6 @@ export function RoomPracticeConsole({
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
               Đoạn dẫn trước câu thoại của bạn
             </span>
-
-            <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={autoPlayLeadIn}
-                onChange={(e) => onAutoPlayLeadInChange(e.target.checked)}
-                className="w-3.5 h-3.5 rounded text-[#5B8267] focus:ring-[#5B8267]"
-              />
-              <span>Tự động phát khi tới lượt</span>
-            </label>
           </div>
 
           {leadInItems.length > 0 ? (
@@ -777,7 +767,7 @@ export function RoomPracticeConsole({
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <Mic className="w-3 h-3" />
-                    <span>Phát lại bản thu của {prevMemberAudioStep.who}</span>
+                    <span>Nghe bản thu của {prevMemberAudioStep.who}</span>
                   </button>
                 )}
                 {(!prevMemberAudioStep || leadInItems.length > 1) && (
