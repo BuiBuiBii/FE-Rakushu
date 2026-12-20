@@ -180,7 +180,7 @@ export function FinanceHeroChart({
     },
     netProfit: {
       label: "Lợi nhuận ròng (VND)",
-      color: "#9ad1ab",
+      color: "#2563eb",
     },
   };
 
@@ -216,7 +216,7 @@ export function FinanceHeroChart({
          <LegendSeriesButton
           hidden={hiddenHeroSeries.netProfit}
           onToggle={() => toggleHeroSeries("netProfit")}
-          swatchClassName="border-2 border-[#7da78c] dark:border-[#b5dec0] bg-[#5B8267]/45"
+          swatchClassName="border-2 border-dashed border-blue-600 dark:border-blue-400 bg-blue-500/45"
           label="Lợi nhuận ròng"
         />
          {!operatingProfitOnly && <LegendSeriesButton
@@ -324,9 +324,10 @@ export function FinanceHeroChart({
                   type="monotone"
                   dataKey="netProfit"
                   name="Lợi nhuận ròng"
-                  stroke="#9ad1ab"
+                  stroke="#2563eb"
                   strokeWidth={2}
-                  dot={{ r: 2.5, fill: "#9ad1ab" }}
+                  strokeDasharray="6 4"
+                  dot={{ r: 3, fill: "#2563eb", stroke: "#1d4ed8", strokeWidth: 1.5 }}
                 />
               )}
             </ComposedChart>
