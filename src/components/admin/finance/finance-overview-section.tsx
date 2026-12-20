@@ -39,7 +39,7 @@ import {
 } from "./finance-constants";
 import { cn } from "@/lib/utils";
 
-type HeroSeriesKey = "revenue" | "expenses" | "profitMargin";
+type HeroSeriesKey = "revenue" | "expenses" | "netProfit";
 type ArchitectureSeriesKey =
   | "profitMargin"
   | "awsExpenses"
@@ -157,7 +157,7 @@ export function FinanceHeroChart({
   >({
     revenue: false,
     expenses: false,
-    profitMargin: false,
+    netProfit: false,
   });
 
   const toggleHeroSeries = (key: HeroSeriesKey) => {
@@ -178,8 +178,8 @@ export function FinanceHeroChart({
       label: "Tổng chi phí (VND)",
       color: "#f59e0b",
     },
-    profitMargin: {
-      label: "Biên lợi nhuận (%)",
+    netProfit: {
+      label: "Lợi nhuận ròng (VND)",
       color: "#9ad1ab",
     },
   };
@@ -214,10 +214,10 @@ export function FinanceHeroChart({
           label="Tổng chi phí"
         />
          <LegendSeriesButton
-          hidden={hiddenHeroSeries.profitMargin}
-          onToggle={() => toggleHeroSeries("profitMargin")}
-          swatchClassName="border-2 border-dashed border-[#7da78c] dark:border-[#b5dec0] bg-[#5B8267]/10"
-          label="Biên LN (%)"
+          hidden={hiddenHeroSeries.netProfit}
+          onToggle={() => toggleHeroSeries("netProfit")}
+          swatchClassName="border-2 border-[#7da78c] dark:border-[#b5dec0] bg-[#5B8267]/45"
+          label="Lợi nhuận ròng"
         />
          {!operatingProfitOnly && <LegendSeriesButton
           hidden={hiddenHeroSeries.revenue}
@@ -281,26 +281,13 @@ export function FinanceHeroChart({
                 width={56}
                 tickFormatter={(v) => formatVndShort(Number(v)).replace(" ₫", "")}
               />
-              <YAxis
-                yAxisId="pct"
-                orientation="right"
-                tickLine={false}
-                axisLine={false}
-                fontSize={11}
-                width={44}
-                tickFormatter={(v) => `${v}%`}
-              />
               <ChartTooltip
                 content={
                   <ChartTooltipContent
                     labelFormatter={(label) =>
                       `Tháng ${String(label).replace(/^Th/, "")}`
                     }
-                    valueFormatter={(value, item) =>
-                      item.dataKey === "profitMargin"
-                        ? `${Number(value).toFixed(1)}%`
-                        : formatVnd(Number(value))
-                    }
+                    valueFormatter={(value) => formatVnd(Number(value))}
                   />
                 }
               />
@@ -331,15 +318,14 @@ export function FinanceHeroChart({
                 />
               )}
 
-              {!hiddenHeroSeries.profitMargin && (
+              {!hiddenHeroSeries.netProfit && (
                 <Line
-                  yAxisId="pct"
+                  yAxisId="vnd"
                   type="monotone"
-                  dataKey="profitMargin"
-                  name="Biên LN (%)"
+                  dataKey="netProfit"
+                  name="Lợi nhuận ròng"
                   stroke="#9ad1ab"
                   strokeWidth={2}
-                  strokeDasharray="4 4"
                   dot={{ r: 2.5, fill: "#9ad1ab" }}
                 />
               )}
