@@ -2666,6 +2666,14 @@ export default function ShadowingRoomPage() {
                   onPlayAudioUrl={handlePlayAudioUrl}
                   filterMode={timelineFilterMode}
                   onFilterModeChange={setTimelineFilterMode}
+                  isHost={isHost}
+                  sessionStatus={session.status}
+                  roleLines={roleLines}
+                  allAttempts={allAttempts}
+                  isLineVideoReached={Boolean(currentLine && reachedLineId === currentLine.id)}
+                  turnStartedAtMs={turnStartedAtMs}
+                  onHostForceSkipLine={handleHostForceSkipLine}
+                  onHostCancelMemberAttempt={handleHostCancelMemberAttempt}
                 />
               ) : (
                 <RoomTranscriptSync
