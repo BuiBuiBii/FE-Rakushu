@@ -3,6 +3,7 @@ import {
   SeriesResponse,
   CreateSeriesRequest,
   UpdateSeriesRequest,
+  extractSeriesThumbnailKey,
 } from "@/types/series";
 
 export const seriesApi = {
@@ -88,9 +89,17 @@ export const seriesApi = {
     if (!id || !id.trim()) {
       throw new Error("ID chuỗi bài học không được để trống.");
     }
+    const normalizedKey =
+      data.thumbnailKey !== undefined
+        ? extractSeriesThumbnailKey(data.thumbnailKey) || undefined
+        : undefined;
+    const sanitizedData: UpdateSeriesRequest = {
+      ...data,
+      thumbnailKey: normalizedKey,
+    };
     const response = await axiosClient.put<SeriesResponse>(
       `/api/series/${encodeURIComponent(id.trim())}`,
-      data
+      sanitizedData
     );
     return response.data;
   },

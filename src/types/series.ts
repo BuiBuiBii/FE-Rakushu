@@ -213,6 +213,33 @@ export function getSeriesDuplicateOrderMessage(
 }
 
 /**
+ * Trích xuất object key ảnh bìa (ví dụ: "images/abc.jpg") từ presigned URL S3 hoặc URL đầy đủ.
+ * Không trả về query string X-Amz-*, tên miền hay URL tạm cục bộ (blob:/data:).
+ */
+export function extractSeriesThumbnailKey(raw?: string | null): string {
+  if (!raw || typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith("blob:") || trimmed.startsWith("data:")) {
+    return "";
+  }
+
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    try {
+      const u = new URL(trimmed);
+      let cleanPath = decodeURIComponent(u.pathname).replace(/^\/+/, "");
+      if ((u.hostname === "s3.amazonaws.com" || u.hostname.startsWith("s3.")) && cleanPath.includes("/")) {
+        cleanPath = cleanPath.replace(/^[^/]+\//, "");
+      }
+      return cleanPath;
+    } catch {
+      return "";
+    }
+  }
+
+  return trimmed.split("?")[0].replace(/^\/+/, "");
+}
+
+/**
  * Chuẩn hóa giá trị nhập thứ tự hiển thị series, luôn tối thiểu là 1
  */
 export function normalizeSeriesDisplayOrderInput(rawValue: string): number {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ListOrdered,
   Play,
@@ -12,23 +13,35 @@ import {
   Sparkles,
   AlertCircle,
   Flag,
+  Ban,
+  SkipForward,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { LearnerReportModal } from "@/components/watch/learner-report-modal";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { ShadowingRoleLineDto } from "@/types/shadowing";
 import {
   ShadowingSessionMemberDto,
   SessionRoleDto,
   SessionProgressLineDto,
 } from "@/types/shadowing-session";
-import { AttemptDetailDto, AssessmentDetailDto } from "@/types/shadowing-attempt";
 import {
+  AttemptDetailDto,
+  AssessmentDetailDto,
+  AttemptSummaryDto,
+} from "@/types/shadowing-attempt";
+import {
+  MemberSkipTrackingInfo,
   TimelineItem,
+  computeMemberSkipTracking,
+  computeTurnTimeoutInfo,
   formatDuration,
   getRoleColor,
   isSameId,
   normalizeState,
   STATE_DISPLAY,
 } from "./room-utils";
+import { HostCancelAttemptModal } from "./host-cancel-attempt-modal";
 import {
   MemberAssessmentEntry,
   LineAssessmentDetailPanel,
@@ -66,6 +79,17 @@ interface RoomTimelineLinesProps {
   onStopPlayback?: () => void;
   filterMode?: string;
   onFilterModeChange?: (mode: string) => void;
+  isHost?: boolean;
+  sessionStatus?: string;
+  roleLines?: ShadowingRoleLineDto[];
+  allAttempts?: AttemptSummaryDto[];
+  isLineVideoReached?: boolean;
+  turnStartedAtMs?: number | null;
+  onHostForceSkipLine?: (
+    line: ShadowingRoleLineDto,
+    owner?: ShadowingSessionMemberDto | null
+  ) => Promise<void>;
+  onHostCancelMemberAttempt?: (member: ShadowingSessionMemberDto) => Promise<void>;
 }
 
 export function RoomTimelineLines({
@@ -89,6 +113,14 @@ export function RoomTimelineLines({
   onStopPlayback,
   filterMode: controlledFilterMode,
   onFilterModeChange,
+  isHost = false,
+  sessionStatus,
+  roleLines = [],
+  allAttempts = [],
+  isLineVideoReached = false,
+  turnStartedAtMs = null,
+  onHostForceSkipLine,
+  onHostCancelMemberAttempt,
 }: RoomTimelineLinesProps) {
   const currentLineRef = useRef<HTMLDivElement | null>(null);
   const prevCompletedRef = useRef<boolean>(false);
@@ -103,6 +135,92 @@ export function RoomTimelineLines({
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
   const [isReevalModalOpen, setIsReevalModalOpen] = useState(false);
   const [reevalRequestedAttemptIds, setReevalRequestedAttemptIds] = useState<Record<string, boolean>>({});
+  const [trackingNowMs, setTrackingNowMs] = useState<number>(() => Date.now());
+  const [hostForceSkipTarget, setHostForceSkipTarget] = useState<{
+    line: ShadowingRoleLineDto;
+    owner: ShadowingSessionMemberDto;
+    totalAllowedMs: number;
+  } | null>(null);
+  const [isHostSkipping, setIsHostSkipping] = useState(false);
+  const [cancelTargetMember, setCancelTargetMember] = useState<{
+    member: ShadowingSessionMemberDto;
+    skipStats: MemberSkipTrackingInfo;
+  } | null>(null);
+  const [isCancellingMemberAttempt, setIsCancellingMemberAttempt] = useState(false);
+
+  const isMemberMine = (m?: ShadowingSessionMemberDto | null) =>
+    Boolean(
+      m &&
+      ((myMember?.id && isSameId(m.id, myMember.id)) ||
+        isSameId(m.user?.id, currentUserId))
+    );
+
+  const activeLine = useMemo(() => {
+    if (!currentLineId) return null;
+    return (
+      roleLines.find((l) => isSameId(l.id, currentLineId)) ||
+      timelineItems.find((it) => it.kind === "role" && it.line && isSameId(it.line.id, currentLineId))?.line ||
+      null
+    );
+  }, [currentLineId, roleLines, timelineItems]);
+
+  const activeOwnerMember = useMemo(() => {
+    if (!activeLine) return null;
+    const prog = progressMap.get(activeLine.id);
+    return (
+      members.find((m) =>
+        isSameId(m.shadowingRoleId || m.role?.id, activeLine.shadowingRoleId)
+      ) ||
+      members.find(
+        (m) =>
+          prog?.memberId &&
+          (isSameId(m.id, prog.memberId) || isSameId(m.user?.id, prog.memberId))
+      ) ||
+      null
+    );
+  }, [activeLine, members, progressMap]);
+
+  const shouldTrackActiveMemberTurn = Boolean(
+    isHost &&
+      sessionStatus === "InProgress" &&
+      activeLine &&
+      activeOwnerMember &&
+      !isMemberMine(activeOwnerMember) &&
+      isLineVideoReached &&
+      Boolean(turnStartedAtMs)
+  );
+
+  useEffect(() => {
+    if (!shouldTrackActiveMemberTurn) return;
+    setTrackingNowMs(Date.now());
+    const id = setInterval(() => {
+      setTrackingNowMs(Date.now());
+    }, 250);
+    return () => clearInterval(id);
+  }, [shouldTrackActiveMemberTurn, currentLineId, turnStartedAtMs]);
+
+  const activeTurnTimeoutInfo = useMemo(
+    () =>
+      computeTurnTimeoutInfo({
+        currentLine: activeLine,
+        roleLines,
+        progressMap,
+      }),
+    [activeLine, roleLines, progressMap]
+  );
+
+  const activeTurnElapsedMs =
+    shouldTrackActiveMemberTurn && turnStartedAtMs
+      ? Math.max(0, trackingNowMs - turnStartedAtMs)
+      : 0;
+  const isActiveTurnTimedOut =
+    shouldTrackActiveMemberTurn &&
+    activeTurnTimeoutInfo.totalAllowedMs > 0 &&
+    activeTurnElapsedMs >= activeTurnTimeoutInfo.totalAllowedMs;
+  const activeTurnRemainingMs = Math.max(
+    0,
+    activeTurnTimeoutInfo.totalAllowedMs - activeTurnElapsedMs
+  );
 
   useEffect(() => {
     setSelectedLineId(null);
@@ -116,13 +234,6 @@ export function RoomTimelineLines({
       });
     }
   }, [currentLineId]);
-
-  const isMemberMine = (m?: ShadowingSessionMemberDto | null) =>
-    Boolean(
-      m &&
-      ((myMember?.id && isSameId(m.id, myMember.id)) ||
-        isSameId(m.user?.id, currentUserId))
-    );
 
   // Annotate role items with their 1-based script index and owner member
   const roleEntries = useMemo(() => {
@@ -749,10 +860,10 @@ export function RoomTimelineLines({
             assessInfo?.totalScore ?? displayScores.totalScore ?? null;
 
           const memberAudioUrl =
-            (rawState === "Completed" &&
+            ((rawState === "Completed" || rawState === "Assessed") &&
               prog?.detail &&
               !prog.detail.isSkipped &&
-              prog.detail.audioUrl) ||
+              (prog.detail.audioUrl || prog.detail.audioKey)) ||
             (!assessInfo?.attemptDetail?.isSkipped && assessInfo?.attemptDetail?.audioUrl) ||
             "";
 
@@ -760,12 +871,40 @@ export function RoomTimelineLines({
             ? STATE_DISPLAY.Current
             : STATE_DISPLAY[rawState] || STATE_DISPLAY.Pending;
 
+          const showHostMemberActions = Boolean(
+            isHost &&
+              sessionStatus === "InProgress" &&
+              isCurrent &&
+              ownerMember &&
+              !isMemberMine(ownerMember)
+          );
+          const ownerSkipStats =
+            showHostMemberActions && ownerMember
+              ? computeMemberSkipTracking({
+                  member: ownerMember,
+                  roleLines,
+                  progressMap,
+                  attempts: allAttempts,
+                  isHost,
+                  isCurrentUser: false,
+                  sessionStatus,
+                })
+              : null;
+          const canHostCancelMember = Boolean(
+            ownerSkipStats?.canHostCancelAttempt &&
+              onHostCancelMemberAttempt &&
+              !isCancellingMemberAttempt
+          );
+          const canHostForceSkip = Boolean(
+            isActiveTurnTimedOut && onHostForceSkipLine && !isHostSkipping
+          );
+
           return (
             <div
               key={line.id}
               ref={isCurrent ? currentLineRef : null}
               onClick={() => onSeekTo(item.start)}
-              className={`rounded-xl border p-3 transition-all cursor-pointer flex items-start gap-3 border-l-4 ${isCurrent
+              className={`rounded-xl border p-3 transition-all cursor-pointer flex items-stretch gap-3 border-l-4 ${isCurrent
                 ? "bg-[#5B8267]/10 border-[#5B8267] ring-1 ring-[#5B8267]/30"
                 : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                 }`}
@@ -851,50 +990,117 @@ export function RoomTimelineLines({
                 </div>
               </div>
 
-              {/* Right Column: State Tag + Merged Line Assessment Score */}
-              <div className="flex flex-col items-end gap-1.5 flex-none">
-                <span
-                  className={`text-[11px] px-2.5 py-0.5 rounded-full border ${stateInfo.badgeClass}`}
-                >
-                  {stateInfo.label}
-                </span>
+              {/* Right Column: State Tag + Score Badge (top) + Host Actions (bottom-right) */}
+              <div className="flex flex-col items-end justify-between gap-2 flex-none">
+                <div className="flex flex-col items-end gap-1.5">
+                  <span
+                    className={`text-[11px] px-2.5 py-0.5 rounded-full border ${stateInfo.badgeClass}`}
+                  >
+                    {stateInfo.label}
+                  </span>
 
-                {isAllDialogueCompleted && (
-                  assessInfo?.memberEntry?.loading && !isNum(lineTotalScore) ? (
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                      Đang tải điểm...
-                    </span>
-                  ) : isNum(lineTotalScore) ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedLineId(line.id);
-                      }}
-                      className="flex flex-col items-end gap-0.5 cursor-pointer group"
-                      title="Xem chi tiết đánh giá câu này"
-                    >
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                        {assessInfo?.isCuratorPrimary && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#5B8267] text-white">
-                            Curator
+                  {isAllDialogueCompleted && (
+                    assessInfo?.memberEntry?.loading && !isNum(lineTotalScore) ? (
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                        Đang tải điểm...
+                      </span>
+                    ) : isNum(lineTotalScore) ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedLineId(line.id);
+                        }}
+                        className="flex flex-col items-end gap-0.5 cursor-pointer group"
+                        title="Xem chi tiết đánh giá câu này"
+                      >
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                          {assessInfo?.isCuratorPrimary && (
+                            <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#5B8267] text-white">
+                              Curator
+                            </span>
+                          )}
+                          <span
+                            style={getScoreBadgeStyle(lineTotalScore)}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:ring-2 group-hover:ring-[#5B8267]/30 transition-all"
+                          >
+                            <span>{lineTotalScore}</span>
+                            <span className="text-[10px] font-medium opacity-75">/ 100</span>
+                          </span>
+                        </div>
+                        {assessInfo?.isCuratorPrimary && isNum(assessInfo.beforeAiScore) && (
+                          <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                            Trước chấm: {assessInfo.beforeAiScore}/100
                           </span>
                         )}
-                        <span
-                          style={getScoreBadgeStyle(lineTotalScore)}
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:ring-2 group-hover:ring-[#5B8267]/30 transition-all"
-                        >
-                          <span>{lineTotalScore}</span>
-                          <span className="text-[10px] font-medium opacity-75">/ 100</span>
-                        </span>
-                      </div>
-                      {assessInfo?.isCuratorPrimary && isNum(assessInfo.beforeAiScore) && (
-                        <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300">
-                          Trước chấm: {assessInfo.beforeAiScore}/100
-                        </span>
-                      )}
+                      </button>
+                    ) : null
+                  )}
+                </div>
+
+                {showHostMemberActions && ownerMember && (
+                  <div className="flex items-center justify-end gap-1.5 flex-wrap pt-1">
+                    <button
+                      type="button"
+                      disabled={!canHostCancelMember}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!ownerSkipStats || !canHostCancelMember) return;
+                        setCancelTargetMember({
+                          member: ownerMember,
+                          skipStats: ownerSkipStats,
+                        });
+                      }}
+                      title={
+                        canHostCancelMember
+                          ? "Thành viên đã bỏ qua từ 50% số câu trở lên. Bấm để huỷ lượt luyện tập của thành viên này."
+                          : `Chỉ khả dụng khi thành viên bỏ qua từ 50% số câu trở lên (${ownerSkipStats?.skippedLines ?? 0}/${ownerSkipStats?.totalLines ?? 0} câu)`
+                      }
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap ${
+                        canHostCancelMember
+                          ? "bg-rose-600 hover:bg-rose-700 text-white shadow-2xs cursor-pointer"
+                          : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-300/60 dark:border-slate-700 cursor-not-allowed"
+                      }`}
+                    >
+                      <Ban className="w-3 h-3 shrink-0" />
+                      <span>Huỷ lượt thành viên</span>
                     </button>
-                  ) : null
+
+                    <button
+                      type="button"
+                      disabled={!canHostForceSkip}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!canHostForceSkip) return;
+                        setHostForceSkipTarget({
+                          line,
+                          owner: ownerMember,
+                          totalAllowedMs: activeTurnTimeoutInfo.totalAllowedMs,
+                        });
+                      }}
+                      title={
+                        isActiveTurnTimedOut
+                          ? "Thành viên đã quá thời hạn hoàn thành câu thoại. Bấm để đánh dấu Bỏ qua (isSkipped)."
+                          : "Chỉ được phép bỏ qua câu thoại của thành viên sau khi hết thời hạn tối đa"
+                      }
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap ${
+                        canHostForceSkip
+                          ? "bg-rose-600 hover:bg-rose-700 text-white shadow-2xs cursor-pointer"
+                          : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-300/60 dark:border-slate-700 cursor-not-allowed"
+                      }`}
+                    >
+                      <SkipForward className="w-3 h-3 shrink-0" />
+                      <span>
+                        {isHostSkipping
+                          ? "Đang bỏ qua..."
+                          : isActiveTurnTimedOut
+                            ? "Bỏ qua câu này (Quá hạn)"
+                            : shouldTrackActiveMemberTurn && activeTurnTimeoutInfo.totalAllowedMs > 0
+                              ? `Bỏ qua sau ${Math.ceil(activeTurnRemainingMs / 1000)}s`
+                              : "Bỏ qua câu này"}
+                      </span>
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -929,11 +1135,106 @@ export function RoomTimelineLines({
       />
     ) : null;
 
+  const hostActionModals = (
+    <>
+      {hostForceSkipTarget &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={() => {
+              if (!isHostSkipping) setHostForceSkipTarget(null);
+            }}
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px] animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 text-center space-y-5 animate-in zoom-in-95 duration-150"
+            >
+              <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-500 dark:text-rose-400 mx-auto flex items-center justify-center">
+                <SkipForward className="w-5 h-5" />
+              </div>
+
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Bỏ qua lượt của thành viên?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {hostForceSkipTarget.owner?.user?.fullName || "Thành viên"} đã vượt quá tổng thời hạn{" "}
+                  {(hostForceSkipTarget.totalAllowedMs / 1000).toFixed(1)}s cho câu thoại này. Xác nhận đánh dấu Bỏ qua (isSkipped) để chuyển sang lượt tiếp theo?
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  disabled={isHostSkipping}
+                  onClick={() => setHostForceSkipTarget(null)}
+                  className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  Chờ thêm
+                </button>
+                <button
+                  type="button"
+                  disabled={isHostSkipping}
+                  onClick={async () => {
+                    if (!onHostForceSkipLine) return;
+                    try {
+                      setIsHostSkipping(true);
+                      await onHostForceSkipLine(
+                        hostForceSkipTarget.line,
+                        hostForceSkipTarget.owner
+                      );
+                      setHostForceSkipTarget(null);
+                    } catch (err: unknown) {
+                      toast.error(
+                        getApiErrorMessage(
+                          err,
+                          "Không thể bỏ qua câu thoại của thành viên lúc này."
+                        )
+                      );
+                    } finally {
+                      setIsHostSkipping(false);
+                    }
+                  }}
+                  className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
+                >
+                  {isHostSkipping ? "Đang xử lý..." : "Xác nhận bỏ qua"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      <HostCancelAttemptModal
+        member={cancelTargetMember?.member || null}
+        skipStats={cancelTargetMember?.skipStats || null}
+        isLoading={isCancellingMemberAttempt}
+        onClose={() => {
+          if (!isCancellingMemberAttempt) setCancelTargetMember(null);
+        }}
+        onConfirm={async () => {
+          if (!cancelTargetMember || !onHostCancelMemberAttempt) return;
+          try {
+            setIsCancellingMemberAttempt(true);
+            await onHostCancelMemberAttempt(cancelTargetMember.member);
+            setCancelTargetMember(null);
+          } finally {
+            setIsCancellingMemberAttempt(false);
+          }
+        }}
+      />
+    </>
+  );
+
   if (embedded) {
     return (
       <>
         {content}
         {reevalModal}
+        {hostActionModals}
       </>
     );
   }
@@ -954,6 +1255,7 @@ export function RoomTimelineLines({
 
       {content}
       {reevalModal}
+      {hostActionModals}
     </div>
   );
 }

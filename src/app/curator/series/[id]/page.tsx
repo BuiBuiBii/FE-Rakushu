@@ -41,6 +41,7 @@ import {
   SeriesFormErrors,
   validateUpdateSeries,
   normalizeSeriesDisplayOrderInput,
+  extractSeriesThumbnailKey,
 } from "@/types/series";
 import { LearnerVideoItem } from "@/types/video-api";
 import { cn } from "@/lib/utils";
@@ -244,7 +245,7 @@ export default function CuratorSeriesDetailPage() {
     setFormName(series.name || "");
     setFormJapaneseName(series.japaneseName || "");
     setFormDescription(series.description || "");
-    setFormThumbnailKey(series.thumbnailKey || "");
+    setFormThumbnailKey(extractSeriesThumbnailKey(series.thumbnailKey));
     setSelectedThumbnailFile(null);
     setThumbnailPreviewUrl(series.thumbnailKey || "");
     setFormDisplayOrder(Math.max(1, series.displayOrder ?? 1));
@@ -278,10 +279,16 @@ export default function CuratorSeriesDetailPage() {
     setFieldErrors({});
     setFormError(null);
 
+    const existingThumbnailKey =
+      extractSeriesThumbnailKey(formThumbnailKey) ||
+      extractSeriesThumbnailKey(thumbnailPreviewUrl);
+
     const validation = validateUpdateSeries({
       name: formName.trim(),
       japaneseName: formJapaneseName.trim() || undefined,
-      thumbnailKey: formThumbnailKey.trim() || undefined,
+      thumbnailKey: selectedThumbnailFile
+        ? "has-image-file"
+        : existingThumbnailKey || undefined,
       description: formDescription.trim() || undefined,
       displayOrder: formDisplayOrder,
       isActive: formIsActive,
@@ -297,13 +304,14 @@ export default function CuratorSeriesDetailPage() {
     setIsUpdatingSeries(true);
 
     try {
-      let activeThumbnailKey = formThumbnailKey.trim();
+      let activeThumbnailKey = existingThumbnailKey;
 
       if (selectedThumbnailFile) {
         try {
           const uploadRes = await storageApi.uploadFile(selectedThumbnailFile);
           if (uploadRes?.key) {
-            activeThumbnailKey = uploadRes.key;
+            activeThumbnailKey = extractSeriesThumbnailKey(uploadRes.key);
+            setFormThumbnailKey(activeThumbnailKey);
           }
         } catch {
           setFormError("Không thể tải ảnh bìa lên S3.");
@@ -323,6 +331,11 @@ export default function CuratorSeriesDetailPage() {
 
       const updated = await seriesApi.update(series.id, updatePayload);
       const resolved = (updated as any)?.data || updated || {};
+      const resolvedThumb =
+        typeof resolved.thumbnailKey === "string" &&
+        resolved.thumbnailKey.startsWith("http")
+          ? resolved.thumbnailKey
+          : thumbnailPreviewUrl || activeThumbnailKey || series.thumbnailKey;
 
       setSeries((prev) =>
         prev
@@ -330,17 +343,24 @@ export default function CuratorSeriesDetailPage() {
               ...prev,
               name: formName.trim(),
               japaneseName: formJapaneseName.trim() || undefined,
-              thumbnailKey: thumbnailPreviewUrl || activeThumbnailKey || prev.thumbnailKey,
               description: formDescription.trim() || undefined,
               displayOrder: formDisplayOrder,
               isActive: formIsActive,
               ...resolved,
+              thumbnailKey: resolvedThumb,
             }
           : null
       );
 
       setIsEditModalOpen(false);
+      setSelectedThumbnailFile(null);
       showToast("Cập nhật thông tin chuỗi bài học thành công!");
+
+      try {
+        await loadData(true);
+      } catch (syncErr) {
+        console.warn("Lỗi đồng bộ chi tiết series:", syncErr);
+      }
     } catch (err: any) {
       console.error("Lỗi khi lưu series:", err);
       setFormError(

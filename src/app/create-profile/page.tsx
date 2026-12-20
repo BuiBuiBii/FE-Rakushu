@@ -30,7 +30,6 @@ import {
   getCategoryColor,
   isCategorySelected,
 } from "@/components/profile/create-profile-interests-section";
-import { AVATAR_OPTIONS } from "@/services/profile-data";
 import {
   JLPTLevel,
   UserProfile,
@@ -559,7 +558,7 @@ function CreateProfileContent() {
               </div>
             </div>
 
-            {/* Cung cấp nút Tải ảnh từ máy và nút chọn ảnh mẫu */}
+            {/* Cung cấp nút Tải ảnh từ máy */}
             <div className="flex flex-col items-center gap-1.5 w-full">
               <button
                 type="button"
@@ -570,30 +569,6 @@ function CreateProfileContent() {
                 <Upload className="w-3 h-3" />
                 <span>Tải ảnh lên</span>
               </button>
-
-              {/* Danh sách avatar mẫu */}
-              <div className="flex items-center gap-1.5 mt-0.5" title="Hoặc chọn nhanh ảnh đại diện mẫu">
-                {AVATAR_OPTIONS.map((opt, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => {
-                      setAvatarUrl(opt);
-                      setAvatarKey(opt);
-                      setSelectedAvatarFile(null);
-                    }}
-                    className={cn(
-                      "w-6 h-6 rounded-full overflow-hidden border transition-all cursor-pointer",
-                      avatarUrl === opt
-                        ? "ring-2 ring-[#5B8267] border-white scale-110 shadow-xs"
-                        : "opacity-60 hover:opacity-100 border-slate-300 dark:border-slate-600"
-                    )}
-                    title={`Chọn avatar mẫu ${idx + 1}`}
-                  >
-                    <img src={opt} alt="" className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
 

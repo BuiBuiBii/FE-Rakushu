@@ -2,15 +2,10 @@
 
 import React, { useState } from "react";
 import {
-  TrendingUp,
   Sparkles,
   CheckCircle2,
-  Clock,
-  BookOpen,
   Users,
   Check,
-  Mic2,
-  Target,
 } from "lucide-react";
 import { JLPTLevel } from "@/types/profile";
 import { LEVEL_COLORS } from "./target-level-bar-chart";
@@ -194,7 +189,7 @@ export function SetupProfileLevelSelector({
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Bấm trực tiếp vào cột trình độ trên biểu đồ để chọn cấp độ khởi điểm. Thông số tối thiểu và chi tiết sẽ hiển thị ngay ở thẻ bên cạnh.
+            Bấm trực tiếp vào cột trình độ trên biểu đồ để chọn cấp độ khởi điểm. Thông tin chi tiết sẽ hiển thị ngay ở thẻ bên cạnh.
           </p>
         </div>
 
@@ -409,57 +404,6 @@ export function SetupProfileLevelSelector({
               <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-medium bg-white/70 dark:bg-[#151f28]/70 p-3 rounded-2xl border border-white/60 dark:border-slate-800">
                 "{currentDetail.summary}"
               </p>
-
-              {/* Thông số tối thiểu cần đạt */}
-              <div className="space-y-2 pt-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Target className="w-3.5 h-3.5 text-[#5B8267]" />
-                    Thông số tối thiểu cần đạt
-                  </span>
-                  <span className="text-[10px] text-slate-500 font-semibold">
-                    Chuẩn {currentDetail.cefrEquivalent}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 sm:gap-2.5 text-xs">
-                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-[#151f28]/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
-                    <div className="flex items-center gap-1.5 text-slate-500">
-                      <Clock className="w-3.5 h-3.5 text-[#2E90D9] shrink-0" />
-                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        Tổng thời gian
-                      </span>
-                    </div>
-                    <strong className="text-slate-900 dark:text-white font-black text-xs sm:text-sm pl-0.5">
-                      {currentDetail.benchmarks.minHours}h
-                    </strong>
-                  </div>
-
-                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-[#151f28]/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
-                    <div className="flex items-center gap-1.5 text-slate-500">
-                      <BookOpen className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
-                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        Từ vựng
-                      </span>
-                    </div>
-                    <strong className="text-slate-900 dark:text-white font-black text-xs sm:text-sm pl-0.5">
-                      {currentDetail.benchmarks.minVocab.toLocaleString()} từ
-                    </strong>
-                  </div>
-
-                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-[#151f28]/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
-                    <div className="flex items-center gap-1.5 text-slate-500">
-                      <Mic2 className="w-3.5 h-3.5 text-[#F4A261] shrink-0" />
-                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        Shadowing
-                      </span>
-                    </div>
-                    <strong className="text-slate-900 dark:text-white font-black text-xs sm:text-sm pl-0.5">
-                      {currentDetail.benchmarks.minShadowing} lần
-                    </strong>
-                  </div>
-                </div>
-              </div>
 
               {/* Đối tượng phù hợp */}
               <div className="p-2.5 rounded-xl bg-white/80 dark:bg-[#151f28]/80 border border-slate-200/60 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 flex items-start gap-2">
