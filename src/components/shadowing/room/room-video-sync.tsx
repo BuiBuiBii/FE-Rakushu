@@ -456,7 +456,10 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
                 }}
                 onLoadedMetadata={handleLoadedMetadata}
                 onTimeUpdate={handleTimeUpdate}
-                className="w-full h-full object-contain bg-black cursor-pointer select-none"
+                className={cn(
+                  "w-full h-full bg-black cursor-pointer select-none",
+                  isFullscreen ? "object-contain" : "object-cover"
+                )}
               />
 
               {/* Glassmorphic Center Play Button (when paused) */}
