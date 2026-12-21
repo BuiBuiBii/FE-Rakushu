@@ -111,6 +111,7 @@ export function QuizMediaViewer({
   const [isBufferingVideo, setIsBufferingVideo] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const [currentVideoTime, setCurrentVideoTime] = useState<number>(parsedStart);
+  const [isPortraitVideo, setIsPortraitVideo] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoResetTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -139,6 +140,7 @@ export function QuizMediaViewer({
     setIsBufferingVideo(false);
     setVideoProgress(0);
     setCurrentVideoTime(parsedStart);
+    setIsPortraitVideo(false);
 
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -819,12 +821,11 @@ export function QuizMediaViewer({
         <div
           className={cn(
             "relative w-full aspect-video bg-slate-950 group/vid flex items-center justify-center overflow-hidden",
-            seamless
-              ? "max-h-[250px] sm:max-h-[270px]"
-              : cn(
-                  "max-w-xl rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-md",
-                  compact ? "max-h-[180px]" : "max-h-[260px]"
-                )
+            !seamless &&
+              cn(
+                "rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-md",
+                compact ? "max-w-[420px]" : "max-w-[480px]"
+              )
           )}
         >
           {effectiveVideoUrl ? (
@@ -835,9 +836,15 @@ export function QuizMediaViewer({
               preload="metadata"
               playsInline
               onLoadedMetadata={() => {
-                if (videoRef.current && parsedStart != null) {
-                  videoRef.current.currentTime = parsedStart;
-                  setCurrentVideoTime(parsedStart);
+                if (videoRef.current) {
+                  const { videoWidth, videoHeight } = videoRef.current;
+                  setIsPortraitVideo(
+                    videoWidth > 0 && videoHeight > 0 && videoHeight > videoWidth
+                  );
+                  if (parsedStart != null) {
+                    videoRef.current.currentTime = parsedStart;
+                    setCurrentVideoTime(parsedStart);
+                  }
                 }
               }}
               onCanPlay={() => {
@@ -858,7 +865,10 @@ export function QuizMediaViewer({
               onPause={() => setIsPlayingVideo(false)}
               onTimeUpdate={handleVideoTimeUpdate}
               onEnded={handleVideoEnded}
-              className="w-full h-full object-contain bg-black"
+              className={cn(
+                "w-full h-full bg-slate-950",
+                isPortraitVideo ? "object-contain" : "object-cover"
+              )}
             />
           ) : effectiveThumb ? (
             <img

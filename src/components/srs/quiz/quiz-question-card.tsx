@@ -179,6 +179,7 @@ export function QuizQuestionCard({
 
   const mediaElement = hasRenderableMedia ? (
     <QuizMediaViewer
+      key={question.id}
       type={question.mediaType || question.questionType}
       audioUrl={question.audioUrl}
       audioText={safeAudioFallbackText}

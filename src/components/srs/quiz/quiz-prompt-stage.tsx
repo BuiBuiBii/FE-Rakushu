@@ -147,7 +147,7 @@ export function QuizPromptStage({
   // ── 1. VIDEO_CLOZE: Video player docked directly above subtitle cloze strip ──
   if (canonicalType === "VIDEO_CLOZE") {
     return (
-      <div className="space-y-2.5">
+      <div className="w-full max-w-[480px] mx-auto space-y-2.5">
         {parsed.scenarioIntro && (
           <p className="text-xs sm:text-[13px] font-semibold text-slate-600 dark:text-slate-300 text-center">
             {parsed.scenarioIntro}
@@ -164,7 +164,7 @@ export function QuizPromptStage({
                 <Subtitles className="w-3.5 h-3.5" />
                 <span>Phụ đề câu thoại</span>
               </div>
-              <div className="text-base sm:text-[18px] font-bold text-white tracking-wide">
+              <div className="text-[15px] sm:text-[17px] font-bold text-white tracking-wide">
                 <ClozeSentenceText
                   sentence={parsed.clozeSentenceJp}
                   filledText={selectedChoiceText}
