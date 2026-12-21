@@ -304,7 +304,7 @@ export function QuizQuestionCard({
           ref={cardScrollRef}
           className="h-full overflow-y-auto overflow-x-hidden px-3.5 sm:px-5 py-4 sm:py-5 scrollbar-thin"
         >
-          <div className="min-h-full w-full max-w-2xl mx-auto flex flex-col justify-center gap-5 sm:gap-6">
+          <div className="min-h-full w-full max-w-2xl mx-auto flex flex-col justify-center gap-4 sm:gap-5">
             {/* 1. VÙNG ĐỀ BÀI & NGỮ CẢNH THEO TỪNG DẠNG */}
             <QuizPromptStage
               parsed={parsedPrompt}
