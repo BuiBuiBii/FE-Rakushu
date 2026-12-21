@@ -1173,14 +1173,24 @@ function QuestionVideoPlayer({
         </div>
       )}
 
-      {/* Overlay click to play/pause */}
+      {/* Overlay click to play/pause: ẩn hoàn toàn nút khi video đang phát, chỉ hiện khi dừng/buffering/lỗi */}
       <div
         onClick={handleTogglePlay}
-        className="absolute inset-0 bg-black/25 hover:bg-black/35 flex items-center justify-center transition-colors cursor-pointer"
+        className={cn(
+          "absolute inset-0 flex items-center justify-center transition-all duration-200 cursor-pointer",
+          isPlaying && !isBuffering && !isRefreshing && !loadError
+            ? "bg-transparent"
+            : "bg-black/25 hover:bg-black/35"
+        )}
       >
         <button
           type="button"
-          className="w-12 h-12 rounded-full bg-[#5B8267]/90 hover:bg-[#5B8267] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 cursor-pointer"
+          className={cn(
+            "w-12 h-12 rounded-full bg-[#5B8267]/90 hover:bg-[#5B8267] text-white flex items-center justify-center shadow-lg transition-all duration-200 cursor-pointer",
+            isPlaying && !isBuffering && !isRefreshing && !loadError
+              ? "opacity-0 scale-90 pointer-events-none"
+              : "opacity-100 hover:scale-105"
+          )}
           title={
             loadError
               ? "Bấm để tải lại video"
