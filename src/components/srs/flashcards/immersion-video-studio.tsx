@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   Volume2,
   BookOpen,
@@ -11,6 +11,14 @@ import {
   EyeOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  appendMediaStartFragment,
+  isS3PresignedUrlExpired,
+} from "@/lib/s3-media-url";
+import {
+  getVideoMediaInfo,
+  resolveVideoIdFromLesson,
+} from "@/services/video-thumbnail-service";
 import {
   ImmersionFlashcard,
   ImmersionSentenceToken,
@@ -286,16 +294,74 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     return clips[selectedClipIndex] || clips[0];
   }, [clips, selectedClipIndex]);
 
-  const activeVideoUrl = activeClip?.videoUrl || "";
+  const rawActiveVideoUrl = activeClip?.videoUrl || "";
+  const [resolvedVideoUrl, setResolvedVideoUrl] = useState<string>(() =>
+    rawActiveVideoUrl && !isS3PresignedUrlExpired(rawActiveVideoUrl)
+      ? rawActiveVideoUrl
+      : ""
+  );
+  const refreshAttemptedRef = useRef(false);
+  const isRefreshingUrlRef = useRef(false);
+
+  const refreshActiveVideoUrl = useCallback(async () => {
+    const resolvedVideoId =
+      activeClip?.videoId ||
+      resolveVideoIdFromLesson({
+        videoUrl: rawActiveVideoUrl,
+        videoTitle: activeClip?.videoTitle || card.videoTitle,
+      });
+
+    if (!resolvedVideoId) {
+      setVideoLoadFailed(true);
+      return null;
+    }
+
+    isRefreshingUrlRef.current = true;
+    try {
+      const mediaInfo = await getVideoMediaInfo(resolvedVideoId);
+      if (mediaInfo.videoUrl && !isS3PresignedUrlExpired(mediaInfo.videoUrl)) {
+        setResolvedVideoUrl(mediaInfo.videoUrl);
+        setVideoLoadFailed(false);
+        refreshAttemptedRef.current = false;
+        return mediaInfo.videoUrl;
+      }
+      setVideoLoadFailed(true);
+      return null;
+    } catch {
+      setVideoLoadFailed(true);
+      return null;
+    } finally {
+      isRefreshingUrlRef.current = false;
+    }
+  }, [activeClip?.videoId, activeClip?.videoTitle, card.videoTitle, rawActiveVideoUrl]);
+
+  useEffect(() => {
+    refreshAttemptedRef.current = false;
+    setVideoLoadFailed(false);
+    if (!rawActiveVideoUrl) {
+      setResolvedVideoUrl("");
+      return;
+    }
+    if (isS3PresignedUrlExpired(rawActiveVideoUrl)) {
+      setResolvedVideoUrl("");
+      void refreshActiveVideoUrl();
+    } else {
+      setResolvedVideoUrl(rawActiveVideoUrl);
+    }
+  }, [rawActiveVideoUrl, card.id, selectedClipIndex, refreshActiveVideoUrl]);
+
   const youtubeVideoId = useMemo(() => {
-    if (!activeVideoUrl) return null;
-    const match = activeVideoUrl.match(
+    if (!rawActiveVideoUrl) return null;
+    const match = rawActiveVideoUrl.match(
       /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
     );
     return match ? match[1] : null;
-  }, [activeVideoUrl]);
-  const hasRealVideo = Boolean(activeVideoUrl && !youtubeVideoId && !videoLoadFailed);
+  }, [rawActiveVideoUrl]);
+  const hasRealVideo = Boolean(resolvedVideoUrl && !youtubeVideoId && !videoLoadFailed);
   const clipStartSec = activeClip?.startTimeSeconds ?? card.startTimeSeconds ?? 0;
+  const activeVideoUrl = resolvedVideoUrl
+    ? appendMediaStartFragment(resolvedVideoUrl, clipStartSec)
+    : "";
   const rawClipEndSec = activeClip?.endTimeSeconds ?? card.endTimeSeconds;
   const clipEndSec =
     rawClipEndSec !== undefined && rawClipEndSec > clipStartSec
@@ -512,6 +578,17 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
   // Điều khiển Play / Pause cho cả <video> thật, YouTube embed và mô phỏng TTS
   const handleTogglePlay = () => {
+    if (
+      !youtubeVideoId &&
+      rawActiveVideoUrl &&
+      (isS3PresignedUrlExpired(resolvedVideoUrl) || videoLoadFailed) &&
+      !isRefreshingUrlRef.current
+    ) {
+      refreshAttemptedRef.current = false;
+      void refreshActiveVideoUrl();
+      return;
+    }
+
     if (hasRealVideo && videoRef.current) {
       if (videoRef.current.paused) {
         if (
@@ -526,7 +603,13 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         videoRef.current
           .play()
           .then(() => setIsPlaying(true))
-          .catch(() => setIsPlaying(false));
+          .catch(() => {
+            setIsPlaying(false);
+            if (!refreshAttemptedRef.current && !isRefreshingUrlRef.current) {
+              refreshAttemptedRef.current = true;
+              void refreshActiveVideoUrl();
+            }
+          });
       } else {
         videoRef.current.pause();
         setIsPlaying(false);
@@ -921,7 +1004,15 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                       onVideoEnded={handleVideoEnded}
                       onVideoPlay={() => setIsPlaying(true)}
                       onVideoPause={() => setIsPlaying(false)}
-                      onVideoError={() => setVideoLoadFailed(true)}
+                      onVideoError={() => {
+                        if (!refreshAttemptedRef.current && !isRefreshingUrlRef.current) {
+                          refreshAttemptedRef.current = true;
+                          setIsPlaying(false);
+                          void refreshActiveVideoUrl();
+                        } else {
+                          setVideoLoadFailed(true);
+                        }
+                      }}
                     />
 
                     {/* Below-Video Subtitle Panel */}

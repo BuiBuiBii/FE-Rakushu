@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 import { clearLastCompletedQuizAttemptId } from "@/lib/srs-launch";
 import { AdaptiveFeedbackPanel } from "./adaptive-feedback-panel";
 import { QuizMediaViewer } from "./quiz-media-viewer";
+import { QuizPromptStage } from "./quiz-prompt-stage";
+import { getQuestionTypeMeta, parseQuizPrompt } from "./quiz-question-meta";
 import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 
 interface QuizSummaryProps {
@@ -98,6 +100,29 @@ export function QuizSummary({
       window.speechSynthesis.speak(utterance);
     }
   };
+
+  const typeMeta = useMemo(
+    () => (currentItem ? getQuestionTypeMeta(currentItem.question) : null),
+    [currentItem]
+  );
+  const canonicalType = typeMeta?.code ?? null;
+  const parsedPrompt = useMemo(
+    () =>
+      currentItem && canonicalType
+        ? parseQuizPrompt(currentItem.question, canonicalType)
+        : null,
+    [currentItem, canonicalType]
+  );
+  const activeClozeAnswerText = useMemo(() => {
+    if (!currentItem || !typeMeta?.isCloze) return null;
+    const lookupId =
+      currentItem.question.correctOptionId || currentItem.userSelectedId;
+    if (!lookupId) return null;
+    return (
+      currentItem.question.options.find((opt) => opt.id === lookupId)?.text ||
+      null
+    );
+  }, [currentItem, typeMeta]);
 
   const rawType = (currentItem?.question.questionType || "").toUpperCase();
   const isClozeMc = rawType === "TEXT_CLOZE" || rawType === "VIDEO_CLOZE";
@@ -364,9 +389,86 @@ export function QuizSummary({
                 ref={questionCardScrollRef}
                 className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-thin p-3 sm:p-3.5 pt-2.5"
               >
-                <div className="min-h-full flex flex-col justify-between gap-3">
+                <div className="min-h-full flex flex-col justify-center gap-4">
                   {/* KHU VỰC CÂU HỎI TRỌNG TÂM - CĂN GIỮA ĐẦY ĐỦ */}
-                  <div className="flex flex-col justify-center items-center py-1 sm:py-1.5 space-y-2 w-full">
+                  {canonicalType === "VIDEO_CLOZE" && parsedPrompt ? (
+                    <div className="w-full py-1">
+                      <QuizPromptStage
+                        parsed={parsedPrompt}
+                        selectedChoiceText={activeClozeAnswerText}
+                        isAnswered={true}
+                        revealedReading={currentItem.question.reading}
+                        mediaNode={
+                          currentItem.question.videoUrl ||
+                          currentItem.question.audioUrl ||
+                          currentItem.question.imageUrl ||
+                          currentItem.question.originContext?.videoSrc ||
+                          currentItem.question.originContext?.videoThumbnail ? (
+                            <QuizMediaViewer
+                              key={currentItem.question.id}
+                              type={
+                                currentItem.question.mediaType ||
+                                currentItem.question.questionType
+                              }
+                              audioUrl={currentItem.question.audioUrl}
+                              audioText={
+                                targetWord ||
+                                currentItem.question.kanjiWord ||
+                                currentItem.question.reading ||
+                                currentItem.question.originContext?.savedText
+                              }
+                              imageUrl={currentItem.question.imageUrl}
+                              imageCaption={
+                                currentItem.question.mediaMetadata?.videoTitle ||
+                                currentItem.question.originContext?.videoTitle ||
+                                parsedPrompt.focusToken ||
+                                undefined
+                              }
+                              videoId={
+                                currentItem.question.mediaMetadata?.videoId ||
+                                (currentItem.question.mediaMetadata as any)
+                                  ?.video_id ||
+                                currentItem.question.originContext?.videoId
+                              }
+                              videoUrl={
+                                currentItem.question.videoUrl ||
+                                currentItem.question.originContext?.videoSrc
+                              }
+                              videoThumbnail={
+                                currentItem.question.originContext?.videoThumbnail
+                              }
+                              videoTitle={
+                                currentItem.question.mediaMetadata?.videoTitle ||
+                                (currentItem.question.mediaMetadata as any)
+                                  ?.video_title ||
+                                currentItem.question.originContext?.videoTitle ||
+                                "Video ngữ cảnh bài học"
+                              }
+                              timestamp={
+                                currentItem.question.originContext?.timestamp
+                              }
+                              startTime={
+                                currentItem.question.startTimeSeconds ??
+                                currentItem.question.mediaMetadata?.startTime ??
+                                (currentItem.question.mediaMetadata as any)
+                                  ?.start_time ??
+                                currentItem.question.originContext?.startTimeSeconds
+                              }
+                              endTime={
+                                currentItem.question.endTimeSeconds ??
+                                currentItem.question.mediaMetadata?.endTime ??
+                                (currentItem.question.mediaMetadata as any)
+                                  ?.end_time ??
+                                currentItem.question.originContext?.endTimeSeconds
+                              }
+                              seamless={true}
+                            />
+                          ) : null
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex flex-col justify-center items-center py-1 sm:py-1.5 space-y-2 w-full">
                 {/* 1. MEDIA VIEWER (AUDIO / IMAGE / VIDEO) NẾU CÂU HỎI CÓ ĐA PHƯƠNG TIỆN */}
                 {(currentItem.question.imageUrl ||
                   currentItem.question.audioUrl ||
@@ -375,8 +477,9 @@ export function QuizSummary({
                   currentItem.question.questionType?.includes("AUDIO") ||
                   (currentItem.question.questionType?.includes("VIDEO") &&
                     currentItem.question.originContext?.videoSrc)) ? (
-                  <div className="w-full max-w-lg shrink-0">
+                  <div className="w-full max-w-lg shrink-0 flex justify-center">
                     <QuizMediaViewer
+                      key={currentItem.question.id}
                       type={currentItem.question.mediaType || currentItem.question.questionType}
                       audioUrl={currentItem.question.audioUrl}
                       audioText={
@@ -390,6 +493,11 @@ export function QuizSummary({
                         currentItem.question.originContext?.videoTitle ||
                         targetWord ||
                         currentItem.question.kanjiWord
+                      }
+                      videoId={
+                        currentItem.question.mediaMetadata?.videoId ||
+                        (currentItem.question.mediaMetadata as any)?.video_id ||
+                        currentItem.question.originContext?.videoId
                       }
                       videoUrl={
                         currentItem.question.videoUrl ||
@@ -440,6 +548,7 @@ export function QuizSummary({
                   </p>
                 </div>
               </div>
+                  )}
 
               {/* KHU VỰC DANH SÁCH CÂU TRẢ LỜI CỐ ĐỊNH / THU GỌN GỌN GÀNG THEO YÊU CẦU */}
               <div className="shrink-0 pt-1 pb-1">

@@ -31,7 +31,6 @@ import {
   AttemptSummaryDto,
 } from "@/types/shadowing-attempt";
 import {
-  MemberSkipTrackingInfo,
   TimelineItem,
   computeMemberSkipTracking,
   computeTurnTimeoutInfo,
@@ -41,7 +40,6 @@ import {
   isSameId,
   parseSeconds,
 } from "./room-utils";
-import { HostCancelAttemptModal } from "./host-cancel-attempt-modal";
 
 interface RoomPracticeConsoleProps {
   sessionId: string;
@@ -124,14 +122,8 @@ export function RoomPracticeConsole({
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStepText, setSubmitStepText] = useState("");
-  const [confirmAction, setConfirmAction] = useState<"skip" | "hostSkip" | "cancelAttempt" | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"skip" | "cancelAttempt" | null>(null);
   const [isCancellingAttempt, setIsCancellingAttempt] = useState(false);
-  const [isHostSkipping, setIsHostSkipping] = useState(false);
-  const [cancelTargetMember, setCancelTargetMember] = useState<{
-    member: ShadowingSessionMemberDto;
-    skipStats: MemberSkipTrackingInfo;
-  } | null>(null);
-  const [isCancellingMemberAttempt, setIsCancellingMemberAttempt] = useState(false);
   const [trackingNowMs, setTrackingNowMs] = useState<number>(() => Date.now());
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -466,10 +458,10 @@ export function RoomPracticeConsole({
     if (!prevRoleItem?.line) return null;
     const prog = progressMap.get(prevRoleItem.line.id);
     const hasMemberAudio = Boolean(
-      prog?.state === "Completed" &&
+      (prog?.state === "Completed" || prog?.state === "Assessed") &&
       prog.detail &&
       !prog.detail.isSkipped &&
-      prog.detail.audioUrl
+      (prog.detail.audioUrl || prog.detail.audioKey)
     );
     if (!hasMemberAudio) return null;
     return getItemStepInfo(prevRoleItem, members, progressMap);
@@ -549,21 +541,6 @@ export function RoomPracticeConsole({
       ? Math.min(100, (turnElapsedMs / turnTimeoutInfo.totalAllowedMs) * 100)
       : 0;
 
-  const executeHostForceSkip = async () => {
-    if (!currentLine || !onHostForceSkipLine || !isHostTurnTimedOut) return;
-    try {
-      setIsHostSkipping(true);
-      await onHostForceSkipLine(currentLine, currentOwnerMember);
-      setConfirmAction(null);
-    } catch (err: unknown) {
-      toast.error(
-        getApiErrorMessage(err, "Không thể bỏ qua câu thoại của thành viên lúc này.")
-      );
-    } finally {
-      setIsHostSkipping(false);
-    }
-  };
-
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
       {/* Dynamic Turn Banner */}
@@ -583,7 +560,11 @@ export function RoomPracticeConsole({
           {isScheduled ? (
             <>
               <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>Chờ chủ phòng bắt đầu buổi luyện tập</span>
+              <span>
+                {isHost
+                  ? "Chờ tất cả các thành viên tham gia và chọn nhân vật"
+                  : "Chờ chủ phòng bắt đầu buổi luyện tập"}
+              </span>
             </>
           ) : isCancelled ? (
             <>
@@ -672,21 +653,6 @@ export function RoomPracticeConsole({
                 Đã bỏ qua: {ownerSkipStats.skippedLines}/{ownerSkipStats.totalLines} câu ({ownerSkipStats.skipPercent}%
                 {ownerSkipStats.isOverSkipLimit ? " · đạt ngưỡng ≥ 50%" : ""})
               </span>
-              {ownerSkipStats.canHostCancelAttempt && onHostCancelMemberAttempt && currentOwnerMember && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCancelTargetMember({
-                      member: currentOwnerMember,
-                      skipStats: ownerSkipStats,
-                    })
-                  }
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition-colors cursor-pointer"
-                >
-                  <Ban className="w-3 h-3" />
-                  <span>Huỷ lượt thành viên</span>
-                </button>
-              )}
             </div>
           )}
 
@@ -696,32 +662,6 @@ export function RoomPracticeConsole({
                 }`}
               style={{ width: `${turnProgressPct}%` }}
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 flex-wrap">
-            <button
-              type="button"
-              disabled={!isHostTurnTimedOut || isHostSkipping}
-              onClick={() => setConfirmAction("hostSkip")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${isHostTurnTimedOut
-                  ? "bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer"
-                  : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-300/60 dark:border-slate-700 cursor-not-allowed"
-                }`}
-              title={
-                isHostTurnTimedOut
-                  ? "Thành viên đã quá thời hạn hoàn thành câu thoại. Bấm để đánh dấu Bỏ qua (isSkipped)."
-                  : "Chỉ được phép bỏ qua câu thoại của thành viên sau khi hết thời hạn tối đa"
-              }
-            >
-              <SkipForward className="w-3.5 h-3.5" />
-              <span>
-                {isHostSkipping
-                  ? "Đang bỏ qua..."
-                  : isHostTurnTimedOut
-                    ? "Bỏ qua câu này (Quá hạn)"
-                    : `Bỏ qua sau ${Math.ceil(turnRemainingMs / 1000)}s`}
-              </span>
-            </button>
           </div>
         </div>
       )}
@@ -733,16 +673,6 @@ export function RoomPracticeConsole({
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
               Đoạn dẫn trước câu thoại của bạn
             </span>
-
-            <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={autoPlayLeadIn}
-                onChange={(e) => onAutoPlayLeadInChange(e.target.checked)}
-                className="w-3.5 h-3.5 rounded text-[#5B8267] focus:ring-[#5B8267]"
-              />
-              <span>Tự động phát khi tới lượt</span>
-            </label>
           </div>
 
           {leadInItems.length > 0 ? (
@@ -773,7 +703,7 @@ export function RoomPracticeConsole({
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <Mic className="w-3 h-3" />
-                    <span>Phát lại bản thu của {prevMemberAudioStep.who}</span>
+                    <span>Nghe bản thu của {prevMemberAudioStep.who}</span>
                   </button>
                 )}
                 {(!prevMemberAudioStep || leadInItems.length > 1) && (
@@ -1066,7 +996,7 @@ export function RoomPracticeConsole({
               className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 text-center space-y-5 animate-in zoom-in-95 duration-150"
             >
               <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-500 dark:text-rose-400 mx-auto flex items-center justify-center">
-                {confirmAction === "skip" || confirmAction === "hostSkip" ? (
+                {confirmAction === "skip" ? (
                   <SkipForward className="w-5 h-5" />
                 ) : (
                   <Ban className="w-5 h-5" />
@@ -1077,39 +1007,31 @@ export function RoomPracticeConsole({
                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                   {confirmAction === "skip"
                     ? "Xác nhận bỏ qua câu thoại?"
-                    : confirmAction === "hostSkip"
-                      ? "Bỏ qua lượt của thành viên?"
-                      : "Xác nhận huỷ lượt cá nhân?"}
+                    : "Xác nhận huỷ lượt cá nhân?"}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   {confirmAction === "skip"
                     ? "Bạn có chắc chắn muốn bỏ qua câu thoại này không? Câu thoại bỏ qua sẽ được chuyển sang phát âm thanh mẫu."
-                    : confirmAction === "hostSkip"
-                      ? `${currentOwnerMember?.user?.fullName || "Thành viên"} đã vượt quá tổng thời hạn ${(turnTimeoutInfo.totalAllowedMs / 1000).toFixed(1)}s cho câu thoại này. Xác nhận đánh dấu Bỏ qua (isSkipped) để chuyển sang lượt tiếp theo?`
-                      : "Bạn có chắc chắn muốn huỷ lượt luyện tập cá nhân không? Các câu thoại còn lại của bạn sẽ được chuyển sang âm thanh mẫu."}
+                    : "Bạn có chắc chắn muốn huỷ lượt luyện tập cá nhân không? Các câu thoại còn lại của bạn sẽ được chuyển sang âm thanh mẫu."}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <button
                   type="button"
-                  disabled={isSubmitting || isCancellingAttempt || isHostSkipping}
+                  disabled={isSubmitting || isCancellingAttempt}
                   onClick={() => setConfirmAction(null)}
                   className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  {confirmAction === "skip" || confirmAction === "hostSkip"
-                    ? "Chờ thêm"
-                    : "Giữ lại lượt"}
+                  {confirmAction === "skip" ? "Chờ thêm" : "Giữ lại lượt"}
                 </button>
                 <button
                   type="button"
-                  disabled={isSubmitting || isCancellingAttempt || isHostSkipping}
+                  disabled={isSubmitting || isCancellingAttempt}
                   onClick={async () => {
                     if (confirmAction === "skip") {
                       await handleSkipLine();
                       setConfirmAction(null);
-                    } else if (confirmAction === "hostSkip") {
-                      await executeHostForceSkip();
                     } else {
                       try {
                         setIsCancellingAttempt(true);
@@ -1122,9 +1044,9 @@ export function RoomPracticeConsole({
                   }}
                   className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
                 >
-                  {isSubmitting || isCancellingAttempt || isHostSkipping
+                  {isSubmitting || isCancellingAttempt
                     ? "Đang xử lý..."
-                    : confirmAction === "skip" || confirmAction === "hostSkip"
+                    : confirmAction === "skip"
                       ? "Xác nhận bỏ qua"
                       : "Xác nhận huỷ lượt"}
                 </button>
@@ -1133,25 +1055,6 @@ export function RoomPracticeConsole({
           </div>,
           document.body
         )}
-
-      <HostCancelAttemptModal
-        member={cancelTargetMember?.member || null}
-        skipStats={cancelTargetMember?.skipStats || null}
-        isLoading={isCancellingMemberAttempt}
-        onClose={() => {
-          if (!isCancellingMemberAttempt) setCancelTargetMember(null);
-        }}
-        onConfirm={async () => {
-          if (!cancelTargetMember || !onHostCancelMemberAttempt) return;
-          try {
-            setIsCancellingMemberAttempt(true);
-            await onHostCancelMemberAttempt(cancelTargetMember.member);
-            setCancelTargetMember(null);
-          } finally {
-            setIsCancellingMemberAttempt(false);
-          }
-        }}
-      />
     </div>
   );
 }

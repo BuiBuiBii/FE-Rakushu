@@ -28,6 +28,7 @@ import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-unit-modal";
 import toast, { Toaster } from "react-hot-toast";
 import { BelowSubtitleRecommendations } from "@/components/watch/below-subtitle-recommendations";
+import { VideoCompletionCelebration } from "@/components/watch/video-completion-celebration";
 import { cn } from "@/lib/utils";
 import {
   videoApi,
@@ -112,6 +113,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       .then((res) => {
         if (!isMounted || !res) return;
         if (res.isCompleted) {
+          isVideoCompletedRef.current = true;
+          hasCelebratedCompletionRef.current = true;
           setIsVideoCompleted(true);
         }
         if (!initialTimeParam && res.lastWatchedSecond >= 3 && !res.isCompleted) {
@@ -124,6 +127,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         const localItem = watchHistoryService.getByVideoId(params.videoId);
         if (isMounted && localItem) {
           if (localItem.watchCoveragePercent >= 90) {
+            isVideoCompletedRef.current = true;
+            hasCelebratedCompletionRef.current = true;
             setIsVideoCompleted(true);
           } else if (!initialTimeParam && localItem.lastPosition >= 3) {
             setResumePromptSecond(localItem.lastPosition);
@@ -608,13 +613,76 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const effectiveDuration = duration > 0 ? duration : totalDurationSeconds;
 
   const [isVideoCompleted, setIsVideoCompleted] = useState(false);
+  const [celebrationTriggerKey, setCelebrationTriggerKey] = useState(0);
+  const isVideoCompletedRef = useRef(false);
+  const hasCelebratedCompletionRef = useRef(false);
+  const isCheckingCompletionRef = useRef(false);
   const [hasReachedVideoEnd, setHasReachedVideoEnd] = useState(false);
 
-  // Hiện đề xuất khi người học tua/phát tới đoạn cuối video (>= 90% hoặc kết thúc),
+  useEffect(() => {
+    isVideoCompletedRef.current = false;
+    hasCelebratedCompletionRef.current = false;
+    isCheckingCompletionRef.current = false;
+    setIsVideoCompleted(false);
+    setHasReachedVideoEnd(false);
+    setCelebrationTriggerKey(0);
+  }, [params.videoId]);
+
+  const markVideoCompleted = useCallback((shouldCelebrate: boolean) => {
+    const wasAlreadyCompleted = isVideoCompletedRef.current;
+    isVideoCompletedRef.current = true;
+    setIsVideoCompleted(true);
+    setResumePromptSecond(null);
+    if (
+      shouldCelebrate &&
+      !wasAlreadyCompleted &&
+      !hasCelebratedCompletionRef.current
+    ) {
+      hasCelebratedCompletionRef.current = true;
+      setCelebrationTriggerKey((prev) => prev + 1);
+      toast.success("🎉 おめでとう！ Bạn đã hoàn thành video này!", {
+        duration: 4500,
+      });
+    }
+  }, []);
+
+  const syncCompletionFromHeartbeat = useCallback(
+    (
+      res: { isCompleted?: boolean } | null | undefined,
+      checkProgressIfMissing: boolean
+    ) => {
+      if (res?.isCompleted === true) {
+        markVideoCompleted(true);
+        return;
+      }
+      // Fallback tương thích khi BE chưa trả field isCompleted trong heartbeat response
+      if (
+        res?.isCompleted === undefined &&
+        checkProgressIfMissing &&
+        !isVideoCompletedRef.current &&
+        !isCheckingCompletionRef.current &&
+        params.videoId
+      ) {
+        isCheckingCompletionRef.current = true;
+        videoTrackingApi
+          .getVideoWatchProgress(params.videoId)
+          .then((progressRes) => {
+            if (progressRes?.isCompleted) {
+              markVideoCompleted(true);
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            isCheckingCompletionRef.current = false;
+          });
+      }
+    },
+    [markVideoCompleted, params.videoId]
+  );
+
+  // Chỉ hiện và cuộn xuống khối đề xuất khi video phát hết (onEnded),
   // tách biệt hoàn toàn với isVideoCompleted (xác nhận xem thực 90% từ BE để gắn badge "Đã xem xong").
-  const isRecommendationVisible =
-    (effectiveDuration > 0 && currentTime / effectiveDuration >= 0.9) ||
-    hasReachedVideoEnd;
+  const isRecommendationVisible = hasReachedVideoEnd;
 
   // Chỉ gọi API đề xuất khi tới cuối video và đã tải metadata video (tránh gọi thừa / thiếu excludeSeriesId)
   useEffect(() => {
@@ -808,9 +876,12 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               duration > 1 ? Math.round(duration * 100) / 100 : undefined,
           })
           .then((res) => {
-            if (res?.isCompleted) {
-              setIsVideoCompleted(true);
-            }
+            const localItem = watchHistoryService.getByVideoId(params.videoId);
+            const effDur = duration > 1 ? duration : totalDurationSeconds;
+            const likelyCompleted =
+              (localItem?.watchCoveragePercent ?? 0) >= 88 ||
+              (effDur > 0 && end >= effDur * 0.88);
+            syncCompletionFromHeartbeat(res, likelyCompleted);
             if (res && res.srsAdjustedItemsCount > 0) {
               const adjustedWords = (res.srsAdjustedItems || [])
                 .slice(0, 3)
@@ -843,7 +914,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
       playbackSegmentStartRef.current = end;
     }
-  }, [realVideo, video.thumbnail, activeSubtitles, params.videoId, duration, totalDurationSeconds]);
+  }, [realVideo, video.thumbnail, activeSubtitles, params.videoId, duration, totalDurationSeconds, syncCompletionFromHeartbeat]);
 
   useEffect(() => {
     if (!isPlaying) {
@@ -1587,7 +1658,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                     </span>
                   )}
                   {isVideoCompleted && (
-                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/12 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1 shrink-0">
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/12 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1 shrink-0 animate-in zoom-in-95 fade-in duration-300">
                       <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                       <span>Đã xem xong</span>
                     </span>
@@ -1635,9 +1706,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                         videoDurationSeconds: end,
                       })
                       .then((res) => {
-                        if (res?.isCompleted) {
-                          setIsVideoCompleted(true);
-                        }
+                        syncCompletionFromHeartbeat(res, true);
                       })
                       .catch(() => {});
                   }
@@ -1778,6 +1847,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       })()}
 
       <Toaster position="top-center" containerStyle={{ zIndex: 999999 }} />
+      <VideoCompletionCelebration triggerKey={celebrationTriggerKey} />
     </div>
   );
 }

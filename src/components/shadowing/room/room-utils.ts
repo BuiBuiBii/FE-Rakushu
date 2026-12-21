@@ -195,6 +195,7 @@ export interface PlayStepInfo {
   who: string;
   text?: string | null;
   fallbackToVideoOnError?: boolean;
+  keepVideoPaused?: boolean;
 }
 
 export function resolveAudioUrl(raw?: string | null): string | null {
@@ -227,9 +228,14 @@ export function getLineStepInfo(
   const e = rawE > s ? rawE : s + 3;
 
   const who = owner?.user?.fullName || owner?.role?.speakerName || "Thành viên";
+  const isCompletedOrAssessed =
+    prog?.state === "Completed" || prog?.state === "Assessed";
   const memberAudioUrl =
-    prog?.state === "Completed" && prog.detail && !prog.detail.isSkipped && prog.detail.audioUrl
-      ? resolveAudioUrl(prog.detail.audioUrl)
+    isCompletedOrAssessed &&
+    prog?.detail &&
+    !prog.detail.isSkipped &&
+    (prog.detail.audioUrl || prog.detail.audioKey)
+      ? resolveAudioUrl(prog.detail.audioUrl || prog.detail.audioKey)
       : null;
 
   if (source === "default" && memberAudioUrl) {
@@ -371,7 +377,7 @@ export function computeTurnTimeoutInfo(params: {
     );
     const spokenMs = prevProg?.detail?.durationMs;
     if (
-      prevProg?.state === "Completed" &&
+      (prevProg?.state === "Completed" || prevProg?.state === "Assessed") &&
       !prevProg?.detail?.isSkipped &&
       typeof spokenMs === "number" &&
       spokenMs > 0

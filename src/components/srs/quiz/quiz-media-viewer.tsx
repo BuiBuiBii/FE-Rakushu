@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Play,
   Pause,
@@ -14,6 +14,15 @@ import {
   Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  appendMediaStartFragment,
+  getMediaBaseUrl,
+  isS3PresignedUrlExpired,
+} from "@/lib/s3-media-url";
+import {
+  getVideoMediaInfo,
+  resolveVideoIdFromLesson,
+} from "@/services/video-thumbnail-service";
 import toast from "react-hot-toast";
 
 interface QuizMediaViewerProps {
@@ -22,6 +31,7 @@ interface QuizMediaViewerProps {
   audioText?: string;
   imageUrl?: string;
   imageCaption?: string;
+  videoId?: string | null;
   videoUrl?: string;
   videoThumbnail?: string;
   videoTitle?: string;
@@ -71,6 +81,7 @@ export function QuizMediaViewer({
   audioText,
   imageUrl,
   imageCaption,
+  videoId,
   videoUrl,
   videoThumbnail,
   videoTitle,
@@ -107,12 +118,58 @@ export function QuizMediaViewer({
   const [isImageZoomed, setIsImageZoomed] = useState(false);
 
   // --- VIDEO STATE ---
+  const [activeVideoUrl, setActiveVideoUrl] = useState<string>(() =>
+    videoUrl && !isS3PresignedUrlExpired(videoUrl) ? videoUrl : ""
+  );
+  const [isRefreshingVideoUrl, setIsRefreshingVideoUrl] = useState<boolean>(() =>
+    Boolean(videoUrl && isS3PresignedUrlExpired(videoUrl))
+  );
+  const [videoLoadError, setVideoLoadError] = useState<string | null>(null);
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
   const [isBufferingVideo, setIsBufferingVideo] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const [currentVideoTime, setCurrentVideoTime] = useState<number>(parsedStart);
+  const [isPortraitVideo, setIsPortraitVideo] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoResetTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const activeVideoUrlRef = useRef<string>(activeVideoUrl);
+  activeVideoUrlRef.current = activeVideoUrl;
+  const videoLoadErrorRef = useRef<string | null>(videoLoadError);
+  videoLoadErrorRef.current = videoLoadError;
+  const videoRefreshAttemptedRef = useRef<boolean>(false);
+
+  const refreshVideoUrl = useCallback(async () => {
+    const resolvedVideoId =
+      videoId ||
+      resolveVideoIdFromLesson({
+        videoUrl: videoUrl || activeVideoUrlRef.current,
+        videoTitle,
+      });
+    if (!resolvedVideoId) {
+      setVideoLoadError("Không thể làm mới đường dẫn video.");
+      setIsRefreshingVideoUrl(false);
+      return null;
+    }
+
+    setIsRefreshingVideoUrl(true);
+    setVideoLoadError(null);
+    try {
+      const mediaInfo = await getVideoMediaInfo(resolvedVideoId);
+      if (mediaInfo.videoUrl && !isS3PresignedUrlExpired(mediaInfo.videoUrl)) {
+        setActiveVideoUrl(mediaInfo.videoUrl);
+        setVideoLoadError(null);
+        videoRefreshAttemptedRef.current = false;
+        return mediaInfo.videoUrl;
+      }
+      setVideoLoadError("Không thể làm mới đường dẫn video.");
+      return null;
+    } catch {
+      setVideoLoadError("Lỗi kết nối khi làm mới video.");
+      return null;
+    } finally {
+      setIsRefreshingVideoUrl(false);
+    }
+  }, [videoId, videoUrl, videoTitle]);
 
   // Nhận diện loại media cần hiển thị
   const rawType = (type || "").toUpperCase();
@@ -128,8 +185,20 @@ export function QuizMediaViewer({
       Boolean(audioText && rawType.includes("LISTEN")));
   const isImage = !isVideo && !isAudio && (rawType.includes("IMAGE") || Boolean(imageUrl));
 
-  // Reset media state khi chuyển câu hỏi hoặc URL thay đổi
+  // Reset media state khi chuyển câu hỏi hoặc URL thay đổi (giữ nguyên activeVideoUrl nếu chỉ đổi chữ ký presigned của cùng 1 file S3)
   useEffect(() => {
+    const currentVid = activeVideoUrlRef.current;
+    const isSameFreshVideoFile =
+      Boolean(videoUrl) &&
+      Boolean(currentVid) &&
+      !videoLoadErrorRef.current &&
+      !isS3PresignedUrlExpired(currentVid) &&
+      getMediaBaseUrl(currentVid) === getMediaBaseUrl(videoUrl);
+
+    if (isSameFreshVideoFile) {
+      return;
+    }
+
     isSpeechPlayingRef.current = false;
     setIsPlayingAudio(false);
     setIsBufferingAudio(false);
@@ -139,6 +208,23 @@ export function QuizMediaViewer({
     setIsBufferingVideo(false);
     setVideoProgress(0);
     setCurrentVideoTime(parsedStart);
+    setIsPortraitVideo(false);
+    videoRefreshAttemptedRef.current = false;
+
+    if (videoUrl) {
+      if (isS3PresignedUrlExpired(videoUrl)) {
+        setActiveVideoUrl("");
+        void refreshVideoUrl();
+      } else {
+        setActiveVideoUrl(videoUrl);
+        setVideoLoadError(null);
+        setIsRefreshingVideoUrl(false);
+      }
+    } else {
+      setActiveVideoUrl("");
+      setVideoLoadError(null);
+      setIsRefreshingVideoUrl(false);
+    }
 
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -155,7 +241,7 @@ export function QuizMediaViewer({
       videoRef.current.pause();
       if (parsedStart != null) videoRef.current.currentTime = parsedStart;
     }
-  }, [audioUrl, videoUrl, startTime, endTime, parsedStart]);
+  }, [audioUrl, videoUrl, startTime, endTime, parsedStart, refreshVideoUrl]);
 
   // Dọn dẹp tài nguyên khi unmount
   useEffect(() => {
@@ -520,9 +606,33 @@ export function QuizMediaViewer({
     setCurrentVideoTime(effectiveEnd);
   };
 
+  const handleVideoError = () => {
+    if (!isRefreshingVideoUrl && !videoRefreshAttemptedRef.current) {
+      videoRefreshAttemptedRef.current = true;
+      setIsPlayingVideo(false);
+      setIsBufferingVideo(false);
+      void refreshVideoUrl();
+    } else {
+      setIsPlayingVideo(false);
+      setIsBufferingVideo(false);
+      setVideoLoadError("Không thể tải video phân đoạn này.");
+    }
+  };
+
   const handleToggleVideoPlay = () => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
+    }
+
+    if (isRefreshingVideoUrl) return;
+    if (
+      videoLoadError ||
+      !activeVideoUrlRef.current ||
+      isS3PresignedUrlExpired(activeVideoUrlRef.current)
+    ) {
+      videoRefreshAttemptedRef.current = false;
+      void refreshVideoUrl();
+      return;
     }
 
     if (!videoRef.current) return;
@@ -561,6 +671,10 @@ export function QuizMediaViewer({
         console.warn("Lỗi phát video:", err);
         setIsPlayingVideo(false);
         setIsBufferingVideo(false);
+        if (!videoRefreshAttemptedRef.current) {
+          videoRefreshAttemptedRef.current = true;
+          void refreshVideoUrl();
+        }
       });
   };
 
@@ -811,7 +925,10 @@ export function QuizMediaViewer({
   // 3. GIAO DIỆN VIDEO CLIP NGỮ CẢNH (PHÁT CHÍNH XÁC PHÂN ĐOẠN KHÚC CẦN COI ĐỂ LÀM ĐỀ)
   // ───────────────────────────────────────────────────────────────────────────────────
   if (isVideo) {
-    const effectiveVideoUrl = videoUrl;
+    const effectiveVideoUrl = activeVideoUrl;
+    const videoSrcWithFragment = effectiveVideoUrl
+      ? appendMediaStartFragment(effectiveVideoUrl, parsedStart)
+      : undefined;
     const effectiveThumb = videoThumbnail || undefined;
 
     return (
@@ -819,29 +936,40 @@ export function QuizMediaViewer({
         <div
           className={cn(
             "relative w-full aspect-video bg-slate-950 group/vid flex items-center justify-center overflow-hidden",
-            seamless
-              ? "max-h-[250px] sm:max-h-[270px]"
-              : cn(
-                  "max-w-xl rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-md",
-                  compact ? "max-h-[180px]" : "max-h-[260px]"
-                )
+            !seamless &&
+              cn(
+                "rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-md",
+                compact ? "max-w-[420px]" : "max-w-[480px]"
+              )
           )}
         >
-          {effectiveVideoUrl ? (
+          {videoSrcWithFragment ? (
             <video
+              key={effectiveVideoUrl}
               ref={videoRef}
-              src={effectiveVideoUrl}
+              src={videoSrcWithFragment}
               poster={effectiveThumb}
-              preload="metadata"
+              preload="auto"
               playsInline
               onLoadedMetadata={() => {
-                if (videoRef.current && parsedStart != null) {
-                  videoRef.current.currentTime = parsedStart;
-                  setCurrentVideoTime(parsedStart);
+                if (videoRef.current) {
+                  const { videoWidth, videoHeight } = videoRef.current;
+                  setIsPortraitVideo(
+                    videoWidth > 0 && videoHeight > 0 && videoHeight > videoWidth
+                  );
+                  if (
+                    parsedStart != null &&
+                    Math.abs(videoRef.current.currentTime - parsedStart) > 0.5
+                  ) {
+                    videoRef.current.currentTime = parsedStart;
+                    setCurrentVideoTime(parsedStart);
+                  }
                 }
+                setVideoLoadError(null);
               }}
               onCanPlay={() => {
                 setIsBufferingVideo(false);
+                setVideoLoadError(null);
                 if (
                   videoRef.current &&
                   parsedStart != null &&
@@ -853,12 +981,19 @@ export function QuizMediaViewer({
                 }
               }}
               onWaiting={() => setIsBufferingVideo(true)}
-              onPlaying={() => setIsBufferingVideo(false)}
+              onPlaying={() => {
+                setIsBufferingVideo(false);
+                setVideoLoadError(null);
+              }}
               onPlay={() => setIsPlayingVideo(true)}
               onPause={() => setIsPlayingVideo(false)}
               onTimeUpdate={handleVideoTimeUpdate}
               onEnded={handleVideoEnded}
-              className="w-full h-full object-contain bg-black"
+              onError={handleVideoError}
+              className={cn(
+                "w-full h-full bg-slate-950",
+                isPortraitVideo ? "object-contain" : "object-cover"
+              )}
             />
           ) : effectiveThumb ? (
             <img
@@ -892,7 +1027,11 @@ export function QuizMediaViewer({
               type="button"
               className="w-12 h-12 rounded-full bg-[#5B8267]/90 hover:bg-[#5B8267] text-white flex items-center justify-center shadow-lg transition-transform group-hover/vid:scale-110 cursor-pointer"
               title={
-                isBufferingVideo
+                isRefreshingVideoUrl
+                  ? "Đang làm mới đường dẫn video..."
+                  : videoLoadError
+                  ? "Bấm để tải lại video"
+                  : isBufferingVideo
                   ? "Đang đệm video..."
                   : isPlayingVideo
                   ? "Tạm dừng video"
@@ -901,8 +1040,10 @@ export function QuizMediaViewer({
                   : "Phát đoạn video ngữ cảnh"
               }
             >
-              {isBufferingVideo ? (
+              {isRefreshingVideoUrl || isBufferingVideo ? (
                 <Loader2 className="w-6 h-6 animate-spin" />
+              ) : videoLoadError ? (
+                <RotateCcw className="w-6 h-6 text-amber-300" />
               ) : isPlayingVideo ? (
                 <Pause className="w-6 h-6 fill-current" />
               ) : videoProgress >= 100 ? (

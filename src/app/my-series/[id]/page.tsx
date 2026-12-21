@@ -45,6 +45,7 @@ import {
   SeriesFormErrors,
   validateUpdateSeries,
   normalizeSeriesDisplayOrderInput,
+  extractSeriesThumbnailKey,
 } from "@/types/series";
 import { LearnerVideoItem } from "@/types/video-api";
 import {
@@ -384,7 +385,7 @@ export default function SeriesDetailPage() {
     if (!series) return;
     setSeriesFormName(series.name || "");
     setSeriesFormJapaneseName(series.japaneseName || "");
-    setSeriesFormThumbnailKey(series.thumbnailKey || "");
+    setSeriesFormThumbnailKey(extractSeriesThumbnailKey(series.thumbnailKey));
     setSelectedThumbnailFile(null);
     setThumbnailPreviewUrl(series.thumbnailKey || "");
     setSeriesFormDescription(series.description || "");
@@ -400,16 +401,22 @@ export default function SeriesDetailPage() {
     e.preventDefault();
     if (!series) return;
 
-    const payload: UpdateSeriesRequest = {
+    const existingThumbnailKey =
+      extractSeriesThumbnailKey(seriesFormThumbnailKey) ||
+      extractSeriesThumbnailKey(thumbnailPreviewUrl);
+
+    const validationPayload: UpdateSeriesRequest = {
       name: seriesFormName.trim(),
       japaneseName: seriesFormJapaneseName.trim() || undefined,
-      thumbnailKey: seriesFormThumbnailKey.trim() || undefined,
+      thumbnailKey: selectedThumbnailFile
+        ? "has-image-file"
+        : existingThumbnailKey || undefined,
       description: seriesFormDescription.trim() || undefined,
       displayOrder: seriesFormDisplayOrder,
       isActive: seriesFormIsActive,
     };
 
-    const validation = validateUpdateSeries(payload);
+    const validation = validateUpdateSeries(validationPayload);
     if (!validation.isValid) {
       setSeriesFieldErrors(validation.errors);
       return;
@@ -419,7 +426,7 @@ export default function SeriesDetailPage() {
     setSeriesSubmitError(null);
 
     try {
-      let activeThumbnailKey = seriesFormThumbnailKey.trim();
+      let activeThumbnailKey = existingThumbnailKey;
 
       // BƯỚC 1: Nếu người dùng đã chọn tệp ảnh mới -> Chỉ lúc này mới chạy presign-url & upload lên S3!
       if (selectedThumbnailFile) {
@@ -427,8 +434,8 @@ export default function SeriesDetailPage() {
         try {
           const uploadRes = await storageApi.uploadFile(selectedThumbnailFile);
           if (uploadRes?.key) {
-            activeThumbnailKey = uploadRes.key;
-            setSeriesFormThumbnailKey(uploadRes.key);
+            activeThumbnailKey = extractSeriesThumbnailKey(uploadRes.key);
+            setSeriesFormThumbnailKey(activeThumbnailKey);
           }
         } catch (uploadErr) {
           console.error("Lỗi khi xin presign-url hoặc upload ảnh bìa:", uploadErr);
@@ -452,7 +459,20 @@ export default function SeriesDetailPage() {
 
       const updated = await seriesApi.update(series.id, payload);
       const resolvedUpdated = (updated as any)?.data || updated || {};
-      setSeries((prev) => (prev ? { ...prev, ...resolvedUpdated, thumbnailKey: thumbnailPreviewUrl || activeThumbnailKey || prev.thumbnailKey } : null));
+      const resolvedThumb =
+        typeof resolvedUpdated.thumbnailKey === "string" &&
+        resolvedUpdated.thumbnailKey.startsWith("http")
+          ? resolvedUpdated.thumbnailKey
+          : thumbnailPreviewUrl || activeThumbnailKey || series.thumbnailKey;
+      setSeries((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...resolvedUpdated,
+              thumbnailKey: resolvedThumb,
+            }
+          : null
+      );
       setIsEditSeriesModalOpen(false);
       setSelectedThumbnailFile(null);
       showToast("Cập nhật chuỗi bài học thành công!");

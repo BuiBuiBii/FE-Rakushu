@@ -38,6 +38,11 @@ import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { savePendingQuizResume } from "@/lib/srs-launch";
 import {
+  appendMediaStartFragment,
+  getMediaBaseUrl,
+  isS3PresignedUrlExpired,
+} from "@/lib/s3-media-url";
+import {
   getVideoMediaInfo,
   resolveVideoIdFromLesson,
 } from "@/services/video-thumbnail-service";
@@ -490,34 +495,26 @@ function formatHistoryMediaSeconds(seconds: number): string {
 }
 
 /**
- * Kiểm tra nhanh xem S3 Presigned URL có bị hết hạn hay không bằng cách parse X-Amz-Date và X-Amz-Expires
- */
-function isS3PresignedUrlExpired(url?: string | null): boolean {
-  if (!url || typeof url !== "string") return false;
-  if (!url.includes("X-Amz-Expires") || !url.includes("X-Amz-Date")) return false;
-  const matchDate = url.match(/X-Amz-Date=(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/);
-  const matchExp = url.match(/X-Amz-Expires=(\d+)/);
-  if (matchDate && matchExp) {
-    const [, y, m, d, h, min, s] = matchDate;
-    const signedAt = Date.UTC(+y, +m - 1, +d, +h, +min, +s);
-    const expiresSeconds = parseInt(matchExp[1], 10);
-    const expiresAt = signedAt + expiresSeconds * 1000;
-    // Coi như hết hạn nếu thời gian hiện tại đã vượt quá hoặc còn dưới 30 giây
-    return Date.now() >= expiresAt - 30000;
-  }
-  return false;
-}
-
-/**
  * Tự động làm mới Presigned URL từ Backend khi URL lưu trong DB từ quá khứ bị hết hạn
  */
 async function resolveFreshMediaUrl(
   mediaUrl: string,
   savedItemId?: string | null,
   targetWord?: string | null,
-  savedItems?: SrsItemDto[]
+  savedItems?: SrsItemDto[],
+  videoId?: string | null
 ): Promise<string | null> {
-  if (!mediaUrl) return null;
+  if (!mediaUrl && !videoId) return null;
+
+  // 0. Ưu tiên cao nhất: gọi trực tiếp theo videoId từ mediaMetadata (chỉ 1 API call)
+  if (videoId) {
+    try {
+      const mediaInfo = await getVideoMediaInfo(videoId);
+      if (mediaInfo.videoUrl && !isS3PresignedUrlExpired(mediaInfo.videoUrl)) {
+        return mediaInfo.videoUrl;
+      }
+    } catch {}
+  }
 
   // 1. Thử phân giải videoId trực tiếp từ URL hoặc tiêu đề bài học (vd: 第6課 -> 52000000-0000-0000-0000-000000000006)
   const vidFromLesson = resolveVideoIdFromLesson({ videoUrl: mediaUrl });
@@ -605,6 +602,10 @@ function QuestionAudioPlayer({
   const [progress, setProgress] = useState<number>(0);
   const [speed, setSpeed] = useState<number>(1.0);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const activeSrcRef = useRef<string>(activeSrc);
+  activeSrcRef.current = activeSrc;
+  const savedItemsRef = useRef<SrsItemDto[] | undefined>(savedItems);
+  savedItemsRef.current = savedItems;
 
   const startSec = startTime ?? 0;
   const rawEndSec = endTime ?? (startTime != null ? startTime + 5 : null);
@@ -619,16 +620,25 @@ function QuestionAudioPlayer({
         src,
         savedItemId,
         targetWord,
-        savedItems
+        savedItemsRef.current
       );
       if (freshUrl) setActiveSrc(freshUrl);
     } catch {
     } finally {
       setIsRefreshing(false);
     }
-  }, [src, savedItemId, targetWord, savedItems]);
+  }, [src, savedItemId, targetWord]);
 
   useEffect(() => {
+    const currentSrc = activeSrcRef.current;
+    if (
+      currentSrc &&
+      !isS3PresignedUrlExpired(currentSrc) &&
+      getMediaBaseUrl(currentSrc) === getMediaBaseUrl(src)
+    ) {
+      return;
+    }
+
     if (isS3PresignedUrlExpired(src)) {
       setActiveSrc("");
       void refreshUrl();
@@ -849,6 +859,7 @@ function QuestionVideoPlayer({
   savedItemId,
   targetWord,
   savedItems,
+  videoId,
 }: {
   src: string;
   startTime?: number | null;
@@ -857,6 +868,7 @@ function QuestionVideoPlayer({
   savedItemId?: string | null;
   targetWord?: string | null;
   savedItems?: SrsItemDto[];
+  videoId?: string | null;
 }) {
   const [activeSrc, setActiveSrc] = useState<string>(() =>
     isS3PresignedUrlExpired(src) ? "" : src
@@ -867,9 +879,19 @@ function QuestionVideoPlayer({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const [isFrameReady, setIsFrameReady] = useState<boolean>(false);
+  const [isPortraitVideo, setIsPortraitVideo] = useState<boolean>(false);
+  const [shouldLoadMedia, setShouldLoadMedia] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const activeSrcRef = useRef<string>(activeSrc);
+  activeSrcRef.current = activeSrc;
+  const loadErrorRef = useRef<string | null>(loadError);
+  loadErrorRef.current = loadError;
+  const savedItemsRef = useRef<SrsItemDto[] | undefined>(savedItems);
+  savedItemsRef.current = savedItems;
 
   const startSec = startTime ?? 0;
   const rawEndSec = endTime ?? (startTime != null ? startTime + 5 : null);
@@ -877,16 +899,40 @@ function QuestionVideoPlayer({
   const effectiveEnd =
     rawEndSec != null ? rawEndSec + AUDIO_TAIL_PADDING : null;
 
+  // Chỉ tải video từ S3 khi thẻ video tiến vào gần vùng hiển thị (tránh nhiều câu video tranh kết nối cùng lúc)
+  useEffect(() => {
+    if (shouldLoadMedia) return;
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
+      setShouldLoadMedia(true);
+      return;
+    }
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoadMedia(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "250px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shouldLoadMedia]);
+
   // Tự động phát hiện và làm mới Presigned URL S3 bị hết hạn
   const refreshUrl = useCallback(async () => {
     setIsRefreshing(true);
     setLoadError(null);
+    setIsFrameReady(false);
     try {
       const freshUrl = await resolveFreshMediaUrl(
         src,
         savedItemId,
         targetWord,
-        savedItems
+        savedItemsRef.current,
+        videoId
       );
       if (freshUrl) {
         setActiveSrc(freshUrl);
@@ -899,9 +945,23 @@ function QuestionVideoPlayer({
     } finally {
       setIsRefreshing(false);
     }
-  }, [src, savedItemId, targetWord, savedItems]);
+  }, [src, savedItemId, targetWord, videoId]);
 
   useEffect(() => {
+    // Giữ nguyên activeSrc khi poll AI evaluation trả lại cùng 1 file S3 chỉ khác chữ ký presigned (X-Amz-Date/Signature)
+    // để tránh remount <video> và abort luồng tải byte-range mỗi 5 giây.
+    const currentSrc = activeSrcRef.current;
+    if (
+      currentSrc &&
+      !loadErrorRef.current &&
+      !isS3PresignedUrlExpired(currentSrc) &&
+      getMediaBaseUrl(currentSrc) === getMediaBaseUrl(src)
+    ) {
+      return;
+    }
+
+    setIsFrameReady(false);
+    setIsPortraitVideo(false);
     if (isS3PresignedUrlExpired(src)) {
       setActiveSrc("");
       void refreshUrl();
@@ -949,6 +1009,9 @@ function QuestionVideoPlayer({
   };
 
   const handleTogglePlay = () => {
+    if (!shouldLoadMedia) {
+      setShouldLoadMedia(true);
+    }
     if (isRefreshing) return;
     if (loadError) {
       void refreshUrl();
@@ -1029,32 +1092,63 @@ function QuestionVideoPlayer({
     }
   };
 
+  const videoSrcWithFragment =
+    shouldLoadMedia && activeSrc
+      ? appendMediaStartFragment(activeSrc, startSec)
+      : undefined;
+
   return (
-    <div className="relative w-full max-w-xl mx-auto rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-slate-800 aspect-video shadow-md flex items-center justify-center select-none group/vid">
+    <div
+      ref={containerRef}
+      className="relative w-full max-w-xl mx-auto rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 dark:border-slate-800 aspect-video shadow-md flex items-center justify-center select-none group/vid"
+    >
       {activeSrc ? (
         <video
           key={activeSrc}
           ref={videoRef}
-          preload="metadata"
+          preload={shouldLoadMedia ? "auto" : "none"}
           playsInline
-          src={activeSrc}
-          className="w-full h-full object-contain"
+          src={videoSrcWithFragment}
+          className={cn(
+            "w-full h-full bg-slate-950 transition-opacity duration-200",
+            isPortraitVideo ? "object-contain" : "object-cover",
+            isFrameReady ? "opacity-100" : "opacity-0"
+          )}
           onLoadedMetadata={() => {
-            if (videoRef.current && startSec > 0) {
-              videoRef.current.currentTime = startSec;
+            if (videoRef.current) {
+              const { videoWidth, videoHeight } = videoRef.current;
+              setIsPortraitVideo(
+                videoWidth > 0 && videoHeight > 0 && videoHeight > videoWidth
+              );
+              if (
+                startSec > 0 &&
+                Math.abs(videoRef.current.currentTime - startSec) > 0.5
+              ) {
+                videoRef.current.currentTime = startSec;
+              }
             }
+            setIsBuffering(false);
+            setLoadError(null);
+          }}
+          onLoadedData={() => {
+            setIsFrameReady(true);
             setIsBuffering(false);
             setLoadError(null);
           }}
           onWaiting={() => setIsBuffering(true)}
           onCanPlay={() => {
+            setIsFrameReady(true);
             setIsBuffering(false);
             setLoadError(null);
           }}
           onSeeked={() => {
+            if (videoRef.current && videoRef.current.readyState >= 2) {
+              setIsFrameReady(true);
+            }
             setIsBuffering(false);
           }}
           onPlaying={() => {
+            setIsFrameReady(true);
             setIsBuffering(false);
             setIsPlaying(true);
             setLoadError(null);
@@ -1070,14 +1164,33 @@ function QuestionVideoPlayer({
         />
       ) : null}
 
-      {/* Overlay click to play/pause */}
+      {shouldLoadMedia && activeSrc && !isFrameReady && !loadError && !isRefreshing && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/90 text-slate-300">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium backdrop-blur-xs mt-16">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+            <span>Đang tải phân đoạn video...</span>
+          </div>
+        </div>
+      )}
+
+      {/* Overlay click to play/pause: ẩn hoàn toàn nút khi video đang phát, chỉ hiện khi dừng/buffering/lỗi */}
       <div
         onClick={handleTogglePlay}
-        className="absolute inset-0 bg-black/25 hover:bg-black/35 flex items-center justify-center transition-colors cursor-pointer"
+        className={cn(
+          "absolute inset-0 flex items-center justify-center transition-all duration-200 cursor-pointer",
+          isPlaying && !isBuffering && !isRefreshing && !loadError
+            ? "bg-transparent"
+            : "bg-black/25 hover:bg-black/35"
+        )}
       >
         <button
           type="button"
-          className="w-12 h-12 rounded-full bg-[#5B8267]/90 hover:bg-[#5B8267] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 cursor-pointer"
+          className={cn(
+            "w-12 h-12 rounded-full bg-[#5B8267]/90 hover:bg-[#5B8267] text-white flex items-center justify-center shadow-lg transition-all duration-200 cursor-pointer",
+            isPlaying && !isBuffering && !isRefreshing && !loadError
+              ? "opacity-0 scale-90 pointer-events-none"
+              : "opacity-100 hover:scale-105"
+          )}
           title={
             loadError
               ? "Bấm để tải lại video"
@@ -1203,6 +1316,7 @@ function renderQuestionMedia(
         savedItemId={savedItemId}
         targetWord={effectiveWord}
         savedItems={savedItems}
+        videoId={mediaMetadata?.videoId}
       />
     );
   }

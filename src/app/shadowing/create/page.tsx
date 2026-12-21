@@ -54,6 +54,9 @@ export default function CreateShadowingSessionPage() {
   const [editingMaterial, setEditingMaterial] =
     useState<ShadowingMaterialDto | null>(null);
   const [isLoadingMaterials, setIsLoadingMaterials] = useState(false);
+  const [materialIdsWithSessions, setMaterialIdsWithSessions] = useState<
+    Set<string>
+  >(() => new Set());
 
   // Step 3: Creating Session
   const [isCreatingSession, setIsCreatingSession] = useState(false);
@@ -68,6 +71,51 @@ export default function CreateShadowingSessionPage() {
       })
       .catch(() => { });
   }, []);
+
+  // Fetch material IDs that already have at least one created session
+  const fetchSessionMaterialIds = useCallback(async () => {
+    try {
+      const collectedIds = new Set<string>();
+      const addSessions = (items?: { material?: { id?: string | null } | null }[] | null) => {
+        (items || []).forEach((sess) => {
+          const matId = sess?.material?.id || (sess as { materialId?: string })?.materialId;
+          if (matId) collectedIds.add(String(matId).toLowerCase());
+        });
+      };
+
+      const [firstMyRes, allPublicRes] = await Promise.all([
+        shadowingSessionApi
+          .getMyShadowingSessions({ pageNumber: 1, pageSize: 100 })
+          .catch(() => null),
+        shadowingSessionApi
+          .getAllShadowingSessions({ pageNumber: 1, pageSize: 100 })
+          .catch(() => null),
+      ]);
+
+      addSessions(firstMyRes?.items);
+      addSessions(allPublicRes?.items);
+
+      let page = 2;
+      let hasNext = Boolean(firstMyRes?.hasNextPage);
+      while (hasNext && page <= 5) {
+        const nextRes = await shadowingSessionApi
+          .getMyShadowingSessions({ pageNumber: page, pageSize: 100 })
+          .catch(() => null);
+        if (!nextRes) break;
+        addSessions(nextRes.items);
+        hasNext = Boolean(nextRes.hasNextPage);
+        page++;
+      }
+
+      setMaterialIdsWithSessions(collectedIds);
+    } catch {
+      // Bỏ qua nếu không tải được danh sách phòng
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchSessionMaterialIds();
+  }, [fetchSessionMaterialIds]);
 
   // Fetch Materials for Selected Video
   const isPollingMaterialsRef = useRef(false);
@@ -89,6 +137,9 @@ export default function CreateShadowingSessionPage() {
         });
         const items = res.items || [];
         setMaterials(items);
+        if (!silent) {
+          void fetchSessionMaterialIds();
+        }
       } catch {
         if (!silent) {
           setMaterials([]);
@@ -101,7 +152,7 @@ export default function CreateShadowingSessionPage() {
         }
       }
     },
-    []
+    [fetchSessionMaterialIds]
   );
 
   // Auto-polling danh sách trích đoạn của video đang chọn mỗi 3 giây
@@ -440,6 +491,7 @@ export default function CreateShadowingSessionPage() {
             videoId={selectedVideo?.id || null}
             speakers={speakers}
             materials={materials}
+            materialIdsWithSessions={materialIdsWithSessions}
             selectedMaterialId={selectedMaterial?.id || null}
             editingMaterialId={editingMaterial?.id || null}
             onSelectMaterial={(mat) => {
@@ -448,6 +500,9 @@ export default function CreateShadowingSessionPage() {
               setSelectedMaterial(mat);
             }}
             onEditMaterial={(mat) => {
+              if (mat.id && materialIdsWithSessions.has(mat.id.toLowerCase())) {
+                return;
+              }
               setCreateSessionError(null);
               setSelectedMaterial(null);
               setEditingMaterial(mat);
@@ -464,6 +519,7 @@ export default function CreateShadowingSessionPage() {
           {selectedMaterial ? (
             <Step3SessionCreator
               selectedMaterial={selectedMaterial}
+              segments={segments}
               videoTitle={selectedVideo?.title}
               videoThumbnailUrl={videoThumbnailUrl}
               speakers={speakers}

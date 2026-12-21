@@ -10,7 +10,6 @@ import {
   Trash2,
   Ban,
   LogOut,
-  Radio,
   Users,
   Video,
   Globe,
@@ -425,24 +424,6 @@ export function RoomHeader({
                     Riêng tư
                   </>
                 )}
-              </span>
-
-              {/* Realtime Hub Status Pill */}
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${hubStatus === "connected"
-                  ? "bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#395342] dark:text-[#b5dec0] border-[#5B8267]/25 dark:border-[#7da78c]/50"
-                  : hubStatus === "reconnecting"
-                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 animate-pulse"
-                    : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                  }`}
-                title="Trạng thái kết nối trực tiếp phòng"
-              >
-                <Radio className="w-3 h-3" />
-                {hubStatus === "connected"
-                  ? "Trực tiếp"
-                  : hubStatus === "reconnecting"
-                    ? "Đang kết nối lại"
-                    : "Mất kết nối"}
               </span>
             </div>
 
