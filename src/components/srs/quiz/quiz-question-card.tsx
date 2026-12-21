@@ -190,6 +190,11 @@ export function QuizQuestionCard({
         parsedPrompt.focusToken ||
         undefined
       }
+      videoId={
+        question.mediaMetadata?.videoId ||
+        (question.mediaMetadata as any)?.video_id ||
+        question.originContext?.videoId
+      }
       videoUrl={question.videoUrl || question.originContext?.videoSrc}
       videoThumbnail={question.originContext?.videoThumbnail}
       videoTitle={

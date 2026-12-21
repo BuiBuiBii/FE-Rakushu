@@ -424,6 +424,12 @@ export function QuizSummary({
                                 parsedPrompt.focusToken ||
                                 undefined
                               }
+                              videoId={
+                                currentItem.question.mediaMetadata?.videoId ||
+                                (currentItem.question.mediaMetadata as any)
+                                  ?.video_id ||
+                                currentItem.question.originContext?.videoId
+                              }
                               videoUrl={
                                 currentItem.question.videoUrl ||
                                 currentItem.question.originContext?.videoSrc
@@ -487,6 +493,11 @@ export function QuizSummary({
                         currentItem.question.originContext?.videoTitle ||
                         targetWord ||
                         currentItem.question.kanjiWord
+                      }
+                      videoId={
+                        currentItem.question.mediaMetadata?.videoId ||
+                        (currentItem.question.mediaMetadata as any)?.video_id ||
+                        currentItem.question.originContext?.videoId
                       }
                       videoUrl={
                         currentItem.question.videoUrl ||
