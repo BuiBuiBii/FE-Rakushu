@@ -144,36 +144,38 @@ export function QuizPromptStage({
 }: QuizPromptStageProps) {
   const { canonicalType } = parsed;
 
-  // ── 1. VIDEO_CLOZE: Video player docked directly above subtitle cloze strip ──
+  // ── 1. VIDEO_CLOZE: Wide 16:9 video frame + clean borderless transcript cloze ─
   if (canonicalType === "VIDEO_CLOZE") {
     return (
-      <div className="space-y-2.5">
+      <div className="w-full space-y-3">
         {parsed.scenarioIntro && (
           <p className="text-xs sm:text-[13px] font-semibold text-slate-600 dark:text-slate-300 text-center">
             {parsed.scenarioIntro}
           </p>
         )}
 
-        <div className="w-full rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800 bg-slate-950 shadow-sm">
-          {mediaNode && <div className="w-full">{mediaNode}</div>}
+        {mediaNode && (
+          <div className="w-full rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800 bg-slate-950 shadow-sm">
+            {mediaNode}
+          </div>
+        )}
 
-          {/* Docked Subtitle Cloze Strip */}
-          {parsed.clozeSentenceJp && (
-            <div className="px-4 py-3 sm:px-5 sm:py-3.5 bg-slate-900/95 border-t border-slate-800/90 flex flex-col items-center text-center gap-1">
-              <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400/90">
-                <Subtitles className="w-3.5 h-3.5" />
-                <span>Phụ đề câu thoại</span>
-              </div>
-              <div className="text-base sm:text-[18px] font-bold text-white tracking-wide">
-                <ClozeSentenceText
-                  sentence={parsed.clozeSentenceJp}
-                  filledText={selectedChoiceText}
-                  variant="subtitle"
-                />
-              </div>
+        {/* Transcript Cloze (không background nền) */}
+        {parsed.clozeSentenceJp && (
+          <div className="pt-0.5 flex flex-col items-center text-center gap-1">
+            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+              <Subtitles className="w-3.5 h-3.5" />
+              <span>Phụ đề câu thoại</span>
             </div>
-          )}
-        </div>
+            <div className="text-base sm:text-[18px] font-bold text-slate-900 dark:text-white tracking-wide">
+              <ClozeSentenceText
+                sentence={parsed.clozeSentenceJp}
+                filledText={selectedChoiceText}
+                variant="card"
+              />
+            </div>
+          </div>
+        )}
       </div>
     );
   }

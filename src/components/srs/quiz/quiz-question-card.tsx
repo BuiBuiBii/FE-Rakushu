@@ -179,6 +179,7 @@ export function QuizQuestionCard({
 
   const mediaElement = hasRenderableMedia ? (
     <QuizMediaViewer
+      key={question.id}
       type={question.mediaType || question.questionType}
       audioUrl={question.audioUrl}
       audioText={safeAudioFallbackText}
@@ -188,6 +189,11 @@ export function QuizQuestionCard({
         question.originContext?.videoTitle ||
         parsedPrompt.focusToken ||
         undefined
+      }
+      videoId={
+        question.mediaMetadata?.videoId ||
+        (question.mediaMetadata as any)?.video_id ||
+        question.originContext?.videoId
       }
       videoUrl={question.videoUrl || question.originContext?.videoSrc}
       videoThumbnail={question.originContext?.videoThumbnail}
@@ -298,7 +304,7 @@ export function QuizQuestionCard({
           ref={cardScrollRef}
           className="h-full overflow-y-auto overflow-x-hidden px-3.5 sm:px-5 py-4 sm:py-5 scrollbar-thin"
         >
-          <div className="min-h-full w-full max-w-2xl mx-auto flex flex-col justify-center gap-5 sm:gap-6">
+          <div className="min-h-full w-full max-w-2xl mx-auto flex flex-col justify-center gap-4 sm:gap-5">
             {/* 1. VÙNG ĐỀ BÀI & NGỮ CẢNH THEO TỪNG DẠNG */}
             <QuizPromptStage
               parsed={parsedPrompt}
