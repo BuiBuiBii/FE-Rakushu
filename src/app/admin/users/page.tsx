@@ -1,18 +1,20 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { Users, UserPlus, ShieldCheck } from "lucide-react";
+import { Users } from "lucide-react";
 import { showTopToast } from "@/lib/toast-helper";
 import { AdminUserAccount, AccountFilterState, AccountStatus, UserItemResponse, ApiUserStatus } from "@/types/admin";
-import { INITIAL_ADMIN_ACCOUNTS, calculateAccountStats } from "@/services/admin-data";
+import { INITIAL_ADMIN_ACCOUNTS, calculateAccountStats, mapApiUserStatus } from "@/services/admin-data";
 import { adminApi } from "@/api";
 import { AccountStatsCards } from "@/components/admin/account-stats-cards";
 import { AccountStatusTable } from "@/components/admin/account-status-table";
 import { AccountStatusModal } from "@/components/admin/account-status-modal";
-import { CreateUserModal } from "@/components/admin/create-user-modal";
-import { EditRoleModal } from "@/components/admin/edit-role-modal";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { isUsableAvatarUrl } from "@/lib/avatar";
+import {
+  fetchAllSubscriptions,
+  findActiveSubscriptionsForUser,
+} from "@/components/admin/user-subscription-helpers";
 
 const pickUsableAvatarUrl = (
   ...candidates: Array<string | null | undefined>
@@ -31,13 +33,7 @@ const mapApiUserToAccount = (item: UserItemResponse): AdminUserAccount => {
   if (roleCode.includes("admin")) role = "admin";
   else if (roleCode.includes("curator")) role = "curator";
 
-  const statusCode = item.status?.toLowerCase() || "active";
-  let status: AccountStatus = "active";
-  if (statusCode === "suspended" || statusCode === "locked" || statusCode === "inactive") {
-    status = "suspended";
-  } else if (statusCode === "banned") {
-    status = "banned";
-  }
+  const status = mapApiUserStatus(item.status, item as any);
 
   return {
     id: item.id,
@@ -67,16 +63,34 @@ export default function AdminAccountStatusPage() {
   });
   const [selectedUserForModal, setSelectedUserForModal] = useState<AdminUserAccount | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
-  const [isEditRoleModalOpen, setIsEditRoleModalOpen] = useState<boolean>(false);
 
-  // Nạp danh sách người dùng thực tế từ Backend API
+  // Nạp danh sách người dùng và gói đăng ký thực tế từ Backend API
   const fetchUsers = async () => {
     try {
       setIsLoading(true);
-      const res = await adminApi.getUsers();
+      const [res, allSubscriptions] = await Promise.all([
+        adminApi.getUsers(),
+        fetchAllSubscriptions().catch((subErr) => {
+          console.warn("Không thể tải danh sách gói đăng ký cho bảng tài khoản:", subErr);
+          return [];
+        }),
+      ]);
       if (res && Array.isArray(res.items)) {
-        const mapped = res.items.map(mapApiUserToAccount);
+        const mapped = res.items.map((item) => {
+          const base = mapApiUserToAccount(item);
+          const activeSubs = findActiveSubscriptionsForUser(
+            allSubscriptions,
+            base.id,
+            base.email
+          );
+          const activePlanNames = activeSubs
+            .map((sub) => (sub.plan?.name || sub.plan?.code || "").trim())
+            .filter(Boolean);
+          return {
+            ...base,
+            activePlanNames,
+          };
+        });
         setAccounts(mapped);
 
         // Nếu API danh sách chưa trả về avatar, lấy bổ sung từ profile chi tiết của từng tài khoản
@@ -151,7 +165,8 @@ export default function AdminAccountStatusPage() {
     }
 
     let apiStatus: ApiUserStatus = "Active";
-    if (newStatus === "suspended") apiStatus = "Inactive";
+    if (newStatus === "unverified") apiStatus = "Unverified";
+    else if (newStatus === "suspended") apiStatus = "Inactive";
     else if (newStatus === "banned") apiStatus = "Banned";
 
     try {
@@ -173,6 +188,7 @@ export default function AdminAccountStatusPage() {
 
       const statusLabels: Record<AccountStatus, string> = {
         active: "Hoạt động",
+        unverified: "Chưa xác thực",
         suspended: "Tạm khóa",
         banned: "Đã khóa",
       };
@@ -191,28 +207,9 @@ export default function AdminAccountStatusPage() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Breadcrumb & Actions */}
+      {/* Breadcrumb */}
       <AdminBreadcrumb
         items={[{ label: "Quản lý trạng thái tài khoản" }]}
-        rightSlot={
-          <>
-            <button
-              onClick={() => setIsEditRoleModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4 text-[#5B8267] dark:text-[#b5dec0]" />
-              <span>Quản lý vai trò</span>
-            </button>
-
-            <button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#496B53] text-white text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md transition-all cursor-pointer"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Thêm người dùng</span>
-            </button>
-          </>
-        }
       />
 
       {/* 4 Stats Cards */}
@@ -237,26 +234,6 @@ export default function AdminAccountStatusPage() {
         user={selectedUserForModal}
         onClose={() => setIsModalOpen(false)}
         onConfirm={handleSaveStatus}
-      />
-
-      {/* Create User Modal */}
-      <CreateUserModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={(msg) => {
-          fetchUsers();
-          showTopToast(msg, "success");
-        }}
-      />
-
-      {/* Edit Role Modal */}
-      <EditRoleModal
-        isOpen={isEditRoleModalOpen}
-        onClose={() => setIsEditRoleModalOpen(false)}
-        onSuccess={(msg) => {
-          fetchUsers();
-          showTopToast(msg, "success");
-        }}
       />
     </div>
   );

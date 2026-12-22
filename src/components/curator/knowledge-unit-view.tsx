@@ -1142,7 +1142,6 @@ function CreateKnowledgeUnitModal({
     proficiencyLevels[0]?.id || ""
   );
   const [knowledgeType, setKnowledgeType] = useState<KnowledgeUnitType>("Word");
-  const [audioKey, setAudioKey] = useState<string>("");
   const [isActive, setIsActive] = useState<boolean>(false);
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -1177,7 +1176,7 @@ function CreateKnowledgeUnitModal({
       knowledgeType,
       expression: expression.trim(),
       reading: reading.trim() ? reading.trim() : null,
-      audioKey: audioKey.trim() ? audioKey.trim() : null,
+      audioKey: null,
       isActive,
     };
 
@@ -1332,20 +1331,6 @@ function CreateKnowledgeUnitModal({
                 })}
               </select>
             </div>
-          </div>
-
-          {/* Audio Key */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Audio Key
-            </label>
-            <input
-              type="text"
-              placeholder="VD: audio/vocab/kaihatsu.mp3"
-              value={audioKey}
-              onChange={(e) => setAudioKey(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] font-mono text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267]"
-            />
           </div>
 
           {/* Active Switch (always starts Inactive until question-backed) */}
