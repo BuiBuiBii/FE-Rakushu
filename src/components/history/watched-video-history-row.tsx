@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { BookOpen, Clock, Play, Trash2 } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock, Play, Trash2 } from "lucide-react";
 import {
   formatTimeSeconds,
   WatchedVideoHistoryItem,
@@ -24,11 +24,25 @@ export function WatchedVideoHistoryRow({
   onDeleteItem,
 }: WatchedVideoHistoryRowProps) {
   const isCompleted = item.watchCoveragePercent >= 90;
+  const watchHref = isCompleted
+    ? `/watch/${item.videoId}`
+    : `/watch/${item.videoId}?t=${Math.floor(item.lastPosition || 0)}`;
 
   return (
-    <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-[#5B8267]/40 transition-all flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-5 group">
+    <div className="relative rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-[#5B8267]/50 transition-all flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-5 group cursor-pointer">
+      {/* Stretched link cho phép click vào toàn bộ ô video (hỗ trợ cả Ctrl/Middle-click mở tab mới) */}
+      <Link
+        href={watchHref}
+        aria-label={
+          isCompleted
+            ? `Xem lại video đã hoàn thành: ${item.title}`
+            : `Học tiếp video: ${item.title}`
+        }
+        className="absolute inset-0 z-0 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B8267]"
+      />
+
       {/* ── Left: Video Thumbnail with Duration & Coverage badges ── */}
-      <div className="relative w-full lg:w-72 aspect-video rounded-2xl overflow-hidden bg-slate-900 shrink-0">
+      <div className="relative z-0 pointer-events-none w-full lg:w-72 aspect-video rounded-2xl overflow-hidden bg-slate-900 shrink-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={item.thumbnail}
@@ -71,7 +85,7 @@ export function WatchedVideoHistoryRow({
       </div>
 
       {/* ── Middle: Metadata & Visual Timeline Heatmap ── */}
-      <div className="flex-1 min-w-0 space-y-3">
+      <div className="relative z-0 pointer-events-none flex-1 min-w-0 space-y-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap text-xs text-slate-400">
             {item.seriesTitle && (
@@ -105,7 +119,10 @@ export function WatchedVideoHistoryRow({
         </div>
 
         {/* ── Visual Timeline Heatmap (Continuous Playback Intervals) ── */}
-        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/70 dark:border-slate-800 space-y-2">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative z-10 pointer-events-auto p-3 rounded-2xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/70 dark:border-slate-800 space-y-2"
+        >
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-700 dark:text-slate-200 text-[11.5px] flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -117,6 +134,7 @@ export function WatchedVideoHistoryRow({
           </div>
 
           <HistoryTimelineBar
+            videoId={item.videoId}
             duration={item.duration}
             intervals={item.watchedIntervals}
             learningUnits={item.learningUnits}
@@ -140,10 +158,13 @@ export function WatchedVideoHistoryRow({
       </div>
 
       {/* ── Right: Action Buttons ── */}
-      <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between lg:justify-center gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800 shrink-0">
+      <div className="relative z-10 flex flex-row lg:flex-col items-center lg:items-end justify-between lg:justify-center gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800 shrink-0">
         <button
           type="button"
-          onClick={() => onOpenUnitsModal(item)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenUnitsModal(item);
+          }}
           className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#5B8267]/30 hover:border-[#5B8267] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] text-xs font-bold transition-all shadow-2xs cursor-pointer w-full sm:w-auto"
         >
           <BookOpen className="w-3.5 h-3.5" />
@@ -152,18 +173,34 @@ export function WatchedVideoHistoryRow({
           </span>
         </button>
 
-        <Link
-          href={`/watch/${item.videoId}?t=${Math.floor(item.lastPosition || 0)}`}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-xs cursor-pointer w-full sm:w-auto"
-        >
-          <Play className="w-3.5 h-3.5 fill-current" />
-          <span>Học tiếp ({formatTimeSeconds(item.lastPosition || 0)})</span>
-        </Link>
+        {isCompleted ? (
+          <Link
+            href={watchHref}
+            onClick={(e) => e.stopPropagation()}
+            title="Video đã hoàn thành — bấm để xem lại từ đầu"
+            className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl border border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all shadow-2xs cursor-pointer w-full sm:w-auto"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Đã hoàn thành</span>
+          </Link>
+        ) : (
+          <Link
+            href={watchHref}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-xs cursor-pointer w-full sm:w-auto"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Học tiếp ({formatTimeSeconds(item.lastPosition || 0)})</span>
+          </Link>
+        )}
 
         {onDeleteItem && (
           <button
             type="button"
-            onClick={(e) => onDeleteItem(item.videoId, item.title, e)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onDeleteItem(item.videoId, item.title, e);
+            }}
             className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
             title="Xóa video này khỏi lịch sử xem"
           >
