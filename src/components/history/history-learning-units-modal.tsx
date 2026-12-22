@@ -566,13 +566,24 @@ export function HistoryLearningUnitsModal({
           </span>
 
           <div className="flex items-center gap-2">
-            <Link
-              href={`/watch/${video.videoId}?t=${Math.floor(video.lastPosition || 0)}`}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Học tiếp tại {formatTimeSeconds(video.lastPosition || 0)}</span>
-            </Link>
+            {video.watchCoveragePercent >= 90 ? (
+              <Link
+                href={`/watch/${video.videoId}`}
+                title="Video đã hoàn thành — bấm để xem lại từ đầu"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all shadow-2xs cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Đã hoàn thành</span>
+              </Link>
+            ) : (
+              <Link
+                href={`/watch/${video.videoId}?t=${Math.floor(video.lastPosition || 0)}`}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Học tiếp tại {formatTimeSeconds(video.lastPosition || 0)}</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={onClose}
