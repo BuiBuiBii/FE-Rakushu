@@ -563,7 +563,7 @@ export function CueWorkflowStepper({
     return charArray.slice(selectedCharStart, selectedCharEnd).join("");
   }, [charArray, selectedCharStart, selectedCharEnd]);
 
-  // Danh sách Knowledge Units khớp chính xác toàn bộ phần ký tự đã bôi đen (từ đầu đến cuối)
+  // Danh sách Knowledge Units liên quan đến ký tự/cụm từ đã bôi đen hoặc từ khóa tìm kiếm
   const displayKuList = useMemo(() => {
     const highlighted = selectedHighlightedText.trim().toLowerCase();
     const searchQ = kuSearchTerm.trim().toLowerCase();
@@ -571,35 +571,62 @@ export function CueWorkflowStepper({
 
     if (highlighted) {
       const highlightedHira = katakanaToHiragana(highlighted);
-      const exactMatches = kuList.filter((ku) => {
+      const getMatchRank = (ku: KnowledgeUnitDto): number | null => {
         const expr = (ku.expression || "").trim().toLowerCase();
         const reading = (ku.reading || "").trim().toLowerCase();
-        if (!expr && !reading) return false;
+        if (!expr && !reading) return null;
 
         const exprHira = katakanaToHiragana(expr);
         const readingHira = katakanaToHiragana(reading);
 
-        // Khi đã bôi đen, chỉ hiển thị Learning Unit khớp ĐÚNG toàn bộ chuỗi đã bôi đen
-        const isExactExpr = Boolean(expr && (expr === highlighted || exprHira === highlightedHira));
-        const isExactReading = Boolean(
-          reading && (reading === highlighted || readingHira === highlightedHira)
-        );
-        if (!isExactExpr && !isExactReading) return false;
-
         if (searchQ && searchQ !== highlighted) {
-          return expr.includes(searchQ) || reading.includes(searchQ);
+          const searchHira = katakanaToHiragana(searchQ);
+          const matchesSearch =
+            expr.includes(searchQ) ||
+            reading.includes(searchQ) ||
+            exprHira.includes(searchHira) ||
+            readingHira.includes(searchHira);
+          if (!matchesSearch) return null;
         }
-        return true;
-      });
 
-      // Ưu tiên khớp đúng expression trước khớp reading
-      return exactMatches.sort((a, b) => {
-        const aExpr = (a.expression || "").trim().toLowerCase();
-        const bExpr = (b.expression || "").trim().toLowerCase();
-        const aExact = aExpr === highlighted || katakanaToHiragana(aExpr) === highlightedHira ? 0 : 1;
-        const bExact = bExpr === highlighted || katakanaToHiragana(bExpr) === highlightedHira ? 0 : 1;
-        return aExact - bExact;
-      });
+        // 0: Khớp chính xác biểu thức hoặc cách đọc
+        if (expr && (expr === highlighted || exprHira === highlightedHira)) return 0;
+        if (reading && (reading === highlighted || readingHira === highlightedHira)) return 1;
+
+        // 2: Biểu thức bắt đầu bằng chuỗi bôi đen (ví dụ bôi "停" -> "停滞")
+        if (expr && (expr.startsWith(highlighted) || exprHira.startsWith(highlightedHira))) return 2;
+
+        // 3: Biểu thức hoặc cách đọc chứa chuỗi bôi đen (ví dụ bôi "滞" -> "停滞")
+        if (
+          (expr && (expr.includes(highlighted) || exprHira.includes(highlightedHira))) ||
+          (reading && (reading.includes(highlighted) || readingHira.includes(highlightedHira)))
+        ) {
+          return 3;
+        }
+
+        // 4: Đoạn bôi đen chứa biểu thức hoặc cách đọc của đơn vị tri thức (ví dụ bôi "停滞する" -> "停滞")
+        if (
+          (expr && (highlighted.includes(expr) || highlightedHira.includes(exprHira))) ||
+          (reading && (highlighted.includes(reading) || highlightedHira.includes(readingHira)))
+        ) {
+          return 4;
+        }
+
+        return null;
+      };
+
+      return kuList
+        .map((ku) => ({ ku, rank: getMatchRank(ku) }))
+        .filter((item): item is { ku: KnowledgeUnitDto; rank: number } => item.rank !== null)
+        .sort((a, b) => {
+          if (a.rank !== b.rank) return a.rank - b.rank;
+          // Cùng hạng: ưu tiên biểu thức gần độ dài với phần bôi đen (nhưng vẫn ưu tiên từ dài hơn khi tách từ trong cụm dài)
+          if (a.rank === 4) {
+            return (b.ku.expression || "").length - (a.ku.expression || "").length;
+          }
+          return (a.ku.expression || "").length - (b.ku.expression || "").length;
+        })
+        .map((item) => item.ku);
     }
 
     const searchHira = katakanaToHiragana(searchQ);
@@ -695,7 +722,9 @@ export function CueWorkflowStepper({
 
   // 2. Fetch active Knowledge Units strictly belonging to selected Knowledge Collection
   useEffect(() => {
-    const targetQuery = (selectedHighlightedText || kuSearchTerm || "").trim();
+    const highlightedQuery = selectedHighlightedText.trim();
+    const typedQuery = kuSearchTerm.trim();
+    const targetQuery = typedQuery || highlightedQuery;
     if (!isAddingLu || !selectedCollectionId || !targetQuery) {
       if (!selectedCollectionId || !targetQuery) {
         setKuList([]);
@@ -707,16 +736,40 @@ export function CueWorkflowStepper({
     setAddLuError(null);
 
     const timer = setTimeout(() => {
-      knowledgeUnitApi
-        .getKnowledgeUnits({
-          knowledgeCollectionId: selectedCollectionId,
-          active: "true",
-          searchTerm: targetQuery,
-          pageSize: 50,
-        })
-        .then((res) => {
+      // Nếu người dùng bôi đen cụm dài (vd: "停滞する", "雨が続き"), tìm thêm theo các cụm Kanji bên trong
+      const queries = new Set<string>([targetQuery]);
+      if (highlightedQuery && Array.from(highlightedQuery).length >= 2) {
+        const kanjiMatches = highlightedQuery.match(/[\u4E00-\u9FAF\u3400-\u4DBF]+/g) || [];
+        for (const k of kanjiMatches) {
+          if (k && k !== targetQuery && queries.size < 4) {
+            queries.add(k);
+          }
+        }
+      }
+
+      Promise.all(
+        Array.from(queries).map((q) =>
+          knowledgeUnitApi
+            .getKnowledgeUnits({
+              knowledgeCollectionId: selectedCollectionId,
+              active: "true",
+              searchTerm: q,
+              pageSize: 50,
+            })
+            .catch(() => null)
+        )
+      )
+        .then((responses) => {
           if (!isMounted) return;
-          setKuList(res?.items || []);
+          const mergedMap = new Map<string, KnowledgeUnitDto>();
+          for (const res of responses) {
+            for (const item of res?.items || []) {
+              if (item?.id && !mergedMap.has(item.id)) {
+                mergedMap.set(item.id, item);
+              }
+            }
+          }
+          setKuList(Array.from(mergedMap.values()));
         })
         .catch((err) => {
           if (!isMounted) return;
@@ -884,8 +937,22 @@ export function CueWorkflowStepper({
     if (!expr) return;
 
     const text = japaneseText || "";
-    // 1. Tìm vị trí khớp bắt đầu từ hoặc gần selectedCharStart hiện tại
-    let foundIdx = text.indexOf(expr, selectedCharStart);
+    // 1. Ưu tiên vị trí chứa hoặc chồng lên vùng ký tự đang bôi đen hiện tại
+    let foundIdx = -1;
+    let searchFrom = 0;
+    while (searchFrom <= text.length) {
+      const idx = text.indexOf(expr, searchFrom);
+      if (idx === -1) break;
+      const exprEnd = idx + expr.length;
+      if (idx < selectedCharEnd && exprEnd > selectedCharStart) {
+        foundIdx = idx;
+        break;
+      }
+      searchFrom = idx + 1;
+    }
+    if (foundIdx === -1) {
+      foundIdx = text.indexOf(expr, selectedCharStart);
+    }
     if (foundIdx === -1) {
       foundIdx = text.indexOf(expr);
     }
@@ -2853,7 +2920,7 @@ export function CueWorkflowStepper({
                                 Chưa bôi đen từ hoặc cụm từ
                               </p>
                               <p className="text-[11px] text-slate-400">
-                                Vui lòng dùng chuột bôi đen các chữ tiếng Nhật ở Bước 1 bên trên để tìm kiếm đơn vị tri thức trong phạm vi đó.
+                                Vui lòng dùng chuột bôi đen một hoặc nhiều ký tự tiếng Nhật ở Bước 1 bên trên để hiển thị các đơn vị tri thức liên quan.
                               </p>
                             </div>
                           ) : displayKuList.length === 0 ? (

@@ -22,7 +22,7 @@ import {
 import { showTopToast } from "@/lib/toast-helper";
 import { isUsableAvatarUrl } from "@/lib/avatar";
 import { AdminUserAccount, AdminUserAccountDetail, AccountStatus, UserRole, UserDetailResponse, ApiUserStatus } from "@/types/admin";
-import { INITIAL_ADMIN_ACCOUNTS, getAdminUserDetail } from "@/services/admin-data";
+import { INITIAL_ADMIN_ACCOUNTS, getAdminUserDetail, mapApiUserStatus } from "@/services/admin-data";
 import { adminApi } from "@/api";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { AccountStatusBadge } from "@/components/admin/account-status-badge";
@@ -157,13 +157,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
       if (roleCode.includes("admin")) role = "admin";
       else if (roleCode.includes("curator")) role = "curator";
 
-      const statusCode = userApiData.status?.toLowerCase() || "active";
-      let status: AccountStatus = "active";
-      if (statusCode === "suspended" || statusCode === "locked" || statusCode === "inactive") {
-        status = "suspended";
-      } else if (statusCode === "banned") {
-        status = "banned";
-      }
+      const status = mapApiUserStatus(userApiData.status, userApiData as any);
 
       return {
         id: userApiData.id,
@@ -253,7 +247,8 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
     }
 
     let apiStatus: ApiUserStatus = "Active";
-    if (newStatus === "suspended") apiStatus = "Inactive";
+    if (newStatus === "unverified") apiStatus = "Unverified";
+    else if (newStatus === "suspended") apiStatus = "Inactive";
     else if (newStatus === "banned") apiStatus = "Banned";
 
     try {
@@ -267,6 +262,7 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
 
       const statusLabels: Record<AccountStatus, string> = {
         active: "Hoạt động",
+        unverified: "Chưa xác thực",
         suspended: "Tạm khóa",
         banned: "Đã khóa",
       };
@@ -309,29 +305,6 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
     }
   };
 
-  const getTierBadge = (tier: string) => {
-    switch (tier) {
-      case "pro":
-        return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
-            Gói Immersion Pro (VIP)
-          </span>
-        );
-      case "basic":
-        return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45">
-            Gói Cơ Bản
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-slate-500 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-            Gói Miễn Phí
-          </span>
-        );
-    }
-  };
-
   const renderPlanBadges = () => {
     if (isLoadingPlan) {
       return (
@@ -341,21 +314,21 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
       );
     }
 
-    if (activePlans.length > 0) {
-      return activePlans.map((sub) => {
-        const planName = sub.plan?.name || sub.plan?.code || "Gói đang dùng";
-        return (
-          <span
-            key={sub.id}
-            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45"
-          >
-            Gói: {planName}
-          </span>
-        );
-      });
+    if (activePlans.length === 0) {
+      return null;
     }
 
-    return getTierBadge(userDetail.tier);
+    return activePlans.map((sub) => {
+      const planName = sub.plan?.name || sub.plan?.code || "Gói đang dùng";
+      return (
+        <span
+          key={sub.id}
+          className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#5B8267]/12 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45"
+        >
+          Gói: {planName}
+        </span>
+      );
+    });
   };
 
   const effectiveBreadcrumbTab =
@@ -391,13 +364,15 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
             : []),
         ]}
         rightSlot={
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#476852] transition-colors shadow-sm cursor-pointer"
-          >
-            <Edit2 className="w-3.5 h-3.5" />
-            <span>Đổi trạng thái tài khoản</span>
-          </button>
+          userDetail.status !== "unverified" ? (
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#476852] transition-colors shadow-sm cursor-pointer"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+              <span>Đổi trạng thái tài khoản</span>
+            </button>
+          ) : undefined
         }
       />
 
@@ -426,9 +401,11 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                   "absolute -bottom-1 -right-1 w-4 h-4 rounded-full ring-4 ring-white dark:ring-[#151f2b]",
                   userDetail.status === "active"
                     ? "bg-[#5B8267] dark:bg-[#7da78c]"
-                    : userDetail.status === "suspended"
-                      ? "bg-amber-500"
-                      : "bg-rose-500"
+                    : userDetail.status === "unverified"
+                      ? "bg-sky-500"
+                      : userDetail.status === "suspended"
+                        ? "bg-amber-500"
+                        : "bg-rose-500"
                 )}
               />
             </div>
@@ -504,48 +481,44 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
         subResetSignal={tabResetSignal}
         overviewContent={
           <div className="space-y-6">
-            {/* Thông tin hồ sơ & Mục tiêu học tập từ API */}
+            {/* Thông tin hồ sơ học tập từ API */}
             {userApiData?.profile && (
               <div className="bg-white dark:bg-[#151f2b] rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-[#5B8267]" />
-                  <span>Hồ sơ & Mục tiêu học tập</span>
+                  <span>Hồ sơ học tập</span>
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div
+                  className={cn(
+                    "grid grid-cols-1 gap-4 text-xs",
+                    userApiData.profile.interests &&
+                      userApiData.profile.interests.length > 0 &&
+                      "md:grid-cols-2"
+                  )}
+                >
                   <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
                     <span className="text-slate-400 block font-medium mb-1">Trình độ JLPT</span>
                     <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
-                      {userApiData.profile.level?.code || "Chưa thiết lập"} {userApiData.profile.level?.name ? `(${userApiData.profile.level.name})` : ""}
+                      {userApiData.profile.level?.code || "Chưa thiết lập"}{" "}
+                      {userApiData.profile.level?.name ? `(${userApiData.profile.level.name})` : ""}
                     </span>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-400 block font-medium mb-1">Mục tiêu học hàng ngày</span>
-                    <span className="font-bold text-sm text-[#5B8267] dark:text-[#b5dec0]">
-                      {userApiData.profile.dailyLearningMinutes || 0} phút/ngày
-                    </span>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-400 block font-medium mb-1">Thời lượng mỗi phiên</span>
-                    <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
-                      {userApiData.profile.sessionDurationMinutes || 0} phút/phiên
-                    </span>
-                  </div>
-                </div>
-                {userApiData.profile.interests && userApiData.profile.interests.length > 0 && (
-                  <div>
-                    <span className="text-slate-400 text-xs block font-medium mb-2">Chủ đề quan tâm</span>
-                    <div className="flex flex-wrap gap-2">
-                      {userApiData.profile.interests.map((interest, idx) => (
-                        <span
-                          key={interest.id || idx}
-                          className="px-3 py-1 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45"
-                        >
-                          {interest.content?.name || interest.content?.code || "Chủ đề"}
-                        </span>
-                      ))}
+                  {userApiData.profile.interests && userApiData.profile.interests.length > 0 && (
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                      <span className="text-slate-400 block font-medium mb-2">Chủ đề quan tâm</span>
+                      <div className="flex flex-wrap gap-2">
+                        {userApiData.profile.interests.map((interest, idx) => (
+                          <span
+                            key={interest.id || idx}
+                            className="px-3 py-1 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45"
+                          >
+                            {interest.content?.name || interest.content?.code || "Chủ đề"}
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>

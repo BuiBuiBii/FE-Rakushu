@@ -85,3 +85,48 @@ export function getActiveUserSubscriptions(
 
   return activeList;
 }
+
+/**
+ * Tải toàn bộ danh sách gói đăng ký (Subscription) trên hệ thống cho trang quản lý Admin.
+ */
+export async function fetchAllSubscriptions(): Promise<SubscriptionItem[]> {
+  const subMap = new Map<string, SubscriptionItem>();
+  let page = 1;
+
+  while (page <= 10) {
+    const res = await subscriptionApi.getAllSubscriptions({
+      pageNumber: page,
+      pageSize: 100,
+    });
+    const items = Array.isArray(res?.items) ? res.items : [];
+    items.forEach((s) => {
+      if (s?.id) subMap.set(s.id, s);
+    });
+    if (!res?.hasNextPage || items.length === 0) break;
+    page += 1;
+  }
+
+  return Array.from(subMap.values()).sort((a, b) => {
+    const ta = new Date(a.startAt || a.payment?.createdAt || 0).getTime();
+    const tb = new Date(b.startAt || b.payment?.createdAt || 0).getTime();
+    return tb - ta;
+  });
+}
+
+/**
+ * Tìm danh sách gói đăng ký đang hoạt động của một người dùng từ danh sách tổng.
+ */
+export function findActiveSubscriptionsForUser(
+  allSubscriptions: SubscriptionItem[],
+  userId: string,
+  userEmail?: string | null
+): SubscriptionItem[] {
+  const normalizedEmail = (userEmail || "").trim().toLowerCase();
+  const userSubs = allSubscriptions.filter(
+    (sub) =>
+      isSameId(sub.user?.id, userId) ||
+      (Boolean(normalizedEmail) &&
+        sub.user?.email?.trim().toLowerCase() === normalizedEmail)
+  );
+  return getActiveUserSubscriptions(userSubs);
+}

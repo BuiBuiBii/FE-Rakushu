@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, AlertTriangle, Ban } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Ban, Clock } from "lucide-react";
 import { AccountStatus } from "@/types/admin";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +25,18 @@ export function AccountStatusBadge({
         >
           {showIcon && <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267] dark:text-[#b5dec0] shrink-0" />}
           <span>Hoạt động</span>
+        </span>
+      );
+    case "unverified":
+      return (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/50",
+            className
+          )}
+        >
+          {showIcon && <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />}
+          <span>Chưa xác thực</span>
         </span>
       );
     case "suspended":
