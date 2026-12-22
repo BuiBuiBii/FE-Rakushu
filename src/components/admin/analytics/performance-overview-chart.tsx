@@ -10,7 +10,7 @@ import {
   CartesianGrid,
   ResponsiveContainer,
 } from "recharts";
-import { TrendingUp, Layers, BarChart3, LineChart as LineChartIcon } from "lucide-react";
+import { Layers, BarChart3, LineChart as LineChartIcon } from "lucide-react";
 import {
   PerformanceBarData,
 } from "@/services/admin-analytics-data";
@@ -93,12 +93,8 @@ export function PerformanceOverviewChart({
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Hiệu suất tăng trưởng & Doanh thu
+              Doanh thu
             </h2>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-transparent dark:border-[#7da78c]/45">
-              <TrendingUp className="w-3 h-3" />
-              <span>Realtime</span>
-            </span>
           </div>
           <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
              {revenueOnly

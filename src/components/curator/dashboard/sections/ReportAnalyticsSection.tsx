@@ -95,6 +95,7 @@ export function ReportAnalyticsSection({
   }, [analytics.priorityReports]);
 
   const xAxisInterval = periodDays <= 7 ? 0 : periodDays <= 30 ? 4 : 14;
+  const hasAvgResolutionHours = Number.isFinite(analytics.avgResolutionHours);
 
   return (
     <div className="space-y-2.5">
@@ -135,7 +136,10 @@ export function ReportAnalyticsSection({
             </div>
 
             {/* 1. Bốn chỉ số trạng thái & SLA */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+            <div className={cn(
+              "grid grid-cols-2 gap-2.5 text-center",
+              hasAvgResolutionHours ? "sm:grid-cols-4" : "sm:grid-cols-3"
+            )}>
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">Đã giải quyết</span>
                 <span className="text-xl font-black font-mono text-[#5B8267] dark:text-[#b5dec0] block my-0.5">
@@ -164,17 +168,19 @@ export function ReportAnalyticsSection({
                 </span>
               </div>
 
-              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium truncate" title="Thời gian xử lý trung bình">
-                  Thời gian xử lý
-                </span>
-                <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
-                  {Number.isFinite(analytics.avgResolutionHours) ? `${analytics.avgResolutionHours}h` : "—"}
-                </span>
-                <span className="text-[11px] text-slate-400">
-                  TB báo cáo đã đóng trong {periodDays} ngày
-                </span>
-              </div>
+              {hasAvgResolutionHours && (
+                <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e]/60 border border-slate-200/60 dark:border-slate-800/60">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium truncate" title="Thời gian xử lý trung bình">
+                    Thời gian xử lý
+                  </span>
+                  <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400 block my-0.5">
+                    {analytics.avgResolutionHours}h
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    TB báo cáo đã đóng trong {periodDays} ngày
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* 2. BIỂU ĐỒ XU HƯỚNG TIẾP NHẬN & XỬ LÝ THEO NGÀY */}

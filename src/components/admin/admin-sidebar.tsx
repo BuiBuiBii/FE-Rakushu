@@ -7,7 +7,6 @@ import {
   Users,
   CreditCard,
   BarChart3,
-  Receipt,
   LogOut,
   Workflow,
   Settings,
@@ -69,14 +68,6 @@ export function AdminSidebar() {
         pathname === "/admin" ||
         pathname.startsWith("/admin/analytics") ||
         pathname.startsWith("/admin/finance"),
-    },
-    {
-      id: "payments",
-      label: "Lịch sử thanh toán",
-      shortLabel: "Thanh toán",
-      href: "/admin/payments",
-      icon: Receipt,
-      isActive: pathname.startsWith("/admin/payments"),
     },
     {
       id: "subscriptions",
