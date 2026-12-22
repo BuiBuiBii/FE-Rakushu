@@ -7,10 +7,46 @@ import {
 
 export const INITIAL_ADMIN_ACCOUNTS: AdminUserAccount[] = [];
 
+/**
+ * Chuẩn hóa trạng thái tài khoản từ API (hỗ trợ cả trạng thái chưa xác thực email).
+ */
+export function mapApiUserStatus(
+  rawStatus?: string | null,
+  flags?: { isVerified?: boolean; emailVerified?: boolean; isEmailVerified?: boolean }
+): AccountStatus {
+  const statusCode = (rawStatus || "").trim().toLowerCase();
+  if (
+    statusCode === "unverified" ||
+    statusCode === "notverified" ||
+    statusCode === "not_verified" ||
+    statusCode === "pending" ||
+    statusCode === "pendingverification" ||
+    statusCode === "pending_verification" ||
+    statusCode === "unconfirmed"
+  ) {
+    return "unverified";
+  }
+  if (statusCode === "suspended" || statusCode === "locked" || statusCode === "inactive") {
+    return "suspended";
+  }
+  if (statusCode === "banned") {
+    return "banned";
+  }
+  if (
+    flags?.isVerified === false ||
+    flags?.emailVerified === false ||
+    flags?.isEmailVerified === false
+  ) {
+    return "unverified";
+  }
+  return "active";
+}
+
 export function calculateAccountStats(accounts: AdminUserAccount[]): AccountStats {
   return {
     total: accounts.length,
     active: accounts.filter((a) => a.status === "active").length,
+    unverified: accounts.filter((a) => a.status === "unverified").length,
     suspended: accounts.filter((a) => a.status === "suspended").length,
     banned: accounts.filter((a) => a.status === "banned").length,
   };

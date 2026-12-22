@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, UserCheck, Shield, BookOpen, Clock, MoreVertical, Edit2 } from "lucide-react";
+import { Search, UserCheck, Shield, BookOpen, MoreVertical, Edit2 } from "lucide-react";
 import { AdminUserAccount, AccountFilterState, AccountStatus, UserRole } from "@/types/admin";
 import { AccountStatusBadge } from "./account-status-badge";
 import { isUsableAvatarUrl } from "@/lib/avatar";
@@ -77,32 +77,35 @@ export function AccountStatusTable({
     }
   };
 
-  const getTierBadge = (tier: string) => {
-    switch (tier) {
-      case "pro":
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-            VIP PRO
-          </span>
-        );
-      case "basic":
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#b5dec0] border border-[#5B8267]/20 dark:border-[#7da78c]/45">
-            Cơ bản
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium text-slate-500 bg-slate-100 dark:bg-slate-800">
-            Miễn phí
-          </span>
-        );
+  const getPlanBadge = (acc: AdminUserAccount) => {
+    const planNames = acc.activePlanNames?.filter((name) => name.trim().length > 0) || [];
+
+    if (planNames.length === 0) {
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/70">
+          Chưa có
+        </span>
+      );
     }
+
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        {planNames.map((planName, idx) => (
+          <span
+            key={`${acc.id}-plan-${idx}`}
+            className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#5B8267]/10 dark:bg-[#5B8267]/25 text-[#3d654a] dark:text-[#b5dec0] border border-[#5B8267]/25 dark:border-[#7da78c]/45"
+          >
+            {planName}
+          </span>
+        ))}
+      </div>
+    );
   };
 
   const statusTabs: { label: string; value: "all" | AccountStatus }[] = [
     { label: "Tất cả", value: "all" },
     { label: "Đang hoạt động", value: "active" },
+    { label: "Chưa xác thực", value: "unverified" },
     { label: "Tạm khóa", value: "suspended" },
     { label: "Đã khóa", value: "banned" },
   ];
@@ -164,8 +167,7 @@ export function AccountStatusTable({
               <tr className="border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#121a24] text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="px-5 py-3.5">Người dùng</th>
                 <th className="px-4 py-3.5">Vai trò</th>
-                <th className="px-4 py-3.5">Gói tài khoản</th>
-                <th className="px-4 py-3.5">Hoạt động</th>
+                <th className="px-4 py-3.5">Gói dịch vụ</th>
                 <th className="px-4 py-3.5">Trạng thái tài khoản</th>
                 <th className="px-5 py-3.5 text-right">Thao tác</th>
               </tr>
@@ -173,7 +175,7 @@ export function AccountStatusTable({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-sm">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-14 text-center text-slate-500 dark:text-slate-400">
+                  <td colSpan={5} className="px-6 py-14 text-center text-slate-500 dark:text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-3">
                       <div className="w-7 h-7 border-3 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
                       <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -184,7 +186,7 @@ export function AccountStatusTable({
                 </tr>
               ) : filteredAccounts.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+                  <td colSpan={5} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <p className="font-semibold text-slate-700 dark:text-slate-300">
                         Không tìm thấy tài khoản phù hợp
@@ -242,17 +244,9 @@ export function AccountStatusTable({
                       {getRoleBadge(acc.role)}
                     </td>
 
-                    {/* Tier */}
+                    {/* Plan / Subscription */}
                     <td className="px-4 py-3.5 whitespace-nowrap">
-                      {getTierBadge(acc.tier)}
-                    </td>
-
-                    {/* Active Time */}
-                    <td className="px-4 py-3.5 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{acc.lastActiveAt}</span>
-                      </div>
+                      {getPlanBadge(acc)}
                     </td>
 
                     {/* Account Status */}
@@ -262,18 +256,20 @@ export function AccountStatusTable({
 
                     {/* Actions */}
                     <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectUserForStatusChange(acc);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45 dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-xs cursor-pointer"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                          <span>Đổi trạng thái</span>
-                        </button>
-                      </div>
+                      {acc.status !== "unverified" && (
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectUserForStatusChange(acc);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-[#5B8267]/25 dark:text-[#b5dec0] dark:border dark:border-[#7da78c]/45 dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-xs cursor-pointer"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                            <span>Đổi trạng thái</span>
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))

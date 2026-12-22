@@ -122,6 +122,12 @@ export function AccountStatusModal({
               <span>{errorMessage}</span>
             </div>
           )}
+          {user.status === "unverified" && selectedStatus === "unverified" && (
+            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 text-xs font-medium text-sky-700 dark:text-sky-300">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-sky-500" />
+              <span>Tài khoản này đang ở trạng thái <strong>Chưa xác thực</strong>. Vui lòng chọn trạng thái mới bên dưới nếu muốn thay đổi.</span>
+            </div>
+          )}
           {/* Status Selection */}
           <div className="space-y-2.5">
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
@@ -185,8 +191,9 @@ export function AccountStatusModal({
             </button>
             <button
               type="submit"
+              disabled={selectedStatus === "unverified"}
               className={cn(
-                "px-5 py-2 text-sm font-semibold rounded-xl text-white shadow-sm transition-all",
+                "px-5 py-2 text-sm font-semibold rounded-xl text-white shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed",
                 selectedStatus === "active"
                   ? "bg-[#5B8267] hover:bg-[#4b6d55] dark:bg-[#5B8267] dark:hover:bg-[#6b9678] shadow-[#5B8267]/25"
                   : selectedStatus === "suspended"

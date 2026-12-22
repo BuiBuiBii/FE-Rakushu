@@ -1,5 +1,5 @@
 import React from "react";
-import { Users, CheckCircle2, AlertTriangle, Ban } from "lucide-react";
+import { Users, CheckCircle2, AlertTriangle, Ban, Clock } from "lucide-react";
 import { AccountStats, AccountStatus } from "@/types/admin";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +36,16 @@ export function AccountStatsCards({
       ringColor: "ring-[#5B8267]/40 dark:ring-[#a3c4ad]/50",
     },
     {
+      id: "unverified" as const,
+      label: "Chưa xác thực",
+      count: stats.unverified,
+      icon: Clock,
+      color: "text-sky-600 dark:text-sky-400",
+      bg: "bg-sky-500/10",
+      border: "border-sky-500/20",
+      ringColor: "ring-sky-500/40",
+    },
+    {
       id: "suspended" as const,
       label: "Tạm khóa",
       count: stats.suspended,
@@ -58,7 +68,7 @@ export function AccountStatsCards({
   ];
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
       {cards.map((card) => {
         const Icon = card.icon;
         const isSelected = selectedFilter === card.id;

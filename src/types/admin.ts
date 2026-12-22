@@ -1,4 +1,4 @@
-export type AccountStatus = "active" | "suspended" | "banned";
+export type AccountStatus = "active" | "unverified" | "suspended" | "banned";
 
 export type UserRole = "learner" | "curator" | "admin";
 
@@ -109,7 +109,7 @@ export interface CreateUserRequest {
 
 export type CreateUserResponse = UserDetailResponse | UserItemResponse | { message?: string; id?: string };
 
-export type ApiUserStatus = "Active" | "Inactive" | "Banned";
+export type ApiUserStatus = "Active" | "Unverified" | "Inactive" | "Banned";
 
 export interface UpdateUserStatusRequest {
   status: ApiUserStatus | string;
@@ -126,6 +126,7 @@ export interface AdminUserAccount {
   role: UserRole;
   status: AccountStatus;
   tier: SubscriptionTier;
+  activePlanNames?: string[];
   avatarUrl?: string;
   createdAt: string;
   lastActiveAt: string;
@@ -136,6 +137,7 @@ export interface AdminUserAccount {
 export interface AccountStats {
   total: number;
   active: number;
+  unverified: number;
   suspended: number;
   banned: number;
 }
