@@ -119,7 +119,10 @@ export function WatchedVideoHistoryRow({
         </div>
 
         {/* ── Visual Timeline Heatmap (Continuous Playback Intervals) ── */}
-        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/70 dark:border-slate-800 space-y-2">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative z-10 pointer-events-auto p-3 rounded-2xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/70 dark:border-slate-800 space-y-2"
+        >
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-700 dark:text-slate-200 text-[11.5px] flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -131,6 +134,7 @@ export function WatchedVideoHistoryRow({
           </div>
 
           <HistoryTimelineBar
+            videoId={item.videoId}
             duration={item.duration}
             intervals={item.watchedIntervals}
             learningUnits={item.learningUnits}
