@@ -37,6 +37,9 @@ interface CategoryVideoListProps {
   className?: string;
 }
 
+const stripHtmlTags = (value: string) =>
+  value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
 export function CategoryVideoList({
   category,
   videos,
@@ -57,6 +60,9 @@ export function CategoryVideoList({
   const categoryTitle = category
     ? getCategoryVietnameseName(category.name, category.slug)
     : "Danh sách Video bài giảng";
+  const categoryDescription = category?.description
+    ? stripHtmlTags(category.description)
+    : "";
 
   const CategoryIcon = getCategoryLucideIcon(category?.name, category?.slug);
 
@@ -89,9 +95,9 @@ export function CategoryVideoList({
               )}
             </div>
 
-            {category?.description && (
+            {categoryDescription && (
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl line-clamp-1">
-                {category.description}
+                {categoryDescription}
               </p>
             )}
           </div>
