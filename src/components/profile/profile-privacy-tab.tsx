@@ -21,6 +21,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 
 interface ProfilePrivacyTabProps {
   profile: UserProfile;
+  isLoading?: boolean;
   isEditing?: boolean;
   currentPassword?: string;
   draftPassword?: string;
@@ -30,8 +31,51 @@ interface ProfilePrivacyTabProps {
   onToast?: (message: string) => void;
 }
 
+export const ProfilePrivacyTabSkeleton: React.FC = () => {
+  return (
+    <div className="w-full h-full">
+      <div className="h-full bg-white dark:bg-[#151f28] rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-xs flex flex-col justify-between gap-5 animate-pulse">
+        <div className="space-y-5">
+          {/* Header */}
+          <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-2.5">
+              <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
+              <div className="h-4 w-52 rounded-md bg-slate-200 dark:bg-slate-700" />
+            </div>
+            <div className="h-5 w-24 rounded-full bg-slate-200/80 dark:bg-slate-700/80" />
+          </div>
+
+          <div className="space-y-4">
+            {/* Email skeleton */}
+            <div>
+              <div className="h-3.5 w-32 rounded bg-slate-200 dark:bg-slate-700 mb-1.5" />
+              <div className="h-11 w-full rounded-xl bg-slate-100 dark:bg-[#0e161e]/60" />
+            </div>
+
+            {/* Password skeleton */}
+            <div>
+              <div className="h-3.5 w-36 rounded bg-slate-200 dark:bg-slate-700 mb-1.5" />
+              <div className="h-12 w-full rounded-xl bg-slate-100 dark:bg-[#0e161e]/60" />
+            </div>
+          </div>
+        </div>
+
+        {/* Logout row skeleton */}
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="h-3.5 w-36 rounded bg-slate-200 dark:bg-slate-700" />
+            <div className="h-3 w-64 max-w-full rounded bg-slate-100 dark:bg-slate-800" />
+          </div>
+          <div className="h-9 w-40 rounded-xl bg-slate-200/80 dark:bg-slate-700/80 shrink-0" />
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
   profile,
+  isLoading = false,
   isEditing = false,
   currentPassword = "••••••••••••",
   draftPassword = "",
@@ -150,6 +194,10 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
       router.push("/login");
     }
   };
+
+  if (isLoading) {
+    return <ProfilePrivacyTabSkeleton />;
+  }
 
   return (
     <div className="w-full h-full">
