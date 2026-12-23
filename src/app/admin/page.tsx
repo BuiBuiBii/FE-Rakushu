@@ -178,8 +178,6 @@ function AdminDashboardContent() {
 
   // Aggregate revenue and period metrics come from the Admin Dashboard endpoint.
   // Payment rows remain available only for the recent-transactions table.
-  const totalRevenue = adminDashboard?.cumulativeRevenueVnd ?? 0;
-
   // Performance trend uses the same server-side aggregate as the Admin KPIs.
   const monthlyChartData: PerformanceBarData[] = useMemo(() => {
     const activeMonths = (adminDashboard?.monthlyRevenueSeries || [])
@@ -209,39 +207,6 @@ function AdminDashboardContent() {
     });
   }, [adminDashboard]);
 
-  // Export summary report CSV
-  const handleExportCsv = () => {
-    const headers = [
-      "Thời gian xuất",
-      "Tổng doanh thu toàn hệ thống",
-      "Doanh thu tháng này",
-      "Doanh thu tháng trước",
-      "Số đơn thành công",
-      "Học viên mới tháng này",
-    ];
-    const row = [
-      `"${new Date().toLocaleString("vi-VN")}"`,
-      `"${totalRevenue}"`,
-      `"${adminDashboard?.periodRevenueVnd ?? 0}"`,
-      `"${adminDashboard?.previousPeriodRevenueVnd ?? 0}"`,
-      `"${adminDashboard?.totalSuccessfulTransactions ?? 0}"`,
-      `"${adminDashboard?.periodNewLearners ?? 0}"`,
-    ];
-    const csvContent =
-      "data:text/csv;charset=utf-8,\uFEFF" +
-      [headers.join(","), row.join(",")].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute(
-      "download",
-      `bao_cao_doanh_thu_rakushu_${new Date().toISOString().slice(0, 10)}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
   return (
     <div className="w-full space-y-6 pb-12 animate-fadeIn">
       {/* 1. Unified Dashboard Breadcrumb + Contextual Header Actions */}
@@ -254,7 +219,6 @@ function AdminDashboardContent() {
             <AnalyticsHeaderActions
               period={selectedPeriod}
               onRefresh={handleRefreshAll}
-              onExport={handleExportCsv}
               onFilterChange={setSelectedPeriod}
               isLoading={isLoading}
             />
@@ -265,7 +229,6 @@ function AdminDashboardContent() {
               onMonthsChange={handleMonthsChange}
               activeService={null}
               onSelectService={handleSelectService}
-              onSynced={() => fetchSummary(false)}
               isLoading={isLoadingSummary}
             />
           </div>
