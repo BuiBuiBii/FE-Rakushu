@@ -8,9 +8,7 @@ import {
   Volume2,
   Mic,
   ChevronRight,
-  RefreshCw,
   Award,
-  Sparkles,
   AlertCircle,
   Flag,
   Ban,
@@ -578,20 +576,6 @@ export function RoomTimelineLines({
                 </button>
               ))}
             </div>
-
-            {onRefreshAssessments && (
-              <button
-                type="button"
-                disabled={isLoadingAssessments}
-                onClick={onRefreshAssessments}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                <RefreshCw
-                  className={`w-3 h-3 ${isLoadingAssessments ? "animate-spin" : ""}`}
-                />
-                <span>{isLoadingAssessments ? "Đang tải..." : "Tải đánh giá"}</span>
-              </button>
-            )}
           </div>
 
           {/* Overall Score Summary */}
@@ -600,7 +584,6 @@ export function RoomTimelineLines({
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 dark:text-slate-100">
-                    <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
                     <span>Đánh giá phát âm</span>
                   </span>
 
@@ -1094,10 +1077,10 @@ export function RoomTimelineLines({
                         {isHostSkipping
                           ? "Đang bỏ qua..."
                           : isActiveTurnTimedOut
-                            ? "Bỏ qua câu này (Quá hạn)"
+                            ? "Bỏ qua câu của thành viên"
                             : shouldTrackActiveMemberTurn && activeTurnTimeoutInfo.totalAllowedMs > 0
                               ? `Bỏ qua sau ${Math.ceil(activeTurnRemainingMs / 1000)}s`
-                              : "Bỏ qua câu này"}
+                              : "Bỏ qua câu của thành viên"}
                       </span>
                     </button>
                   </div>
