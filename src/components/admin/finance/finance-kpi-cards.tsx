@@ -80,9 +80,9 @@ export function FinanceKpiCards({ summary, isLoading }: FinanceKpiCardsProps) {
 
       </div>
 
-      {/* 3. Lợi nhuận ròng */}
+      {/* 3. Tổng lãi/lỗ */}
       <CircleKpiTile
-        title="Lợi nhuận ròng"
+        title="Tổng lãi/lỗ"
         ringValue={formatVnd(netProfit)}
         isLoading={isLoading}
       />
