@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import {
   ChevronDown,
-  Download,
   Check,
   Calendar,
   RefreshCw,
@@ -12,11 +11,9 @@ import { AdminDashboardPeriod } from "@/types/admin-dashboard";
 
 interface AnalyticsHeaderProps {
   period?: AdminDashboardPeriod;
-  onExport?: () => void;
   onFilterChange?: (period: AdminDashboardPeriod) => void;
   onRefresh?: () => void;
   isLoading?: boolean;
-  canExport?: boolean;
 }
 
 const PERIOD_OPTIONS: { value: AdminDashboardPeriod; label: string }[] = [
@@ -29,11 +26,9 @@ const PERIOD_OPTIONS: { value: AdminDashboardPeriod; label: string }[] = [
 
 export function AnalyticsHeaderActions({
   period = "month",
-  onExport,
   onFilterChange,
   onRefresh,
   isLoading = false,
-  canExport = true,
 }: AnalyticsHeaderProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
 
@@ -106,16 +101,6 @@ export function AnalyticsHeaderActions({
         </button>
       )}
 
-      {/* Export Button */}
-      <button
-        type="button"
-        onClick={onExport}
-        disabled={isLoading || !canExport}
-        className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
-      >
-        <Download className="w-3.5 h-3.5 text-slate-500" />
-        <span>Xuất file</span>
-      </button>
     </div>
   );
 }

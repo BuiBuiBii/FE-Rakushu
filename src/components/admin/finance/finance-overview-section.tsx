@@ -175,11 +175,11 @@ export function FinanceHeroChart({
       color: "#5B8267",
     },
     expenses: {
-      label: "Tổng chi phí (VND)",
+      label: "Chi phí (VND)",
       color: "#f59e0b",
     },
     netProfit: {
-      label: "Lợi nhuận ròng (VND)",
+      label: "Lợi nhuận (VND)",
       color: "#2563eb",
     },
   };
@@ -211,13 +211,13 @@ export function FinanceHeroChart({
           hidden={hiddenHeroSeries.expenses}
           onToggle={() => toggleHeroSeries("expenses")}
           swatchClassName="border border-amber-500 bg-amber-500/45"
-          label="Tổng chi phí"
+          label="Chi phí"
         />
          <LegendSeriesButton
           hidden={hiddenHeroSeries.netProfit}
           onToggle={() => toggleHeroSeries("netProfit")}
           swatchClassName="border-2 border-dashed border-blue-600 dark:border-blue-400 bg-blue-500/45"
-          label="Lợi nhuận ròng"
+          label="Lợi nhuận"
         />
          {!operatingProfitOnly && <LegendSeriesButton
           hidden={hiddenHeroSeries.revenue}
@@ -309,7 +309,7 @@ export function FinanceHeroChart({
                 <Bar
                   yAxisId="vnd"
                   dataKey="expenses"
-                  name="Tổng chi phí"
+                  name="Chi phí"
                   fill="url(#expenseBarGrad)"
                   stroke="#f59e0b"
                   strokeWidth={1.25}
@@ -323,7 +323,7 @@ export function FinanceHeroChart({
                   yAxisId="vnd"
                   type="monotone"
                   dataKey="netProfit"
-                  name="Lợi nhuận ròng"
+                  name="Lợi nhuận"
                   stroke="#2563eb"
                   strokeWidth={2}
                   strokeDasharray="6 4"
@@ -935,7 +935,7 @@ export function FinanceOverviewSection({
                   <th className="px-3 py-3 text-right">Doanh thu</th>
                   <th className="px-3 py-3 text-right">AWS</th>
                   <th className="px-3 py-3 text-right">Azure</th>
-                  <th className="px-3 py-3 text-right">Tổng chi</th>
+                  <th className="px-3 py-3 text-right">Chi phí</th>
                   <th className="px-3 py-3 text-right">Lợi nhuận</th>
                   <th className="px-3 py-3 text-right">Biên LN</th>
                   <th className="px-4 py-3 text-right">Đơn</th>

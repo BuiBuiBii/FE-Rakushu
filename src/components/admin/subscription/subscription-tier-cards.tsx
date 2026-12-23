@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import {
   Check,
   Edit2,
-  Copy,
   Sparkles,
   Power,
   ChevronDown,
@@ -32,7 +31,6 @@ import { cn } from "@/lib/utils";
 interface SubscriptionTierCardsProps {
   tiers: AdminSubscriptionTier[];
   onEditTier: (tier: AdminSubscriptionTier) => void;
-  onDuplicateTier: (tier: AdminSubscriptionTier) => void;
   onToggleActiveTier: (tierId: string) => void;
   onDeleteTier?: (tier: AdminSubscriptionTier) => void;
   onAddEntitlement?: (planId: string, payload: CreateEntitlementRequest) => Promise<void>;
@@ -52,7 +50,6 @@ interface SubscriptionTierCardsProps {
 export function SubscriptionTierCards({
   tiers,
   onEditTier,
-  onDuplicateTier,
   onToggleActiveTier,
   onDeleteTier,
   onAddEntitlement,
@@ -319,15 +316,6 @@ export function SubscriptionTierCards({
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                     <span>Sửa gói</span>
-                  </button>
-
-                  {/* Duplicate button */}
-                  <button
-                    onClick={() => onDuplicateTier(tier)}
-                    title="Nhân bản gói"
-                    className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
                   </button>
 
                   {/* Delete button */}
