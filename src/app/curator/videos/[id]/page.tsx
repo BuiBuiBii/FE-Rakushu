@@ -53,6 +53,9 @@ import {
   generateFuriganaHtml,
   cueToTranscriptLineDetail,
   hasLowConfidenceToken,
+  LOW_CONFIDENCE_THRESHOLD,
+  MIN_CONFIDENCE_THRESHOLD,
+  MAX_CONFIDENCE_THRESHOLD,
 } from "@/components/curator/video";
 import type { StepperStepId } from "@/components/curator/video/cue-workflow-stepper";
 import { OovCandidate } from "@/types/curator";
@@ -508,6 +511,9 @@ function CuratorStudioWorkspaceContent() {
   // Learning Unit (Flashcard) & Low Confidence Filter
   const [filterOnlyLearningUnits, setFilterOnlyLearningUnits] = useState<boolean>(false);
   const [filterOnlyLowConfidence, setFilterOnlyLowConfidence] = useState<boolean>(false);
+  const [lowConfidenceThreshold, setLowConfidenceThreshold] = useState<number>(
+    LOW_CONFIDENCE_THRESHOLD
+  );
 
   // Refs
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -611,8 +617,8 @@ function CuratorStudioWorkspaceContent() {
   }, [cues]);
 
   const lowConfidenceCuesCount = useMemo(() => {
-    return cues.filter((c) => hasLowConfidenceToken(c)).length;
-  }, [cues]);
+    return cues.filter((c) => hasLowConfidenceToken(c, lowConfidenceThreshold)).length;
+  }, [cues, lowConfidenceThreshold]);
 
   // Đánh giá trạng thái hoàn thiện của từng bước trong video
   const completionInfo = useMemo(() => {
@@ -663,10 +669,17 @@ function CuratorStudioWorkspaceContent() {
       result = result.filter((c) => c.isLearningUnit);
     }
     if (filterOnlyLowConfidence) {
-      result = result.filter((c) => hasLowConfidenceToken(c));
+      result = result.filter((c) => hasLowConfidenceToken(c, lowConfidenceThreshold));
     }
     return result;
-  }, [cues, selectedSpeakerFilter, filterOnlyLearningUnits, filterOnlyLowConfidence, characters]);
+  }, [
+    cues,
+    selectedSpeakerFilter,
+    filterOnlyLearningUnits,
+    filterOnlyLowConfidence,
+    lowConfidenceThreshold,
+    characters,
+  ]);
 
 
 
@@ -4094,6 +4107,7 @@ function CuratorStudioWorkspaceContent() {
                 }}
                 filterOnlyLowConfidence={filterOnlyLowConfidence}
                 lowConfidenceCuesCount={lowConfidenceCuesCount}
+                lowConfidenceThreshold={lowConfidenceThreshold}
                 onToggleLowConfidenceFilter={() =>
                   setFilterOnlyLowConfidence((prev) => !prev)
                 }
@@ -4124,6 +4138,14 @@ function CuratorStudioWorkspaceContent() {
                 speakerMenuCueId={speakerMenuCueId}
                 filterOnlyLearningUnits={filterOnlyLearningUnits}
                 filterOnlyLowConfidence={filterOnlyLowConfidence}
+                lowConfidenceThreshold={lowConfidenceThreshold}
+                onChangeLowConfidenceThreshold={(nextThreshold) => {
+                  const clamped = Math.min(
+                    MAX_CONFIDENCE_THRESHOLD,
+                    Math.max(MIN_CONFIDENCE_THRESHOLD, nextThreshold)
+                  );
+                  setLowConfidenceThreshold(Math.round(clamped * 100) / 100);
+                }}
                 approvedLearningUnitsCount={approvedLearningUnitsCount}
                 isReadOnly={video?.status === "archived"}
                 isProcessing={video?.status === "processing"}

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Users, Plus, User, ChevronDown, Check, Loader2, CheckCircle2 } from "lucide-react";
-import { CharacterSpeaker } from "./types";
+import { CharacterSpeaker, LOW_CONFIDENCE_THRESHOLD } from "./types";
 
 interface CharacterRosterFilterProps {
   characters: CharacterSpeaker[];
@@ -12,6 +12,7 @@ interface CharacterRosterFilterProps {
   onSelectSpeakerFilter: (filterId: string) => void;
   filterOnlyLowConfidence?: boolean;
   lowConfidenceCuesCount?: number;
+  lowConfidenceThreshold?: number;
   onToggleLowConfidenceFilter?: () => void;
   onOpenCharManagementModal?: () => void;
   videoStatus?: string;
@@ -33,6 +34,7 @@ export function CharacterRosterFilter({
   onSelectSpeakerFilter,
   filterOnlyLowConfidence = false,
   lowConfidenceCuesCount = 0,
+  lowConfidenceThreshold = LOW_CONFIDENCE_THRESHOLD,
   onToggleLowConfidenceFilter,
   onOpenCharManagementModal,
   videoStatus,
@@ -57,6 +59,7 @@ export function CharacterRosterFilter({
   const isAssignSpeakerDisabled =
     isCreatingTranscript || isDraftOrPendingWithoutTranscript;
 
+  const thresholdPercent = Math.round(lowConfidenceThreshold * 100);
   const isAllFilterActive = selectedSpeakerFilter === "all" && !filterOnlyLowConfidence;
   const activeFilteredCharacter =
     selectedSpeakerFilter === "all" || selectedSpeakerFilter === "unassigned"
@@ -68,7 +71,7 @@ export function CharacterRosterFilter({
       <div className="flex items-center justify-between gap-1.5 flex-wrap xl:flex-nowrap">
         {/* Filter Controls embedded directly on the character card */}
         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-          {/* Dropdown gộp: Tất cả & Dưới 70% */}
+          {/* Dropdown gộp: Tất cả & Dưới ngưỡng confidence */}
           <div className="relative shrink-0">
             <button
               type="button"
@@ -85,11 +88,11 @@ export function CharacterRosterFilter({
               }`}
               title={
                 filterOnlyLowConfidence
-                  ? "Đang lọc các câu có từ độ tin cậy dưới 70%"
-                  : "Hiển thị toàn bộ hoặc lọc câu có độ tin cậy dưới 70%"
+                  ? `Đang lọc các câu có từ độ tin cậy dưới ${thresholdPercent}%`
+                  : `Hiển thị toàn bộ hoặc lọc câu có độ tin cậy dưới ${thresholdPercent}%`
               }
             >
-              <span>{filterOnlyLowConfidence ? "Dưới 70%" : "Tất cả"}</span>
+              <span>{filterOnlyLowConfidence ? `Dưới ${thresholdPercent}%` : "Tất cả"}</span>
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
                   filterOnlyLowConfidence || isAllFilterActive
@@ -158,7 +161,7 @@ export function CharacterRosterFilter({
                             : "text-slate-800 dark:text-slate-200"
                         }
                       >
-                        Dưới 70%
+                        Dưới {thresholdPercent}%
                       </span>
                       <div className="flex items-center gap-2 shrink-0">
                         <span
