@@ -535,7 +535,6 @@ export function RoomPracticeConsole({
     turnTimeoutInfo.totalAllowedMs > 0 &&
     turnElapsedMs >= turnTimeoutInfo.totalAllowedMs;
   const turnRemainingMs = Math.max(0, turnTimeoutInfo.totalAllowedMs - turnElapsedMs);
-  const turnOvertimeMs = Math.max(0, turnElapsedMs - turnTimeoutInfo.totalAllowedMs);
   const turnProgressPct =
     turnTimeoutInfo.totalAllowedMs > 0
       ? Math.min(100, (turnElapsedMs / turnTimeoutInfo.totalAllowedMs) * 100)
@@ -631,11 +630,7 @@ export function RoomPracticeConsole({
               </span>
             </div>
 
-            {isHostTurnTimedOut ? (
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30 tabular-nums">
-                Đã quá hạn +{(turnOvertimeMs / 1000).toFixed(1)}s
-              </span>
-            ) : (
+            {!isHostTurnTimedOut && (
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
                 Còn {Math.ceil(turnRemainingMs / 1000)}s
               </span>
