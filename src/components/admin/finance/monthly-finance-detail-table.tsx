@@ -21,7 +21,7 @@ export function MonthlyFinanceDetailTable({ monthlyRows, isLoading = false, onSe
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#eaf4ed] text-[#47765a] dark:bg-[#21392a] dark:text-[#b5dec0]"><Receipt className="h-4 w-4" /></div>
         <div>
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">Chi tiết doanh thu, chi phí &amp; lợi nhuận theo tháng</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Bấm vào từng tháng để xem chi phí AWS/Azure phát sinh</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Bấm vào từng tháng để xem chi phí phát sinh</p>
         </div>
       </div>
 
@@ -53,7 +53,7 @@ export function MonthlyFinanceDetailTable({ monthlyRows, isLoading = false, onSe
                       <tr>
                         <td colSpan={6} className="bg-slate-50/70 px-5 py-4 dark:bg-slate-800/30">
                           {services.length === 0 ? (
-                            <p className="text-xs text-slate-400">Tháng này chưa có chi phí dịch vụ AWS/Azure.</p>
+                            <p className="text-xs text-slate-400">Tháng này chưa có chi phí phát sinh.</p>
                           ) : (
                             <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-900">
                               <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800"><Cloud className="h-4 w-4 text-[#47765a]" /><span className="text-xs font-bold text-slate-700 dark:text-slate-200">Chi phí dịch vụ tháng {item.month}</span><span className="text-[10px] text-slate-400">{services.length} dịch vụ</span></div>
