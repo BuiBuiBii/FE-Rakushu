@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Trophy, BarChart3, RefreshCw, RotateCcw, Sparkles, Play, Square, Ban } from "lucide-react";
+import { Trophy, BarChart3, Play, Square, Ban } from "lucide-react";
 import {
   ShadowingSessionMemberDto,
   SessionRoleDto,
@@ -199,8 +199,6 @@ export function RoomRankingChart({
     isAllDialogueCompleted,
   ]);
 
-  const isFiltering = filterMode !== "all";
-
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col overflow-hidden lg:flex-1 lg:min-h-0">
       {/* Header */}
@@ -248,46 +246,6 @@ export function RoomRankingChart({
                 </button>
               )
             ))}
-
-          {isAllDialogueCompleted && onOpenSummary && (
-            <button
-              type="button"
-              onClick={onOpenSummary}
-              title="Xem tổng kết hoàn thành"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
-            >
-              <Trophy className="w-3 h-3" />
-              <span className="hidden sm:inline">Tổng kết</span>
-            </button>
-          )}
-
-          {isFiltering && (
-            <button
-              type="button"
-              onClick={() => onSelectFilter("all")}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>Tất cả</span>
-            </button>
-          )}
-
-          {isAllDialogueCompleted && onRefreshAssessments && (
-            <button
-              type="button"
-              disabled={isLoadingAssessments}
-              onClick={onRefreshAssessments}
-              title="Cập nhật điểm đánh giá"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors cursor-pointer"
-            >
-              <RefreshCw
-                className={cn("w-3 h-3", isLoadingAssessments && "animate-spin")}
-              />
-              <span className="hidden sm:inline">
-                {isLoadingAssessments ? "Đang tải..." : "Làm mới"}
-              </span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -478,7 +436,6 @@ export function RoomRankingChart({
                               </span>
                               {isSelected && (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#5B8267] text-white">
-                                  <Sparkles className="w-2.5 h-2.5" />
                                   <span>Lọc</span>
                                 </span>
                               )}
