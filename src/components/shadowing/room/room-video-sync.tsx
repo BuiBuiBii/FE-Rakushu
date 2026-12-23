@@ -425,15 +425,12 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
 
     return (
       <div className="w-full">
-        {/* 16:9 Video Player capped to leave room for the ranking chart */}
+        {/* Full 16:9 Video Player without max-height cap to avoid side pillarboxing or cropping */}
         <div
           ref={containerRef}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
-          className={cn(
-            "relative w-full aspect-video rounded-2xl overflow-hidden group bg-black shadow-lg border border-slate-200 dark:border-slate-800 select-none",
-            !isFullscreen && "max-h-[42vh]"
-          )}
+          className="relative w-full aspect-video rounded-2xl overflow-hidden group bg-black shadow-lg border border-slate-200 dark:border-slate-800 select-none"
         >
           {activeVideoSrc ? (
             <>
@@ -456,10 +453,7 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
                 }}
                 onLoadedMetadata={handleLoadedMetadata}
                 onTimeUpdate={handleTimeUpdate}
-                className={cn(
-                  "w-full h-full bg-black cursor-pointer select-none",
-                  isFullscreen ? "object-contain" : "object-cover"
-                )}
+                className="w-full h-full bg-black cursor-pointer select-none object-contain"
               />
 
               {/* Glassmorphic Center Play Button (when paused) */}
