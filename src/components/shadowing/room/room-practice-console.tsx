@@ -354,18 +354,17 @@ export function RoomPracticeConsole({
 
     try {
       setIsSubmitting(true);
+      setSubmitStepText("Đang tải tệp âm thanh lên hệ thống...");
       const blob = recordedBlobRef.current;
       const contentType = (blob.type || "audio/webm").split(";")[0];
       const extension = contentType.includes("mp4") ? "m4a" : "webm";
       const fileName = `attempt_${sessionId}_${currentLine.id}.${extension}`;
 
-      setSubmitStepText("1/3: Đang lấy đường dẫn tải lên...");
       const { presignUrl, key } = await storageApi.getAudioPresignedUrl({
         fileName,
         contentType,
       });
 
-      setSubmitStepText("2/3: Đang tải âm thanh lên kho lưu trữ...");
       const uploadRes = await fetch(presignUrl, {
         method: "PUT",
         headers: { "Content-Type": contentType },
@@ -376,7 +375,6 @@ export function RoomPracticeConsole({
         throw new Error("Tải tệp âm thanh lên hệ thống thất bại. Vui lòng thử lại.");
       }
 
-      setSubmitStepText("3/3: Đang ghi nhận kết quả...");
       const rawDurationMs = Math.round(recordDuration * 1000);
       const durationMs =
         maxDurationMsRef.current > 0

@@ -618,6 +618,7 @@ export default function ProfilePage() {
 
             <div className="lg:col-span-7 flex flex-col">
               <ProfilePrivacyTab
+                isLoading={isLoading}
                 profile={profile}
                 isEditing={isEditing}
                 currentPassword={currentPassword}
