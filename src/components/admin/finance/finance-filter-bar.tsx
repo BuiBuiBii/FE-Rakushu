@@ -10,6 +10,7 @@ import { EXTERNAL_SERVICES_META } from "./finance-constants";
 import { cn } from "@/lib/utils";
 
 const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const SHOW_CLOUD_BILLING_SYNC = false;
 
 const QUARTERS: { label: string; months: number[] }[] = [
   { label: "Q1", months: [1, 2, 3] },
@@ -353,21 +354,23 @@ export function FinanceFilterBar({
         )}
       </div>
 
-      {/* Manual Cloud Billing Sync Button */}
-      <button
-        type="button"
-        onClick={handleSyncBilling}
-        disabled={isSyncing || isLoading}
-        title="Đồng bộ thủ công dữ liệu chi phí AWS / Azure (tối đa 1 lần/ngày theo giờ Việt Nam)"
-        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-[#5B8267]/40 dark:border-[#7da78c]/45 text-[#3d654a] dark:text-[#b5dec0] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 disabled:opacity-60 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:cursor-not-allowed"
-      >
-        {isSyncing ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-        ) : (
-          <Cloud className="w-3.5 h-3.5" />
-        )}
-        <span>{isSyncing ? "Đang đồng bộ..." : "Đồng bộ chi phí"}</span>
-      </button>
+      {/* Manual Cloud Billing Sync Button (ẩn tạm, giữ nguyên logic để bật lại khi cần) */}
+      {SHOW_CLOUD_BILLING_SYNC && (
+        <button
+          type="button"
+          onClick={handleSyncBilling}
+          disabled={isSyncing || isLoading}
+          title="Đồng bộ thủ công dữ liệu chi phí AWS / Azure (tối đa 1 lần/ngày theo giờ Việt Nam)"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-[#5B8267]/40 dark:border-[#7da78c]/45 text-[#3d654a] dark:text-[#b5dec0] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 disabled:opacity-60 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:cursor-not-allowed"
+        >
+          {isSyncing ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Cloud className="w-3.5 h-3.5" />
+          )}
+          <span>{isSyncing ? "Đang đồng bộ..." : "Đồng bộ chi phí"}</span>
+        </button>
+      )}
 
       {/* Refresh Button */}
       {onRefresh && (
