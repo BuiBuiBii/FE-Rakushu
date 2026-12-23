@@ -357,7 +357,7 @@ export function buildStudioCharactersFromTranscript(rawItems: any[]): CharacterS
 
 export const LOW_CONFIDENCE_THRESHOLD = 0.8;
 export const MIN_CONFIDENCE_THRESHOLD = 0.5;
-export const MAX_CONFIDENCE_THRESHOLD = 0.8;
+export const MAX_CONFIDENCE_THRESHOLD = 0.9;
 
 export function isPunctuationToken(it: TranscriptItem | any): boolean {
   const surface = it.surface || it.text || "";
