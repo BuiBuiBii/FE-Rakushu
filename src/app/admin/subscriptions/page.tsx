@@ -432,18 +432,6 @@ export default function AdminSubscriptionsPage() {
     }
   };
 
-  const handleDuplicateTier = (tier: AdminSubscriptionTier) => {
-    const duplicatedTier: AdminSubscriptionTier = {
-      ...JSON.parse(JSON.stringify(tier)),
-      id: "tier_" + Date.now().toString(36),
-      name: `${tier.name} (Bản sao)`,
-      isPopular: false,
-      updatedAt: new Date().toISOString().split("T")[0],
-    };
-    setTiers((prev) => [...prev, duplicatedTier]);
-    showTopToast(`Đã nhân bản gói "${tier.name}" thành công`, "success");
-  };
-
   const handleToggleActiveTier = async (tierId: string) => {
     const target = tiers.find((t) => t.id === tierId);
     if (!target) return;
@@ -833,7 +821,6 @@ export default function AdminSubscriptionsPage() {
                 <SubscriptionTierCards
                   tiers={filteredTiers}
                   onEditTier={handleOpenEditModal}
-                  onDuplicateTier={handleDuplicateTier}
                   onToggleActiveTier={handleToggleActiveTier}
                   onDeleteTier={handleDeleteTier}
                   onAddEntitlement={handleAddEntitlement}
