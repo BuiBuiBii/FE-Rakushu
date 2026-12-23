@@ -65,6 +65,7 @@ import {
   parseApiError,
   parseTimeSpanToSeconds,
   secondsToClockString,
+  validateSelectedVideoFile,
 } from "@/components/upload";
 
 function decodeJwtPayload(token: string): Record<string, any> | null {
@@ -260,7 +261,7 @@ function UploadContent() {
     setStatusText("");
   };
 
-  const rejectOversizedLocalFile = () => {
+  const rejectLocalFile = (message: string) => {
     setSelectedFile(null);
     setFileName("");
     setFileSize(0);
@@ -273,10 +274,14 @@ function UploadContent() {
     setIsCompleted(false);
     setFormFieldErrors((prev) => ({
       ...prev,
-      video: DURATION_EXCEEDED_TOAST,
+      video: message,
       duration: "",
     }));
-    showTopToast(DURATION_EXCEEDED_TOAST, "error");
+    showTopToast(message, "error");
+  };
+
+  const rejectOversizedLocalFile = () => {
+    rejectLocalFile(DURATION_EXCEEDED_TOAST);
   };
 
   const rejectOversizedYoutube = (blockedVideoId: string) => {
@@ -716,24 +721,18 @@ function UploadContent() {
   };
 
   const handleSelectVideoFile = async (file: File) => {
-    if (!file.type.startsWith("video/") && !/\.(mp4|mkv|mov|webm|avi)$/i.test(file.name)) {
-      setUploadError("Vui lòng chọn định dạng video hợp lệ (MP4, MKV, MOV, WEBM).");
-      return;
-    }
-
-    if (!file.size || file.size <= 0) {
-      setSelectedFile(null);
-      setFileName(file.name);
-      setFileSize(0);
-      setVideoKey("");
-      setUploadError("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte.");
-      return;
-    }
-
     const selectionSeq = ++fileSelectionSeqRef.current;
-    const { timeSpan, seconds } = await extractVideoDurationInfo(file);
+    const validation = await validateSelectedVideoFile(file);
     if (selectionSeq !== fileSelectionSeqRef.current) return;
 
+    if (!validation.valid) {
+      rejectLocalFile(
+        validation.error || "Tệp không phải là video hợp lệ (MP4, MKV, MOV, WEBM)."
+      );
+      return;
+    }
+
+    const { timeSpan, seconds } = validation;
     const maxAllowedSeconds = getMaxAllowedDurationSeconds();
     if (maxAllowedSeconds > 0 && seconds > maxAllowedSeconds) {
       rejectOversizedLocalFile();

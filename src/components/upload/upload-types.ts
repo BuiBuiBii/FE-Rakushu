@@ -51,9 +51,10 @@ export function extractVideoDurationInfo(
   return new Promise((resolve) => {
     try {
       const video = document.createElement("video");
+      const objectUrl = URL.createObjectURL(file);
       video.preload = "metadata";
       video.onloadedmetadata = () => {
-        window.URL.revokeObjectURL(video.src);
+        window.URL.revokeObjectURL(objectUrl);
         const rawDuration = Number(video.duration);
         if (!Number.isFinite(rawDuration) || rawDuration <= 0) {
           resolve({ timeSpan: "00:00:00", seconds: 0 });
@@ -64,11 +65,185 @@ export function extractVideoDurationInfo(
           seconds: rawDuration,
         });
       };
-      video.onerror = () => resolve({ timeSpan: "00:00:00", seconds: 0 });
-      video.src = URL.createObjectURL(file);
+      video.onerror = () => {
+        window.URL.revokeObjectURL(objectUrl);
+        resolve({ timeSpan: "00:00:00", seconds: 0 });
+      };
+      video.src = objectUrl;
     } catch {
       resolve({ timeSpan: "00:00:00", seconds: 0 });
     }
+  });
+}
+
+function readAscii(bytes: Uint8Array, start: number, end: number): string {
+  let out = "";
+  for (let i = start; i < end && i < bytes.length; i++) {
+    out += String.fromCharCode(bytes[i]);
+  }
+  return out;
+}
+
+/**
+ * Kiểm tra magic bytes phần đầu tệp để phát hiện các tệp không phải video bị đổi đuôi (vd: .doc/.docx/.pdf -> .mp4).
+ */
+export async function hasValidVideoFileSignature(file: File): Promise<boolean> {
+  try {
+    const headerBuffer = await file.slice(0, 64).arrayBuffer();
+    const bytes = new Uint8Array(headerBuffer);
+    if (bytes.length < 12) return false;
+
+    // 1. ISO Base Media (MP4, MOV, M4V, 3GP): box "ftyp" hoặc atom QuickTime ở offset 4..7
+    const boxType = readAscii(bytes, 4, 8);
+    if (boxType === "ftyp") {
+      const majorBrand = readAscii(bytes, 8, 12);
+      // Loại trừ tệp chỉ có âm thanh (M4A)
+      if (majorBrand === "M4A " || majorBrand === "M4B ") return false;
+      return true;
+    }
+    if (boxType === "moov" || boxType === "mdat" || boxType === "wide" || boxType === "free") {
+      return true;
+    }
+
+    // 2. EBML (WebM, MKV): 1A 45 DF A3
+    if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
+      return true;
+    }
+
+    // 3. AVI: "RIFF" + "AVI "
+    if (readAscii(bytes, 0, 4) === "RIFF" && readAscii(bytes, 8, 12) === "AVI ") {
+      return true;
+    }
+
+    // 4. FLV: "FLV"
+    if (readAscii(bytes, 0, 3) === "FLV") {
+      return true;
+    }
+
+    // 5. Ogg Video: "OggS"
+    if (readAscii(bytes, 0, 4) === "OggS") {
+      return true;
+    }
+
+    // 6. MPEG Program Stream (00 00 01 BA / 00 00 01 B3)
+    if (
+      bytes[0] === 0x00 &&
+      bytes[1] === 0x00 &&
+      bytes[2] === 0x01 &&
+      (bytes[3] === 0xba || bytes[3] === 0xb3)
+    ) {
+      return true;
+    }
+
+    // 7. ASF / WMV: 30 26 B2 75 8E 66 CF 11
+    if (
+      bytes[0] === 0x30 &&
+      bytes[1] === 0x26 &&
+      bytes[2] === 0xb2 &&
+      bytes[3] === 0x75 &&
+      bytes[4] === 0x8e &&
+      bytes[5] === 0x66 &&
+      bytes[6] === 0xcf &&
+      bytes[7] === 0x11
+    ) {
+      return true;
+    }
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Xác thực tệp video thực sự: kiểm tra dung lượng, định dạng, magic bytes và khả năng giải mã luồng hình ảnh + thời lượng.
+ */
+export async function validateSelectedVideoFile(
+  file: File
+): Promise<{ valid: boolean; error?: string; timeSpan: string; seconds: number }> {
+  const emptyResult = { valid: false, timeSpan: "00:00:00", seconds: 0 };
+
+  if (!file || !file.size || file.size <= 0) {
+    return {
+      ...emptyResult,
+      error: "Tệp video bị lỗi hoặc có dung lượng bằng 0 byte.",
+    };
+  }
+
+  const hasVideoExtension = /\.(mp4|mkv|mov|webm|avi|m4v)$/i.test(file.name);
+  if (!file.type.startsWith("video/") && !hasVideoExtension) {
+    return {
+      ...emptyResult,
+      error: "Vui lòng chọn định dạng video hợp lệ (MP4, MKV, MOV, WEBM).",
+    };
+  }
+
+  const hasValidSignature = await hasValidVideoFileSignature(file);
+  if (!hasValidSignature) {
+    return {
+      ...emptyResult,
+      error:
+        "Tệp không phải là video hợp lệ (có thể là tài liệu hoặc định dạng khác bị đổi đuôi). Vui lòng chọn tệp video thực tế.",
+    };
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const video = document.createElement("video");
+    const objectUrl = URL.createObjectURL(file);
+
+    const cleanup = () => {
+      window.URL.revokeObjectURL(objectUrl);
+      video.removeAttribute("src");
+      video.load();
+    };
+
+    const finish = (result: {
+      valid: boolean;
+      error?: string;
+      timeSpan: string;
+      seconds: number;
+    }) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      cleanup();
+      resolve(result);
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      finish({
+        ...emptyResult,
+        error: "Không thể đọc thông tin video từ tệp này. Vui lòng kiểm tra lại tệp.",
+      });
+    }, 10000);
+
+    video.preload = "metadata";
+    video.onloadedmetadata = () => {
+      const rawDuration = Number(video.duration);
+      const hasVideoTrack = (video.videoWidth || 0) > 0 && (video.videoHeight || 0) > 0;
+      if (!Number.isFinite(rawDuration) || rawDuration <= 0 || !hasVideoTrack) {
+        finish({
+          ...emptyResult,
+          error:
+            "Tệp không chứa luồng hình ảnh video hợp lệ (chỉ có âm thanh hoặc tệp bị hỏng).",
+        });
+        return;
+      }
+      finish({
+        valid: true,
+        timeSpan: secondsToClockString(rawDuration),
+        seconds: rawDuration,
+      });
+    };
+    video.onerror = () => {
+      finish({
+        ...emptyResult,
+        error:
+          "Tệp không phải là video hợp lệ hoặc bị hỏng. Vui lòng chọn tệp video thực tế (MP4, MKV, MOV, WEBM).",
+      });
+    };
+    video.src = objectUrl;
   });
 }
 

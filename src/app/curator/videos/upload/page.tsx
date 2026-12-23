@@ -66,6 +66,7 @@ import {
   isDurationExceededApiError,
   parseTimeSpanToSeconds,
   secondsToClockString,
+  validateSelectedVideoFile,
 } from "@/components/upload";
 
 // ─── Tiện ích định dạng byte & thời gian ─────────────────────────────────────
@@ -272,7 +273,7 @@ export default function CuratorUploadVideoPage() {
     setStatusText("");
   };
 
-  const rejectOversizedLocalFile = () => {
+  const rejectLocalFile = (message: string) => {
     setSelectedFile(null);
     setFileName("");
     setFileSize(0);
@@ -284,10 +285,14 @@ export default function CuratorUploadVideoPage() {
     setUploadError(null);
     setFormFieldErrors((prev) => ({
       ...prev,
-      video: DURATION_EXCEEDED_TOAST,
+      video: message,
       duration: "",
     }));
-    showTopToast(DURATION_EXCEEDED_TOAST, "error");
+    showTopToast(message, "error");
+  };
+
+  const rejectOversizedLocalFile = () => {
+    rejectLocalFile(DURATION_EXCEEDED_TOAST);
   };
 
   const rejectOversizedYoutube = (blockedVideoId: string) => {
@@ -698,24 +703,18 @@ export default function CuratorUploadVideoPage() {
 
   // 6. Xử lý khi chọn File Video
   const handleSelectVideoFile = async (file: File) => {
-    if (!file.type.startsWith("video/") && !/\.(mp4|mkv|mov|webm|avi)$/i.test(file.name)) {
-      setUploadError("Vui lòng chọn định dạng video hợp lệ (MP4, MKV, MOV, WEBM).");
-      return;
-    }
-
-    if (!file.size || file.size <= 0) {
-      setSelectedFile(null);
-      setFileName(file.name);
-      setFileSize(0);
-      setVideoKey("");
-      setUploadError("Tệp video bị lỗi hoặc có dung lượng 0 byte.");
-      return;
-    }
-
     const selectionSeq = ++fileSelectionSeqRef.current;
-    const { timeSpan, seconds } = await extractVideoDurationInfo(file);
+    const validation = await validateSelectedVideoFile(file);
     if (selectionSeq !== fileSelectionSeqRef.current) return;
 
+    if (!validation.valid) {
+      rejectLocalFile(
+        validation.error || "Tệp không phải là video hợp lệ (MP4, MKV, MOV, WEBM)."
+      );
+      return;
+    }
+
+    const { timeSpan, seconds } = validation;
     const maxAllowedSeconds = getMaxAllowedDurationSeconds();
     if (maxAllowedSeconds > 0 && seconds > maxAllowedSeconds) {
       rejectOversizedLocalFile();
