@@ -355,7 +355,9 @@ export function buildStudioCharactersFromTranscript(rawItems: any[]): CharacterS
   return Array.from(map.values());
 }
 
-export const LOW_CONFIDENCE_THRESHOLD = 0.7;
+export const LOW_CONFIDENCE_THRESHOLD = 0.8;
+export const MIN_CONFIDENCE_THRESHOLD = 0.5;
+export const MAX_CONFIDENCE_THRESHOLD = 0.8;
 
 export function isPunctuationToken(it: TranscriptItem | any): boolean {
   const surface = it.surface || it.text || "";
@@ -370,7 +372,7 @@ export function isPunctuationToken(it: TranscriptItem | any): boolean {
   );
 }
 
-/** Kiểm tra câu thoại có ít nhất 1 từ không phải dấu câu có độ tin cậy dưới ngưỡng (mặc định 70%) */
+/** Kiểm tra câu thoại có ít nhất 1 từ không phải dấu câu có độ tin cậy dưới ngưỡng (mặc định 80%) */
 export function hasLowConfidenceToken(
   cue: SubtitleCue,
   threshold = LOW_CONFIDENCE_THRESHOLD

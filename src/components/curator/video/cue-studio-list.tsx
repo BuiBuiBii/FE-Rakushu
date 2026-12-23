@@ -11,6 +11,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   AlertTriangle,
   Clock,
   Edit3,
@@ -21,6 +22,7 @@ import {
   Sparkles,
   CheckCircle2,
   Scissors,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -28,6 +30,8 @@ import {
   formatSecondsToTimestamp,
   isPunctuationToken,
   LOW_CONFIDENCE_THRESHOLD,
+  MIN_CONFIDENCE_THRESHOLD,
+  MAX_CONFIDENCE_THRESHOLD,
   TranscriptItem,
 } from "./types";
 import { TranscriptLearningUnit } from "@/types/curator-transcript";
@@ -42,12 +46,13 @@ function buildLowConfidenceSpanHtml(contentHtml: string, confPercent: number): s
 }
 
 /**
- * Khoanh vùng trực tiếp những từ có độ tin cậy thấp (< 70%) trong chuỗi furigana HTML.
+ * Khoanh vùng trực tiếp những từ có độ tin cậy thấp (< threshold) trong chuỗi furigana HTML.
  * Duyệt tuần tự theo vị trí token để tránh bọc lồng/xếp chồng thẻ <span> khi cùng một từ xuất hiện nhiều lần trong câu.
  */
 function highlightLowConfidenceInHtml(
   html: string,
-  transcriptItems?: TranscriptItem[]
+  transcriptItems?: TranscriptItem[],
+  threshold = LOW_CONFIDENCE_THRESHOLD
 ): string {
   if (!html || !transcriptItems || transcriptItems.length === 0) return html;
 
@@ -55,7 +60,7 @@ function highlightLowConfidenceInHtml(
     (it) =>
       !isPunctuationToken(it) &&
       typeof it.confidence === "number" &&
-      it.confidence < LOW_CONFIDENCE_THRESHOLD
+      it.confidence < threshold
   );
   if (!hasLowConf) return html;
 
@@ -88,7 +93,7 @@ function highlightLowConfidenceInHtml(
     const isLowConf =
       !isPunctuationToken(item) &&
       typeof item.confidence === "number" &&
-      item.confidence < LOW_CONFIDENCE_THRESHOLD;
+      item.confidence < threshold;
     const confPercent = Math.round((item.confidence ?? 0) * 100);
 
     for (let s = chunkIdx; s < chunks.length; s++) {
@@ -173,6 +178,8 @@ interface CueStudioListProps {
   speakerMenuCueId: string | null;
   filterOnlyLearningUnits: boolean;
   filterOnlyLowConfidence?: boolean;
+  lowConfidenceThreshold?: number;
+  onChangeLowConfidenceThreshold?: (threshold: number) => void;
   approvedLearningUnitsCount: number;
   isReadOnly?: boolean;
   isProcessing?: boolean;
@@ -219,6 +226,8 @@ export function CueStudioList({
   speakerMenuCueId,
   filterOnlyLearningUnits,
   filterOnlyLowConfidence = false,
+  lowConfidenceThreshold = LOW_CONFIDENCE_THRESHOLD,
+  onChangeLowConfidenceThreshold,
   approvedLearningUnitsCount,
   isReadOnly = false,
   isProcessing,
@@ -269,7 +278,11 @@ export function CueStudioList({
     videoStatus === "archived"
   );
 
-  // ─── Pagination State ───────────────────────────────────────────────────────
+  // ─── Confidence Adjuster & Pagination State ──────────────────────────────────
+  const [isConfidenceMenuOpen, setIsConfidenceMenuOpen] = useState(false);
+  const thresholdPercent = Math.round(lowConfidenceThreshold * 100);
+  const minThresholdPercent = Math.round(MIN_CONFIDENCE_THRESHOLD * 100);
+  const maxThresholdPercent = Math.round(MAX_CONFIDENCE_THRESHOLD * 100);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
 
@@ -305,9 +318,9 @@ export function CueStudioList({
   }, [filteredCues, startIndex, endIndex]);
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
+    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col flex-1 min-h-0">
       {/* Khung Header */}
-      <div className="p-3 sm:p-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#111822]/60 shrink-0">
+      <div className="p-3 sm:p-3.5 border-b border-slate-200/80 dark:border-slate-800 rounded-t-2xl flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#111822]/60 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
           <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shrink-0">
             <Subtitles className="w-3.5 h-3.5" />
@@ -317,29 +330,92 @@ export function CueStudioList({
           </h3>
         </div>
 
-        {/* Nút thêm câu mới - Disable khi đã xuất bản/lưu trữ hoặc video chờ kiểm định chưa có văn bản phân đoạn */}
-        <button
-          type="button"
-          onClick={isAddCueDisabled ? undefined : onAddNewCue}
-          disabled={isAddCueDisabled}
-          className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white shadow-xs transition-colors shrink-0 ${
-            isAddCueDisabled
-              ? "opacity-40 cursor-not-allowed"
-              : "hover:bg-[#4a6b54] cursor-pointer"
-          }`}
-          title={
-            isReadOnly || isReviewed
-              ? "Video đã xuất bản hoặc lưu trữ, không thể thêm câu mới"
-              : isCreatingTranscript
-                ? "Đang tạo văn bản phân đoạn, vui lòng chờ hoàn tất"
-                : isDraftOrPendingWithoutTranscript
-                  ? "Vui lòng tạo văn bản phân đoạn trước khi thêm câu mới"
-                  : "Thêm câu phân đoạn phụ đề mới"
-          }
-          aria-label="Thêm câu mới"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Nút điều chỉnh ngưỡng confidence (80% -> 50%) khi video ở trạng thái đang xử lý */}
+          {videoStatus === "processing" &&
+            shouldHighlightLowConfidence &&
+            onChangeLowConfidenceThreshold && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsConfidenceMenuOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-red-200 dark:border-red-900/60 bg-red-50/90 dark:bg-red-950/40 text-red-600 dark:text-red-300 hover:bg-red-100/80 dark:hover:bg-red-950/60 transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
+                  title={`Điều chỉnh ngưỡng độ tin cậy AI để hiện khung đỏ (${minThresholdPercent}% - ${maxThresholdPercent}%)`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>Khung đỏ &lt; {thresholdPercent}%</span>
+                  <ChevronDown className="w-3 h-3 opacity-75 shrink-0" />
+                </button>
+
+                {isConfidenceMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setIsConfidenceMenuOpen(false)}
+                    />
+                    <div className="absolute right-0 top-full mt-1.5 z-40 w-64 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl p-3.5 space-y-3 animate-in fade-in zoom-in-95">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                          Ngưỡng độ tin cậy
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-300 border border-red-200 dark:border-red-900/70">
+                          &lt; {thresholdPercent}%
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[80, 70, 60, 50].map((pct) => {
+                          const isActive = thresholdPercent === pct;
+                          return (
+                            <button
+                              key={pct}
+                              type="button"
+                              onClick={() => onChangeLowConfidenceThreshold(pct / 100)}
+                              className={`py-1 rounded-lg text-[11px] font-mono font-semibold border transition-colors cursor-pointer ${
+                                isActive
+                                  ? "bg-red-500 text-white border-red-500 shadow-2xs"
+                                  : "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              }`}
+                            >
+                              {pct}%
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Từ có độ tin cậy dưới {thresholdPercent}% sẽ được khoanh khung đỏ để kiểm tra.
+                      </p>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+          {/* Nút thêm câu mới - Disable khi đã xuất bản/lưu trữ hoặc video chờ kiểm định chưa có văn bản phân đoạn */}
+          <button
+            type="button"
+            onClick={isAddCueDisabled ? undefined : onAddNewCue}
+            disabled={isAddCueDisabled}
+            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white shadow-xs transition-colors shrink-0 ${
+              isAddCueDisabled
+                ? "opacity-40 cursor-not-allowed"
+                : "hover:bg-[#4a6b54] cursor-pointer"
+            }`}
+            title={
+              isReadOnly || isReviewed
+                ? "Video đã xuất bản hoặc lưu trữ, không thể thêm câu mới"
+                : isCreatingTranscript
+                  ? "Đang tạo văn bản phân đoạn, vui lòng chờ hoàn tất"
+                  : isDraftOrPendingWithoutTranscript
+                    ? "Vui lòng tạo văn bản phân đoạn trước khi thêm câu mới"
+                    : "Thêm câu phân đoạn phụ đề mới"
+            }
+            aria-label="Thêm câu mới"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Scrollable Cues Body */}
@@ -415,7 +491,7 @@ export function CueStudioList({
             <Bookmark className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
             <p className="text-xs">
               {filterOnlyLowConfidence
-                ? "Không có câu thoại nào có từ có độ tin cậy dưới 70%."
+                ? `Không có câu thoại nào có từ có độ tin cậy dưới ${thresholdPercent}%.`
                 : filterOnlyLearningUnits
                   ? "Chưa có câu thoại nào được duyệt làm Learning Unit. Bấm nút 'Duyệt Learning Unit' trên các câu đạt chuẩn để học viên lưu Flashcard."
                   : "Không có câu thoại nào phù hợp với bộ lọc nhân vật đã chọn."}
@@ -489,10 +565,14 @@ export function CueStudioList({
               (it) =>
                 !isPunctuationToken(it) &&
                 typeof it.confidence === "number" &&
-                it.confidence < LOW_CONFIDENCE_THRESHOLD
+                it.confidence < lowConfidenceThreshold
             );
             const highlightedFuriganaHtml = shouldHighlightLowConfidence
-              ? highlightLowConfidenceInHtml(cue.furiganaHtml, transcriptItems)
+              ? highlightLowConfidenceInHtml(
+                  cue.furiganaHtml,
+                  transcriptItems,
+                  lowConfidenceThreshold
+                )
               : cue.furiganaHtml;
 
             return (
@@ -858,7 +938,7 @@ export function CueStudioList({
 
       {/* ── Footer Phân trang Segment (Tránh kéo dài vô tận) ── */}
       {totalItems > 0 && (
-        <div className="px-3 py-2.5 sm:px-4 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#111822]/80 shrink-0 flex items-center justify-between gap-2 flex-wrap text-xs select-none">
+        <div className="px-3 py-2.5 sm:px-4 border-t border-slate-200/80 dark:border-slate-800 rounded-b-2xl bg-slate-50/70 dark:bg-[#111822]/80 shrink-0 flex items-center justify-between gap-2 flex-wrap text-xs select-none">
           {/* Thông tin số lượng */}
           <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
             <span>Hiển thị</span>
