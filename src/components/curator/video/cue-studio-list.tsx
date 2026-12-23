@@ -331,7 +331,7 @@ export function CueStudioList({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {/* Nút điều chỉnh ngưỡng confidence (80% -> 50%) khi video ở trạng thái đang xử lý */}
+          {/* Nút điều chỉnh ngưỡng confidence (90% -> 50%) khi video ở trạng thái đang xử lý */}
           {videoStatus === "processing" &&
             shouldHighlightLowConfidence &&
             onChangeLowConfidenceThreshold && (
@@ -343,7 +343,7 @@ export function CueStudioList({
                   title={`Điều chỉnh ngưỡng độ tin cậy AI để hiện khung đỏ (${minThresholdPercent}% - ${maxThresholdPercent}%)`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                  <span>Khung đỏ &lt; {thresholdPercent}%</span>
+                  <span>Ngưỡng tin cậy &lt; {thresholdPercent}%</span>
                   <ChevronDown className="w-3 h-3 opacity-75 shrink-0" />
                 </button>
 
@@ -353,7 +353,7 @@ export function CueStudioList({
                       className="fixed inset-0 z-30"
                       onClick={() => setIsConfidenceMenuOpen(false)}
                     />
-                    <div className="absolute right-0 top-full mt-1.5 z-40 w-64 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl p-3.5 space-y-3 animate-in fade-in zoom-in-95">
+                    <div className="absolute right-0 top-full mt-1.5 z-40 w-72 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl p-3.5 space-y-3 animate-in fade-in zoom-in-95">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
                           Ngưỡng độ tin cậy
@@ -363,8 +363,8 @@ export function CueStudioList({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {[80, 70, 60, 50].map((pct) => {
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {[90, 80, 70, 60, 50].map((pct) => {
                           const isActive = thresholdPercent === pct;
                           return (
                             <button
