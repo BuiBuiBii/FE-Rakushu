@@ -176,36 +176,35 @@ function AdminDashboardContent() {
     [payments]
   );
 
-  // Aggregate revenue and period metrics come from the Admin Dashboard endpoint.
+  // Finance chart uses the same filtered finance summary as costs and profit.
   // Payment rows remain available only for the recent-transactions table.
-  // Performance trend uses the same server-side aggregate as the Admin KPIs.
   const monthlyChartData: PerformanceBarData[] = useMemo(() => {
-    const activeMonths = (adminDashboard?.monthlyRevenueSeries || [])
-      .filter((row) => row.revenueVnd !== 0 || row.successfulTransactions > 0)
-      .sort((a, b) => a.periodKey.localeCompare(b.periodKey));
+    const activeMonths = (summary?.monthlyBreakdown || [])
+      .filter((row) => row.revenue !== 0 || row.completedPayments > 0)
+      .sort((a, b) => a.month - b.month);
 
     return activeMonths.map((row, index) => {
       const revenueText = new Intl.NumberFormat("vi-VN", {
         style: "currency",
         currency: "VND",
         maximumFractionDigits: 0,
-      }).format(row.revenueVnd || 0);
+      }).format(row.revenue || 0);
 
       return {
-        month: row.label || `T${row.month}`,
+        month: `T${row.month}`,
         totalCapacity: Math.max(
-          row.successfulTransactions * 100,
-          (row.revenueVnd || 0) / 1000,
+          row.completedPayments * 100,
+          (row.revenue || 0) / 1000,
           1000
         ),
-        salesVolume: row.successfulTransactions,
+        salesVolume: row.completedPayments,
         revenueText,
-        revenueValue: Math.max((row.revenueVnd || 0) / 1000, 100),
-        revenueVnd: row.revenueVnd || 0,
+        revenueValue: Math.max((row.revenue || 0) / 1000, 100),
+        revenueVnd: row.revenue || 0,
         isHighlight: index === activeMonths.length - 1,
       };
     });
-  }, [adminDashboard]);
+  }, [summary]);
 
   return (
     <div className="w-full space-y-6 pb-12 animate-fadeIn">
@@ -257,7 +256,7 @@ function AdminDashboardContent() {
           {/* Middle Section: Performance Bar Chart */}
           <PerformanceOverviewChart
             monthlyData={monthlyChartData}
-            isLoading={isLoading}
+            isLoading={isLoadingSummary}
             revenueOnly
           />
 
